@@ -4,8 +4,8 @@ import java.util.Locale;
 
 /**
  * Part tiers, Basic (no part fitted) through Apex. Every {@link PartSlot} uses the same ladder.
- * A rotor tier sets flight speed and energy draw; a fabricator tier sets actions/tick (place, mine, void, …);
- * a Power Core tier sets how much of the rotor's draw it covers.
+ * A rotor tier sets flight speed and energy draw; a fabricator tier sets actions/tick (place, mine, void, …)
+ * and its own energy draw; a Power Core tier sets how much of the rotor's draw it covers.
  */
 public final class WrightTier {
     public static final int BASIC = 0;
@@ -142,25 +142,46 @@ public final class WrightTier {
         };
     }
 
-    /** Percent of the configured block cost a wright pays: its rotor's draw over its core's rating. */
-    public static int energyPercent(int rotor, int core) {
-        return Math.round(100.0F * rotorDraw(rotor) / rotorDraw(core));
+    /**
+     * Energy a fabricator tier draws per block, in percent of Basic. Unlike the rotor's draw, no Power Core
+     * covers it: a wright that does more actions per tick pays more for each one, so a fully upgraded wright
+     * is never as cheap per block as a Basic one.
+     */
+    public static int fabricatorDraw(int tier) {
+        return switch (clamp(tier)) {
+            case SCOUT -> 110;
+            case RANGER -> 125;
+            case VECTOR -> 140;
+            case TEMPEST -> 160;
+            case APEX -> 180;
+            default -> 100;
+        };
     }
 
     /**
-     * FE drain with a Basic rotor as a percent of Basic cost.
+     * Percent of the configured block cost a wright pays: its rotor's draw over its core's rating,
+     * times its fabricator's draw.
+     */
+    public static int energyPercent(int rotor, int fabricator, int core) {
+        return Math.round((float) rotorDraw(rotor) * fabricatorDraw(fabricator) / rotorDraw(core));
+    }
+
+    /**
+     * FE drain with a Basic rotor and fabricator as a percent of Basic cost.
      * Basic → {@code 100}; Apex → {@code 50}; Scout → about {@code 87}.
      */
     public static int coreDrainPercent(int core) {
-        return energyPercent(BASIC, core);
+        return energyPercent(BASIC, BASIC, core);
     }
 
     /** {@code base} Forge Energy scaled by {@link #energyPercent}, rounded up so a block never becomes free. */
-    public static int energyCost(int base, int rotor, int core) {
+    public static int energyCost(int base, int rotor, int fabricator, int core) {
         if (base <= 0) {
             return base;
         }
-        return (int) Math.max(1L, ((long) base * rotorDraw(rotor) + rotorDraw(core) - 1) / rotorDraw(core));
+        long over = (long) base * rotorDraw(rotor) * fabricatorDraw(fabricator);
+        long under = 100L * rotorDraw(core);
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, (over + under - 1) / under));
     }
 
     /** Short label for tooltips / Manage (e.g. {@code 5}, {@code 17.5}, {@code 55}). */

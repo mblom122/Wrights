@@ -144,12 +144,12 @@ public class WrightItem extends Item {
     }
 
     /**
-     * Place cost after this wright's rotor/core drain, plus the same cost for a full
+     * Place cost after this wright's rotor, fabricator and core, plus the same cost for a full
      * actions/tick burst. Amount and FE stay white.
      */
     public static Component energyLine(Loadout parts) {
         int base = WrightsConfig.ENERGY.get() ? WrightsConfig.ENERGY_PLACE.get() : 0;
-        int perAction = WrightTier.energyCost(base, parts.rotor(), parts.core());
+        int perAction = WrightTier.energyCost(base, parts.rotor(), parts.fabricator(), parts.core());
         int fullTick = perAction * WrightTier.actionsPerTick(parts.fabricator());
         return Component.translatable(
                 "item.wrights.wright.energy",

@@ -40,6 +40,36 @@ How they combine:
 
 The buffer is charged for the whole block at once. It does not take a partial payment.
 
+## Parts change the cost
+
+The costs above are for a wright with no parts fitted. Each wright scales them by its own parts:
+
+| Tier | Rotor draw | Fabricator draw |
+| --- | --- | --- |
+| Basic | 100% | 100% |
+| Scout | 115% | 110% |
+| Ranger | 130% | 125% |
+| Vector | 150% | 140% |
+| Tempest | 175% | 160% |
+| Apex | 200% | 180% |
+
+- A faster rotor draws more. A Power Core divides by the rotor draw of its own tier, so a core of the same tier as the rotor cancels the rotor's extra draw. A higher core makes the wright cheaper, down to half. A lower one makes it dearer, up to double.
+- A stronger Fabricator Head draws more for every action, and no core covers that. A wright that does more per tick always pays more per block.
+- The result is rounded up, so a block never becomes free.
+
+With the same tier in every slot, the defaults come to:
+
+| Tier | Place | Mine | Void |
+| --- | --- | --- | --- |
+| Basic | 75 | 125 | 250 |
+| Scout | 83 | 138 | 275 |
+| Ranger | 94 | 157 | 313 |
+| Vector | 105 | 175 | 350 |
+| Tempest | 120 | 200 | 400 |
+| Apex | 135 | 225 | 450 |
+
+The cheapest loadout is a Basic rotor and fabricator on an Apex core, at 50%. The dearest is an Apex rotor and fabricator on a Basic core, at 360%.
+
 ## When the buffer runs out
 
 If the next block cannot be paid, the crew docks and the job stays queued. The ghost stays. The job shows **Stalled · no energy**.
@@ -68,4 +98,4 @@ All live in the Wrights server config.
 
 ## Later
 
-This is the buffer, the per-block costs, and the stall. Port tiers, efficiency upgrades, a speed-energy curve, distance surcharge, an NBT surcharge, and Silk Touch or Fortune multipliers are not part of this version.
+This is the buffer, the per-block costs, the part scaling, and the stall. Port tiers, a distance surcharge, an NBT surcharge, and Silk Touch or Fortune multipliers are not part of this version.

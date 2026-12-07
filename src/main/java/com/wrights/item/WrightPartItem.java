@@ -58,7 +58,9 @@ public class WrightPartItem extends Item {
             }
             case FABRICATOR -> {
                 // Energy is paid once per cell action — Apex 19 actions/tick = up to 19 charges that tick.
-                int perAction = WrightsConfig.ENERGY.get() ? WrightsConfig.ENERGY_PLACE.get() : 0;
+                // The figure is a place with this head on an otherwise Basic wright.
+                int base = WrightsConfig.ENERGY.get() ? WrightsConfig.ENERGY_PLACE.get() : 0;
+                int perAction = WrightTier.energyCost(base, WrightTier.BASIC, tier, WrightTier.BASIC);
                 lines.add(Component.translatable("item.wrights.fabricator.actions", WrightTier.actionsPerTick(tier)));
                 lines.add(Component.translatable("item.wrights.fabricator.energy", PortEnergy.fe(perAction)));
                 lines.add(Component.translatable(reachKey(tier)));

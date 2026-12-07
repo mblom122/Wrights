@@ -52,7 +52,7 @@ public record Loadout(int rotor, int fabricator, int core) {
 
     /** Percent of the configured block cost this wright pays. */
     public int energyPercent() {
-        return WrightTier.energyPercent(rotor, core);
+        return WrightTier.energyPercent(rotor, fabricator, core);
     }
 
     public boolean isBasic() {

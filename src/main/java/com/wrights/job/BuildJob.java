@@ -1695,9 +1695,9 @@ public final class BuildJob {
             core = parts.core();
         }
 
-        /** {@code base} Forge Energy for one block, after this wright's rotor draw and core. */
+        /** {@code base} Forge Energy for one block, after this wright's rotor draw, fabricator draw and core. */
         public int energyCost(int base) {
-            return com.wrights.drone.WrightTier.energyCost(base, rotor, core);
+            return com.wrights.drone.WrightTier.energyCost(base, rotor, fabricator, core);
         }
         /**
          * Shape/Exchange ownership along the long box axis, in local blocks
