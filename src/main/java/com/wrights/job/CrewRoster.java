@@ -443,9 +443,13 @@ public final class CrewRoster {
             if (!other.crewUnits().contains(unitId)) {
                 continue;
             }
-            // Only wrights actually out on the build (or flying home) count as busy.
-            // Docked crew leftovers must show up as available again.
-            if (!unitIsOut(player, other, unitId)) {
+            if (unitIsOut(player, other, unitId)) {
+                return true;
+            }
+            // A docked wright can be lent only when its job waits for items: releaseHomeWaiter takes it off that job.
+            // Any other job keeps it in bindCrewIds, so lending it would leave the new job paused with no wrights,
+            // which is what happened when two builds (or mirror copies) started before the first crew took off.
+            if (other.waitKind() == BuildJob.WAIT_ITEMS) {
                 continue;
             }
             return true;
@@ -550,6 +554,8 @@ public final class CrewRoster {
                 if (!ShapeJobs.homeCanPay(player, level, job, free.homePort())) {
                     continue;
                 }
+                // A wright lent from a job that waits for items leaves that job, or both would claim it.
+                DroneFleet.releaseHomeWaiter(player, library, id, job.id());
                 ids.add(id);
                 changed = true;
                 if (ids.size() >= quota) {

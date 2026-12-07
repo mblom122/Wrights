@@ -238,6 +238,19 @@ public final class SchematicLibrary extends SavedData {
         setDirty();
     }
 
+    /** Another job, running or in History, still builds from or saves into this schematic. */
+    private boolean usedByOtherJob(UUID schematicId, UUID jobId) {
+        for (BuildJob other : jobs.values()) {
+            if (other.id().equals(jobId)) {
+                continue;
+            }
+            if (schematicId.equals(other.schematicId()) || schematicId.equals(other.resultSchematicId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Optional<BuildJob> job(UUID id) {
         return Optional.ofNullable(jobs.get(id));
     }
@@ -324,7 +337,8 @@ public final class SchematicLibrary extends SavedData {
     public void removeJob(BuildJob job) {
         if (job.schematicId() != null) {
             Schematic schematic = schematics.get(job.schematicId());
-            if (schematic != null && schematic.ephemeral()) {
+            // detachJobs points every job of a deleted or moved blueprint at one snapshot; keep it while another uses it.
+            if (schematic != null && schematic.ephemeral() && !usedByOtherJob(schematic.id(), job.id())) {
                 schematics.remove(schematic.id());
                 shelf.forget(schematic.id());
             }

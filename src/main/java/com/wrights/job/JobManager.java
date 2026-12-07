@@ -118,8 +118,7 @@ public final class JobManager {
                 }
             } catch (RuntimeException ex) {
                 WrightsMod.LOGGER.error("Wrights job {} failed and was stopped", job.id(), ex);
-                DroneFleet.discardDrone(server, job);
-                library.removeJob(job);
+                stopFailedJob(server, library, job);
             }
             // Progress is in memory; dirty every second is enough and avoids heavy NBT churn mid-build.
             if (!job.finished() && library.job(job.id()).isPresent() && server.getTickCount() % 20 == 0) {
@@ -138,6 +137,41 @@ public final class JobManager {
                     com.wrights.network.BlueprintNetwork.syncJobs(player);
                 }
             }
+        }
+    }
+
+    /**
+     * A job that threw is taken off the list. Nothing here may throw again, since it runs inside the server tick.
+     * The owner gets a toast and a fresh job list instead of watching the card vanish.
+     */
+    private static void stopFailedJob(MinecraftServer server, SchematicLibrary library, BuildJob job) {
+        String title = "";
+        try {
+            title = JobTitles.jobCardTitle(job, library);
+        } catch (RuntimeException ignored) {
+            // The title is only for the toast; the job is broken anyway.
+        }
+        try {
+            DroneFleet.discardDrone(server, job);
+        } catch (RuntimeException ex) {
+            WrightsMod.LOGGER.error("Wrights job {}: could not recall its wright", job.id(), ex);
+        }
+        library.removeJob(job);
+        ServerPlayer player = server.getPlayerList().getPlayer(job.owner());
+        if (player == null) {
+            return;
+        }
+        try {
+            BlueprintNetwork.clearJobHologram(player, job.id());
+            BlueprintNetwork.jobDone(
+                    player,
+                    Component.translatable("hud.wrights.job_failed"),
+                    title == null || title.isBlank() ? null : Component.literal(title),
+                    Component.translatable("hud.wrights.job_failed_detail"),
+                    -1);
+            BlueprintNetwork.syncJobs(player);
+        } catch (RuntimeException ex) {
+            WrightsMod.LOGGER.error("Wrights job {}: could not tell its owner it stopped", job.id(), ex);
         }
     }
 
