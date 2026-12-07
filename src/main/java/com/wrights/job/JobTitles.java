@@ -15,8 +15,12 @@ public final class JobTitles {
     static Component jobTitle(MinecraftServer server, SchematicLibrary library, BuildJob job, String taskKey) {
         Schematic schematic = job.schematicId() == null || library == null ? null : library.schematic(job.schematicId()).orElse(null);
         boolean mirror = job.mining() || (schematic != null && schematic.ephemeral() && com.wrights.blueprint.Mirror.marksBlocks(schematic.name()));
+        // Started from Mining mode rather than Mirror mining.
+        boolean mineTool = job.mining() && com.wrights.blueprint.MineLaunch.mineTitle(job.blueprintName());
         String mode;
-        if (job.exchangeJob()) {
+        if (mineTool) {
+            mode = "hud.wrights.tool_mine";
+        } else if (job.exchangeJob()) {
             mode = "hud.wrights.tool_exchange";
         } else if (job.kind() == BuildJob.Kind.SHAPE) {
             mode = "hud.wrights.tool_shape";
@@ -31,7 +35,11 @@ public final class JobTitles {
         boolean blockPlace = mirror && subject.isEmpty() && !job.mining();
         String task = taskKey;
         if (task == null) {
-            if (job.mining()) {
+            if (mineTool) {
+                task = com.wrights.blueprint.MineLaunch.digTitle(job.blueprintName())
+                        ? "hud.wrights.mine_dig"
+                        : "hud.wrights.mine_quarry";
+            } else if (job.mining()) {
                 task = "hud.wrights.task_mine";
             } else if (job.kind() == BuildJob.Kind.COPY) {
                 task = "hud.wrights.task_save";
@@ -43,7 +51,8 @@ public final class JobTitles {
         }
         MutableComponent title = Component.translatable(mode).append(" - ").append(Component.translatable(task));
         if (job.mining()) {
-            if (job.mineAny()) {
+            // Mining mode always takes any plain block, so only Mirror mining says so.
+            if (job.mineAny() && !mineTool) {
                 title.append(" - ").append(Component.translatable("menu.wrights.mirror_mine_any"));
             }
             if (job.mineVoid()) {
@@ -85,6 +94,10 @@ public final class JobTitles {
     }
 
     private static String subjectName(BuildJob job, Schematic schematic) {
+        // Mining mode names its job after the style, which the title already shows.
+        if (job.mining() && com.wrights.blueprint.MineLaunch.mineTitle(job.blueprintName())) {
+            return "";
+        }
         String name = job.blueprintName();
         if (name != null) {
             for (String prefix : new String[] {"Shape - ", "Exchange - ", "Blueprint - "}) {
@@ -147,7 +160,8 @@ public final class JobTitles {
         // PASTE — blueprints, mirror copies, and Place path batches.
         String current = job.blueprintName();
         if (current != null && !current.isBlank()) {
-            if (current.startsWith("Blueprint - ") || current.startsWith("Mirror") || current.startsWith("Place - ")) {
+            if (current.startsWith("Blueprint - ") || current.startsWith("Mirror") || current.startsWith("Place - ")
+                    || com.wrights.blueprint.MineLaunch.mineTitle(current)) {
                 return clipJobTitle(current);
             }
             if (current.equals("Build") || current.equals("Saving") || current.equals("Blueprint")) {

@@ -129,6 +129,9 @@ public final class WrightsHud {
             }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.MANAGE) {
             line = Component.translatable("hud.wrights.manage_explain");
+        } else if (MineTool.active()) {
+            line = mineStatusLine();
+            note = Component.translatable(MineTool.dig() ? "hud.wrights.mine_dig_scroll" : "hud.wrights.mine_quarry_scroll");
         } else if (WrightsClientState.mode == WrightsClientState.Mode.INFO) {
             look = InfoLook.describe(minecraft);
             if (look.isEmpty()) {
@@ -252,6 +255,9 @@ public final class WrightsHud {
         }
         if (WrightsClientState.placeToolActive() && WrightsClientConfig.placePathStyle()) {
             drawPathModeBanner(graphics, minecraft);
+        } else if (MineTool.active() && MineTool.dig()) {
+            drawStateBanner(graphics, minecraft, MineTool.digActive,
+                    MineTool.digActive ? "hud.wrights.mine_dig_banner_on" : "hud.wrights.mine_dig_banner_off");
         }
         if (!showMainModes(minecraft) && !showCtrlHelp(minecraft) && !showModes(minecraft)) {
             drawMissingSetupBanner(graphics, minecraft);
@@ -261,7 +267,11 @@ public final class WrightsHud {
         } else if (showCtrlHelp(minecraft)) {
             drawCtrlHelp(graphics, minecraft);
         } else if (showModes(minecraft)) {
-            drawBuildModes(graphics, minecraft);
+            if (MineTool.active()) {
+                drawMineModes(graphics, minecraft);
+            } else {
+                drawBuildModes(graphics, minecraft);
+            }
         }
     }
 
@@ -271,9 +281,14 @@ public final class WrightsHud {
      */
     private static void drawPathModeBanner(GuiGraphics graphics, Minecraft minecraft) {
         boolean on = WrightsClientState.bridgeActive;
-        Component label = Component.translatable(on
+        drawStateBanner(graphics, minecraft, on, on
                 ? "hud.wrights.place_bridge_banner_on"
                 : "hud.wrights.place_bridge_banner_off");
+    }
+
+    /** Green ON / red OFF label in the middle of the screen, for tools that keep working while you walk. */
+    private static void drawStateBanner(GuiGraphics graphics, Minecraft minecraft, boolean on, String key) {
+        Component label = Component.translatable(key);
         int color = on ? 0xFF6FCF97 : 0xFFE07A7A;
         int width = minecraft.font.width(label) + 20;
         int height = 16;
@@ -475,7 +490,29 @@ public final class WrightsHud {
         if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE && WrightsClientState.hasBox()) {
             return line != null;
         }
+        // The box size is the status: it is what a right-click will dig.
+        if (MineTool.active()) {
+            return line != null;
+        }
         return false;
+    }
+
+    /** Quarry: width × height × depth. Dig with me: ON/OFF, tunnel size and reach. */
+    private static Component mineStatusLine() {
+        if (MineTool.dig()) {
+            return Component.translatable(
+                    "hud.wrights.mine_dig_status",
+                    Component.translatable(MineTool.digActive ? "hud.wrights.mine_dig_state_on" : "hud.wrights.mine_dig_state_off")
+                            .withStyle(MineTool.digActive ? ChatFormatting.GREEN : ChatFormatting.RED),
+                    WrightsClientConfig.digWidth(),
+                    WrightsClientConfig.digHeight(),
+                    WrightsClientConfig.digAhead());
+        }
+        return Component.translatable(
+                "hud.wrights.mine_quarry_status",
+                WrightsClientConfig.mineWidth(),
+                WrightsClientConfig.mineHeight(),
+                WrightsClientConfig.mineDepth());
     }
 
     private static Component taskLine() {
@@ -501,6 +538,9 @@ public final class WrightsHud {
                 tool = "hud.wrights.tool_build";
             }
             return Component.translatable("hud.wrights.task_build_tool", Component.translatable(tool));
+        }
+        if (MineTool.active()) {
+            return Component.translatable("hud.wrights.task_mine_tool", Component.translatable(MineTool.styleKey()));
         }
         if (WrightsClientState.mode == WrightsClientState.Mode.JOBS) {
             return Component.translatable("hud.wrights.task_jobs");
@@ -529,20 +569,23 @@ public final class WrightsHud {
         Component title = Component.translatable("hud.wrights.main_modes");
         Component how = Component.translatable("hud.wrights.main_how");
         Component build = Component.translatable("hud.wrights.main_build");
+        Component mine = Component.translatable("hud.wrights.main_mine");
         Component jobs = Component.translatable("hud.wrights.main_jobs");
         Component info = Component.translatable("hud.wrights.main_info");
         Component link = Component.translatable("hud.wrights.main_link");
         Component selected = Component.translatable("hud.wrights.mode_selected");
+        boolean showMine = WrightsConfig.allowMining();
         int width = 168;
         width = Math.max(width, minecraft.font.width(title) + 28);
         width = Math.max(width, minecraft.font.width(build) + minecraft.font.width(selected) + 36);
+        width = Math.max(width, minecraft.font.width(mine) + minecraft.font.width(selected) + 36);
         width = Math.max(width, minecraft.font.width(jobs) + minecraft.font.width(selected) + 36);
         width = Math.max(width, minecraft.font.width(info) + minecraft.font.width(selected) + 36);
         width = Math.max(width, minecraft.font.width(link) + minecraft.font.width(selected) + 36);
         int row = 18;
         int textWidth = width - 24;
         int footer = footerHeight(minecraft, how, textWidth);
-        int height = 28 + row * 4 + footer;
+        int height = 28 + row * (showMine ? 5 : 4) + footer;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
         WrightsUi.panel(graphics, x, y, width, height);
@@ -550,10 +593,16 @@ public final class WrightsHud {
         boolean building = WrightsClientState.mode == WrightsClientState.Mode.BUILD
                 || WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
                 || WrightsClientState.mode == WrightsClientState.Mode.SAVING;
-        drawMainRow(graphics, minecraft, x, y + 24, width, building, build, selected);
-        drawMainRow(graphics, minecraft, x, y + 24 + row, width, WrightsClientState.mode == WrightsClientState.Mode.JOBS, jobs, selected);
-        drawMainRow(graphics, minecraft, x, y + 24 + row * 2, width, WrightsClientState.mode == WrightsClientState.Mode.INFO, info, selected);
-        drawMainRow(graphics, minecraft, x, y + 24 + row * 3, width, WrightsClientState.mode == WrightsClientState.Mode.LINK, link, selected);
+        int rowY = y + 24;
+        drawMainRow(graphics, minecraft, x, rowY, width, building, build, selected);
+        rowY += row;
+        if (showMine) {
+            drawMainRow(graphics, minecraft, x, rowY, width, MineTool.active(), mine, selected);
+            rowY += row;
+        }
+        drawMainRow(graphics, minecraft, x, rowY, width, WrightsClientState.mode == WrightsClientState.Mode.JOBS, jobs, selected);
+        drawMainRow(graphics, minecraft, x, rowY + row, width, WrightsClientState.mode == WrightsClientState.Mode.INFO, info, selected);
+        drawMainRow(graphics, minecraft, x, rowY + row * 2, width, WrightsClientState.mode == WrightsClientState.Mode.LINK, link, selected);
         drawFooter(graphics, minecraft, how, x + 12, y + height - footer + 4, textWidth, WrightsUi.MUTED);
     }
 
@@ -572,7 +621,40 @@ public final class WrightsHud {
         return WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
                 && (minecraft.player.isShiftKeyDown() || WrightsClientState.styleHudTicks > 0)
                 || WrightsClientState.mode == WrightsClientState.Mode.BUILD
+                && (minecraft.player.isShiftKeyDown() || WrightsClientState.styleHudTicks > 0)
+                || MineTool.active()
                 && (minecraft.player.isShiftKeyDown() || WrightsClientState.styleHudTicks > 0);
+    }
+
+    /** Shift list for Mining mode: the two styles, with the selected one marked. */
+    private static void drawMineModes(GuiGraphics graphics, Minecraft minecraft) {
+        Component title = Component.translatable("hud.wrights.mine_modes");
+        Component how = WrightsClientState.styleAnnounce
+                ? Component.translatable("hud.wrights.mode_now", Component.translatable(MineTool.styleKey()))
+                : Component.translatable("hud.wrights.mode_how");
+        Component quarry = Component.translatable("hud.wrights.mine_quarry");
+        Component dig = Component.translatable("hud.wrights.mine_dig");
+        Component selected = Component.translatable("hud.wrights.mode_selected");
+        Component crew = buildModesCrewLine();
+        int width = 168;
+        width = Math.max(width, minecraft.font.width(title) + 28);
+        width = Math.max(width, minecraft.font.width(crew) + 28);
+        width = Math.max(width, minecraft.font.width(quarry) + minecraft.font.width(selected) + 36);
+        width = Math.max(width, minecraft.font.width(dig) + minecraft.font.width(selected) + 36);
+        int row = 18;
+        int textWidth = width - 24;
+        int footer = footerHeight(minecraft, how, textWidth);
+        int headerH = 36;
+        int height = headerH + row * 2 + footer;
+        int x = HudAnchor.modeX(graphics.guiWidth(), width);
+        int y = HudAnchor.modeY(graphics.guiHeight(), height);
+        WrightsUi.panel(graphics, x, y, width, height);
+        graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
+        graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
+        drawToolRow(graphics, minecraft, x, y + headerH, width, !MineTool.dig(), quarry, selected);
+        drawToolRow(graphics, minecraft, x, y + headerH + row, width, MineTool.dig(), dig, selected);
+        int foot = WrightsClientState.styleAnnounce ? 0xFFF2C14E : WrightsUi.MUTED;
+        drawFooter(graphics, minecraft, how, x + 12, y + height - footer + 4, textWidth, foot);
     }
 
     private static void drawBuildModes(GuiGraphics graphics, Minecraft minecraft) {

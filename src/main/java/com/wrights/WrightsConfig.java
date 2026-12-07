@@ -67,6 +67,15 @@ public final class WrightsConfig {
                     "Shape mode streams cells during the job — it does not allocate the full list up front.")
             .defineInRange("maxBlocks", 512 * 512 * 512, 1, 512 * 512 * 512);
 
+    /** Longest side of one Quarry or Dig with me box. The client sliders stop here too. */
+    public static final int MAX_MINE_AXIS = 64;
+
+    public static final ModConfigSpec.IntValue MAX_MINE_BLOCKS = BUILDER
+            .comment(
+                    "Largest volume one Quarry or Dig with me job may cover, in blocks. Default 32768 (32 x 32 x 32).",
+                    "No side may be longer than 64. The server keeps one entry per block, so raising this uses more memory.")
+            .defineInRange("maxMineBlocks", 32_768, 1, MAX_MINE_AXIS * MAX_MINE_AXIS * MAX_MINE_AXIS);
+
     public static final ModConfigSpec.IntValue BLOCKS_PER_TICK = BUILDER
             .comment(
                     "How many blocks one wright may place in one server tick. Its tier can place fewer than this.",
@@ -254,6 +263,9 @@ public final class WrightsConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_LINK = BUILDER
             .comment("Binding a digital storage network.")
             .define("link", true);
+    public static final ModConfigSpec.BooleanValue ALLOW_MINING = BUILDER
+            .comment("Mining mode on the controller: Quarry and Dig with me. Mirror mining has its own switch.")
+            .define("mining", true);
 
     public static final ModConfigSpec.BooleanValue ENERGY = BUILDER
             .comment("Placed and worn wrightports spend Forge Energy for each block a wright places, swaps, mines, or voids.")
@@ -628,6 +640,20 @@ public final class WrightsConfig {
 
     public static boolean allowLink() {
         return read(ALLOW_LINK, true);
+    }
+
+    /** Mining mode on the controller (Quarry, Dig with me). */
+    public static boolean allowMining() {
+        return read(ALLOW_MINING, true);
+    }
+
+    /** Mining may remove blocks with no drops. Shares the voidBlocks switch with building. */
+    public static boolean allowMineVoid() {
+        return allowMining() && read(ALLOW_VOID_BLOCKS, true);
+    }
+
+    public static int maxMineBlocks() {
+        return Math.max(1, read(MAX_MINE_BLOCKS, 32_768));
     }
 
     /** Building has a blueprint list, place, mirror, shape, or exchange page to show. */

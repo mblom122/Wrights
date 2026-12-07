@@ -29,6 +29,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     private static final int PAGE_INFO = 3;
     private static final int PAGE_MANAGE = 4;
     private static final int PAGE_HELP = 5;
+    private static final int PAGE_MINING = 6;
     static final int PORT_ROWS = 8;
     private static int savedPage = PAGE_BUILDING;
     private static int savedScroll;
@@ -109,6 +110,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     boolean options;
     boolean infoPage;
     private boolean helpPage;
+    /** Mining mode settings. A page of its own, like Jobs, rather than a Building sub-tool. */
+    private boolean miningPage;
     private final HelpPanel helpPanel = new HelpPanel();
     WrightsButton bindInventory;
     private WrightsButton unbindDigital;
@@ -243,6 +246,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     private final MirrorPanel mirrorPanel = new MirrorPanel(this);
 
+    private final MiningPanel miningPanel = new MiningPanel(this);
+
     private final OptionsPanel optionsPanel = new OptionsPanel(this);
 
     private final InfoPanel infoPanel = new InfoPanel(this);
@@ -285,6 +290,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
                 mode = WrightsClientState.Mode.INFO;
             } else if (last == 6 && WrightsConfig.allowLink()) {
                 mode = WrightsClientState.Mode.LINK;
+            } else if (last == 7 && WrightsConfig.allowMining()) {
+                mode = WrightsClientState.Mode.MINE;
             } else if (last == 2 && WrightsConfig.allowPlace()) {
                 mode = WrightsClientState.Mode.BUILD;
                 buildTool = WrightsClientConfig.LAST_BUILD_TOOL.get();
@@ -295,6 +302,16 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             } else {
                 return false;
             }
+        }
+        if (mode == WrightsClientState.Mode.MINE && WrightsConfig.allowMining()) {
+            miningPage = true;
+            jobsPage = false;
+            options = false;
+            infoPage = false;
+            managePage = false;
+            helpPage = false;
+            clearBuildStrip();
+            return true;
         }
         if (mode == WrightsClientState.Mode.JOBS) {
             jobsPage = true;
@@ -402,7 +419,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         infoPage = savedPage == PAGE_INFO;
         managePage = savedPage == PAGE_MANAGE;
         helpPage = savedPage == PAGE_HELP;
-        boolean building = !jobsPage && !options && !infoPage && !managePage && !helpPage;
+        miningPage = savedPage == PAGE_MINING && WrightsConfig.allowMining();
+        boolean building = !jobsPage && !options && !infoPage && !managePage && !helpPage && !miningPage;
         placePage = building && savedPlace && WrightsConfig.allowPlaceTool();
         exchangePage = building && !placePage && savedExchange && WrightsConfig.allowExchange();
         shapePage = building && !placePage && !exchangePage && savedShape && WrightsConfig.allowShape();
@@ -496,7 +514,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     @Override
     public void removed() {
-        savedPage = helpPage ? PAGE_HELP : managePage ? PAGE_MANAGE : jobsPage ? PAGE_JOBS : options ? PAGE_OPTIONS : infoPage ? PAGE_INFO : PAGE_BUILDING;
+        savedPage = miningPage ? PAGE_MINING : helpPage ? PAGE_HELP : managePage ? PAGE_MANAGE : jobsPage ? PAGE_JOBS : options ? PAGE_OPTIONS : infoPage ? PAGE_INFO : PAGE_BUILDING;
         if (savedPage == PAGE_BUILDING) {
             savedMirror = mirrorPage;
             savedShape = shapePage;
@@ -534,7 +552,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     private void layout() {
         panelW = WrightsUi.fitW(540, this.width);
-        panelH = WrightsUi.fitH(mirrorPage || shapePage || exchangePage || placePage ? 480 : 360, this.height);
+        panelH = WrightsUi.fitH(miningPage || mirrorPage || shapePage || exchangePage || placePage ? 480 : 360, this.height);
         // Leave a lane on the right so JEI can stay open beside Manage / hangar.
         panelX = JeiPreview.left(this.width, panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
@@ -630,10 +648,11 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             suggestRename = false;
         }
         boolean capture = WrightsClientState.mode == WrightsClientState.Mode.CAPTURE;
-        boolean toolModePage = !options && !jobsPage && !infoPage && !managePage && !helpPage
+        boolean toolModePage = !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage
                 && (mirrorPage || shapePage || exchangePage || placePage);
-        boolean building = !options && !jobsPage && !infoPage && !managePage && !helpPage && !toolModePage;
-        placeClose(building, toolModePage);
+        boolean building = !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage && !toolModePage;
+        // Mining has a Use button beside Close, the same as a Building tool page.
+        placeClose(building, toolModePage || miningPage);
         search.setX(listX);
         search.setY(searchY);
         int sortW = sortButton == null ? 0 : sortButton.getWidth();
@@ -659,10 +678,10 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         editButton.visible = building && WrightsConfig.allowEdit();
         deleteButton.visible = building;
         placeShelfButtons(building, any);
-        buildButton.visible = building || toolModePage;
-        buildButton.active = toolModePage ? tool : blueprint && tool && !many;
-        // Mirror arms a tool; "Build" reads like starting a paste job.
-        buildButton.setMessage(Component.translatable(mirrorPage ? "menu.wrights.use" : "menu.wrights.build"));
+        buildButton.visible = building || toolModePage || miningPage;
+        buildButton.active = toolModePage || miningPage ? tool : blueprint && tool && !many;
+        // Mirror and Mining arm a tool; "Build" reads like starting a paste job.
+        buildButton.setMessage(Component.translatable(mirrorPage || miningPage ? "menu.wrights.use" : "menu.wrights.build"));
         renameButton.visible = building;
         discardButton.visible = building && (capture || WrightsClientState.mode == WrightsClientState.Mode.SAVING);
         resumeButton.visible = building && capture;
@@ -792,14 +811,14 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         WrightsUi.scrim(graphics, this.width, this.height);
         WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
-        if ((mirrorPage || shapePage || exchangePage || placePage) && !options && !jobsPage && !infoPage && !managePage && !helpPage) {
+        if ((mirrorPage || shapePage || exchangePage || placePage) && !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage) {
             int x = listX - 2;
             int width = panelX + panelW - 12 - x;
             int top = panelY + 34;
             WrightsUi.inset(graphics, x, top, width, wideCardBottom() - top);
             return;
         }
-        if (options || jobsPage || infoPage || managePage || helpPage) {
+        if (options || jobsPage || infoPage || managePage || helpPage || miningPage) {
             int x = listX - 2;
             int width = panelX + panelW - 12 - x;
             int top = jobsPage ? jobsPanel.jobsInsetY() : panelY + 34;
@@ -818,7 +837,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (managePage) {
             portManagePanel.reconcilePlaced();
         }
-        boolean blueprints = !options && !jobsPage && !infoPage && !managePage && !helpPage && !mirrorPage && !shapePage && !exchangePage && !placePage;
+        boolean blueprints = !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage && !mirrorPage && !shapePage && !exchangePage && !placePage;
         if (blueprints) {
             BlueprintList.Row row = selectedRow();
             syncDetailScrollLayout(true, row != null && !row.folder() && marked.size() <= 1);
@@ -836,13 +855,15 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
                 drawBuildSubs(graphics);
             }
         }
+        if (taskMiningY() >= 0) {
+            drawTask(graphics, Component.translatable("menu.wrights.mining"), miningPage, false, taskMiningY());
+        }
         if (taskJobsY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.jobs"), jobsPage, false, taskJobsY());
         }
         if (taskManageY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.manage"), managePage, false, taskManageY());
         }
-        drawTask(graphics, Component.translatable("menu.wrights.mining"), false, true, taskMiningY());
         if (taskInfoY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.info"), infoPage, false, taskInfoY());
         }
@@ -857,6 +878,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             int hh = panelH - 76;
             helpPanel.layout(hx, hy, hw, hh, this.font);
             helpPanel.render(graphics, this.font, mouseX, mouseY);
+        } else if (miningPage) {
+            miningPanel.render(graphics, mouseX, mouseY);
         } else if (options) {
             optionsPanel.renderOptions(graphics, mouseX, mouseY);
         } else if (infoPage) {
@@ -932,7 +955,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         int bannerW = Math.min(cardW - 8, Math.round(textW * scale) + 24);
         int bannerH = Math.round(10 * scale) + 14;
         int bannerX = cardX + (cardW - bannerW) / 2;
-        int bannerY = jobsPage || managePage || options || infoPage || helpPage || mirrorPage || shapePage || exchangePage || placePage
+        int bannerY = jobsPage || managePage || options || infoPage || helpPage || miningPage || mirrorPage || shapePage || exchangePage || placePage
                 ? jobsPanel.jobsInsetY() + 4
                 : panelY + 8;
         int fill = flash ? 0xF0481018 : 0xE0321018;
@@ -974,7 +997,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     }
 
     private boolean buildingPage() {
-        return !options && !jobsPage && !infoPage && !managePage && !helpPage;
+        return !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage;
     }
 
     private void rememberStrip() {
@@ -1047,6 +1070,12 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         }
         if (infoPage && !WrightsConfig.allowInfo()) {
             infoPage = false;
+        }
+        if (miningPage && !WrightsConfig.allowMining()) {
+            miningPage = false;
+        }
+        if (!WrightsConfig.allowMineVoid() && WrightsClientConfig.MINE_VOID.get()) {
+            WrightsClientConfig.setMineVoid(false);
         }
         if (!WrightsConfig.showBuilding() && buildingPage()) {
             if (WrightsConfig.allowJobs()) {
@@ -1155,15 +1184,15 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         return y;
     }
 
-    private int taskJobsY() {
+    private int taskMiningY() {
         return mainTaskY(0);
     }
 
-    private int taskManageY() {
+    private int taskJobsY() {
         return mainTaskY(1);
     }
 
-    private int taskMiningY() {
+    private int taskManageY() {
         return mainTaskY(2);
     }
 
@@ -1179,13 +1208,13 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         return mainTaskY(5);
     }
 
-    /** Jobs, manage, mining, info, options, help — packed under whatever building left behind. */
+    /** Mining, jobs, manage, info, options, help — packed under whatever building left behind. */
     private int mainTaskY(int slot) {
         int y = WrightsConfig.showBuilding() ? (buildingPage() ? subsBottom() : 26) : 0;
         boolean[] show = {
+                WrightsConfig.allowMining(),
                 WrightsConfig.allowJobs(),
                 WrightsConfig.allowManage(),
-                true,
                 WrightsConfig.allowInfo(),
                 true,
                 true
@@ -1229,9 +1258,6 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         }
         if (last < 0) {
             last = taskInfoY();
-        }
-        if (last < 0) {
-            last = taskMiningY();
         }
         return Math.max(22, last + 24);
     }
@@ -1456,6 +1482,16 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             }
             return true;
         }
+        if (miningPage) {
+            // Use and Close are real widgets; the rest of the card belongs to the panel.
+            if (overWidget(mouseX, mouseY)) {
+                return super.mouseClickedScaled(mouseX, mouseY, button);
+            }
+            if (button == 0) {
+                miningPanel.click(mouseX, mouseY);
+            }
+            return true;
+        }
         if (managePage) {
             if (button == 0 && portManagePanel.clickClearPortHighlights(mouseX, mouseY)) {
                 return true;
@@ -1535,8 +1571,20 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         return true;
     }
 
-    /** Left-nav task buttons (Building, Jobs, Manage, Info, Options, Help). Returns true when one was hit. */
+    /** Left-nav task buttons (Building, Mining, Jobs, Manage, Info, Options, Help). Returns true when one was hit. */
     private boolean clickNav(double mouseX, double mouseY, int button) {
+        if (button == 0 && hitTask(mouseX, mouseY, taskMiningY())) {
+            rememberStrip();
+            leaveManage();
+            options = false;
+            jobsPage = false;
+            infoPage = false;
+            helpPage = false;
+            miningPage = true;
+            setFocused(null);
+            refresh();
+            return true;
+        }
         if (button == 0 && hitTask(mouseX, mouseY, taskBuildingY())) {
             boolean stay = buildingPage();
             leaveManage();
@@ -1544,6 +1592,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             jobsPage = false;
             infoPage = false;
             helpPage = false;
+            miningPage = false;
             if (!stay) {
                 placePage = savedPlace && WrightsConfig.allowPlaceTool();
                 exchangePage = !placePage && savedExchange && WrightsConfig.allowExchange();
@@ -1560,6 +1609,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             jobsPage = true;
             infoPage = false;
             helpPage = false;
+            miningPage = false;
             setFocused(null);
             refresh();
             PacketDistributor.sendToServer(new BlueprintPayloads.PlacedPortsAsk());
@@ -1577,6 +1627,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             jobsPage = false;
             infoPage = false;
             helpPage = false;
+            miningPage = false;
             if (!managePage) {
                 manageTab = 0;
             }
@@ -1594,6 +1645,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             jobsPage = false;
             infoPage = true;
             helpPage = false;
+            miningPage = false;
             setFocused(null);
             requestDigitalInfo();
             refresh();
@@ -1606,6 +1658,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             jobsPage = false;
             infoPage = false;
             helpPage = false;
+            miningPage = false;
             setFocused(null);
             refresh();
             return true;
@@ -1617,6 +1670,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             jobsPage = false;
             infoPage = false;
             helpPage = true;
+            miningPage = false;
             setFocused(null);
             refresh();
             return true;
@@ -2020,6 +2074,10 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (helpPage && helpPanel.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
+        if (miningPage) {
+            // Nothing to scroll here; swallow it so a Building page flagged underneath does not move.
+            return true;
+        }
         if (infoPage) {
             infoScroll = Mth.clamp(infoScroll - (int) Math.signum(scrollY), 0, infoMaxScroll);
             savedInfoScroll = infoScroll;
@@ -2223,6 +2281,18 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     /** Blueprints Build, or arm Place / Mirror / Shape / Exchange from that page. */
     private void onBuildClick() {
+        if (miningPage) {
+            // Checked first: a Building tool page can still be flagged underneath this one.
+            if (!requireTool()) {
+                return;
+            }
+            WrightsClientState.enterMine();
+            WrightsClientState.mainPicker = false;
+            WrightsClientState.styleHudTicks = WrightsClientState.STYLE_HUD_TICKS;
+            WrightsClientState.styleAnnounce = true;
+            this.minecraft.setScreen(null);
+            return;
+        }
         if (shapePage || placePage || mirrorPage || exchangePage) {
             armToolMode();
             return;

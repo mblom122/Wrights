@@ -128,6 +128,8 @@ public final class SelectionRenderer {
         } else if (guiOk && mirrorBlocks()) {
             drawMirrorBlockGhosts(pose, buffers, camera, minecraft);
             drawMirrorMine(pose, buffers, camera, minecraft);
+        } else if (guiOk && MineTool.active()) {
+            drawMinePreview(pose, buffers, camera, player);
         }
         if (guiOk && WrightsClientState.mode == WrightsClientState.Mode.BUILD
                 && (WrightsClientState.bindSupply || WrightsClientState.portChestAim() || WrightsClientState.supplyBound)) {
@@ -662,6 +664,29 @@ public final class SelectionRenderer {
         buffers.endBatch();
     }
 
+    /** Mining jobs up to this many blocks mark each block; bigger ones draw one box around the dig. */
+    private static final long MINE_MARK_CELLS = 216L;
+
+    /** The box a right-click would dig in Mining mode: Quarry at the aimed block, Dig with me in front of the player. */
+    private static void drawMinePreview(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, LocalPlayer player) {
+        if (!WrightsConfig.allowMining()) {
+            return;
+        }
+        int[] box = MineTool.previewBox(player);
+        if (box == null) {
+            return;
+        }
+        boolean fits = com.wrights.blueprint.MineBoxes.fits(box, WrightsConfig.MAX_MINE_AXIS, WrightsConfig.maxMineBlocks());
+        // Dig with me is dim until it is switched on; a Quarry that is over the server cap pulses faster.
+        boolean live = !MineTool.dig() || MineTool.digActive;
+        float pulse = 0.55F + 0.35F * (float) Math.sin(System.currentTimeMillis() / (fits ? 280.0D : 90.0D));
+        float alpha = (live ? 0.9F : 0.4F) * pulse;
+        AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+        buffers.endBatch(RenderType.lines());
+    }
+
     /** Red borders left on a mirror mine job until each block is broken. */
     private static void drawMineMarks(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
         if (minecraft.level == null || WrightsClientState.activeBuilds.isEmpty()) {
@@ -674,6 +699,17 @@ public final class SelectionRenderer {
         boolean drawn = false;
         for (WrightsClientState.ActiveBuild build : WrightsClientState.activeBuilds.values()) {
             if (!build.mine() || (!build.dimension().isEmpty() && !build.dimension().equals(here))) {
+                continue;
+            }
+            // A big Quarry only sends a sample of its blocks, so outline the whole dig instead of scattered cells.
+            if ((long) build.clipX() * build.clipY() * build.clipZ() > MINE_MARK_CELLS) {
+                BlockPos origin = build.origin();
+                AABB bounds = new AABB(
+                        origin.getX(), origin.getY(), origin.getZ(),
+                        origin.getX() + build.clipX(), origin.getY() + build.clipY(), origin.getZ() + build.clipZ())
+                        .inflate(0.02D);
+                drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+                drawn = true;
                 continue;
             }
             for (WrightsClientState.Ghost ghost : build.ghosts()) {

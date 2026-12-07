@@ -22,6 +22,7 @@ public final class HelpTopics {
             new Topic("shape", "help.wrights.nav.shape"),
             new Topic("exchange", "help.wrights.nav.exchange"),
             new Topic("bind", "help.wrights.nav.bind"),
+            new Topic("mining", "help.wrights.nav.mining"),
             new Topic("jobs", "help.wrights.nav.jobs"),
             new Topic("work", "help.wrights.nav.work"),
             new Topic("ports", "help.wrights.nav.ports"),
@@ -57,6 +58,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.modes.p1"),
                     line("H", "help.wrights.modes.h2"),
                     line("P", "help.wrights.modes.p_build"),
+                    line("P", "help.wrights.modes.p_mine"),
                     line("P", "help.wrights.modes.p_jobs"),
                     line("P", "help.wrights.modes.p_info"),
                     line("P", "help.wrights.modes.p_link"),
@@ -117,6 +119,17 @@ public final class HelpTopics {
                     line("P", "help.wrights.place.p2"),
                     line("K", "Right-click|Shift+Right-click|Ctrl+Shift+Right-click|Middle-click|Ctrl+Scroll"),
                     line("T", "help.wrights.place.tip")
+            };
+            case "mining" -> new Line[] {
+                    line("H", "help.wrights.mining.h1"),
+                    line("P", "help.wrights.mining.p1"),
+                    line("H", "help.wrights.mining.h2"),
+                    line("P", "help.wrights.mining.p_quarry"),
+                    line("P", "help.wrights.mining.p_dig"),
+                    line("H", "help.wrights.mining.h3"),
+                    line("P", "help.wrights.mining.p_rules"),
+                    line("K", "Right-click|Shift+Scroll|Ctrl+Scroll|Ctrl+Shift+Right-click"),
+                    line("T", "help.wrights.mining.tip")
             };
             case "exchange" -> new Line[] {
                     line("H", "help.wrights.exchange.h1"),

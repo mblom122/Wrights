@@ -352,7 +352,7 @@ public final class MirrorLaunch {
     }
 
     /** The tool that mined the block. Its enchantments, including a modded silk touch, decide the drops. */
-    private static ItemStack miningTool(ServerPlayer player) {
+    static ItemStack miningTool(ServerPlayer player) {
         ItemStack main = player.getMainHandItem();
         if (!(main.getItem() instanceof ControllerItem) && !main.isEmpty()) {
             return main.copy();

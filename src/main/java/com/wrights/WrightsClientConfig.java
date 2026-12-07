@@ -125,8 +125,32 @@ public final class WrightsClientConfig {
             .comment("Blocks in front of you when a paste is not aimed at a block.")
             .defineInRange("placeZ", 1, -32, 32);
     public static final ModConfigSpec.IntValue LAST_MODE = BUILDER
-            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link.")
-            .defineInRange("lastMode", 0, 0, 6);
+            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining.")
+            .defineInRange("lastMode", 0, 0, 7);
+    public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
+            .comment("Mining mode style: 0 Quarry, 1 Dig with me.")
+            .defineInRange("mineStyle", 0, 0, 1);
+    public static final ModConfigSpec.IntValue MINE_WIDTH = BUILDER
+            .comment("Quarry: blocks across the face you aim at. Max 64.")
+            .defineInRange("mineWidth", 5, 1, 64);
+    public static final ModConfigSpec.IntValue MINE_HEIGHT = BUILDER
+            .comment("Quarry: blocks up the face you aim at, or away from you when you aim at the ground. Max 64.")
+            .defineInRange("mineHeight", 5, 1, 64);
+    public static final ModConfigSpec.IntValue MINE_DEPTH = BUILDER
+            .comment("Quarry: blocks dug into the face you aim at. Max 64.")
+            .defineInRange("mineDepth", 5, 1, 64);
+    public static final ModConfigSpec.IntValue DIG_WIDTH = BUILDER
+            .comment("Dig with me: tunnel width. Max 9.")
+            .defineInRange("digWidth", 3, 1, 9);
+    public static final ModConfigSpec.IntValue DIG_HEIGHT = BUILDER
+            .comment("Dig with me: tunnel height from your feet. Max 9.")
+            .defineInRange("digHeight", 3, 1, 9);
+    public static final ModConfigSpec.IntValue DIG_AHEAD = BUILDER
+            .comment("Dig with me: blocks cleared in front of you. Max 12.")
+            .defineInRange("digAhead", 4, 1, 12);
+    public static final ModConfigSpec.BooleanValue MINE_VOID = BUILDER
+            .comment("Mining mode removes blocks with no drops.")
+            .define("mineVoid", false);
     public static final ModConfigSpec.IntValue LAST_STYLE = BUILDER
             .comment("Last new-blueprint tool. 0 corners, 1 box, 2 move.")
             .defineInRange("lastStyle", 1, 0, 2);
@@ -710,7 +734,7 @@ public final class WrightsClientConfig {
     }
 
     public static void setLastMode(int mode, int style, int buildTool, String buildId) {
-        LAST_MODE.set(clamp(mode, 0, 6));
+        LAST_MODE.set(clamp(mode, 0, 7));
         LAST_STYLE.set(clamp(style, 0, 2));
         LAST_BUILD_TOOL.set(clamp(buildTool, 0, 5));
         LAST_BUILD.set(buildId == null ? "" : buildId);
@@ -847,6 +871,82 @@ public final class WrightsClientConfig {
 
     public static void setPlaceStairsUp(boolean up) {
         PLACE_STAIRS_UP.set(up);
+        save();
+    }
+
+    /** Mining mode style: 0 Quarry, 1 Dig with me. */
+    public static int mineStyle() {
+        return clamp(MINE_STYLE.get(), 0, 1);
+    }
+
+    public static void setMineStyle(int style) {
+        MINE_STYLE.set(clamp(style, 0, 1));
+        if (mineStyle() != 1) {
+            com.wrights.client.MineTool.digActive = false;
+        }
+        save();
+    }
+
+    public static int mineWidth() {
+        return MINE_WIDTH.get();
+    }
+
+    public static void setMineWidth(int width) {
+        MINE_WIDTH.set(clamp(width, 1, WrightsConfig.MAX_MINE_AXIS));
+        save();
+    }
+
+    public static int mineHeight() {
+        return MINE_HEIGHT.get();
+    }
+
+    public static void setMineHeight(int height) {
+        MINE_HEIGHT.set(clamp(height, 1, WrightsConfig.MAX_MINE_AXIS));
+        save();
+    }
+
+    public static int mineDepth() {
+        return MINE_DEPTH.get();
+    }
+
+    public static void setMineDepth(int depth) {
+        MINE_DEPTH.set(clamp(depth, 1, WrightsConfig.MAX_MINE_AXIS));
+        save();
+    }
+
+    public static int digWidth() {
+        return DIG_WIDTH.get();
+    }
+
+    public static void setDigWidth(int width) {
+        DIG_WIDTH.set(clamp(width, 1, 9));
+        save();
+    }
+
+    public static int digHeight() {
+        return DIG_HEIGHT.get();
+    }
+
+    public static void setDigHeight(int height) {
+        DIG_HEIGHT.set(clamp(height, 1, 9));
+        save();
+    }
+
+    public static int digAhead() {
+        return DIG_AHEAD.get();
+    }
+
+    public static void setDigAhead(int ahead) {
+        DIG_AHEAD.set(clamp(ahead, 1, 12));
+        save();
+    }
+
+    public static boolean mineVoid() {
+        return MINE_VOID.get() && WrightsConfig.allowMineVoid();
+    }
+
+    public static void setMineVoid(boolean voiding) {
+        MINE_VOID.set(voiding);
         save();
     }
 

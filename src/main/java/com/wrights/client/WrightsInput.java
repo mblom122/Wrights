@@ -103,6 +103,7 @@ public final class WrightsInput {
         wasHeld = held;
         if (!held) {
             WrightsClientState.bridgeActive = false;
+            MineTool.stop();
             WrightsClientState.noteUnequipped();
             // World placement/capture UIs need the tool; the main menu and library edit do not.
             if (minecraft.screen instanceof BlueprintAdjustScreen
@@ -119,6 +120,7 @@ public final class WrightsInput {
         if (held) {
             WrightsClientState.tickFollow();
             WrightsClientState.tickBridge();
+            MineTool.tick();
         }
         while (MENU.consumeClick()) {
             if (minecraft.screen != null && minecraft.screen.getFocused() instanceof EditBox) {
@@ -304,6 +306,18 @@ public final class WrightsInput {
             useBuildClick(event.getEntity(), event.getPos(), event.getFace(), event.getHitVec());
             return;
         }
+        if (MineTool.active() && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            event.setUseBlock(TriState.FALSE);
+            event.setUseItem(TriState.FALSE);
+            if (boundThisClick) {
+                return;
+            }
+            boundThisClick = true;
+            useMineClick(event.getEntity());
+            return;
+        }
         if (WrightsClientState.mode == WrightsClientState.Mode.JOBS && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
@@ -362,6 +376,16 @@ public final class WrightsInput {
                 return;
             }
             useBuildClick(event.getEntity(), null, null, null);
+            return;
+        }
+        if (MineTool.active() && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
+            // A block click reaches here a second time through the item; act once.
+            if (boundThisClick) {
+                return;
+            }
+            boundThisClick = true;
+            useMineClick(event.getEntity());
             return;
         }
         if (WrightsClientState.mode == WrightsClientState.Mode.JOBS && Minecraft.getInstance().screen == null) {
@@ -624,6 +648,15 @@ public final class WrightsInput {
         return null;
     }
 
+    /** Mining mode: right-click starts a Quarry or toggles Dig with me. Ctrl+Shift opens the Mining page. */
+    private static void useMineClick(net.minecraft.world.entity.player.Player player) {
+        if (menuChord(player)) {
+            openToolMenu();
+            return;
+        }
+        MineTool.click(player);
+    }
+
     private static void openAimedJob() {
         BlueprintPayloads.JobLine job = WrightsClientState.jobAimed();
         if (job != null) {
@@ -669,6 +702,12 @@ public final class WrightsInput {
             return;
         }
         if (control) {
+            // Mining: Ctrl+scroll changes Quarry depth, or how far ahead Dig with me clears.
+            if (MineTool.active() && com.wrights.WrightsConfig.allowMining()) {
+                MineTool.scroll(event.getScrollDeltaY() > 0.0D ? 1 : -1);
+                event.setCanceled(true);
+                return;
+            }
             // Place Bridge: Ctrl+scroll adjusts how far ahead the path builds (1–12).
             if (WrightsClientState.placeToolActive()
                     && com.wrights.WrightsConfig.allowPlaceTool()
@@ -734,6 +773,9 @@ public final class WrightsInput {
         if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
                 || WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
             WrightsClientState.cycleBuildTool(event.getScrollDeltaY() > 0.0D ? -1 : 1);
+            event.setCanceled(true);
+        } else if (MineTool.active()) {
+            MineTool.cycleStyle(event.getScrollDeltaY() > 0.0D ? -1 : 1);
             event.setCanceled(true);
         }
     }

@@ -45,7 +45,9 @@ public final class WrightsClientState {
         JOBS,
         MANAGE,
         INFO,
-        LINK
+        LINK,
+        /** Mining: Quarry and Dig with me. Last, so the ordinals the server sends for the others stay put. */
+        MINE
     }
 
     public static Mode mode = Mode.NONE;
@@ -724,6 +726,7 @@ public final class WrightsClientState {
             case MANAGE -> 4;
             case INFO -> 5;
             case LINK -> 6;
+            case MINE -> 7;
             default -> 0;
         };
         if (modeId == 0) {
@@ -896,6 +899,10 @@ public final class WrightsClientState {
             enterLink();
             return;
         }
+        if (last == 7 && WrightsConfig.allowMining()) {
+            enterMine();
+            return;
+        }
         if (last == 2 && WrightsConfig.allowPlace()) {
             java.util.UUID id = net.minecraft.Util.NIL_UUID;
             String raw = com.wrights.WrightsClientConfig.LAST_BUILD.get();
@@ -1038,6 +1045,17 @@ public final class WrightsClientState {
         rememberMode();
     }
 
+    /** Mining mode. Dig with me always starts switched off. */
+    public static void enterMine() {
+        leaveCapture();
+        mode = Mode.MINE;
+        clearBuildAims();
+        clearPortChestAim();
+        MineTool.stop();
+        updateFlags();
+        rememberMode();
+    }
+
     /** True once New has been left for Build, so coming back starts a blank capture. */
     private static boolean captureDirty;
     /** Server generation at the moment New was cleared. Older syncs must not restore that box. */
@@ -1079,12 +1097,15 @@ public final class WrightsClientState {
     }
 
     /**
-     * Controller scroll tasks. Manage is only on the B menu now.
-     * Ids: 0 Building, 1 Jobs, 2 Info, 3 Link.
+     * Controller scroll tasks, in scroll order. Manage is only on the B menu now.
+     * Ids: 0 Building, 4 Mining, 1 Jobs, 2 Info, 3 Link.
      */
     private static int[] mainModes() {
         int count = 0;
         if (WrightsConfig.showBuilding()) {
+            count++;
+        }
+        if (WrightsConfig.allowMining()) {
             count++;
         }
         if (WrightsConfig.allowJobs()) {
@@ -1100,6 +1121,9 @@ public final class WrightsClientState {
         int n = 0;
         if (WrightsConfig.showBuilding()) {
             modes[n++] = 0;
+        }
+        if (WrightsConfig.allowMining()) {
+            modes[n++] = 4;
         }
         if (WrightsConfig.allowJobs()) {
             modes[n++] = 1;
@@ -1131,6 +1155,7 @@ public final class WrightsClientState {
             case JOBS -> 1;
             case INFO -> 2;
             case LINK -> 3;
+            case MINE -> 4;
             default -> -1;
         };
         int at = 0;
@@ -1152,6 +1177,8 @@ public final class WrightsClientState {
             enterJobs();
         } else if (next == 2) {
             enterInfo();
+        } else if (next == 4) {
+            enterMine();
         } else {
             enterLink();
         }
@@ -1370,6 +1397,7 @@ public final class WrightsClientState {
             // Client tasks (and Build) must not be wiped to Ready by a late CaptureCancel NONE sync.
             boolean keepTask = previous == Mode.JOBS || previous == Mode.MANAGE
                     || previous == Mode.INFO || previous == Mode.LINK
+                    || previous == Mode.MINE
                     || previous == Mode.BUILD;
             if (incoming == Mode.NONE && keepTask) {
                 cornerA = null;

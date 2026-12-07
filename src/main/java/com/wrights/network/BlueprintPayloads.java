@@ -2267,6 +2267,34 @@ public final class BlueprintPayloads {
         }
     }
 
+    /**
+     * Mining mode: one Quarry box, or the next stretch of a Dig with me tunnel.
+     * Only the corners travel; the server reads the blocks itself.
+     */
+    public record MineArea(BlockPos min, BlockPos max, int style, boolean voidBlocks, int drones) implements CustomPacketPayload {
+        public static final int QUARRY = 0;
+        public static final int DIG = 1;
+        public static final Type<MineArea> TYPE = payloadType("mine_area");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MineArea> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineArea::read);
+
+        public void write(RegistryFriendlyByteBuf buf) {
+            buf.writeBlockPos(min);
+            buf.writeBlockPos(max);
+            buf.writeVarInt(style);
+            buf.writeBoolean(voidBlocks);
+            buf.writeVarInt(Math.max(0, drones));
+        }
+
+        public static MineArea read(RegistryFriendlyByteBuf buf) {
+            return new MineArea(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt());
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record ShapePlace(BlockPos pos, int face, boolean useAnchor, boolean anchorSet, BlockPos anchor, int kind, int size, int height, int thickness, int plane, int yaw, int pivot, boolean hollow, boolean voidBlocks, boolean force, boolean lookPinned, int fillMode, int orderBatch, String materials, String supplyOrder, boolean exchange, String fromMaterials, boolean silk, int drones, boolean placeTool, boolean queue) implements CustomPacketPayload {
         public static final Type<ShapePlace> TYPE = payloadType("shape_place");
         public static final StreamCodec<RegistryFriendlyByteBuf, ShapePlace> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), ShapePlace::read);

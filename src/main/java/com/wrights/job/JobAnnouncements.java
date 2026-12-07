@@ -93,6 +93,7 @@ public final class JobAnnouncements {
                 || text.equals(Component.translatable("message.wrights.all_skipped").getString())
                 || text.equals(Component.translatable("message.wrights.shape_nowhere").getString())
                 || text.equals(Component.translatable("message.wrights.mine_none").getString())
+                || text.equals(Component.translatable("message.wrights.mine_nothing").getString())
                 || text.equals(Component.translatable("message.wrights.exchange_none").getString());
     }
 

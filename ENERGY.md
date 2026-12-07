@@ -36,7 +36,7 @@ How they combine:
 - A normal place is 75. Clearing a block first, then placing, is 75 + 250.
 - A mirrored place is 100, plus 250 when that cell is cleared first.
 - Exchange is 150 for the swap. The void cost is not added on top.
-- Mining is 125. Mining with void drops is 250, and the mine cost is not added on top.
+- Mining is 125. Mining with void drops is 250, and the mine cost is not added on top. Mirror mining, Quarry, and Dig with me all pay this.
 
 The buffer is charged for the whole block at once. It does not take a partial payment.
 

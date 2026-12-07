@@ -886,6 +886,17 @@ public final class JobManager {
             }
             return false;
         }
+        return startMine(player, schematic, anchor, any, voiding, tool, "Mirror - Mine", 0);
+    }
+
+    /**
+     * One wright job that breaks every block in the schematic. Mirror mining and Mining mode both end here.
+     * {@code drones} is how many wrights the player asked for; 0 sends as many as the job has room for.
+     */
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones) {
+        if (player == null || schematic == null || schematic.blockCount() == 0) {
+            return false;
+        }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         if (!jobSlotOpen(player, library)) {
             return false;
@@ -904,19 +915,21 @@ public final class JobManager {
         job.setMineAny(any);
         job.setMineVoid(voiding);
         job.setMineTool(tool);
-        job.setBlueprintName("Mirror - Mine");
+        job.setBlueprintName(title == null || title.isBlank() ? "Mirror - Mine" : title);
         job.setAnchor(anchor == null ? origin : anchor);
+        int wanted = Math.max(0, drones);
         if (!instant(player) && CrewRoster.freeUnits(player, library, job, 1).isEmpty()) {
             int room = CrewRoster.crewRoom(schematic, job);
-            job.setCrewQuota(room);
+            int quota = wanted > 0 ? Math.min(wanted, room) : room;
+            job.setCrewQuota(quota);
             job.setQueued(true);
             library.addJob(job);
-            noteQueued(player, job, room);
+            noteQueued(player, job, quota);
             BlueprintNetwork.showJobHologram(player, job, schematic);
             BlueprintNetwork.syncJobs(player);
             return true;
         }
-        if (!instant(player) && !CrewRoster.assignCrew(player, job, schematic, 0)) {
+        if (!instant(player) && !CrewRoster.assignCrew(player, job, schematic, wanted)) {
             library.removeSchematic(schematic.id());
             return false;
         }
@@ -1562,12 +1575,18 @@ public final class JobManager {
         if (job.mining()) {
             BlueprintNetwork.clearJobHologram(player, job.id());
             BlueprintNetwork.syncJobs(player);
+            boolean mineTool = com.wrights.blueprint.MineLaunch.mineTitle(job.blueprintName());
             if (placed == 0 && skipped > 0) {
                 detail = Component.translatable("hud.wrights.done_mined", placed, skipped);
             } else if (placed == 0) {
-                detail = Component.translatable("message.wrights.mine_none");
+                detail = Component.translatable(mineTool ? "message.wrights.mine_nothing" : "message.wrights.mine_none");
             } else {
                 detail = Component.translatable("hud.wrights.done_mined", placed, skipped);
+            }
+            if (com.wrights.blueprint.MineLaunch.digTitle(job.blueprintName())) {
+                // Dig with me finishes a stretch every few steps. History keeps each one; the toast would bury the screen.
+                JobAnnouncements.noteHistory(player, library, job, JobEventLog.COMPLETED, JobAnnouncements.withOperations(detail, job).getString());
+                return;
             }
             JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(detail, job));
             return;

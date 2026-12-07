@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Features
+- **Mining mode.** The controller has a new main mode beside Build: hold Ctrl+Shift and scroll to Mining, or open the Mining page in the B menu. Wrights mine one block per action and need no pickaxe yet.
+  - **Quarry** digs a box into the block face you aim at. Set width, height, and depth on the Mining page, or Ctrl+scroll for depth. A red outline shows the dig before you right-click. Up to 64 blocks on a side and 32,768 blocks per job.
+  - **Dig with me** keeps a tunnel open in front of you as you walk. Right-click switches it on and off, and Ctrl+scroll sets how far ahead it clears.
+  - Void mined blocks destroys what is dug instead of returning drops.
+  - Fluids, unbreakable blocks, and blocks that store items or settings are left alone.
+  - Server owners can turn the mode off with `mining` and change the size limit with `maxMineBlocks` in `wrights-server.toml`.
+
 ### Changes
 - Fabricator Heads now draw more energy per block the higher their tier (Scout +10% up to Apex +80%), and no Power Core covers it. A wright with Apex in every slot pays 135 FE to place a block instead of 75. Basic wrights cost the same as before.
 
