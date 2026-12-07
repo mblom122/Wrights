@@ -81,13 +81,36 @@ public class MaterialsScreen extends WrightsScaledScreen {
             boolean placeSettings,
             boolean placeAll,
             Screen parent) {
+        request(id, clipX, clipY, clipZ, placeFluids, placeNbt, placeSettings, placeAll, null, 0, 0, 0, parent);
+    }
+
+    /**
+     * With {@code anchor} set (the blueprint is placed), stock also counts the wrightport chests that cover that
+     * spot, as Build does. Stock always follows the supply order from Options.
+     */
+    public static void request(
+            UUID id,
+            int clipX,
+            int clipY,
+            int clipZ,
+            boolean placeFluids,
+            boolean placeNbt,
+            boolean placeSettings,
+            boolean placeAll,
+            net.minecraft.core.BlockPos anchor,
+            int pivotX,
+            int pivotY,
+            int pivotZ,
+            Screen parent) {
         if (id == null) {
             return;
         }
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         minecraft.setScreen(new MaterialsScreen(id, parent));
         PacketDistributor.sendToServer(new BlueprintPayloads.MaterialsRequest(
-                id, clipX, clipY, clipZ, placeFluids, placeNbt, placeSettings, placeAll));
+                id, clipX, clipY, clipZ, placeFluids, placeNbt, placeSettings, placeAll,
+                anchor != null, anchor, pivotX, pivotY, pivotZ,
+                com.wrights.blueprint.ShapeSupply.encode(WrightsClientConfig.shapeSupplyOrder())));
     }
 
     public static void show(BlueprintPayloads.Materials payload) {

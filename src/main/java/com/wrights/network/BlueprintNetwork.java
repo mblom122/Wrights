@@ -31,7 +31,9 @@ public final class BlueprintNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        // Raise when a payload's fields change, so a client on another version is refused at login, not mid-game.
+        // 2: MaterialsRequest carries the placed spot and supply order.
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
         registrar.playToServer(BlueprintPayloads.LibraryMove.TYPE, BlueprintPayloads.LibraryMove.STREAM_CODEC, BlueprintNetwork::libraryMove);
         registrar.playToServer(BlueprintPayloads.ShelfEdit.TYPE, BlueprintPayloads.ShelfEdit.STREAM_CODEC, BlueprintNetwork::shelf);
@@ -303,7 +305,12 @@ public final class BlueprintNetwork {
                 payload.placeFluids(),
                 payload.placeNbt(),
                 payload.placeSettings(),
-                payload.placeAll()));
+                payload.placeAll(),
+                payload.site() ? payload.anchor() : null,
+                payload.pivotX(),
+                payload.pivotY(),
+                payload.pivotZ(),
+                payload.supplyOrder()));
     }
 
     private static void edit(BlueprintPayloads.BeginEdit payload, IPayloadContext context) {

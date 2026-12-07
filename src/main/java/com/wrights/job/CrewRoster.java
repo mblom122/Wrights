@@ -1037,6 +1037,34 @@ public final class CrewRoster {
         return CrewGap.OUT_OF_RANGE;
     }
 
+    /**
+     * Why a queued job may never start: no wright of this player can reach it at all, busy or not. Null when
+     * one can, so the plain queue message stands. A personal wrightport counts only in its Curios slot.
+     */
+    static String queueBlocker(ServerPlayer player, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level == null) {
+            return null;
+        }
+        BlockPos[] box = JobManager.jobBox(job);
+        boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
+        WrightHomes.Reach reach = WrightHomes.reach(player, level, box[0], box[1], near, id -> true);
+        if ((near ? reach.personal() : 0) + reach.portWrights() > 0) {
+            return null;
+        }
+        boolean wearing = !Wrightports.worn(player).isEmpty();
+        if (!wearing && player.getInventory().hasAnyMatching(stack -> stack.getItem() instanceof com.wrights.item.PersonalWrightportItem)) {
+            return "message.wrights.queued_wear_port";
+        }
+        if (reach.personal() > 0) {
+            return "message.wrights.queued_out_of_range";
+        }
+        if (wearing || reach.ports() > 0) {
+            return "message.wrights.queued_port_empty";
+        }
+        return "message.wrights.queued_no_wrights";
+    }
+
     /** Points at the nearest wrightport for ten seconds when a build cannot take one. */
     static void glowClosestPort(ServerPlayer player, ServerLevel level, BlockPos site) {
         if (level == null || site == null) {

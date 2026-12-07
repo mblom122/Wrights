@@ -217,6 +217,10 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
                 WrightsClientConfig.PLACE_NBT_BLOCKS.get(),
                 WrightsClientState.placeSettingsChosen(),
                 WrightsClientState.placeAllChosen(),
+                WrightsClientState.anchor,
+                WrightsClientState.pivotX,
+                WrightsClientState.pivotY,
+                WrightsClientState.pivotZ,
                 this)));
         saveButton = new WrightsButton(controlsX + side + half + 4, foot, rightHalf, footBtn, Component.translatable("screen.wrights.save_changes"), button -> saveBlueprint());
         addRenderableWidget(saveButton);

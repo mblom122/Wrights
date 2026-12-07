@@ -988,10 +988,10 @@ public final class BlueprintActions {
         BlueprintNetwork.preview(player, schematic, false, false);
     }
 
-    public static void sendMaterials(ServerPlayer player, java.util.UUID id, int clipX, int clipY, int clipZ) {
-        sendMaterials(player, id, clipX, clipY, clipZ, true, true, true, false);
-    }
-
+    /**
+     * Materials needed, with stock counted the same way Build will check it: the supply order's sources, and when
+     * the blueprint is placed ({@code anchor} set) the wrightport chests that cover that spot.
+     */
     public static void sendMaterials(
             ServerPlayer player,
             java.util.UUID id,
@@ -1001,7 +1001,12 @@ public final class BlueprintActions {
             boolean placeFluids,
             boolean placeNbt,
             boolean placeSettings,
-            boolean placeAll) {
+            boolean placeAll,
+            BlockPos anchor,
+            int pivotX,
+            int pivotY,
+            int pivotZ,
+            String supplyOrder) {
         placeFluids = placeFluids && WrightsConfig.allowPlaceFluids();
         placeAll = placeAll && WrightsConfig.copyAll();
         placeSettings = placeSettings && WrightsConfig.copySettings() && !placeAll;
@@ -1013,6 +1018,18 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
             return;
         }
+        BlockPos jobMin = null;
+        BlockPos jobMax = null;
+        if (anchor != null && BoxEdits.inWorld(anchor)) {
+            int sx = clipX <= 0 ? schematic.sizeX() : clampSize(clipX);
+            int sy = clipY <= 0 ? schematic.sizeY() : clampSize(clipY);
+            int sz = clipZ <= 0 ? schematic.sizeZ() : clampSize(clipZ);
+            jobMin = anchor.offset(
+                    -clampAnchor(pivotX, schematic.sizeX()),
+                    -clampAnchor(pivotY, schematic.sizeY()),
+                    -clampAnchor(pivotZ, schematic.sizeZ()));
+            jobMax = jobMin.offset(sx - 1, sy - 1, sz - 1);
+        }
         BlueprintSessions.BlueprintSession supplySession = BlueprintSessions.get(player);
         BlueprintNetwork.materials(
                 player,
@@ -1022,7 +1039,10 @@ public final class BlueprintActions {
                         player,
                         Requirements.of(schematic, clipX, clipY, clipZ, placeFluids, placeNbt, placeSettings, placeAll),
                         supplySession.supplyPos(),
-                        supplySession.supplyDimension()));
+                        supplySession.supplyDimension(),
+                        jobMin,
+                        jobMax,
+                        ShapeSupply.parse(supplyOrder)));
     }
 
     public static void saveSession(ServerPlayer player, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean placeNbt, boolean placeSettings, boolean placeAll) {
@@ -1161,6 +1181,7 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.place_out_of_range");
             return;
         }
+        String order = supplyOrder == null || supplyOrder.isBlank() ? ShapeSupply.DEFAULT_ORDER : ShapeSupply.encode(ShapeSupply.parse(supplyOrder));
         if (!force && !player.getAbilities().instabuild && !player.isSpectator()) {
             java.util.List<Requirements.Cost> costs = Requirements.of(
                     schematic, sx, sy, sz, placeFluids, placeNbt, placeSettings, placeAll);
@@ -1176,7 +1197,7 @@ public final class BlueprintActions {
             }
             BlockPos jobMax = origin.offset(Math.max(0, sx - 1), Math.max(0, sy - 1), Math.max(0, sz - 1));
             java.util.List<Requirements.Cost> listed = Requirements.ordered(
-                    player, costs, session.supplyPos(), session.supplyDimension(), origin, jobMax);
+                    player, costs, session.supplyPos(), session.supplyDimension(), origin, jobMax, ShapeSupply.parse(order));
             if (Requirements.anyShort(listed)) {
                 BlueprintNetwork.materials(player, id, true, listed);
                 return;
@@ -1190,7 +1211,6 @@ public final class BlueprintActions {
             buildSchematicId = snapshot.id();
         }
         boolean deferSupplies = force && queue && !player.getAbilities().instabuild && !player.isSpectator();
-        String order = supplyOrder == null || supplyOrder.isBlank() ? ShapeSupply.DEFAULT_ORDER : ShapeSupply.encode(ShapeSupply.parse(supplyOrder));
         boolean started = JobManager.startBlueprintBuild(player, buildSchematicId, origin, sx, sy, sz, drones, placeFluids, voidBlocks, voidFluids, voidNbt, order, queue, deferSupplies, placeNbt, placeSettings, placeAll);
         if (!started && snapshot != null) {
             library.removeSchematic(snapshot.id());

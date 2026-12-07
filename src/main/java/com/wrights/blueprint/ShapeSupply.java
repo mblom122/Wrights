@@ -194,34 +194,72 @@ public final class ShapeSupply {
             return Long.MAX_VALUE / 4L;
         }
         long total = 0L;
+        for (int source : sources(order)) {
+            total += sourceCount(player, item, source, chest);
+        }
+        return total;
+    }
+
+    /**
+     * Only the player slots that {@code order} lists: main hand, offhand, hotbar, backpack. Armor never pays,
+     * and neither does a slot left out of the list, which is what {@link #takeOne} takes from.
+     */
+    public static long playerAvailable(ServerPlayer player, Item item, List<Integer> order) {
+        if (player == null || item == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (int source : sources(order)) {
+            int id = clamp(source);
+            if (id == MAIN_HAND || id == OFFHAND || id == ACTION_BAR || id == INVENTORY) {
+                total += sourceCount(player, item, id, null);
+            }
+        }
+        return total;
+    }
+
+    /** True when {@code order} takes from {@code source} at all. */
+    public static boolean lists(List<Integer> order, int source) {
+        for (int id : sources(order)) {
+            if (clamp(id) == source) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<Integer> sources(List<Integer> order) {
+        return order == null || order.isEmpty() ? parse(DEFAULT_ORDER) : order;
+    }
+
+    private static long sourceCount(ServerPlayer player, Item item, int source, net.minecraft.world.Container chest) {
         Inventory inv = player.getInventory();
-        for (int source : order == null ? parse(DEFAULT_ORDER) : order) {
-            switch (clamp(source)) {
-                case MAIN_HAND -> total += countSlot(inv, inv.selected, item);
-                case OFFHAND -> total += countSlot(inv, Inventory.SLOT_OFFHAND, item);
-                case ACTION_BAR -> {
-                    for (int slot = 0; slot < 9; slot++) {
-                        if (slot == inv.selected) {
-                            continue; // Selected is Main hand only.
-                        }
-                        total += countSlot(inv, slot, item);
+        long total = 0L;
+        switch (clamp(source)) {
+            case MAIN_HAND -> total += countSlot(inv, inv.selected, item);
+            case OFFHAND -> total += countSlot(inv, Inventory.SLOT_OFFHAND, item);
+            case ACTION_BAR -> {
+                for (int slot = 0; slot < 9; slot++) {
+                    if (slot == inv.selected) {
+                        continue; // Selected is Main hand only.
                     }
+                    total += countSlot(inv, slot, item);
                 }
-                case INVENTORY -> {
-                    for (int slot = 9; slot < inv.items.size(); slot++) {
-                        total += countSlot(inv, slot, item);
-                    }
+            }
+            case INVENTORY -> {
+                for (int slot = 9; slot < inv.items.size(); slot++) {
+                    total += countSlot(inv, slot, item);
                 }
-                case BOUND_CHEST -> {
-                    if (chest != null) {
-                        total += countContainer(chest, item);
-                    } else {
-                        total += ItemSource.chestCount(player, item);
-                    }
+            }
+            case BOUND_CHEST -> {
+                if (chest != null) {
+                    total += countContainer(chest, item);
+                } else {
+                    total += ItemSource.chestCount(player, item);
                 }
-                case DIGITAL -> total += ItemSource.digitalCount(player, item);
-                default -> {
-                }
+            }
+            case DIGITAL -> total += ItemSource.digitalCount(player, item);
+            default -> {
             }
         }
         return total;

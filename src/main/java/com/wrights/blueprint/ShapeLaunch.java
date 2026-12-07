@@ -158,7 +158,7 @@ public final class ShapeLaunch {
                     seed);
             BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
             List<Requirements.Cost> listed = Requirements.ordered(
-                    player, costs, session.supplyPos(), session.supplyDimension(), min, max);
+                    player, costs, session.supplyPos(), session.supplyDimension(), min, max, order);
             if (Requirements.anyShort(listed)) {
                 BlueprintNetwork.materials(
                         player,
@@ -312,7 +312,7 @@ public final class ShapeLaunch {
             }
             BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
             List<Requirements.Cost> listed = Requirements.ordered(
-                    player, costs, session.supplyPos(), session.supplyDimension(), jobMin, jobMax);
+                    player, costs, session.supplyPos(), session.supplyDimension(), jobMin, jobMax, ShapeSupply.parse(payload.supplyOrder()));
             if (Requirements.anyShort(listed)) {
                 BlueprintNetwork.materials(player, MATERIALS_ID, true, listed);
                 return;

@@ -383,6 +383,11 @@ public final class BlueprintPayloads {
     public record MaterialLine(int itemId, int count, int player, int supply, int digital) {
     }
 
+    /**
+     * @param site   true when the blueprint is placed in the world, so {@code anchor} and the pivot give the job box
+     *               and wrightport chests that cover it count
+     * @param supplyOrder the same order Build sends, so stock is counted from the sources the job will take
+     */
     public record MaterialsRequest(
             UUID id,
             int clipX,
@@ -391,7 +396,13 @@ public final class BlueprintPayloads {
             boolean placeFluids,
             boolean placeNbt,
             boolean placeSettings,
-            boolean placeAll) implements CustomPacketPayload {
+            boolean placeAll,
+            boolean site,
+            BlockPos anchor,
+            int pivotX,
+            int pivotY,
+            int pivotZ,
+            String supplyOrder) implements CustomPacketPayload {
         public static final Type<MaterialsRequest> TYPE = payloadType("materials_request");
         public static final StreamCodec<RegistryFriendlyByteBuf, MaterialsRequest> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
@@ -403,6 +414,13 @@ public final class BlueprintPayloads {
                     buf.writeBoolean(value.placeNbt);
                     buf.writeBoolean(value.placeSettings);
                     buf.writeBoolean(value.placeAll);
+                    boolean site = value.site && value.anchor != null;
+                    buf.writeBoolean(site);
+                    buf.writeBlockPos(site ? value.anchor : BlockPos.ZERO);
+                    buf.writeVarInt(value.pivotX);
+                    buf.writeVarInt(value.pivotY);
+                    buf.writeVarInt(value.pivotZ);
+                    buf.writeUtf(value.supplyOrder == null || value.supplyOrder.isBlank() ? com.wrights.blueprint.ShapeSupply.DEFAULT_ORDER : value.supplyOrder, 64);
                 },
                 buf -> new MaterialsRequest(
                         buf.readUUID(),
@@ -412,7 +430,13 @@ public final class BlueprintPayloads {
                         buf.readBoolean(),
                         buf.readBoolean(),
                         buf.readBoolean(),
-                        buf.readBoolean()));
+                        buf.readBoolean(),
+                        buf.readBoolean(),
+                        buf.readBlockPos(),
+                        buf.readVarInt(),
+                        buf.readVarInt(),
+                        buf.readVarInt(),
+                        buf.readUtf(64)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

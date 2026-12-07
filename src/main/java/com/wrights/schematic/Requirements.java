@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.WrightsConfig;
+import com.wrights.blueprint.ShapeSupply;
 import com.wrights.util.BlockFilters;
 
 public final class Requirements {
@@ -93,14 +94,13 @@ public final class Requirements {
         return costs;
     }
 
-    /** Fills in how many of each item the player, a bound chest, and a bound digital network currently hold. */
-    public static List<Cost> stocked(ServerPlayer player, List<Cost> costs, BlockPos supply, ResourceKey<Level> dimension) {
-        return stocked(player, costs, supply, dimension, null, null);
-    }
-
     /**
-     * Same as {@link #stocked(ServerPlayer, List, BlockPos, ResourceKey)} and adds stock from owned
-     * wrightport chests that cover the job box into the supply column.
+     * Fills in how much of each item the job can actually take, counted the way the wrights take it.
+     * Personal wrights take only from the sources {@code order} lists (never armor), in that order.
+     * Placed ports take from their own chest and the digital store whatever the order says.
+     *
+     * @param jobMin job box corner, or null when the site is not known yet (counts as a personal crew)
+     * @param order  the job's supply order; null means {@link ShapeSupply#DEFAULT_ORDER}
      */
     public static List<Cost> stocked(
             ServerPlayer player,
@@ -108,78 +108,79 @@ public final class Requirements {
             BlockPos supply,
             ResourceKey<Level> dimension,
             BlockPos jobMin,
-            BlockPos jobMax) {
-        boolean personal = jobMin == null || personalCanBuild(player, jobMin, jobMax);
+            BlockPos jobMax,
+            List<Integer> order) {
+        List<Integer> sources = order == null || order.isEmpty() ? ShapeSupply.parse(ShapeSupply.DEFAULT_ORDER) : order;
+        Crew crew = crew(player, jobMin, jobMax);
+        boolean chestListed = crew.personal() && ShapeSupply.lists(sources, ShapeSupply.BOUND_CHEST);
+        boolean digital = (crew.personal() && ShapeSupply.lists(sources, ShapeSupply.DIGITAL)) || crew.ports();
         List<Cost> stocked = new ArrayList<>(costs.size());
         for (Cost cost : costs) {
             Item item = Item.byId(cost.itemId());
-            int chests = (personal ? supplyCount(player, supply, dimension, item) : 0) + portSupplyCount(player, jobMin, jobMax, item);
-            stocked.add(new Cost(cost.itemId(), cost.count(), personal ? playerCount(player, item) : 0, chests, digitalCount(player, item)));
+            int mine = crew.personal() ? clampInt(ShapeSupply.playerAvailable(player, item, sources)) : 0;
+            long chests = (chestListed ? supplyCount(player, supply, dimension, item) : 0L) + countIn(crew.portChests(), item);
+            int network = digital ? digitalCount(player, item) : 0;
+            stocked.add(new Cost(cost.itemId(), cost.count(), mine, clampInt(chests), network));
         }
         return stocked;
     }
 
     /**
-     * Your inventory and bound chest only feed personal wrights; placed ports spend their own chest and digital.
-     * True when a personal wright can take this job, or when no wright is free and the crew is not known yet.
+     * Who would take this job. Your slots and bound chest only feed personal wrights; a placed port spends
+     * its own chest and the digital store. With no wright in reach yet the crew counts as personal.
      */
-    private static boolean personalCanBuild(ServerPlayer player, BlockPos jobMin, BlockPos jobMax) {
-        if (player == null || !(player.level() instanceof ServerLevel level)) {
-            return true;
+    private record Crew(boolean personal, boolean ports, List<Container> portChests) {
+    }
+
+    private static Crew crew(ServerPlayer player, BlockPos jobMin, BlockPos jobMax) {
+        if (player == null || jobMin == null || !(player.level() instanceof ServerLevel level)) {
+            return new Crew(true, false, List.of());
         }
         BlockPos max = jobMax == null ? jobMin : jobMax;
         boolean near = com.wrights.drone.WrightHomes.playerCovers(player, level.dimension(), jobMin, max);
         List<com.wrights.drone.WrightHomes.FreeWright> free = com.wrights.drone.WrightHomes.freeFor(
                 player, level, jobMin, max, near, false, id -> true, Integer.MAX_VALUE);
-        if (free.isEmpty()) {
-            return true;
-        }
+        boolean personal = free.isEmpty();
+        boolean ports = false;
+        List<Container> chests = new ArrayList<>();
+        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
         for (com.wrights.drone.WrightHomes.FreeWright unit : free) {
             if (unit.personal()) {
-                return true;
+                personal = true;
+                continue;
+            }
+            ports = true;
+            if (!seen.add(unit.homePort())) {
+                continue;
+            }
+            Container chest = com.wrights.job.JobSupply.portChest(level, unit.homePort());
+            if (chest != null) {
+                chests.add(chest);
             }
         }
-        return false;
+        return new Crew(personal, ports, chests);
     }
 
     /**
      * Every required item, with stock filled in. Items the player is short on come first,
      * then items they already have enough of.
      */
-    public static List<Cost> ordered(ServerPlayer player, List<Cost> costs, BlockPos supply, ResourceKey<Level> dimension) {
-        return ordered(player, costs, supply, dimension, null, null);
-    }
-
     public static List<Cost> ordered(
             ServerPlayer player,
             List<Cost> costs,
             BlockPos supply,
             ResourceKey<Level> dimension,
             BlockPos jobMin,
-            BlockPos jobMax) {
-        List<Cost> stocked = stocked(player, costs, supply, dimension, jobMin, jobMax);
+            BlockPos jobMax,
+            List<Integer> order) {
+        List<Cost> stocked = stocked(player, costs, supply, dimension, jobMin, jobMax, order);
         stocked.sort(Comparator.comparingInt(Requirements::shortFirst).thenComparing(Comparator.comparingInt(Cost::count).reversed()).thenComparingInt(Cost::itemId));
         return stocked;
     }
 
-    /** Bound chests on owned wrightports that cover the job AABB. */
-    public static int portSupplyCount(ServerPlayer player, BlockPos jobMin, BlockPos jobMax, Item item) {
-        if (player == null || jobMin == null || item == null || !(player.level() instanceof ServerLevel level)) {
-            return 0;
-        }
-        BlockPos max = jobMax == null ? jobMin : jobMax;
+    private static long countIn(List<Container> chests, Item item) {
         long stored = 0L;
-        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
-        for (com.wrights.drone.WrightHomes.FreeWright free : com.wrights.drone.WrightHomes.freeFor(
-                player, level, jobMin, max, false, false, id -> true, Integer.MAX_VALUE)) {
-            BlockPos home = free.homePort();
-            if (home == null || !seen.add(home)) {
-                continue;
-            }
-            Container chest = com.wrights.job.JobSupply.portChest(level, home);
-            if (chest == null) {
-                continue;
-            }
+        for (Container chest : chests) {
             for (int slot = 0; slot < chest.getContainerSize(); slot++) {
                 ItemStack stack = chest.getItem(slot);
                 if (stack.is(item)) {
@@ -187,7 +188,11 @@ public final class Requirements {
                 }
             }
         }
-        return stored > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) stored;
+        return stored;
+    }
+
+    private static int clampInt(long value) {
+        return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) Math.max(0L, value);
     }
 
     public static boolean anyShort(List<Cost> costs) {
@@ -205,10 +210,6 @@ public final class Requirements {
 
     private static boolean shortOf(Cost cost) {
         return (long) cost.player() + cost.supply() + cost.digital() < cost.count();
-    }
-
-    public static int playerCount(ServerPlayer player, Item item) {
-        return player.getInventory().countItem(item);
     }
 
     public static int supplyCount(ServerPlayer player, BlockPos supply, ResourceKey<Level> dimension, Item item) {

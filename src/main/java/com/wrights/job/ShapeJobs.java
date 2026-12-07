@@ -216,12 +216,16 @@ public final class ShapeJobs {
             if (player.level() instanceof ServerLevel deferredLevel) {
                 attachExchangeHologram(player, library, deferredLevel, job, exchangeWork);
             }
-            JobManager.noteQueued(player, job, Math.max(1, job.crewQuota()));
+            JobManager.noteDeferred(player, library, job);
             BlueprintNetwork.syncJobs(player);
             return true;
         }
         if (player.level() instanceof ServerLevel level) {
             attachExchangeHologram(player, library, level, job, exchangeWork);
+            if (JobManager.holdForEnergy(player, library, job)) {
+                BlueprintNetwork.syncJobs(player);
+                return true;
+            }
             if (!JobManager.instant(player)) {
                 if (job.hasCrew()) {
                     for (BuildJob.Hand hand : job.hands()) {
@@ -2223,18 +2227,39 @@ public final class ShapeJobs {
         if (job.kind() != BuildJob.Kind.SHAPE || job.mining() || CellPlacement.freePlace(player)) {
             return true;
         }
-        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = new java.util.ArrayList<>();
-        for (com.wrights.blueprint.ShapeMaterials.Entry entry : com.wrights.blueprint.ShapeMaterials.parse(job.shapeMaterials())) {
-            if (entry != null && entry.state() != null) {
-                usable.add(entry);
-            }
-        }
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = payableMaterials(job);
         if (usable.isEmpty()) {
             return true;
         }
         BuildJob.Hand hand = new BuildJob.Hand();
         hand.homePort = home;
         return shapeCanPayAny(player, level, job, hand, usable);
+    }
+
+    /**
+     * Build anyway: a wright on the job or free in range, or you, could pay for one of its materials right now,
+     * so the crew starts with part of the blocks instead of waiting at home.
+     */
+    static boolean anyCanPay(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level == null || job.kind() != BuildJob.Kind.SHAPE || job.mining() || CellPlacement.freePlace(player)) {
+            return true;
+        }
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = payableMaterials(job);
+        if (usable.isEmpty()) {
+            return true;
+        }
+        return crewCanPay(player, library, level, job, usable) || shapeCanPayAny(player, level, job, new BuildJob.Hand(), usable);
+    }
+
+    private static java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> payableMaterials(BuildJob job) {
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = new java.util.ArrayList<>();
+        for (com.wrights.blueprint.ShapeMaterials.Entry entry : com.wrights.blueprint.ShapeMaterials.parse(job.shapeMaterials())) {
+            if (entry != null && entry.state() != null) {
+                usable.add(entry);
+            }
+        }
+        return usable;
     }
 
     /**

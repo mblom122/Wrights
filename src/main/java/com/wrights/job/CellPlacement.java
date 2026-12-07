@@ -353,6 +353,9 @@ public final class CellPlacement {
                     // Void off: still swap, but harvest drops back (silk if enabled).
                     if (hand != null && hand.homePort != null
                             && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
+                        if (paidEnergy > 0) {
+                            com.wrights.energy.PortEnergy.refund(level, player, hand, paidEnergy);
+                        }
                         return PlaceResult.WAIT;
                     }
                     BlockState removed = existing;
@@ -391,6 +394,9 @@ public final class CellPlacement {
         BlockEvent.EntityPlaceEvent event = new BlockEvent.EntityPlaceEvent(snapshot, existing, player);
         NeoForge.EVENT_BUS.post(event);
         if (event.isCanceled()) {
+            if (paidEnergy > 0) {
+                com.wrights.energy.PortEnergy.refund(level, player, hand, paidEnergy);
+            }
             level.setBlock(pos, existing, Block.UPDATE_ALL);
             return skipCell(player, job, entry);
         }

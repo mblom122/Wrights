@@ -796,7 +796,12 @@ public final class JobManager {
         }
         library.addJob(job);
         if (job.deferSupplies()) {
-            noteQueued(player, job, Math.max(1, job.crewQuota()));
+            noteDeferred(player, library, job);
+            BlueprintNetwork.showJobHologram(player, job, schematic);
+            BlueprintNetwork.syncJobs(player);
+            return true;
+        }
+        if (holdForEnergy(player, library, job)) {
             BlueprintNetwork.showJobHologram(player, job, schematic);
             BlueprintNetwork.syncJobs(player);
             return true;
@@ -807,6 +812,35 @@ public final class JobManager {
         launched(player, job);
         BlueprintNetwork.showJobHologram(player, job, schematic);
         BlueprintNetwork.syncJobs(player);
+        return true;
+    }
+
+    /**
+     * A survival crew that cannot pay for one block waits on the job list for Forge Energy instead of
+     * flying out and straight back home. Creative and instant jobs are free. Says where the energy comes from,
+     * since a newly crafted wrightport starts empty.
+     */
+    static boolean holdForEnergy(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (instant(player) || CellPlacement.freePlace(player)) {
+            return false;
+        }
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level == null) {
+            return false;
+        }
+        int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
+        if (cost <= 0 || com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
+            return false;
+        }
+        boolean personal = job.hands().isEmpty();
+        for (BuildJob.Hand hand : job.hands()) {
+            if (hand.homePort == null) {
+                personal = true;
+                break;
+            }
+        }
+        DroneFleet.stallForEnergy(level, player, library, job);
+        Messages.actionBar(player, personal ? "message.wrights.energy_needed_personal" : "message.wrights.energy_needed_port");
         return true;
     }
 
@@ -1743,7 +1777,33 @@ public final class JobManager {
     /** Queued for crew in range — action bar + History with assigned count. */
     static void noteQueued(ServerPlayer player, BuildJob job, int assigned) {
         int wanted = Math.max(1, assigned);
-        Messages.actionBar(player, "message.wrights.queued", wanted);
+        String blocker = CrewRoster.queueBlocker(player, job);
+        if (blocker != null) {
+            Messages.actionBar(player, blocker);
+        } else {
+            Messages.actionBar(player, "message.wrights.queued", wanted);
+        }
+        noteQueuedHistory(player, job, wanted);
+    }
+
+    /**
+     * Build anyway: the wrights are free, so say whether they start now with the blocks there are or wait at home
+     * until some turn up. With no wright free or in reach it reads like any other queued job.
+     */
+    static void noteDeferred(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        int wanted = Math.max(1, job.crewQuota());
+        if (CrewRoster.queueBlocker(player, job) != null || CrewRoster.freeUnits(player, library, job, 1).isEmpty()) {
+            noteQueued(player, job, wanted);
+            return;
+        }
+        boolean start = job.kind() == BuildJob.Kind.SHAPE
+                ? ShapeJobs.anyCanPay(player, library, job)
+                : !DroneFleet.shortOnItems(player, library, job);
+        Messages.actionBar(player, start ? "message.wrights.build_anyway_start" : "message.wrights.build_anyway_wait", wanted);
+        noteQueuedHistory(player, job, wanted);
+    }
+
+    private static void noteQueuedHistory(ServerPlayer player, BuildJob job, int wanted) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         JobAnnouncements.noteHistory(
                 player,
