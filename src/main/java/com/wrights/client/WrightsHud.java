@@ -450,7 +450,7 @@ public final class WrightsHud {
         int height = 28 + 18 * 2 + 16;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
-        WrightsUi.panel(graphics, x, y, width, height);
+        WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 8, WrightsUi.TEXT, false);
         graphics.fill(x + 8, y + 21, x + width - 8, y + 35, 0xA0C47A3A);
         graphics.drawString(minecraft.font, up, x + 14, y + 24, 0xFFFFFFFF, false);
@@ -608,7 +608,7 @@ public final class WrightsHud {
         int height = 28 + row * (showMine ? 5 : 4) + footer;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
-        WrightsUi.panel(graphics, x, y, width, height);
+        WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 8, WrightsUi.TEXT, false);
         boolean building = WrightsClientState.mode == WrightsClientState.Mode.BUILD
                 || WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
@@ -673,7 +673,7 @@ public final class WrightsHud {
         int height = headerH + row * (scanner ? 3 : 2) + footer;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
-        WrightsUi.panel(graphics, x, y, width, height);
+        WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
         int style = MineTool.style();
@@ -749,7 +749,7 @@ public final class WrightsHud {
         int height = headerH + row * rows + footer;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
-        WrightsUi.panel(graphics, x, y, width, height);
+        WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
         boolean building = WrightsClientState.mode == WrightsClientState.Mode.BUILD;
@@ -1296,7 +1296,7 @@ public final class WrightsHud {
         Component fresh = Component.translatable("hud.wrights.tool_new");
         Component selected = Component.translatable("hud.wrights.mode_selected");
         Component how = Component.translatable("hud.wrights.mode_how");
-        WrightsUi.panel(graphics, x, y, width, height);
+        WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
         drawToolRow(graphics, minecraft, x, y + 36, width, true, fresh, selected);
