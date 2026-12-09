@@ -11,12 +11,17 @@ import com.wrights.client.PersonalHangarScreen;
 import com.wrights.client.PlacementScreen;
 import com.wrights.client.WrightportScreen;
 import com.wrights.client.WrightsMenuScreen;
+import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
+import com.wrights.item.PortTier;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.registration.ISubtypeRegistration;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -29,10 +34,33 @@ public class WrightsJeiPlugin implements IModPlugin {
         return UID;
     }
 
+    /**
+     * JEI collapses every Personal Wrightport into one row unless the tier is part of the uid.
+     * Without that, the bare stack (no tier component) shows as Mk III and hides Mk I / Mk II.
+     */
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        IIngredientSubtypeInterpreter<ItemStack> portTier = (stack, context) -> {
+            if (!stack.has(ModDataComponents.PORT_TIER.get())) {
+                return context == UidContext.Ingredient ? "legacy" : IIngredientSubtypeInterpreter.NONE;
+            }
+            return Integer.toString(PortTier.of(stack));
+        };
+        registration.registerSubtypeInterpreter(ModItems.PERSONAL_WRIGHTPORT.get(), portTier);
+    }
+
     @Override
     public void registerExtraIngredients(IExtraIngredientRegistration registration) {
         List<ItemStack> stacks = new ArrayList<>();
-        ModItems.ITEMS.getEntries().forEach(entry -> stacks.add(entry.get().getDefaultInstance()));
+        ModItems.ITEMS.getEntries().forEach(entry -> {
+            if (entry.get() == ModItems.PERSONAL_WRIGHTPORT.get()) {
+                return;
+            }
+            stacks.add(entry.get().getDefaultInstance());
+        });
+        for (int tier = PortTier.MK1; tier <= PortTier.MK3; tier++) {
+            stacks.add(PortTier.stack(tier));
+        }
         registration.addExtraItemStacks(stacks);
     }
 

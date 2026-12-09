@@ -120,6 +120,16 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
         return true;
     }
 
+    /**
+     * Creative, JEI and {@code /give} without components used to hand out a stack with no tier,
+     * which {@link PortTier#of} reads as Mk III. New stacks start as Mk I; older ports with no
+     * tier written on them still count as Mk III.
+     */
+    @Override
+    public ItemStack getDefaultInstance() {
+        return PortTier.stack(PortTier.MK1);
+    }
+
     /** "Personal Wrightport Mk II". A port from before tiers reads as Mk III. */
     @Override
     public Component getName(ItemStack stack) {

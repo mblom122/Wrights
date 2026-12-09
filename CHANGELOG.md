@@ -56,6 +56,7 @@
 - Research applies to worlds that already exist. Until you research them, Mining mode, fitted modules, and generator modules stop working. A wrightport keeps the tier it has, and nothing is removed from any item.
 - Fabricator Heads now draw more energy per block the higher their tier (Scout +10% up to Apex +80%), and no Power Core covers it. A wright with Apex in every slot pays 135 FE to place a block instead of 75. Basic wrights cost the same as before.
 - A Personal Wrightport you already own counts as Mk III and loses nothing. Only newly crafted ones start at Mk I.
+- Creative, JEI and a plain Personal Wrightport default now hand out Mk I, and JEI lists Mk I, Mk II and Mk III as separate rows. A port with no tier written on it (from before tiers) still reads as Mk III.
 - `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.
 
 ## 0.2.0
