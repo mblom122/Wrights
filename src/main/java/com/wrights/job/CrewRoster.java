@@ -483,15 +483,8 @@ public final class CrewRoster {
             if (!other.crewUnits().contains(unitId)) {
                 continue;
             }
-            if (unitIsOut(player, other, unitId)) {
-                return true;
-            }
-            // A docked wright can be lent only when its job waits for items: releaseHomeWaiter takes it off that job.
-            // Any other job keeps it in bindCrewIds, so lending it would leave the new job paused with no wrights,
-            // which is what happened when two builds (or mirror copies) started before the first crew took off.
-            if (other.waitKind() == BuildJob.WAIT_ITEMS) {
-                continue;
-            }
+            // On a job means busy, docked or flying. Queue builds waits for a free wright
+            // instead of pulling one off the job that already has it.
             return true;
         }
         return false;

@@ -56,7 +56,6 @@ public class ControllerItem extends Item {
             return InteractionResult.SUCCESS;
         }
         quietLegacy(player);
-        Messages.actionBar(player, "hud.wrights.task_ready_sub");
         return InteractionResult.SUCCESS;
     }
 
@@ -75,9 +74,7 @@ public class ControllerItem extends Item {
             if (!stopped) {
                 Messages.actionBar(serverPlayer, "message.wrights.nothing_to_stop");
             }
-            return InteractionResultHolder.success(stack);
         }
-        Messages.actionBar(serverPlayer, "hud.wrights.task_ready_sub");
         return InteractionResultHolder.success(stack);
     }
 

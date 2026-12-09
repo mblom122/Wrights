@@ -62,6 +62,7 @@
 
 ### Fixes
 - Shape jobs with Queue builds on queue again when you start another build while one is already flying — including over the same ground. They start when the first job finishes or a wright is free, instead of saying "Could not start the shape job".
+- A wright already on a job stays there. The next build waits in the queue instead of taking that wright, and the "Press B for blueprints" line no longer hides the queued message.
 
 ## 0.2.0
 

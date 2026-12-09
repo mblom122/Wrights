@@ -784,7 +784,9 @@ public final class JobManager {
         if (!jobSlotOpen(player, library)) {
             return false;
         }
-        if (overlapsBuild(library, player.level().dimension(), schematic, origin, sizeX, sizeY, sizeZ)) {
+        boolean areaBusy = overlapsBuild(library, player.level().dimension(), schematic, origin, sizeX, sizeY, sizeZ);
+        // Queue builds: overlapping a live job waits on the list instead of failing.
+        if (areaBusy && !(queue && !instant(player))) {
             Messages.actionBar(player, "message.wrights.build_overlap");
             return false;
         }
@@ -801,7 +803,7 @@ public final class JobManager {
         com.wrights.blueprint.BlueprintSessions.BlueprintSession session = com.wrights.blueprint.BlueprintSessions.get(player);
         job.setSupply(session.supplyPos(), session.supplyDimension());
         job.setSupplyOrder(supplyOrder);
-        if (queue && !instant(player) && CrewRoster.noCrewNow(player, library, job)) {
+        if (queue && !instant(player) && (areaBusy || CrewRoster.noCrewNow(player, library, job))) {
             int room = CrewRoster.crewRoom(schematic, job);
             int wanted = drones > 0 ? Math.min(drones, room) : room;
             if (wanted <= 0) {
@@ -820,6 +822,24 @@ public final class JobManager {
             return true;
         }
         if (!instant(player) && !CrewRoster.assignCrew(player, job, schematic, drones)) {
+            if (queue) {
+                int room = CrewRoster.crewRoom(schematic, job);
+                int wanted = drones > 0 ? Math.min(drones, room) : room;
+                if (wanted <= 0) {
+                    Messages.actionBar(player, "message.wrights.drone_block_cap", 0);
+                    return false;
+                }
+                job.setCrewQuota(wanted);
+                job.setQueued(true);
+                if (deferSupplies) {
+                    job.setDeferSupplies(true);
+                }
+                library.addJob(job);
+                noteQueued(player, job, wanted);
+                BlueprintNetwork.showJobHologram(player, job, schematic);
+                BlueprintNetwork.syncJobs(player);
+                return true;
+            }
             return false;
         }
         if (deferSupplies && !instant(player)) {
