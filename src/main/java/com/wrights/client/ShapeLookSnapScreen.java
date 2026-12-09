@@ -100,13 +100,9 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Light veil + translucent panel so the live shape preview stays readable underneath.
-        graphics.fill(0, 0, this.width, this.height, 0x66060C14);
-        graphics.fill(panelX + 3, panelY + 4, panelX + panelW + 3, panelY + panelH + 4, 0x33000000);
-        graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xB0101822);
-        WrightsUi.border(graphics, panelX, panelY, panelW, panelH, 0xFF31404E);
-        graphics.fill(panelX, panelY, panelX + 2, panelY + panelH, WrightsUi.COPPER);
-        graphics.fill(panelX + 2, panelY, panelX + panelW, panelY + 1, WrightsUi.COPPER_DIM);
+        // Light veil + shared panel so the live shape preview stays readable underneath.
+        WrightsUi.scrim(graphics, this.width, this.height);
+        WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
     }
 
     @Override
@@ -114,10 +110,12 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
         tip = null;
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         int titleY = panelY + PAD;
-        graphics.drawString(this.font, this.title, panelX + PAD, titleY, WrightsUi.COPPER, false);
-        int helpX = panelX + PAD + this.font.width(this.title) + 4;
-        drawHelp(graphics, mouseX, mouseY, helpX, titleY - 2, "screen.wrights.shape_look_snap_hint");
-        drawHelp(graphics, mouseX, mouseY, helpX + 14, titleY - 2, "screen.wrights.shape_look_snap_steps");
+        String titleText = this.title.getString();
+        if (WrightsUi.tipLabel(graphics, this.font, panelX + PAD, titleY, titleText, WrightsUi.COPPER, mouseX, mouseY, true)) {
+            tip = Component.translatable("screen.wrights.shape_look_snap_hint")
+                    .append("\n")
+                    .append(Component.translatable("screen.wrights.shape_look_snap_steps"));
+        }
 
         int row0 = panelY + PAD + 12 + GAP;
         int row1 = row0 + ROW + GAP;
@@ -126,23 +124,13 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
         graphics.drawString(this.font, "Y", panelX + PAD, row1 + 3, WrightsUi.MUTED, false);
         graphics.drawString(this.font, "Z", panelX + PAD, row2 + 3, WrightsUi.MUTED, false);
         if (tip != null) {
-            graphics.renderTooltip(this.font, this.font.split(tip, 220), mouseX, mouseY);
+            WrightsUi.tooltip(graphics, this.font, tip, mouseX, mouseY);
         }
     }
 
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    private void drawHelp(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String hint) {
-        boolean over = mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 12;
-        graphics.fill(x, y, x + 12, y + 12, 0xFF18222C);
-        WrightsUi.border(graphics, x, y, 12, 12, over ? WrightsUi.COPPER : 0xFF3D4E5E);
-        graphics.drawCenteredString(this.font, "?", x + 6, y + 2, over ? WrightsUi.COPPER : WrightsUi.MUTED);
-        if (over) {
-            tip = Component.translatable(hint);
-        }
     }
 
     private void confirm() {

@@ -297,6 +297,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        WrightsUi.scrim(graphics, this.width, this.height);
         WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
     }
 
@@ -359,14 +360,13 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         graphics.drawString(this.font, this.font.plainSubstrByWidth(title, panelW - 24), panelX + 14, panelY + 8, WrightsUi.COPPER, false);
         WrightsUi.scrollBar(graphics, panelX + panelW - 5, bodyTop, bodyViewH, bodyScroll, contentH);
         if (helpTip != null) {
-            graphics.renderTooltip(this.font, this.font.split(helpTip, 240), mouseX, mouseY);
+            WrightsUi.tooltip(graphics, this.font, helpTip, mouseX, mouseY);
         }
     }
 
     private void drawHeaderHelp(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String titleKey, String hintKey) {
         Component title = Component.translatable(titleKey);
-        graphics.drawString(this.font, title, x, y, WrightsUi.TEXT, false);
-        if (WrightsUi.helpMark(graphics, this.font, mouseX, mouseY, x + this.font.width(title) + 4, y - 2, hintKey)) {
+        if (WrightsUi.tipLabel(graphics, this.font, x, y, title.getString(), WrightsUi.TEXT, mouseX, mouseY, true)) {
             helpTip = Component.translatable(hintKey);
         }
     }

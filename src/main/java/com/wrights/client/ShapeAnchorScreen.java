@@ -107,7 +107,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 16, panelY + 10, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_anchor_hint"), panelW - 32)) {
             graphics.drawString(this.font, line, panelX + 16, panelY + 26, WrightsUi.MUTED, false);
             break;

@@ -51,7 +51,7 @@ public class ModePlaceScreen extends WrightsScaledScreen {
         int barX = (this.width - barW) / 2;
         int barY = this.height - 22;
         graphics.fill(barX, barY, barX + barW, barY + 20, 0xCC101820);
-        WrightsUi.border(graphics, barX, barY, barW, 20, 0xFF3D4E5E);
+        WrightsUi.border(graphics, barX, barY, barW, 20, WrightsUi.STEEL);
         graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, WrightsUi.MUTED);
         graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, this.height - 68, WrightsUi.MUTED);
     }

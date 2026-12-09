@@ -54,7 +54,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         hits.clear();
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 16, panelY + 10, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         int y = panelY + 28;
         int inner = panelW - 32;
         for (var line : this.font.split(Component.translatable("menu.wrights.supply_priority_hint"), inner)) {

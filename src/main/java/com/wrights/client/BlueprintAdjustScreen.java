@@ -209,6 +209,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        WrightsUi.scrim(graphics, this.width, this.height);
         WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
     }
 
@@ -590,22 +591,11 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     }
 
     private void drawToggle(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, boolean on, String label, String hint, boolean enabled) {
-        int box = enabled ? 0xFF18222C : 0xFF12171C;
-        int border = !enabled ? 0xFF2A343C : on ? WrightsUi.COPPER : 0xFF3D4E5E;
-        graphics.fill(x, y, x + 12, y + 12, box);
-        WrightsUi.border(graphics, x, y, 12, 12, border);
-        if (on && enabled) {
-            graphics.fill(x + 3, y + 3, x + 9, y + 9, WrightsUi.COPPER);
-        }
-        int text = enabled ? WrightsUi.TEXT : WrightsUi.MUTED;
-        Component title = Component.translatable(label);
-        graphics.drawString(this.font, title, x + 16, y + 2, text, false);
-        int helpX = x + 16 + this.font.width(title) + 4;
-        boolean over = mouseX >= helpX && mouseX < helpX + 12 && mouseY >= y && mouseY < y + 12;
-        graphics.fill(helpX, y, helpX + 12, y + 12, 0xFF18222C);
-        WrightsUi.border(graphics, helpX, y, 12, 12, over ? WrightsUi.COPPER : 0xFF3D4E5E);
-        graphics.drawCenteredString(this.font, "?", helpX + 6, y + 2, over ? WrightsUi.COPPER : WrightsUi.MUTED);
-        if (over) {
+        String title = this.font.plainSubstrByWidth(Component.translatable(label).getString(), 160);
+        boolean hover = WrightsUi.over(mouseX, mouseY, x, y, WrightsUi.TOGGLE_LABEL + this.font.width(title) + 2, 12);
+        WrightsUi.toggle(graphics, x, y, on, hover && enabled, enabled);
+        int text = enabled ? WrightsUi.TEXT : WrightsUi.DISABLED;
+        if (WrightsUi.tipLabel(graphics, this.font, x + WrightsUi.TOGGLE_LABEL, y + 2, title, text, mouseX, mouseY, true)) {
             helpTip = Component.translatable(hint);
         }
     }
@@ -653,26 +643,12 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     }
 
     private boolean hitToggle(double mouseX, double mouseY, int x, int y, String label) {
-        if (hitHelp(mouseX, mouseY, x, y, label)) {
-            return false;
-        }
-        int width = 16 + this.font.width(Component.translatable(label));
-        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + 12;
-    }
-
-    private boolean hitHelp(double mouseX, double mouseY, int x, int y, String label) {
-        int helpX = x + 16 + this.font.width(Component.translatable(label)) + 4;
-        return mouseX >= helpX && mouseX < helpX + 12 && mouseY >= y && mouseY < y + 12;
+        int width = WrightsUi.TOGGLE_LABEL + this.font.width(Component.translatable(label)) + 2;
+        return WrightsUi.over(mouseX, mouseY, x, y, width, 12);
     }
 
     @Override
     protected boolean mouseClickedScaled(double mouseX, double mouseY, int button) {
-        if (button == 0 && (hitHelp(mouseX, mouseY, fluidX, fluidY, "screen.wrights.copy_fluids")
-                || hitHelp(mouseX, mouseY, nbtX, nbtY, "screen.wrights.copy_nbt_blocks")
-                || hitHelp(mouseX, mouseY, settingsX, settingsY, "screen.wrights.copy_nbt_settings")
-                || hitHelp(mouseX, mouseY, allX, allY, "screen.wrights.copy_nbt_all"))) {
-            return true;
-        }
         if (WrightsConfig.allowCopyFluids() && button == 0 && hitToggle(mouseX, mouseY, fluidX, fluidY, "screen.wrights.copy_fluids")) {
             if (saving()) {
                 return true;
