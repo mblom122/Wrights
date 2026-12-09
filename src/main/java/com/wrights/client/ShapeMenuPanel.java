@@ -72,6 +72,10 @@ final class ShapeMenuPanel {
     private String editText = "";
     private int selectedMaterial;
     private final List<Hit> hits = new ArrayList<>();
+    /** Prefix of the click id a fold header registers; the rest is the fold's config id. */
+    private static final String FOLD = "fold:";
+    /** Whether the fold header drawn last is open. */
+    private boolean foldOpen;
     private Component tip;
     private ItemStack hoveredStack = ItemStack.EMPTY;
     /** Menu preview mesh — kept as one list so {@link BlueprintModelView} can reuse the bake. */
@@ -131,6 +135,11 @@ final class ShapeMenuPanel {
         this.host = host;
         viewTop = top;
         viewH = Math.max(40, bottom - top);
+        if (mouseY < viewTop || mouseY >= viewTop + viewH) {
+            // Rows scrolled out of the view must not light up or show tips under the buttons below it.
+            mouseX = -10000;
+            mouseY = -10000;
+        }
         // Fixed preview on the right; only the left options column scrolls.
         int gap = 8;
         previewW = Mth.clamp((width - gap) * 2 / 5, 110, Math.max(110, width / 2));
@@ -159,7 +168,6 @@ final class ShapeMenuPanel {
         bridgeValueX = bridgeValueW = 0;
         pathWidthValueX = pathWidthValueW = 0;
         pathHeightValueX = pathHeightValueW = 0;
-        boolean useAnchor = false;
         if (placeMode) {
             y = renderPlaceBody(graphics, mouseX, mouseY, x, y, leftW, lineEnd);
         } else {
@@ -190,84 +198,12 @@ final class ShapeMenuPanel {
             if (formPresets() && exchangeForm == Shapes.ExchangeForm.CIRCLE) {
                 y = drawCircleMount(graphics, mouseX, mouseY, x, y, leftW);
             }
-            if (!formPresets()) {
-                y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                        "menu.wrights.shape_section_orientation", "menu.wrights.shape_section_orientation_hint", false);
-                drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_axis", "menu.wrights.shape_axis_hint");
-                y += 12;
-                y = drawTriple(graphics, mouseX, mouseY, x, y, leftW,
-                        WrightsClientConfig.SHAPE_PLANE.get(),
-                        "menu.wrights.shape_axis_y",
-                        "menu.wrights.shape_axis_z",
-                        "menu.wrights.shape_axis_x",
-                        "plane");
-                y += 4;
-                drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_rotation", "menu.wrights.shape_rotation_hint");
-                y += 12;
-                y = drawQuad(graphics, mouseX, mouseY, x, y, leftW,
-                        Shapes.clampYaw(WrightsClientConfig.SHAPE_YAW.get()),
-                        "menu.wrights.shape_rot_0",
-                        "menu.wrights.shape_rot_90",
-                        "menu.wrights.shape_rot_180",
-                        "menu.wrights.shape_rot_270",
-                        "rotation");
-            }
             String matsKey = exchangeMode ? "menu.wrights.exchange_to" : "menu.wrights.shape_materials";
             String matsHint = exchangeMode ? "menu.wrights.exchange_to_hint" : "menu.wrights.shape_materials_hint";
             y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd, matsKey, matsHint, false);
             y = drawMaterials(graphics, mouseX, mouseY, x, y, leftW);
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.shape_priority", "menu.wrights.shape_priority_hint", false);
-            y = drawPriority(graphics, mouseX, mouseY, x, y, leftW);
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.shape_section_build", "menu.wrights.shape_section_build_hint", false);
-            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_place", "menu.wrights.shape_place_hint");
-            y += 12;
-            useAnchor = WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get();
-            if (WrightsConfig.allowShapeAnchor()) {
-                y = drawPair(graphics, mouseX, mouseY, x, y, leftW,
-                        WrightsClientConfig.SHAPE_USE_ANCHOR.get(),
-                        "menu.wrights.shape_place_look",
-                        "menu.wrights.shape_place_anchor",
-                        "place");
-                y += 4;
-                if (useAnchor) {
-                    drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_under_me", "menu.wrights.shape_under_me_hint");
-                    y += 12;
-                    boolean underHover = mouseX >= x && mouseX < x + leftW && mouseY >= y && mouseY < y + 18;
-                    WrightsUi.choice(graphics, x, y, leftW, 18, false, underHover);
-                    graphics.drawCenteredString(font, Component.translatable("menu.wrights.shape_under_me_btn"), x + leftW / 2, y + 5, WrightsUi.TEXT);
-                    hits.add(new Hit(x, y, leftW, 18, "under_me", 0));
-                    y += 22;
-                } else if (!exchangeMode) {
-                    y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_LOOK_LOCK.get(),
-                            "menu.wrights.shape_look_lock", "menu.wrights.shape_look_lock_hint", "look_lock");
-                }
-            } else if (!exchangeMode) {
-                y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_LOOK_LOCK.get(),
-                        "menu.wrights.shape_look_lock", "menu.wrights.shape_look_lock_hint", "look_lock");
-            }
-            if (formPresets()) {
-                drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.exchange_pivot", "menu.wrights.exchange_pivot_hint");
-                y += 12;
-                y = drawExchangePivot(graphics, mouseX, mouseY, x, y, leftW);
-            } else {
-                drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_pivot", "menu.wrights.shape_pivot_hint");
-                y += 12;
-                graphics.drawString(font,
-                        font.plainSubstrByWidth(ShapePivotScreen.pivotSummary(WrightsClientConfig.SHAPE_PIVOT.get()).getString(), Math.max(24, leftW - 8)),
-                        x, y, WrightsUi.MUTED, false);
-                y += 12;
-                boolean pivotHover = mouseX >= x && mouseX < x + leftW && mouseY >= y && mouseY < y + 18;
-                WrightsUi.choice(graphics, x, y, leftW, 18, false, pivotHover);
-                graphics.drawCenteredString(font, Component.translatable("menu.wrights.shape_pivot_btn"), x + leftW / 2, y + 5, WrightsUi.TEXT);
-                hits.add(new Hit(x, y, leftW, 18, "pivot", 0));
-                y += 22;
-            }
-            if (!formPresets() && WrightsConfig.allowShapeHollow()) {
-                y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_HOLLOW.get(), "menu.wrights.shape_hollow", "menu.wrights.shape_hollow_hint", "hollow");
-            }
             if (exchangeMode) {
+                // What gets swapped out is part of the job itself, so it stays on show.
                 drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.exchange_match", "menu.wrights.exchange_match_hint");
                 y += 12;
                 y = drawTriple(graphics, mouseX, mouseY, x, y, leftW,
@@ -276,22 +212,14 @@ final class ShapeMenuPanel {
                         "menu.wrights.exchange_match_similar",
                         "menu.wrights.exchange_match_any",
                         "exchange_match");
-                y += 4;
-                y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.exchangeSilk(),
-                        "menu.wrights.exchange_silk", "menu.wrights.exchange_silk_hint", "exchange_silk");
             }
-            if (WrightsConfig.allowShapeVoid()) {
-                String voidHint = exchangeMode
-                        ? "menu.wrights.exchange_void_hint"
-                        : "menu.wrights.shape_void_hint";
-                y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_VOID.get(),
-                        "menu.wrights.shape_void", voidHint, "void");
+            // Everything below already works at its default, so it folds away until it is wanted.
+            y += 6;
+            if (!formPresets()) {
+                y = drawOrientationFold(graphics, mouseX, mouseY, x, y, leftW);
             }
-            if (useAnchor) {
-                y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                        "menu.wrights.shape_anchor_section", "menu.wrights.shape_anchor_section_hint", false);
-                y = drawStatus(graphics, mouseX, mouseY, x, y, leftW);
-            }
+            y = drawPlacingFold(graphics, mouseX, mouseY, x, y, leftW, lineEnd);
+            y = drawMoreFold(graphics, mouseX, mouseY, x, y, leftW);
         }
 
         contentH = y - (viewTop - scroll) + 8;
@@ -679,6 +607,10 @@ final class ShapeMenuPanel {
     }
 
     private boolean apply(String id, int value) {
+        if (id.startsWith(FOLD)) {
+            WrightsClientConfig.toggleFold(id.substring(FOLD.length()));
+            return true;
+        }
         return switch (id) {
             case "kind" -> {
                 WrightsClientConfig.setShapeKind(value);
@@ -1034,7 +966,7 @@ final class ShapeMenuPanel {
                 int cy = y + row * (CHIP + gap);
                 boolean on = i == selectedMaterial;
                 boolean hover = mouseX >= cx && mouseX < cx + CHIP && mouseY >= cy && mouseY < cy + CHIP;
-                WrightsUi.slot(graphics, cx, cy, on || hover ? WrightsUi.COPPER : 0xFF31404E);
+                WrightsUi.slot(graphics, cx, cy, on ? WrightsUi.CYAN : hover ? WrightsUi.COPPER : WrightsUi.STEEL);
                 ItemStack stack = entries.get(i).item().getDefaultInstance();
                 graphics.renderItem(stack, cx + 1, cy + 1);
                 String badge = mode == ShapeMaterials.FillMode.RANDOM
@@ -1083,9 +1015,7 @@ final class ShapeMenuPanel {
     /** Place page: Build mode first; form / dims only for Look. */
     private int renderPlaceBody(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW, int lineEnd) {
         y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                "menu.wrights.place_aim", "menu.wrights.place_aim_hint", false);
-        drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.place_aim", "menu.wrights.place_aim_hint");
-        y += 12;
+                "menu.wrights.place_aim", "menu.wrights.place_aim_hint", true);
         y = drawTriple(graphics, mouseX, mouseY, x, y, leftW,
                 WrightsClientConfig.placeStyle(),
                 "menu.wrights.place_aim_look",
@@ -1156,23 +1086,180 @@ final class ShapeMenuPanel {
             y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
                     "menu.wrights.shape_materials", "menu.wrights.shape_materials_hint", false);
             y = drawMaterials(graphics, mouseX, mouseY, x, y, leftW);
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.shape_priority", "menu.wrights.shape_priority_hint", false);
-            y = drawPriority(graphics, mouseX, mouseY, x, y, leftW);
-            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.exchange_pivot", "menu.wrights.exchange_pivot_hint");
-            y += 12;
-            y = drawExchangePivot(graphics, mouseX, mouseY, x, y, leftW);
         } else {
             y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
                     "menu.wrights.shape_materials", "menu.wrights.shape_materials_hint", false);
             y = drawMaterials(graphics, mouseX, mouseY, x, y, leftW);
         }
+        return drawPlaceMoreFold(graphics, mouseX, mouseY, x, y + 6, leftW, look);
+    }
 
-        if (WrightsConfig.allowShapeVoid()) {
+    /** Place: the pivot, material priority and voiding. None of them is needed to place something. */
+    private int drawPlaceMoreFold(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW, boolean look) {
+        boolean voidAllowed = WrightsConfig.allowShapeVoid();
+        if (!look && !voidAllowed) {
+            return y;
+        }
+        List<String> on = new ArrayList<>();
+        if (voidAllowed && WrightsClientConfig.SHAPE_VOID.get()) {
+            on.add("menu.wrights.shape_void");
+        }
+        y = beginFold(graphics, mouseX, mouseY, x, y, leftW, "place.more",
+                "menu.wrights.fold_more", "menu.wrights.fold_more_hint", names(on));
+        if (!foldOpen) {
+            return y;
+        }
+        if (voidAllowed) {
             y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_VOID.get(),
                     "menu.wrights.shape_void", "menu.wrights.place_void_hint", "void");
+            y += 2;
         }
-        return y;
+        if (look) {
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.exchange_pivot", "menu.wrights.exchange_pivot_hint");
+            y += 12;
+            y = drawExchangePivot(graphics, mouseX, mouseY, x, y, leftW);
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_priority", "menu.wrights.shape_priority_hint");
+            y += 12;
+            y = drawPriority(graphics, mouseX, mouseY, x, y, leftW);
+        }
+        return y + 4;
+    }
+
+    /** Shape: which way the shape lies and how far it is turned. */
+    private int drawOrientationFold(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW) {
+        String[] axes = {"menu.wrights.shape_axis_y", "menu.wrights.shape_axis_z", "menu.wrights.shape_axis_x"};
+        String[] turns = {"menu.wrights.shape_rot_0", "menu.wrights.shape_rot_90", "menu.wrights.shape_rot_180", "menu.wrights.shape_rot_270"};
+        int plane = Mth.clamp(WrightsClientConfig.SHAPE_PLANE.get(), 0, axes.length - 1);
+        int yaw = Mth.clamp(Shapes.clampYaw(WrightsClientConfig.SHAPE_YAW.get()), 0, turns.length - 1);
+        Component summary = Component.literal(Component.translatable(axes[plane]).getString()
+                + ", " + Component.translatable(turns[yaw]).getString());
+        y = beginFold(graphics, mouseX, mouseY, x, y, leftW, "shape.orient",
+                "menu.wrights.shape_section_orientation", "menu.wrights.shape_section_orientation_hint", summary);
+        if (!foldOpen) {
+            return y;
+        }
+        drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_axis", "menu.wrights.shape_axis_hint");
+        y += 12;
+        y = drawTriple(graphics, mouseX, mouseY, x, y, leftW, plane, axes[0], axes[1], axes[2], "plane");
+        y += 4;
+        drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_rotation", "menu.wrights.shape_rotation_hint");
+        y += 12;
+        y = drawQuad(graphics, mouseX, mouseY, x, y, leftW, yaw, turns[0], turns[1], turns[2], turns[3], "rotation");
+        return y + 4;
+    }
+
+    /** Shape and Exchange: at the crosshair or at a fixed anchor, and which point of the shape sits there. */
+    private int drawPlacingFold(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW, int lineEnd) {
+        boolean anchorAllowed = WrightsConfig.allowShapeAnchor();
+        boolean useAnchor = anchorAllowed && WrightsClientConfig.SHAPE_USE_ANCHOR.get();
+        Component summary = Component.translatable(useAnchor ? "menu.wrights.shape_place_anchor" : "menu.wrights.shape_place_look");
+        y = beginFold(graphics, mouseX, mouseY, x, y, leftW, exchangeMode ? "exchange.placing" : "shape.placing",
+                "menu.wrights.fold_placing", "menu.wrights.fold_placing_hint", summary);
+        if (!foldOpen) {
+            return y;
+        }
+        if (anchorAllowed) {
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_place", "menu.wrights.shape_place_hint");
+            y += 12;
+            y = drawPair(graphics, mouseX, mouseY, x, y, leftW, useAnchor,
+                    "menu.wrights.shape_place_look", "menu.wrights.shape_place_anchor", "place");
+            y += 4;
+        }
+        if (useAnchor) {
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_anchor_section", "menu.wrights.shape_anchor_section_hint");
+            y += 12;
+            y = drawStatus(graphics, mouseX, mouseY, x, y, leftW);
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_under_me", "menu.wrights.shape_under_me_hint");
+            y += 12;
+            y = drawButton(graphics, mouseX, mouseY, x, y, leftW, "menu.wrights.shape_under_me_btn", "under_me");
+        } else if (!exchangeMode) {
+            y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_LOOK_LOCK.get(),
+                    "menu.wrights.shape_look_lock", "menu.wrights.shape_look_lock_hint", "look_lock");
+            y += 2;
+        }
+        if (formPresets()) {
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.exchange_pivot", "menu.wrights.exchange_pivot_hint");
+            y += 12;
+            y = drawExchangePivot(graphics, mouseX, mouseY, x, y, leftW);
+        } else {
+            drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_pivot", "menu.wrights.shape_pivot_hint");
+            y += 12;
+            graphics.drawString(font,
+                    font.plainSubstrByWidth(ShapePivotScreen.pivotSummary(WrightsClientConfig.SHAPE_PIVOT.get()).getString(), Math.max(24, leftW - 8)),
+                    x, y, WrightsUi.MUTED, false);
+            y += 12;
+            y = drawButton(graphics, mouseX, mouseY, x, y, leftW, "menu.wrights.shape_pivot_btn", "pivot");
+        }
+        return y + 4;
+    }
+
+    /** Shape and Exchange: the switches a first job does not need, and where the blocks come from. */
+    private int drawMoreFold(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW) {
+        boolean hollowAllowed = !formPresets() && WrightsConfig.allowShapeHollow();
+        boolean voidAllowed = WrightsConfig.allowShapeVoid();
+        List<String> on = new ArrayList<>();
+        if (hollowAllowed && WrightsClientConfig.SHAPE_HOLLOW.get()) {
+            on.add("menu.wrights.shape_hollow");
+        }
+        if (exchangeMode && WrightsClientConfig.exchangeSilk()) {
+            on.add("menu.wrights.exchange_silk");
+        }
+        if (voidAllowed && WrightsClientConfig.SHAPE_VOID.get()) {
+            on.add("menu.wrights.shape_void");
+        }
+        y = beginFold(graphics, mouseX, mouseY, x, y, leftW, exchangeMode ? "exchange.more" : "shape.more",
+                "menu.wrights.fold_more", "menu.wrights.fold_more_hint", names(on));
+        if (!foldOpen) {
+            return y;
+        }
+        if (hollowAllowed) {
+            y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_HOLLOW.get(),
+                    "menu.wrights.shape_hollow", "menu.wrights.shape_hollow_hint", "hollow");
+        }
+        if (exchangeMode) {
+            y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.exchangeSilk(),
+                    "menu.wrights.exchange_silk", "menu.wrights.exchange_silk_hint", "exchange_silk");
+        }
+        if (voidAllowed) {
+            y = drawToggle(graphics, mouseX, mouseY, x, y, leftW, WrightsClientConfig.SHAPE_VOID.get(),
+                    "menu.wrights.shape_void", exchangeMode ? "menu.wrights.exchange_void_hint" : "menu.wrights.shape_void_hint", "void");
+        }
+        y += 2;
+        drawField(graphics, mouseX, mouseY, x, y, "menu.wrights.shape_priority", "menu.wrights.shape_priority_hint");
+        y += 12;
+        y = drawPriority(graphics, mouseX, mouseY, x, y, leftW);
+        return y + 4;
+    }
+
+    /**
+     * Header of a group that folds away. Sets {@link #foldOpen} for the caller and returns the y
+     * to carry on from. A closed group shows {@code summary} so its state is never hidden.
+     */
+    private int beginFold(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int width, String id, String title, String hint, Component summary) {
+        boolean open = WrightsClientConfig.foldOpen(id);
+        boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + WrightsUi.FOLD_H;
+        WrightsUi.fold(graphics, font, x, y, width, Component.translatable(title), open ? null : summary, open, hover);
+        if (hover && hint != null) {
+            tip = Component.translatable(hint);
+        }
+        hits.add(new Hit(x, y, width, WrightsUi.FOLD_H, FOLD + id, 0));
+        foldOpen = open;
+        return y + WrightsUi.FOLD_H + (open ? 6 : 4);
+    }
+
+    /** The names behind {@code keys} joined with commas, or null when there are none. */
+    private static Component names(List<String> keys) {
+        if (keys.isEmpty()) {
+            return null;
+        }
+        StringBuilder text = new StringBuilder();
+        for (String key : keys) {
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(Component.translatable(key).getString());
+        }
+        return Component.literal(text.toString());
     }
 
     private int drawPathOffsetWidth(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW, boolean stairs) {
@@ -1377,8 +1464,7 @@ final class ShapeMenuPanel {
         graphics.drawString(font, font.plainSubstrByWidth(blocks.getString(), width), x, y + 22, WrightsUi.MUTED, false);
         previewBoxY = y + infoH;
         previewBoxH = Math.max(24, height - infoH);
-        graphics.fill(x, previewBoxY, x + width, previewBoxY + previewBoxH, 0xFF101820);
-        WrightsUi.border(graphics, x, previewBoxY, width, previewBoxH, 0xFF31404E);
+        WrightsUi.inset(graphics, x, previewBoxY, width, previewBoxH);
         if (previewGhosts.isEmpty()) {
             graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), x + width / 2, previewBoxY + previewBoxH / 2 - 4, WrightsUi.MUTED);
             return;
@@ -1749,18 +1835,12 @@ final class ShapeMenuPanel {
         String line = font.plainSubstrByWidth(WrightsClientConfig.supplyOrderSummary(), Math.max(8, width));
         graphics.drawString(font, line, x, y, WrightsUi.MUTED, false);
         y += 12;
-        boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + 18;
-        WrightsUi.choice(graphics, x, y, width, 18, false, hover);
-        graphics.drawCenteredString(font, Component.translatable("menu.wrights.shape_priority_edit"), x + width / 2, y + 5, WrightsUi.TEXT);
-        hits.add(new Hit(x, y, width, 18, "priority", 0));
-        return y + 22;
+        return drawButton(graphics, mouseX, mouseY, x, y, width, "menu.wrights.shape_priority_edit", "priority");
     }
 
     private int drawMini(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, String text, String id, int value, boolean on) {
         boolean hover = on && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 14;
-        graphics.fill(x, y, x + w, y + 14, on ? (hover ? 0xFF3A5164 : 0xFF1C2A37) : 0xFF141A22);
-        WrightsUi.border(graphics, x, y, w, 14, on ? WrightsUi.COPPER_DIM : 0xFF2A343C);
-        graphics.drawCenteredString(font, text, x + w / 2, y + 3, on ? WrightsUi.TEXT : WrightsUi.MUTED);
+        WrightsUi.stepBox(graphics, font, x, y, w, 14, text, hover, on);
         if (on) {
             hits.add(new Hit(x, y, w, 14, id, value));
         }
@@ -1775,7 +1855,7 @@ final class ShapeMenuPanel {
             graphics.drawString(font, Component.translatable("menu.wrights.shape_none"), x + 10, y + 8, WrightsUi.TEXT, false);
             int btnY = y + 24;
             int btnW = Math.min(88, width - 20);
-            drawAction(graphics, mouseX, mouseY, x + 8, btnY, btnW, "menu.wrights.shape_change", "change", 0xFF1C2A37, 0xFF3A5164, WrightsUi.TEXT);
+            drawAction(graphics, mouseX, mouseY, x + 8, btnY, btnW, "menu.wrights.shape_change", "change", WrightsUi.Kind.NORMAL);
         } else {
             var anchor = WrightsClientConfig.shapeAnchor();
             graphics.drawString(font, Component.translatable("menu.wrights.shape_anchor",
@@ -1789,21 +1869,28 @@ final class ShapeMenuPanel {
             int gap = 4;
             int btnW = Math.max(48, (width - 16 - gap * 2) / 3);
             int bx = x + 8;
-            drawAction(graphics, mouseX, mouseY, bx, btnY, btnW, "menu.wrights.shape_highlight", "highlight", 0xFF1A3A38, 0xFF245850, WrightsUi.TEAL);
+            drawAction(graphics, mouseX, mouseY, bx, btnY, btnW, "menu.wrights.shape_highlight", "highlight", WrightsUi.Kind.GOOD);
             bx += btnW + gap;
-            drawAction(graphics, mouseX, mouseY, bx, btnY, btnW, "menu.wrights.shape_clear", "clear", 0xFF3A2428, 0xFF5A3030, WrightsUi.RED);
+            drawAction(graphics, mouseX, mouseY, bx, btnY, btnW, "menu.wrights.shape_clear", "clear", WrightsUi.Kind.DANGER);
             bx += btnW + gap;
             int changeW = Math.max(48, x + width - 8 - bx);
-            drawAction(graphics, mouseX, mouseY, bx, btnY, changeW, "menu.wrights.shape_change", "change", 0xFF1C2A37, 0xFF3A5164, WrightsUi.TEXT);
+            drawAction(graphics, mouseX, mouseY, bx, btnY, changeW, "menu.wrights.shape_change", "change", WrightsUi.Kind.NORMAL);
         }
         return y + boxH + 4;
     }
 
-    private void drawAction(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, String label, String id, int fill, int hoverFill, int ink) {
+    private void drawAction(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, String label, String id, WrightsUi.Kind kind) {
         boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 14;
-        graphics.fill(x, y, x + w, y + 14, hover ? hoverFill : fill);
-        graphics.drawCenteredString(font, Component.translatable(label), x + w / 2, y + 3, ink);
+        WrightsUi.button(graphics, font, x, y, w, 14, Component.translatable(label), hover, kind);
         hits.add(new Hit(x, y, w, 14, id, 0));
+    }
+
+    /** A full-width button that opens a popup or runs an action; nothing stays selected. */
+    private int drawButton(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, String label, String id) {
+        boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 18;
+        WrightsUi.button(graphics, font, x, y, w, 18, Component.translatable(label), hover, WrightsUi.Kind.NORMAL);
+        hits.add(new Hit(x, y, w, 18, id, 0));
+        return y + 22;
     }
 
     /** Floor / Wall mount under Circle diameter — tips the disk onto Y or across look. */
@@ -1856,20 +1943,13 @@ final class ShapeMenuPanel {
     }
 
     private int drawToggle(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int columnW, boolean on, String label, String hint, String id) {
-        hits.add(new Hit(x, y, Math.max(24, columnW), 14, id, on ? 1 : 0));
-        graphics.fill(x, y, x + 12, y + 12, 0xFF18222C);
-        WrightsUi.border(graphics, x, y, 12, 12, on ? WrightsUi.COPPER : 0xFF3D4E5E);
-        if (on) {
-            graphics.fill(x + 3, y + 3, x + 9, y + 9, WrightsUi.COPPER);
-        }
-        String title = font.plainSubstrByWidth(Component.translatable(label).getString(), Math.max(8, columnW - 32));
-        graphics.drawString(font, title, x + 16, y + 2, WrightsUi.TEXT, false);
-        int hx = x + 16 + font.width(title) + 4;
-        boolean over = mouseX >= hx && mouseX < hx + 12 && mouseY >= y && mouseY < y + 12;
-        graphics.fill(hx, y, hx + 12, y + 12, 0xFF18222C);
-        WrightsUi.border(graphics, hx, y, 12, 12, over ? WrightsUi.COPPER : 0xFF3D4E5E);
-        graphics.drawCenteredString(font, "?", hx + 6, y + 2, over ? WrightsUi.COPPER : WrightsUi.MUTED);
-        if (over) {
+        int hitW = Math.max(24, columnW);
+        hits.add(new Hit(x, y, hitW, 14, id, on ? 1 : 0));
+        boolean hover = mouseX >= x && mouseX < x + hitW && mouseY >= y && mouseY < y + 14;
+        WrightsUi.toggle(graphics, x, y, on, hover, true);
+        String title = font.plainSubstrByWidth(Component.translatable(label).getString(), Math.max(8, columnW - WrightsUi.TOGGLE_LABEL));
+        boolean hasTip = hint != null && !hint.isEmpty();
+        if (WrightsUi.tipLabel(graphics, font, x + WrightsUi.TOGGLE_LABEL, y + 2, title, WrightsUi.TEXT, mouseX, mouseY, hasTip)) {
             tip = Component.translatable(hint);
         }
         return y + 16;
@@ -1890,33 +1970,28 @@ final class ShapeMenuPanel {
             y += 8;
         }
         int titleW = WrightsUi.section(graphics, font, x, y, title, lineEnd);
-        drawHelpBox(graphics, mouseX, mouseY, x + titleW + 4, y - 2, hint);
+        showTip(graphics, mouseX, mouseY, x, y, titleW, hint);
         return y + 12;
     }
 
-    /** Muted field label under a section (optional ? tip). */
+    /** Muted field label under a section; the label itself carries the hover tip. */
     private void drawField(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String label, String hint) {
         int titleW = WrightsUi.fieldLabel(graphics, font, x, y, label);
-        if (hint != null && !hint.isEmpty()) {
-            drawHelpBox(graphics, mouseX, mouseY, x + titleW + 4, y - 2, hint);
-        }
+        showTip(graphics, mouseX, mouseY, x, y, titleW, hint);
     }
 
-    private void drawHelpBox(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String hint) {
-        boolean over = mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 12;
-        graphics.fill(x, y, x + 12, y + 12, 0xFF18222C);
-        WrightsUi.border(graphics, x, y, 12, 12, over ? WrightsUi.COPPER : 0xFF3D4E5E);
-        graphics.drawCenteredString(font, "?", x + 6, y + 2, over ? WrightsUi.COPPER : WrightsUi.MUTED);
-        if (over) {
+    /** Marks text already drawn at {@code x, y} as having a tip and shows it while hovered. */
+    private void showTip(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int textW, String hint) {
+        if (hint == null || hint.isEmpty()) {
+            return;
+        }
+        if (WrightsUi.tipMark(graphics, x, y, textW, mouseX, mouseY)) {
             tip = Component.translatable(hint);
         }
     }
 
     private void drawSlider(GuiGraphics graphics, int x, int y, int width, int value, int max) {
-        graphics.fill(x, y + 4, x + width, y + 8, 0xFF1A2836);
-        int thumb = max <= 0 ? 0 : width * Mth.clamp(value, 0, max) / max;
-        graphics.fill(x, y + 4, x + Math.max(2, thumb), y + 8, WrightsUi.COPPER);
-        graphics.fill(x + Math.max(0, thumb - 2), y + 1, x + Math.max(4, thumb + 2), y + 11, WrightsUi.COPPER);
+        WrightsUi.slider(graphics, x, y, width, value, max);
     }
 
     /**
@@ -1960,11 +2035,7 @@ final class ShapeMenuPanel {
         int textW = font.width(shown.isEmpty() ? "0" : shown);
         int w = Math.max(28, textW + 8);
         boolean hover = !editing && mouseX >= x - 2 && mouseX < x - 2 + w + 2 && mouseY >= y - 1 && mouseY < y + 11;
-        if (editing || hover) {
-            graphics.fill(x - 2, y - 1, x - 2 + w + 2, y + 11, editing ? 0xFF1C2A37 : 0xFF18222C);
-            WrightsUi.border(graphics, x - 2, y - 1, w + 2, 12, editing ? WrightsUi.COPPER : 0xFF3D4E5E);
-        }
-        graphics.drawString(font, shown.isEmpty() ? "_" : shown, x, y, editing ? WrightsUi.COPPER : WrightsUi.TEXT, false);
+        WrightsUi.valueBox(graphics, font, x - 2, y - 1, w + 2, shown.isEmpty() ? "_" : shown, editing, hover);
         switch (slider) {
             case SLIDER_SIZE -> {
                 sizeValueX = x - 2;

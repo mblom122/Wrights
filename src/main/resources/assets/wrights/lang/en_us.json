@@ -1916,5 +1916,15 @@
   "help.wrights.jobs.h4": "Job credits",
   "help.wrights.jobs.p_credits": "Every player has a pool of job credits. The first 256 blocks of each job are free. After that, every block a job places, mines or swaps costs one credit. A full pool pays for one job of the largest size the server allows. The Jobs page shows how full your pool is; hover it for the numbers.",
   "help.wrights.jobs.p_credits2": "When the pool is empty, jobs past their free blocks stall and the crew flies home. The pool refills by itself, also while you are offline: an empty one is full again after 24 hours of server time. Stalled jobs carry on once it is one hundredth full. Creative mode and the Creative Wright Controller cost no credits.",
-  "help.wrights.jobs.p_cap": "At most 16 of your jobs can have wrights at once. A job started past that waits in the queue until another one finishes. The server can change these numbers or switch credits off."
+  "help.wrights.jobs.p_cap": "At most 16 of your jobs can have wrights at once. A job started past that waits in the queue until another one finishes. The server can change these numbers or switch credits off.",
+  "menu.wrights.fold_more": "More options",
+  "menu.wrights.fold_more_hint": "Settings that already work as they are. Open the group to change them.",
+  "menu.wrights.fold_placing": "Placing",
+  "menu.wrights.fold_placing_hint": "Where the shape goes: at the block you look at or at a fixed anchor, and which point of the shape sits there.",
+  "menu.wrights.fold_copy": "Copy options",
+  "menu.wrights.fold_copy_hint": "What is copied along with the blocks: block data, flipped stairs and facing, and whether blocks in the way are replaced.",
+  "menu.wrights.fold_mining": "Mining",
+  "menu.wrights.fold_mining_hint": "Whether Mirror also mines, which blocks it takes, and whether mined blocks are voided.",
+  "menu.wrights.fold_supply": "Material priority",
+  "menu.wrights.fold_supply_hint": "Where the job takes its blocks from, and in which order."
 }

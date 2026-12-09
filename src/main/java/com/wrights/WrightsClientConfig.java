@@ -343,6 +343,12 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.BooleanValue SHAPE_EQUAL_SIDES = BUILDER
             .comment("When true, Shape Square and Box use one Size for every edge. When false, Width / Depth / Height stay separate.")
             .define("shapeEqualSides", true);
+    public static final ModConfigSpec.ConfigValue<String> MENU_FOLDS = BUILDER
+            .comment("Menu groups the player has opened, as a comma-separated list of ids. Groups not listed stay folded away.")
+            .define("menuFolds", "options.building");
+    public static final ModConfigSpec.BooleanValue MENU_INTRO_SEEN = BUILDER
+            .comment("False until the 'Start here' card on the menu has been dismissed once.")
+            .define("menuIntroSeen", false);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
@@ -617,6 +623,61 @@ public final class WrightsClientConfig {
 
     public static void save() {
         SPEC.save();
+    }
+
+    /** Whether the menu group {@code id} is open. Groups start folded away unless listed in the default. */
+    public static boolean foldOpen(String id) {
+        String open = MENU_FOLDS.get();
+        if (open == null || open.isEmpty()) {
+            return false;
+        }
+        for (String part : open.split(",")) {
+            if (part.equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Opens or closes the menu group {@code id} and remembers it. */
+    public static void toggleFold(String id) {
+        if (id == null || id.isEmpty() || id.indexOf(',') >= 0) {
+            return;
+        }
+        String open = MENU_FOLDS.get();
+        StringBuilder kept = new StringBuilder();
+        boolean was = false;
+        if (open != null && !open.isEmpty()) {
+            for (String part : open.split(",")) {
+                if (part.equals(id)) {
+                    was = true;
+                } else if (!part.isEmpty()) {
+                    if (kept.length() > 0) {
+                        kept.append(',');
+                    }
+                    kept.append(part);
+                }
+            }
+        }
+        if (!was) {
+            if (kept.length() > 0) {
+                kept.append(',');
+            }
+            kept.append(id);
+        }
+        MENU_FOLDS.set(kept.toString());
+        save();
+    }
+
+    public static boolean menuIntroSeen() {
+        return MENU_INTRO_SEEN.get();
+    }
+
+    public static void setMenuIntroSeen(boolean seen) {
+        if (MENU_INTRO_SEEN.get() != seen) {
+            MENU_INTRO_SEEN.set(seen);
+            save();
+        }
     }
 
     public static int sortKey(int tab) {

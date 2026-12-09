@@ -991,12 +991,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     void drawSlider(GuiGraphics graphics, int labelX, int y, int x, int width, int along, int span, Component label) {
         graphics.drawString(this.font, label, labelX, y, WrightsUi.MUTED, false);
-        int trackY = y + 4;
-        graphics.fill(x, trackY, x + width, trackY + 4, 0xFF101820);
-        int filled = (int) Math.round(width * (along / (double) Math.max(1, span)));
-        graphics.fill(x, trackY, x + Math.max(0, Math.min(width, filled)), trackY + 4, WrightsUi.COPPER);
-        int knob = x + (int) ((width - 6) * (along / (double) Math.max(1, span)));
-        graphics.fill(knob, trackY - 3, knob + 6, trackY + 7, WrightsUi.TEXT);
+        WrightsUi.slider(graphics, x, y, width, along, Math.max(1, span));
     }
 
     private boolean buildingPage() {

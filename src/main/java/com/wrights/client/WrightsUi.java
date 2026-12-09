@@ -433,10 +433,14 @@ public final class WrightsUi {
      */
     public static boolean tipLabel(GuiGraphics graphics, Font font, int x, int y, String text, int color, int mouseX, int mouseY, boolean hasTip) {
         graphics.drawString(font, text, x, y, color, false);
-        if (!hasTip) {
-            return false;
-        }
-        int width = font.width(text);
+        return hasTip && tipMark(graphics, x, y, font.width(text), mouseX, mouseY);
+    }
+
+    /**
+     * The dotted underline that says "hover me" under text that is already drawn at {@code x, y}.
+     * @return true while the cursor is on that text
+     */
+    public static boolean tipMark(GuiGraphics graphics, int x, int y, int width, int mouseX, int mouseY) {
         boolean hover = over(mouseX, mouseY, x - 1, y - 2, width + 2, 13);
         int dots = hover ? COPPER : 0xFF4A5A68;
         for (int i = 0; i < width; i += 2) {
