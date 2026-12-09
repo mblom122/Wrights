@@ -72,7 +72,7 @@ public class DroneRosterScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 16, panelY + 8, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         Component summary = Component.translatable("screen.wrights.roster_split", freeCount(), busyCount());
         graphics.drawString(this.font, summary, panelX + 16, panelY + 22, WrightsUi.MUTED, false);
         drawList(graphics, freeWell(), "screen.wrights.drones_available", freeCount(), WrightsUi.GREEN, freeRows, freeScroll, 1, mouseX, mouseY);
@@ -281,7 +281,7 @@ public class DroneRosterScreen extends WrightsScaledScreen {
             boolean hover = mouseX >= listX + choice.x && mouseX < listX + choice.x + choice.w && mouseY >= y && mouseY < y + 16;
             int fill = choice.current ? 0xFF2A4054 : (hover ? 0xFF2C3E52 : 0xFF1A2633);
             graphics.fill(listX + choice.x, y, listX + choice.x + choice.w, y + 16, fill);
-            int edge = choice.current ? WrightsUi.COPPER : (hover ? WrightsUi.GOLD : 0xFF3D4E5E);
+            int edge = choice.current ? WrightsUi.COPPER : (hover ? WrightsUi.GOLD : WrightsUi.STEEL);
             WrightsUi.border(graphics, listX + choice.x, y, choice.w, 16, edge);
             String label = this.font.plainSubstrByWidth(choice.label, choice.w - 8);
             graphics.drawString(this.font, label, listX + choice.x + (choice.w - this.font.width(label)) / 2, y + 4, WrightsUi.TEXT, false);
@@ -375,7 +375,7 @@ public class DroneRosterScreen extends WrightsScaledScreen {
         int travel = Math.max(1, height - thumb);
         int thumbY = y + travel * Mth.clamp(scroll, 0, max) / max;
         boolean hover = mouseX >= x - 2 && mouseX < x + 8 && mouseY >= thumbY && mouseY < thumbY + thumb;
-        graphics.fill(x, thumbY, x + 4, thumbY + thumb, hover || dragging ? WrightsUi.COPPER : 0xFF3D4E5E);
+        graphics.fill(x, thumbY, x + 4, thumbY + thumb, hover || dragging ? WrightsUi.COPPER : WrightsUi.STEEL);
     }
 
     private void rebuild() {

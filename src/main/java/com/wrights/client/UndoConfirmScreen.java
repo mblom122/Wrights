@@ -57,7 +57,7 @@ public class UndoConfirmScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 16, panelY + 10, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         String key = drop == BlueprintPayloads.UndoPrompt.AT_CHEST
                 ? "screen.wrights.undo_chest"
                 : drop == BlueprintPayloads.UndoPrompt.CHEST_GONE

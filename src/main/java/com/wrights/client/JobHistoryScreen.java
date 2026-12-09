@@ -62,7 +62,7 @@ public class JobHistoryScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 16, panelY + 10, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         Component summary = rows.isEmpty()
                 ? Component.translatable("screen.wrights.job_history_empty")
                 : Component.translatable("screen.wrights.job_history_count", rows.size());
@@ -260,7 +260,7 @@ public class JobHistoryScreen extends WrightsScaledScreen {
         int thumbY = y + track * scroll / Math.max(1, max);
         graphics.fill(x, y, x + 4, y + h, 0xFF0A1016);
         boolean hover = mouseX >= x - 2 && mouseX < x + 6 && mouseY >= thumbY && mouseY < thumbY + thumb;
-        graphics.fill(x, thumbY, x + 4, thumbY + thumb, hover || dragGrab >= 0 ? WrightsUi.COPPER : 0xFF3D4E5E);
+        graphics.fill(x, thumbY, x + 4, thumbY + thumb, hover || dragGrab >= 0 ? WrightsUi.COPPER : WrightsUi.STEEL);
     }
 
     private int thumbH() {

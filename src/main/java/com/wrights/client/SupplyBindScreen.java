@@ -68,7 +68,7 @@ public class SupplyBindScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + PAD, panelY + PAD, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         boolean bound = WrightsClientState.supplyBound && WrightsClientState.supplyPos != null;
         String status;
         if (bound) {

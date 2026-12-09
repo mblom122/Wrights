@@ -87,8 +87,8 @@ public class JobDroneScreen extends WrightsScaledScreen {
         if (job == null) {
             return;
         }
-        graphics.drawString(this.font, this.title, panelX + 16, panelY + 8, WrightsUi.COPPER, false);
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(job.name(), panelW - 32), panelX + 16, panelY + 20, WrightsUi.TEXT, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title,
+                Component.literal(this.font.plainSubstrByWidth(job.name(), Math.max(40, panelW / 2))));
         int busy = busyCount();
         int free = freeCount();
         int flying = Math.max(0, job.drones());
@@ -307,7 +307,7 @@ public class JobDroneScreen extends WrightsScaledScreen {
         int travel = Math.max(1, height - thumb);
         int thumbY = y + travel * Mth.clamp(scroll, 0, max) / max;
         boolean hover = mouseX >= x - 2 && mouseX < x + 8 && mouseY >= thumbY && mouseY < thumbY + thumb;
-        graphics.fill(x, thumbY, x + 4, thumbY + thumb, hover || dragging ? WrightsUi.COPPER : 0xFF3D4E5E);
+        graphics.fill(x, thumbY, x + 4, thumbY + thumb, hover || dragging ? WrightsUi.COPPER : WrightsUi.STEEL);
     }
 
     private boolean clickWell(Well well, List<Entry> rows, boolean assignedList, double mouseX, double mouseY) {
