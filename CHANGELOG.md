@@ -66,6 +66,7 @@
 - Place → To me and Bridge now respect Queue builds. A second path waits on the job list instead of being dropped.
 - A wright that finishes a job flies straight to the next queued job instead of docking at home first.
 - Bridge leaves existing blocks in place. Shift+right-click Bridge and choose Replace to build over them. A path with nothing empty to fill is not queued.
+- Shape, Place, Blueprint, Exchange, and Copy keep a world hologram while the job is building, the same block ghosts, yellow outline, and blue pin as the aim preview. A queued job uses the queue outline color. Quarry, Dig with me, and Find ores queue when Queue builds is on and the ground is already busy.
 
 ## 0.2.0
 

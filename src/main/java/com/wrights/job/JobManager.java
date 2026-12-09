@@ -661,6 +661,8 @@ public final class JobManager {
                 Math.max(cornerA.pos().getZ(), cornerB.pos().getZ()));
         BuildJob job = BuildJob.copy(player.getUUID(), data.controllerId().orElseThrow(), cornerA.dimension(), min, max);
         library.addJob(job);
+        BlueprintNetwork.showBoxHologram(player, job, java.util.List.of(), false);
+        BlueprintNetwork.syncJobs(player);
         Messages.actionBar(player, "message.wrights.copy_started");
         JobAnnouncements.noteHistory(
                 player,
@@ -915,6 +917,10 @@ public final class JobManager {
      * {@code drones} is how many wrights the player asked for; 0 sends as many as the job has room for.
      */
     public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones) {
+        return startMine(player, schematic, anchor, any, voiding, tool, title, drones, false);
+    }
+
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             return false;
         }
@@ -939,7 +945,9 @@ public final class JobManager {
         job.setBlueprintName(title == null || title.isBlank() ? "Mirror - Mine" : title);
         job.setAnchor(anchor == null ? origin : anchor);
         int wanted = Math.max(0, drones);
-        if (!instant(player) && CrewRoster.noCrewNow(player, library, job)) {
+        BlockPos far = origin.offset(Math.max(0, schematic.sizeX() - 1), Math.max(0, schematic.sizeY() - 1), Math.max(0, schematic.sizeZ() - 1));
+        boolean areaBusy = overlapsJobBoxes(library, player.level().dimension(), origin, far);
+        if (!instant(player) && (CrewRoster.noCrewNow(player, library, job) || (queue && areaBusy))) {
             int room = CrewRoster.crewRoom(schematic, job);
             int quota = wanted > 0 ? Math.min(wanted, room) : room;
             job.setCrewQuota(quota);
@@ -951,6 +959,22 @@ public final class JobManager {
             return true;
         }
         if (!instant(player) && !CrewRoster.assignCrew(player, job, schematic, wanted)) {
+            if (queue) {
+                int room = CrewRoster.crewRoom(schematic, job);
+                int quota = wanted > 0 ? Math.min(wanted, room) : room;
+                if (quota <= 0) {
+                    library.removeSchematic(schematic.id());
+                    Messages.actionBar(player, "message.wrights.drone_block_cap", 0);
+                    return false;
+                }
+                job.setCrewQuota(quota);
+                job.setQueued(true);
+                library.addJob(job);
+                noteQueued(player, job, quota);
+                BlueprintNetwork.showJobHologram(player, job, schematic);
+                BlueprintNetwork.syncJobs(player);
+                return true;
+            }
             library.removeSchematic(schematic.id());
             return false;
         }

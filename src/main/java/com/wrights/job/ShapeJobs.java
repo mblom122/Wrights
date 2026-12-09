@@ -24,6 +24,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.blueprint.BoxEdits;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightHomes;
 import com.wrights.entity.DroneEntity;
@@ -169,7 +170,7 @@ public final class ShapeJobs {
         // Exchange always swaps; Void only controls whether replaced blocks are returned.
         job.setPasteOptions(false, voidBlocks, voidBlocks, false, false, false, false);
         job.setClip(job.boxSizeX(), job.boxSizeY(), job.boxSizeZ());
-        job.setAnchor(min);
+        job.setAnchor(job.shapeCenter() != null ? job.shapeCenter() : min);
         String title = JobTitles.shapeJobTitle(exchange, kind, size, height, thickness, axis);
         if (placeTool && !exchange && title.startsWith("Shape - ")) {
             title = "Place - " + title.substring("Shape - ".length());
@@ -207,7 +208,7 @@ public final class ShapeJobs {
             job.setQueued(true);
             library.addJob(job);
             if (player.level() instanceof ServerLevel queuedLevel) {
-                attachExchangeHologram(player, library, queuedLevel, job, exchangeWork);
+                publishShapeGhost(player, library, queuedLevel, job, exchangeWork);
             }
             JobManager.noteQueued(player, job, wanted);
             BlueprintNetwork.syncJobs(player);
@@ -220,7 +221,7 @@ public final class ShapeJobs {
                 job.setQueued(true);
                 library.addJob(job);
                 if (player.level() instanceof ServerLevel queuedLevel) {
-                    attachExchangeHologram(player, library, queuedLevel, job, exchangeWork);
+                    publishShapeGhost(player, library, queuedLevel, job, exchangeWork);
                 }
                 JobManager.noteQueued(player, job, wanted);
                 BlueprintNetwork.syncJobs(player);
@@ -231,14 +232,14 @@ public final class ShapeJobs {
         library.addJob(job);
         if (job.deferSupplies()) {
             if (player.level() instanceof ServerLevel deferredLevel) {
-                attachExchangeHologram(player, library, deferredLevel, job, exchangeWork);
+                publishShapeGhost(player, library, deferredLevel, job, exchangeWork);
             }
             JobManager.noteDeferred(player, library, job);
             BlueprintNetwork.syncJobs(player);
             return true;
         }
         if (player.level() instanceof ServerLevel level) {
-            attachExchangeHologram(player, library, level, job, exchangeWork);
+            publishShapeGhost(player, library, level, job, exchangeWork);
             if (JobManager.holdForEnergy(player, library, job)) {
                 BlueprintNetwork.syncJobs(player);
                 return true;
@@ -389,6 +390,7 @@ public final class ShapeJobs {
             if (schematic.id().equals(job.schematicId()) && job.owner().equals(player.getUUID())) {
                 job.setBlueprintName(jobTitle);
                 job.setPlaceTool(true);
+                job.setAnchor(cells.get(cells.size() - 1));
                 job.setPasteOptions(false, voidBlocks, voidBlocks, false, false, false, false);
                 BlueprintNetwork.syncJobs(player);
                 break;
@@ -581,6 +583,107 @@ public final class ShapeJobs {
         }
         job.setCrewQuota(ids.size());
         return job.hasCrew();
+    }
+
+    /**
+     * World hologram for a Shape / Place / Exchange job: the same block ghosts as the aim preview,
+     * for a job that is building now and for one waiting in the queue.
+     */
+    public static void publishShapeGhost(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job) {
+        publishShapeGhost(player, library, level, job, null);
+    }
+
+    private static void publishShapeGhost(
+            ServerPlayer player,
+            SchematicLibrary library,
+            ServerLevel level,
+            BuildJob job,
+            Schematic exchangeWork) {
+        if (player == null || job == null || job.finished()) {
+            return;
+        }
+        if (job.exchangeJob()) {
+            attachExchangeHologram(player, library, level, job, exchangeWork);
+            return;
+        }
+        BlueprintNetwork.showBoxHologram(player, job, shapeGhostBits(level, job), false);
+    }
+
+    /** Cells this shape will still place, in the same mix as the aim preview. A huge shape sends the wire box only. */
+    private static java.util.List<BlueprintPayloads.Bit> shapeGhostBits(ServerLevel level, BuildJob job) {
+        com.wrights.blueprint.Shapes.Kind kind = com.wrights.blueprint.Shapes.Kind.byId(job.shapeKind());
+        long scan = com.wrights.blueprint.Shapes.scanVolume(kind, job.shapeSize(), job.shapeHeight(), job.shapeThickness());
+        int cap = WrightsConfig.shapePreviewListCap();
+        if (scan > cap || job.shapeCenter() == null) {
+            return java.util.List.of();
+        }
+        java.util.List<BlockPos> cells = com.wrights.blueprint.Shapes.blocksPinned(
+                kind,
+                job.shapeCenter(),
+                job.shapeSize(),
+                job.shapeHeight(),
+                job.shapeThickness(),
+                job.shapeHollow(),
+                job.shapeAxis(),
+                job.shapeYaw(),
+                job.shapePivot(),
+                cap + 1);
+        if (cells.size() > cap) {
+            return java.util.List.of();
+        }
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = new java.util.ArrayList<>();
+        for (com.wrights.blueprint.ShapeMaterials.Entry entry : com.wrights.blueprint.ShapeMaterials.parse(job.shapeMaterials())) {
+            if (entry != null && entry.state() != null) {
+                usable.add(entry);
+            }
+        }
+        if (usable.isEmpty()) {
+            return java.util.List.of();
+        }
+        java.util.List<BlockPos> open = new java.util.ArrayList<>(cells.size());
+        for (BlockPos cell : cells) {
+            if (cell == null || level.isOutsideBuildHeight(cell) || !com.wrights.blueprint.BoxEdits.inWorld(cell)) {
+                continue;
+            }
+            if (!level.isLoaded(cell)) {
+                open.add(cell);
+                continue;
+            }
+            BlockState world = level.getBlockState(cell);
+            if (!job.voidBlocks() && !world.isAir() && !world.canBeReplaced()) {
+                continue;
+            }
+            open.add(cell);
+        }
+        if (open.isEmpty()) {
+            return java.util.List.of();
+        }
+        java.util.List<BlockState> planned = com.wrights.blueprint.ShapeMaterials.assign(
+                usable,
+                open.size(),
+                com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode()),
+                job.shapeOrderBatch(),
+                new java.util.Random(job.shapeSeed()),
+                true,
+                item -> Long.MAX_VALUE,
+                true);
+        BlockPos origin = job.min();
+        java.util.List<BlueprintPayloads.Bit> bits = new java.util.ArrayList<>(open.size());
+        for (int i = 0; i < open.size() && i < planned.size(); i++) {
+            BlockState state = planned.get(i);
+            if (state == null || state.isAir()) {
+                continue;
+            }
+            BlockPos at = open.get(i);
+            int dx = at.getX() - origin.getX();
+            int dy = at.getY() - origin.getY();
+            int dz = at.getZ() - origin.getZ();
+            if (dx < 0 || dy < 0 || dz < 0 || dx > Short.MAX_VALUE || dy > Short.MAX_VALUE || dz > Short.MAX_VALUE) {
+                continue;
+            }
+            bits.add(new BlueprintPayloads.Bit((short) dx, (short) dy, (short) dz, net.minecraft.world.level.block.Block.getId(state)));
+        }
+        return bits;
     }
 
     /**

@@ -1159,6 +1159,24 @@ public final class BlueprintNetwork {
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobHologram(job.id(), job.min(), clipX, clipY, clipZ, false, bits, job.dimension().location().toString(), job.mining()));
     }
 
+    /** Wire box plus any ghost cells, using the job's own AABB. Shape and copy use this when they have no blueprint. */
+    public static void showBoxHologram(ServerPlayer player, com.wrights.job.BuildJob job, java.util.List<BlueprintPayloads.Bit> bits, boolean mine) {
+        if (player == null || job == null) {
+            return;
+        }
+        java.util.List<BlueprintPayloads.Bit> ghosts = bits == null ? java.util.List.of() : bits;
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobHologram(
+                job.id(),
+                job.min(),
+                job.boxSizeX(),
+                job.boxSizeY(),
+                job.boxSizeZ(),
+                false,
+                ghosts,
+                job.dimension().location().toString(),
+                mine));
+    }
+
     /** Keeps a big build under the packet cap by stepping through it, so the ghost still shows. */
     private static java.util.List<BlueprintPayloads.Bit> hologramBits(BuildJob job, Schematic schematic) {
         // Active job ghosts are redrawn often — cap harder than menu previews so huge spheres stay playable.
@@ -1195,12 +1213,25 @@ public final class BlueprintNetwork {
         PacketDistributor.sendToPlayer(player, BlueprintPayloads.JobHologram.clearAll());
         com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
         for (com.wrights.job.BuildJob job : library.jobsFor(player.getUUID())) {
-            if (job.schematicId() == null) {
+            if (job.finished()) {
                 continue;
             }
-            // Paste blueprints/mirrors, plus Exchange jobs that carry an ephemeral swap ghost.
-            if (job.kind() != com.wrights.job.BuildJob.Kind.PASTE
-                    && !(job.kind() == com.wrights.job.BuildJob.Kind.SHAPE && job.exchangeJob())) {
+            if (job.kind() == com.wrights.job.BuildJob.Kind.SHAPE) {
+                if (job.exchangeJob() && job.schematicId() != null) {
+                    library.schematic(job.schematicId()).ifPresent(schematic -> showJobHologram(player, job, schematic));
+                } else if (!job.exchangeJob()) {
+                    net.minecraft.server.level.ServerLevel shapeLevel = player.getServer().getLevel(job.dimension());
+                    if (shapeLevel != null) {
+                        com.wrights.job.ShapeJobs.publishShapeGhost(player, library, shapeLevel, job);
+                    }
+                }
+                continue;
+            }
+            if (job.kind() == com.wrights.job.BuildJob.Kind.COPY) {
+                showBoxHologram(player, job, java.util.List.of(), false);
+                continue;
+            }
+            if (job.schematicId() == null || job.kind() != com.wrights.job.BuildJob.Kind.PASTE) {
                 continue;
             }
             library.schematic(job.schematicId()).ifPresent(schematic -> showJobHologram(player, job, schematic));

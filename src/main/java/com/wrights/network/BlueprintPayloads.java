@@ -2319,7 +2319,7 @@ public final class BlueprintPayloads {
      * Mining mode: one Quarry box, or the next stretch of a Dig with me tunnel.
      * Only the corners travel; the server reads the blocks itself.
      */
-    public record MineArea(BlockPos min, BlockPos max, int style, boolean voidBlocks, int drones) implements CustomPacketPayload {
+    public record MineArea(BlockPos min, BlockPos max, int style, boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
         public static final int QUARRY = 0;
         public static final int DIG = 1;
         public static final Type<MineArea> TYPE = payloadType("mine_area");
@@ -2331,10 +2331,11 @@ public final class BlueprintPayloads {
             buf.writeVarInt(style);
             buf.writeBoolean(voidBlocks);
             buf.writeVarInt(Math.max(0, drones));
+            buf.writeBoolean(queue);
         }
 
         public static MineArea read(RegistryFriendlyByteBuf buf) {
-            return new MineArea(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt());
+            return new MineArea(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
         }
 
         @Override
@@ -2355,7 +2356,7 @@ public final class BlueprintPayloads {
     }
 
     /** Find ores: mine what the last scan marked. The server keeps the marks, so only the options travel. */
-    public record MineOres(boolean tunnel, boolean voidBlocks, int drones) implements CustomPacketPayload {
+    public record MineOres(boolean tunnel, boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
         public static final Type<MineOres> TYPE = payloadType("mine_ores");
         public static final StreamCodec<RegistryFriendlyByteBuf, MineOres> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineOres::read);
 
@@ -2363,10 +2364,11 @@ public final class BlueprintPayloads {
             buf.writeBoolean(tunnel);
             buf.writeBoolean(voidBlocks);
             buf.writeVarInt(Math.max(0, drones));
+            buf.writeBoolean(queue);
         }
 
         public static MineOres read(RegistryFriendlyByteBuf buf) {
-            return new MineOres(buf.readBoolean(), buf.readBoolean(), buf.readVarInt());
+            return new MineOres(buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
         }
 
         @Override

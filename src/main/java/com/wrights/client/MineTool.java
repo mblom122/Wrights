@@ -173,7 +173,8 @@ public final class MineTool {
         PacketDistributor.sendToServer(new BlueprintPayloads.MineOres(
                 WrightsClientConfig.oreTunnel(),
                 WrightsClientConfig.mineVoid(),
-                WrightsClientConfig.droneCountFor(false)));
+                WrightsClientConfig.droneCountFor(false),
+                WrightsClientConfig.QUEUE_JOBS.get()));
     }
 
     /** Right-click: start a Quarry, switch Dig with me on or off, or scan and mine in Find ores. */
@@ -261,7 +262,8 @@ public final class MineTool {
                 new BlockPos(box[3], box[4], box[5]),
                 style,
                 WrightsClientConfig.mineVoid(),
-                WrightsClientConfig.droneCountFor(false)));
+                WrightsClientConfig.droneCountFor(false),
+                WrightsClientConfig.QUEUE_JOBS.get()));
     }
 
     /** True when the box holds a block wrights can mine that has not been asked for lately. */

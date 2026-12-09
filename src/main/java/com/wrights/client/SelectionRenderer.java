@@ -707,13 +707,17 @@ public final class SelectionRenderer {
             // A big Quarry only sends a sample of its blocks, so outline the whole dig instead of scattered cells.
             // Find ores is the other way round: a few blocks spread through a wide box, so each one is marked.
             long volume = (long) build.clipX() * build.clipY() * build.clipZ();
+            boolean queued = queuedBuild(active.getKey());
+            float red = queued ? com.wrights.WrightsClientConfig.channel(com.wrights.WrightsClientConfig.queueEdgeRgb(), 16) : 0.86F;
+            float green = queued ? com.wrights.WrightsClientConfig.channel(com.wrights.WrightsClientConfig.queueEdgeRgb(), 8) : 0.45F;
+            float blue = queued ? com.wrights.WrightsClientConfig.channel(com.wrights.WrightsClientConfig.queueEdgeRgb(), 0) : 0.38F;
             if (volume > MINE_MARK_CELLS && !scattered(active.getKey(), volume)) {
                 BlockPos origin = build.origin();
                 AABB bounds = new AABB(
                         origin.getX(), origin.getY(), origin.getZ(),
                         origin.getX() + build.clipX(), origin.getY() + build.clipY(), origin.getZ() + build.clipZ())
                         .inflate(0.02D);
-                drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+                drawBox(pose, lines, bounds, camera, red, green, blue, alpha);
                 drawn = true;
                 continue;
             }
@@ -731,7 +735,7 @@ public final class SelectionRenderer {
                 if (minecraft.level.hasChunkAt(world) && minecraft.level.getBlockState(world).isAir()) {
                     continue;
                 }
-                drawBox(pose, lines, new AABB(world).inflate(0.02D), camera, 0.86F, 0.45F, 0.38F, alpha);
+                drawBox(pose, lines, new AABB(world).inflate(0.02D), camera, red, green, blue, alpha);
                 drawn = true;
             }
         }
@@ -1519,19 +1523,40 @@ public final class SelectionRenderer {
                 continue;
             }
             BlockPos origin = build.origin();
-            AABB box = new AABB(origin.getX(), origin.getY(), origin.getZ(), origin.getX() + build.clipX(), origin.getY() + build.clipY(), origin.getZ() + build.clipZ());
+            AABB box = new AABB(origin.getX(), origin.getY(), origin.getZ(), origin.getX() + build.clipX(), origin.getY() + build.clipY(), origin.getZ() + build.clipZ())
+                    .inflate(0.015D);
             boolean queued = queuedBuild(entry.getKey());
-            int rgb = queued ? com.wrights.WrightsClientConfig.queueEdgeRgb() : 0x73C7FF;
+            int rgb = queued ? com.wrights.WrightsClientConfig.queueEdgeRgb() : com.wrights.WrightsClientConfig.placeEdgeRgb();
+            float pulse = 0.55F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 280.0D);
             drawBox(pose, lines, box, camera,
                     com.wrights.WrightsClientConfig.channel(rgb, 16),
                     com.wrights.WrightsClientConfig.channel(rgb, 8),
                     com.wrights.WrightsClientConfig.channel(rgb, 0),
-                    queued ? 0.9F : 0.45F);
+                    (queued ? 0.9F : 0.45F) * pulse);
             boxed = true;
         }
         if (boxed) {
             buffers.endBatch(RenderType.lines());
         }
+        for (var entry : WrightsClientState.activeBuilds.entrySet()) {
+            WrightsClientState.ActiveBuild build = entry.getValue();
+            if (build.mine() || (!build.dimension().isEmpty() && !build.dimension().equals(here))) {
+                continue;
+            }
+            BlockPos pin = jobAnchor(entry.getKey());
+            if (pin != null) {
+                drawAnchorMarker(pose, buffers, camera, pin);
+            }
+        }
+    }
+
+    private static BlockPos jobAnchor(java.util.UUID id) {
+        for (com.wrights.network.BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
+            if (job.id().equals(id) && job.anchor() != null) {
+                return job.anchor();
+            }
+        }
+        return null;
     }
 
     private static boolean cellMarks(java.util.UUID id) {

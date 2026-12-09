@@ -117,7 +117,7 @@ public final class MineLaunch {
             }
             return;
         }
-        launch(player, level, cells, dig ? TITLE_DIG : TITLE_QUARRY, payload.voidBlocks(), payload.drones());
+        launch(player, level, cells, dig ? TITLE_DIG : TITLE_QUARRY, payload.voidBlocks(), payload.drones(), payload.queue());
     }
 
     /**
@@ -185,7 +185,7 @@ public final class MineLaunch {
             addTunnels(player, level, claims, ores, cells, cap);
         }
         cells.addAll(ores);
-        launch(player, level, new ArrayList<>(cells), TITLE_ORES, payload.voidBlocks(), payload.drones());
+        launch(player, level, new ArrayList<>(cells), TITLE_ORES, payload.voidBlocks(), payload.drones(), payload.queue());
     }
 
     /** Tunnel blocks go in first, in walking order, so the way to the nearest vein is opened before the far ones. */
@@ -236,7 +236,7 @@ public final class MineLaunch {
     }
 
     /** One mining job for those blocks, in the order given. The job box is the smallest one that holds them. */
-    private static void launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, boolean voidBlocks, int drones) {
+    private static void launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, boolean voidBlocks, int drones, boolean queue) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -278,7 +278,7 @@ public final class MineLaunch {
                 true);
         boolean voiding = voidBlocks && WrightsConfig.allowMineVoid();
         // No tool is needed yet. One held beside the controller still decides the drops, as in Mirror mining.
-        JobManager.startMine(player, schematic, min, true, voiding, MirrorLaunch.miningTool(player), title, Math.max(0, drones));
+        JobManager.startMine(player, schematic, min, true, voiding, MirrorLaunch.miningTool(player), title, Math.max(0, drones), queue);
     }
 
     /** Unfinished Dig with me stretches this player already has waiting or running. */
