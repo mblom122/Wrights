@@ -309,6 +309,40 @@ public final class WrightsConfig {
                     "a personal wrightport or any charged battery in the inventory or a Curios slot.")
             .defineInRange("energyScan", 20_000, 0, 100_000_000);
 
+    /** Personal wrightport tiers, Mk I first. A port made before tiers existed counts as Mk III. */
+    public static final int PORT_TIERS = 3;
+    private static final int[] TIER_BAYS = { 4, 6, 10 };
+    private static final int[] TIER_ENERGY = { 250_000, 500_000, 1_000_000 };
+    private static final int[] TIER_MODULES = { 1, 2, 3 };
+    public static final ModConfigSpec.IntValue[] PERSONAL_BAYS = new ModConfigSpec.IntValue[PORT_TIERS];
+    public static final ModConfigSpec.IntValue[] PERSONAL_ENERGY = new ModConfigSpec.IntValue[PORT_TIERS];
+    public static final ModConfigSpec.IntValue[] PERSONAL_MODULES = new ModConfigSpec.IntValue[PORT_TIERS];
+
+    static {
+        for (int tier = 0; tier < PORT_TIERS; tier++) {
+            int mark = tier + 1;
+            PERSONAL_BAYS[tier] = BUILDER
+                    .comment("Wrights a Mk " + mark + " personal wrightport can hold. Never more than maxWrightsCarried.")
+                    .defineInRange("personalBaysMk" + mark, TIER_BAYS[tier], 1, 10);
+            PERSONAL_ENERGY[tier] = BUILDER
+                    .comment("Forge Energy buffer on a Mk " + mark + " personal wrightport.")
+                    .defineInRange("personalEnergyMk" + mark, TIER_ENERGY[tier], 1_000, 1_000_000_000);
+            PERSONAL_MODULES[tier] = BUILDER
+                    .comment("Generator module slots on a Mk " + mark + " personal wrightport.")
+                    .defineInRange("personalModulesMk" + mark, TIER_MODULES[tier], 0, 3);
+        }
+    }
+
+    public static final ModConfigSpec.IntValue SOLAR_ENERGY = BUILDER
+            .comment("Forge Energy per tick a Solar Module makes in daylight under open sky. Rain halves it.")
+            .defineInRange("solarEnergyPerTick", 10, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue FUEL_ENERGY = BUILDER
+            .comment("Forge Energy per tick a Fuel Generator Module makes while it burns. One coal burns for 1,600 ticks.")
+            .defineInRange("fuelEnergyPerTick", 40, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue KINETIC_ENERGY = BUILDER
+            .comment("Forge Energy a Kinetic Charger Module makes for each block the player moves.")
+            .defineInRange("kineticEnergyPerBlock", 25, 0, 1_000_000);
+
     static {
         BUILDER.pop();
     }
@@ -464,6 +498,39 @@ public final class WrightsConfig {
 
     public static int portEnergyTransfer() {
         return read(PORT_ENERGY_TRANSFER, 10_000);
+    }
+
+    /** {@code tier} is 1 to {@link #PORT_TIERS}; anything else is read as the nearest one. */
+    private static int tierIndex(int tier) {
+        return Math.max(1, Math.min(PORT_TIERS, tier)) - 1;
+    }
+
+    public static int personalBays(int tier) {
+        int index = tierIndex(tier);
+        return read(PERSONAL_BAYS[index], TIER_BAYS[index]);
+    }
+
+    public static int personalEnergy(int tier) {
+        int index = tierIndex(tier);
+        return read(PERSONAL_ENERGY[index], TIER_ENERGY[index]);
+    }
+
+    public static int personalModules(int tier) {
+        int index = tierIndex(tier);
+        return read(PERSONAL_MODULES[index], TIER_MODULES[index]);
+    }
+
+    /** Generators make nothing while energy is switched off: there is nothing to pay for. */
+    public static int solarEnergy() {
+        return read(ENERGY, true) ? read(SOLAR_ENERGY, 10) : 0;
+    }
+
+    public static int fuelEnergy() {
+        return read(ENERGY, true) ? read(FUEL_ENERGY, 40) : 0;
+    }
+
+    public static int kineticEnergy() {
+        return read(ENERGY, true) ? read(KINETIC_ENERGY, 25) : 0;
     }
 
     public static int personalEnergyRate() {

@@ -37,6 +37,28 @@ public final class ModItems {
             .component(ModDataComponents.SWARM.get(), com.wrights.drone.Swarm.EMPTY)
             .component(ModDataComponents.PORT_ENERGY.get(), 0)));
 
+    /** Raises a Mk I personal wrightport to Mk II. */
+    public static final DeferredItem<PortKitItem> PORT_KIT_MK2 = ITEMS.register("port_kit_mk2", () -> new PortKitItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), 2));
+
+    /** Raises a Mk II personal wrightport to Mk III. */
+    public static final DeferredItem<PortKitItem> PORT_KIT_MK3 = ITEMS.register("port_kit_mk3", () -> new PortKitItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.RARE), 3));
+
+    public static final DeferredItem<PortModuleItem> SOLAR_MODULE = ITEMS.register("solar_module", () -> new PortModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.SOLAR));
+
+    public static final DeferredItem<PortModuleItem> FUEL_MODULE = ITEMS.register("fuel_module", () -> new PortModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.FUEL));
+
+    public static final DeferredItem<PortModuleItem> KINETIC_MODULE = ITEMS.register("kinetic_module", () -> new PortModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.KINETIC));
+
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new net.minecraft.world.item.Item.Properties().stacksTo(16)));
 
     public static final DeferredItem<BlueprintFolderItem> BLUEPRINT_FOLDER = ITEMS.register("blueprint_folder", () -> new BlueprintFolderItem(new net.minecraft.world.item.Item.Properties().stacksTo(16)));

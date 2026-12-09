@@ -182,6 +182,11 @@ public final class HelpTopics {
             case "ports" -> new Line[] {
                     line("H", "help.wrights.ports.h1"),
                     line("P", "help.wrights.ports.p1"),
+                    line("H", "help.wrights.ports.h_tier"),
+                    line("P", "help.wrights.ports.p_tier"),
+                    line("H", "help.wrights.ports.h_gen"),
+                    line("P", "help.wrights.ports.p_gen"),
+                    line("P", "help.wrights.ports.p_gen2"),
                     line("H", "help.wrights.ports.h2"),
                     line("P", "help.wrights.ports.p2"),
                     line("P", "help.wrights.ports.p3"),

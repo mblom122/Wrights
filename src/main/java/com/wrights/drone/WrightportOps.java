@@ -87,8 +87,8 @@ public final class WrightportOps {
             return false;
         }
         Swarm swarm = port.swarm();
-        if (swarm.units().size() >= Swarm.capacity()) {
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+        if (swarm.room() <= 0) {
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return false;
         }
         if (port.owner() == null) {

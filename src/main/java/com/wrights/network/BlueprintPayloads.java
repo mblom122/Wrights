@@ -1395,6 +1395,25 @@ public final class BlueprintPayloads {
         }
     }
 
+    /** A click on a module slot (0..2) or the fuel slot (3) of the personal wrightport whose hangar is open. */
+    public record PortItemClick(int kind, int index, int slot, int button, boolean shift) implements CustomPacketPayload {
+        public static final Type<PortItemClick> TYPE = payloadType("port_item_click");
+        public static final StreamCodec<RegistryFriendlyByteBuf, PortItemClick> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeByte(value.kind);
+                    buf.writeVarInt(value.index);
+                    buf.writeByte(value.slot);
+                    buf.writeByte(value.button);
+                    buf.writeBoolean(value.shift);
+                },
+                buf -> new PortItemClick(buf.readByte(), buf.readVarInt(), buf.readByte(), buf.readByte(), buf.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record PlacedPort(String dimension, BlockPos pos, int units, boolean unowned, String name) {
         public void write(RegistryFriendlyByteBuf buf) {
             buf.writeUtf(dimension);

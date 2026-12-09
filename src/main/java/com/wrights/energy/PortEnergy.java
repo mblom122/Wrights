@@ -21,6 +21,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
+import com.wrights.item.PersonalWrightportItem;
+import com.wrights.item.PortTier;
 import com.wrights.job.BuildJob;
 
 import top.theillusivec4.curios.api.CuriosApi;
@@ -32,9 +34,17 @@ public final class PortEnergy {
     private PortEnergy() {
     }
 
+    /** How much one port stack holds: its tier's buffer for a personal wrightport, the placed-port size otherwise. */
+    public static int itemCapacity(ItemStack stack) {
+        if (stack != null && stack.getItem() instanceof PersonalWrightportItem) {
+            return PortTier.energy(stack);
+        }
+        return WrightsConfig.portEnergyCapacity();
+    }
+
     /** ITEM capability for wrightport / personal wrightport stacks. Capacity follows server config. */
     public static IEnergyStorage itemStorage(ItemStack stack) {
-        int cap = WrightsConfig.portEnergyCapacity();
+        int cap = itemCapacity(stack);
         int rate = WrightsConfig.portEnergyTransfer();
         return new ComponentEnergyStorage(stack, ModDataComponents.PORT_ENERGY.get(), cap, rate, rate);
     }
@@ -44,14 +54,14 @@ public final class PortEnergy {
             return 0;
         }
         Integer stored = stack.get(ModDataComponents.PORT_ENERGY.get());
-        return stored == null ? 0 : Mth.clamp(stored, 0, WrightsConfig.portEnergyCapacity());
+        return stored == null ? 0 : Mth.clamp(stored, 0, itemCapacity(stack));
     }
 
     public static void writeItem(ItemStack stack, int energy) {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        stack.set(ModDataComponents.PORT_ENERGY.get(), Mth.clamp(energy, 0, WrightsConfig.portEnergyCapacity()));
+        stack.set(ModDataComponents.PORT_ENERGY.get(), Mth.clamp(energy, 0, itemCapacity(stack)));
     }
 
     /** Always {@code stored / capacity}, including {@code 0 / max} for new and JEI stacks. */
@@ -60,7 +70,7 @@ public final class PortEnergy {
             return;
         }
         int stored = itemStored(stack);
-        int capacity = WrightsConfig.portEnergyCapacity();
+        int capacity = itemCapacity(stack);
         tooltip.add(fePair(stored, capacity));
     }
 
@@ -76,15 +86,15 @@ public final class PortEnergy {
 
     /** Lit bars on a wrightport item's charge gauge. */
     public static int itemBars(ItemStack stack) {
-        return EnergyBars.lit(itemStored(stack), WrightsConfig.portEnergyCapacity());
+        return EnergyBars.lit(itemStored(stack), itemCapacity(stack));
     }
 
     public static boolean itemBarVisible(ItemStack stack) {
-        return WrightsConfig.portEnergyCapacity() > 0;
+        return itemCapacity(stack) > 0;
     }
 
     public static int itemBarWidth(ItemStack stack) {
-        int capacity = WrightsConfig.portEnergyCapacity();
+        int capacity = itemCapacity(stack);
         int stored = itemStored(stack);
         if (capacity <= 0 || stored <= 0) {
             return 0;
@@ -93,7 +103,7 @@ public final class PortEnergy {
     }
 
     public static int itemBarColor(ItemStack stack) {
-        int capacity = WrightsConfig.portEnergyCapacity();
+        int capacity = itemCapacity(stack);
         int stored = itemStored(stack);
         if (capacity <= 0 || stored <= 0) {
             return 0xFF8C1A;

@@ -212,9 +212,10 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
             manage.render(this, graphics, localX, localY);
             ItemStack port = menu.getSlot(0).getItem();
             HangarGui.drawEnergyGauge(graphics, leftPos, topPos,
-                    PortEnergy.itemStored(port), com.wrights.WrightsConfig.portEnergyCapacity());
+                    PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
             drawBoundaryButton(graphics, localX, localY);
             boolean modal = manage.dialogOpen();
+            PortItemsPanel.draw(graphics, this.font, leftPos, topPos, port, localX, localY, !modal);
             this.hoveredSlot = null;
             if (!modal) {
                 graphics.pose().pushPose();
@@ -247,6 +248,9 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
             if (boundaryTip != null) {
                 graphics.renderTooltip(this.font, boundaryTip, localX, localY);
             }
+            if (!modal && carried.isEmpty()) {
+                drawPortItemTip(graphics, port, localX, localY);
+            }
             this.renderTooltip(graphics, localX, localY);
         } finally {
             WrightsGuiScale.end(graphics);
@@ -263,6 +267,32 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
         boolean on = WrightportBounds.personalShowing();
         HangarGui.blitButton(graphics, leftPos, topPos, HangarGui.BTN_BOUNDARY,
                 HangarGui.buttonState(true, on, hover));
+    }
+
+    /** Tooltip for the module slots, the fuel slot and the burn bar. */
+    private void drawPortItemTip(GuiGraphics graphics, ItemStack port, int mouseX, int mouseY) {
+        ItemStack hovered = PortItemsPanel.hoverStack(leftPos, topPos, port, mouseX, mouseY);
+        if (!hovered.isEmpty()) {
+            graphics.renderTooltip(this.font, hovered, mouseX, mouseY);
+            return;
+        }
+        java.util.List<Component> lines = PortItemsPanel.hoverLines(leftPos, topPos, port, mouseX, mouseY);
+        if (!lines.isEmpty()) {
+            graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+        }
+    }
+
+    /** Module and fuel slots are not menu slots: the click goes to the server, which changes the port itself. */
+    private boolean clickPortItem(double mouseX, double mouseY, int button) {
+        if (button != 0 && button != 1) {
+            return false;
+        }
+        int slot = PortItemsPanel.hit(leftPos, topPos, mouseX, mouseY);
+        if (slot < 0) {
+            return false;
+        }
+        PacketDistributor.sendToServer(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), slot, button, hasShiftDown()));
+        return true;
     }
 
     private boolean clickBoundaryButton(double mouseX, double mouseY) {
@@ -296,6 +326,9 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
         double localX = WrightsGuiScale.localX(mouseX, this.width);
         double localY = WrightsGuiScale.localY(mouseY, this.height);
         if (button == 0 && clickBoundaryButton(localX, localY)) {
+            return true;
+        }
+        if (!manage.dialogOpen() && clickPortItem(localX, localY, button)) {
             return true;
         }
         if (manage.mouseClicked(this, localX, localY, button)) {

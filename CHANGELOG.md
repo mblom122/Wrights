@@ -17,8 +17,26 @@
   - Server config: `scanning`, `scanRadius`, `scanMarkSeconds`, and `energyScan`.
 - **Creative Wright Controller.** A controller with no recipe, from the creative tab or a command. While it is in your inventory, wrights spend no Forge Energy and no blocks in any game mode, and it has every module built in. Hangar purchases still cost items.
 
+- **Personal Wrightport tiers.** A newly crafted Personal Wrightport is Mk I, and two upgrade kits raise it to Mk II and Mk III. Right-click the kit onto the wrightport in your inventory, Mk II first. The wrightport keeps its wrights, parts, charge, and modules.
+
+  | Tier | Bays | Buffer | Module slots |
+  | --- | --- | --- | --- |
+  | Mk I | 4 | 250,000 FE | 1 |
+  | Mk II | 6 | 500,000 FE | 2 |
+  | Mk III | 10 | 1,000,000 FE | 3 |
+
+  - The hangar shows a lock on the bays the tier does not have yet, and a panel beside the inventory shows the tier, its bays, buffer, and module slots.
+  - Server config: `personalBaysMk1`–`Mk3`, `personalEnergyMk1`–`Mk3`, and `personalModulesMk1`–`Mk3`.
+- **Generator modules.** Three modules charge a Personal Wrightport's own buffer while you carry or wear it. They go in the Modules panel beside the inventory in its hangar: drop one on a slot, or Shift-click it in your inventory. A wrightport takes one of each kind.
+  - **Solar Module** makes 10 FE per tick in daylight under open sky, and half that in rain.
+  - **Fuel Generator Module** makes 40 FE per tick from anything a furnace burns, loaded in the hangar's Fuel slot. It stops burning when the buffer is full, so no fuel is wasted.
+  - **Kinetic Charger Module** makes 25 FE for every block you walk, sprint, swim, or glide. Riding and teleporting do not count.
+  - Server config: `solarEnergyPerTick`, `fuelEnergyPerTick`, and `kineticEnergyPerBlock`. Placed wrightports take no modules.
+
 ### Changes
 - Fabricator Heads now draw more energy per block the higher their tier (Scout +10% up to Apex +80%), and no Power Core covers it. A wright with Apex in every slot pays 135 FE to place a block instead of 75. Basic wrights cost the same as before.
+- A Personal Wrightport you already own counts as Mk III and loses nothing. Only newly crafted ones start at Mk I.
+- `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.
 
 ## 0.2.0
 

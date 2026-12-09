@@ -75,6 +75,27 @@ public final class ModDataComponents {
                     .persistent(ItemContainerContents.CODEC)
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
+    /**
+     * Tier of a personal wrightport, 1 to 3. Absent on ports made before tiers existed, and on the
+     * stack a placed wrightport keeps its wrights in; both count as Mk III.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PORT_TIER =
+            DATA_COMPONENTS.registerComponentType("port_tier", builder -> builder
+                    .persistent(Codec.intRange(1, 3))
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** What a personal wrightport holds besides wrights: its generator modules, then its fuel. See {@link PortItems}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> PORT_ITEMS =
+            DATA_COMPONENTS.registerComponentType("port_items", builder -> builder
+                    .persistent(ItemContainerContents.CODEC)
+                    .networkSynchronized(ItemContainerContents.STREAM_CODEC));
+
+    /** The fuel item a Fuel Generator Module is burning now. Absent while nothing burns. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PortBurn>> PORT_BURN =
+            DATA_COMPONENTS.registerComponentType("port_burn", builder -> builder
+                    .persistent(PortBurn.CODEC)
+                    .networkSynchronized(PortBurn.STREAM_CODEC));
+
     private ModDataComponents() {
     }
 }

@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -21,6 +22,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
+import com.wrights.util.Messages;
 
 import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
@@ -54,7 +56,8 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
     }
 
     /**
-     * Right-click the item in an inventory / Curios slot (empty cursor) to open its hangar.
+     * Right-click the item in an inventory / Curios slot: with an empty cursor it opens the
+     * hangar, with an upgrade kit on the cursor it raises the port one tier.
      */
     @Override
     public boolean overrideOtherStackedOnMe(
@@ -64,7 +67,13 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
             ClickAction action,
             Player player,
             SlotAccess access) {
-        if (action != ClickAction.SECONDARY || !other.isEmpty()) {
+        if (action != ClickAction.SECONDARY) {
+            return false;
+        }
+        if (other.getItem() instanceof PortKitItem kit) {
+            return applyKit(stack, other, kit, player);
+        }
+        if (!other.isEmpty()) {
             return false;
         }
         if (player instanceof ServerPlayer server) {
@@ -76,10 +85,52 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
         return true;
     }
 
+    /**
+     * One tier up, in order. Runs on both sides so the click looks right at once; only the
+     * server says why a kit did not fit. The click is always used up, so a kit never swaps
+     * places with the port by mistake.
+     */
+    private static boolean applyKit(ItemStack port, ItemStack kitStack, PortKitItem kit, Player player) {
+        int tier = PortTier.of(port);
+        if (tier != kit.tier() - 1) {
+            if (player instanceof ServerPlayer server) {
+                if (tier >= kit.tier()) {
+                    Messages.actionBar(server, 0xFFFF5555, "message.wrights.port_kit_done", PortTier.label(tier));
+                } else {
+                    Messages.actionBar(server, 0xFFFF5555, "message.wrights.port_kit_order", PortTier.label(kit.tier() - 1));
+                }
+            }
+            return true;
+        }
+        PortTier.set(port, kit.tier());
+        kitStack.shrink(1);
+        if (player instanceof ServerPlayer server) {
+            Messages.actionBar(server, 0xFF6FCF97, "message.wrights.port_kit_applied", PortTier.label(kit.tier()));
+            server.playNotifySound(SoundEvents.SMITHING_TABLE_USE, server.getSoundSource(), 0.8F, 1.2F);
+        }
+        return true;
+    }
+
+    /** "Personal Wrightport Mk II". A port from before tiers reads as Mk III. */
+    @Override
+    public Component getName(ItemStack stack) {
+        return Component.translatable("item.wrights.personal_wrightport.tiered", super.getName(stack), PortTier.label(PortTier.of(stack)));
+    }
+
+    /** Charge ticking up or down in the hand is not a new item: no re-equip bob. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || oldStack.getItem() != newStack.getItem();
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Swarm swarm = Swarm.from(stack);
-        tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", swarm.units().size(), Swarm.capacity()).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", swarm.units().size(), swarm.slots()).withStyle(ChatFormatting.GRAY));
+        int slots = PortTier.moduleSlots(stack);
+        if (slots > 0) {
+            tooltip.add(Component.translatable("item.wrights.personal_wrightport.modules", PortItems.kinds(stack).size(), slots).withStyle(ChatFormatting.GRAY));
+        }
         PortEnergy.appendItemTooltip(stack, tooltip);
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.open").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("item.wrights.personal_wrightport.hint").withStyle(ChatFormatting.DARK_GRAY));

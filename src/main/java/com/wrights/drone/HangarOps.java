@@ -170,8 +170,8 @@ public final class HangarOps {
             return false;
         }
         Swarm swarm = Swarm.from(port);
-        if (swarm.units().size() >= Swarm.capacity()) {
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+        if (swarm.room() <= 0) {
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return false;
         }
         int capRoom = WrightLedger.room(player.serverLevel().getServer(), player.getUUID());
@@ -271,7 +271,7 @@ public final class HangarOps {
     }
 
     private static Swarm insert(ServerPlayer player, UUID owner, Swarm swarm, int mode) {
-        int room = Swarm.capacity() - swarm.units().size();
+        int room = swarm.room();
         return insertCount(player, owner, swarm, wanted(mode, room));
     }
 
@@ -296,7 +296,7 @@ public final class HangarOps {
     }
 
     private static int peekAddRoom(ServerPlayer player, UUID owner, Swarm swarm) {
-        int portRoom = Swarm.capacity() - swarm.units().size();
+        int portRoom = swarm.room();
         if (portRoom <= 0) {
             return 0;
         }
@@ -321,9 +321,9 @@ public final class HangarOps {
     }
 
     private static int addRoom(ServerPlayer player, UUID owner, Swarm swarm) {
-        int portRoom = Swarm.capacity() - swarm.units().size();
+        int portRoom = swarm.room();
         if (portRoom <= 0) {
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return 0;
         }
         int capRoom = WrightLedger.room(player.serverLevel().getServer(), owner);
@@ -335,9 +335,9 @@ public final class HangarOps {
     }
 
     private static Swarm insertPulled(ServerPlayer player, UUID owner, Swarm swarm, int count, Pull pulled) {
-        int portRoom = Swarm.capacity() - swarm.units().size();
+        int portRoom = swarm.room();
         if (portRoom <= 0) {
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return swarm;
         }
         int capRoom = WrightLedger.room(player.serverLevel().getServer(), owner);
@@ -1159,8 +1159,8 @@ public final class HangarOps {
     }
 
     private static Swarm build(ServerPlayer player, UUID owner, Swarm swarm) {
-        if (swarm.units().size() >= Swarm.capacity()) {
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+        if (swarm.room() <= 0) {
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return swarm;
         }
         if (WrightLedger.room(player.serverLevel().getServer(), owner) <= 0) {

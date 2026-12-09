@@ -21,16 +21,49 @@ import com.wrights.item.ModDataComponents;
 
 /**
  * The wrights stored in one wrightport. Each {@link Unit} keeps its fitted parts and its name.
+ * <p>
+ * {@code bays} is how many wrights the port this swarm was read from may hold; 0 means the
+ * server-wide limit. It comes from the port's tier, is never saved, and two swarms that differ
+ * only in it are equal.
  */
-public record Swarm(List<Unit> units, int assign) {
+public record Swarm(List<Unit> units, int assign, int bays) {
     /** Hangar grid size (5×2). Config may not raise the port above this without a larger UI. */
     public static final int HANGAR_SLOTS = 10;
 
-    /** How many wrights one wrightport may hold. Comes from the server config, capped by the hangar. */
+    /** How many wrights any wrightport may hold. Comes from the server config, capped by the hangar. */
     public static int capacity() {
         return Math.min(HANGAR_SLOTS, WrightsConfig.maxWrightsCarried());
     }
     public static final Swarm EMPTY = new Swarm(List.of(), 1);
+
+    public Swarm(List<Unit> units, int assign) {
+        this(units, assign, 0);
+    }
+
+    /** How many wrights the port this swarm came from may hold: its tier's bays, within the server-wide limit. */
+    public int slots() {
+        return bays > 0 ? Math.min(bays, capacity()) : capacity();
+    }
+
+    /** Free bays. Never negative, even for a port that holds more than its tier now allows. */
+    public int room() {
+        return Math.max(0, slots() - units.size());
+    }
+
+    /** The same wrights, held to that many bays. */
+    public Swarm withBays(int bays) {
+        return this.bays == bays ? this : new Swarm(units, assign, bays);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Swarm swarm && assign == swarm.assign && units.equals(swarm.units);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * units.hashCode() + assign;
+    }
 
     public record Unit(UUID id, Loadout parts, String name) {
         public Unit {
@@ -82,23 +115,28 @@ public record Swarm(List<Unit> units, int assign) {
     public static final Codec<Swarm> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UNIT_CODEC.listOf().optionalFieldOf("units", List.of()).forGetter(Swarm::units),
             Codec.INT.optionalFieldOf("assign", 1).forGetter(Swarm::assign)
-    ).apply(instance, Swarm::new));
+    ).apply(instance, (units, assign) -> new Swarm(units, assign)));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, Swarm> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 
+    /** The wrights in this port stack. A personal wrightport with a tier gets that tier's bays. */
     public static Swarm from(ItemStack stack) {
         if (stack.isEmpty()) {
             return EMPTY;
         }
         Swarm swarm = stack.get(ModDataComponents.SWARM.get());
         if (swarm == null) {
-            return EMPTY;
+            swarm = EMPTY;
+        }
+        if (stack.has(ModDataComponents.PORT_TIER.get())) {
+            return swarm.withBays(com.wrights.item.PortTier.bays(stack));
         }
         return swarm;
     }
 
     public static void write(ItemStack stack, Swarm swarm) {
-        stack.set(ModDataComponents.SWARM.get(), swarm);
+        // The bay count belongs to the port, not to the saved wrights.
+        stack.set(ModDataComponents.SWARM.get(), swarm.withBays(0));
     }
 
     public int assignCount() {
@@ -113,23 +151,26 @@ public record Swarm(List<Unit> units, int assign) {
     }
 
     public Swarm addUnit(Loadout parts, String name) {
-        if (units.size() >= capacity()) {
+        if (room() <= 0) {
             return this;
         }
         List<Unit> next = new ArrayList<>(units);
         next.add(new Unit(UUID.randomUUID(), parts, name));
         int keep = assign <= 0 ? 1 : assign;
-        return new Swarm(List.copyOf(next), keep);
+        return new Swarm(List.copyOf(next), keep, bays);
     }
 
-    /** Puts this exact wright into the port when there is a free slot. Same swarm if it is full. */
+    /**
+     * Puts this exact wright into the port when there is a free slot. Same swarm if it is full.
+     * A wright coming home is held to the server-wide limit only, never to the port's tier.
+     */
     public Swarm adopt(Unit unit) {
         if (unit == null || unit.id() == null || units.size() >= capacity() || contains(unit.id())) {
             return this;
         }
         List<Unit> next = new ArrayList<>(units);
         next.add(unit);
-        return new Swarm(List.copyOf(next), assign);
+        return new Swarm(List.copyOf(next), assign, bays);
     }
 
     public boolean contains(UUID id) {
@@ -157,7 +198,7 @@ public record Swarm(List<Unit> units, int assign) {
         if (next.size() == units.size()) {
             return this;
         }
-        return new Swarm(List.copyOf(next), assign);
+        return new Swarm(List.copyOf(next), assign, bays);
     }
 
     public Swarm removeUnit(int index) {
@@ -166,7 +207,7 @@ public record Swarm(List<Unit> units, int assign) {
         }
         List<Unit> next = new ArrayList<>(units);
         next.remove(index);
-        return new Swarm(List.copyOf(next), assign);
+        return new Swarm(List.copyOf(next), assign, bays);
     }
 
     public Swarm withParts(int index, Loadout parts) {
@@ -176,7 +217,7 @@ public record Swarm(List<Unit> units, int assign) {
         List<Unit> next = new ArrayList<>(units);
         Unit unit = next.get(index);
         next.set(index, new Unit(unit.id(), parts, unit.name()));
-        return new Swarm(List.copyOf(next), assign);
+        return new Swarm(List.copyOf(next), assign, bays);
     }
 
     public Swarm withName(int index, String name) {
@@ -190,14 +231,14 @@ public record Swarm(List<Unit> units, int assign) {
         }
         List<Unit> next = new ArrayList<>(units);
         next.set(index, new Unit(unit.id(), unit.parts(), nextName));
-        return new Swarm(List.copyOf(next), assign);
+        return new Swarm(List.copyOf(next), assign, bays);
     }
 
     public Swarm withAssign(int count) {
         if (units.isEmpty()) {
-            return new Swarm(units, 1);
+            return new Swarm(units, 1, bays);
         }
-        return new Swarm(units, Mth.clamp(count, 1, units.size()));
+        return new Swarm(units, Mth.clamp(count, 1, units.size()), bays);
     }
 
     public Swarm move(int index, int delta) {
@@ -207,6 +248,6 @@ public record Swarm(List<Unit> units, int assign) {
         }
         List<Unit> next = new ArrayList<>(units);
         next.add(to, next.remove(index));
-        return new Swarm(List.copyOf(next), assign);
+        return new Swarm(List.copyOf(next), assign, bays);
     }
 }

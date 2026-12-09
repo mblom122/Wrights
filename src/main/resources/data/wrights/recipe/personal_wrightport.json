@@ -19,6 +19,9 @@
   },
   "result": {
     "id": "wrights:personal_wrightport",
-    "count": 1
+    "count": 1,
+    "components": {
+      "wrights:port_tier": 1
+    }
   }
 }

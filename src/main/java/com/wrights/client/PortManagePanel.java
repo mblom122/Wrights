@@ -122,7 +122,7 @@ final class PortManagePanel {
         }
         ItemStack stack = WrightportPlaces.stack(s.minecraft().player, spot.kind(), spot.index());
         long stored = com.wrights.energy.PortEnergy.itemStored(stack);
-        long capacity = com.wrights.WrightsConfig.portEnergyCapacity();
+        long capacity = com.wrights.energy.PortEnergy.itemCapacity(stack);
         int barX = portBarX();
         int barW = portBarW();
         boolean on = WrightportBounds.personalShowing();

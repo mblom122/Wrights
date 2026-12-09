@@ -234,6 +234,10 @@ final class WrightManagePanel {
                 }
                 HangarBay.drawSlot(graphics, screen.font(), sx, sy, HangarGui.BAY_SLOT, WrightItem.stack(unit),
                         checked.contains(unit.id()), i == expanded, locked, hovered, false);
+            } else if (i >= swarm.slots()) {
+                // A bay this port's tier does not have yet.
+                graphics.fill(sx + 1, sy + 1, sx + HangarGui.BAY_SLOT - 1, sy + HangarGui.BAY_SLOT - 1, 0xC0060C14);
+                PortItemsPanel.drawLock(graphics, sx + HangarGui.BAY_SLOT / 2, sy + HangarGui.BAY_SLOT / 2);
             } else {
                 HangarBay.drawSlot(graphics, screen.font(), sx, sy, HangarGui.BAY_SLOT, ItemStack.EMPTY,
                         false, i == expanded, false, hovered, false);
@@ -504,7 +508,7 @@ final class WrightManagePanel {
             scroll = 0;
             return true;
         }
-        if (slot >= Swarm.capacity()) {
+        if (slot >= swarm.slots()) {
             return true;
         }
         // Drop a wright from the cursor into an empty bay (same as shift-click from the bag).
@@ -977,7 +981,7 @@ final class WrightManagePanel {
     }
 
     private static int roomLeft(Swarm swarm) {
-        return Math.max(0, Swarm.capacity() - swarm.units().size());
+        return swarm.room();
     }
 
     private int allThatFit(ManageHost screen) {

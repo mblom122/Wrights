@@ -121,6 +121,15 @@ public final class WrightportPlaces {
             return false;
         }
         Swarm.write(stack, swarm);
+        return touch(player, kind, index);
+    }
+
+    /** Puts the port stack back in its own place after something on it changed, so the change is saved and sent. */
+    public static boolean touch(Player player, int kind, int index) {
+        ItemStack stack = stack(player, kind, index);
+        if (!(stack.getItem() instanceof PersonalWrightportItem)) {
+            return false;
+        }
         return switch (kind) {
             case CURIO -> {
                 ICuriosItemHandler handler = CuriosApi.getCuriosInventory(player).orElse(null);

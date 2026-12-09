@@ -76,6 +76,7 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.PortEdit.TYPE, BlueprintPayloads.PortEdit.STREAM_CODEC, BlueprintNetwork::portEdit);
         registrar.playToServer(BlueprintPayloads.PortBatch.TYPE, BlueprintPayloads.PortBatch.STREAM_CODEC, BlueprintNetwork::portBatch);
         registrar.playToServer(BlueprintPayloads.PortHold.TYPE, BlueprintPayloads.PortHold.STREAM_CODEC, BlueprintNetwork::portHold);
+        registrar.playToServer(BlueprintPayloads.PortItemClick.TYPE, BlueprintPayloads.PortItemClick.STREAM_CODEC, BlueprintNetwork::portItemClick);
         registrar.playToServer(BlueprintPayloads.PlacedPortsAsk.TYPE, BlueprintPayloads.PlacedPortsAsk.STREAM_CODEC, BlueprintNetwork::placedPortsAsk);
         registrar.playToServer(BlueprintPayloads.PlacedSwarmAsk.TYPE, BlueprintPayloads.PlacedSwarmAsk.STREAM_CODEC, BlueprintNetwork::placedSwarmAsk);
         registrar.playToServer(BlueprintPayloads.PlacedVisit.TYPE, BlueprintPayloads.PlacedVisit.STREAM_CODEC, BlueprintNetwork::placedVisit);
@@ -519,6 +520,12 @@ public final class BlueprintNetwork {
     private static void portBatch(BlueprintPayloads.PortBatch payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.drone.HangarOps.batchPort(player, payload.kind(), payload.index(), payload.action(), payload.value(), payload.units()));
+    }
+
+    private static void portItemClick(BlueprintPayloads.PortItemClick payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.item.PortItems.click(
+                player, payload.kind(), payload.index(), payload.slot(), payload.button(), payload.shift()));
     }
 
     private static void portHold(BlueprintPayloads.PortHold payload, IPayloadContext context) {

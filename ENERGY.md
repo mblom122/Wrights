@@ -15,9 +15,39 @@ A wright from a placed port never falls back to the player's batteries. If that 
 
 A placed port holds **1,000,000 FE** and accepts or emits **10,000 FE** per transfer. Placing one starts it empty. Cables or a battery have to fill it. After that, the saved amount is what it has.
 
-The personal wrightport item exposes the same Forge Energy buffer, so energy cubes, cables that charge items, and wireless pads that talk FE can fill it in the inventory or Curios slot. Mekanism's chargepad only powers one inventory item per tick and only then tries Curios, so while you stand on a pad Wrights also moves FE from your other batteries into any personal wrightport you hold or wear.
+The personal wrightport item exposes a Forge Energy buffer of its own, sized by its tier, so energy cubes, cables that charge items, and wireless pads that talk FE can fill it in the inventory or Curios slot. Mekanism's chargepad only powers one inventory item per tick and only then tries Curios, so while you stand on a pad Wrights also moves FE from your other batteries into any personal wrightport you hold or wear.
 
 A personal wright can pull at most **10,000 FE** for one block, and only if the items together hold the whole cost. A shortfall does not leave a partial drain.
+
+## Personal wrightport tiers
+
+The size of the personal wrightport's buffer comes from its tier. A newly crafted one is Mk I. An upgrade kit, right-clicked onto the wrightport in the inventory, raises it one tier and keeps the charge it has.
+
+| Tier | Buffer | Bays | Module slots | Config |
+| --- | --- | --- | --- | --- |
+| Mk I | 250,000 FE | 4 | 1 | `personalEnergyMk1`, `personalBaysMk1`, `personalModulesMk1` |
+| Mk II | 500,000 FE | 6 | 2 | `personalEnergyMk2`, `personalBaysMk2`, `personalModulesMk2` |
+| Mk III | 1,000,000 FE | 10 | 3 | `personalEnergyMk3`, `personalBaysMk3`, `personalModulesMk3` |
+
+A personal wrightport made before tiers existed has no tier written on it and counts as Mk III. If the server lowers a buffer size, a wrightport that holds more is read as full and keeps no extra.
+
+## Generator modules
+
+A personal wrightport takes generator modules in the Modules panel of its hangar, one of each kind, as many as its tier has slots. They fill that wrightport's own buffer. Placed wrightports take none.
+
+| Module | Config | Default | Makes energy when |
+| --- | --- | --- | --- |
+| Solar Module | `solarEnergyPerTick` | 10 | It is day, the dimension has a sky, and the player's head is under open sky. Rain halves it. |
+| Fuel Generator Module | `fuelEnergyPerTick` | 40 | Fuel is burning. One coal burns for 1,600 ticks, so it makes 64,000 FE. |
+| Kinetic Charger Module | `kineticEnergyPerBlock` | 25 | The player moves on foot, in water, or in the air. Paid per whole block. |
+
+- Modules only run while the wrightport is in the player's inventory, hands, or Curios slot. One in a chest or on the ground makes nothing.
+- They run once a second, so the charge steps up in one-second amounts. Solar runs first, then kinetic, then fuel, so fuel only covers what the free sources did not.
+- Each wrightport runs on its own modules. Two wrightports with a Solar Module each both charge.
+- The Fuel Generator burns anything a furnace burns, from the Fuel slot in the hangar. The next item is lit only while the buffer has room, and a burning item pauses when the buffer is full, so nothing is wasted. A lava bucket leaves its bucket in the slot.
+- Taking the Fuel Generator Module out pauses the fire. What is left of the burning item is kept on the wrightport.
+- The kinetic charger ignores riding, spectator mode, and any step longer than 10 blocks in one tick, which is a teleport.
+- With `energy` set to false, no module makes anything and no fuel is burned.
 
 ## Cost per block
 
@@ -110,7 +140,13 @@ All live in the Wrights server config.
 | `energyMine` | 125 | Mine one block |
 | `energyVoid` | 250 | Void one block, or the extra cost of clearing before a place |
 | `energyScan` | 20000 | One scan pulse from the Scanning Module |
+| `personalEnergyMk1` | 250000 | Buffer of a Mk I personal wrightport |
+| `personalEnergyMk2` | 500000 | Buffer of a Mk II personal wrightport |
+| `personalEnergyMk3` | 1000000 | Buffer of a Mk III personal wrightport |
+| `solarEnergyPerTick` | 10 | Solar Module, per tick in daylight under open sky |
+| `fuelEnergyPerTick` | 40 | Fuel Generator Module, per burning tick |
+| `kineticEnergyPerBlock` | 25 | Kinetic Charger Module, per block moved |
 
 ## Later
 
-This is the buffer, the per-block costs, the part scaling, and the stall. Port tiers, a distance surcharge, an NBT surcharge, and Silk Touch or Fortune multipliers are not part of this version.
+This is the buffer, the per-block costs, the part scaling, the stall, the personal wrightport tiers, and the generator modules. Tiers and modules for placed wrightports, a distance surcharge, an NBT surcharge, and Silk Touch or Fortune multipliers are not part of this version.

@@ -153,7 +153,7 @@ public final class CraftDeliveries {
         int room = room(player, hangar.owner, swarm);
         if (room <= 0) {
             cancel(player.getUUID());
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return 0;
         }
         List<Loadout> tiers = pull(player, Math.min(room, want));
@@ -181,7 +181,7 @@ public final class CraftDeliveries {
         int room = room(player, hangar.owner, swarm);
         if (room <= 0) {
             cancel(player.getUUID());
-            Messages.actionBar(player, "message.wrights.drone_full", Swarm.capacity());
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return 0;
         }
         List<Loadout> tiers = pull(player, Math.min(room, want));
@@ -200,7 +200,7 @@ public final class CraftDeliveries {
     }
 
     private static int room(ServerPlayer player, UUID owner, Swarm swarm) {
-        int portRoom = Swarm.capacity() - swarm.units().size();
+        int portRoom = swarm.room();
         if (portRoom <= 0) {
             return 0;
         }

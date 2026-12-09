@@ -1,0 +1,71 @@
+{
+  "parent": "wrights:item/drone_part",
+  "textures": {
+    "frame": "wrights:item/part/frame",
+    "led": "wrights:item/part/led_mk2",
+    "motor": "wrights:item/part/motor",
+    "particle": "wrights:item/part/frame",
+    "steel": "wrights:item/part/steel",
+    "top": "wrights:item/part/motor_top",
+    "wheel": "wrights:item/part/blade_mk2"
+  },
+  "elements": [
+    {
+      "from": [3, 0, 3],
+      "to": [13, 1.5, 13],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#frame"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#frame"}
+      }
+    },
+    {
+      "from": [5, 1.5, 5],
+      "to": [11, 6, 11],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#motor"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#motor"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#motor"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#motor"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#top"}
+      }
+    },
+    {
+      "from": [7.5, 6, 7.5],
+      "to": [8.5, 7.5, 8.5],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#steel"}
+      }
+    },
+    {
+      "from": [3.5, 7.5, 3.5],
+      "to": [12.5, 8.5, 12.5],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#wheel"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#wheel"}
+      }
+    },
+    {
+      "from": [11.5, 1.5, 11.5],
+      "to": [12.5, 3, 12.5],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#led"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#led"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#led"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#led"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#led"}
+      }
+    }
+  ]
+}

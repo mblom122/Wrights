@@ -14,6 +14,8 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.hangar.HangarLayout;
 import com.wrights.item.PersonalWrightportItem;
+import com.wrights.item.PortItems;
+import com.wrights.item.PortModuleItem;
 import com.wrights.item.WrightItem;
 
 /** Hangar for one carried personal wrightport — same layout as the placed wrightport screen. */
@@ -113,7 +115,7 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
                 if (!HangarOps.quickDepositPort(server, kind, this.index, stack)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (Swarm.from(ghost.getItem(0)).units().size() < Swarm.capacity()) {
+            } else if (Swarm.from(ghost.getItem(0)).room() > 0) {
                 stack.shrink(1);
             } else {
                 return ItemStack.EMPTY;
@@ -125,6 +127,20 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
             }
             syncGhost();
             return copy;
+        }
+        if (stack.getItem() instanceof PortModuleItem) {
+            // Only the server knows whether the module fits. It moves one, and the slot is
+            // re-sent, so the client predicts nothing. Returning empty also stops the
+            // Shift-click from repeating and fitting a second module.
+            if (player instanceof ServerPlayer server && PortItems.quickFit(server, kind, this.index, stack)) {
+                if (stack.isEmpty()) {
+                    slot.setByPlayer(ItemStack.EMPTY);
+                } else {
+                    slot.setChanged();
+                }
+                syncGhost();
+            }
+            return ItemStack.EMPTY;
         }
         if (index < PLAYER_INV_END) {
             if (!moveItemStackTo(stack, PLAYER_INV_END, HOTBAR_END, true)) {
