@@ -1914,6 +1914,7 @@
   "hud.wrights.stalled_credits_detail_none": "Waiting for job credits.",
   "message.wrights.working_limit": "At most %s of your jobs can have wrights at once",
   "message.wrights.queued_working_limit": "Queued. It starts when one of your working jobs finishes.",
+  "message.wrights.queued_overlap": "Queued. It starts when the other build there finishes.",
   "help.wrights.jobs.h4": "Job credits",
   "help.wrights.jobs.p_credits": "Every player has a pool of job credits. The first 256 blocks of each job are free. After that, every block a job places, mines or swaps costs one credit. A full pool pays for one job of the largest size the server allows. The Jobs page shows how full your pool is; hover it for the numbers.",
   "help.wrights.jobs.p_credits2": "When the pool is empty, jobs past their free blocks stall and the crew flies home. The pool refills by itself, also while you are offline: an empty one is full again after 24 hours of server time. Stalled jobs carry on once it is one hundredth full. Creative mode and the Creative Wright Controller cost no credits.",

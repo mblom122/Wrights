@@ -545,6 +545,10 @@ public final class CrewRoster {
         if (atWorkingCap(player, library, job)) {
             return;
         }
+        // Another live or earlier queued job still owns this box — wait before sending wrights.
+        if (JobManager.areaBlocksStart(library, job)) {
+            return;
+        }
         int quota = job.crewQuota();
         if (quota <= 0) {
             job.setQueued(false);
@@ -1096,8 +1100,12 @@ public final class CrewRoster {
         if (level == null) {
             return null;
         }
-        if (atWorkingCap(player, SchematicLibrary.get(player.getServer()), job)) {
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        if (atWorkingCap(player, library, job)) {
             return "message.wrights.queued_working_limit";
+        }
+        if (JobManager.areaBlocksStart(library, job)) {
+            return "message.wrights.queued_overlap";
         }
         BlockPos[] box = JobManager.jobBox(job);
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);

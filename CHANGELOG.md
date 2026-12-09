@@ -60,6 +60,9 @@
 - Personal Wrightport upgrades and controller modules can be done in a crafting grid (and show in JEI): Mk I + Upgrade Kit Mk II → Mk II, and the same for Mk III; controller + module fits the module; controller alone takes the last module out. Inventory right-click still works.
 - `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.
 
+### Fixes
+- Shape jobs with Queue builds on queue again when you start another build while one is already flying — including over the same ground. They start when the first job finishes or a wright is free, instead of saying "Could not start the shape job".
+
 ## 0.2.0
 
 ### Upgrading from 0.1.8

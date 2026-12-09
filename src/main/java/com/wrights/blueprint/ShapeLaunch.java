@@ -201,9 +201,8 @@ public final class ShapeLaunch {
                 payload.queue());
         if (!ok) {
             Messages.actionBar(player, exchange ? "message.wrights.exchange_failed" : "message.wrights.shape_failed");
-            return;
         }
-        Messages.actionBar(player, exchange ? "message.wrights.exchange_started" : "message.wrights.shape_started", volume);
+        // Success messages come from noteQueued / launched — do not overwrite a queued tip with "started".
     }
 
     /**

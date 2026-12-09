@@ -157,7 +157,9 @@ public final class ShapeJobs {
         if (!JobManager.jobSlotOpen(player, library)) {
             return false;
         }
-        if (JobManager.overlapsJobBoxes(library, player.level().dimension(), min, max)) {
+        boolean areaBusy = JobManager.overlapsJobBoxes(library, player.level().dimension(), min, max);
+        // With Queue builds on, overlapping the live job becomes a queued follow-up instead of a hard fail.
+        if (areaBusy && !(queue && !JobManager.instant(player))) {
             Messages.actionBar(player, "message.wrights.build_overlap");
             return false;
         }
@@ -197,7 +199,10 @@ public final class ShapeJobs {
             job.setQueued(true);
             job.setCrewQuota(wanted);
         }
-        if (queue && !JobManager.instant(player) && CrewRoster.noCrewNow(player, library, job) && !job.deferSupplies()) {
+        CrewRoster.bindCrewIds(player, library);
+        boolean waitForCrew = queue && !JobManager.instant(player) && !job.deferSupplies()
+                && (areaBusy || CrewRoster.noCrewNow(player, library, job));
+        if (waitForCrew) {
             job.setCrewQuota(wanted);
             job.setQueued(true);
             library.addJob(job);
@@ -209,6 +214,18 @@ public final class ShapeJobs {
             return true;
         }
         if (!JobManager.instant(player) && !job.deferSupplies() && !assignShapeCrew(player, job, wanted)) {
+            // Queue builds: crew may have gone busy between the check and assign — still queue.
+            if (queue) {
+                job.setCrewQuota(wanted);
+                job.setQueued(true);
+                library.addJob(job);
+                if (player.level() instanceof ServerLevel queuedLevel) {
+                    attachExchangeHologram(player, library, queuedLevel, job, exchangeWork);
+                }
+                JobManager.noteQueued(player, job, wanted);
+                BlueprintNetwork.syncJobs(player);
+                return true;
+            }
             return false;
         }
         library.addJob(job);

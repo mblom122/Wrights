@@ -997,24 +997,89 @@ public final class JobManager {
 
     /** Cheap AABB overlap for streaming shape jobs (and vs paste clips). */
     static boolean overlapsJobBoxes(SchematicLibrary library, ResourceKey<Level> dimension, BlockPos min, BlockPos max) {
+        return overlapsJobBoxes(library, dimension, min, max, null);
+    }
+
+    /** True when any other unfinished job's box intersects this AABB. */
+    static boolean overlapsJobBoxes(
+            SchematicLibrary library,
+            ResourceKey<Level> dimension,
+            BlockPos min,
+            BlockPos max,
+            UUID excludeId) {
         for (BuildJob job : library.jobs()) {
             if (job.finished() || job.undoing() || !job.dimension().equals(dimension)) {
                 continue;
             }
-            BlockPos otherMin = job.min();
-            BlockPos otherMax;
-            if (job.kind() == BuildJob.Kind.SHAPE || job.kind() == BuildJob.Kind.COPY) {
-                otherMax = job.max();
-            } else {
-                otherMax = job.min().offset(Math.max(0, job.boxSizeX() - 1), Math.max(0, job.boxSizeY() - 1), Math.max(0, job.boxSizeZ() - 1));
+            if (excludeId != null && excludeId.equals(job.id())) {
+                continue;
             }
-            if (min.getX() <= otherMax.getX() && max.getX() >= otherMin.getX()
-                    && min.getY() <= otherMax.getY() && max.getY() >= otherMin.getY()
-                    && min.getZ() <= otherMax.getZ() && max.getZ() >= otherMin.getZ()) {
+            if (boxesOverlap(min, max, job)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * True when this job must keep waiting for ground: another job is already working the box, another player's
+     * unfinished job overlaps it, or an earlier queued job of the same player is waiting for the same ground (FIFO).
+     */
+    static boolean areaBlocksStart(SchematicLibrary library, BuildJob candidate) {
+        if (library == null || candidate == null) {
+            return false;
+        }
+        BlockPos min = candidate.min();
+        BlockPos max = candidate.kind() == BuildJob.Kind.SHAPE || candidate.kind() == BuildJob.Kind.COPY
+                ? candidate.max()
+                : candidate.min().offset(
+                        Math.max(0, candidate.boxSizeX() - 1),
+                        Math.max(0, candidate.boxSizeY() - 1),
+                        Math.max(0, candidate.boxSizeZ() - 1));
+        boolean seenSelf = false;
+        for (BuildJob job : library.jobsFor(candidate.owner())) {
+            if (job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
+                continue;
+            }
+            if (job.id().equals(candidate.id())) {
+                seenSelf = true;
+                continue;
+            }
+            if (!boxesOverlap(min, max, job)) {
+                continue;
+            }
+            if (!job.queued() || CrewRoster.holdsWrights(job)) {
+                return true;
+            }
+            if (!seenSelf) {
+                return true;
+            }
+        }
+        for (BuildJob job : library.jobs()) {
+            if (job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
+                continue;
+            }
+            if (job.owner().equals(candidate.owner()) || job.id().equals(candidate.id())) {
+                continue;
+            }
+            if (boxesOverlap(min, max, job)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean boxesOverlap(BlockPos min, BlockPos max, BuildJob job) {
+        BlockPos otherMin = job.min();
+        BlockPos otherMax;
+        if (job.kind() == BuildJob.Kind.SHAPE || job.kind() == BuildJob.Kind.COPY) {
+            otherMax = job.max();
+        } else {
+            otherMax = job.min().offset(Math.max(0, job.boxSizeX() - 1), Math.max(0, job.boxSizeY() - 1), Math.max(0, job.boxSizeZ() - 1));
+        }
+        return min.getX() <= otherMax.getX() && max.getX() >= otherMin.getX()
+                && min.getY() <= otherMax.getY() && max.getY() >= otherMin.getY()
+                && min.getZ() <= otherMax.getZ() && max.getZ() >= otherMin.getZ();
     }
 
     private static void tickCopy(MinecraftServer server, SchematicLibrary library, BuildJob job) {
