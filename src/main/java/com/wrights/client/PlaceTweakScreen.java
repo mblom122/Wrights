@@ -40,8 +40,9 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
     private int alongY = -1;
     private int styleLabelY = -1;
     private int styleChoicesY = -1;
-        private int offsetY = -1;
+    private int offsetY = -1;
     private int widthY = -1;
+    private int replaceY = -1;
     private int toMeHeightY = -1;
     private int circleMountY = -1;
     private int rotateY = -1;
@@ -72,6 +73,7 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_aim")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_bridge_offset")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_bridge_width")));
+        labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_replace")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_to_me_height")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_circle_mount")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.shape_rotation")));
@@ -98,7 +100,7 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
                 + 1 // build mode choices (Look / To me / Bridge)
                 + (showFormDims && !line ? 1 : 0) // size
                 + (showFormDims && (line || WrightsClientConfig.exchangeKind().usesHeight()) ? 1 : 0)
-                + (pathDims ? 2 : 0) // offset + width
+                + (pathDims ? 3 : 0) // offset + width + replace
                 + (toMe ? 2 : 0) // width + height
                 + (circleMount ? 1 : 0) // floor / wall
                 + (yawRotate ? 1 : 0) // rotate left/right
@@ -116,7 +118,7 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
         int plusX = valueX + fieldW + 2;
         int y = panelY + PAD + 12 + GAP;
 
-        sizeY = alongY = styleLabelY = styleChoicesY = offsetY = widthY = toMeHeightY = circleMountY = rotateY = matsLabelY = matsRowY = -1;
+        sizeY = alongY = styleLabelY = styleChoicesY = offsetY = widthY = replaceY = toMeHeightY = circleMountY = rotateY = matsLabelY = matsRowY = -1;
 
         styleLabelY = y;
         y += ROW + GAP;
@@ -143,6 +145,8 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
             widthY = y;
             step(minusX, y, "-", () -> nudgeWidth(-1));
             step(plusX, y, "+", () -> nudgeWidth(1));
+            y += ROW + GAP;
+            replaceY = y;
             y += ROW + GAP;
         }
         if (toMe) {
@@ -251,6 +255,18 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
                     panelX + PAD, widthY + 3, WrightsUi.MUTED, false);
             drawValue(graphics, widthY, WrightsClientConfig.placeBridgeWidth());
         }
+        if (replaceY >= 0) {
+            boolean replace = WrightsClientConfig.placeReplace();
+            int gap = GAP;
+            int choiceW = (panelW - PAD * 2 - gap) / 2;
+            int choiceX = panelX + PAD;
+            int rightW = panelW - PAD * 2 - choiceW - gap;
+            drawChoice(graphics, mouseX, mouseY, choiceX, replaceY, choiceW, !replace, "menu.wrights.place_replace_off");
+            drawChoice(graphics, mouseX, mouseY, choiceX + choiceW + gap, replaceY, rightW, replace, "menu.wrights.place_replace_on");
+            if (hit(mouseX, mouseY, choiceX, replaceY, panelW - PAD * 2, ROW)) {
+                tip = Component.translatable("menu.wrights.place_replace_hint");
+            }
+        }
         if (toMeHeightY >= 0) {
             graphics.drawString(this.font, Component.translatable("menu.wrights.place_to_me_height"),
                     panelX + PAD, toMeHeightY + 3, WrightsUi.MUTED, false);
@@ -342,6 +358,20 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
             if (hit(mouseX, mouseY, choiceX + (choiceW + gap) * 2, styleChoicesY, rightW, ROW)) {
                 WrightsClientConfig.setPlaceStyle(2);
                 rebuild();
+                return true;
+            }
+        }
+        if (button == 0 && replaceY >= 0) {
+            int gap = GAP;
+            int choiceW = (panelW - PAD * 2 - gap) / 2;
+            int choiceX = panelX + PAD;
+            int rightW = panelW - PAD * 2 - choiceW - gap;
+            if (hit(mouseX, mouseY, choiceX, replaceY, choiceW, ROW)) {
+                WrightsClientConfig.setPlaceReplace(false);
+                return true;
+            }
+            if (hit(mouseX, mouseY, choiceX + choiceW + gap, replaceY, rightW, ROW)) {
+                WrightsClientConfig.setPlaceReplace(true);
                 return true;
             }
         }

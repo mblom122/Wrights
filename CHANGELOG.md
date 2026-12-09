@@ -64,6 +64,8 @@
 - Shape jobs with Queue builds on queue again when you start another build while one is already flying — including over the same ground. They start when the first job finishes or a wright is free, instead of saying "Could not start the shape job".
 - A wright already on a job stays there. The next build waits in the queue instead of taking that wright, and the "Press B for blueprints" line no longer hides the queued message.
 - Place → To me and Bridge now respect Queue builds. A second path waits on the job list instead of being dropped.
+- A wright that finishes a job flies straight to the next queued job instead of docking at home first.
+- Bridge leaves existing blocks in place. Shift+right-click Bridge and choose Replace to build over them. A path with nothing empty to fill is not queued.
 
 ## 0.2.0
 

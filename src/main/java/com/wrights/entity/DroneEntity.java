@@ -127,6 +127,24 @@ public class DroneEntity extends Entity {
         this.stranded = false;
     }
 
+    /**
+     * Stay in the air and take the next job. Does not fly home first.
+     */
+    public void continueTo(UUID jobId) {
+        setReturning(false);
+        this.returnTicks = 0;
+        this.dockPhase = 0;
+        this.dockSettleTicks = 0;
+        setDockShrink(0.0F);
+        this.launchTicks = 0;
+        setJobId(jobId);
+        clearCurrentBlock();
+        setWorkStatus(ItemStack.EMPTY, ItemStack.EMPTY, WAIT_NONE);
+        if (this.unitId != null) {
+            com.wrights.job.WrightFlights.releaseReturn(this.unitId);
+        }
+    }
+
     /** The port wright this flyer stands for. Set while it is out, so a return cannot be double-booked. */
     public void assignUnit(@Nullable UUID unit) {
         if (unit != null) {

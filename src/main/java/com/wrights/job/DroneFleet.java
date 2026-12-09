@@ -839,4 +839,131 @@ public final class DroneFleet {
         }
         return ItemStack.EMPTY;
     }
+
+    /**
+     * A finished job's wrights fly straight to the next queued job instead of docking first.
+     * True when this method took the flyers (continued, or sent them home itself).
+     */
+    static boolean releaseToQueue(MinecraftServer server, ServerPlayer player, SchematicLibrary library, BuildJob finished) {
+        if (server == null || player == null || library == null || finished == null || JobManager.instant(player)) {
+            return false;
+        }
+        ServerLevel level = server.getLevel(finished.dimension());
+        if (level == null) {
+            return false;
+        }
+        List<DroneEntity> flyers = new ArrayList<>();
+        List<UUID> units = new ArrayList<>();
+        List<BlockPos> homes = new ArrayList<>();
+        collectFlyers(level, finished, flyers, units, homes);
+        if (flyers.isEmpty() || units.isEmpty()) {
+            return false;
+        }
+        BuildJob next = nextQueued(player, library, finished);
+        if (next == null) {
+            return false;
+        }
+        finished.setDroneId(null);
+        for (BuildJob.Hand hand : finished.hands()) {
+            hand.entityId = null;
+        }
+        finished.setCrewUnits(List.of());
+        if (CrewRoster.atWorkingCap(player, library, next)) {
+            flyHome(player, flyers, homes);
+            return true;
+        }
+        int quota = Math.max(1, next.crewQuota());
+        List<UUID> take = new ArrayList<>();
+        for (int i = 0; i < units.size() && take.size() < quota; i++) {
+            take.add(units.get(i));
+        }
+        CrewRoster.placeCrew(player, library, next, take);
+        if (!next.hasCrew()) {
+            flyHome(player, flyers, homes);
+            return true;
+        }
+        for (int i = 0; i < next.hands().size() && i < next.crewUnits().size(); i++) {
+            UUID unit = next.crewUnits().get(i);
+            DroneEntity drone = takeFlyer(flyers, units, homes, unit);
+            if (drone == null) {
+                continue;
+            }
+            drone.continueTo(next.id());
+            next.hands().get(i).entityId = drone.getUUID();
+        }
+        flyHome(player, flyers, homes);
+        next.setPaused(false);
+        next.clearHold();
+        if (next.crewUnits().size() >= next.crewQuota()) {
+            next.setQueued(false);
+        }
+        library.setDirty();
+        return true;
+    }
+
+    private static void collectFlyers(ServerLevel level, BuildJob job, List<DroneEntity> flyers, List<UUID> units, List<BlockPos> homes) {
+        List<UUID> crew = job.crewUnits();
+        if (job.droneId() != null && level.getEntity(job.droneId()) instanceof DroneEntity solo && solo.isAlive()) {
+            UUID unit = crew.isEmpty() ? solo.unitId() : crew.get(0);
+            if (unit != null && !units.contains(unit)) {
+                flyers.add(solo);
+                units.add(unit);
+                homes.add(job.hands().isEmpty() ? solo.homePort() : job.hands().get(0).homePort);
+            }
+        }
+        for (int i = 0; i < job.hands().size(); i++) {
+            BuildJob.Hand hand = job.hands().get(i);
+            if (hand.entityId == null || !(level.getEntity(hand.entityId) instanceof DroneEntity drone) || !drone.isAlive()) {
+                continue;
+            }
+            UUID unit = i < crew.size() ? crew.get(i) : drone.unitId();
+            if (unit == null || units.contains(unit)) {
+                continue;
+            }
+            flyers.add(drone);
+            units.add(unit);
+            homes.add(hand.homePort != null ? hand.homePort : drone.homePort());
+        }
+    }
+
+    private static BuildJob nextQueued(ServerPlayer player, SchematicLibrary library, BuildJob finished) {
+        for (BuildJob job : library.jobsFor(player.getUUID())) {
+            if (job == finished || job.id().equals(finished.id()) || job.finished() || job.paused() || !job.queued()) {
+                continue;
+            }
+            if (!CrewRoster.usesDrones(job) || !job.dimension().equals(finished.dimension())) {
+                continue;
+            }
+            if (JobManager.areaBlocksStart(library, job, finished.id())) {
+                continue;
+            }
+            return job;
+        }
+        return null;
+    }
+
+    private static DroneEntity takeFlyer(List<DroneEntity> flyers, List<UUID> units, List<BlockPos> homes, UUID unit) {
+        int index = units.indexOf(unit);
+        if (index < 0 || index >= flyers.size()) {
+            return null;
+        }
+        DroneEntity drone = flyers.remove(index);
+        units.remove(index);
+        if (index < homes.size()) {
+            homes.remove(index);
+        }
+        return drone;
+    }
+
+    private static void flyHome(ServerPlayer player, List<DroneEntity> flyers, List<BlockPos> homes) {
+        for (int i = 0; i < flyers.size(); i++) {
+            DroneEntity drone = flyers.get(i);
+            if (drone == null || !drone.isAlive()) {
+                continue;
+            }
+            BlockPos home = i < homes.size() ? homes.get(i) : drone.homePort();
+            drone.flyHome(player, i, Math.max(1, flyers.size()), home);
+        }
+        flyers.clear();
+    }
 }

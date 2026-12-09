@@ -2267,7 +2267,7 @@ public final class WrightsClientState {
         }
         WrightsClientConfig.enforceExchangeLineFootprint();
         if (WrightsClientConfig.placePathStyle()) {
-            boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
+            boolean voidBlocks = WrightsClientConfig.placeReplace() && WrightsConfig.allowShapeVoid();
             return sendPlaceCells(
                     placePathCells(minecraft.player),
                     voidBlocks,
@@ -2447,7 +2447,7 @@ public final class WrightsClientState {
         java.util.ArrayList<BlockPos> open = new java.util.ArrayList<>(cells.size());
         for (BlockPos at : cells) {
             BlockState state = minecraft.level.getBlockState(at);
-            if (!voidBlocks && !state.isAir() && !state.canBeReplaced()) {
+            if (!voidBlocks && !openPlaceCell(state)) {
                 continue;
             }
             open.add(at.immutable());
@@ -2469,6 +2469,14 @@ public final class WrightsClientState {
         return true;
     }
 
+    /** Air, or a replaceable fluid. A solid or plant stays put unless Bridge replace is on. */
+    private static boolean openPlaceCell(BlockState state) {
+        if (state == null || state.isAir()) {
+            return true;
+        }
+        return !state.getFluidState().isEmpty() && state.canBeReplaced();
+    }
+
     /** Place every empty Bridge / Stairs cell from the player out to the offset while the toggle is on. */
     public static void tickBridge() {
         if (!placeToolActive() || !bridgeActive || !WrightsClientConfig.placePathStyle()) {
@@ -2486,7 +2494,7 @@ public final class WrightsClientState {
         if (WrightsClientConfig.shapeMaterials().isEmpty()) {
             return;
         }
-        boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
+        boolean voidBlocks = WrightsClientConfig.placeReplace() && WrightsConfig.allowShapeVoid();
         boolean placed = sendPlaceCells(
                 placePathCells(minecraft.player),
                 voidBlocks,

@@ -175,6 +175,9 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.BooleanValue PLACE_STAIRS_UP = BUILDER
             .comment("Stairs path: true builds a step up ahead, false builds a step down.")
             .define("placeStairsUp", true);
+    public static final ModConfigSpec.BooleanValue PLACE_REPLACE = BUILDER
+            .comment("Bridge: when true, replace a block that is already in the path. Off skips that cell, and an all-solid path is not queued.")
+            .define("placeReplace", false);
     public static final ModConfigSpec.ConfigValue<String> LAST_BUILD = BUILDER
             .comment("Last blueprint that was being built.")
             .define("lastBuild", "");
@@ -913,6 +916,15 @@ public final class WrightsClientConfig {
 
     public static int placeBridgeWidth() {
         return PLACE_BRIDGE_WIDTH.get();
+    }
+
+    public static boolean placeReplace() {
+        return PLACE_REPLACE.get();
+    }
+
+    public static void setPlaceReplace(boolean replace) {
+        PLACE_REPLACE.set(replace);
+        save();
     }
 
     public static void setPlaceBridgeWidth(int width) {

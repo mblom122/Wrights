@@ -1046,6 +1046,11 @@ public final class JobManager {
      * unfinished job overlaps it, or an earlier queued job of the same player is waiting for the same ground (FIFO).
      */
     static boolean areaBlocksStart(SchematicLibrary library, BuildJob candidate) {
+        return areaBlocksStart(library, candidate, null);
+    }
+
+    /** Like {@link #areaBlocksStart(SchematicLibrary, BuildJob)}, ignoring one job that is just finishing. */
+    static boolean areaBlocksStart(SchematicLibrary library, BuildJob candidate, UUID ignore) {
         if (library == null || candidate == null) {
             return false;
         }
@@ -1061,8 +1066,8 @@ public final class JobManager {
             if (job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
                 continue;
             }
-            if (job.id().equals(candidate.id())) {
-                seenSelf = true;
+            if (job.id().equals(candidate.id()) || (ignore != null && ignore.equals(job.id()))) {
+                seenSelf = job.id().equals(candidate.id()) || seenSelf;
                 continue;
             }
             if (!boxesOverlap(min, max, job)) {
@@ -1079,7 +1084,8 @@ public final class JobManager {
             if (job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
                 continue;
             }
-            if (job.owner().equals(candidate.owner()) || job.id().equals(candidate.id())) {
+            if (job.owner().equals(candidate.owner()) || job.id().equals(candidate.id())
+                    || (ignore != null && ignore.equals(job.id()))) {
                 continue;
             }
             if (boxesOverlap(min, max, job)) {
@@ -1657,7 +1663,9 @@ public final class JobManager {
             // Drop any fall ticks neighbour places scheduled during the paste so hung sand stays.
             CellPlacement.scrubHangRegion(finishLevel, job);
         }
-        DroneFleet.sendHome(server, player, job);
+        if (player == null || !DroneFleet.releaseToQueue(server, player, library, job)) {
+            DroneFleet.sendHome(server, player, job);
+        }
         int placed = job.placed();
         int skipped = job.skipped();
         archive(library, job, false);
