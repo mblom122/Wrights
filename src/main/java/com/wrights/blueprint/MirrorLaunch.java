@@ -83,11 +83,9 @@ public final class MirrorLaunch {
         if (!planned.canPlace()) {
             return;
         }
+        // The block you place follows vanilla (grass, snow and slabs are fine). Replace only steers the copies.
         BlockPos target = planned.getClickedPos();
         boolean replace = payload.replace() && WrightsConfig.allowMirrorReplace();
-        if (!replace && !level.getBlockState(target).isAir()) {
-            return;
-        }
         if (placedAlready(player, level.getGameTime(), target)) {
             return;
         }
@@ -142,7 +140,13 @@ public final class MirrorLaunch {
         Schematic.Entry entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, state, BlockFilters.isSecondary(state), nbt, full);
         Schematic source = new Schematic(UUID.randomUUID(), blockMirrorName(state), 1, 1, 1, List.of(entry), placed, placed, "", 0, 0, 0, true);
         Direction plane = Direction.from3DDataValue(Mth.clamp(payload.anchorFace(), 0, 5));
-        List<Mirror.Placed> copies = Mirror.place(source, placed, 1, 1, 1, payload.anchor(), plane, WrightsConfig.allowedPattern(payload.pattern()), payload.shapes(), WrightsConfig.allowedAxes(payload.axes()));
+        int pattern = WrightsConfig.allowedPattern(payload.pattern());
+        int axes = WrightsConfig.allowedAxes(payload.axes());
+        if (Mirror.copyCount(pattern, axes) <= 1) {
+            // One copy is only the block you placed.
+            return;
+        }
+        List<Mirror.Placed> copies = Mirror.place(source, placed, 1, 1, 1, payload.anchor(), plane, pattern, payload.shapes(), axes);
         if (copies.isEmpty()) {
             Messages.actionBar(player, "message.wrights.mirror_same");
             return;
@@ -202,6 +206,9 @@ public final class MirrorLaunch {
     }
 
     public static Result spawn(ServerPlayer player, Schematic source, BlockPos origin, int clipX, int clipY, int clipZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, String supplyOrder, boolean queue, boolean deferSupplies, boolean placeNbt, boolean placeSettings, boolean placeAll, BlockPos plane, int face, int pattern, boolean shapes, int axes) {
+        if (Mirror.copyCount(pattern, axes) <= 1) {
+            return new Result(0, false);
+        }
         Direction direction = Direction.from3DDataValue(Mth.clamp(face, 0, 5));
         java.util.List<Mirror.Placed> copies = Mirror.place(source, origin, clipX, clipY, clipZ, plane, direction, pattern, shapes, axes);
         if (copies.isEmpty()) {

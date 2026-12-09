@@ -72,6 +72,11 @@
 - Bridge leaves existing blocks in place. Shift+right-click Bridge and choose Replace to build over them. A path with nothing empty to fill is not queued.
 - Shape, Place, Blueprint, Exchange, and Copy keep a world hologram while the job is building, the same block ghosts, yellow outline, and blue pin as the aim preview. A queued job uses the queue outline color. Quarry, Dig with me, and Find ores queue when Queue builds is on and the ground is already busy.
 - Ghost blocks are 90% of a block and sit in the middle of the cell. Each cell that will be built shows the block that goes there, including grass and other replaceable blocks. Larger builds no longer leave a hole on every other cell.
+- Mirror with 2 copies on an anchored face is a true mirror again. The copy is reflected through the middle of the anchor on the clicked face's axis, with stairs and facing flipped, instead of turned half a circle. 3 or more copies still go evenly around the anchor.
+- Mirror keeps Blocks or Blueprints when you scroll back to it or pick up the controller again. Before, it always went back to Blocks.
+- Use template no longer builds mirrored copies when Mirror was last set to Blueprints. Only the Mirror tool mirrors a blueprint.
+- Mirror Blocks places on grass, snow, and other replaceable blocks, and stacks slabs, the same as a normal place. Replace blocks still only decides whether the copies may overwrite blocks.
+- Mirror set to 1 copy no longer says the copy lands on the build itself.
 
 ## 0.2.0
 

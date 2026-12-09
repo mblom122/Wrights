@@ -366,6 +366,21 @@ public final class Mirror {
         }
         int copies = clampCopies(pattern);
         Direction.Axis axis = face.getAxis();
+        if (copies == 2) {
+            // Two copies is a true mirror through the middle of the anchor, on the clicked face's axis.
+            shots.add(new Shot() {
+                @Override
+                public BlockPos move(BlockPos pos) {
+                    return reflectCenter(pos, anchor, axis);
+                }
+
+                @Override
+                public BlockState restyle(BlockState state) {
+                    return shapes ? flipAxis(state, axis) : state;
+                }
+            });
+            return shots;
+        }
         for (int step = 1; step < copies; step++) {
             int turn = step;
             int total = copies;

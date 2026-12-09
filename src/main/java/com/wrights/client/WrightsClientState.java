@@ -806,7 +806,7 @@ public final class WrightsClientState {
         int tool = com.wrights.WrightsClientConfig.LAST_BUILD_TOOL.get();
         if (tool == 1 && WrightsConfig.allowMirror()) {
             mirrorAim = true;
-            WrightsClientConfig.setMirrorBlocks(true);
+            WrightsClientConfig.setMirrorBlocks(mirrorBlocksAllowed(WrightsClientConfig.mirrorBlocks()));
         } else if (tool == 2 && WrightsConfig.allowShape()) {
             shapeAim = true;
             rememberedBuildLeaf = 2;
@@ -2016,7 +2016,8 @@ public final class WrightsClientState {
 
     private static boolean mirrorSend() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || WrightsClientConfig.mirrorBlocks()) {
+        // Only the Mirror tool mirrors a blueprint; Use template places it once.
+        if (minecraft.level == null || !mirrorToolActive() || WrightsClientConfig.mirrorBlocks()) {
             return false;
         }
         return WrightsConfig.allowMirrorBlueprints() && WrightsClientConfig.mirrorArmed(minecraft.level.dimension().location().toString());
@@ -2896,13 +2897,8 @@ public final class WrightsClientState {
                 case USE -> selectBlueprintTool();
                 case ENTER_NEW -> enterNewTemplate();
                 case ENTER_EXCHANGE -> selectExchangeTool();
-                case ENTER_MIRROR -> {
-                    if (WrightsConfig.allowMirrorBlocks()) {
-                        selectMirrorTool();
-                    } else {
-                        selectMirrorPlans();
-                    }
-                }
+                // Keep the last Blocks / Blueprints choice when scrolling back to Mirror.
+                case ENTER_MIRROR -> selectMirrorMode(WrightsClientConfig.mirrorBlocks());
                 default -> {
                 }
             }
@@ -3054,12 +3050,17 @@ public final class WrightsClientState {
     private static void selectMirrorMode(boolean blocks) {
         selectBuildTool(false);
         mirrorAim = true;
+        WrightsClientConfig.setMirrorBlocks(mirrorBlocksAllowed(blocks));
+        rememberMode();
+    }
+
+    /** The wanted Blocks / Blueprints target, or the other one when the server turned it off. */
+    private static boolean mirrorBlocksAllowed(boolean blocks) {
         boolean useBlocks = blocks && WrightsConfig.allowMirrorBlocks();
         if (!useBlocks && !WrightsConfig.allowMirrorBlueprints()) {
             useBlocks = WrightsConfig.allowMirrorBlocks();
         }
-        WrightsClientConfig.setMirrorBlocks(useBlocks);
-        rememberMode();
+        return useBlocks;
     }
 
     public static void selectShapeTool() {

@@ -658,9 +658,6 @@ public final class SelectionRenderer {
         }
         BlockPos at = place.getClickedPos();
         boolean replace = WrightsClientConfig.mirrorReplace();
-        if (!replace && !minecraft.level.getBlockState(at).isAir()) {
-            return;
-        }
         double dx = at.getX() + 0.5D - camera.x;
         double dy = at.getY() + 0.5D - camera.y;
         double dz = at.getZ() + 0.5D - camera.z;
