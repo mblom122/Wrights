@@ -818,8 +818,18 @@ public final class WrightsClientState {
                 WrightsClientConfig.applyExchangeForm(Shapes.ExchangeForm.FLOOR.ordinal(), null);
             }
         } else if (tool == 5 && WrightsConfig.allowPlaceTool()) {
-            placeAim = true;
-            rememberedBuildLeaf = 5;
+            // A saved Look style is not a tool. Shape places that form at look, or on the
+            // anchor when use-anchor is already on.
+            if (WrightsClientConfig.placeStyle() == 0 && WrightsConfig.allowShape()) {
+                shapeAim = true;
+                rememberedBuildLeaf = 2;
+            } else {
+                if (WrightsClientConfig.placeStyle() == 0) {
+                    WrightsClientConfig.setPlaceStyle(1);
+                }
+                placeAim = true;
+                rememberedBuildLeaf = 5;
+            }
         }
         rememberedTool = currentBuildTool();
     }
@@ -2066,8 +2076,9 @@ public final class WrightsClientState {
                 return null;
             }
             int style = WrightsClientConfig.placeStyle();
-            if (style == 1) {
+            if (style == 0 || style == 1) {
                 // To me: start outside the aimed face (same pin as Shape), then fill toward the player.
+                // Style 0 is a saved Look, which is no longer a Place tool.
                 BlockHitResult aim = shapeLookHit();
                 return aim == null ? null : Shapes.lookCorner(aim.getBlockPos(), aim.getDirection());
             }
@@ -2316,7 +2327,7 @@ public final class WrightsClientState {
             }
             return true;
         }
-        if (style == 1) {
+        if (style == 0 || style == 1) {
             BlockHitResult aim = shapeLookHit();
             if (aim == null) {
                 minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look"), true);
@@ -2810,7 +2821,6 @@ public final class WrightsClientState {
     private enum PickKind {
         ENTER_BUILD,
         ENTER_SHAPE,
-        LOOK,
         TO_ME,
         BRIDGE,
         STAIRS,
@@ -2865,7 +2875,6 @@ public final class WrightsClientState {
             switch (pick.kind) {
                 case ENTER_BUILD -> enterBuildBranch();
                 case ENTER_SHAPE -> selectShapeTool();
-                case LOOK -> choosePlaceStyle(0);
                 case TO_ME -> choosePlaceStyle(1);
                 case BRIDGE -> choosePlaceStyle(2);
                 case STAIRS -> choosePlaceStyle(3);
@@ -2929,7 +2938,15 @@ public final class WrightsClientState {
             selectShapeTool();
             return;
         }
+        // A saved Look style is Shape's aim, not a Place tool.
+        if (WrightsClientConfig.placeStyle() == 0 && WrightsConfig.allowShape()) {
+            selectShapeTool();
+            return;
+        }
         if (WrightsConfig.allowPlaceTool()) {
+            if (WrightsClientConfig.placeStyle() == 0) {
+                WrightsClientConfig.setPlaceStyle(1);
+            }
             selectPlaceTool();
             return;
         }
@@ -2939,9 +2956,15 @@ public final class WrightsClientState {
     }
 
     private static void choosePlaceStyle(int style) {
-        selectPlaceTool();
+        if (style <= 0) {
+            if (WrightsConfig.allowShape()) {
+                selectShapeTool();
+                return;
+            }
+            style = 1;
+        }
         WrightsClientConfig.setPlaceStyle(style);
-        rememberedBuildLeaf = 5;
+        selectPlaceTool();
     }
 
     private static ShiftModel shiftModel() {
@@ -2961,7 +2984,6 @@ public final class WrightsClientState {
                 }
                 if (WrightsConfig.allowPlaceTool()) {
                     int style = WrightsClientConfig.placeStyle();
-                    menu.choice("menu.wrights.place_aim_look", 1, placeAim && style == 0, true, null, PickKind.LOOK, 0);
                     menu.choice("menu.wrights.place_aim_me", 1, placeAim && style == 1, true, null, PickKind.TO_ME, 0);
                     menu.choice("menu.wrights.place_aim_bridge", 1, placeAim && style == 2, true, null, PickKind.BRIDGE, 0);
                     menu.choice("menu.wrights.place_aim_stairs", 1, placeAim && style == 3, true, null, PickKind.STAIRS, 0);
@@ -3043,12 +3065,15 @@ public final class WrightsClientState {
     }
 
     public static void selectPlaceTool() {
+        // Look is Shape's aim choice. Place itself is To me, Bridge, or Stairs.
+        if (WrightsClientConfig.placeStyle() == 0) {
+            WrightsClientConfig.setPlaceStyle(1);
+        }
         selectBuildTool(false);
         placeAim = true;
         bridgeActive = false;
         rememberedBuildLeaf = 5;
-        // Same form presets as Exchange — Place Look builds them instead of swapping.
-        // Stairs is a path style and does not use that footprint.
+        // Stairs is a path style and does not use the exchange footprint.
         if (!WrightsClientConfig.placeStairsStyle()) {
             WrightsClientConfig.applyExchangeForm(WrightsClientConfig.EXCHANGE_FORM.get(), Minecraft.getInstance().player);
         }

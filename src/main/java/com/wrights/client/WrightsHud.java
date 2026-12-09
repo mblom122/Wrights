@@ -788,7 +788,7 @@ public final class WrightsHud {
         int style = WrightsClientConfig.placeStyle();
         int offset = WrightsClientConfig.placeBridgeOffset();
         int width = WrightsClientConfig.placeBridgeWidth();
-        if (style == 1) {
+        if (style == 0 || style == 1) {
             return Component.translatable(
                     "hud.wrights.tool_place_to_me_status",
                     name,
@@ -825,16 +825,15 @@ public final class WrightsHud {
 
     private static String placeAimKey() {
         return switch (WrightsClientConfig.placeStyle()) {
-            case 1 -> "menu.wrights.place_aim_me";
             case 2 -> "menu.wrights.place_aim_bridge";
             case 3 -> "menu.wrights.place_aim_stairs";
-            default -> "menu.wrights.place_aim_look";
+            default -> "menu.wrights.place_aim_me";
         };
     }
 
     private static Component placeFooter() {
         int style = WrightsClientConfig.placeStyle();
-        if (style == 1) {
+        if (style == 0 || style == 1) {
             return Component.translatable("hud.wrights.place_me_explain");
         }
         if (WrightsClientConfig.placeStairsStyle()) {
@@ -1231,8 +1230,8 @@ public final class WrightsHud {
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
         drawShiftRow(graphics, minecraft, x, y + 36, width, 0, true, true, Component.translatable("hud.wrights.main_build"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 54, width, 1, false, true, Component.translatable("hud.wrights.tool_shape"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 72, width, 1, true, true, Component.translatable("menu.wrights.place_aim_look"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 54, width, 1, true, true, Component.translatable("hud.wrights.tool_shape"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 72, width, 1, false, true, Component.translatable("menu.wrights.place_aim_me"), selected, null);
         drawShiftRow(graphics, minecraft, x, y + 90, width, 0, false, true, Component.translatable("hud.wrights.mode_blueprint"), selected, null);
         drawShiftRow(graphics, minecraft, x, y + 108, width, 0, false, true, Component.translatable("hud.wrights.tool_exchange"), selected, null);
         drawShiftRow(graphics, minecraft, x, y + 126, width, 0, false, true, Component.translatable("hud.wrights.tool_mirror"), selected, null);

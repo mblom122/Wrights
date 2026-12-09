@@ -624,7 +624,8 @@ final class ShapeMenuPanel {
             }
             case "place_style" -> {
                 if (placeMode) {
-                    WrightsClientConfig.setPlaceStyle(value);
+                    // 0 To me, 1 Bridge, 2 Stairs. Look is Shape / Exchange aim, not a Place style.
+                    WrightsClientConfig.setPlaceStyle(value + 1);
                 }
                 yield true;
             }
@@ -1012,25 +1013,27 @@ final class ShapeMenuPanel {
         return y + 22;
     }
 
-    /** Place page: Build mode first; form / dims only for Look. */
+    /** Place page: To me, Bridge, and Stairs. Forms and Look / Anchor live on Shape and Exchange. */
     private int renderPlaceBody(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW, int lineEnd) {
         y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
                 "menu.wrights.place_aim", "menu.wrights.place_aim_hint", true);
-        y = drawQuad(graphics, mouseX, mouseY, x, y, leftW,
-                WrightsClientConfig.placeStyle(),
-                "menu.wrights.place_aim_look",
+        int style = WrightsClientConfig.placeStyle();
+        int selected = switch (style) {
+            case 2 -> 1;
+            case 3 -> 2;
+            default -> 0;
+        };
+        y = drawTriple(graphics, mouseX, mouseY, x, y, leftW,
+                selected,
                 "menu.wrights.place_aim_me",
                 "menu.wrights.place_aim_bridge",
                 "menu.wrights.place_aim_stairs",
                 "place_style");
         y += 4;
 
-        int style = WrightsClientConfig.placeStyle();
-        boolean look = style == 0;
-        boolean toMe = style == 1;
+        boolean toMe = style != 2 && style != 3;
         boolean bridge = WrightsClientConfig.placeBridgeStyle();
         boolean stairs = WrightsClientConfig.placeStairsStyle();
-        Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
 
         if (bridge) {
             y = drawPathOffsetWidth(graphics, mouseX, mouseY, x, y, leftW, false);
@@ -1065,47 +1068,10 @@ final class ShapeMenuPanel {
             y += 18;
         }
 
-        if (look) {
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.exchange_form", "menu.wrights.exchange_form_hint", false);
-            y = drawKinds(graphics, mouseX, mouseY, x, y, leftW);
-            form = WrightsClientConfig.exchangeForm();
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.shape_section_dimensions", "menu.wrights.shape_section_dimensions_hint", false);
-            boolean exchangeLine = form.line();
-            boolean exchangePlate = form.plate();
-            if (exchangeLine) {
-                WrightsClientConfig.enforceExchangeLineFootprint();
-            }
-            if (exchangePlate) {
-                WrightsClientConfig.syncExchangeEqualDims();
-            }
-            Shapes.Kind kind = WrightsClientConfig.exchangeKind();
-            int axis = WrightsClientConfig.SHAPE_PLANE.get();
-            y = drawFormDimensions(graphics, mouseX, mouseY, x, y, leftW, kind, form, exchangeLine, exchangePlate,
-                    kind == Shapes.Kind.RING, kind == Shapes.Kind.BOX, axis);
-            if (form == Shapes.ExchangeForm.CIRCLE) {
-                y = drawCircleMount(graphics, mouseX, mouseY, x, y, leftW);
-            }
-            if (WrightsClientConfig.placeFormYawRotatable()) {
-                drawField(graphics, mouseX, mouseY, x, y,
-                        "menu.wrights.shape_rotation", "menu.wrights.place_form_rotation_hint");
-                y += 12;
-                y = drawActionPair(graphics, mouseX, mouseY, x, y, leftW,
-                        "screen.wrights.rotate_left",
-                        "screen.wrights.rotate_right",
-                        "place_yaw");
-                y += 4;
-            }
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.shape_materials", "menu.wrights.shape_materials_hint", false);
-            y = drawMaterials(graphics, mouseX, mouseY, x, y, leftW);
-        } else {
-            y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
-                    "menu.wrights.shape_materials", "menu.wrights.shape_materials_hint", false);
-            y = drawMaterials(graphics, mouseX, mouseY, x, y, leftW);
-        }
-        return drawPlaceMoreFold(graphics, mouseX, mouseY, x, y + 6, leftW, look);
+        y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
+                "menu.wrights.shape_materials", "menu.wrights.shape_materials_hint", false);
+        y = drawMaterials(graphics, mouseX, mouseY, x, y, leftW);
+        return drawPlaceMoreFold(graphics, mouseX, mouseY, x, y + 6, leftW, false);
     }
 
     /** Place: the pivot, material priority and voiding. None of them is needed to place something. */

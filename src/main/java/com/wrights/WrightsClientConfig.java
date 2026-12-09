@@ -161,7 +161,7 @@ public final class WrightsClientConfig {
             .comment("Last build sub-tool. 0 use template, 1 mirror, 2 shape, 3 bind inventory, 4 exchange, 5 place.")
             .defineInRange("lastBuildTool", 0, 0, 5);
     public static final ModConfigSpec.IntValue PLACE_STYLE = BUILDER
-            .comment("Place build mode: 0 Look, 1 To me, 2 Bridge, 3 Stairs.")
+            .comment("Place build mode: 0 legacy Look (opens Shape; Look is an aim, not a tool), 1 To me, 2 Bridge, 3 Stairs.")
             .defineInRange("placeStyle", 0, 0, 3);
     public static final ModConfigSpec.IntValue PLACE_BRIDGE_OFFSET = BUILDER
             .comment("Blocks in front of the player for Bridge / Stairs path modes. Max 12.")
@@ -809,7 +809,7 @@ public final class WrightsClientConfig {
     }
 
     /**
-     * Place build mode: 0 Look, 1 To me, 2 Bridge, 3 Stairs.
+     * Place build mode: 0 legacy Look (not a tool; Shape places at look or anchor), 1 To me, 2 Bridge, 3 Stairs.
      * A saved Look + Stairs form (the old box) reads as Stairs too.
      */
     public static int placeStyle() {

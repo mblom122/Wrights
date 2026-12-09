@@ -165,7 +165,7 @@ public final class SelectionRenderer {
         }
         String here = minecraft.level.dimension().location().toString();
         BlockPos target;
-        // Place uses Look / To me / Bridge — never the Shape world anchor.
+        // To me, Bridge, and Stairs never use the Shape world anchor.
         boolean useAnchor = !place
                 && WrightsConfig.allowShapeAnchor()
                 && WrightsClientConfig.SHAPE_USE_ANCHOR.get();
@@ -210,7 +210,7 @@ public final class SelectionRenderer {
             drawPlacePathGhosts(pose, buffers, camera, minecraft, materials);
             return;
         }
-        if (place && WrightsClientConfig.placeStyle() == 1) {
+        if (place && (WrightsClientConfig.placeStyle() == 0 || WrightsClientConfig.placeStyle() == 1)) {
             drawPlaceToMeGhosts(pose, buffers, camera, minecraft, materials);
             return;
         }

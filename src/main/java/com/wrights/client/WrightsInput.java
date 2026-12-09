@@ -900,8 +900,8 @@ public final class WrightsInput {
     }
 
     /**
-     * Place tool: Look builds at aim, To me under feet, Bridge toggles a walking path.
-     * Shift+RMB opens the quick tweak (style + bridge offset). Ctrl+Shift opens the Place page.
+     * Place tool: To me, Bridge, or Stairs. Look / Anchor belongs to Shape and Exchange.
+     * Shift+RMB opens the quick tweak. Ctrl+Shift opens the Place page.
      */
     private static void usePlaceClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face) {
         if (!com.wrights.WrightsConfig.allowPlaceTool()) {
