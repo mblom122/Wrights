@@ -682,6 +682,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         buildButton.active = toolModePage || miningPage ? tool : blueprint && tool && !many;
         // Mirror and Mining arm a tool; "Build" reads like starting a paste job.
         buildButton.setMessage(Component.translatable(mirrorPage || miningPage ? "menu.wrights.use" : "menu.wrights.build"));
+        buildButton.setPrimary(true);
         renameButton.visible = building;
         discardButton.visible = building && (capture || WrightsClientState.mode == WrightsClientState.Mode.SAVING);
         resumeButton.visible = building && capture;
@@ -843,27 +844,31 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             syncDetailScrollLayout(true, row != null && !row.folder() && marked.size() <= 1);
         }
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, Component.translatable("menu.wrights.title"), panelX + 16, panelY + 10, WrightsUi.COPPER, false);
-        graphics.drawString(this.font, Component.translatable("menu.wrights.subtitle"), panelX + 16, panelY + 22, WrightsUi.MUTED, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW,
+                Component.translatable("menu.wrights.title"), pageTitle());
         clampNavScroll();
         int navTop = navViewTop();
         int navH = navViewH();
         graphics.enableScissor(panelX + 8, navTop, panelX + 122, navTop + navH);
+        drawNavCaption(graphics, navBuildCaptionY(), "menu.wrights.nav_build");
         if (taskBuildingY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.building"), buildingPage(), false, taskBuildingY());
             if (buildingPage()) {
                 drawBuildSubs(graphics);
             }
         }
+        drawNavCaption(graphics, navMineCaptionY(), "menu.wrights.nav_mine");
         if (taskMiningY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.mining"), miningPage, false, taskMiningY());
         }
+        drawNavCaption(graphics, navCrewCaptionY(), "menu.wrights.nav_crew");
         if (taskJobsY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.jobs"), jobsPage, false, taskJobsY());
         }
         if (taskManageY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.manage"), managePage, false, taskManageY());
         }
+        drawNavCaption(graphics, navMoreCaptionY(), "menu.wrights.nav_more");
         if (taskInfoY() >= 0) {
             drawTask(graphics, Component.translatable("menu.wrights.info"), infoPage, false, taskInfoY());
         }
@@ -942,6 +947,73 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (!toolHeld()) {
             drawNeedController(graphics);
         }
+        if (introOpen()) {
+            drawIntro(graphics, mouseX, mouseY);
+        }
+    }
+
+    private boolean introOpen() {
+        return !WrightsClientConfig.menuIntroSeen();
+    }
+
+    private int introX() {
+        return panelX + (panelW - 280) / 2;
+    }
+
+    private int introY() {
+        return panelY + (panelH - 148) / 2;
+    }
+
+    private void drawIntro(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = introX();
+        int y = introY();
+        int w = 280;
+        int h = 148;
+        graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x99050A10);
+        int body = WrightsUi.panel(graphics, this.font, x, y, w, h, Component.translatable("menu.wrights.intro_title"));
+        graphics.drawString(this.font, Component.translatable("menu.wrights.intro_1"), x + 14, body + 8, WrightsUi.TEXT, false);
+        graphics.drawString(this.font, Component.translatable("menu.wrights.intro_2"), x + 14, body + 24, WrightsUi.TEXT, false);
+        graphics.drawString(this.font, Component.translatable("menu.wrights.intro_3"), x + 14, body + 40, WrightsUi.TEXT, false);
+        int btnY = y + h - 28;
+        int okW = 88;
+        int helpW = 100;
+        int okX = x + 14;
+        int helpX = x + w - 14 - helpW;
+        boolean okHover = WrightsUi.over(mouseX, mouseY, okX, btnY, okW, 18);
+        boolean helpHover = WrightsUi.over(mouseX, mouseY, helpX, btnY, helpW, 18);
+        WrightsUi.button(graphics, this.font, okX, btnY, okW, 18, Component.translatable("menu.wrights.intro_ok"), okHover, WrightsUi.Kind.PRIMARY);
+        WrightsUi.button(graphics, this.font, helpX, btnY, helpW, 18, Component.translatable("menu.wrights.intro_help"), helpHover, WrightsUi.Kind.NORMAL);
+    }
+
+    private boolean clickIntro(double mouseX, double mouseY) {
+        int x = introX();
+        int y = introY();
+        int w = 280;
+        int h = 148;
+        int btnY = y + h - 28;
+        int okW = 88;
+        int helpW = 100;
+        int okX = x + 14;
+        int helpX = x + w - 14 - helpW;
+        if (WrightsUi.over(mouseX, mouseY, okX, btnY, okW, 18)) {
+            WrightsClientConfig.setMenuIntroSeen(true);
+            return true;
+        }
+        if (WrightsUi.over(mouseX, mouseY, helpX, btnY, helpW, 18)) {
+            WrightsClientConfig.setMenuIntroSeen(true);
+            rememberStrip();
+            leaveManage();
+            options = false;
+            jobsPage = false;
+            infoPage = false;
+            helpPage = true;
+            miningPage = false;
+            setFocused(null);
+            refresh();
+            return true;
+        }
+        // Clicks on the dimmed menu do nothing while the card is up.
+        return WrightsUi.over(mouseX, mouseY, panelX, panelY, panelW, panelH);
     }
 
     private void drawNeedController(GuiGraphics graphics) {
@@ -979,11 +1051,54 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             return;
         }
         int x = panelX + 14;
-        WrightsUi.rail(graphics, x, y, 100, 22, active, WrightsUi.COPPER);
+        WrightsUi.rail(graphics, x, y, 100, 22, active, WrightsUi.CYAN);
         graphics.drawString(this.font, label, x + 8, y + 7, active ? WrightsUi.TEXT : WrightsUi.MUTED, false);
         if (soon) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.soon"), x + 68, y + 7, 0xFF667480, false);
+            graphics.drawString(this.font, Component.translatable("menu.wrights.soon"), x + 68, y + 7, WrightsUi.DISABLED, false);
         }
+    }
+
+    private void drawNavCaption(GuiGraphics graphics, int contentY, String key) {
+        int y = navScreenY(contentY);
+        if (y < 0) {
+            return;
+        }
+        graphics.drawString(this.font, Component.translatable(key), panelX + 14, y + 2, WrightsUi.DISABLED, false);
+    }
+
+    /** The page name on the title plate. */
+    private Component pageTitle() {
+        if (helpPage) {
+            return Component.translatable("menu.wrights.help");
+        }
+        if (options) {
+            return Component.translatable("menu.wrights.options");
+        }
+        if (infoPage) {
+            return Component.translatable("menu.wrights.info");
+        }
+        if (managePage) {
+            return Component.translatable("menu.wrights.manage");
+        }
+        if (jobsPage) {
+            return Component.translatable("menu.wrights.jobs");
+        }
+        if (miningPage) {
+            return Component.translatable("menu.wrights.mining");
+        }
+        if (mirrorPage) {
+            return Component.translatable("menu.wrights.sub_mirror");
+        }
+        if (shapePage) {
+            return Component.translatable("menu.wrights.sub_shape");
+        }
+        if (exchangePage) {
+            return Component.translatable("menu.wrights.sub_exchange");
+        }
+        if (placePage) {
+            return Component.translatable("menu.wrights.sub_place");
+        }
+        return Component.translatable("menu.wrights.sub_blueprints");
     }
 
     record HelpSpot(int x, int y) {
@@ -1112,30 +1227,37 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         }
     }
 
+    /** Height of a left-nav group caption (Build / Mine / Crew / More). */
+    private static final int NAV_CAPTION = 12;
+
     /** Content Y for left-nav rows (0 at top of the strip). Screen Y = {@link #navScreenY(int)}. */
-    private int taskBuildingY() {
+    private int navBuildCaptionY() {
         return WrightsConfig.showBuilding() ? 0 : -1;
+    }
+
+    private int taskBuildingY() {
+        return WrightsConfig.showBuilding() ? NAV_CAPTION : -1;
     }
 
     private int taskBlueprintsY() {
         if (!buildingPage() || !WrightsConfig.allowBlueprints()) {
             return -1;
         }
-        return 24;
+        return NAV_CAPTION + 24;
     }
 
     private int taskPlaceY() {
         if (!buildingPage() || !WrightsConfig.allowPlaceTool()) {
             return -1;
         }
-        return 24 + (WrightsConfig.allowBlueprints() ? 20 : 0);
+        return NAV_CAPTION + 24 + (WrightsConfig.allowBlueprints() ? 20 : 0);
     }
 
     private int taskMirrorY() {
         if (!buildingPage() || !WrightsConfig.allowMirror()) {
             return -1;
         }
-        int y = 24;
+        int y = NAV_CAPTION + 24;
         if (WrightsConfig.allowBlueprints()) {
             y += 20;
         }
@@ -1149,7 +1271,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (!buildingPage() || !WrightsConfig.allowExchange()) {
             return -1;
         }
-        int y = 24;
+        int y = NAV_CAPTION + 24;
         if (WrightsConfig.allowBlueprints()) {
             y += 20;
         }
@@ -1166,7 +1288,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (!buildingPage() || !WrightsConfig.allowShape()) {
             return -1;
         }
-        int y = 24;
+        int y = NAV_CAPTION + 24;
         if (WrightsConfig.allowBlueprints()) {
             y += 20;
         }
@@ -1182,51 +1304,94 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         return y;
     }
 
+    private int navMineCaptionY() {
+        return WrightsConfig.allowMining() ? afterBuildingY() : -1;
+    }
+
     private int taskMiningY() {
-        return mainTaskY(0);
+        return WrightsConfig.allowMining() ? afterBuildingY() + NAV_CAPTION : -1;
+    }
+
+    private int navCrewCaptionY() {
+        return WrightsConfig.allowJobs() || WrightsConfig.allowManage() ? afterMineY() : -1;
     }
 
     private int taskJobsY() {
-        return mainTaskY(1);
+        if (!WrightsConfig.allowJobs()) {
+            return -1;
+        }
+        return afterMineY() + NAV_CAPTION;
     }
 
     private int taskManageY() {
-        return mainTaskY(2);
+        if (!WrightsConfig.allowManage()) {
+            return -1;
+        }
+        int y = afterMineY() + NAV_CAPTION;
+        if (WrightsConfig.allowJobs()) {
+            y += 26;
+        }
+        return y;
+    }
+
+    private int navMoreCaptionY() {
+        return afterCrewY();
     }
 
     private int taskInfoY() {
-        return mainTaskY(3);
+        if (!WrightsConfig.allowInfo()) {
+            return -1;
+        }
+        return afterCrewY() + NAV_CAPTION;
     }
 
     private int taskOptionsY() {
-        return mainTaskY(4);
+        int y = afterCrewY() + NAV_CAPTION;
+        if (WrightsConfig.allowInfo()) {
+            y += 26;
+        }
+        return y;
     }
 
     private int taskHelpY() {
-        return mainTaskY(5);
-    }
-
-    /** Mining, jobs, manage, info, options, help — packed under whatever building left behind. */
-    private int mainTaskY(int slot) {
-        int y = WrightsConfig.showBuilding() ? (buildingPage() ? subsBottom() : 26) : 0;
-        boolean[] show = {
-                WrightsConfig.allowMining(),
-                WrightsConfig.allowJobs(),
-                WrightsConfig.allowManage(),
-                WrightsConfig.allowInfo(),
-                true,
-                true
-        };
-        for (int i = 0; i < show.length; i++) {
-            if (!show[i]) {
-                continue;
-            }
-            if (i == slot) {
-                return y;
-            }
+        int y = afterCrewY() + NAV_CAPTION;
+        if (WrightsConfig.allowInfo()) {
             y += 26;
         }
-        return -1;
+        y += 26;
+        return y;
+    }
+
+    /** Content Y just under the Building block (caption + Building row, or open subs). */
+    private int afterBuildingY() {
+        if (!WrightsConfig.showBuilding()) {
+            return 0;
+        }
+        return buildingPage() ? subsBottom() : NAV_CAPTION + 26;
+    }
+
+    /** Content Y just under Mining (or under Building when Mining is off). */
+    private int afterMineY() {
+        int y = afterBuildingY();
+        if (WrightsConfig.allowMining()) {
+            y += NAV_CAPTION + 26;
+        }
+        return y;
+    }
+
+    /** Content Y just under the Crew block. */
+    private int afterCrewY() {
+        int y = afterMineY();
+        if (WrightsConfig.allowJobs() || WrightsConfig.allowManage()) {
+            y += NAV_CAPTION;
+            if (WrightsConfig.allowJobs()) {
+                y += 26;
+            }
+            if (WrightsConfig.allowManage()) {
+                y += 26;
+            }
+        }
+        return y;
     }
 
     private int subsBottom() {
@@ -1236,9 +1401,9 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
                 + (WrightsConfig.allowExchange() ? 1 : 0)
                 + (WrightsConfig.allowShape() ? 1 : 0);
         if (count == 0) {
-            return 26;
+            return NAV_CAPTION + 26;
         }
-        return 24 + 20 * count + 4;
+        return NAV_CAPTION + 24 + 20 * count + 4;
     }
 
     private int navViewTop() {
@@ -1313,7 +1478,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             return;
         }
         int x = panelX + 30;
-        WrightsUi.rail(graphics, x, y, 84, 18, active, WrightsUi.TEAL);
+        WrightsUi.rail(graphics, x, y, 84, 18, active, WrightsUi.CYAN);
         String text = this.font.plainSubstrByWidth(label.getString(), 74);
         graphics.drawString(this.font, text, x + 8, y + 5, active ? WrightsUi.TEXT : WrightsUi.MUTED, false);
     }
@@ -1451,6 +1616,9 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     @Override
     protected boolean mouseClickedScaled(double mouseX, double mouseY, int button) {
+        if (button == 0 && introOpen() && clickIntro(mouseX, mouseY)) {
+            return true;
+        }
         if (button == 0 && buildingPage()) {
             if (hitSub(mouseX, mouseY, taskBlueprintsY())) {
                 return chooseBuildMode(BuildMode.BLUEPRINTS);

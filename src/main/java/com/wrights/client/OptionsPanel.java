@@ -38,6 +38,9 @@ final class OptionsPanel {
     private int optionPlaceY;
     private int optionOffsetY;
     private int optionShapeAirY;
+    private int introAgainY = HIDDEN;
+    private int introAgainX;
+    private int introAgainW;
     private Component optionTip;
     private final List<FoldHit> foldHits = new ArrayList<>();
 
@@ -186,10 +189,16 @@ final class OptionsPanel {
                 s.modePlaceY = s.hudPlaceY;
             }
             local += 24;
+            Component again = Component.translatable("menu.wrights.intro_again");
+            introAgainW = Math.max(140, s.font().width(again) + 16);
+            introAgainX = x;
+            introAgainY = optionY(local);
+            local += 24;
         } else {
             s.jobDoneMinY = HIDDEN;
             s.hudPlaceY = HIDDEN;
             s.modePlaceY = HIDDEN;
+            introAgainY = HIDDEN;
         }
 
         swatchX = controls;
@@ -409,6 +418,12 @@ final class OptionsPanel {
             graphics.drawCenteredString(s.font(), Component.translatable("menu.wrights.mode_place"), s.modePlaceX + s.modePlaceW / 2, s.modePlaceY + 4, WrightsUi.TEXT);
             if (WrightsUi.tipMark(graphics, s.modePlaceX, s.modePlaceY + 4, s.modePlaceW, mouseX, mouseY)) {
                 optionTip = Component.translatable("menu.wrights.mode_place_hint");
+            }
+            if (introAgainY != HIDDEN) {
+                boolean hover = WrightsUi.over(mouseX, mouseY, introAgainX, introAgainY, introAgainW, 16);
+                WrightsUi.choice(graphics, introAgainX, introAgainY, introAgainW, 16, false, hover);
+                graphics.drawCenteredString(s.font(), Component.translatable("menu.wrights.intro_again"),
+                        introAgainX + introAgainW / 2, introAgainY + 4, WrightsUi.TEXT);
             }
         }
         graphics.disableScissor();
@@ -644,6 +659,10 @@ final class OptionsPanel {
         }
         if (visible(s.modePlaceY) && mouseX >= s.modePlaceX && mouseX < s.modePlaceX + s.modePlaceW && mouseY >= s.modePlaceY && mouseY < s.modePlaceY + 16) {
             s.minecraft().setScreen(new ModePlaceScreen());
+            return true;
+        }
+        if (visible(introAgainY) && WrightsUi.over(mouseX, mouseY, introAgainX, introAgainY, introAgainW, 16)) {
+            WrightsClientConfig.setMenuIntroSeen(false);
             return true;
         }
         if (visible(s.wallSliderY) && s.hitSlider(mouseX, mouseY, s.wallSliderX, s.wallSliderY, s.wallSliderW)) {

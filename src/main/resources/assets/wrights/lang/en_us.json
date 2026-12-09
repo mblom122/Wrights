@@ -1926,5 +1926,16 @@
   "menu.wrights.fold_mining": "Mining",
   "menu.wrights.fold_mining_hint": "Whether Mirror also mines, which blocks it takes, and whether mined blocks are voided.",
   "menu.wrights.fold_supply": "Material priority",
-  "menu.wrights.fold_supply_hint": "Where the job takes its blocks from, and in which order."
+  "menu.wrights.fold_supply_hint": "Where the job takes its blocks from, and in which order.",
+  "menu.wrights.nav_build": "BUILD",
+  "menu.wrights.nav_mine": "MINE",
+  "menu.wrights.nav_crew": "CREW",
+  "menu.wrights.nav_more": "MORE",
+  "menu.wrights.intro_title": "Start here",
+  "menu.wrights.intro_1": "1. Hold a Wright Controller.",
+  "menu.wrights.intro_2": "2. Pick a tool on the left (Shape, Mining, Blueprints…).",
+  "menu.wrights.intro_3": "3. Press Use or Build, then click in the world.",
+  "menu.wrights.intro_ok": "Got it",
+  "menu.wrights.intro_help": "Open Help",
+  "menu.wrights.intro_again": "Show the start card again"
 }
