@@ -1087,7 +1087,7 @@ final class WrightManagePanel {
     private static void drawCheck(GuiGraphics graphics, int x, int y, boolean checked, boolean enabled, int mouseX, int mouseY) {
         boolean hover = enabled && mouseX >= x && mouseX < x + 10 && mouseY >= y && mouseY < y + 10;
         graphics.fill(x, y, x + 10, y + 10, !enabled ? 0xFF141A22 : (hover ? 0xFF2C3E52 : 0xFF1A2633));
-        WrightsUi.border(graphics, x, y, 10, 10, !enabled ? 0xFF2A3440 : (checked ? WrightsUi.COPPER : (hover ? WrightsUi.COPPER : 0xFF3D4E5E)));
+        WrightsUi.border(graphics, x, y, 10, 10, !enabled ? WrightsUi.LINE : (checked ? WrightsUi.COPPER : (hover ? WrightsUi.COPPER : WrightsUi.STEEL)));
         if (checked && enabled) {
             graphics.fill(x + 2, y + 2, x + 8, y + 8, WrightsUi.COPPER);
         }
@@ -1098,7 +1098,7 @@ final class WrightManagePanel {
         boolean hover = enabled && mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + ADD_BTN_H;
         int fill = !enabled ? 0xFF141A22 : (hover ? 0xFF2C3E52 : 0xFF1A2633);
         graphics.fill(x, y, x + width, y + ADD_BTN_H, fill);
-        WrightsUi.border(graphics, x, y, width, ADD_BTN_H, enabled ? (hover ? WrightsUi.COPPER : 0xFF3D4E5E) : 0xFF2A3440);
+        WrightsUi.border(graphics, x, y, width, ADD_BTN_H, enabled ? (hover ? WrightsUi.COPPER : WrightsUi.STEEL) : WrightsUi.LINE);
         String text = Integer.toString(count);
         int color = enabled ? WrightsUi.TEXT : 0xFF6E7A86;
         graphics.drawString(screen.font(), text, x + (width - screen.font().width(text)) / 2, y + 5, color, false);
@@ -1112,7 +1112,7 @@ final class WrightManagePanel {
         boolean hover = enabled && mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + 14;
         int fill = !enabled && !selected ? 0xFF141A22 : (selected ? 0xFF2A4054 : (hover ? 0xFF2C3E52 : 0xFF1A2633));
         graphics.fill(x, y, x + width, y + 14, fill);
-        int border = selected ? WrightsUi.COPPER : (enabled ? (hover ? WrightsUi.COPPER : 0xFF3D4E5E) : 0xFF2A3440);
+        int border = selected ? WrightsUi.COPPER : (enabled ? (hover ? WrightsUi.COPPER : WrightsUi.STEEL) : WrightsUi.LINE);
         WrightsUi.border(graphics, x, y, width, 14, border);
         String text = screen.font().plainSubstrByWidth(label.getString(), Math.max(0, width - 6));
         int color = enabled || selected ? ink : 0xFF6E7A86;

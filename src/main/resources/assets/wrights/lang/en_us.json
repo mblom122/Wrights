@@ -1660,6 +1660,7 @@
   "help.wrights.start.p2": "Wrightports spend Forge Energy for every block, so charge them before the first job. Fit parts in the hangar to make wrights faster and cheaper to run. Creative builds for free.",
   "help.wrights.start.h2": "Open the menu",
   "help.wrights.start.p3": "Press B with the controller in hand. The menu opens on the page for your current controller mode — Shape opens the Shape page, Jobs opens Jobs — or on the last page you used when no page matches. Help sits under Options.",
+  "help.wrights.start.p_menu": "On tool pages, only the settings a job needs sit open. Fold a group closed to hide the rest; hover a dotted label for its tip. The first time you open the menu, a Start here card shows the three steps. Options → Messages can bring it back.",
   "help.wrights.start.h3": "Modes and tools",
   "help.wrights.start.p4": "Hold Ctrl+Shift and scroll to change the main mode. In Build, hold Shift and scroll to pick a tool or capture style. The HUD strips show what is selected.",
   "help.wrights.start.tip": "Yellow outlines mark a selection or place box. Blue marks the anchor or pivot.",

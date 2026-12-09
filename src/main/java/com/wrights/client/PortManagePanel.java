@@ -90,7 +90,7 @@ final class PortManagePanel {
         s.portScroll = Mth.clamp(s.portScroll, 0, Math.max(0, spots.size() - shown));
         int h = shown * ROW;
         graphics.fill(x, top, x + w, top + h, 0xFF121A22);
-        WrightsUi.border(graphics, x, top, w, h, 0xFF3D4E5E);
+        WrightsUi.border(graphics, x, top, w, h, WrightsUi.STEEL);
         for (int i = 0; i < shown; i++) {
             WrightportPlaces.Spot spot = spots.get(s.portScroll + i);
             int rowY = top + i * ROW;
@@ -175,7 +175,7 @@ final class PortManagePanel {
         s.placedScroll = Mth.clamp(s.placedScroll, 0, Math.max(0, list.size() - shown));
         int h = shown * ROW;
         graphics.fill(x, top, x + w, top + h, 0xFF121A22);
-        WrightsUi.border(graphics, x, top, w, h, 0xFF3D4E5E);
+        WrightsUi.border(graphics, x, top, w, h, WrightsUi.STEEL);
         for (int i = 0; i < shown; i++) {
             BlueprintPayloads.PlacedPort port = list.get(s.placedScroll + i);
             int rowY = top + i * ROW;

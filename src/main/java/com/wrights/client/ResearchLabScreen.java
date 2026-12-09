@@ -109,11 +109,10 @@ public class ResearchLabScreen extends AbstractContainerScreen<ResearchLabMenu> 
         int left = leftPos;
         int top = topPos;
         WrightsUi.panel(graphics, left, top, imageWidth, imageHeight);
-        graphics.drawString(font, title, left + 10, top + 8, WrightsUi.TEXT, false);
         Component whose = menu.mine()
                 ? Component.translatable("screen.wrights.lab_mine")
                 : Component.translatable("screen.wrights.lab_other", menu.ownerName());
-        graphics.drawString(font, whose, left + imageWidth - 10 - font.width(whose), top + 8, menu.mine() ? WrightsUi.MUTED : WrightsUi.YELLOW, false);
+        WrightsUi.titlePlate(graphics, font, left, top, imageWidth, title, whose);
 
         WrightsUi.inset(graphics, left + TREE_X, top + TREE_Y, TREE_W, TREE_H);
         int mask = menu.doneMask();

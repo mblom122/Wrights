@@ -52,6 +52,7 @@
 - **Working-job limit.** At most 16 of one player's jobs can have wrights at once (`maxWorkingJobs`). A job started past that waits in the queue until another one finishes, or is refused when queueing is switched off.
 
 ### Changes
+- **Menu rebuild (clean industrial).** Shared steel panels with a title plate, copper accents, and cyan for whatever is selected. Tool pages fold advanced settings away; hover a dotted label for its tip instead of a `?` box. The left menu is grouped (Build / Mine / Crew / More), Use/Build is the primary button, and a first-open Start here card walks through hold controller → pick a tool → Use. Options → Messages can show the card again.
 - Research applies to worlds that already exist. Until you research them, Mining mode, fitted modules, and generator modules stop working. A wrightport keeps the tier it has, and nothing is removed from any item.
 - Fabricator Heads now draw more energy per block the higher their tier (Scout +10% up to Apex +80%), and no Power Core covers it. A wright with Apex in every slot pays 135 FE to place a block instead of 75. Basic wrights cost the same as before.
 - A Personal Wrightport you already own counts as Mk III and loses nothing. Only newly crafted ones start at Mk I.

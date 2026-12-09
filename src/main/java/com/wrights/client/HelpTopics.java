@@ -50,6 +50,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.start.p2"),
                     line("H", "help.wrights.start.h2"),
                     line("P", "help.wrights.start.p3"),
+                    line("P", "help.wrights.start.p_menu"),
                     line("H", "help.wrights.start.h3"),
                     line("P", "help.wrights.start.p4"),
                     line("K", "B|Ctrl+Shift+Scroll|Shift+Scroll"),
