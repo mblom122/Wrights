@@ -95,6 +95,7 @@ public class WrightsClient {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.WRIGHTPORT.get(), WrightportScreen::new);
         event.register(ModMenus.PERSONAL_HANGAR.get(), PersonalHangarScreen::new);
+        event.register(ModMenus.RESEARCH_LAB.get(), ResearchLabScreen::new);
     }
 
     @SubscribeEvent

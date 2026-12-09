@@ -10,6 +10,7 @@ import net.minecraft.world.item.TooltipFlag;
 
 import com.wrights.WrightsConfig;
 import com.wrights.energy.PortEnergy;
+import com.wrights.research.ResearchNode;
 
 /** A generator module for a personal wrightport. It charges the port's own buffer while the port is carried. */
 public class PortModuleItem extends Item {
@@ -31,6 +32,15 @@ public class PortModuleItem extends Item {
 
     public Kind kind() {
         return kind;
+    }
+
+    /** The research a player needs before this module can be fitted or does anything. */
+    public static ResearchNode research(Kind kind) {
+        return switch (kind) {
+            case SOLAR -> ResearchNode.SOLAR;
+            case FUEL -> ResearchNode.FUEL;
+            case KINETIC -> ResearchNode.KINETIC;
+        };
     }
 
     @Override

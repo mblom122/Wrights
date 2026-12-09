@@ -15,6 +15,7 @@ public final class HelpTopics {
     public static final Topic[] TOPICS = {
             new Topic("start", "help.wrights.nav.start"),
             new Topic("modes", "help.wrights.nav.modes"),
+            new Topic("research", "help.wrights.nav.research"),
             new Topic("new", "help.wrights.nav.new"),
             new Topic("build", "help.wrights.nav.build"),
             new Topic("place", "help.wrights.nav.place"),
@@ -66,6 +67,18 @@ public final class HelpTopics {
                     line("P", "help.wrights.modes.p_manage"),
                     line("K", "Ctrl+Shift+Scroll|Shift+Scroll|B"),
                     line("T", "help.wrights.modes.tip")
+            };
+            case "research" -> new Line[] {
+                    line("H", "help.wrights.research.h1"),
+                    line("P", "help.wrights.research.p1"),
+                    line("P", "help.wrights.research.p2"),
+                    line("H", "help.wrights.research.h2"),
+                    line("P", "help.wrights.research.p3"),
+                    line("P", "help.wrights.research.p4"),
+                    line("H", "help.wrights.research.h3"),
+                    line("P", "help.wrights.research.p5"),
+                    line("P", "help.wrights.research.p6"),
+                    line("T", "help.wrights.research.tip")
             };
             case "new" -> new Line[] {
                     line("H", "help.wrights.new.h1"),

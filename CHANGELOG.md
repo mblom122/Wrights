@@ -33,7 +33,17 @@
   - **Kinetic Charger Module** makes 25 FE for every block you walk, sprint, swim, or glide. Riding and teleporting do not count.
   - Server config: `solarEnergyPerTick`, `fuelEnergyPerTick`, and `kineticEnergyPerBlock`. Placed wrightports take no modules.
 
+- **Research.** Mining mode, controller modules, the Scanning Module, the Personal Wrightport's module slots and generator modules, and its upgrade kits now start locked. A **Research Lab** unlocks them one project at a time.
+  - Craft a Research Lab and place it. It works for the player who placed it. Put **Research Samples** in its slot and click a project in the tree. The lab uses up one sample every 15 seconds and counts it towards that project.
+  - One lab works on one project. More labs research faster: they can share a project or take one each. A lab keeps working while its owner is away, as long as its chunk is loaded, and hoppers can feed it.
+  - The tree: Mining (4 samples) and Controller Modules (4) lead to Scanning (12). Wrightport Modules (4) leads to Solar Module (6), Kinetic Charger (6), and Fuel Generator (8). Wrightport Mk II (8) leads to Wrightport Mk III (16). A project cannot start before the ones above it are done.
+  - A locked item cannot be crafted by a player: the result slot stays empty, and the item's tooltip names the project. A locked feature does nothing, even with an item someone else made. A machine that crafts with no player at it can still make the item.
+  - Research is per player. Creative mode and the Creative Wright Controller skip it.
+  - Operators can use `/wrights research grant <players> <project|all>` and `/wrights research revoke <players> <project|all>`.
+  - Server config: `research` turns it off and unlocks everything, `researchSampleSeconds` sets the time per sample, and `researchCostPercent` scales every project's cost.
+
 ### Changes
+- Research applies to worlds that already exist. Until you research them, Mining mode, fitted modules, and generator modules stop working. A wrightport keeps the tier it has, and nothing is removed from any item.
 - Fabricator Heads now draw more energy per block the higher their tier (Scout +10% up to Apex +80%), and no Power Core covers it. A wright with Apex in every slot pays 135 FE to place a block instead of 75. Basic wrights cost the same as before.
 - A Personal Wrightport you already own counts as Mk III and loses nothing. Only newly crafted ones start at Mk I.
 - `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.

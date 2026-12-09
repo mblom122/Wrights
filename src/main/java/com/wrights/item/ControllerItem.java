@@ -128,6 +128,13 @@ public class ControllerItem extends Item {
             return false;
         }
         if (other.getItem() instanceof ControllerModuleItem) {
+            if (!com.wrights.research.Research.has(player, com.wrights.research.ResearchNode.MODULES)) {
+                // The module slots are locked until they are researched. The click is still used up.
+                if (player.level().isClientSide) {
+                    player.displayClientMessage(com.wrights.research.Research.needs(com.wrights.research.ResearchNode.MODULES), true);
+                }
+                return true;
+            }
             ControllerModules.Fit fit = ControllerModules.fit(stack, other);
             if (fit == ControllerModules.Fit.FITTED) {
                 other.shrink(1);
@@ -160,7 +167,8 @@ public class ControllerItem extends Item {
             return;
         }
         // A wrightport opens its screen whatever tool or blueprint mode the controller is in.
-        if (com.wrights.block.WrightportBlock.isPort(event.getLevel(), event.getPos())) {
+        if (com.wrights.block.WrightportBlock.isPort(event.getLevel(), event.getPos())
+                || event.getLevel().getBlockState(event.getPos()).getBlock() instanceof com.wrights.block.ResearchLabBlock) {
             event.setUseBlock(TriState.TRUE);
             event.setUseItem(TriState.FALSE);
             return;

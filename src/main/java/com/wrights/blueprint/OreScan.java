@@ -67,7 +67,8 @@ public final class OreScan {
     }
 
     public static void scan(ServerPlayer player) {
-        if (player == null || WrightsConfig.refuse(player, WrightsConfig.allowScan())) {
+        if (player == null || WrightsConfig.refuse(player, WrightsConfig.allowScan())
+                || com.wrights.research.Research.refuse(player, com.wrights.research.ResearchNode.SCANNING)) {
             return;
         }
         if (!ControllerModules.scanner(player)) {

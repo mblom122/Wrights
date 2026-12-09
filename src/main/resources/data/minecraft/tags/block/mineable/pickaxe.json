@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "wrights:wrightport"
+    "wrights:wrightport",
+    "wrights:research_lab"
   ]
 }

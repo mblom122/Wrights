@@ -23,6 +23,10 @@ public final class ModBlocks {
                     .component(ModDataComponents.SWARM.get(), Swarm.EMPTY)
                     .component(ModDataComponents.PORT_ENERGY.get(), 0)));
 
+    public static final DeferredBlock<ResearchLabBlock> RESEARCH_LAB = BLOCKS.register("research_lab", () -> new ResearchLabBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> RESEARCH_LAB_ITEM = ModItems.ITEMS.register("research_lab",
+            () -> new BlockItem(RESEARCH_LAB.get(), new Item.Properties()));
+
     private ModBlocks() {
     }
 }

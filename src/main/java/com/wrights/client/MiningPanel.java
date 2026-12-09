@@ -17,6 +17,8 @@ import com.wrights.item.ControllerModules;
 import com.wrights.item.CreativeControllerItem;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 
 /** The Mining page: the controller's module slots, style, box size or scan, and the switches for Mining mode. */
 final class MiningPanel {
@@ -70,7 +72,12 @@ final class MiningPanel {
         int y = s.panelY + 40;
         boolean scanner = MineTool.scannerReady();
         int style = MineTool.style();
-        graphics.drawString(s.font(), Component.translatable("menu.wrights.mining"), x, y + 5, WrightsUi.COPPER, false);
+        Component title = Component.translatable("menu.wrights.mining");
+        graphics.drawString(s.font(), title, x, y + 5, WrightsUi.COPPER, false);
+        if (!Research.has(s.minecraft().player, ResearchNode.MINING)) {
+            // The page stays readable while the mode is locked, so the player can see what the research gives.
+            graphics.drawString(s.font(), Research.needs(ResearchNode.MINING), x + s.font().width(title) + 8, y + 5, WrightsUi.RED, false);
+        }
         drawModules(graphics, mouseX, mouseY, lineEnd, y);
         y += 24;
 
@@ -81,7 +88,13 @@ final class MiningPanel {
         drawChoice(graphics, mouseX, mouseY, 1, style == MineTool.DIG, true, "hud.wrights.mine_dig");
         drawChoice(graphics, mouseX, mouseY, 2, style == MineTool.ORES, scanner, "hud.wrights.mine_ores");
         if (!scanner && styleAt(mouseX, mouseY) == 2) {
-            tip = Component.translatable(WrightsConfig.allowScan() ? "menu.wrights.mine_ores_locked" : "message.wrights.feature_off");
+            if (!WrightsConfig.allowScan()) {
+                tip = Component.translatable("message.wrights.feature_off");
+            } else if (!Research.has(s.minecraft().player, ResearchNode.SCANNING)) {
+                tip = Research.needs(ResearchNode.SCANNING);
+            } else {
+                tip = Component.translatable("menu.wrights.mine_ores_locked");
+            }
         }
         y += STYLE_H + 6;
         String explain = switch (style) {
@@ -155,7 +168,9 @@ final class MiningPanel {
         } else if (over < modules.size()) {
             tip = Component.translatable("menu.wrights.modules_take", modules.get(over).getHoverName());
         } else {
-            tip = Component.translatable("menu.wrights.modules_empty");
+            tip = Research.has(player, ResearchNode.MODULES)
+                    ? Component.translatable("menu.wrights.modules_empty")
+                    : Research.needs(ResearchNode.MODULES);
         }
     }
 

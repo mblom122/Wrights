@@ -59,6 +59,9 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.KINETIC));
 
+    /** What a Research Lab works through, one at a time. */
+    public static final DeferredItem<Item> RESEARCH_SAMPLE = ITEMS.register("research_sample", () -> new ResearchSampleItem(new Item.Properties().stacksTo(64)));
+
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new net.minecraft.world.item.Item.Properties().stacksTo(16)));
 
     public static final DeferredItem<BlueprintFolderItem> BLUEPRINT_FOLDER = ITEMS.register("blueprint_folder", () -> new BlueprintFolderItem(new net.minecraft.world.item.Item.Properties().stacksTo(16)));

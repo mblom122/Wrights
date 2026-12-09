@@ -1,0 +1,228 @@
+package com.wrights.research;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+class ResearchProgressTest {
+    /** Works a project to the end the way a lab does, one sample at a time. */
+    private static void research(ResearchProgress progress, ResearchNode node) {
+        int cost = node.cost(100);
+        for (int i = 1; i < cost; i++) {
+            assertFalse(progress.add(node, cost), node + " finished early at sample " + i);
+        }
+        assertTrue(progress.add(node, cost), node + " did not finish on its last sample");
+    }
+
+    @Test
+    void aProjectWithNothingAboveItCanStartAtOnce() {
+        assertTrue(ResearchNode.MINING.available(0));
+        assertTrue(ResearchNode.MODULES.available(0));
+        assertTrue(ResearchNode.PORT_MODULES.available(0));
+        assertTrue(ResearchNode.PORT_MK2.available(0));
+    }
+
+    @Test
+    void aProjectWaitsForEverythingItBuildsOn() {
+        assertFalse(ResearchNode.SCANNING.available(0));
+        assertFalse(ResearchNode.SCANNING.available(ResearchNode.MINING.bit()));
+        assertFalse(ResearchNode.SCANNING.available(ResearchNode.MODULES.bit()));
+        assertTrue(ResearchNode.SCANNING.available(ResearchNode.MINING.bit() | ResearchNode.MODULES.bit()));
+        assertFalse(ResearchNode.PORT_MK3.available(0));
+        assertTrue(ResearchNode.PORT_MK3.available(ResearchNode.PORT_MK2.bit()));
+    }
+
+    @Test
+    void aFinishedProjectIsNoLongerOnOffer() {
+        assertFalse(ResearchNode.MINING.available(ResearchNode.MINING.bit()));
+        assertFalse(ResearchNode.MINING.available(ResearchNode.all()));
+    }
+
+    @Test
+    void everyProjectBuildsOnlyOnEarlierOnes() {
+        // The tree has no loops as long as each project only needs ones listed before it.
+        for (ResearchNode node : ResearchNode.values()) {
+            for (ResearchNode need : node.needs()) {
+                assertTrue(need.ordinal() < node.ordinal(), node + " needs the later " + need);
+            }
+        }
+    }
+
+    @Test
+    void idsAreUniqueAndFoundAgain() {
+        Set<String> seen = new HashSet<>();
+        for (ResearchNode node : ResearchNode.values()) {
+            assertTrue(seen.add(node.id()), "two projects share the id " + node.id());
+            assertEquals(node, ResearchNode.byId(node.id()));
+            assertEquals(node, ResearchNode.at(node.ordinal()));
+        }
+        assertNull(ResearchNode.byId("no_such_project"));
+        assertNull(ResearchNode.at(-1));
+        assertNull(ResearchNode.at(ResearchNode.count()));
+    }
+
+    @Test
+    void theWholeTreeFitsInTheMaskALabSends() {
+        // A lab sends the mask to its screen as a short.
+        assertTrue(ResearchNode.all() <= Short.MAX_VALUE);
+        assertEquals(ResearchNode.count(), Integer.bitCount(ResearchNode.all()));
+    }
+
+    @Test
+    void costFollowsTheServerPercentage() {
+        assertEquals(12, ResearchNode.SCANNING.cost(100));
+        assertEquals(24, ResearchNode.SCANNING.cost(200));
+        assertEquals(6, ResearchNode.SCANNING.cost(50));
+        // Rounded up, and never free.
+        assertEquals(1, ResearchNode.MINING.cost(1));
+        assertEquals(2, ResearchNode.MINING.cost(26));
+        assertEquals(1, ResearchNode.MINING.cost(0));
+    }
+
+    @Test
+    void samplesAddUpToTheCostAndThenTheProjectIsDone() {
+        ResearchProgress progress = new ResearchProgress();
+        int cost = ResearchNode.MINING.cost(100);
+        assertFalse(progress.add(ResearchNode.MINING, cost));
+        assertEquals(1, progress.points(ResearchNode.MINING, cost));
+        assertFalse(progress.has(ResearchNode.MINING));
+        for (int i = 2; i < cost; i++) {
+            assertFalse(progress.add(ResearchNode.MINING, cost));
+        }
+        assertTrue(progress.add(ResearchNode.MINING, cost));
+        assertTrue(progress.has(ResearchNode.MINING));
+        assertEquals(cost, progress.points(ResearchNode.MINING, cost));
+    }
+
+    @Test
+    void aLabCannotSkipAheadInTheTree() {
+        ResearchProgress progress = new ResearchProgress();
+        int cost = ResearchNode.SCANNING.cost(100);
+        for (int i = 0; i < cost * 2; i++) {
+            assertFalse(progress.add(ResearchNode.SCANNING, cost));
+        }
+        assertFalse(progress.has(ResearchNode.SCANNING));
+        assertEquals(0, progress.points(ResearchNode.SCANNING, cost));
+        assertTrue(progress.empty());
+
+        research(progress, ResearchNode.MINING);
+        assertFalse(progress.add(ResearchNode.SCANNING, cost));
+        assertEquals(0, progress.points(ResearchNode.SCANNING, cost));
+
+        research(progress, ResearchNode.MODULES);
+        research(progress, ResearchNode.SCANNING);
+        assertTrue(progress.has(ResearchNode.SCANNING));
+    }
+
+    @Test
+    void aFinishedProjectTakesNoMoreSamples() {
+        ResearchProgress progress = new ResearchProgress();
+        research(progress, ResearchNode.MINING);
+        assertFalse(progress.add(ResearchNode.MINING, ResearchNode.MINING.cost(100)));
+        assertEquals(0, progress.saved(ResearchNode.MINING));
+    }
+
+    @Test
+    void twoLabsOnOneProjectShareItsSamples() {
+        // Two labs are two callers of add; the project needs the same samples in total.
+        ResearchProgress progress = new ResearchProgress();
+        int cost = ResearchNode.PORT_MK2.cost(100);
+        int used = 0;
+        boolean done = false;
+        while (!done) {
+            done = progress.add(ResearchNode.PORT_MK2, cost);
+            used++;
+            if (!done) {
+                done = progress.add(ResearchNode.PORT_MK2, cost);
+                used++;
+            }
+        }
+        assertEquals(cost, used);
+    }
+
+    @Test
+    void switchingProjectsKeepsTheSamplesAlreadyIn() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.add(ResearchNode.MINING, 4);
+        progress.add(ResearchNode.MINING, 4);
+        progress.add(ResearchNode.MODULES, 4);
+        assertEquals(2, progress.points(ResearchNode.MINING, 4));
+        assertEquals(1, progress.points(ResearchNode.MODULES, 4));
+    }
+
+    @Test
+    void aLowerCostFinishesOnTheNextSample() {
+        // The server made research cheaper while a project was part done.
+        ResearchProgress progress = new ResearchProgress();
+        for (int i = 0; i < 10; i++) {
+            progress.add(ResearchNode.PORT_MK3.needs().get(0), 100);
+        }
+        ResearchNode first = ResearchNode.PORT_MK3.needs().get(0);
+        assertEquals(3, progress.points(first, 4), "a part-done project never reads as full");
+        assertTrue(progress.add(first, 4));
+    }
+
+    @Test
+    void aCommandCanGrantAndTakeBack() {
+        ResearchProgress progress = new ResearchProgress();
+        assertTrue(progress.finish(ResearchNode.PORT_MK3));
+        assertFalse(progress.finish(ResearchNode.PORT_MK3));
+        assertTrue(progress.has(ResearchNode.PORT_MK3));
+        assertFalse(progress.has(ResearchNode.PORT_MK2));
+
+        assertTrue(progress.forget(ResearchNode.PORT_MK3));
+        assertFalse(progress.forget(ResearchNode.PORT_MK3));
+        assertFalse(progress.has(ResearchNode.PORT_MK3));
+        assertTrue(progress.empty());
+    }
+
+    @Test
+    void takingAProjectBackAlsoDropsItsSamples() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.add(ResearchNode.MINING, 4);
+        assertTrue(progress.forget(ResearchNode.MINING));
+        assertEquals(0, progress.points(ResearchNode.MINING, 4));
+        assertTrue(progress.empty());
+    }
+
+    @Test
+    void savedSamplesComeBackAfterALoad() {
+        ResearchProgress before = new ResearchProgress();
+        research(before, ResearchNode.MINING);
+        before.add(ResearchNode.MODULES, 4);
+        before.add(ResearchNode.MODULES, 4);
+
+        ResearchProgress after = new ResearchProgress();
+        for (ResearchNode node : ResearchNode.values()) {
+            if (before.has(node)) {
+                after.finish(node);
+            } else {
+                after.restore(node, before.saved(node));
+            }
+        }
+        assertEquals(before.mask(), after.mask());
+        assertEquals(2, after.points(ResearchNode.MODULES, 4));
+        assertEquals(0, after.saved(ResearchNode.MINING));
+        assertNotNull(ResearchNode.byId(ResearchNode.MODULES.id()));
+    }
+
+    @Test
+    void nothingHappensForNoProject() {
+        ResearchProgress progress = new ResearchProgress();
+        assertFalse(progress.add(null, 4));
+        assertFalse(progress.finish(null));
+        assertFalse(progress.forget(null));
+        assertFalse(progress.has(null));
+        assertEquals(0, progress.points(null, 4));
+        assertEquals(0, progress.saved(null));
+        progress.restore(null, 3);
+        assertTrue(progress.empty());
+    }
+}

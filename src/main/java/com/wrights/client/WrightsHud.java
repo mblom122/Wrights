@@ -501,6 +501,9 @@ public final class WrightsHud {
 
     /** Quarry: width × height × depth. Dig with me: ON/OFF, tunnel size and reach. Find ores: marks left, or the scan cost. */
     private static Component mineStatusLine() {
+        if (!com.wrights.research.Research.has(Minecraft.getInstance().player, com.wrights.research.ResearchNode.MINING)) {
+            return com.wrights.research.Research.needs(com.wrights.research.ResearchNode.MINING).copy().withStyle(ChatFormatting.RED);
+        }
         if (MineTool.ores()) {
             Component tunnel = Component.translatable(WrightsClientConfig.oreTunnel() ? "hud.wrights.mine_ores_tunnel" : "hud.wrights.mine_ores_only");
             int marks = OreMap.count();

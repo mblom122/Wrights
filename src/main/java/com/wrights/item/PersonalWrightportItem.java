@@ -22,6 +22,8 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.drone.Wrightports;
 import com.wrights.energy.PortEnergy;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.util.Messages;
 
 import top.theillusivec4.curios.api.SlotContext;
@@ -92,6 +94,13 @@ public class PersonalWrightportItem extends Item implements ICurioItem {
      */
     private static boolean applyKit(ItemStack port, ItemStack kitStack, PortKitItem kit, Player player) {
         int tier = PortTier.of(port);
+        ResearchNode research = kit.tier() >= PortTier.MK3 ? ResearchNode.PORT_MK3 : ResearchNode.PORT_MK2;
+        if (!Research.has(player, research)) {
+            if (player instanceof ServerPlayer server) {
+                Research.refuse(server, research);
+            }
+            return true;
+        }
         if (tier != kit.tier() - 1) {
             if (player instanceof ServerPlayer server) {
                 if (tier >= kit.tier()) {

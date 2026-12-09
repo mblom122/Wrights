@@ -269,6 +269,18 @@ public final class WrightsConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_SCAN = BUILDER
             .comment("The Scanning module on the controller: the scan pulse and the Find ores mining style. Needs mining to be on.")
             .define("scanning", true);
+    public static final ModConfigSpec.BooleanValue RESEARCH = BUILDER
+            .comment(
+                    "Research at the Research Lab. While on, Mining mode, controller modules, the Scanning Module,",
+                    "the personal wrightport upgrade kits and its generator modules are locked for each player until",
+                    "that player has researched them. Off unlocks everything for everyone.")
+            .define("research", true);
+    public static final ModConfigSpec.IntValue RESEARCH_SAMPLE_SECONDS = BUILDER
+            .comment("Seconds a Research Lab takes to work through one Research Sample.")
+            .defineInRange("researchSampleSeconds", 15, 1, 3_600);
+    public static final ModConfigSpec.IntValue RESEARCH_COST_PERCENT = BUILDER
+            .comment("Scales how many Research Samples every project needs. 100 is the normal cost, 50 is half, 200 is double.")
+            .defineInRange("researchCostPercent", 100, 1, 10_000);
     public static final ModConfigSpec.IntValue SCAN_RADIUS = BUILDER
             .comment("How far a scan pulse reaches from the player, in blocks.")
             .defineInRange("scanRadius", 24, 4, 48);
@@ -740,6 +752,19 @@ public final class WrightsConfig {
     /** The Scanning module may pulse, and Find ores may be used. */
     public static boolean allowScan() {
         return allowMining() && read(ALLOW_SCAN, true);
+    }
+
+    public static boolean research() {
+        return read(RESEARCH, true);
+    }
+
+    /** Ticks a Research Lab spends on one sample. */
+    public static int researchSampleTicks() {
+        return Math.max(1, read(RESEARCH_SAMPLE_SECONDS, 15)) * 20;
+    }
+
+    public static int researchCostPercent() {
+        return Math.max(1, read(RESEARCH_COST_PERCENT, 100));
     }
 
     public static int scanRadius() {

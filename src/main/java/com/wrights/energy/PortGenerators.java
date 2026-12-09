@@ -28,6 +28,7 @@ import com.wrights.item.PortBurn;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortModuleItem;
 import com.wrights.item.PortTier;
+import com.wrights.research.Research;
 
 /**
  * Runs the generator modules of every personal wrightport a player carries or wears. Each port
@@ -106,6 +107,8 @@ public final class PortGenerators {
      */
     private static boolean run(ServerPlayer player, ItemStack port, double moved) {
         Set<PortModuleItem.Kind> kinds = PortItems.kinds(port);
+        // A module does nothing for a player who has not researched it, however they came by it.
+        kinds.removeIf(kind -> !Research.has(player, PortModuleItem.research(kind)));
         if (kinds.isEmpty()) {
             return false;
         }

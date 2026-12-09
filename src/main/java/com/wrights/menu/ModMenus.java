@@ -18,6 +18,10 @@ public final class ModMenus {
             "personal_hangar",
             () -> IMenuTypeExtension.create(PersonalHangarMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<ResearchLabMenu>> RESEARCH_LAB = MENUS.register(
+            "research_lab",
+            () -> IMenuTypeExtension.create(ResearchLabMenu::new));
+
     private ModMenus() {
     }
 }

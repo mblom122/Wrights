@@ -113,6 +113,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.JobHologram.TYPE, BlueprintPayloads.JobHologram.STREAM_CODEC, BlueprintNetwork::clientJobHologram);
         registrar.playToClient(BlueprintPayloads.JobGhostDrop.TYPE, BlueprintPayloads.JobGhostDrop.STREAM_CODEC, BlueprintNetwork::clientJobGhostDrop);
         registrar.playToClient(BlueprintPayloads.OreMarks.TYPE, BlueprintPayloads.OreMarks.STREAM_CODEC, BlueprintNetwork::clientOreMarks);
+        registrar.playToClient(BlueprintPayloads.ResearchSync.TYPE, BlueprintPayloads.ResearchSync.STREAM_CODEC, BlueprintNetwork::clientResearch);
         registrar.playToClient(BlueprintPayloads.JobSync.TYPE, BlueprintPayloads.JobSync.STREAM_CODEC, BlueprintNetwork::clientJobs);
         registrar.playToClient(BlueprintPayloads.WrightSpots.TYPE, BlueprintPayloads.WrightSpots.STREAM_CODEC, BlueprintNetwork::clientWrightSpots);
         registrar.playToClient(BlueprintPayloads.PlacedPorts.TYPE, BlueprintPayloads.PlacedPorts.STREAM_CODEC, BlueprintNetwork::clientPlacedPorts);
@@ -686,6 +687,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyJobHologram(payload));
+    }
+
+    private static void clientResearch(BlueprintPayloads.ResearchSync payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.research.Research.acceptClient(payload.mask()));
     }
 
     private static void clientOreMarks(BlueprintPayloads.OreMarks payload, IPayloadContext context) {

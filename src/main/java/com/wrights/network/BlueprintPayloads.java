@@ -1395,6 +1395,19 @@ public final class BlueprintPayloads {
         }
     }
 
+    /** The research projects this player has finished, one bit each in {@code ResearchNode} order. */
+    public record ResearchSync(int mask) implements CustomPacketPayload {
+        public static final Type<ResearchSync> TYPE = payloadType("research_sync");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ResearchSync> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> buf.writeVarInt(value.mask),
+                buf -> new ResearchSync(buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** A click on a module slot (0..2) or the fuel slot (3) of the personal wrightport whose hangar is open. */
     public record PortItemClick(int kind, int index, int slot, int button, boolean shift) implements CustomPacketPayload {
         public static final Type<PortItemClick> TYPE = payloadType("port_item_click");

@@ -1,0 +1,58 @@
+{
+  "parent": "wrights:item/drone_part",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "frame": "wrights:item/part/frame",
+    "glass": "wrights:item/part/lens_mk3",
+    "holo": "wrights:item/part/holo",
+    "steel": "wrights:item/part/steel",
+    "particle": "wrights:item/part/frame"
+  },
+  "elements": [
+    {
+      "from": [5, 0, 5],
+      "to": [11, 1.5, 11],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#frame"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#frame"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#frame"}
+      }
+    },
+    {
+      "from": [6, 1.5, 6],
+      "to": [10, 8, 10],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#glass"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#glass"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#glass"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#glass"}
+      }
+    },
+    {
+      "from": [7, 1.5, 7],
+      "to": [9, 6, 9],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#holo"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#holo"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#holo"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#holo"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#holo"}
+      }
+    },
+    {
+      "from": [5.5, 8, 5.5],
+      "to": [10.5, 9.5, 10.5],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "east": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "south": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "west": {"uv": [0, 0, 16, 2], "texture": "#steel"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#steel"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#steel"}
+      }
+    }
+  ]
+}

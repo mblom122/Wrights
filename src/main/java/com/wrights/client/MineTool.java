@@ -20,6 +20,8 @@ import com.wrights.blueprint.MirrorLaunch;
 import com.wrights.item.ControllerItem;
 import com.wrights.item.ControllerModules;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 
 /**
  * Mining mode on the controller. Quarry digs a box into the face you aim at; Dig with me keeps
@@ -52,7 +54,8 @@ public final class MineTool {
     /** True when the held controller can scan: a Scanning module is fitted, or it is the Creative Controller. */
     public static boolean scannerReady() {
         Minecraft minecraft = Minecraft.getInstance();
-        return WrightsConfig.allowScan() && ControllerModules.scanner(minecraft.player);
+        return WrightsConfig.allowScan() && ControllerModules.scanner(minecraft.player)
+                && Research.has(minecraft.player, ResearchNode.SCANNING);
     }
 
     /** The style in use. Find ores falls back to Quarry while the controller has no scanner. */
@@ -190,6 +193,10 @@ public final class MineTool {
             player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
             return;
         }
+        if (!Research.has(player, ResearchNode.MINING)) {
+            player.displayClientMessage(Research.needs(ResearchNode.MINING).copy().withStyle(ChatFormatting.RED), true);
+            return;
+        }
         if (ores()) {
             clickOres(player);
             return;
@@ -222,7 +229,8 @@ public final class MineTool {
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
         if (!active() || !dig() || minecraft.player == null || minecraft.level == null
-                || !ControllerItem.isHeld(minecraft.player) || !WrightsConfig.allowMining()) {
+                || !ControllerItem.isHeld(minecraft.player) || !WrightsConfig.allowMining()
+                || !Research.has(minecraft.player, ResearchNode.MINING)) {
             if (digActive || !SENT.isEmpty()) {
                 stop();
             }

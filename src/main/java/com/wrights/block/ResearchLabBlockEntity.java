@@ -1,0 +1,235 @@
+package com.wrights.block;
+
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.ItemStackHandler;
+
+import com.wrights.WrightsConfig;
+import com.wrights.item.ModItems;
+import com.wrights.menu.ResearchLabMenu;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchLedger;
+import com.wrights.research.ResearchNode;
+
+/**
+ * A Research Lab. It works for the player who placed it: it takes one Research Sample at a
+ * time from its slot, spends a while on it, and counts it towards the project its owner picked.
+ * Several labs can work at once, on the same project or on different ones.
+ */
+public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider {
+    /**
+     * Numbers the open screen is sent: the work on the current sample, the project, and the
+     * owner's research. Each one travels as a short, so the work is sent as parts per thousand
+     * and seconds, never as ticks.
+     */
+    public static final int DATA_PROGRESS = 0;
+    /** Seconds until the sample in the lab is done. */
+    public static final int DATA_SECONDS = 1;
+    /** The project's index plus one; 0 when the lab is idle. */
+    public static final int DATA_TARGET = 2;
+    public static final int DATA_DONE = 3;
+    /** First of one number per project: the samples already worked into it. */
+    public static final int DATA_POINTS = 4;
+    public static final int DATA_COUNT = DATA_POINTS + ResearchNode.count();
+
+    private final ItemStackHandler samples = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.is(ModItems.RESEARCH_SAMPLE.get());
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
+
+    @Nullable
+    private UUID owner;
+    private String ownerName = "";
+    @Nullable
+    private ResearchNode target;
+    private int cycle;
+
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int index) {
+            if (index == DATA_PROGRESS) {
+                return (int) Math.min(1000L, cycle * 1000L / WrightsConfig.researchSampleTicks());
+            }
+            if (index == DATA_SECONDS) {
+                return Math.max(0, (WrightsConfig.researchSampleTicks() - cycle + 19) / 20);
+            }
+            if (index == DATA_TARGET) {
+                return target == null ? 0 : target.ordinal() + 1;
+            }
+            if (!(level instanceof ServerLevel server) || owner == null) {
+                return 0;
+            }
+            ResearchLedger ledger = ResearchLedger.get(server.getServer());
+            if (index == DATA_DONE) {
+                return ledger.mask(owner);
+            }
+            ResearchNode node = ResearchNode.at(index - DATA_POINTS);
+            return node == null ? 0 : ledger.points(owner, node, Research.cost(node));
+        }
+
+        @Override
+        public void set(int index, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return DATA_COUNT;
+        }
+    };
+
+    public ResearchLabBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.RESEARCH_LAB.get(), pos, state);
+    }
+
+    public ItemStackHandler samples() {
+        return samples;
+    }
+
+    public ContainerData data() {
+        return data;
+    }
+
+    @Nullable
+    public UUID owner() {
+        return owner;
+    }
+
+    public String ownerName() {
+        return ownerName;
+    }
+
+    public boolean ownedBy(Player player) {
+        return player != null && player.getUUID().equals(owner);
+    }
+
+    public void assignOwner(UUID id, String name) {
+        owner = id;
+        ownerName = name == null ? "" : name;
+        target = null;
+        cycle = 0;
+        setChanged();
+    }
+
+    @Nullable
+    public ResearchNode target() {
+        return target;
+    }
+
+    /**
+     * The owner picked a project. Picking the one the lab is on switches the lab off. A project
+     * that is done, or that still waits on another one, is refused.
+     */
+    public void pick(ResearchNode node) {
+        if (!(level instanceof ServerLevel server) || owner == null || node == null) {
+            return;
+        }
+        if (node == target) {
+            target = null;
+        } else if (node.available(ResearchLedger.get(server.getServer()).mask(owner))) {
+            target = node;
+        } else {
+            return;
+        }
+        // Work on a sample belongs to the project it was started for.
+        cycle = 0;
+        setChanged();
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, ResearchLabBlockEntity lab) {
+        if (level instanceof ServerLevel server) {
+            lab.work(server);
+        }
+    }
+
+    private void work(ServerLevel server) {
+        if (target == null || owner == null || !WrightsConfig.research()) {
+            return;
+        }
+        ResearchLedger ledger = ResearchLedger.get(server.getServer());
+        if (!target.available(ledger.mask(owner))) {
+            // Another lab finished it first. The sample in the slot was not used.
+            target = null;
+            cycle = 0;
+            setChanged();
+            return;
+        }
+        if (samples.getStackInSlot(0).isEmpty()) {
+            // Out of samples: the lab waits where it is.
+            return;
+        }
+        cycle++;
+        if (cycle < WrightsConfig.researchSampleTicks()) {
+            if (cycle % 20 == 0) {
+                setChanged();
+            }
+            return;
+        }
+        cycle = 0;
+        samples.extractItem(0, 1, false);
+        ResearchNode node = target;
+        if (ledger.add(owner, node, Research.cost(node))) {
+            target = null;
+            Research.finished(server.getServer(), owner, node);
+        }
+        setChanged();
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.put("Samples", samples.serializeNBT(registries));
+        if (owner != null) {
+            tag.putUUID("Owner", owner);
+        }
+        tag.putString("OwnerName", ownerName);
+        if (target != null) {
+            tag.putString("Target", target.id());
+        }
+        tag.putInt("Cycle", cycle);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("Samples")) {
+            samples.deserializeNBT(registries, tag.getCompound("Samples"));
+        }
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        ownerName = tag.getString("OwnerName");
+        target = ResearchNode.byId(tag.getString("Target"));
+        cycle = Math.max(0, tag.getInt("Cycle"));
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("block.wrights.research_lab");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return new ResearchLabMenu(id, inventory, this);
+    }
+}

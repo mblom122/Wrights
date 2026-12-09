@@ -1,0 +1,105 @@
+package com.wrights.research;
+
+import java.util.UUID;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import com.wrights.WrightsConfig;
+import com.wrights.WrightsMod;
+import com.wrights.item.FreeWork;
+import com.wrights.network.BlueprintPayloads;
+import com.wrights.util.Messages;
+
+/**
+ * The one place that answers "may this player use that yet". Every feature and recipe that
+ * research gates asks here, on the server and on the client alike.
+ */
+@EventBusSubscriber(modid = WrightsMod.MOD_ID)
+public final class Research {
+    /** What the server last said this client's player has finished. Only read on the client. */
+    private static volatile int clientMask;
+
+    private Research() {
+    }
+
+    /**
+     * True when this player may use what that project unlocks. Always true while research is
+     * switched off, in creative mode, and for a player carrying a Creative Controller.
+     */
+    public static boolean has(Player player, ResearchNode node) {
+        if (node == null || !WrightsConfig.research()) {
+            return true;
+        }
+        if (player == null) {
+            return false;
+        }
+        if (FreeWork.of(player)) {
+            return true;
+        }
+        if (player instanceof ServerPlayer server) {
+            return ResearchLedger.get(server.getServer()).has(server.getUUID(), node);
+        }
+        return node.done(clientMask);
+    }
+
+    /** Like {@link #has}, and tells the player what to research when the answer is no. True when refused. */
+    public static boolean refuse(ServerPlayer player, ResearchNode node) {
+        if (has(player, node)) {
+            return false;
+        }
+        if (player != null) {
+            Messages.actionBar(player, 0xFFFF5555, needs(node));
+        }
+        return true;
+    }
+
+    /** "Needs research: Mining". */
+    public static Component needs(ResearchNode node) {
+        return Component.translatable("message.wrights.research_needed", Component.translatable(node.nameKey()));
+    }
+
+    /** Samples this project costs on this server. */
+    public static int cost(ResearchNode node) {
+        return node.cost(WrightsConfig.researchCostPercent());
+    }
+
+    public static void acceptClient(int mask) {
+        clientMask = mask;
+    }
+
+    public static void sync(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        int mask = ResearchLedger.get(player.getServer()).mask(player.getUUID());
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.ResearchSync(mask));
+    }
+
+    /** A lab finished a project for this player. They are told if they are online, wherever they are. */
+    public static void finished(MinecraftServer server, UUID owner, ResearchNode node) {
+        ServerPlayer player = server == null || owner == null ? null : server.getPlayerList().getPlayer(owner);
+        if (player == null) {
+            return;
+        }
+        sync(player);
+        player.sendSystemMessage(Component.translatable("message.wrights.research_done", Component.translatable(node.nameKey()))
+                .withStyle(ChatFormatting.GREEN));
+        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, player.getSoundSource(), 0.6F, 1.3F);
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            sync(player);
+        }
+    }
+}

@@ -12,6 +12,8 @@ import net.minecraft.world.item.crafting.RecipeType;
 
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.menu.PersonalHangarMenu;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.util.Messages;
 
 /**
@@ -117,6 +119,9 @@ public final class PortItems {
         if (!(carried.getItem() instanceof PortModuleItem module)) {
             return false;
         }
+        if (Research.refuse(player, ResearchNode.PORT_MODULES) || Research.refuse(player, PortModuleItem.research(module.kind()))) {
+            return false;
+        }
         if (slot >= PortTier.moduleSlots(port)) {
             Messages.actionBar(player, TIP_WARN, "message.wrights.port_module_locked");
             return false;
@@ -192,6 +197,9 @@ public final class PortItems {
         }
         ItemStack port = WrightportPlaces.stack(player, kind, index);
         if (!(port.getItem() instanceof PersonalWrightportItem)) {
+            return false;
+        }
+        if (Research.refuse(player, ResearchNode.PORT_MODULES) || Research.refuse(player, PortModuleItem.research(module.kind()))) {
             return false;
         }
         NonNullList<ItemStack> items = read(port);

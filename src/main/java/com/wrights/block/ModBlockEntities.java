@@ -13,6 +13,9 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WrightportBlockEntity>> WRIGHTPORT = TYPES.register("wrightport",
             () -> BlockEntityType.Builder.of(WrightportBlockEntity::new, ModBlocks.WRIGHTPORT.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ResearchLabBlockEntity>> RESEARCH_LAB = TYPES.register("research_lab",
+            () -> BlockEntityType.Builder.of(ResearchLabBlockEntity::new, ModBlocks.RESEARCH_LAB.get()).build(null));
+
     private ModBlockEntities() {
     }
 }

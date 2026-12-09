@@ -14,6 +14,8 @@ import com.wrights.item.ControllerModules;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
@@ -65,7 +67,8 @@ public final class MineLaunch {
         if (player == null || payload == null || payload.min() == null || payload.max() == null) {
             return;
         }
-        if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowMining())) {
+        if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowMining())
+                || Research.refuse(player, ResearchNode.MINING)) {
             return;
         }
         boolean dig = payload.style() == BlueprintPayloads.MineArea.DIG;
@@ -125,7 +128,8 @@ public final class MineLaunch {
         if (player == null || payload == null) {
             return;
         }
-        if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowScan())) {
+        if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowScan())
+                || Research.refuse(player, ResearchNode.SCANNING)) {
             return;
         }
         if (!ControllerModules.scanner(player)) {
