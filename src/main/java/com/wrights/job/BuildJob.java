@@ -238,6 +238,17 @@ public final class BuildJob {
         return placed;
     }
 
+    /** How many placed blocks have already been charged to the owner's job credits. */
+    private int creditMark;
+
+    public int creditMark() {
+        return creditMark;
+    }
+
+    public void setCreditMark(int creditMark) {
+        this.creditMark = Math.max(0, creditMark);
+    }
+
     public void placedOne() {
         placed++;
     }
@@ -735,6 +746,8 @@ public final class BuildJob {
     public static final int WAIT_CHUNK = 2;
     public static final int WAIT_ITEMS = 3;
     public static final int WAIT_ENERGY = 4;
+    /** The owner's job credits ran out. The crew is home and the job carries on as the pool refills. */
+    public static final int WAIT_CREDITS = 5;
 
     private boolean paused;
     private int hold = HOLD_NONE;
@@ -1274,6 +1287,7 @@ public final class BuildJob {
         tag.putInt("total", total);
         tag.putInt("cursor", cursor);
         tag.putInt("placed", placed);
+        tag.putInt("creditMark", creditMark);
         tag.putInt("operations", operations);
         tag.putInt("skipped", skipped);
         tag.putInt("skippedSpecial", skippedSpecial);
@@ -1477,6 +1491,8 @@ public final class BuildJob {
         job.phase = Phase.valueOf(tag.getString("phase"));
         job.cursor = tag.getInt("cursor");
         job.placed = tag.getInt("placed");
+        // A job saved before credits existed owes nothing for the blocks it has already placed.
+        job.creditMark = tag.contains("creditMark") ? Math.max(0, tag.getInt("creditMark")) : job.placed;
         job.operations = Math.max(0, tag.getInt("operations"));
         if (tag.contains("settledGhosts")) {
             for (long key : tag.getLongArray("settledGhosts")) {

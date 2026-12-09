@@ -215,6 +215,7 @@ final class JobsPanel {
         int reserved = manageAllWidth + historyWidth + 12 + (clearJobs ? clearJobWidth + 4 : 0);
         String drones = s.font().plainSubstrByWidth(Component.translatable("menu.wrights.wrights_available", pool[0], pool[1]).getString(), Math.max(40, jobW - reserved));
         graphics.drawString(s.font(), drones, jobX, manageAllY + 4, WrightsUi.TEXT, false);
+        boolean creditTip = drawCredits(graphics, mouseX, mouseY, jobX + s.font().width(drones) + 10, manageAllY + 4, jobX + Math.max(40, jobW - reserved));
         boolean tool = s.toolHeld();
         trackJobButton(manageAllRight, manageAllY, manageAllWidth, null, ACT_MANAGE_ALL);
         s.drawJobButton(graphics, manageAllRight, manageAllY, "menu.wrights.manage_all", mouseX, mouseY, manageAllWidth, 0, tool);
@@ -281,7 +282,49 @@ final class JobsPanel {
         WrightsUi.scrollBar(graphics, jobX + jobW - 4, s.jobsViewTop, s.jobsViewH, s.jobsBodyScroll, s.jobsContentH);
         if (hoveredJob != null) {
             drawJobTooltip(graphics, mouseX, mouseY, hoveredJob);
+        } else if (creditTip) {
+            drawCreditTooltip(graphics, mouseX, mouseY);
         }
+    }
+
+    /**
+     * The player's job credits, after the wright count on the top line. Left out when the server has
+     * credits switched off or the line has no room. True when the cursor is on it.
+     */
+    private boolean drawCredits(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int right) {
+        long pool = com.wrights.job.JobCredits.clientPool();
+        if (pool <= 0L || !WrightsConfig.jobCredits()) {
+            return false;
+        }
+        long have = Math.min(pool, com.wrights.job.JobCredits.clientAmount());
+        int percent = com.wrights.job.CreditMath.percent(have, pool);
+        Component text = Component.translatable("menu.wrights.credits", percent);
+        int width = s.font().width(text);
+        if (x + width > right) {
+            return false;
+        }
+        int color = have <= 0L ? WrightsUi.RED : percent < 25 ? WrightsUi.GOLD : WrightsUi.MUTED;
+        graphics.drawString(s.font(), text, x, y, color, false);
+        return mouseX >= x && mouseX < x + width && mouseY >= y - 2 && mouseY < y + 10;
+    }
+
+    private void drawCreditTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        long pool = com.wrights.job.JobCredits.clientPool();
+        long have = Math.min(pool, com.wrights.job.JobCredits.clientAmount());
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        lines.add(Component.translatable("menu.wrights.credits_exact", WrightsUi.count(have), WrightsUi.count(pool)).getVisualOrderText());
+        List<Component> more = new ArrayList<>();
+        more.add(Component.translatable("menu.wrights.credits_cost", WrightsUi.count(WrightsConfig.creditFreeBlocks())));
+        if (WrightsConfig.creditCrewPercent() > 0) {
+            more.add(Component.translatable("menu.wrights.credits_crew", WrightsConfig.creditCrewPercent()));
+        }
+        more.add(Component.translatable("menu.wrights.credits_refill",
+                WrightsClientState.formatSeconds(WrightsConfig.creditRefillMinutes() * 60L)));
+        more.add(Component.translatable("menu.wrights.credits_empty"));
+        for (Component line : more) {
+            lines.addAll(s.font().split(line.copy().withStyle(net.minecraft.ChatFormatting.GRAY), 220));
+        }
+        graphics.renderTooltip(s.font(), lines, mouseX, mouseY);
     }
 
     private void drawJobGroup(GuiGraphics graphics, int x, int y, int width, int height, Component title, Component empty, int reserved) {
@@ -665,7 +708,8 @@ final class JobsPanel {
             return WrightsUi.GOLD;
         }
         if (job.waitKind() == com.wrights.job.BuildJob.WAIT_ITEMS
-                || job.waitKind() == com.wrights.job.BuildJob.WAIT_ENERGY) {
+                || job.waitKind() == com.wrights.job.BuildJob.WAIT_ENERGY
+                || job.waitKind() == com.wrights.job.BuildJob.WAIT_CREDITS) {
             return WrightsUi.TEAL;
         }
         if (job.queued()) {

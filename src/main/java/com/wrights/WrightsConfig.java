@@ -41,6 +41,42 @@ public final class WrightsConfig {
                     "New jobs are refused while at this cap. Max 500.")
             .defineInRange("maxJobs", 50, 1, 500);
 
+    public static final ModConfigSpec.IntValue MAX_WORKING_JOBS = BUILDER
+            .comment(
+                    "Most jobs of one player that may have wrights assigned at once.",
+                    "A job started past this waits in the queue, or is refused when the player has queueing switched off,",
+                    "and starts when another of their jobs finishes.")
+            .defineInRange("maxWorkingJobs", 16, 1, 500);
+
+    public static final ModConfigSpec.BooleanValue JOB_CREDITS = BUILDER
+            .comment(
+                    "Job credits. Each player has a pool of credits that refills over time, and every block a job",
+                    "places, mines or swaps past its free blocks costs one. A job stalls while its owner's pool is empty",
+                    "and carries on by itself as the pool refills. Creative mode and the Creative Wright Controller pay nothing.")
+            .define("jobCredits", true);
+
+    public static final ModConfigSpec.IntValue CREDIT_POOL = BUILDER
+            .comment(
+                    "Credits in one player's full pool. 0 uses maxBlocks, so that one job of the largest size",
+                    "this server allows costs exactly one full pool. Set a smaller number to make big jobs wait sooner.")
+            .defineInRange("creditPool", 0, 0, 1_000_000_000);
+
+    public static final ModConfigSpec.IntValue CREDIT_REFILL_MINUTES = BUILDER
+            .comment(
+                    "Minutes of server time an empty pool takes to refill completely. Default 1440 (24 hours).",
+                    "The pool refills while its owner is offline too.")
+            .defineInRange("creditRefillMinutes", 1_440, 1, 10_080);
+
+    public static final ModConfigSpec.IntValue CREDIT_FREE_BLOCKS = BUILDER
+            .comment("The first blocks of every job that cost no credits, so small jobs are always free.")
+            .defineInRange("creditFreeBlocks", 256, 0, 1_000_000);
+
+    public static final ModConfigSpec.IntValue CREDIT_CREW_PERCENT = BUILDER
+            .comment(
+                    "Extra cost per block for each wright on the job after the first, in percent. Default 0.",
+                    "At 10, a job with 5 wrights pays 1.4 credits per block.")
+            .defineInRange("creditCrewPercent", 0, 0, 1_000);
+
     public static final ModConfigSpec.IntValue MAX_JOB_HISTORY = BUILDER
             .comment(
                     "Most finished jobs kept in one player's Jobs history.",
@@ -555,6 +591,32 @@ public final class WrightsConfig {
 
     public static int maxWrightsOwned() {
         return read(MAX_WRIGHTS_OWNED, 200);
+    }
+
+    public static int maxWorkingJobs() {
+        return Math.max(1, read(MAX_WORKING_JOBS, 16));
+    }
+
+    public static boolean jobCredits() {
+        return read(JOB_CREDITS, true);
+    }
+
+    /** Credits in a full pool. With creditPool at 0 this is maxBlocks: one job of the largest size allowed. */
+    public static long creditPool() {
+        int set = read(CREDIT_POOL, 0);
+        return set > 0 ? set : Math.max(1, read(MAX_BLOCKS, 512 * 512 * 512));
+    }
+
+    public static int creditRefillMinutes() {
+        return Math.max(1, read(CREDIT_REFILL_MINUTES, 1_440));
+    }
+
+    public static int creditFreeBlocks() {
+        return Math.max(0, read(CREDIT_FREE_BLOCKS, 256));
+    }
+
+    public static int creditCrewPercent() {
+        return Math.max(0, read(CREDIT_CREW_PERCENT, 0));
     }
 
     public static int maxJobs() {

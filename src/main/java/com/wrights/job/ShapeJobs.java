@@ -197,7 +197,7 @@ public final class ShapeJobs {
             job.setQueued(true);
             job.setCrewQuota(wanted);
         }
-        if (queue && !JobManager.instant(player) && CrewRoster.freeUnits(player, library, job, 1).isEmpty() && !job.deferSupplies()) {
+        if (queue && !JobManager.instant(player) && CrewRoster.noCrewNow(player, library, job) && !job.deferSupplies()) {
             job.setCrewQuota(wanted);
             job.setQueued(true);
             library.addJob(job);
@@ -509,6 +509,9 @@ public final class ShapeJobs {
     private static boolean assignShapeCrew(ServerPlayer player, BuildJob job, int requested) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         CrewRoster.bindCrewIds(player, library);
+        if (CrewRoster.refuseAtWorkingCap(player, library, job)) {
+            return false;
+        }
         int bestFabricator = WrightHomes.bestFabricator(player, id -> !CrewRoster.claimedByOther(player, library, job.id(), id));
         int stations = smallBoxCrew(job, bestFabricator);
         if (stations <= 0) {
@@ -719,6 +722,9 @@ public final class ShapeJobs {
         if (job.paused()) {
             job.setWaitKind(BuildJob.WAIT_NONE);
             publishShapeDroneStatus(level, job, null, DroneEntity.WAIT_PAUSED);
+            return;
+        }
+        if (JobCredits.hold(level, player, library, job)) {
             return;
         }
         java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> materials =

@@ -181,6 +181,10 @@ public final class HelpTopics {
                     line("P", "help.wrights.jobs.p_running"),
                     line("P", "help.wrights.jobs.p_stalled"),
                     line("P", "help.wrights.jobs.p_toast"),
+                    line("H", "help.wrights.jobs.h4"),
+                    line("P", "help.wrights.jobs.p_credits"),
+                    line("P", "help.wrights.jobs.p_credits2"),
+                    line("P", "help.wrights.jobs.p_cap"),
                     line("T", "help.wrights.jobs.tip")
             };
             case "work" -> new Line[] {

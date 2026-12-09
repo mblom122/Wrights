@@ -120,6 +120,7 @@ public final class JobManager {
                 WrightsMod.LOGGER.error("Wrights job {} failed and was stopped", job.id(), ex);
                 stopFailedJob(server, library, job);
             }
+            JobCredits.charge(server, job);
             // Progress is in memory; dirty every second is enough and avoids heavy NBT churn mid-build.
             if (!job.finished() && library.job(job.id()).isPresent() && server.getTickCount() % 20 == 0) {
                 library.setDirty();
@@ -800,7 +801,7 @@ public final class JobManager {
         com.wrights.blueprint.BlueprintSessions.BlueprintSession session = com.wrights.blueprint.BlueprintSessions.get(player);
         job.setSupply(session.supplyPos(), session.supplyDimension());
         job.setSupplyOrder(supplyOrder);
-        if (queue && !instant(player) && CrewRoster.freeUnits(player, library, job, 1).isEmpty()) {
+        if (queue && !instant(player) && CrewRoster.noCrewNow(player, library, job)) {
             int room = CrewRoster.crewRoom(schematic, job);
             int wanted = drones > 0 ? Math.min(drones, room) : room;
             if (wanted <= 0) {
@@ -918,7 +919,7 @@ public final class JobManager {
         job.setBlueprintName(title == null || title.isBlank() ? "Mirror - Mine" : title);
         job.setAnchor(anchor == null ? origin : anchor);
         int wanted = Math.max(0, drones);
-        if (!instant(player) && CrewRoster.freeUnits(player, library, job, 1).isEmpty()) {
+        if (!instant(player) && CrewRoster.noCrewNow(player, library, job)) {
             int room = CrewRoster.crewRoom(schematic, job);
             int quota = wanted > 0 ? Math.min(wanted, room) : room;
             job.setCrewQuota(quota);
@@ -1266,6 +1267,9 @@ public final class JobManager {
         }
         if (instant(player)) {
             CellPlacement.placeAll(level, player, library, job, schematic);
+            return;
+        }
+        if (JobCredits.hold(level, player, library, job)) {
             return;
         }
         if (job.waitKind() == BuildJob.WAIT_ENERGY) {

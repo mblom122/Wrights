@@ -498,6 +498,9 @@ public final class WrightsClientState {
         if (job.waitKind() == com.wrights.job.BuildJob.WAIT_ENERGY) {
             return "menu.wrights.stalled_energy";
         }
+        if (job.waitKind() == com.wrights.job.BuildJob.WAIT_CREDITS) {
+            return "menu.wrights.stalled_credits";
+        }
         if (job.queued()) {
             return "menu.wrights.queued";
         }
@@ -533,6 +536,7 @@ public final class WrightsClientState {
             case com.wrights.job.BuildJob.WAIT_CHUNK -> "hud.wrights.wait_chunk";
             case com.wrights.job.BuildJob.WAIT_ITEMS -> "hud.wrights.wait_items";
             case com.wrights.job.BuildJob.WAIT_ENERGY -> "hud.wrights.wait_energy";
+            case com.wrights.job.BuildJob.WAIT_CREDITS -> "hud.wrights.wait_credits";
             default -> null;
         };
         return key == null ? null : Component.translatable(key);

@@ -1408,6 +1408,22 @@ public final class BlueprintPayloads {
         }
     }
 
+    /** The player's job credits and the size of a full pool, in whole credits. A pool of 0 means credits are off. */
+    public record CreditSync(long amount, long pool) implements CustomPacketPayload {
+        public static final Type<CreditSync> TYPE = payloadType("credit_sync");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CreditSync> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeVarLong(value.amount);
+                    buf.writeVarLong(value.pool);
+                },
+                buf -> new CreditSync(buf.readVarLong(), buf.readVarLong()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** A click on a module slot (0..2) or the fuel slot (3) of the personal wrightport whose hangar is open. */
     public record PortItemClick(int kind, int index, int slot, int button, boolean shift) implements CustomPacketPayload {
         public static final Type<PortItemClick> TYPE = payloadType("port_item_click");

@@ -398,7 +398,15 @@ public final class DroneFleet {
 
     /** Dock the crew, keep the job and its ghost, and wait until the port can pay for another block. */
     static void stallForEnergy(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        job.setWaitKind(BuildJob.WAIT_ENERGY);
+        stall(level, player, library, job, BuildJob.WAIT_ENERGY);
+    }
+
+    /**
+     * Dock the crew, keep the job and its ghost, and wait. {@code waitKind} says what for:
+     * {@link BuildJob#WAIT_ENERGY} or {@link BuildJob#WAIT_CREDITS}. The crew keeps its places on the job.
+     */
+    static void stall(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, int waitKind) {
+        job.setWaitKind(waitKind);
         job.setQueued(true);
         job.setCrewQuota(Math.max(1, Math.max(job.crewQuota(), job.hands().size())));
         int returned = 0;
@@ -416,7 +424,7 @@ public final class DroneFleet {
             }
             parkSolo(level, player, job);
         }
-        JobAnnouncements.stalled(player, library, job, true, returned);
+        JobAnnouncements.stalled(player, library, job, waitKind == BuildJob.WAIT_CREDITS ? "credits" : "energy", returned);
         library.setDirty();
     }
 

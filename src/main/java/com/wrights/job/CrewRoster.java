@@ -136,6 +136,46 @@ public final class CrewRoster {
         return Math.max(job.crewUnits().size(), job.hasCrew() ? job.hands().size() : 0);
     }
 
+    /** True when this job has wrights of its own, at work or docked and waiting. */
+    static boolean holdsWrights(BuildJob job) {
+        return assignedCount(job) > 0 || job.droneId() != null;
+    }
+
+    /**
+     * True when this player already has {@link WrightsConfig#maxWorkingJobs()} other jobs that hold
+     * wrights, so this one may not take any yet. A job that already has wrights is never asked.
+     */
+    static boolean atWorkingCap(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (JobManager.instant(player) || holdsWrights(job)) {
+            return false;
+        }
+        int cap = WrightsConfig.maxWorkingJobs();
+        int working = 0;
+        for (BuildJob other : library.jobsFor(player.getUUID())) {
+            if (other == job || other.id().equals(job.id()) || !usesDrones(other) || !holdsWrights(other)) {
+                continue;
+            }
+            if (++working >= cap) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Like {@link #atWorkingCap}, and tells the player why the job got no wrights. True when refused. */
+    static boolean refuseAtWorkingCap(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (!atWorkingCap(player, library, job)) {
+            return false;
+        }
+        Messages.actionBar(player, "message.wrights.working_limit", WrightsConfig.maxWorkingJobs());
+        return true;
+    }
+
+    /** True when a new job would get no wright right now: none is free, or the player is at the working-job cap. */
+    static boolean noCrewNow(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        return atWorkingCap(player, library, job) || freeUnits(player, library, job, 1).isEmpty();
+    }
+
     /** Drops wright ids that left the port, but keeps the job's work split for a later resume. */
     private static boolean detachCrew(ServerPlayer player, BuildJob job) {
         boolean changed = false;
@@ -499,6 +539,10 @@ public final class CrewRoster {
      */
     static void topUpQueued(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (job.paused() || !job.queued()) {
+            return;
+        }
+        // Past the working-job cap a queued job keeps waiting, however many wrights are free.
+        if (atWorkingCap(player, library, job)) {
             return;
         }
         int quota = job.crewQuota();
@@ -1052,6 +1096,9 @@ public final class CrewRoster {
         if (level == null) {
             return null;
         }
+        if (atWorkingCap(player, SchematicLibrary.get(player.getServer()), job)) {
+            return "message.wrights.queued_working_limit";
+        }
         BlockPos[] box = JobManager.jobBox(job);
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         WrightHomes.Reach reach = WrightHomes.reach(player, level, box[0], box[1], near, id -> true);
@@ -1105,6 +1152,9 @@ public final class CrewRoster {
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         bindCrewIds(player, library);
+        if (refuseAtWorkingCap(player, library, job)) {
+            return false;
+        }
         int blocks = placeableBlocks(schematic, job);
         if (blocks <= 0) {
             Messages.actionBar(player, "message.wrights.drone_block_cap", 0);

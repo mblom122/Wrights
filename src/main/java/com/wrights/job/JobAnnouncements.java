@@ -64,18 +64,22 @@ public final class JobAnnouncements {
      * and write History. A job tick that ends with no wait re-arms the toast for the next stall.
      */
     static void stalled(ServerPlayer player, SchematicLibrary library, BuildJob job, boolean energy, int returned) {
+        stalled(player, library, job, energy ? "energy" : "items", returned);
+    }
+
+    /** {@code reason} is what the job ran out of: {@code items}, {@code energy} or {@code credits}. It picks the texts. */
+    static void stalled(ServerPlayer player, SchematicLibrary library, BuildJob job, String reason, int returned) {
         if (player == null || library == null || job == null) {
             return;
         }
-        String reasonKey = energy ? "history.wrights.stalled_energy" : "history.wrights.stalled_items";
-        noteHistory(player, library, job, JobEventLog.STALLED_ITEMS, Component.translatable(reasonKey).getString());
+        noteHistory(player, library, job, JobEventLog.STALLED_ITEMS, Component.translatable("history.wrights.stalled_" + reason).getString());
         if (job.stallNoticed()) {
             return;
         }
         job.setStallNoticed(true);
-        Component header = Component.translatable(energy ? "hud.wrights.job_stalled_energy" : "hud.wrights.job_stalled_items");
+        Component header = Component.translatable("hud.wrights.job_stalled_" + reason);
         Component name = Component.literal(JobTitles.jobCardTitle(job, library));
-        String key = energy ? "hud.wrights.stalled_energy_detail" : "hud.wrights.stalled_items_detail";
+        String key = "hud.wrights.stalled_" + reason + "_detail";
         Component detail = returned <= 0
                 ? Component.translatable(key + "_none")
                 : returned == 1

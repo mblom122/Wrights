@@ -41,6 +41,15 @@
   - Research is per player. Creative mode and the Creative Wright Controller skip it.
   - Operators can use `/wrights research grant <players> <project|all>` and `/wrights research revoke <players> <project|all>`.
   - Server config: `research` turns it off and unlocks everything, `researchSampleSeconds` sets the time per sample, and `researchCostPercent` scales every project's cost.
+- **Job credits.** Every player has a pool of job credits, so one player cannot keep the server busy with giant jobs without a pause.
+  - The first 256 blocks of every job are free. After that, each block a job places, mines, or swaps costs one credit.
+  - A full pool holds as many credits as the largest job the server allows (`maxBlocks`), so one job of that size costs exactly one pool.
+  - An empty pool refills in 24 hours of server time, also while its owner is offline.
+  - When the pool is empty, jobs past their free blocks stall and the crew flies home. They carry on by themselves once the pool is one hundredth full. The job card reads "Stalled · no credits".
+  - The Jobs page shows how full your pool is. Hover it for the exact numbers.
+  - Creative mode, the Creative Wright Controller, and undo cost no credits.
+  - Server config: `jobCredits` switches it off, `creditPool` sets a pool size of your own, `creditRefillMinutes`, `creditFreeBlocks`, and `creditCrewPercent`, which adds a surcharge for each extra wright on a job and is 0 by default.
+- **Working-job limit.** At most 16 of one player's jobs can have wrights at once (`maxWorkingJobs`). A job started past that waits in the queue until another one finishes, or is refused when queueing is switched off.
 
 ### Changes
 - Research applies to worlds that already exist. Until you research them, Mining mode, fitted modules, and generator modules stop working. A wrightport keeps the tier it has, and nothing is removed from any item.

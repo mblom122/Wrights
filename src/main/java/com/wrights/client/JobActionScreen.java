@@ -74,7 +74,8 @@ public class JobActionScreen extends WrightsScaledScreen {
         String name = this.font.plainSubstrByWidth(job.name(), inner);
         graphics.drawString(this.font, name, panelX + 16, panelY + 10, WrightsUi.COPPER, false);
         String status = WrightsClientState.jobStatusKey(job);
-        boolean stalled = status.equals("menu.wrights.stalled") || status.equals("menu.wrights.stalled_energy");
+        boolean stalled = status.equals("menu.wrights.stalled") || status.equals("menu.wrights.stalled_energy")
+                || status.equals("menu.wrights.stalled_credits");
         int statusColor = job.paused() ? WrightsUi.GOLD : stalled ? WrightsUi.TEAL : WrightsUi.COPPER;
         WrightsUi.status(graphics, panelX + 16, panelY + 24, inner, Math.min(48, panelH - 140), statusColor);
         graphics.drawString(this.font, Component.translatable(status), panelX + 26, panelY + 30, statusColor, false);
