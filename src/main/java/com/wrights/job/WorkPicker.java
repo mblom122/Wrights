@@ -697,7 +697,8 @@ public final class WorkPicker {
 
     static Falling falling(ServerLevel level, Schematic schematic, BuildJob job, Schematic.Entry entry) {
         if (job.mining()) {
-            return Falling.READY;
+            // Mine ores with a tunnel: the vein waits until the whole tunnel is dug.
+            return laterPartWaits(level, schematic, job, entry) ? Falling.WAIT : Falling.READY;
         }
         if (BlockFilters.falls(entry.state())) {
             return fallingAt(level, schematic, job, entry, new HashSet<>());
@@ -793,6 +794,28 @@ public final class WorkPicker {
      * support block so towers build bottom-up when possible; if that support will never land,
      * place suspended instead of holding forever or skipping.
      */
+    /** True for a block after a mining job's first part while some of that first part still stands. */
+    private static boolean laterPartWaits(ServerLevel level, Schematic schematic, BuildJob job, Schematic.Entry entry) {
+        int first = job.mineFirst();
+        if (first <= 0 || schematic.indexAt(entry.x(), entry.y(), entry.z()) < first) {
+            return false;
+        }
+        return job.firstPartOpen(level.getGameTime(), () -> {
+            int end = Math.min(first, schematic.blockCount());
+            for (int i = 0; i < end; i++) {
+                Schematic.Entry part = schematic.entry(i);
+                // A block in an unloaded chunk cannot be dug from here, so it does not hold the vein back.
+                if (job.outsideClip(part) || !level.isLoaded(job.min().offset(part.x(), part.y(), part.z()))) {
+                    continue;
+                }
+                if (!satisfied(level, job, part)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
     private static Falling fallingAt(ServerLevel level, Schematic schematic, BuildJob job, Schematic.Entry entry, Set<Long> seen) {
         if (!seen.add(BlockPos.asLong(entry.x(), entry.y(), entry.z()))) {
             return Falling.READY;

@@ -52,7 +52,16 @@
 - **Working-job limit.** At most 16 of one player's jobs can have wrights at once (`maxWorkingJobs`). A job started past that waits in the queue until another one finishes, or is refused when queueing is switched off.
 
 ### Changes
+- **Link is now Link / Bind, and binds chests.** Right-click a chest or other container in Link / Bind mode to bind it, the same as Bind inventory: builds take blocks from it and mining drops go into it. The aimed and bound chest are outlined. Bind on the Info page's Supply chest card now switches the controller straight to Link / Bind.
 - **Shorter Shift list.** Shift+scroll shows Build, Blueprint, Exchange, and Mirror, and only the next level under the one you are in: Shape, To me, Bridge, and Stairs, or New template and Use template. Shape forms, Stairs up or down, capture style, Exchange forms, and Mirror Blocks or Blueprints stay on Shift+right-click. Bind inventory stays on the Info page.
+- **One Shift menu.** Holding Shift in any mode shows every main mode (Build, Mining, Jobs, Info, Link). The mode you are in opens to show its tools underneath: Build lists Shape & Place, Blueprint, Exchange and Mirror; Mining lists Quarry, Dig with me and Find ores. Shift+scroll walks the whole list: past the last tool of a mode it goes on into the next mode (its first tool going down, its last going up), and Jobs, Info and Link are one step each. Ctrl+Shift+scroll still jumps straight from mode to mode. Build's first group is now called Shape & Place, so it is not confused with the Build mode above it.
+- **Mining rebuilt into two groups.** Dig: Quarry, Tunnel (was Dig with me), Stairs down and Stairs up. Ores: Scan and Mine ores (was one Find ores mode). The Ores group needs a Scanning Module and shows why when it is locked.
+- **Stairs.** One click digs a staircase from your feet in the direction you face, one block up or down per step. Ctrl+scroll changes the steps; width and headroom are in the quick settings. The preview outlines each step.
+- **Scan and Mine ores.** Scan only scans and shows every marked ore. Mine ores shows the vein you look at, and right-click queues wrights for that vein alone (it says to Scan first when nothing is marked). Veins wrights are working on blink, and Shift+right-click → Cancel all ore jobs stops them all. With the tunnel on, the wrights dig the whole tunnel before they start on the vein. Other modes hide the marks. Sneak+right-click no longer scans.
+- **Mining quick settings.** Shift+right-click in any Mining mode opens a small menu: pick the mode, its size, Stairs up or down, the Mine ores tunnel, Void, and the drop chest.
+- **Drops go to the bound chest.** Mining (and Mirror mining) puts drops in the chest bound with Bind inventory, the same one builds take blocks from. Bind it from the Mining quick settings, or choose Use inventory. The HUD says where drops go.
+- **Halts when storage is full.** When the bound chest and your inventory have no free slot (and no digital network is bound), a mining job docks its wrights, shows a "storage full" toast and the Jobs list says Halted. It carries on by itself once there is room.
+- **Controls list.** When you take out the controller, a small Controls list shows the hotkeys for what you are doing (Hold Shift, Shift+scroll, Ctrl+Shift+scroll, Hold Ctrl, Shift+right-click, the menu key, …) for 5 seconds, then fades. Using one of those hotkeys brings it back. It makes room when the Shift or Ctrl panel opens, and moves aside or shrinks so it does not cover the mode help. Options → Messages → Controls list turns it off.
 - **Look or Anchor.** Look is not its own Build tool. On Shape and Exchange, Shift+right-click chooses Look or Anchor (the same choice is on that tool's page). Look builds where you aim. Anchor builds on the saved world point, or asks you to set one. It stays on Look unless you already had Anchor on.
 - **Stairs and bridge.** Stairs places a real staircase ahead of you. Up or Down, on the Place tweak, rises from your feet or steps down. Bridge still has Keep blocks / Replace.
 - **Menu rebuild (clean industrial).** Shared steel panels with a title plate, copper accents, and cyan for whatever is selected. Tool pages fold advanced settings away; hover a dotted label for its tip instead of a `?` box. The left menu is grouped (Build / Mine / Crew / More), Use/Build is the primary button, and a first-open Start here card walks through hold controller → pick a tool → Use. Options → Messages can show the card again.
@@ -64,11 +73,19 @@
 - `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.
 
 ### Fixes
+- **Scanned ores did not show through the rock.** The marks only drew through blocks when another outline (such as a mining job) had drawn earlier in the same frame. They now switch off the depth test themselves, so Scan shows every mark and Mine ores shows the aimed vein with no job running.
+- **A mining job started while the wrights were busy stalled for "missing items" and never began.** A waiting mining job counted the blocks it was to break as materials it needed. Now it takes free wrights, or ones flying home, like any other job.
 - A shape job's hologram shows every cell at 90% size, the same as the aim preview. A 3×3×3 cube no longer loses a face when the job starts.
 - Shape jobs with Queue builds on queue again when you start another build while one is already flying — including over the same ground. They start when the first job finishes or a wright is free, instead of saying "Could not start the shape job".
 - A wright already on a job stays there. The next build waits in the queue instead of taking that wright, and the "Press B for blueprints" line no longer hides the queued message.
 - Place → To me and Bridge now respect Queue builds. A second path waits on the job list instead of being dropped.
 - A wright that finishes a job flies straight to the next queued job instead of docking at home first.
+- Wrights leave every job the same way. When a job finishes, an undo finishes, or you stop or remove a job, they fly straight to the next queued job they can take, and go home only when there is none. Before, only a finished build did this. Undo always went home first, and stopping or removing a Shape, Exchange, or Place job made its wrights vanish.
+- A wright that flies straight on now passes the same checks as one starting from home: its home reaches the build, its supply is ready, and it can pay for the work. It no longer flies to a job it cannot start and then back home.
+- A wright that flies on to a job that already has wrights joins them instead of replacing them.
+- A wright already flying home turns around when a queued job can use it, instead of docking first and flying out again. This covers a wright sent home after waiting for blocks, after idling on site, or by a job that finished after it had left.
+- Mirror Blocks and Mirror mining follow Queue builds like every other tool. Before, Mirror Blocks always queued and Mirror mining never did.
+- Quarry, Find ores, and Mirror mining queue only when Queue builds is on, and wait on the list for Forge Energy instead of flying out and straight back. Dig with me always queues its next stretch behind the one before.
 - Bridge leaves existing blocks in place. Shift+right-click Bridge and choose Replace to build over them. A path with nothing empty to fill is not queued.
 - Shape, Place, Blueprint, Exchange, and Copy keep a world hologram while the job is building, the same block ghosts, yellow outline, and blue pin as the aim preview. A queued job uses the queue outline color. Quarry, Dig with me, and Find ores queue when Queue builds is on and the ground is already busy.
 - Ghost blocks are 90% of a block and sit in the middle of the cell. Each cell that will be built shows the block that goes there, including grass and other replaceable blocks. Larger builds no longer leave a hole on every other cell.
@@ -77,6 +94,8 @@
 - Use template no longer builds mirrored copies when Mirror was last set to Blueprints. Only the Mirror tool mirrors a blueprint.
 - Mirror Blocks places on grass, snow, and other replaceable blocks, and stacks slabs, the same as a normal place. Replace blocks still only decides whether the copies may overwrite blocks.
 - Mirror in Axis mode with X and Z both on also mirrors over the diagonal. A block in line with the anchor gets a copy on all four sides instead of only the opposite one, and a block off the line gets eight, with stairs and facing turned to match.
+- Mirror jobs and finished jobs no longer leave blue anchor pins in empty air. A mirror job's anchor was only the corner of the box around its copies, and finished mirror jobs kept their pins along with their block marks. Only a live job with a real anchor shows a pin.
+- Info mode names every job anchor pin and every scanned ore mark, the same as ghosts, wrights, and wrightports.
 - Mirror set to 1 copy no longer says the copy lands on the build itself.
 
 ## 0.2.0

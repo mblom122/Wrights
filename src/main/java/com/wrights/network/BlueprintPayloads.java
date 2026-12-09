@@ -2256,7 +2256,7 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record MirrorPlace(BlockPos pos, int face, double x, double y, double z, boolean mirror, BlockPos anchor, int anchorFace, int pattern, boolean shapes, boolean enabled, boolean copyNbt, boolean copySettings, boolean copyAll, boolean replace, int axes, String supplyOrder) implements CustomPacketPayload {
+    public record MirrorPlace(BlockPos pos, int face, double x, double y, double z, boolean mirror, BlockPos anchor, int anchorFace, int pattern, boolean shapes, boolean enabled, boolean copyNbt, boolean copySettings, boolean copyAll, boolean replace, int axes, String supplyOrder, boolean queue) implements CustomPacketPayload {
         public static final Type<MirrorPlace> TYPE = payloadType("mirror_place");
         public static final StreamCodec<RegistryFriendlyByteBuf, MirrorPlace> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MirrorPlace::read);
 
@@ -2278,10 +2278,11 @@ public final class BlueprintPayloads {
             buf.writeBoolean(replace);
             buf.writeVarInt(axes);
             buf.writeUtf(supplyOrder == null || supplyOrder.isBlank() ? com.wrights.blueprint.ShapeSupply.DEFAULT_ORDER : supplyOrder, 64);
+            buf.writeBoolean(queue);
         }
 
         public static MirrorPlace read(RegistryFriendlyByteBuf buf) {
-            return new MirrorPlace(buf.readBlockPos(), buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readUtf(64));
+            return new MirrorPlace(buf.readBlockPos(), buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readUtf(64), buf.readBoolean());
         }
 
         @Override
@@ -2290,7 +2291,7 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record MirrorMine(BlockPos pos, int stateId, BlockPos anchor, int anchorFace, int pattern, int axes, boolean any, boolean voidBlocks) implements CustomPacketPayload {
+    public record MirrorMine(BlockPos pos, int stateId, BlockPos anchor, int anchorFace, int pattern, int axes, boolean any, boolean voidBlocks, boolean queue) implements CustomPacketPayload {
         public static final Type<MirrorMine> TYPE = payloadType("mirror_mine");
         public static final StreamCodec<RegistryFriendlyByteBuf, MirrorMine> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MirrorMine::read);
 
@@ -2303,10 +2304,11 @@ public final class BlueprintPayloads {
             buf.writeVarInt(axes);
             buf.writeBoolean(any);
             buf.writeBoolean(voidBlocks);
+            buf.writeBoolean(queue);
         }
 
         public static MirrorMine read(RegistryFriendlyByteBuf buf) {
-            return new MirrorMine(buf.readBlockPos(), buf.readVarInt(), buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean());
+            return new MirrorMine(buf.readBlockPos(), buf.readVarInt(), buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean());
         }
 
         @Override
@@ -2344,6 +2346,39 @@ public final class BlueprintPayloads {
         }
     }
 
+    /**
+     * Mining mode Stairs: a staircase of {@code steps} dug from the player's feet in a horizontal direction.
+     * The server rebuilds the step columns from these numbers with {@link com.wrights.blueprint.MineBoxes#stairs}.
+     */
+    public record MineStairs(BlockPos feet, int forwardX, int forwardZ, int width, int height, int steps, boolean up,
+            boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
+        public static final Type<MineStairs> TYPE = payloadType("mine_stairs");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MineStairs> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineStairs::read);
+
+        public void write(RegistryFriendlyByteBuf buf) {
+            buf.writeBlockPos(feet);
+            buf.writeVarInt(forwardX);
+            buf.writeVarInt(forwardZ);
+            buf.writeVarInt(width);
+            buf.writeVarInt(height);
+            buf.writeVarInt(steps);
+            buf.writeBoolean(up);
+            buf.writeBoolean(voidBlocks);
+            buf.writeVarInt(Math.max(0, drones));
+            buf.writeBoolean(queue);
+        }
+
+        public static MineStairs read(RegistryFriendlyByteBuf buf) {
+            return new MineStairs(buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Scanning module: one pulse from where the player stands. The server answers with {@link OreMarks}. */
     public record ScanOres() implements CustomPacketPayload {
         public static final Type<ScanOres> TYPE = payloadType("scan_ores");
@@ -2355,12 +2390,16 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** Find ores: mine what the last scan marked. The server keeps the marks, so only the options travel. */
-    public record MineOres(boolean tunnel, boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
+    /**
+     * Mine ores: mine one vein the last scan marked, the one the player aimed at. The server keeps the
+     * marks and only mines the blocks in {@code cells} that are still marked.
+     */
+    public record MineOres(long[] cells, boolean tunnel, boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
         public static final Type<MineOres> TYPE = payloadType("mine_ores");
         public static final StreamCodec<RegistryFriendlyByteBuf, MineOres> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineOres::read);
 
         public void write(RegistryFriendlyByteBuf buf) {
+            buf.writeLongArray(cells == null ? new long[0] : cells);
             buf.writeBoolean(tunnel);
             buf.writeBoolean(voidBlocks);
             buf.writeVarInt(Math.max(0, drones));
@@ -2368,8 +2407,19 @@ public final class BlueprintPayloads {
         }
 
         public static MineOres read(RegistryFriendlyByteBuf buf) {
-            return new MineOres(buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+            return new MineOres(buf.readLongArray(null, OreMarks.MAX), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Mine ores: stop every ore job, running or queued. */
+    public record MineOresStop() implements CustomPacketPayload {
+        public static final Type<MineOresStop> TYPE = payloadType("mine_ores_stop");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MineOresStop> STREAM_CODEC = empty(new MineOresStop());
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

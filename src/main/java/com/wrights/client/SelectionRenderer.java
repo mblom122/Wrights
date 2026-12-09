@@ -102,7 +102,8 @@ public final class SelectionRenderer {
         drawPortChestHighlight(pose, buffers, camera, minecraft);
         drawMirrorAnchorGlow(pose, buffers, camera, minecraft);
         drawMineMarks(pose, buffers, camera, minecraft);
-        // Scanned ores stay on screen whatever is in hand, so the map is still there while you dig with a pickaxe.
+        // Scanned ores show in Scan (all of them) and Mine ores (the aimed vein), whatever is in hand,
+        // so the map is still there while you dig with a pickaxe.
         drawOreMarks(pose, buffers, camera);
         boolean placing = minecraft.screen instanceof PlacementScreen;
         boolean adjust = minecraft.screen instanceof BlueprintAdjustScreen;
@@ -136,6 +137,10 @@ public final class SelectionRenderer {
         }
         if (guiOk && WrightsClientState.mode == WrightsClientState.Mode.BUILD
                 && (WrightsClientState.bindSupply || WrightsClientState.portChestAim() || WrightsClientState.supplyBound)) {
+            drawSupplyMarkers(pose, buffers, camera, minecraft);
+        } else if (guiOk && (WrightsClientState.mode == WrightsClientState.Mode.LINK
+                || MineTool.active() && (MineTool.bindAim || WrightsClientState.supplyBound))) {
+            // Mining puts its drops in the same chest, so show it while you mine.
             drawSupplyMarkers(pose, buffers, camera, minecraft);
         }
         // Mirror plane / shape anchor glow only while that tool is the active Build mode.
@@ -700,18 +705,24 @@ public final class SelectionRenderer {
         if (!WrightsConfig.allowMining()) {
             return;
         }
-        int[] box = MineTool.previewBox(player);
-        if (box == null) {
+        java.util.List<int[]> boxes = MineTool.previewBoxes(player);
+        if (boxes.isEmpty() || MineTool.bindAim) {
             return;
         }
-        boolean fits = com.wrights.blueprint.MineBoxes.fits(box, WrightsConfig.MAX_MINE_AXIS, WrightsConfig.maxMineBlocks());
-        // Dig with me is dim until it is switched on; a Quarry that is over the server cap pulses faster.
+        int[] whole = com.wrights.blueprint.MineBoxes.bounds(boxes);
+        boolean fits = MineTool.stairs()
+                ? MineTool.previewCells(player) <= WrightsConfig.maxMineBlocks()
+                : com.wrights.blueprint.MineBoxes.fits(whole, WrightsConfig.MAX_MINE_AXIS, WrightsConfig.maxMineBlocks());
+        // Tunnel is dim until it is switched on; a dig that is over the server cap pulses faster.
         boolean live = !MineTool.dig() || MineTool.digActive;
         float pulse = 0.55F + 0.35F * (float) Math.sin(System.currentTimeMillis() / (fits ? 280.0D : 90.0D));
         float alpha = (live ? 0.9F : 0.4F) * pulse;
-        AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+        // Stairs draw one box per step, so the staircase shape shows.
+        for (int[] box : boxes) {
+            AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
+            drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+        }
         buffers.endBatch(RenderType.lines());
     }
 
@@ -783,14 +794,17 @@ public final class SelectionRenderer {
     /** Marks closer than this are drawn edge by edge, so an edge that passes behind the camera is cut instead of dropped. */
     private static final double ORE_NEAR_SQR = 36.0D;
 
-    /** Outlines every ore the last scan found, through the rock, each in its ore's colour. */
+    /** Outlines the scanned ores the current mode shows, through the rock, each in its ore's colour. */
     private static void drawOreMarks(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
-        List<OreMap.Mark> marks = OreMap.shown();
+        List<OreMap.Mark> marks = OreMap.visible();
         if (marks.isEmpty()) {
             return;
         }
         double wave = OreMap.wave();
-        float pulse = 0.8F + 0.2F * (float) Math.sin(System.currentTimeMillis() / 320.0D);
+        long now = System.currentTimeMillis();
+        float pulse = 0.8F + 0.2F * (float) Math.sin(now / 320.0D);
+        // Veins wrights are on their way to blink, with a second outline round each block.
+        boolean blinkOn = (now / 250L) % 2L == 0L;
         VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
         for (OreMap.Mark mark : marks) {
             if (mark.reach() > wave) {
@@ -804,16 +818,27 @@ public final class SelectionRenderer {
             float red = (mark.color() >> 16 & 0xFF) / 255.0F;
             float green = (mark.color() >> 8 & 0xFF) / 255.0F;
             float blue = (mark.color() & 0xFF) / 255.0F;
+            boolean mining = OreMap.mining(mark);
             // Far marks fade a little, so the nearest veins stand out.
-            float alpha = pulse * Mth.clamp(1.0F - (float) Math.sqrt(distance) / 96.0F, 0.35F, 1.0F);
+            float alpha = mining
+                    ? (blinkOn ? 1.0F : 0.2F)
+                    : pulse * Mth.clamp(1.0F - (float) Math.sqrt(distance) / 96.0F, 0.35F, 1.0F);
             AABB box = new AABB(pos).inflate(0.01D);
-            if (distance < ORE_NEAR_SQR) {
-                drawBox(pose, lines, box, camera, red, green, blue, alpha);
-            } else {
-                LevelRenderer.renderLineBox(pose, lines, box.move(-camera.x, -camera.y, -camera.z), red, green, blue, alpha);
+            drawOreBox(pose, lines, box, camera, distance, red, green, blue, alpha);
+            if (mining) {
+                drawOreBox(pose, lines, box.inflate(0.09D), camera, distance, 1.0F, 1.0F, 1.0F, alpha * 0.8F);
             }
         }
         buffers.endBatch(OreRenderType.LINES);
+    }
+
+    private static void drawOreBox(PoseStack pose, VertexConsumer lines, AABB box, Vec3 camera, double distance,
+            float red, float green, float blue, float alpha) {
+        if (distance < ORE_NEAR_SQR) {
+            drawBox(pose, lines, box, camera, red, green, blue, alpha);
+        } else {
+            LevelRenderer.renderLineBox(pose, lines, box.move(-camera.x, -camera.y, -camera.z), red, green, blue, alpha);
+        }
     }
 
     /** Outlines the copies that mirror mining will break. */
@@ -1062,7 +1087,8 @@ public final class SelectionRenderer {
             return;
         }
         BlockPos bound = WrightsClientState.supplyBound ? WrightsClientState.supplyPos : null;
-        BlockPos aim = WrightsClientState.bindSupply || WrightsClientState.portChestAim()
+        BlockPos aim = WrightsClientState.bindSupply || WrightsClientState.portChestAim() || MineTool.bindAim
+                || WrightsClientState.mode == WrightsClientState.Mode.LINK
                 ? supplyTarget(minecraft)
                 : null;
         if (bound != null && !level.isLoaded(bound)) {
@@ -1569,18 +1595,27 @@ public final class SelectionRenderer {
             if (build.mine() || (!build.dimension().isEmpty() && !build.dimension().equals(here))) {
                 continue;
             }
-            BlockPos pin = jobAnchor(entry.getKey());
+            BlockPos pin = shownJobPin(entry.getKey());
             if (pin != null) {
                 drawAnchorMarker(pose, buffers, camera, pin);
             }
         }
     }
 
-    private static BlockPos jobAnchor(java.util.UUID id) {
+    /**
+     * The blue pin a job hologram shows, or null for none. Only a live job with a real anchor gets one:
+     * a mirror job's anchor is just the corner of the box around its copies, and a finished job has no
+     * anchor left to move. Info mode asks the same thing, so every pin drawn can be named.
+     */
+    static BlockPos shownJobPin(java.util.UUID id) {
         for (com.wrights.network.BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
-            if (job.id().equals(id) && job.anchor() != null) {
-                return job.anchor();
+            if (!job.id().equals(id)) {
+                continue;
             }
+            if (job.anchor() == null || job.finished() || job.cellMarks()) {
+                return null;
+            }
+            return job.anchor();
         }
         return null;
     }

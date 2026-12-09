@@ -167,7 +167,7 @@ public final class MirrorLaunch {
         String order = payload.supplyOrder() == null || payload.supplyOrder().isBlank()
                 ? ShapeSupply.DEFAULT_ORDER
                 : ShapeSupply.encode(ShapeSupply.parse(payload.supplyOrder()));
-        int started = startUnited(player, ready, 0, false, replace, replace, replace, order, true, false, copyNbt, settings, all);
+        int started = startUnited(player, ready, 0, false, replace, replace, replace, order, payload.queue(), false, copyNbt, settings, all);
         if (started > 0) {
             Messages.actionBar(player, "message.wrights.mirror_started", started);
         }
@@ -326,7 +326,7 @@ public final class MirrorLaunch {
         BlockPos max = new BlockPos(maxX, maxY, maxZ);
         Schematic schematic = new Schematic(UUID.randomUUID(), "Mirror - Mine", sizeX, sizeY, sizeZ, entries, min, max, level.dimension().location().toString(), 0, 0, 0, true);
         boolean voiding = payload.voidBlocks() && WrightsConfig.allowVoidBlocks();
-        JobManager.startMirrorMine(player, schematic, origin, payload.any(), voiding, miningTool(player));
+        JobManager.startMirrorMine(player, schematic, origin, payload.any(), voiding, miningTool(player), payload.queue());
     }
 
     /**

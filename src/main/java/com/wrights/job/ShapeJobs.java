@@ -873,7 +873,8 @@ public final class ShapeJobs {
         }
         if (usable.isEmpty()) {
             Messages.actionBar(player, "message.wrights.shape_need_materials");
-            DroneFleet.discardDrone(server, job);
+            BlueprintNetwork.clearJobHologram(player, job.id());
+            JobManager.freeCrew(server, player, library, job);
             library.removeJob(job);
             BlueprintNetwork.syncJobs(player);
             return;

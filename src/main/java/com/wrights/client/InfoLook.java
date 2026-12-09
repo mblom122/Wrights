@@ -65,6 +65,17 @@ public final class InfoLook {
                     bestAimed = nearer(bestAimed, cell);
                 }
             }
+            BlockPos pin = build.mine() ? null : SelectionRenderer.shownJobPin(entry.getKey());
+            if (pin != null) {
+                Vec3 pinAt = clip(new AABB(pin).inflate(0.06D), eye, end);
+                if (pinAt != null) {
+                    Hit anchorHit = new Hit(eye.distanceToSqr(pinAt), pin, volumeLines(job, pin, "hud.wrights.info_job_anchor"));
+                    bestSolid = nearer(bestSolid, anchorHit);
+                    if (pin.equals(crosshair)) {
+                        bestAimed = nearer(bestAimed, anchorHit);
+                    }
+                }
+            }
             if (!build.mine() && (job == null || !job.cellMarks())) {
                 AABB box = new AABB(origin.getX(), origin.getY(), origin.getZ(), origin.getX() + Math.max(1, build.clipX()), origin.getY() + Math.max(1, build.clipY()), origin.getZ() + Math.max(1, build.clipZ()));
                 Vec3 at = clip(box, eye, end);
@@ -107,6 +118,26 @@ public final class InfoLook {
                 if (glow.equals(crosshair)) {
                     bestAimed = nearer(bestAimed, mirror);
                 }
+            }
+        }
+        // Scanned ores are drawn through rock, so Info names them the same way.
+        double wave = OreMap.wave();
+        for (OreMap.Mark mark : OreMap.visible()) {
+            if (mark.reach() > wave) {
+                continue;
+            }
+            Vec3 at = clip(new AABB(mark.pos()).inflate(0.02D), eye, end);
+            if (at == null) {
+                continue;
+            }
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.translatable("hud.wrights.info_ore", minecraft.level.getBlockState(mark.pos()).getBlock().getName()));
+            lines.add(Component.translatable("hud.wrights.info_at", mark.pos().getX(), mark.pos().getY(), mark.pos().getZ()));
+            lines.add(Component.translatable("hud.wrights.info_ore_left", OreMap.secondsLeft()));
+            Hit ore = new Hit(eye.distanceToSqr(at), mark.pos(), lines);
+            bestSolid = nearer(bestSolid, ore);
+            if (mark.pos().equals(crosshair)) {
+                bestAimed = nearer(bestAimed, ore);
             }
         }
         bestSolid = nearer(bestSolid, droneHit(minecraft, eye, end));
@@ -270,7 +301,7 @@ public final class InfoLook {
             return styled("menu.wrights.stalled", ChatFormatting.GOLD);
         }
         if (job.waitKind() == BuildJob.WAIT_FLOOR) {
-            return styled("hud.wrights.wait_floor", ChatFormatting.GOLD);
+            return styled(WrightsClientState.floorWaitKey(job), ChatFormatting.GOLD);
         }
         if (job.waitKind() == BuildJob.WAIT_CHUNK) {
             return styled("hud.wrights.wait_chunk", ChatFormatting.GOLD);
@@ -408,6 +439,7 @@ public final class InfoLook {
                     ? Component.translatable("hud.wrights.info_wright_wait_items_named", drone.currentBlock().getHoverName())
                     : Component.translatable("hud.wrights.info_wright_wait_items");
             case DroneEntity.WAIT_CHUNK -> Component.translatable("hud.wrights.info_wright_wait_chunk");
+            case DroneEntity.WAIT_TUNNEL -> Component.translatable("hud.wrights.info_wright_wait_tunnel");
             case DroneEntity.WAIT_IDLE -> Component.translatable("hud.wrights.info_wright_idle");
             case DroneEntity.WAIT_HOME -> Component.translatable("hud.wrights.info_wright_home");
             case DroneEntity.WAIT_SHELTER -> Component.translatable("hud.wrights.info_wright_shelter");

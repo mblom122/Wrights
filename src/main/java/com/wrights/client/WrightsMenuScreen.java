@@ -798,7 +798,14 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (!requireTool()) {
             return;
         }
-        WrightsClientState.selectBindTool();
+        // Link / Bind mode binds whatever chest you right-click next (or an RS Controller), and announces itself.
+        if (com.wrights.WrightsConfig.allowLink()) {
+            WrightsClientState.enterLink();
+            WrightsClientState.mainPicker = true;
+        } else {
+            // A server without Link mode still has the Bind tool under Build.
+            WrightsClientState.selectBindTool();
+        }
         WrightsClientState.styleHudTicks = WrightsClientState.STYLE_HUD_TICKS;
         WrightsClientState.styleAnnounce = true;
         this.minecraft.setScreen(null);

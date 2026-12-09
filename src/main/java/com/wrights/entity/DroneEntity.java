@@ -52,6 +52,8 @@ public class DroneEntity extends Entity {
     public static final int WAIT_HOME = 5;
     public static final int WAIT_SHELTER = 6;
     public static final int WAIT_PAUSED = 7;
+    /** Mining: this block waits until the tunnel to it is dug. */
+    public static final int WAIT_TUNNEL = 8;
 
     private boolean stranded;
     /** Cosmetic Manage-add fly-in; not a job crew member. */
@@ -121,6 +123,12 @@ public class DroneEntity extends Entity {
 
     public boolean returning() {
         return this.entityData.get(RETURNING);
+    }
+
+    /** The player this wright works for, set when it is sent home. */
+    @Nullable
+    public UUID ownerId() {
+        return this.ownerId;
     }
 
     public void forgetStrand() {

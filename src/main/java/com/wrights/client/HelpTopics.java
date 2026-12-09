@@ -268,6 +268,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.link.p1"),
                     line("H", "help.wrights.link.h2"),
                     line("P", "help.wrights.link.p_ae2"),
+                    line("P", "help.wrights.link.p_chest"),
                     line("P", "help.wrights.link.p_rs"),
                     line("T", "help.wrights.link.tip")
             };

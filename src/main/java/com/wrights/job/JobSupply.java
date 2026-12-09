@@ -154,6 +154,44 @@ public final class JobSupply {
         }
     }
 
+    /**
+     * True when a mining job's drops still have somewhere to go, in the order {@link #giveReturns} tries:
+     * an empty slot in a crew port's chest or the bound chest, a bound digital network that is online,
+     * or an empty slot in the owner's inventory. With none of those, the drops would land on the ground.
+     */
+    public static boolean roomForDrops(ServerLevel level, ServerPlayer player, BuildJob job) {
+        if (player == null || job == null) {
+            return true;
+        }
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.isEmpty()) {
+                return true;
+            }
+        }
+        if (hasEmptySlot(supply(level, player, job))) {
+            return true;
+        }
+        for (BuildJob.Hand hand : job.hands()) {
+            if (hand.homePort != null && hasEmptySlot(portChest(level, hand.homePort))) {
+                return true;
+            }
+        }
+        DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
+        return link != null && link.bound() && DigitalNetworks.online(level, link);
+    }
+
+    private static boolean hasEmptySlot(Container container) {
+        if (container == null) {
+            return false;
+        }
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (container.getItem(slot).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean holds(Container container, Item item) {
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             if (container.getItem(slot).is(item)) {

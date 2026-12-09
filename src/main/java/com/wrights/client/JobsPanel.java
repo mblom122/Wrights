@@ -709,7 +709,8 @@ final class JobsPanel {
         }
         if (job.waitKind() == com.wrights.job.BuildJob.WAIT_ITEMS
                 || job.waitKind() == com.wrights.job.BuildJob.WAIT_ENERGY
-                || job.waitKind() == com.wrights.job.BuildJob.WAIT_CREDITS) {
+                || job.waitKind() == com.wrights.job.BuildJob.WAIT_CREDITS
+                || job.waitKind() == com.wrights.job.BuildJob.WAIT_FULL) {
             return WrightsUi.TEAL;
         }
         if (job.queued()) {

@@ -27,7 +27,11 @@ final class MiningPanel {
     private static final int SLOT = 18;
     private static final int SLOT_GAP = 3;
     private static final int STYLE_GAP = 6;
-    private static final int STYLE_H = 28;
+    private static final int STYLE_H = 20;
+    /** The mode cards: the Dig row, then the Ores row. */
+    private static final int[][] CARDS = {
+            {MineTool.QUARRY, MineTool.TUNNEL, MineTool.STAIRS_DOWN, MineTool.STAIRS_UP},
+            {MineTool.SCAN, MineTool.MINE_ORES}};
 
     private final WrightsMenuScreen s;
 
@@ -39,6 +43,7 @@ final class MiningPanel {
     private int bodyX;
     private int bodyW;
     private int styleY = -1;
+    private int oresY = -1;
     private int voidY = -1;
     private int tunnelY = -1;
     private int foldY = -1;
@@ -84,13 +89,20 @@ final class MiningPanel {
         drawModules(graphics, mouseX, mouseY, lineEnd, y);
         y += 24;
 
-        WrightsUi.section(graphics, s.font(), x, y, "menu.wrights.mine_style", lineEnd);
+        WrightsUi.section(graphics, s.font(), x, y, "hud.wrights.mine_group_dig", lineEnd);
         y += 12;
         styleY = y;
-        drawChoice(graphics, mouseX, mouseY, 0, style == MineTool.QUARRY, true, "hud.wrights.mine_quarry");
-        drawChoice(graphics, mouseX, mouseY, 1, style == MineTool.DIG, true, "hud.wrights.mine_dig");
-        drawChoice(graphics, mouseX, mouseY, 2, style == MineTool.ORES, scanner, "hud.wrights.mine_ores");
-        if (!scanner && styleAt(mouseX, mouseY) == 2) {
+        for (int i = 0; i < CARDS[0].length; i++) {
+            drawChoice(graphics, mouseX, mouseY, 0, i, style == CARDS[0][i], true, MineTool.styleKey(CARDS[0][i]));
+        }
+        y += STYLE_H + 8;
+        WrightsUi.section(graphics, s.font(), x, y, "hud.wrights.mine_group_ores", lineEnd);
+        y += 12;
+        oresY = y;
+        for (int i = 0; i < CARDS[1].length; i++) {
+            drawChoice(graphics, mouseX, mouseY, 1, i, style == CARDS[1][i], scanner, MineTool.styleKey(CARDS[1][i]));
+        }
+        if (!scanner && cardAt(mouseX, mouseY) >= 0 && MineTool.oreStyle(cardAt(mouseX, mouseY))) {
             if (!WrightsConfig.allowScan()) {
                 tip = Component.translatable("message.wrights.feature_off");
             } else if (!Research.has(s.minecraft().player, ResearchNode.SCANNING)) {
@@ -101,8 +113,10 @@ final class MiningPanel {
         }
         y += STYLE_H + 6;
         String explain = switch (style) {
-            case MineTool.DIG -> "menu.wrights.mine_dig_explain";
-            case MineTool.ORES -> "menu.wrights.mine_ores_explain";
+            case MineTool.TUNNEL -> "menu.wrights.mine_dig_explain";
+            case MineTool.SCAN -> "menu.wrights.mine_scan_explain";
+            case MineTool.MINE_ORES -> "menu.wrights.mine_ores_explain";
+            case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "menu.wrights.mine_stairs_explain";
             default -> "menu.wrights.mine_quarry_explain";
         };
         y = drawWrapped(graphics, Component.translatable(explain), x, y, w, WrightsUi.MUTED);
@@ -110,10 +124,26 @@ final class MiningPanel {
 
         WrightsUi.sectionBreak(graphics, x, y, w);
         y += 8;
-        if (style == MineTool.ORES) {
-            y = drawScan(graphics, mouseX, mouseY, x, y, w, lineEnd);
+        if (MineTool.oreStyle(style)) {
+            y = drawScan(graphics, mouseX, mouseY, x, y, w, lineEnd, style == MineTool.MINE_ORES);
         } else {
-            y = drawSize(graphics, mouseX, mouseY, x, y, w, lineEnd, style == MineTool.DIG);
+            y = drawSize(graphics, mouseX, mouseY, x, y, w, lineEnd, style);
+        }
+        if (style != MineTool.SCAN) {
+            Component drops;
+            if (WrightsClientConfig.mineVoid()) {
+                drops = Component.translatable("menu.wrights.mine_drops_void");
+            } else if (WrightsClientState.supplyBound && WrightsClientState.supplyPos != null) {
+                net.minecraft.core.BlockPos chest = WrightsClientState.supplyPos;
+                drops = Component.translatable("hud.wrights.mine_drops_chest", chest.getX(), chest.getY(), chest.getZ());
+            } else {
+                drops = Component.translatable("hud.wrights.mine_drops_inventory");
+            }
+            String text = s.font().plainSubstrByWidth(drops.getString(), Math.max(20, w));
+            if (WrightsUi.tipLabel(graphics, s.font(), x, y, text, WrightsUi.TEXT, mouseX, mouseY, true)) {
+                tip = Component.translatable("menu.wrights.mine_drops_hint");
+            }
+            y += 14;
         }
 
         if (WrightsConfig.allowMineVoid()) {
@@ -121,7 +151,7 @@ final class MiningPanel {
         }
 
         // The key reminder is the first thing to go on a short window; it must not run under Use and Close.
-        Component how = Component.translatable(style == MineTool.ORES ? "menu.wrights.mine_how_ores" : "menu.wrights.mine_how");
+        Component how = Component.translatable(MineTool.oreStyle(style) ? "menu.wrights.mine_how_ores" : "menu.wrights.mine_how");
         int closeTop = s.closeButton != null && s.closeButton.visible ? s.closeButton.getY() - 6 : s.panelY + s.panelH - 28;
         if (y + 8 + s.font().split(how, Math.max(20, w)).size() * 10 <= closeTop) {
             WrightsUi.sectionBreak(graphics, x, y, w);
@@ -192,11 +222,15 @@ final class MiningPanel {
         }
     }
 
-    /** Quarry and Dig with me: the box the wrights clear. */
-    private int drawSize(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, int lineEnd, boolean dig) {
+    /** Quarry, Tunnel and Stairs: the blocks the wrights clear. */
+    private int drawSize(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, int lineEnd, int style) {
         WrightsUi.section(graphics, s.font(), x, y, "menu.wrights.mine_size", lineEnd);
         y += 14;
-        if (dig) {
+        if (style == MineTool.STAIRS_DOWN || style == MineTool.STAIRS_UP) {
+            y = drawStepper(graphics, mouseX, mouseY, x, y, w, "menu.wrights.mine_steps", WrightsClientConfig.stairsSteps(), WrightsClientConfig::setStairsSteps);
+            y = drawStepper(graphics, mouseX, mouseY, x, y, w, "menu.wrights.mine_width", WrightsClientConfig.stairsWidth(), WrightsClientConfig::setStairsWidth);
+            y = drawStepper(graphics, mouseX, mouseY, x, y, w, "menu.wrights.mine_headroom", WrightsClientConfig.stairsHeight(), WrightsClientConfig::setStairsHeight);
+        } else if (style == MineTool.TUNNEL) {
             y = drawStepper(graphics, mouseX, mouseY, x, y, w, "menu.wrights.mine_width", WrightsClientConfig.digWidth(), WrightsClientConfig::setDigWidth);
             y = drawStepper(graphics, mouseX, mouseY, x, y, w, "menu.wrights.mine_height", WrightsClientConfig.digHeight(), WrightsClientConfig::setDigHeight);
             y = drawStepper(graphics, mouseX, mouseY, x, y, w, "menu.wrights.mine_ahead", WrightsClientConfig.digAhead(), WrightsClientConfig::setDigAhead);
@@ -218,8 +252,8 @@ final class MiningPanel {
         return y + 14;
     }
 
-    /** Find ores: what a pulse costs and reaches, what is marked now, and the tunnel switch. */
-    private int drawScan(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, int lineEnd) {
+    /** Scan and Mine ores: what a pulse costs and reaches, what is marked now, and (Mine ores) the tunnel switch. */
+    private int drawScan(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, int lineEnd, boolean mine) {
         WrightsUi.section(graphics, s.font(), x, y, "menu.wrights.mine_scan", lineEnd);
         y += 14;
         int cost = FreeWork.of(s.minecraft().player) ? 0 : WrightsConfig.scanEnergy();
@@ -234,6 +268,9 @@ final class MiningPanel {
                 : Component.translatable("menu.wrights.mine_scan_none");
         graphics.drawString(s.font(), marked, x, y, marks > 0 ? WrightsUi.SIZE : WrightsUi.MUTED, false);
         y += 16;
+        if (!mine) {
+            return y;
+        }
         tunnelY = y;
         drawSwitch(graphics, mouseX, mouseY, x, y, w, WrightsClientConfig.oreTunnel(),
                 "menu.wrights.mine_tunnel", "menu.wrights.mine_tunnel_hint");
@@ -273,27 +310,32 @@ final class MiningPanel {
         return y + 18;
     }
 
-    /** Left edge of style card {@code index}; the last card takes the pixels the division left over. */
-    private int styleX(int index) {
-        return bodyX + index * (styleWidth() + STYLE_GAP);
+    /** Left edge of card {@code index} in a row of {@code count}; the last card takes the pixels the division left over. */
+    private int cardX(int index, int count) {
+        return bodyX + index * (cardWidth(count) + STYLE_GAP);
     }
 
-    private int styleWidth() {
-        return (bodyW - STYLE_GAP * 2) / 3;
+    private int cardWidth(int count) {
+        return (bodyW - STYLE_GAP * (count - 1)) / count;
     }
 
-    private int styleRight(int index) {
-        return index == 2 ? bodyX + bodyW : styleX(index) + styleWidth();
+    private int cardRight(int index, int count) {
+        return index == count - 1 ? bodyX + bodyW : cardX(index, count) + cardWidth(count);
     }
 
-    /** The style card under the mouse, or -1. */
-    private int styleAt(double mouseX, double mouseY) {
-        if (styleY < 0 || mouseY < styleY || mouseY >= styleY + STYLE_H) {
-            return -1;
-        }
-        for (int i = 0; i < 3; i++) {
-            if (mouseX >= styleX(i) && mouseX < styleRight(i)) {
-                return i;
+    /** The mining mode of the card under the mouse, or -1. */
+    private int cardAt(double mouseX, double mouseY) {
+        int[] rowsY = {styleY, oresY};
+        for (int row = 0; row < CARDS.length; row++) {
+            int top = rowsY[row];
+            if (top < 0 || mouseY < top || mouseY >= top + STYLE_H) {
+                continue;
+            }
+            int count = CARDS[row].length;
+            for (int i = 0; i < count; i++) {
+                if (mouseX >= cardX(i, count) && mouseX < cardRight(i, count)) {
+                    return CARDS[row][i];
+                }
             }
         }
         return -1;
@@ -313,13 +355,15 @@ final class MiningPanel {
         return -1;
     }
 
-    private void drawChoice(GuiGraphics graphics, int mouseX, int mouseY, int index, boolean on, boolean enabled, String title) {
-        int x = styleX(index);
-        int w = styleRight(index) - x;
-        WrightsUi.choice(graphics, x, styleY, w, STYLE_H, on, styleAt(mouseX, mouseY) == index, enabled);
+    private void drawChoice(GuiGraphics graphics, int mouseX, int mouseY, int row, int index, boolean on, boolean enabled, String title) {
+        int count = CARDS[row].length;
+        int top = row == 0 ? styleY : oresY;
+        int x = cardX(index, count);
+        int w = cardRight(index, count) - x;
+        WrightsUi.choice(graphics, x, top, w, STYLE_H, on, cardAt(mouseX, mouseY) == CARDS[row][index], enabled);
         String label = s.font().plainSubstrByWidth(Component.translatable(title).getString(), Math.max(8, w - 12));
         int color = !enabled ? WrightsUi.DISABLED : on ? WrightsUi.TEXT : WrightsUi.MUTED;
-        graphics.drawString(s.font(), label, x + 6, styleY + (STYLE_H - 8) / 2, color, false);
+        graphics.drawString(s.font(), label, x + 6, top + (STYLE_H - 8) / 2, color, false);
     }
 
     private int drawWrapped(GuiGraphics graphics, Component text, int x, int y, int width, int color) {
@@ -338,10 +382,10 @@ final class MiningPanel {
             }
             return true;
         }
-        int style = styleAt(mouseX, mouseY);
+        int style = cardAt(mouseX, mouseY);
         if (style >= 0) {
-            // Find ores stays out of reach until the controller can scan.
-            if (style != MineTool.ORES || MineTool.scannerReady()) {
+            // The Ores modes stay out of reach until the controller can scan.
+            if (!MineTool.oreStyle(style) || MineTool.scannerReady()) {
                 WrightsClientConfig.setMineStyle(style);
             }
             return true;

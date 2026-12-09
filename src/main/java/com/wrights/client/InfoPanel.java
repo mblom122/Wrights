@@ -38,6 +38,8 @@ final class InfoPanel {
             s.bindInventory.setY(y + cardH - 24);
             s.bindInventory.setWidth(btnW);
             s.bindInventory.setHeight(16);
+            // The card is drawn after the screen's buttons, so draw Bind again on top of it.
+            s.bindInventory.render(graphics, mouseX, mouseY, 0.0F);
         }
         int stockY = y + cardH + 8;
         int stockH = s.panelY + s.panelH - 54 - stockY;
@@ -91,8 +93,9 @@ final class InfoPanel {
         graphics.drawString(s.font(), title, x + 22, y + 9, WrightsUi.TEXT, false);
         if (!bound) {
             graphics.drawString(s.font(), s.font().plainSubstrByWidth(Component.translatable("menu.wrights.info_hold").getString(), width - 16), x + 8, y + 26, WrightsUi.MUTED, false);
-            drawInfoStep(graphics, 1, "menu.wrights.info_step_rs", x + 8, y + 42, width - 16);
-            drawInfoStep(graphics, 2, "menu.wrights.info_step_ae2", x + 8, y + 60, width - 16);
+            int bottom = y + height - 6;
+            int stepY = drawInfoStep(graphics, 1, "menu.wrights.info_step_rs", x + 8, y + 42, width - 16, bottom);
+            drawInfoStep(graphics, 2, "menu.wrights.info_step_ae2", x + 8, stepY + 4, width - 16, bottom);
             return;
         }
         boolean ae2 = WrightsClientState.digitalKind == com.wrights.storage.DigitalLink.Kind.AE2.ordinal();
@@ -136,12 +139,17 @@ final class InfoPanel {
         }
     }
 
-    private void drawInfoStep(GuiGraphics graphics, int number, String key, int x, int y, int width) {
+    /** One numbered step, wrapped onto as many lines as fit above {@code bottom}. Returns the y below it. */
+    private int drawInfoStep(GuiGraphics graphics, int number, String key, int x, int y, int width, int bottom) {
         graphics.fill(x, y - 1, x + 10, y + 9, 0xFF24384A);
         String label = Integer.toString(number);
         graphics.drawString(s.font(), label, x + (10 - s.font().width(label)) / 2, y, WrightsUi.COPPER, false);
-        String text = s.font().plainSubstrByWidth(Component.translatable(key).getString(), Math.max(8, width - 14));
-        graphics.drawString(s.font(), text, x + 14, y, WrightsUi.MUTED, false);
+        java.util.List<net.minecraft.util.FormattedCharSequence> lines = s.font().split(Component.translatable(key), Math.max(8, width - 14));
+        int shown = Math.max(1, Math.min(lines.size(), (bottom - y) / 10));
+        for (int i = 0; i < shown && i < lines.size(); i++) {
+            graphics.drawString(s.font(), lines.get(i), x + 14, y + i * 10, WrightsUi.MUTED, false);
+        }
+        return y + Math.max(1, shown) * 10;
     }
 
     private void drawStockPanel(GuiGraphics graphics, int x, int y, int width, int height, int mouseX, int mouseY) {

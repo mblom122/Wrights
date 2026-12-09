@@ -36,11 +36,14 @@ public final class JobTitles {
         String task = taskKey;
         if (task == null) {
             if (mineTool) {
-                task = com.wrights.blueprint.MineLaunch.digTitle(job.blueprintName())
+                String name = job.blueprintName();
+                task = com.wrights.blueprint.MineLaunch.digTitle(name)
                         ? "hud.wrights.mine_dig"
-                        : com.wrights.blueprint.MineLaunch.oresTitle(job.blueprintName())
+                        : com.wrights.blueprint.MineLaunch.oresTitle(name)
                                 ? "hud.wrights.mine_ores"
-                                : "hud.wrights.mine_quarry";
+                                : com.wrights.blueprint.MineLaunch.TITLE_STAIRS.equals(name)
+                                        ? "hud.wrights.mine_stairs"
+                                        : "hud.wrights.mine_quarry";
             } else if (job.mining()) {
                 task = "hud.wrights.task_mine";
             } else if (job.kind() == BuildJob.Kind.COPY) {

@@ -55,8 +55,10 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.MirrorPlace.TYPE, BlueprintPayloads.MirrorPlace.STREAM_CODEC, BlueprintNetwork::mirrorPlace);
         registrar.playToServer(BlueprintPayloads.MirrorMine.TYPE, BlueprintPayloads.MirrorMine.STREAM_CODEC, BlueprintNetwork::mirrorMine);
         registrar.playToServer(BlueprintPayloads.MineArea.TYPE, BlueprintPayloads.MineArea.STREAM_CODEC, BlueprintNetwork::mineArea);
+        registrar.playToServer(BlueprintPayloads.MineStairs.TYPE, BlueprintPayloads.MineStairs.STREAM_CODEC, BlueprintNetwork::mineStairs);
         registrar.playToServer(BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
         registrar.playToServer(BlueprintPayloads.MineOres.TYPE, BlueprintPayloads.MineOres.STREAM_CODEC, BlueprintNetwork::mineOres);
+        registrar.playToServer(BlueprintPayloads.MineOresStop.TYPE, BlueprintPayloads.MineOresStop.STREAM_CODEC, BlueprintNetwork::mineOresStop);
         registrar.playToServer(BlueprintPayloads.ModuleEject.TYPE, BlueprintPayloads.ModuleEject.STREAM_CODEC, BlueprintNetwork::moduleEject);
         registrar.playToServer(BlueprintPayloads.ShapePlace.TYPE, BlueprintPayloads.ShapePlace.STREAM_CODEC, BlueprintNetwork::shapePlace);
         registrar.playToServer(BlueprintPayloads.PlaceCells.TYPE, BlueprintPayloads.PlaceCells.STREAM_CODEC, BlueprintNetwork::placeCells);
@@ -356,9 +358,19 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> com.wrights.blueprint.OreScan.scan(player));
     }
 
+    private static void mineStairs(BlueprintPayloads.MineStairs payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.stairs(player, payload));
+    }
+
     private static void mineOres(BlueprintPayloads.MineOres payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.ores(player, payload));
+    }
+
+    private static void mineOresStop(BlueprintPayloads.MineOresStop payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.stopOres(player));
     }
 
     private static void moduleEject(BlueprintPayloads.ModuleEject payload, IPayloadContext context) {

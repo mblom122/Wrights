@@ -128,8 +128,8 @@ public final class WrightsClientConfig {
             .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining.")
             .defineInRange("lastMode", 0, 0, 7);
     public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
-            .comment("Mining mode style: 0 Quarry, 1 Dig with me, 2 Find ores (needs a Scanning module on the controller).")
-            .defineInRange("mineStyle", 0, 0, 2);
+            .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up. Scan and Mine ores need a Scanning module on the controller.")
+            .defineInRange("mineStyle", 0, 0, 5);
     public static final ModConfigSpec.BooleanValue ORE_TUNNEL = BUILDER
             .comment("Find ores also digs a tunnel you can walk from where you stand to each vein. Off mines only the ore.")
             .define("oreTunnel", false);
@@ -151,6 +151,15 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.IntValue DIG_AHEAD = BUILDER
             .comment("Dig with me: blocks cleared in front of you. Max 12.")
             .defineInRange("digAhead", 4, 1, 12);
+    public static final ModConfigSpec.IntValue STAIRS_WIDTH = BUILDER
+            .comment("Mining Stairs: staircase width. Max 9.")
+            .defineInRange("stairsWidth", 1, 1, 9);
+    public static final ModConfigSpec.IntValue STAIRS_HEIGHT = BUILDER
+            .comment("Mining Stairs: headroom over each step, from 3 to 9.")
+            .defineInRange("stairsHeight", 3, 3, 9);
+    public static final ModConfigSpec.IntValue STAIRS_STEPS = BUILDER
+            .comment("Mining Stairs: steps dug per click. Max 32.")
+            .defineInRange("stairsSteps", 8, 1, 32);
     public static final ModConfigSpec.BooleanValue MINE_VOID = BUILDER
             .comment("Mining mode removes blocks with no drops.")
             .define("mineVoid", false);
@@ -352,6 +361,9 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.BooleanValue MENU_INTRO_SEEN = BUILDER
             .comment("False until the 'Start here' card on the menu has been dismissed once.")
             .define("menuIntroSeen", false);
+    public static final ModConfigSpec.BooleanValue KEY_HINTS = BUILDER
+            .comment("When true, a small list of controller hotkeys shows while you hold the controller.")
+            .define("keyHints", true);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
@@ -492,6 +504,11 @@ public final class WrightsClientConfig {
         DOCK_WATCH.set(enabled);
         save();
     }
+    public static void setKeyHints(boolean enabled) {
+        KEY_HINTS.set(enabled);
+        save();
+    }
+
 
     public static void setQueueJobs(boolean enabled) {
         QUEUE_JOBS.set(enabled);
@@ -958,13 +975,13 @@ public final class WrightsClientConfig {
         save();
     }
 
-    /** Mining mode style as saved: 0 Quarry, 1 Dig with me, 2 Find ores. Ask MineTool for the one in use. */
+    /** Mining mode as saved (see {@link com.wrights.client.MineTool}). Ask MineTool for the one in use. */
     public static int mineStyle() {
-        return clamp(MINE_STYLE.get(), 0, 2);
+        return clamp(MINE_STYLE.get(), 0, 5);
     }
 
     public static void setMineStyle(int style) {
-        MINE_STYLE.set(clamp(style, 0, 2));
+        MINE_STYLE.set(clamp(style, 0, 5));
         if (mineStyle() != 1) {
             com.wrights.client.MineTool.digActive = false;
         }
@@ -1034,6 +1051,33 @@ public final class WrightsClientConfig {
 
     public static void setDigAhead(int ahead) {
         DIG_AHEAD.set(clamp(ahead, 1, 12));
+        save();
+    }
+
+    public static int stairsWidth() {
+        return STAIRS_WIDTH.get();
+    }
+
+    public static void setStairsWidth(int width) {
+        STAIRS_WIDTH.set(clamp(width, 1, 9));
+        save();
+    }
+
+    public static int stairsHeight() {
+        return STAIRS_HEIGHT.get();
+    }
+
+    public static void setStairsHeight(int height) {
+        STAIRS_HEIGHT.set(clamp(height, 3, 9));
+        save();
+    }
+
+    public static int stairsSteps() {
+        return STAIRS_STEPS.get();
+    }
+
+    public static void setStairsSteps(int steps) {
+        STAIRS_STEPS.set(clamp(steps, 1, 32));
         save();
     }
 

@@ -90,6 +90,11 @@ public final class BuildJob {
     private boolean mining;
     private boolean mineAny;
     private boolean mineVoid;
+    private int mineFirst;
+    /** Not saved: worked out again after a reload. */
+    private boolean firstDone;
+    private boolean firstOpen;
+    private long firstCheckedTick = Long.MIN_VALUE;
     private ItemStack mineTool = ItemStack.EMPTY;
     private boolean copyFluids;
     private boolean copyNbtBlocks;
@@ -580,6 +585,35 @@ public final class BuildJob {
         return mineVoid;
     }
 
+    /** Mining: the first this many blocks (a tunnel) are all mined before any block after them. 0 = any order. */
+    public int mineFirst() {
+        return mineFirst;
+    }
+
+    public void setMineFirst(int mineFirst) {
+        this.mineFirst = Math.max(0, mineFirst);
+        this.firstDone = false;
+        this.firstCheckedTick = Long.MIN_VALUE;
+    }
+
+    /**
+     * True while some of the first {@link #mineFirst()} blocks still stand. {@code open} does the check; it runs
+     * at most once a game tick, and once the first part is done it stays done.
+     */
+    public boolean firstPartOpen(long tick, java.util.function.BooleanSupplier open) {
+        if (mineFirst <= 0 || firstDone) {
+            return false;
+        }
+        if (tick != firstCheckedTick) {
+            firstCheckedTick = tick;
+            firstOpen = open.getAsBoolean();
+            if (!firstOpen) {
+                firstDone = true;
+            }
+        }
+        return firstOpen;
+    }
+
     public void setMineVoid(boolean mineVoid) {
         this.mineVoid = mineVoid;
     }
@@ -748,6 +782,8 @@ public final class BuildJob {
     public static final int WAIT_ENERGY = 4;
     /** The owner's job credits ran out. The crew is home and the job carries on as the pool refills. */
     public static final int WAIT_CREDITS = 5;
+    /** A mining job has nowhere to put what it breaks: the bound chest and the owner's inventory are full. */
+    public static final int WAIT_FULL = 6;
 
     private boolean paused;
     private int hold = HOLD_NONE;
@@ -1375,6 +1411,9 @@ public final class BuildJob {
             tag.putBoolean("mining", true);
             tag.putBoolean("mineAny", mineAny);
             tag.putBoolean("mineVoid", mineVoid);
+            if (mineFirst > 0) {
+                tag.putInt("mineFirst", mineFirst);
+            }
             if (mineTool != null && !mineTool.isEmpty() && registries != null) {
                 tag.put("mineTool", mineTool.save(registries));
             }
@@ -1576,6 +1615,7 @@ public final class BuildJob {
         job.mining = tag.getBoolean("mining");
         job.mineAny = tag.getBoolean("mineAny");
         job.mineVoid = tag.getBoolean("mineVoid");
+        job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
         if (registries != null && tag.contains("mineTool")) {
             job.mineTool = ItemStack.parseOptional(registries, tag.getCompound("mineTool"));
         }

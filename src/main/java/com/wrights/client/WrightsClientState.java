@@ -522,6 +522,9 @@ public final class WrightsClientState {
         if (job.waitKind() == com.wrights.job.BuildJob.WAIT_CREDITS) {
             return "menu.wrights.stalled_credits";
         }
+        if (job.waitKind() == com.wrights.job.BuildJob.WAIT_FULL) {
+            return "menu.wrights.stalled_full";
+        }
         if (job.queued()) {
             return "menu.wrights.queued";
         }
@@ -547,17 +550,24 @@ public final class WrightsClientState {
         return Mth.clamp(job.done() * 100 / total, 0, 100);
     }
 
+    /** A job waiting on a block that is not ready: a build waits for the floor, Mine ores for its tunnel. */
+    public static String floorWaitKey(BlueprintPayloads.JobLine job) {
+        ActiveBuild build = job == null ? null : activeBuilds.get(job.id());
+        return build != null && build.mine() ? "hud.wrights.wait_tunnel" : "hud.wrights.wait_floor";
+    }
+
     /** Why a running job is standing still, or null when it is placing blocks. */
     public static Component jobWait(BlueprintPayloads.JobLine job) {
         if (job == null || job.finished() || job.paused() || job.undoing()) {
             return null;
         }
         String key = switch (job.waitKind()) {
-            case com.wrights.job.BuildJob.WAIT_FLOOR -> "hud.wrights.wait_floor";
+            case com.wrights.job.BuildJob.WAIT_FLOOR -> floorWaitKey(job);
             case com.wrights.job.BuildJob.WAIT_CHUNK -> "hud.wrights.wait_chunk";
             case com.wrights.job.BuildJob.WAIT_ITEMS -> "hud.wrights.wait_items";
             case com.wrights.job.BuildJob.WAIT_ENERGY -> "hud.wrights.wait_energy";
             case com.wrights.job.BuildJob.WAIT_CREDITS -> "hud.wrights.wait_credits";
+            case com.wrights.job.BuildJob.WAIT_FULL -> "hud.wrights.wait_full";
             default -> null;
         };
         return key == null ? null : Component.translatable(key);
@@ -1142,6 +1152,26 @@ public final class WrightsClientState {
      * Controller scroll tasks, in scroll order. Manage is only on the B menu now.
      * Ids: 0 Building, 4 Mining, 1 Jobs, 2 Info, 3 Link.
      */
+    /** Main modes the server allows, in Shift-list order. 0 Build, 4 Mining, 1 Jobs, 2 Info, 3 Link. */
+    public static int[] mainModeIds() {
+        return mainModes();
+    }
+
+    /** Which main mode is on, by the ids of {@link #mainModeIds()}; -1 for none. */
+    public static int currentMainMode() {
+        if (MineTool.active()) {
+            return 4;
+        }
+        return switch (mode) {
+            case CAPTURE, SAVING, BUILD -> 0;
+            case JOBS -> 1;
+            case INFO -> 2;
+            case LINK -> 3;
+            case MINE -> 4;
+            default -> -1;
+        };
+    }
+
     private static int[] mainModes() {
         int count = 0;
         if (WrightsConfig.showBuilding()) {
@@ -1187,7 +1217,53 @@ public final class WrightsClientState {
         return trimmed;
     }
 
+    /**
+     * Shift+scroll walks one long list: the tools of the main mode you are in, then on into
+     * the next main mode. Scrolling down lands on that mode's first tool, scrolling up on its last.
+     * Jobs, Info and Link have no tools, so one step moves straight past them.
+     */
+    public static void shiftScroll(int direction) {
+        int main = currentMainMode();
+        if (main == 0) {
+            // Saving a name keeps you where you are; the list only shows it.
+            if (mode == Mode.SAVING || !buildToolAtEnd(direction)) {
+                cycleBuildTool(direction);
+                return;
+            }
+        } else if (main == 4 && MineTool.step(direction)) {
+            return;
+        }
+        stepMainMode(direction, true);
+    }
+
+    /** True when the next Shift step in {@code direction} would wrap past the first or last Build tool. */
+    private static boolean buildToolAtEnd(int direction) {
+        ShiftModel model = shiftModel();
+        if (model.picks.isEmpty()) {
+            return true;
+        }
+        int at = model.anchorSlot();
+        if (at < 0) {
+            return false;
+        }
+        for (int i = at + direction; i >= 0 && i < model.picks.size(); i += direction) {
+            if (model.picks.get(i).enabled) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static void cycleMainMode(int delta) {
+        stepMainMode(delta, false);
+    }
+
+    /**
+     * @param intoTools true from Shift+scroll: land on the first tool of the new mode when
+     *                  scrolling down, or its last tool when scrolling up. Ctrl+Shift+scroll
+     *                  keeps the tool you last used there.
+     */
+    private static void stepMainMode(int delta, boolean intoTools) {
         int[] modes = mainModes();
         if (modes.length == 0) {
             return;
@@ -1214,6 +1290,9 @@ public final class WrightsClientState {
         if (next == 0) {
             enterBuildFromLast();
             applyLastBuildTool();
+            if (intoTools) {
+                enterBuildAtEnd(delta > 0);
+            }
             rememberMode();
         } else if (next == 1) {
             enterJobs();
@@ -1221,12 +1300,29 @@ public final class WrightsClientState {
             enterInfo();
         } else if (next == 4) {
             enterMine();
+            if (intoTools) {
+                MineTool.enterAt(delta > 0);
+            }
         } else {
             enterLink();
         }
-        mainPicker = true;
+        // From Shift, a mode with tools announces the tool; Jobs / Info / Link announce the mode.
+        mainPicker = !intoTools || next == 1 || next == 2 || next == 3;
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
+    }
+
+    /** Pick Build's first tool ({@code first}) or its last one, as if scrolling onto it. */
+    private static void enterBuildAtEnd(boolean first) {
+        ShiftModel model = shiftModel();
+        int size = model.picks.size();
+        for (int step = 0; step < size; step++) {
+            Pick pick = model.picks.get(first ? step : size - 1 - step);
+            if (pick.enabled) {
+                model.apply(pick, first ? 1 : -1);
+                return;
+            }
+        }
     }
 
     private static UUID lastBlueprintId() {
@@ -2990,10 +3086,11 @@ public final class WrightsClientState {
         boolean showBuild = WrightsConfig.allowShape() || WrightsConfig.allowPlaceTool();
         if (showBuild) {
             boolean open = here == ShiftBranch.BUILD;
+            // Not "Build": the full Shift list already has Build as the main mode above this group.
             if (open) {
-                menu.header("hud.wrights.main_build", 0, true);
+                menu.header("hud.wrights.group_shape_place", 0, true);
             } else {
-                menu.choice("hud.wrights.main_build", 0, false, true, null, PickKind.ENTER_BUILD, 0);
+                menu.choice("hud.wrights.group_shape_place", 0, false, true, null, PickKind.ENTER_BUILD, 0);
             }
             if (open) {
                 if (WrightsConfig.allowShape()) {

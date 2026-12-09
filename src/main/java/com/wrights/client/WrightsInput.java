@@ -100,6 +100,12 @@ public final class WrightsInput {
             // Cancel / menu / sync can leave Ready while still holding — always restore.
             WrightsClientState.ensureMode();
         }
+        // The Controls list comes back for a few seconds when the controller is taken out or a hotkey is held.
+        if (held && (!wasHeld || minecraft.screen == null && (minecraft.player.isShiftKeyDown() || controlHeld()))) {
+            WrightsHud.wakeKeyHints();
+        } else if (minecraft.screen == null) {
+            WrightsHud.tickKeyHints();
+        }
         wasHeld = held;
         if (!held) {
             WrightsClientState.bridgeActive = false;
@@ -124,6 +130,7 @@ public final class WrightsInput {
             MineTool.tick();
         }
         while (MENU.consumeClick()) {
+            WrightsHud.wakeKeyHints();
             if (minecraft.screen != null && minecraft.screen.getFocused() instanceof EditBox) {
                 continue;
             }
@@ -154,6 +161,7 @@ public final class WrightsInput {
                     || minecraft.screen instanceof ShapeTweakScreen
                     || minecraft.screen instanceof PlaceTweakScreen
                     || minecraft.screen instanceof MirrorTweakScreen
+                    || minecraft.screen instanceof MineTweakScreen
                     || minecraft.screen instanceof CaptureTweakScreen) {
                 minecraft.setScreen(null);
             }
@@ -223,7 +231,8 @@ public final class WrightsInput {
                 com.wrights.WrightsClientConfig.MIRROR_PATTERN.get(),
                 com.wrights.WrightsClientConfig.MIRROR_AXES.get(),
                 com.wrights.WrightsClientConfig.mirrorMineAny(),
-                com.wrights.WrightsClientConfig.mirrorMineVoid()));
+                com.wrights.WrightsClientConfig.mirrorMineVoid(),
+                com.wrights.WrightsClientConfig.QUEUE_JOBS.get()));
     }
 
     @SubscribeEvent
@@ -277,6 +286,10 @@ public final class WrightsInput {
             if (kind == com.wrights.storage.DigitalLink.Kind.RS) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new BlueprintPayloads.BindDigital(event.getPos(), false));
+            } else if (kind != com.wrights.storage.DigitalLink.Kind.AE2
+                    && SelectionRenderer.isSupplyContainer(event.getLevel(), event.getPos())) {
+                // A chest or other container: the same bind as Bind inventory. Builds take blocks from it, mining fills it.
+                WrightsClientState.finishSupplyBind(event.getPos());
             } else {
                 String key = kind == com.wrights.storage.DigitalLink.Kind.AE2
                         ? "message.wrights.digital_ae2_slot"
@@ -456,6 +469,7 @@ public final class WrightsInput {
             return;
         }
         event.setCanceled(true);
+        WrightsHud.wakeKeyHints();
         event.setSwingHand(false);
         if (WrightsClientState.exchangeToolActive() && com.wrights.WrightsConfig.allowExchange()) {
             pickMaterialBlock(minecraft.player, true);
@@ -635,7 +649,8 @@ public final class WrightsInput {
                     com.wrights.WrightsClientConfig.COPY_NBT_ALL.get(),
                     com.wrights.WrightsClientConfig.mirrorReplace(),
                     com.wrights.WrightsClientConfig.MIRROR_AXES.get(),
-                    com.wrights.blueprint.ShapeSupply.encode(com.wrights.WrightsClientConfig.shapeSupplyOrder())));
+                    com.wrights.blueprint.ShapeSupply.encode(com.wrights.WrightsClientConfig.shapeSupplyOrder()),
+                    com.wrights.WrightsClientConfig.QUEUE_JOBS.get()));
             return;
         }
         if (WrightsClientState.buildId == null) {
@@ -657,10 +672,17 @@ public final class WrightsInput {
         return null;
     }
 
-    /** Mining mode: right-click starts a Quarry or toggles Dig with me. Ctrl+Shift opens the Mining page. */
+    /**
+     * Mining mode: right-click does what the mode does (Quarry, Tunnel on/off, Stairs, Scan, Mine ores).
+     * Shift opens the quick settings for that mode; Ctrl+Shift opens the Mining page.
+     */
     private static void useMineClick(net.minecraft.world.entity.player.Player player) {
         if (menuChord(player)) {
             openToolMenu();
+            return;
+        }
+        if (player.isShiftKeyDown() && !MineTool.bindAim) {
+            Minecraft.getInstance().setScreen(new MineTweakScreen());
             return;
         }
         MineTool.click(player);
@@ -780,14 +802,9 @@ public final class WrightsInput {
         if (!shift) {
             return;
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
-                || WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
-            WrightsClientState.cycleBuildTool(event.getScrollDeltaY() > 0.0D ? -1 : 1);
-            event.setCanceled(true);
-        } else if (MineTool.active()) {
-            MineTool.cycleStyle(event.getScrollDeltaY() > 0.0D ? -1 : 1);
-            event.setCanceled(true);
-        }
+        // One list: past the last tool of a main mode, Shift+scroll goes on into the next one.
+        WrightsClientState.shiftScroll(event.getScrollDeltaY() > 0.0D ? -1 : 1);
+        event.setCanceled(true);
     }
 
     private static void openCaptureMenu() {

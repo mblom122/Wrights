@@ -71,6 +71,7 @@ public enum WrightJadeProvider implements IEntityComponentProvider, StreamServer
                     ? Component.translatable("hud.wrights.info_wright_wait_items_named", drone.currentBlock().getHoverName())
                     : Component.translatable("hud.wrights.info_wright_wait_items");
             case DroneEntity.WAIT_CHUNK -> Component.translatable("hud.wrights.info_wright_wait_chunk");
+            case DroneEntity.WAIT_TUNNEL -> Component.translatable("hud.wrights.info_wright_wait_tunnel");
             case DroneEntity.WAIT_IDLE -> Component.translatable("hud.wrights.info_wright_idle");
             case DroneEntity.WAIT_HOME -> Component.translatable("hud.wrights.info_wright_home");
             case DroneEntity.WAIT_SHELTER -> Component.translatable("hud.wrights.info_wright_shelter");

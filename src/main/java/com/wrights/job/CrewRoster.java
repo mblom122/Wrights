@@ -476,6 +476,11 @@ public final class CrewRoster {
         if (WrightFlights.isReturning(unitId)) {
             return true;
         }
+        return onAnotherJob(player, library, jobId, unitId);
+    }
+
+    /** True when another unfinished job has this wright on its crew. */
+    static boolean onAnotherJob(ServerPlayer player, SchematicLibrary library, UUID jobId, UUID unitId) {
         for (BuildJob other : library.jobsFor(player.getUUID())) {
             if ((jobId != null && other.id().equals(jobId)) || !usesDrones(other) || other.awaitingDrones()) {
                 continue;
@@ -527,6 +532,39 @@ public final class CrewRoster {
     }
 
     /**
+     * One rule for whether a wright from {@code home} may take a queued job, whether it starts from its
+     * home or flies straight on from a finished job: the home reaches the build, its supply is ready, it can
+     * pay for what is still owed, and a job that had personal wrights refills only from the player.
+     */
+    static boolean canJoin(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home, Owed owed) {
+        if (level == null) {
+            return false;
+        }
+        // Jobs that had any personal wrights (pure or mixed) refill from you after a range dock —
+        // not from a wrightport on the build, which looks like a snap onto the site.
+        boolean personalOnly = job.crewSource() == 1 || job.crewSource() == 3;
+        if (personalOnly && home != null) {
+            return false;
+        }
+        if (!coversJob(player, job, home) || !JobSupply.portSupplyReady(level, player, home)) {
+            return false;
+        }
+        if (owed != null && !owed.allows(player, level, job, home)) {
+            return false;
+        }
+        return ShapeJobs.homeCanPay(player, level, job, home);
+    }
+
+    /** What a queued job still owes, or null for a shape stream that has no schematic. */
+    static Owed owedFor(SchematicLibrary library, ServerLevel level, BuildJob job) {
+        if (level == null || job.schematicId() == null) {
+            return null;
+        }
+        Schematic schematic = library.schematic(job.schematicId()).orElse(null);
+        return schematic == null ? null : DroneFleet.owed(level, schematic, job);
+    }
+
+    /**
      * Adds free wrights until the queued count is met.
      * Homes that cannot reach the build are left alone, and ones already reserved from out of range are sent back.
      */
@@ -574,25 +612,27 @@ public final class CrewRoster {
                 }
             }
         }
-        // Jobs that had any personal wrights (pure or mixed) refill from you after a range dock —
-        // not from a wrightport on the build, which looks like a snap onto the site.
-        boolean personalOnly = job.crewSource() == 1 || job.crewSource() == 3;
-        if (need > 0 && level != null) {
+        // A wright already flying home with nothing to do turns around instead of docking first.
+        List<DroneEntity> turned = new ArrayList<>();
+        if (need > 0 && level != null && !JobManager.instant(player)) {
+            for (DroneEntity drone : WrightFlights.returningIn(level, player.getUUID())) {
+                UUID id = drone.unitId();
+                if (ids.size() >= quota || ids.contains(id) || onAnotherJob(player, library, job.id(), id)) {
+                    continue;
+                }
+                if (!canJoin(player, level, job, drone.homePort(), owed)) {
+                    continue;
+                }
+                DroneFleet.releaseHomeWaiter(player, library, id, job.id());
+                ids.add(id);
+                turned.add(drone);
+                changed = true;
+            }
+        }
+        if (ids.size() < quota && level != null) {
             for (WrightHomes.FreeWright free : freeUnits(player, library, job, Integer.MAX_VALUE)) {
                 UUID id = free.unit().id();
-                if (personalOnly && !free.personal()) {
-                    continue;
-                }
-                if (ids.contains(id) || !coversJob(player, job, free.homePort())) {
-                    continue;
-                }
-                if (!JobSupply.portSupplyReady(level, player, free.homePort())) {
-                    continue;
-                }
-                if (owed != null && !owed.allows(player, level, job, free.homePort())) {
-                    continue;
-                }
-                if (!ShapeJobs.homeCanPay(player, level, job, free.homePort())) {
+                if (ids.contains(id) || !canJoin(player, level, job, free.homePort(), owed)) {
                     continue;
                 }
                 // A wright lent from a job that waits for items leaves that job, or both would claim it.
@@ -625,6 +665,15 @@ public final class CrewRoster {
                 && job.crewUnits().containsAll(ids);
         if (changed || !launched) {
             fitCrew(player, library, job, ids);
+            // Hand each turned-around flyer its slot, so no second wright is launched from home for it.
+            for (DroneEntity drone : turned) {
+                int index = job.crewUnits().indexOf(drone.unitId());
+                if (index < 0 || index >= job.hands().size() || job.hands().get(index).entityId != null) {
+                    continue;
+                }
+                drone.continueTo(job.id());
+                job.hands().get(index).entityId = drone.getUUID();
+            }
             if (job.queued() && !job.hasCrew()) {
                 job.setPaused(false);
                 job.clearHold();

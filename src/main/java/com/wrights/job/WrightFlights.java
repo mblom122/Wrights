@@ -218,4 +218,23 @@ public final class WrightFlights {
     static boolean isReturning(UUID unitId) {
         return unitId != null && RETURNING.contains(unitId);
     }
+
+    /** This player's wrights that are flying home in {@code level} right now, so a queued job can turn them around. */
+    static List<DroneEntity> returningIn(ServerLevel level, UUID owner) {
+        List<DroneEntity> found = new ArrayList<>();
+        if (level == null || owner == null) {
+            return found;
+        }
+        for (UUID unit : RETURNING) {
+            Flyer flyer = FLYERS.get(unit);
+            if (flyer == null || flyer.entityId == null || !level.dimension().equals(flyer.dimension)) {
+                continue;
+            }
+            if (level.getEntity(flyer.entityId) instanceof DroneEntity drone && drone.isAlive() && drone.returning()
+                    && !drone.stranded() && unit.equals(drone.unitId()) && owner.equals(drone.ownerId())) {
+                found.add(drone);
+            }
+        }
+        return found;
+    }
 }

@@ -55,6 +55,53 @@ public final class MineBoxes {
         return span(ax, feetY, az, bx, feetY + h - 1, bz);
     }
 
+    /** Lowest Stairs headroom: with less, walking down a step bumps your head on the next one. */
+    public static final int STAIRS_MIN_HEIGHT = 3;
+
+    /**
+     * Stairs: one box per step column, centred sideways on the player like the tunnel. Step {@code k}
+     * (1 to {@code steps}) is {@code k} blocks in front of the feet, and its feet level is {@code k} lower
+     * going down or {@code k} higher going up. Each column is cleared {@code height} blocks up from its
+     * feet level, and the floor under it is left as the step. Going up, the column you stand in is also
+     * cleared, so the first jump has headroom. Forward is a horizontal unit step.
+     */
+    public static java.util.List<int[]> stairs(
+            int feetX, int feetY, int feetZ, int forwardX, int forwardZ, int width, int height, int steps, boolean up) {
+        int w = Math.max(1, width);
+        int h = Math.max(STAIRS_MIN_HEIGHT, height);
+        int n = Math.max(1, steps);
+        int sideX = -forwardZ;
+        int sideZ = forwardX;
+        int sideFrom = -(w - 1) / 2;
+        int sideTo = sideFrom + w - 1;
+        java.util.List<int[]> columns = new java.util.ArrayList<>(n + 1);
+        for (int k = up ? 0 : 1; k <= n; k++) {
+            int feet = feetY + (up ? k : -k);
+            int ax = feetX + forwardX * k + sideX * sideFrom;
+            int az = feetZ + forwardZ * k + sideZ * sideFrom;
+            int bx = feetX + forwardX * k + sideX * sideTo;
+            int bz = feetZ + forwardZ * k + sideZ * sideTo;
+            columns.add(span(ax, feet, az, bx, feet + h - 1, bz));
+        }
+        return columns;
+    }
+
+    /** The smallest box that holds every box in the list, or null for an empty list. */
+    public static int[] bounds(java.util.List<int[]> boxes) {
+        int[] out = null;
+        for (int[] box : boxes) {
+            if (out == null) {
+                out = box.clone();
+                continue;
+            }
+            for (int i = 0; i < 3; i++) {
+                out[i] = Math.min(out[i], box[i]);
+                out[i + 3] = Math.max(out[i + 3], box[i + 3]);
+            }
+        }
+        return out;
+    }
+
     public static int[] span(int ax, int ay, int az, int bx, int by, int bz) {
         return new int[] {
                 Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz),

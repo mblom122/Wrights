@@ -273,6 +273,12 @@ public final class JobManager {
         com.wrights.network.BlueprintNetwork.syncJobs(player);
     }
 
+    /** Stops one of this player's jobs, as the Jobs list Stop button does, and sends the new list. */
+    public static void stop(ServerPlayer player, BuildJob job) {
+        stopOne(player, SchematicLibrary.get(player.getServer()), job, false);
+        com.wrights.network.BlueprintNetwork.syncJobs(player);
+    }
+
     private static void stopOne(ServerPlayer player, SchematicLibrary library, BuildJob job, boolean tell) {
         if (job.finished()) {
             return;
@@ -280,12 +286,13 @@ public final class JobManager {
         if (job.kind() == BuildJob.Kind.COPY && job.resultSchematicId() != null) {
             library.removeSchematic(job.resultSchematicId());
         }
-        if (job.kind() == BuildJob.Kind.PASTE) {
+        // Shape, Exchange and Place stop like a blueprint: the wrights fly on or home instead of vanishing.
+        if (job.kind() == BuildJob.Kind.PASTE || job.kind() == BuildJob.Kind.SHAPE) {
             com.wrights.network.BlueprintNetwork.clearJobHologram(player, job.id());
-            DroneFleet.sendHome(player.getServer(), player, job);
+            freeCrew(player.getServer(), player, library, job);
             archive(library, job, true);
         } else {
-            DroneFleet.discardDrone(player.getServer(), job);
+            freeCrew(player.getServer(), player, library, job);
             library.removeJob(job);
         }
         if (tell) {
@@ -528,10 +535,11 @@ public final class JobManager {
         if (job.kind() == BuildJob.Kind.COPY && job.resultSchematicId() != null && !job.finished()) {
             library.removeSchematic(job.resultSchematicId());
         }
-        if (job.kind() == BuildJob.Kind.PASTE) {
+        if (job.kind() == BuildJob.Kind.PASTE || job.kind() == BuildJob.Kind.SHAPE) {
             BlueprintNetwork.clearJobHologram(player, job.id());
         }
-        DroneFleet.discardDrone(player.getServer(), job);
+        // A removed job's wrights fly on or home, the same as a stopped one.
+        freeCrew(player.getServer(), player, library, job);
         library.removeJob(job);
     }
 
@@ -902,14 +910,14 @@ public final class JobManager {
     }
 
     /** One wright job that breaks every mirrored copy. Drops follow the tool that started it. */
-    public static boolean startMirrorMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool) {
+    public static boolean startMirrorMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, boolean queue) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             if (player != null) {
                 Messages.actionBar(player, "message.wrights.mine_none");
             }
             return false;
         }
-        return startMine(player, schematic, anchor, any, voiding, tool, "Mirror - Mine", 0);
+        return startMine(player, schematic, anchor, any, voiding, tool, "Mirror - Mine", 0, queue);
     }
 
     /**
@@ -920,7 +928,17 @@ public final class JobManager {
         return startMine(player, schematic, anchor, any, voiding, tool, title, drones, false);
     }
 
+    /** What a wright shows while its next block has to wait: the floor for a build, the tunnel for mining. */
+    private static int supportStatus(BuildJob job) {
+        return job.mining() ? DroneEntity.WAIT_TUNNEL : DroneEntity.WAIT_FLOOR;
+    }
+
     public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue) {
+        return startMine(player, schematic, anchor, any, voiding, tool, title, drones, queue, 0);
+    }
+
+    /** {@code first}: how many blocks at the start of the schematic are mined before the rest (a tunnel to a vein). */
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue, int first) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             return false;
         }
@@ -941,15 +959,25 @@ public final class JobManager {
         job.setMining(true);
         job.setMineAny(any);
         job.setMineVoid(voiding);
+        job.setMineFirst(first);
         job.setMineTool(tool);
         job.setBlueprintName(title == null || title.isBlank() ? "Mirror - Mine" : title);
         job.setAnchor(anchor == null ? origin : anchor);
+        // Drops go to the chest bound with Bind inventory, the same one builds take blocks from.
+        com.wrights.blueprint.BlueprintSessions.BlueprintSession session = com.wrights.blueprint.BlueprintSessions.get(player);
+        job.setSupply(session.supplyPos(), session.supplyDimension());
         int wanted = Math.max(0, drones);
         BlockPos far = origin.offset(Math.max(0, schematic.sizeX() - 1), Math.max(0, schematic.sizeY() - 1), Math.max(0, schematic.sizeZ() - 1));
         boolean areaBusy = overlapsJobBoxes(library, player.level().dimension(), origin, far);
-        if (!instant(player) && (CrewRoster.noCrewNow(player, library, job) || (queue && areaBusy))) {
+        // Same queue rule as blueprints and shapes: only Queue builds waits on the list for a wright or the ground.
+        if (queue && !instant(player) && (areaBusy || CrewRoster.noCrewNow(player, library, job))) {
             int room = CrewRoster.crewRoom(schematic, job);
             int quota = wanted > 0 ? Math.min(wanted, room) : room;
+            if (quota <= 0) {
+                library.removeSchematic(schematic.id());
+                Messages.actionBar(player, "message.wrights.drone_block_cap", 0);
+                return false;
+            }
             job.setCrewQuota(quota);
             job.setQueued(true);
             library.addJob(job);
@@ -979,6 +1007,11 @@ public final class JobManager {
             return false;
         }
         library.addJob(job);
+        if (holdForEnergy(player, library, job)) {
+            BlueprintNetwork.showJobHologram(player, job, schematic);
+            BlueprintNetwork.syncJobs(player);
+            return true;
+        }
         if (player.level() instanceof ServerLevel level && !instant(player) && !job.hasCrew()) {
             DroneFleet.ensureDrone(level, player, job, origin);
         }
@@ -1387,6 +1420,19 @@ public final class JobManager {
         if (JobCredits.hold(level, player, library, job)) {
             return;
         }
+        // Mining with nowhere to put the drops: the crew docks, and the job carries on once there is room.
+        if (job.waitKind() == BuildJob.WAIT_FULL) {
+            if (!JobSupply.roomForDrops(level, player, job)) {
+                library.setDirty();
+                return;
+            }
+            job.setWaitKind(BuildJob.WAIT_NONE);
+            job.setQueued(false);
+            job.setStallNoticed(false);
+        } else if (job.mining() && !job.mineVoid() && !job.queued() && !JobSupply.roomForDrops(level, player, job)) {
+            DroneFleet.stall(level, player, library, job, BuildJob.WAIT_FULL);
+            return;
+        }
         if (job.waitKind() == BuildJob.WAIT_ENERGY) {
             int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
             // A job that stalled for energy starts again as soon as the work becomes free.
@@ -1479,7 +1525,7 @@ public final class JobManager {
             int index = i == 0 ? at : WorkPicker.nextSolo(level, player, schematic, job);
             if (index == SUPPORT_WAIT) {
                 job.setWaitKind(BuildJob.WAIT_FLOOR);
-                drone.setWorkStatus(soloShow, ItemStack.EMPTY, DroneEntity.WAIT_FLOOR);
+                drone.setWorkStatus(soloShow, ItemStack.EMPTY, supportStatus(job));
                 break;
             }
             if (index == NEED_ITEMS) {
@@ -1667,7 +1713,7 @@ public final class JobManager {
             // Undo removals can re-schedule fall ticks a tick later — clear hung sand one last time.
             CellPlacement.scrubHangRegion(finishLevel, job);
         }
-        DroneFleet.sendHome(server, player, job);
+        freeCrew(server, player, library, job);
         int removed = Math.max(0, job.undoTotal() - job.skipped() - job.refundCount());
         int returned = job.returned();
         job.markUndone();
@@ -1681,15 +1727,23 @@ public final class JobManager {
                 player, library, job, "hud.wrights.task_undo", JobAnnouncements.withOperations(detail, job));
     }
 
+    /**
+     * The one rule for wrights leaving a job, whether it finished, was undone, or was stopped:
+     * they fly straight on to the next queued job they can take, and only go home when there is none.
+     */
+    static void freeCrew(MinecraftServer server, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (player == null || !DroneFleet.releaseToQueue(server, player, library, job)) {
+            DroneFleet.sendHome(server, player, job);
+        }
+    }
+
     static void finishPaste(MinecraftServer server, SchematicLibrary library, ServerPlayer player, BuildJob job) {
         ServerLevel finishLevel = server.getLevel(job.dimension());
         if (finishLevel != null && !job.mining()) {
             // Drop any fall ticks neighbour places scheduled during the paste so hung sand stays.
             CellPlacement.scrubHangRegion(finishLevel, job);
         }
-        if (player == null || !DroneFleet.releaseToQueue(server, player, library, job)) {
-            DroneFleet.sendHome(server, player, job);
-        }
+        freeCrew(server, player, library, job);
         int placed = job.placed();
         int skipped = job.skipped();
         archive(library, job, false);
@@ -2035,7 +2089,7 @@ public final class JobManager {
                 hand.idle = false;
                 hand.aim = -1;
                 // Stay near the build so this wright can place as soon as the support lands.
-                publishHandStatus(level, player, schematic, job, hand, DroneEntity.WAIT_FLOOR);
+                publishHandStatus(level, player, schematic, job, hand, supportStatus(job));
                 continue;
             }
             if (index == NEED_ITEMS) {
@@ -2106,7 +2160,7 @@ public final class JobManager {
                     waiting = true;
                     hand.waitingOnOthers = true;
                     hand.aim = -1;
-                    handStatus = DroneEntity.WAIT_FLOOR;
+                    handStatus = supportStatus(job);
                     break;
                 }
                 if (at == NEED_ITEMS) {
@@ -2149,7 +2203,7 @@ public final class JobManager {
                 if (entry.secondary() && WorkPicker.supportWaiting(level, job, hand, at, pos, entry)) {
                     waiting = true;
                     hand.waitingOnOthers = true;
-                    handStatus = DroneEntity.WAIT_FLOOR;
+                    handStatus = supportStatus(job);
                     break;
                 }
                 if (job.outsideClip(entry)) {

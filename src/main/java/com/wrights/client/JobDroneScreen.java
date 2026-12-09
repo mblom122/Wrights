@@ -586,6 +586,7 @@ public class JobDroneScreen extends WrightsScaledScreen {
         }
         return switch (reason) {
             case DroneEntity.WAIT_FLOOR -> Component.translatable("hud.wrights.info_wright_wait_floor").getString();
+            case DroneEntity.WAIT_TUNNEL -> Component.translatable("hud.wrights.info_wright_wait_tunnel").getString();
             case DroneEntity.WAIT_ITEMS -> Component.translatable("hud.wrights.info_wright_wait_items").getString();
             case DroneEntity.WAIT_CHUNK -> Component.translatable("hud.wrights.info_wright_wait_chunk").getString();
             case DroneEntity.WAIT_IDLE -> Component.translatable("hud.wrights.info_wright_idle").getString();

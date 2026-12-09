@@ -39,6 +39,9 @@ final class OptionsPanel {
     private int optionOffsetY;
     private int optionShapeAirY;
     private int introAgainY = HIDDEN;
+    private int keyHintsY = HIDDEN;
+    private int keyHintsX;
+    private int keyHintsW;
     private int introAgainX;
     private int introAgainW;
     private Component optionTip;
@@ -174,6 +177,11 @@ final class OptionsPanel {
             s.jobDoneMinusX = controls;
             s.jobDonePlusX = s.jobDoneMinusX + 36;
             local += 24;
+            Component keyHintsState = Component.translatable(WrightsClientConfig.KEY_HINTS.get() ? "menu.wrights.on" : "menu.wrights.off");
+            keyHintsW = Math.max(36, s.font().width(keyHintsState) + 16);
+            keyHintsX = controls;
+            keyHintsY = optionY(local - 3);
+            local += 24;
             Component moveMessages = Component.translatable("menu.wrights.hud_place");
             Component moveModes = Component.translatable("menu.wrights.mode_place");
             s.hudPlaceW = Math.max(120, s.font().width(moveMessages) + 16);
@@ -199,6 +207,7 @@ final class OptionsPanel {
             s.hudPlaceY = HIDDEN;
             s.modePlaceY = HIDDEN;
             introAgainY = HIDDEN;
+            keyHintsY = HIDDEN;
         }
 
         swatchX = controls;
@@ -409,6 +418,13 @@ final class OptionsPanel {
             graphics.drawCenteredString(s.font(), jobDoneCount, s.jobDoneMinusX + 26, s.jobDoneMinY + 4, WrightsUi.TEXT);
             WrightsUi.stepBox(graphics, s.font(), s.jobDonePlusX, s.jobDoneMinY, 16, 16, "+", false, true);
             graphics.drawString(s.font(), Component.translatable("menu.wrights.job_done_min_unit"), s.jobDonePlusX + 22, s.jobDoneMinY + 4, WrightsUi.MUTED, false);
+            if (keyHintsY != HIDDEN) {
+                tipLabel(graphics, mouseX, mouseY, x, keyHintsY + 3, "menu.wrights.key_hints", "menu.wrights.key_hints_hint");
+                boolean keyHints = WrightsClientConfig.KEY_HINTS.get();
+                WrightsUi.choice(graphics, keyHintsX, keyHintsY, keyHintsW, 16, keyHints, false);
+                graphics.drawCenteredString(s.font(), Component.translatable(keyHints ? "menu.wrights.on" : "menu.wrights.off"),
+                        keyHintsX + keyHintsW / 2, keyHintsY + 4, WrightsUi.TEXT);
+            }
             WrightsUi.choice(graphics, s.hudPlaceX, s.hudPlaceY, s.hudPlaceW, 16, true, false);
             graphics.drawCenteredString(s.font(), Component.translatable("menu.wrights.hud_place"), s.hudPlaceX + s.hudPlaceW / 2, s.hudPlaceY + 4, WrightsUi.TEXT);
             if (WrightsUi.tipMark(graphics, s.hudPlaceX, s.hudPlaceY + 4, s.hudPlaceW, mouseX, mouseY)) {
@@ -659,6 +675,10 @@ final class OptionsPanel {
         }
         if (visible(s.modePlaceY) && mouseX >= s.modePlaceX && mouseX < s.modePlaceX + s.modePlaceW && mouseY >= s.modePlaceY && mouseY < s.modePlaceY + 16) {
             s.minecraft().setScreen(new ModePlaceScreen());
+            return true;
+        }
+        if (visible(keyHintsY) && WrightsUi.over(mouseX, mouseY, keyHintsX, keyHintsY, keyHintsW, 16)) {
+            WrightsClientConfig.setKeyHints(!WrightsClientConfig.KEY_HINTS.get());
             return true;
         }
         if (visible(introAgainY) && WrightsUi.over(mouseX, mouseY, introAgainX, introAgainY, introAgainW, 16)) {

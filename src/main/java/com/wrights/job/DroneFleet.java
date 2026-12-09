@@ -424,7 +424,12 @@ public final class DroneFleet {
             }
             parkSolo(level, player, job);
         }
-        JobAnnouncements.stalled(player, library, job, waitKind == BuildJob.WAIT_CREDITS ? "credits" : "energy", returned);
+        String reason = switch (waitKind) {
+            case BuildJob.WAIT_CREDITS -> "credits";
+            case BuildJob.WAIT_FULL -> "full";
+            default -> "energy";
+        };
+        JobAnnouncements.stalled(player, library, job, reason, returned);
         library.setDirty();
     }
 
@@ -707,6 +712,11 @@ public final class DroneFleet {
                 owed.open = true;
                 continue;
             }
+            // A mining job's entries are the blocks to break, not materials to bring: it never owes items.
+            if (job.mining()) {
+                owed.open = true;
+                continue;
+            }
             Item payment = BlockFilters.payment(entry.state());
             if (payment == null && com.wrights.util.BlockExtras.of(entry).isEmpty()) {
                 owed.open = true;
@@ -873,9 +883,17 @@ public final class DroneFleet {
             return true;
         }
         int quota = Math.max(1, next.crewQuota());
-        List<UUID> take = new ArrayList<>();
+        // Same rule as a queued start from home, so a wright never flies on to a job it could not start.
+        Owed owed = CrewRoster.owedFor(library, level, next);
+        List<UUID> take = new ArrayList<>(next.crewUnits());
         for (int i = 0; i < units.size() && take.size() < quota; i++) {
-            take.add(units.get(i));
+            if (!take.contains(units.get(i)) && CrewRoster.canJoin(player, level, next, homes.get(i), owed)) {
+                take.add(units.get(i));
+            }
+        }
+        if (take.size() == next.crewUnits().size()) {
+            flyHome(player, flyers, homes);
+            return true;
         }
         CrewRoster.placeCrew(player, library, next, take);
         if (!next.hasCrew()) {
