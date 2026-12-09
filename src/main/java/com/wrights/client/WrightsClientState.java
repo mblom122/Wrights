@@ -2805,7 +2805,9 @@ public final class WrightsClientState {
                 break;
             }
         }
-        model.apply(model.picks.get(next));
+        // Branch headers (collapsed Build / Blueprint) open to the leaf that is next in
+        // list order: first child when scrolling down, last child when scrolling up.
+        model.apply(model.picks.get(next), direction);
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
         rememberMode();
@@ -2871,20 +2873,28 @@ public final class WrightsClientState {
             return picks.isEmpty() ? -1 : 0;
         }
 
-        private void apply(Pick pick) {
+        /**
+         * @param direction scroll step that landed on this pick ({@code +1} next / down,
+         *                  {@code -1} previous / up). Branch headers use it so entering a
+         *                  closed group does not skip to the remembered or last leaf.
+         */
+        private void apply(Pick pick, int direction) {
             switch (pick.kind) {
-                case ENTER_BUILD -> enterBuildBranch();
+                case ENTER_BUILD -> enterBuildBranch(direction >= 0);
                 case ENTER_SHAPE -> selectShapeTool();
                 case TO_ME -> choosePlaceStyle(1);
                 case BRIDGE -> choosePlaceStyle(2);
                 case STAIRS -> choosePlaceStyle(3);
-                case ENTER_BLUEPRINT, USE -> selectBlueprintTool();
-                case ENTER_NEW -> {
-                    CaptureStyle style = captureStyle == CaptureStyle.MOVE && !hasBox()
-                            ? CaptureStyle.CORNERS
-                            : captureStyle;
-                    selectNewStyle(style);
+                // Closed Blueprint row: next → New (first child), previous → Use (last child).
+                case ENTER_BLUEPRINT -> {
+                    if (direction >= 0) {
+                        enterNewTemplate();
+                    } else {
+                        selectBlueprintTool();
+                    }
                 }
+                case USE -> selectBlueprintTool();
+                case ENTER_NEW -> enterNewTemplate();
                 case ENTER_EXCHANGE -> selectExchangeTool();
                 case ENTER_MIRROR -> {
                     if (WrightsConfig.allowMirrorBlocks()) {
@@ -2897,6 +2907,13 @@ public final class WrightsClientState {
                 }
             }
         }
+    }
+
+    private static void enterNewTemplate() {
+        CaptureStyle style = captureStyle == CaptureStyle.MOVE && !hasBox()
+                ? CaptureStyle.CORNERS
+                : captureStyle;
+        selectNewStyle(style);
     }
 
     private static ShiftBranch shiftBranch() {
@@ -2933,20 +2950,24 @@ public final class WrightsClientState {
         return branchLabel(shiftBranch());
     }
 
-    private static void enterBuildBranch() {
-        if (rememberedBuildLeaf == 2 && WrightsConfig.allowShape()) {
-            selectShapeTool();
-            return;
-        }
-        // A saved Look style is Shape's aim, not a Place tool.
-        if (WrightsClientConfig.placeStyle() == 0 && WrightsConfig.allowShape()) {
-            selectShapeTool();
+    /**
+     * Open the Build group. {@code fromTop} is true when scrolling onto Build from above
+     * (pick the first leaf); false when scrolling up from below (pick the last leaf).
+     */
+    private static void enterBuildBranch(boolean fromTop) {
+        if (fromTop) {
+            if (WrightsConfig.allowShape()) {
+                selectShapeTool();
+                return;
+            }
+            if (WrightsConfig.allowPlaceTool()) {
+                WrightsClientConfig.setPlaceStyle(1);
+                selectPlaceTool();
+            }
             return;
         }
         if (WrightsConfig.allowPlaceTool()) {
-            if (WrightsClientConfig.placeStyle() == 0) {
-                WrightsClientConfig.setPlaceStyle(1);
-            }
+            WrightsClientConfig.setPlaceStyle(3);
             selectPlaceTool();
             return;
         }
