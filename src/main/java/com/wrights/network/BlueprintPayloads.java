@@ -2498,7 +2498,8 @@ public final class BlueprintPayloads {
             String materials,
             String supplyOrder,
             String title,
-            int drones) implements CustomPacketPayload {
+            int drones,
+            boolean queue) implements CustomPacketPayload {
         public static final Type<PlaceCells> TYPE = payloadType("place_cells");
         public static final StreamCodec<RegistryFriendlyByteBuf, PlaceCells> STREAM_CODEC =
                 StreamCodec.of((buf, value) -> value.write(buf), PlaceCells::read);
@@ -2517,6 +2518,7 @@ public final class BlueprintPayloads {
             buf.writeUtf(supplyOrder == null ? "" : supplyOrder, 64);
             buf.writeUtf(title == null ? "" : title, 64);
             buf.writeVarInt(Math.max(0, drones));
+            buf.writeBoolean(queue);
         }
 
         public static PlaceCells read(RegistryFriendlyByteBuf buf) {
@@ -2537,7 +2539,8 @@ public final class BlueprintPayloads {
                     buf.readUtf(512),
                     buf.readUtf(64),
                     buf.readUtf(64),
-                    buf.readVarInt());
+                    buf.readVarInt(),
+                    buf.readBoolean());
         }
 
         @Override

@@ -272,7 +272,9 @@ public final class ShapeJobs {
             long seed,
             String supplyOrder,
             String title,
-            int drones) {
+            int drones,
+            boolean queue,
+            boolean deferSupplies) {
         if (player == null || cells == null || cells.isEmpty()) {
             return false;
         }
@@ -292,7 +294,8 @@ public final class ShapeJobs {
                     Math.max(max.getY(), at.getY()),
                     Math.max(max.getZ(), at.getZ()));
         }
-        if (JobManager.overlapsJobBoxes(library, player.level().dimension(), min, max)) {
+        if (JobManager.overlapsJobBoxes(library, player.level().dimension(), min, max)
+                && !(queue && !JobManager.instant(player))) {
             Messages.actionBar(player, "message.wrights.build_overlap");
             return false;
         }
@@ -373,8 +376,8 @@ public final class ShapeJobs {
                 voidBlocks,
                 false,
                 supplyOrder,
-                false,
-                false,
+                queue,
+                deferSupplies && queue,
                 false,
                 false,
                 false);

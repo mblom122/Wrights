@@ -2464,7 +2464,8 @@ public final class WrightsClientState {
                 WrightsClientConfig.SHAPE_MATERIALS.get(),
                 WrightsClientConfig.SHAPE_SUPPLY.get(),
                 title,
-                WrightsClientConfig.droneCountFor(true)));
+                WrightsClientConfig.droneCountFor(true),
+                WrightsClientConfig.QUEUE_JOBS.get()));
         return true;
     }
 

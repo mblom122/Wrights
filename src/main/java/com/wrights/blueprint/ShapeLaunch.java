@@ -318,6 +318,8 @@ public final class ShapeLaunch {
             }
         }
         String title = payload.title() == null || payload.title().isBlank() ? "Place" : payload.title();
+        boolean queue = payload.queue();
+        boolean deferSupplies = payload.force() && queue && !creative;
         boolean ok = ShapeJobs.startPlaceCells(
                 player,
                 cells,
@@ -328,12 +330,12 @@ public final class ShapeLaunch {
                 seed,
                 ShapeSupply.encode(ShapeSupply.parse(payload.supplyOrder())),
                 title,
-                Math.max(0, payload.drones()));
+                Math.max(0, payload.drones()),
+                queue,
+                deferSupplies);
         if (!ok) {
             Messages.actionBar(player, "message.wrights.shape_failed");
-            return;
         }
-        Messages.actionBar(player, "message.wrights.shape_started", cells.size());
     }
 
     /**
