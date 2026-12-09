@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -223,6 +224,12 @@ public final class SelectionRenderer {
         boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
         int budget = Math.max(1, previewBudget());
         int total = shapeLocal.size();
+        // Rank among cells that will actually be built, in shape order, so the ghost is that cell's block.
+        int[] placeRank = exchange ? null : new int[total];
+        if (placeRank != null) {
+            Arrays.fill(placeRank, -1);
+        }
+        int openCount = 0;
         // Keep only the nearest `budget` cells with a bounded max-heap — never allocate
         // order/distance arrays the size of a huge shape (that was crashing the menu open).
         prepare(budget);
@@ -271,9 +278,6 @@ public final class SelectionRenderer {
             double dy = wy + 0.5D - camera.y;
             double dz = wz + 0.5D - camera.z;
             double distance = dx * dx + dy * dy + dz * dz;
-            if (distance > limit) {
-                continue;
-            }
             BlockState world = minecraft.level.getBlockState(cursor.set(wx, wy, wz));
             if (exchange) {
                 // Ghosts mark solids Exchange will swap (Void only controls whether drops return).
@@ -287,7 +291,13 @@ public final class SelectionRenderer {
                 } else if (exchange && exchangeMatch.needsLook()) {
                     continue;
                 }
-            } else if (!voidBlocks && !world.isAir()) {
+            } else if (!receivesBlock(world, voidBlocks, false)) {
+                continue;
+            }
+            if (placeRank != null) {
+                placeRank[i] = openCount++;
+            }
+            if (distance > limit) {
                 continue;
             }
             if (filled < budget) {
@@ -308,9 +318,10 @@ public final class SelectionRenderer {
         }
         int keep = filled;
         java.util.Random previewRandom = new java.util.Random(target.asLong() ^ materials.hashCode());
+        int planCount = placeRank == null ? keep : openCount;
         List<BlockState> planned = com.wrights.blueprint.ShapeMaterials.assign(
                 materials,
-                keep,
+                planCount,
                 WrightsClientConfig.shapeFillMode(),
                 WrightsClientConfig.SHAPE_ORDER_BATCH.get(),
                 previewRandom,
@@ -332,7 +343,8 @@ public final class SelectionRenderer {
             int wx = tx + rx;
             int wy = ty + ry;
             int wz = tz + rz;
-            BlockState state = n < planned.size() ? planned.get(n) : null;
+            int planIndex = placeRank == null ? n : placeRank[order[n]];
+            BlockState state = planIndex >= 0 && planIndex < planned.size() ? planned.get(planIndex) : null;
             if (state == null || !ghostVisible(state)) {
                 continue;
             }
@@ -448,7 +460,7 @@ public final class SelectionRenderer {
         if (minecraft.player == null) {
             return;
         }
-        boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
+        boolean replace = WrightsClientConfig.placeReplace() && WrightsConfig.allowShapeVoid();
         drawPlaceCellGhosts(
                 pose,
                 buffers,
@@ -456,7 +468,8 @@ public final class SelectionRenderer {
                 minecraft,
                 materials,
                 WrightsClientState.placePathCells(minecraft.player),
-                voidBlocks);
+                replace,
+                true);
     }
 
     /** Ghost the To me axis line from the aimed block to the player's matching axis value. */
@@ -482,7 +495,8 @@ public final class SelectionRenderer {
                 minecraft,
                 materials,
                 WrightsClientState.placeToMeCells(minecraft.player, start, aim.getDirection()),
-                voidBlocks);
+                voidBlocks,
+                false);
     }
 
     private static void drawPlaceCellGhosts(
@@ -492,7 +506,8 @@ public final class SelectionRenderer {
             Minecraft minecraft,
             List<com.wrights.blueprint.ShapeMaterials.Entry> materials,
             List<BlockPos> cells,
-            boolean voidBlocks) {
+            boolean replace,
+            boolean bridge) {
         if (minecraft.level == null || cells.isEmpty()) {
             return;
         }
@@ -516,7 +531,7 @@ public final class SelectionRenderer {
         java.util.ArrayList<BlockPos> open = new java.util.ArrayList<>(cells.size());
         for (BlockPos cell : cells) {
             BlockState world = minecraft.level.getBlockState(cell);
-            if (!voidBlocks && !world.isAir() && !world.canBeReplaced()) {
+            if (!receivesBlock(world, replace, bridge)) {
                 continue;
             }
             open.add(cell);
@@ -1798,7 +1813,10 @@ public final class SelectionRenderer {
             return;
         }
         pose.pushPose();
-        pose.translate(x - camera.x, y - camera.y, z - camera.z);
+        // 90% of a block, sitting in the middle of the cell.
+        float inset = 0.05F;
+        pose.translate(x - camera.x + inset, y - camera.y + inset, z - camera.z + inset);
+        pose.scale(0.9F, 0.9F, 0.9F);
         MultiBufferSource output = buffers;
         if (alpha < 0.996F && buffers instanceof MultiBufferSource.BufferSource source) {
             int packed = Math.round(alpha * 255.0F);
@@ -1810,6 +1828,23 @@ public final class SelectionRenderer {
         renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         }
         pose.popPose();
+    }
+
+    /**
+     * A cell gets a ghost when a block will be placed there.
+     * Bridge without Replace only fills air and fluids. Shape and To me also replace grass and other replaceable blocks unless void is on, which replaces solids too.
+     */
+    private static boolean receivesBlock(BlockState world, boolean replace, boolean bridge) {
+        if (world == null || world.isAir()) {
+            return true;
+        }
+        if (replace) {
+            return true;
+        }
+        if (bridge) {
+            return !world.getFluidState().isEmpty() && world.canBeReplaced();
+        }
+        return world.canBeReplaced();
     }
 
     /** Source water and lava have no block model, but the preview still draws them. */

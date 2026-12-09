@@ -67,6 +67,7 @@
 - A wright that finishes a job flies straight to the next queued job instead of docking at home first.
 - Bridge leaves existing blocks in place. Shift+right-click Bridge and choose Replace to build over them. A path with nothing empty to fill is not queued.
 - Shape, Place, Blueprint, Exchange, and Copy keep a world hologram while the job is building, the same block ghosts, yellow outline, and blue pin as the aim preview. A queued job uses the queue outline color. Quarry, Dig with me, and Find ores queue when Queue builds is on and the ground is already busy.
+- Ghost blocks are 90% of a block and sit in the middle of the cell. Each cell that will be built shows the block that goes there, including grass and other replaceable blocks. Larger builds no longer leave a hole on every other cell.
 
 ## 0.2.0
 

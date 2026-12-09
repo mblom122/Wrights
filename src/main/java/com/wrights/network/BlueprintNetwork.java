@@ -1177,15 +1177,11 @@ public final class BlueprintNetwork {
                 mine));
     }
 
-    /** Keeps a big build under the packet cap by stepping through it, so the ghost still shows. */
+    /** Every cell that still needs a block, up to the preview cap. Stepping used to leave empty holes. */
     private static java.util.List<BlueprintPayloads.Bit> hologramBits(BuildJob job, Schematic schematic) {
-        // Active job ghosts are redrawn often — cap harder than menu previews so huge spheres stay playable.
-        int limit = Math.max(1, Math.min(2048, com.wrights.WrightsConfig.previewSampleBudget()));
-        // One pass: estimate step from remaining work, then sample. Avoids a full 65k walk just to count.
+        int limit = Math.max(1, com.wrights.WrightsConfig.maxPreviewBlocks());
         int remaining = Math.max(1, job.total() - job.placed() - job.skipped());
-        int step = Math.max(1, (remaining + limit - 1) / limit);
         java.util.List<BlueprintPayloads.Bit> bits = new java.util.ArrayList<>(Math.min(remaining, limit));
-        int seen = 0;
         for (Schematic.Entry entry : schematic.entries()) {
             if (bits.size() >= limit) {
                 break;
@@ -1193,10 +1189,7 @@ public final class BlueprintNetwork {
             if (job.outsideClip(entry) || job.isSettled(entry.x(), entry.y(), entry.z())) {
                 continue;
             }
-            if (seen % step == 0) {
-                bits.add(new BlueprintPayloads.Bit(entry.x(), entry.y(), entry.z(), net.minecraft.world.level.block.Block.getId(entry.state())));
-            }
-            seen++;
+            bits.add(new BlueprintPayloads.Bit(entry.x(), entry.y(), entry.z(), net.minecraft.world.level.block.Block.getId(entry.state())));
         }
         return bits;
     }
