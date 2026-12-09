@@ -212,6 +212,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        WrightsUi.scrim(graphics, this.width, this.height);
         WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
     }
 
@@ -238,20 +239,19 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, flipY - 12, "screen.wrights.flip", "screen.wrights.flip_hint");
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, pasteY - 12, "screen.wrights.paste_options", "screen.wrights.paste_options_hint");
         graphics.disableScissor();
-        String title = WrightsClientState.editName == null || WrightsClientState.editName.isEmpty()
-                ? Component.translatable("screen.wrights.adjust_edit").getString()
-                : WrightsClientState.editName;
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(title, panelW - 24), panelX + 14, panelY + 8, WrightsUi.COPPER, false);
+        Component title = WrightsClientState.editName == null || WrightsClientState.editName.isEmpty()
+                ? Component.translatable("screen.wrights.adjust_edit")
+                : Component.literal(WrightsClientState.editName);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, title, null);
         WrightsUi.scrollBar(graphics, panelX + panelW - 5, bodyTop, bodyViewH, bodyScroll, contentH);
         if (helpTip != null) {
-            graphics.renderTooltip(this.font, this.font.split(helpTip, 240), mouseX, mouseY);
+            WrightsUi.tooltip(graphics, this.font, helpTip, mouseX, mouseY);
         }
     }
 
     private void drawHeaderHelp(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String titleKey, String hintKey) {
         Component title = Component.translatable(titleKey);
-        graphics.drawString(this.font, title, x, y, WrightsUi.BLUE, false);
-        if (WrightsUi.helpMark(graphics, this.font, mouseX, mouseY, x + this.font.width(title) + 4, y - 2, hintKey)) {
+        if (WrightsUi.tipLabel(graphics, this.font, x, y, title.getString(), WrightsUi.TEXT, mouseX, mouseY, true)) {
             helpTip = Component.translatable(hintKey);
         }
     }

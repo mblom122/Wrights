@@ -205,7 +205,7 @@ public class FolderLoadScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 14, panelY + 12, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         renderList(graphics, mouseX, mouseY);
         renderDetail(graphics);
     }

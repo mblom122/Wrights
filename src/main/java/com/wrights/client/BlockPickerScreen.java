@@ -234,7 +234,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         layoutLists();
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 12, panelY + 10, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         rebuild(false);
         int rows = Math.max(1, (listH - 4) / CELL);
         int maxScroll = Math.max(0, (shown.size() + COLS - 1) / COLS - rows);

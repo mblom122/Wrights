@@ -266,7 +266,7 @@ public class ImportExportScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 14, panelY + 12, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         graphics.drawString(this.font, Component.translatable("screen.wrights.transfer_sub"), panelX + 14, panelY + 26, WrightsUi.MUTED, false);
         graphics.drawString(this.font, this.font.plainSubstrByWidth(selectionLine.getString(), panelW - 28), panelX + 14, panelY + 40, selectedId == null ? WrightsUi.MUTED : WrightsUi.TEXT, false);
         graphics.drawString(this.font, Component.translatable("screen.wrights.transfer_clip"), leftX, bodyY - 12, WrightsUi.COPPER, false);

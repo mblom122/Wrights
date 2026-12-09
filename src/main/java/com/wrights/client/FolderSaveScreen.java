@@ -115,7 +115,7 @@ public class FolderSaveScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, panelX + 14, panelY + 12, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         int hintY = panelY + 26;
         for (var line : this.font.split(Component.translatable("screen.wrights.folder_save_hint"), panelW - 28)) {
             graphics.drawString(this.font, line, panelX + 14, hintY, WrightsUi.MUTED, false);

@@ -196,12 +196,12 @@ public class MaterialsScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         Component title = Component.translatable(shortage ? "menu.wrights.need_title" : "menu.wrights.materials_title");
-        graphics.drawString(this.font, title, panelX + 14, panelY + 8, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, title, null);
         boolean creative = this.minecraft.player != null && com.wrights.item.FreeWork.of(this.minecraft.player) && !this.minecraft.player.isSpectator();
         boolean queue = WrightsClientConfig.QUEUE_JOBS.get();
         String hintKey = creative ? "menu.wrights.materials_creative" : shortage ? (queue ? "menu.wrights.need_hint_queue" : "menu.wrights.need_hint") : "menu.wrights.materials_hint";
         Component hint = Component.translatable(hintKey);
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(hint.getString(), panelW - 28), panelX + 14, panelY + 20, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, this.font.plainSubstrByWidth(hint.getString(), panelW - 28), panelX + 14, panelY + WrightsUi.PLATE_H + 4, WrightsUi.MUTED, false);
         if (!loaded) {
             graphics.drawString(this.font, Component.translatable("menu.wrights.materials_loading"), panelX + 18, listY + 6, WrightsUi.MUTED, false);
             return;
