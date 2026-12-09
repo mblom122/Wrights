@@ -45,7 +45,9 @@ public final class Mirror {
     public static int copyCount(int copies, int axes) {
         int mask = axes & 7;
         if (mask != 0) {
-            return 1 << Integer.bitCount(mask);
+            int count = 1 << Integer.bitCount(mask);
+            // X with Z also mirrors over the diagonal, which doubles the copies.
+            return (mask & AXIS_X) != 0 && (mask & AXIS_Z) != 0 ? count * 2 : count;
         }
         return clampCopies(copies);
     }
@@ -449,7 +451,54 @@ public final class Mirror {
                 }
             });
         }
+        if ((mask & AXIS_X) != 0 && (mask & AXIS_Z) != 0) {
+            // X and Z together also mirror over the diagonal, so a block in line with the anchor
+            // gets copies on all four sides, and one off the line gets eight, like a kaleidoscope.
+            List<Shot> flat = new ArrayList<>();
+            flat.add(new Shot() {
+                @Override
+                public BlockPos move(BlockPos pos) {
+                    return pos;
+                }
+
+                @Override
+                public BlockState restyle(BlockState state) {
+                    return state;
+                }
+            });
+            flat.addAll(shots);
+            for (Shot base : flat) {
+                shots.add(new Shot() {
+                    @Override
+                    public BlockPos move(BlockPos pos) {
+                        BlockPos at = base.move(pos);
+                        return at == null ? null : swapXZ(at, anchor);
+                    }
+
+                    @Override
+                    public BlockState restyle(BlockState state) {
+                        BlockState styled = base.restyle(state);
+                        return shapes ? diagonal(styled) : styled;
+                    }
+                });
+            }
+        }
         return shots;
+    }
+
+    /** Swaps the X and Z distance from the anchor: a reflection over the diagonal through its middle. */
+    private static BlockPos swapXZ(BlockPos pos, BlockPos anchor) {
+        long x = anchor.getX() + (long) (pos.getZ() - anchor.getZ());
+        long z = anchor.getZ() + (long) (pos.getX() - anchor.getX());
+        if (x > Integer.MAX_VALUE || x < Integer.MIN_VALUE || z > Integer.MAX_VALUE || z < Integer.MIN_VALUE) {
+            return null;
+        }
+        return new BlockPos((int) x, pos.getY(), (int) z);
+    }
+
+    /** East and south swap, and west and north. A quarter turn then an east-west flip is that reflection. */
+    private static BlockState diagonal(BlockState state) {
+        return state.rotate(Rotation.CLOCKWISE_90).mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK);
     }
 
     /** Keep the clicked side when it is this axis. Otherwise the copy sits on the positive side. */

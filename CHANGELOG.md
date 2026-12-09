@@ -76,6 +76,7 @@
 - Mirror keeps Blocks or Blueprints when you scroll back to it or pick up the controller again. Before, it always went back to Blocks.
 - Use template no longer builds mirrored copies when Mirror was last set to Blueprints. Only the Mirror tool mirrors a blueprint.
 - Mirror Blocks places on grass, snow, and other replaceable blocks, and stacks slabs, the same as a normal place. Replace blocks still only decides whether the copies may overwrite blocks.
+- Mirror in Axis mode with X and Z both on also mirrors over the diagonal. A block in line with the anchor gets a copy on all four sides instead of only the opposite one, and a block off the line gets eight, with stairs and facing turned to match.
 - Mirror set to 1 copy no longer says the copy lands on the build itself.
 
 ## 0.2.0
