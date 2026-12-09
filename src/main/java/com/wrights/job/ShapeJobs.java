@@ -617,9 +617,20 @@ public final class ShapeJobs {
         if (scan > cap || job.shapeCenter() == null) {
             return java.util.List.of();
         }
+        // shapeCenter is the formula origin, not the pin. blocksPinned anchors its target,
+        // so passing the origin shifts the mesh and one face falls outside the job clip.
+        BlockPos pinLocal = com.wrights.blueprint.Shapes.pinLocal(
+                kind,
+                job.shapeSize(),
+                job.shapeHeight(),
+                job.shapeThickness(),
+                job.shapeHollow(),
+                job.shapeAxis(),
+                job.shapePivot());
+        BlockPos pin = job.shapeCenter().offset(pinLocal);
         java.util.List<BlockPos> cells = com.wrights.blueprint.Shapes.blocksPinned(
                 kind,
-                job.shapeCenter(),
+                pin,
                 job.shapeSize(),
                 job.shapeHeight(),
                 job.shapeThickness(),
@@ -678,7 +689,9 @@ public final class ShapeJobs {
             int dx = at.getX() - origin.getX();
             int dy = at.getY() - origin.getY();
             int dz = at.getZ() - origin.getZ();
-            if (dx < 0 || dy < 0 || dz < 0 || dx > Short.MAX_VALUE || dy > Short.MAX_VALUE || dz > Short.MAX_VALUE) {
+            if (dx < 0 || dy < 0 || dz < 0
+                    || dx >= job.boxSizeX() || dy >= job.boxSizeY() || dz >= job.boxSizeZ()
+                    || dx > Short.MAX_VALUE || dy > Short.MAX_VALUE || dz > Short.MAX_VALUE) {
                 continue;
             }
             bits.add(new BlueprintPayloads.Bit((short) dx, (short) dy, (short) dz, net.minecraft.world.level.block.Block.getId(state)));

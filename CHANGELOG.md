@@ -62,6 +62,7 @@
 - `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.
 
 ### Fixes
+- A shape job's hologram shows every cell at 90% size, the same as the aim preview. A 3×3×3 cube no longer loses a face when the job starts.
 - Shape jobs with Queue builds on queue again when you start another build while one is already flying — including over the same ground. They start when the first job finishes or a wright is free, instead of saying "Could not start the shape job".
 - A wright already on a job stays there. The next build waits in the queue instead of taking that wright, and the "Press B for blueprints" line no longer hides the queued message.
 - Place → To me and Bridge now respect Queue builds. A second path waits on the job list instead of being dropped.
