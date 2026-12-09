@@ -22,6 +22,7 @@ import com.wrights.research.ResearchNode;
 
 /** The Mining page: the controller's module slots, style, box size or scan, and the switches for Mining mode. */
 final class MiningPanel {
+    private static final String FOLD_MORE = "mining.more";
     private static final int STEP_BOX = 14;
     private static final int SLOT = 18;
     private static final int SLOT_GAP = 3;
@@ -40,6 +41,7 @@ final class MiningPanel {
     private int styleY = -1;
     private int voidY = -1;
     private int tunnelY = -1;
+    private int foldY = -1;
     /** Left edge of the first module slot, or -1 when the slots are not drawn. */
     private int slotsX = -1;
     private int slotsY;
@@ -61,6 +63,7 @@ final class MiningPanel {
         steppers.clear();
         voidY = -1;
         tunnelY = -1;
+        foldY = -1;
         slotsX = -1;
         fitted = 0;
         tip = null;
@@ -108,21 +111,13 @@ final class MiningPanel {
         WrightsUi.sectionBreak(graphics, x, y, w);
         y += 8;
         if (style == MineTool.ORES) {
-            y = drawScan(graphics, x, y, w, lineEnd);
+            y = drawScan(graphics, mouseX, mouseY, x, y, w, lineEnd);
         } else {
             y = drawSize(graphics, mouseX, mouseY, x, y, w, lineEnd, style == MineTool.DIG);
         }
 
         if (WrightsConfig.allowMineVoid()) {
-            WrightsUi.sectionBreak(graphics, x, y, w);
-            y += 8;
-            WrightsUi.section(graphics, s.font(), x, y, "menu.wrights.mine_options", lineEnd);
-            y += 14;
-            voidY = y;
-            drawCheck(graphics, x, y, WrightsClientConfig.mineVoid(), "menu.wrights.mine_void");
-            y += 16;
-            y = drawWrapped(graphics, Component.translatable("menu.wrights.mine_void_hint"), x + 16, y, w - 16, WrightsUi.MUTED);
-            y += 4;
+            y = drawMore(graphics, mouseX, mouseY, x, y, w);
         }
 
         // The key reminder is the first thing to go on a short window; it must not run under Use and Close.
@@ -133,6 +128,29 @@ final class MiningPanel {
             y += 8;
             drawWrapped(graphics, how, x, y, w, WrightsUi.MUTED);
         }
+    }
+
+    /** Void mined blocks, folded away so the main page stays short. */
+    private int drawMore(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w) {
+        boolean voidOn = WrightsClientConfig.mineVoid();
+        Component summary = voidOn
+                ? Component.translatable("menu.wrights.mine_void")
+                : Component.translatable("menu.wrights.off");
+        boolean open = WrightsClientConfig.foldOpen(FOLD_MORE);
+        foldY = y;
+        boolean foldHover = WrightsUi.over(mouseX, mouseY, x, y, w, WrightsUi.FOLD_H);
+        WrightsUi.fold(graphics, s.font(), x, y, w, Component.translatable("menu.wrights.fold_more"),
+                open ? null : summary, open, foldHover);
+        if (foldHover) {
+            tip = Component.translatable("menu.wrights.fold_more_hint");
+        }
+        y += WrightsUi.FOLD_H + (open ? 6 : 4);
+        if (!open) {
+            return y;
+        }
+        voidY = y;
+        drawSwitch(graphics, mouseX, mouseY, x, y, w, voidOn, "menu.wrights.mine_void", "menu.wrights.mine_void_hint");
+        return y + 16;
     }
 
     /** The module slots of the held controller, right-aligned on the title row. A click takes a module out. */
@@ -155,7 +173,7 @@ final class MiningPanel {
         for (int i = 0; i < ControllerModules.SLOTS; i++) {
             int slotX = slotsX + i * (SLOT + SLOT_GAP);
             boolean filled = i < modules.size();
-            WrightsUi.slot(graphics, slotX, y, over == i && filled ? WrightsUi.COPPER : 0xFF3D4E5E);
+            WrightsUi.slot(graphics, slotX, y, over == i && filled ? WrightsUi.COPPER : WrightsUi.STEEL);
             if (filled) {
                 WrightsUi.slotItem(graphics, s.font(), modules.get(i), slotX, y, SLOT);
             }
@@ -196,12 +214,12 @@ final class MiningPanel {
             y += 14;
         }
         y += 2;
-        graphics.drawString(s.font(), Component.translatable("menu.wrights.mine_step_hint"), x, y, 0xFF667480, false);
+        graphics.drawString(s.font(), Component.translatable("menu.wrights.mine_step_hint"), x, y, WrightsUi.DISABLED, false);
         return y + 14;
     }
 
     /** Find ores: what a pulse costs and reaches, what is marked now, and the tunnel switch. */
-    private int drawScan(GuiGraphics graphics, int x, int y, int w, int lineEnd) {
+    private int drawScan(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, int lineEnd) {
         WrightsUi.section(graphics, s.font(), x, y, "menu.wrights.mine_scan", lineEnd);
         y += 14;
         int cost = FreeWork.of(s.minecraft().player) ? 0 : WrightsConfig.scanEnergy();
@@ -217,24 +235,27 @@ final class MiningPanel {
         graphics.drawString(s.font(), marked, x, y, marks > 0 ? WrightsUi.SIZE : WrightsUi.MUTED, false);
         y += 16;
         tunnelY = y;
-        drawCheck(graphics, x, y, WrightsClientConfig.oreTunnel(), "menu.wrights.mine_tunnel");
-        y += 16;
-        y = drawWrapped(graphics, Component.translatable("menu.wrights.mine_tunnel_hint"), x + 16, y, w - 16, WrightsUi.MUTED);
-        return y + 4;
+        drawSwitch(graphics, mouseX, mouseY, x, y, w, WrightsClientConfig.oreTunnel(),
+                "menu.wrights.mine_tunnel", "menu.wrights.mine_tunnel_hint");
+        return y + 16;
     }
 
-    private void drawCheck(GuiGraphics graphics, int x, int y, boolean on, String label) {
-        graphics.fill(x, y, x + 12, y + 12, 0xFF18222C);
-        WrightsUi.border(graphics, x, y, 12, 12, on ? WrightsUi.COPPER : 0xFF3D4E5E);
-        if (on) {
-            graphics.fill(x + 3, y + 3, x + 9, y + 9, WrightsUi.COPPER);
+    private void drawSwitch(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, boolean on, String label, String hint) {
+        String title = s.font().plainSubstrByWidth(Component.translatable(label).getString(), Math.max(8, w - WrightsUi.TOGGLE_LABEL));
+        int hitW = Math.min(w, WrightsUi.TOGGLE_LABEL + s.font().width(title) + 2);
+        boolean hover = WrightsUi.over(mouseX, mouseY, x, y, hitW, 12);
+        WrightsUi.toggle(graphics, x, y, on, hover, true);
+        if (WrightsUi.tipLabel(graphics, s.font(), x + WrightsUi.TOGGLE_LABEL, y + 2, title, WrightsUi.TEXT, mouseX, mouseY, true)) {
+            tip = Component.translatable(hint);
         }
-        graphics.drawString(s.font(), Component.translatable(label), x + 16, y + 2, WrightsUi.TEXT, false);
     }
 
-    private boolean overCheck(double mouseX, double mouseY, int y, String label) {
-        return y >= 0 && mouseY >= y && mouseY < y + 12 && mouseX >= bodyX
-                && mouseX < bodyX + 16 + s.font().width(Component.translatable(label));
+    private boolean overSwitch(double mouseX, double mouseY, int y, String label) {
+        if (y < 0) {
+            return false;
+        }
+        int hitW = Math.min(bodyW, WrightsUi.TOGGLE_LABEL + s.font().width(Component.translatable(label)) + 2);
+        return WrightsUi.over(mouseX, mouseY, bodyX, y, hitW, 12);
     }
 
     private int drawStepper(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, String label, int value, IntConsumer set) {
@@ -242,19 +263,14 @@ final class MiningPanel {
         int plusX = x + w - STEP_BOX;
         int numberW = 30;
         int minusX = plusX - numberW - STEP_BOX;
-        drawStepBox(graphics, mouseX, mouseY, minusX, y, "-");
+        boolean minusHover = WrightsUi.over(mouseX, mouseY, minusX, y, STEP_BOX, STEP_BOX);
+        boolean plusHover = WrightsUi.over(mouseX, mouseY, plusX, y, STEP_BOX, STEP_BOX);
+        WrightsUi.stepBox(graphics, s.font(), minusX, y, STEP_BOX, STEP_BOX, "-", minusHover, true);
         String text = Integer.toString(value);
         graphics.drawString(s.font(), text, minusX + STEP_BOX + (numberW - s.font().width(text)) / 2, y + 3, WrightsUi.SIZE, false);
-        drawStepBox(graphics, mouseX, mouseY, plusX, y, "+");
+        WrightsUi.stepBox(graphics, s.font(), plusX, y, STEP_BOX, STEP_BOX, "+", plusHover, true);
         steppers.add(new Stepper(minusX, plusX, y, value, set));
         return y + 18;
-    }
-
-    private void drawStepBox(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String mark) {
-        boolean hover = mouseX >= x && mouseX < x + STEP_BOX && mouseY >= y && mouseY < y + STEP_BOX;
-        graphics.fill(x, y, x + STEP_BOX, y + STEP_BOX, hover ? WrightsUi.CARD_HOVER : WrightsUi.CARD);
-        WrightsUi.border(graphics, x, y, STEP_BOX, STEP_BOX, hover ? WrightsUi.COPPER : 0xFF3D4E5E);
-        graphics.drawCenteredString(s.font(), mark, x + STEP_BOX / 2, y + 3, hover ? WrightsUi.TEXT : WrightsUi.MUTED);
     }
 
     /** Left edge of style card {@code index}; the last card takes the pixels the division left over. */
@@ -302,7 +318,7 @@ final class MiningPanel {
         int w = styleRight(index) - x;
         WrightsUi.choice(graphics, x, styleY, w, STYLE_H, on, styleAt(mouseX, mouseY) == index, enabled);
         String label = s.font().plainSubstrByWidth(Component.translatable(title).getString(), Math.max(8, w - 12));
-        int color = !enabled ? 0xFF667480 : on ? WrightsUi.TEXT : WrightsUi.MUTED;
+        int color = !enabled ? WrightsUi.DISABLED : on ? WrightsUi.TEXT : WrightsUi.MUTED;
         graphics.drawString(s.font(), label, x + 6, styleY + (STYLE_H - 8) / 2, color, false);
     }
 
@@ -343,11 +359,15 @@ final class MiningPanel {
                 return true;
             }
         }
-        if (overCheck(mouseX, mouseY, tunnelY, "menu.wrights.mine_tunnel")) {
+        if (foldY >= 0 && WrightsUi.over(mouseX, mouseY, bodyX, foldY, bodyW, WrightsUi.FOLD_H)) {
+            WrightsClientConfig.toggleFold(FOLD_MORE);
+            return true;
+        }
+        if (overSwitch(mouseX, mouseY, tunnelY, "menu.wrights.mine_tunnel")) {
             WrightsClientConfig.setOreTunnel(!WrightsClientConfig.oreTunnel());
             return true;
         }
-        if (overCheck(mouseX, mouseY, voidY, "menu.wrights.mine_void")) {
+        if (overSwitch(mouseX, mouseY, voidY, "menu.wrights.mine_void")) {
             WrightsClientConfig.setMineVoid(!WrightsClientConfig.mineVoid());
             return true;
         }
