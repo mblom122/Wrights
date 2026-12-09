@@ -40,9 +40,11 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
     private int alongY = -1;
     private int styleLabelY = -1;
     private int styleChoicesY = -1;
+    private int styleChoicesY2 = -1;
     private int offsetY = -1;
     private int widthY = -1;
     private int replaceY = -1;
+    private int stairsDirY = -1;
     private int toMeHeightY = -1;
     private int circleMountY = -1;
     private int rotateY = -1;
@@ -71,6 +73,8 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
         labelW = Math.max(labelW, this.font.width(Component.translatable("screen.wrights.shape_tweak_height")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("screen.wrights.shape_tweak_length")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_aim")));
+        labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_stairs_dir")));
+        labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_stairs_height")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_bridge_offset")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_bridge_width")));
         labelW = Math.max(labelW, this.font.width(Component.translatable("menu.wrights.place_replace")));
@@ -90,17 +94,18 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
         boolean look = style == 0;
         boolean toMe = style == 1;
         boolean bridge = WrightsClientConfig.placeBridgeStyle();
+        boolean stairs = WrightsClientConfig.placeStairsStyle();
         boolean line = look && WrightsClientConfig.exchangeForm().line();
         boolean showFormDims = look;
-        boolean pathDims = bridge;
         boolean circleMount = WrightsClientConfig.placeCircleForm();
         boolean yawRotate = WrightsClientConfig.placeFormYawRotatable();
         int rows = 1 // title
-                + 1 // build mode label
-                + 1 // build mode choices (Look / To me / Bridge)
+                + 1 // style label
+                + 2 // Look / To me, then Bridge / Stairs
                 + (showFormDims && !line ? 1 : 0) // size
                 + (showFormDims && (line || WrightsClientConfig.exchangeKind().usesHeight()) ? 1 : 0)
-                + (pathDims ? 3 : 0) // offset + width + replace
+                + (bridge ? 3 : 0) // offset + width + keep/replace
+                + (stairs ? 3 : 0) // offset + width + up/down
                 + (toMe ? 2 : 0) // width + height
                 + (circleMount ? 1 : 0) // floor / wall
                 + (yawRotate ? 1 : 0) // rotate left/right
@@ -118,11 +123,13 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
         int plusX = valueX + fieldW + 2;
         int y = panelY + PAD + 12 + GAP;
 
-        sizeY = alongY = styleLabelY = styleChoicesY = offsetY = widthY = replaceY = toMeHeightY = circleMountY = rotateY = matsLabelY = matsRowY = -1;
+        sizeY = alongY = styleLabelY = styleChoicesY = styleChoicesY2 = offsetY = widthY = replaceY = stairsDirY = toMeHeightY = circleMountY = rotateY = matsLabelY = matsRowY = -1;
 
         styleLabelY = y;
         y += ROW + GAP;
         styleChoicesY = y;
+        y += ROW + GAP;
+        styleChoicesY2 = y;
         y += ROW + GAP;
 
         if (showFormDims && !line) {
@@ -137,7 +144,7 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
             step(plusX, y, "+", () -> nudgeAlong(1));
             y += ROW + GAP;
         }
-        if (pathDims) {
+        if (bridge) {
             offsetY = y;
             step(minusX, y, "-", () -> nudgeOffset(-1));
             step(plusX, y, "+", () -> nudgeOffset(1));
@@ -147,6 +154,18 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
             step(plusX, y, "+", () -> nudgeWidth(1));
             y += ROW + GAP;
             replaceY = y;
+            y += ROW + GAP;
+        }
+        if (stairs) {
+            offsetY = y;
+            step(minusX, y, "-", () -> nudgeOffset(-1));
+            step(plusX, y, "+", () -> nudgeOffset(1));
+            y += ROW + GAP;
+            widthY = y;
+            step(minusX, y, "-", () -> nudgeWidth(-1));
+            step(plusX, y, "+", () -> nudgeWidth(1));
+            y += ROW + GAP;
+            stairsDirY = y;
             y += ROW + GAP;
         }
         if (toMe) {
@@ -236,24 +255,47 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
         if (styleChoicesY >= 0) {
             int style = WrightsClientConfig.placeStyle();
             int gap = GAP;
-            int choiceW = (panelW - PAD * 2 - gap * 2) / 3;
+            int choiceW = (panelW - PAD * 2 - gap) / 2;
             int choiceX = panelX + PAD;
+            int rightW = panelW - PAD * 2 - choiceW - gap;
             drawChoice(graphics, mouseX, mouseY, choiceX, styleChoicesY, choiceW,
                     style == 0, "menu.wrights.place_aim_look");
-            drawChoice(graphics, mouseX, mouseY, choiceX + choiceW + gap, styleChoicesY, choiceW,
+            drawChoice(graphics, mouseX, mouseY, choiceX + choiceW + gap, styleChoicesY, rightW,
                     style == 1, "menu.wrights.place_aim_me");
-            drawChoice(graphics, mouseX, mouseY, choiceX + (choiceW + gap) * 2, styleChoicesY,
-                    panelW - PAD * 2 - (choiceW + gap) * 2, style == 2, "menu.wrights.place_aim_bridge");
+            if (styleChoicesY2 >= 0) {
+                drawChoice(graphics, mouseX, mouseY, choiceX, styleChoicesY2, choiceW,
+                        style == 2, "menu.wrights.place_aim_bridge");
+                drawChoice(graphics, mouseX, mouseY, choiceX + choiceW + gap, styleChoicesY2, rightW,
+                        style == 3, "menu.wrights.place_aim_stairs");
+            }
         }
         if (offsetY >= 0) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.place_bridge_offset"),
+            String offsetKey = WrightsClientConfig.placeStairsStyle()
+                    ? "menu.wrights.place_stairs_height"
+                    : "menu.wrights.place_bridge_offset";
+            graphics.drawString(this.font, Component.translatable(offsetKey),
                     panelX + PAD, offsetY + 3, WrightsUi.MUTED, false);
             drawValue(graphics, offsetY, WrightsClientConfig.placeBridgeOffset());
         }
         if (widthY >= 0) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.place_bridge_width"),
+            String widthKey = WrightsClientConfig.placeStairsStyle()
+                    ? "menu.wrights.place_stairs_width"
+                    : "menu.wrights.place_bridge_width";
+            graphics.drawString(this.font, Component.translatable(widthKey),
                     panelX + PAD, widthY + 3, WrightsUi.MUTED, false);
             drawValue(graphics, widthY, WrightsClientConfig.placeBridgeWidth());
+        }
+        if (stairsDirY >= 0) {
+            boolean up = WrightsClientConfig.placeStairsUp();
+            int gap = GAP;
+            int choiceW = (panelW - PAD * 2 - gap) / 2;
+            int choiceX = panelX + PAD;
+            int rightW = panelW - PAD * 2 - choiceW - gap;
+            drawChoice(graphics, mouseX, mouseY, choiceX, stairsDirY, choiceW, up, "menu.wrights.place_stairs_up");
+            drawChoice(graphics, mouseX, mouseY, choiceX + choiceW + gap, stairsDirY, rightW, !up, "menu.wrights.place_stairs_down");
+            if (hit(mouseX, mouseY, choiceX, stairsDirY, panelW - PAD * 2, ROW)) {
+                tip = Component.translatable("menu.wrights.place_stairs_dir_hint");
+            }
         }
         if (replaceY >= 0) {
             boolean replace = WrightsClientConfig.placeReplace();
@@ -342,22 +384,41 @@ public class PlaceTweakScreen extends WrightsScaledScreen {
     protected boolean mouseClickedScaled(double mouseX, double mouseY, int button) {
         if (button == 0 && styleChoicesY >= 0) {
             int gap = GAP;
-            int choiceW = (panelW - PAD * 2 - gap * 2) / 3;
+            int choiceW = (panelW - PAD * 2 - gap) / 2;
             int choiceX = panelX + PAD;
-            int rightW = panelW - PAD * 2 - (choiceW + gap) * 2;
+            int rightW = panelW - PAD * 2 - choiceW - gap;
             if (hit(mouseX, mouseY, choiceX, styleChoicesY, choiceW, ROW)) {
                 WrightsClientConfig.setPlaceStyle(0);
                 rebuild();
                 return true;
             }
-            if (hit(mouseX, mouseY, choiceX + choiceW + gap, styleChoicesY, choiceW, ROW)) {
+            if (hit(mouseX, mouseY, choiceX + choiceW + gap, styleChoicesY, rightW, ROW)) {
                 WrightsClientConfig.setPlaceStyle(1);
                 rebuild();
                 return true;
             }
-            if (hit(mouseX, mouseY, choiceX + (choiceW + gap) * 2, styleChoicesY, rightW, ROW)) {
+            if (styleChoicesY2 >= 0 && hit(mouseX, mouseY, choiceX, styleChoicesY2, choiceW, ROW)) {
                 WrightsClientConfig.setPlaceStyle(2);
                 rebuild();
+                return true;
+            }
+            if (styleChoicesY2 >= 0 && hit(mouseX, mouseY, choiceX + choiceW + gap, styleChoicesY2, rightW, ROW)) {
+                WrightsClientConfig.setPlaceStyle(3);
+                rebuild();
+                return true;
+            }
+        }
+        if (button == 0 && stairsDirY >= 0) {
+            int gap = GAP;
+            int choiceW = (panelW - PAD * 2 - gap) / 2;
+            int choiceX = panelX + PAD;
+            int rightW = panelW - PAD * 2 - choiceW - gap;
+            if (hit(mouseX, mouseY, choiceX, stairsDirY, choiceW, ROW)) {
+                WrightsClientConfig.setPlaceStairsUp(true);
+                return true;
+            }
+            if (hit(mouseX, mouseY, choiceX + choiceW + gap, stairsDirY, rightW, ROW)) {
+                WrightsClientConfig.setPlaceStairsUp(false);
                 return true;
             }
         }

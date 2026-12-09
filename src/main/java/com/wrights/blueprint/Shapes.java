@@ -65,7 +65,7 @@ public final class Shapes {
      * are oriented without the Shape orientation controls.
      * Floor / Wall are plates: equal-sides uses a single Size; otherwise Width × Height.
      * Pillar = vertical 1×1 post; Beam = horizontal 1-thick line across your look.
-     * Stairs (Place Look) is a manual form like Floor — not shown on the Exchange page.
+     * Stairs is a Place style (a real staircase), not an Exchange preset.
      * Legacy id 6 (square) maps to {@link #FLOOR}. Id 5 is {@link #STAIRS}.
      */
     public enum ExchangeForm {
@@ -111,6 +111,11 @@ public final class Shapes {
             }
             ExchangeForm[] all = values();
             return all[Mth.clamp(id, 0, all.length - 1)];
+        }
+
+        /** Floor, Wall, Pillar, Beam, Circle. Stairs is a Place style, not an Exchange preset. */
+        public static java.util.List<ExchangeForm> exchangeForms() {
+            return java.util.List.of(FLOOR, WALL, PILLAR, BEAM, CIRCLE);
         }
 
         public String langKey() {

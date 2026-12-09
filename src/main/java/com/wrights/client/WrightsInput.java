@@ -709,10 +709,11 @@ public final class WrightsInput {
                 event.setCanceled(true);
                 return;
             }
-            // Place Bridge: Ctrl+scroll adjusts how far ahead the path builds (1–12).
+            // Place Bridge / Stairs: Ctrl+scroll adjusts how far ahead the path builds (1–12).
             if (WrightsClientState.placeToolActive()
                     && com.wrights.WrightsConfig.allowPlaceTool()
-                    && com.wrights.WrightsClientConfig.placePathStyle()) {
+                    && (com.wrights.WrightsClientConfig.placePathStyle()
+                            || com.wrights.WrightsClientConfig.placeStairsStyle())) {
                 int step = event.getScrollDeltaY() > 0.0D ? 1 : -1;
                 com.wrights.WrightsClientConfig.setPlaceBridgeOffset(
                         com.wrights.WrightsClientConfig.placeBridgeOffset() + step);

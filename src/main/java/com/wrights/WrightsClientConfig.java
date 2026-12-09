@@ -161,7 +161,7 @@ public final class WrightsClientConfig {
             .comment("Last build sub-tool. 0 use template, 1 mirror, 2 shape, 3 bind inventory, 4 exchange, 5 place.")
             .defineInRange("lastBuildTool", 0, 0, 5);
     public static final ModConfigSpec.IntValue PLACE_STYLE = BUILDER
-            .comment("Place build mode: 0 Look, 1 To me, 2 Bridge. Legacy 3 (old Stairs aim) maps to Look + Stairs form.")
+            .comment("Place build mode: 0 Look, 1 To me, 2 Bridge, 3 Stairs.")
             .defineInRange("placeStyle", 0, 0, 3);
     public static final ModConfigSpec.IntValue PLACE_BRIDGE_OFFSET = BUILDER
             .comment("Blocks in front of the player for Bridge / Stairs path modes. Max 12.")
@@ -809,21 +809,29 @@ public final class WrightsClientConfig {
     }
 
     /**
-     * Place build mode: 0 Look, 1 To me, 2 Bridge.
-     * Legacy stored 3 (Stairs aim) maps to Look so players can pick the Stairs form.
+     * Place build mode: 0 Look, 1 To me, 2 Bridge, 3 Stairs.
+     * A saved Look + Stairs form (the old box) reads as Stairs too.
      */
     public static int placeStyle() {
         int raw = PLACE_STYLE.get();
         if (raw == 3) {
-            return 0; // legacy Stairs aim → Look (pick Stairs form)
+            return 3;
         }
-        return clamp(raw, 0, 2);
+        int clamped = clamp(raw, 0, 2);
+        if (clamped == 0 && exchangeForm().stairsPath()) {
+            return 3;
+        }
+        return clamped;
     }
 
     public static void setPlaceStyle(int style) {
-        int next = clamp(style, 0, 2);
+        int next = clamp(style, 0, 3);
+        if (next != 3 && exchangeForm().stairsPath()) {
+            applyExchangeForm(com.wrights.blueprint.Shapes.ExchangeForm.FLOOR.ordinal(),
+                    net.minecraft.client.Minecraft.getInstance().player);
+        }
         PLACE_STYLE.set(next);
-        if (!placePathStyle()) {
+        if (next != 2) {
             com.wrights.client.WrightsClientState.bridgeActive = false;
         }
         save();
@@ -834,9 +842,9 @@ public final class WrightsClientConfig {
         return placeStyle() == 2;
     }
 
-    /** Look + Stairs form — manual form placement (not a walking-path toggle). */
+    /** Stairs style — a stepped run ahead of you, up or down. Not a walking toggle. */
     public static boolean placeStairsStyle() {
-        return placeStyle() == 0 && exchangeForm().stairsPath();
+        return placeStyle() == 3;
     }
 
     /** Bridge mode — RMB toggles continuous path placing while you walk. */

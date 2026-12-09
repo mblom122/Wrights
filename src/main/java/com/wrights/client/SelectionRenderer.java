@@ -191,6 +191,20 @@ public final class SelectionRenderer {
         if (formPresets) {
             WrightsClientConfig.enforceExchangeLineFootprint();
         }
+        // Stairs: stepped cells (up or down), not the old square footprint.
+        if (place && WrightsClientConfig.placeStairsStyle()) {
+            boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
+            drawPlaceCellGhosts(
+                    pose,
+                    buffers,
+                    camera,
+                    minecraft,
+                    materials,
+                    WrightsClientState.placePathCells(minecraft.player),
+                    voidBlocks,
+                    false);
+            return;
+        }
         // Bridge / To me: multi-cell path ghosts instead of a form footprint.
         if (place && WrightsClientConfig.placePathStyle()) {
             drawPlacePathGhosts(pose, buffers, camera, minecraft, materials);

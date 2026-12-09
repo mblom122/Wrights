@@ -1016,11 +1016,12 @@ final class ShapeMenuPanel {
     private int renderPlaceBody(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int leftW, int lineEnd) {
         y = beginSection(graphics, mouseX, mouseY, x, y, lineEnd,
                 "menu.wrights.place_aim", "menu.wrights.place_aim_hint", true);
-        y = drawTriple(graphics, mouseX, mouseY, x, y, leftW,
+        y = drawQuad(graphics, mouseX, mouseY, x, y, leftW,
                 WrightsClientConfig.placeStyle(),
                 "menu.wrights.place_aim_look",
                 "menu.wrights.place_aim_me",
                 "menu.wrights.place_aim_bridge",
+                "menu.wrights.place_aim_stairs",
                 "place_style");
         y += 4;
 
@@ -1028,10 +1029,23 @@ final class ShapeMenuPanel {
         boolean look = style == 0;
         boolean toMe = style == 1;
         boolean bridge = WrightsClientConfig.placeBridgeStyle();
+        boolean stairs = WrightsClientConfig.placeStairsStyle();
         Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
 
         if (bridge) {
             y = drawPathOffsetWidth(graphics, mouseX, mouseY, x, y, leftW, false);
+        }
+        if (stairs) {
+            y = drawPathOffsetWidth(graphics, mouseX, mouseY, x, y, leftW, true);
+            drawField(graphics, mouseX, mouseY, x, y,
+                    "menu.wrights.place_stairs_dir", "menu.wrights.place_stairs_dir_hint");
+            y += 12;
+            y = drawPair(graphics, mouseX, mouseY, x, y, leftW,
+                    !WrightsClientConfig.placeStairsUp(),
+                    "menu.wrights.place_stairs_up",
+                    "menu.wrights.place_stairs_down",
+                    "place_stairs_dir");
+            y += 4;
         }
 
         if (toMe) {
@@ -1354,20 +1368,7 @@ final class ShapeMenuPanel {
         int sectionGap = 6;
         int cardW = Math.max(36, (width - gap * (cols - 1)) / cols);
         if (formPresets()) {
-            java.util.List<Shapes.ExchangeForm> forms = placeMode
-                    ? java.util.List.of(
-                            Shapes.ExchangeForm.FLOOR,
-                            Shapes.ExchangeForm.WALL,
-                            Shapes.ExchangeForm.PILLAR,
-                            Shapes.ExchangeForm.BEAM,
-                            Shapes.ExchangeForm.CIRCLE,
-                            Shapes.ExchangeForm.STAIRS)
-                    : java.util.List.of(
-                            Shapes.ExchangeForm.FLOOR,
-                            Shapes.ExchangeForm.WALL,
-                            Shapes.ExchangeForm.PILLAR,
-                            Shapes.ExchangeForm.BEAM,
-                            Shapes.ExchangeForm.CIRCLE);
+            java.util.List<Shapes.ExchangeForm> forms = Shapes.ExchangeForm.exchangeForms();
             int rows = Math.max(1, (forms.size() + cols - 1) / cols);
             int cursor = y;
             graphics.drawString(font, Component.translatable("menu.wrights.exchange_form_presets"), x, cursor, WrightsUi.MUTED, false);
@@ -1500,7 +1501,7 @@ final class ShapeMenuPanel {
         ShapeMaterials.FillMode mode = WrightsClientConfig.shapeFillMode();
         int batch = WrightsClientConfig.SHAPE_ORDER_BATCH.get();
         // Bridge / Stairs use path cells — not the Exchange form footprint (world ghosts already do).
-        if (placeMode && WrightsClientConfig.placePathStyle()) {
+        if (placeMode && (WrightsClientConfig.placePathStyle() || WrightsClientConfig.placeStairsStyle())) {
             refreshPlacePathPreview(materials, mode, batch);
             return;
         }
@@ -1581,7 +1582,9 @@ final class ShapeMenuPanel {
             int batch) {
         int offset = Math.max(1, WrightsClientConfig.placeBridgeOffset());
         int width = Math.max(1, WrightsClientConfig.placeBridgeWidth());
-        long key = previewPathKey(offset, width, false, true, materials, mode, batch);
+        boolean stairs = WrightsClientConfig.placeStairsStyle();
+        boolean up = WrightsClientConfig.placeStairsUp();
+        long key = previewPathKey(offset, width, stairs, up, materials, mode, batch);
         if (key == previewKey) {
             return;
         }
@@ -1591,8 +1594,8 @@ final class ShapeMenuPanel {
                 net.minecraft.core.Direction.SOUTH,
                 offset,
                 width,
-                false,
-                true);
+                stairs,
+                up);
         if (mesh.isEmpty()) {
             previewGhosts = List.of();
             previewBlocks = 0;

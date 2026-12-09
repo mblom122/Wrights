@@ -195,6 +195,27 @@ public final class WrightsClientState {
     }
 
     public static CaptureStyle captureStyle = CaptureStyle.CORNERS;
+
+    /**
+     * One row of the Shift mode list. Depth 0 is a main mode, 1 a sub-mode, 2 a sub-sub-mode.
+     * The selected path is marked so the open branch stays obvious.
+     */
+    public static final class ShiftRow {
+        public final String labelKey;
+        public final int depth;
+        public final boolean on;
+        public final boolean enabled;
+        /** Shown in place of Selected when the row cannot be chosen yet. */
+        public final String lockedKey;
+
+        private ShiftRow(String labelKey, int depth, boolean on, boolean enabled, String lockedKey) {
+            this.labelKey = labelKey;
+            this.depth = depth;
+            this.on = on;
+            this.enabled = enabled;
+            this.lockedKey = lockedKey;
+        }
+    }
     public static boolean boxDragging;
     public static boolean moveGrabbed;
     /** Ticks the mode list stays up after a change. One second. */
@@ -702,6 +723,8 @@ public final class WrightsClientState {
     private static int rememberedStyle = -1;
     private static int rememberedTool = -1;
     private static String rememberedBuild = "";
+    /** Last Shape (2) or Place (5) leaf, so scrolling back to Build restores that sub-mode. */
+    private static int rememberedBuildLeaf = 5;
 
     private static int currentBuildTool() {
         if (mirrorAim) {
@@ -786,12 +809,17 @@ public final class WrightsClientState {
             WrightsClientConfig.setMirrorBlocks(true);
         } else if (tool == 2 && WrightsConfig.allowShape()) {
             shapeAim = true;
+            rememberedBuildLeaf = 2;
         } else if (tool == 3) {
             bindSupply = true;
         } else if (tool == 4 && WrightsConfig.allowExchange()) {
             exchangeAim = true;
+            if (WrightsClientConfig.exchangeForm().stairsPath()) {
+                WrightsClientConfig.applyExchangeForm(Shapes.ExchangeForm.FLOOR.ordinal(), null);
+            }
         } else if (tool == 5 && WrightsConfig.allowPlaceTool()) {
             placeAim = true;
+            rememberedBuildLeaf = 5;
         }
         rememberedTool = currentBuildTool();
     }
@@ -2043,7 +2071,7 @@ public final class WrightsClientState {
                 BlockHitResult aim = shapeLookHit();
                 return aim == null ? null : Shapes.lookCorner(aim.getBlockPos(), aim.getDirection());
             }
-            if (WrightsClientConfig.placePathStyle()) {
+            if (WrightsClientConfig.placePathStyle() || WrightsClientConfig.placeStairsStyle()) {
                 return placePathCell(minecraft.player);
             }
             if (shapeLookSnapActive()) {
@@ -2275,6 +2303,19 @@ public final class WrightsClientState {
                     "Place - Bridge",
                     !voidBlocks);
         }
+        if (WrightsClientConfig.placeStairsStyle()) {
+            boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
+            if (!sendPlaceCells(
+                    placePathCells(minecraft.player),
+                    voidBlocks,
+                    force,
+                    "Place - Stairs",
+                    false)) {
+                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_nowhere"), true);
+                return false;
+            }
+            return true;
+        }
         if (style == 1) {
             BlockHitResult aim = shapeLookHit();
             if (aim == null) {
@@ -2365,8 +2406,8 @@ public final class WrightsClientState {
                 player.getDirection(),
                 Math.max(1, WrightsClientConfig.placeBridgeOffset()),
                 Math.max(1, WrightsClientConfig.placeBridgeWidth()),
-                false,
-                true);
+                WrightsClientConfig.placeStairsStyle(),
+                WrightsClientConfig.placeStairsUp());
     }
 
     /**
@@ -2667,6 +2708,38 @@ public final class WrightsClientState {
         rememberMode();
     }
 
+    /**
+     * Shift list, in order: Build, Blueprint, Exchange, Mirror.
+     * The open main mode stays expanded through its sub-modes and sub-sub-modes.
+     */
+    public static List<ShiftRow> shiftRows() {
+        return shiftModel().rows;
+    }
+
+    /** Hotbar title: main mode and the selected leaf (Shape · Circle, Stairs · Up, …). */
+    public static Component shiftTask() {
+        return Component.translatable("hud.wrights.task_path",
+                Component.translatable(branchLabel(shiftBranch())),
+                shiftAnnounce());
+    }
+
+    /** Name used in the "Changed to" line after a Shift scroll. */
+    public static Component shiftAnnounce() {
+        if (shapeToolActive()) {
+            Shapes.Kind kind = Shapes.Kind.byId(WrightsClientConfig.SHAPE_KIND.get());
+            return Component.translatable("hud.wrights.task_shape_kind",
+                    Component.translatable("menu.wrights.shape_kind_" + kind.name().toLowerCase()));
+        }
+        if (placeToolActive() && WrightsClientConfig.placeStairsStyle()) {
+            return Component.translatable("hud.wrights.task_stairs",
+                    Component.translatable(WrightsClientConfig.placeStairsUp()
+                            ? "menu.wrights.place_stairs_up"
+                            : "menu.wrights.place_stairs_down"));
+        }
+        String leaf = shiftLeafKey();
+        return Component.translatable(leaf);
+    }
+
     public static void cycleBuildTool(int direction) {
         mainPicker = false;
         if (mode == Mode.SAVING) {
@@ -2674,95 +2747,319 @@ public final class WrightsClientState {
             styleAnnounce = true;
             return;
         }
-        int styles = styleSteps();
-        int extras = 2
-                + (WrightsConfig.allowPlaceTool() ? 1 : 0)
-                + (WrightsConfig.allowMirror() ? 1 : 0)
-                + (WrightsConfig.allowShape() ? 1 : 0)
-                + (WrightsConfig.allowExchange() ? 1 : 0);
-        int count = styles + extras;
-        int next = Math.floorMod(buildToolSlot() + direction, count);
-        if (next < styles) {
-            selectNewStyle(styleAt(next));
-        } else {
-            int tool = next - styles;
-            int cursor = 0;
-            if (tool == cursor++) {
-                selectBuildTool(false);
-            } else if (WrightsConfig.allowPlaceTool() && tool == cursor++) {
-                selectPlaceTool();
-            } else if (WrightsConfig.allowMirror() && tool == cursor++) {
-                selectMirrorTool();
-            } else if (WrightsConfig.allowExchange() && tool == cursor++) {
-                selectExchangeTool();
-            } else if (WrightsConfig.allowShape() && tool == cursor++) {
-                selectShapeTool();
-            } else {
-                selectBuildTool(true);
+        ShiftModel model = shiftModel();
+        if (model.picks.isEmpty()) {
+            styleHudTicks = STYLE_HUD_TICKS;
+            styleAnnounce = true;
+            return;
+        }
+        int current = model.currentSlot();
+        if (current < 0) {
+            current = 0;
+        }
+        int next = current;
+        for (int step = 0; step < model.picks.size(); step++) {
+            next = Math.floorMod(next + direction, model.picks.size());
+            if (model.picks.get(next).enabled) {
+                break;
             }
         }
+        model.apply(model.picks.get(next));
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
         rememberMode();
     }
 
-    private static int styleSteps() {
-        return hasBox() ? CaptureStyle.values().length : CaptureStyle.values().length - 1;
+    private enum ShiftBranch {
+        BUILD,
+        BLUEPRINT,
+        EXCHANGE,
+        MIRROR
     }
 
-    private static CaptureStyle styleAt(int offset) {
-        if (offset <= 0) {
-            return CaptureStyle.CORNERS;
-        }
-        if (offset == 1) {
-            return CaptureStyle.BOX;
-        }
-        return CaptureStyle.MOVE;
+    private enum PickKind {
+        ENTER_BUILD,
+        ENTER_SHAPE,
+        SHAPE_KIND,
+        LOOK,
+        TO_ME,
+        BRIDGE,
+        STAIRS,
+        STAIRS_UP,
+        STAIRS_DOWN,
+        ENTER_BLUEPRINT,
+        ENTER_NEW,
+        CAPTURE,
+        USE,
+        BIND,
+        ENTER_EXCHANGE,
+        EXCHANGE_FORM,
+        ENTER_MIRROR,
+        MIRROR_BLOCKS,
+        MIRROR_PLANS
     }
 
-    /** New template styles, then Use template, Place, Mirror, Exchange, Shape, and Bind inventory. */
-    private static int buildToolSlot() {
-        if (mode == Mode.CAPTURE) {
-            int offset = switch (captureStyle) {
-                case BOX -> 1;
-                case MOVE -> hasBox() ? 2 : 0;
-                case CORNERS -> 0;
-            };
-            return Math.min(offset, styleSteps() - 1);
+    private record Pick(PickKind kind, int arg, boolean enabled, int row) {
+    }
+
+    private static final class ShiftModel {
+        private final List<ShiftRow> rows = new ArrayList<>();
+        private final List<Pick> picks = new ArrayList<>();
+
+        private void header(String key, int depth, boolean on) {
+            rows.add(new ShiftRow(key, depth, on, true, null));
         }
-        int slot = styleSteps();
-        if (mode == Mode.BUILD && !bindSupply && bindPort == null && !mirrorAim && !shapeAim && !exchangeAim && !placeAim) {
+
+        private void choice(String key, int depth, boolean on, boolean enabled, String locked, PickKind kind, int arg) {
+            rows.add(new ShiftRow(key, depth, on, enabled, locked));
+            picks.add(new Pick(kind, arg, enabled, rows.size() - 1));
+        }
+
+        private int currentSlot() {
+            int slot = -1;
+            for (int i = 0; i < picks.size(); i++) {
+                if (rows.get(picks.get(i).row).on) {
+                    slot = i;
+                }
+            }
             return slot;
         }
-        slot++;
+
+        private void apply(Pick pick) {
+            switch (pick.kind) {
+                case ENTER_BUILD -> enterBuildBranch();
+                case ENTER_SHAPE -> selectShapeTool();
+                case SHAPE_KIND -> {
+                    selectShapeTool();
+                    WrightsClientConfig.setShapeKind(pick.arg);
+                }
+                case LOOK -> choosePlaceStyle(0);
+                case TO_ME -> choosePlaceStyle(1);
+                case BRIDGE -> choosePlaceStyle(2);
+                case STAIRS -> choosePlaceStyle(3);
+                case STAIRS_UP -> chooseStairs(true);
+                case STAIRS_DOWN -> chooseStairs(false);
+                case ENTER_BLUEPRINT, USE -> selectBlueprintTool();
+                case ENTER_NEW -> {
+                    CaptureStyle style = captureStyle == CaptureStyle.MOVE && !hasBox()
+                            ? CaptureStyle.CORNERS
+                            : captureStyle;
+                    selectNewStyle(style);
+                }
+                case CAPTURE -> selectNewStyle(CaptureStyle.values()[Mth.clamp(pick.arg, 0, CaptureStyle.values().length - 1)]);
+                case BIND -> selectBindTool();
+                case ENTER_EXCHANGE -> selectExchangeTool();
+                case EXCHANGE_FORM -> {
+                    selectExchangeTool();
+                    WrightsClientConfig.applyExchangeForm(pick.arg, Minecraft.getInstance().player);
+                }
+                case ENTER_MIRROR -> {
+                    if (WrightsConfig.allowMirrorBlocks()) {
+                        selectMirrorTool();
+                    } else {
+                        selectMirrorPlans();
+                    }
+                }
+                case MIRROR_BLOCKS -> selectMirrorTool();
+                case MIRROR_PLANS -> selectMirrorPlans();
+                default -> {
+                }
+            }
+        }
+    }
+
+    private static ShiftBranch shiftBranch() {
+        if (mode == Mode.CAPTURE || mode == Mode.SAVING) {
+            return ShiftBranch.BLUEPRINT;
+        }
+        if (shapeAim || placeAim) {
+            return ShiftBranch.BUILD;
+        }
+        if (exchangeAim) {
+            return ShiftBranch.EXCHANGE;
+        }
+        if (mirrorAim) {
+            return ShiftBranch.MIRROR;
+        }
+        return ShiftBranch.BLUEPRINT;
+    }
+
+    private static String branchLabel(ShiftBranch branch) {
+        return switch (branch) {
+            case BUILD -> "hud.wrights.main_build";
+            case BLUEPRINT -> "hud.wrights.mode_blueprint";
+            case EXCHANGE -> "hud.wrights.tool_exchange";
+            case MIRROR -> "hud.wrights.tool_mirror";
+        };
+    }
+
+    private static String shiftLeafKey() {
+        ShiftModel model = shiftModel();
+        int slot = model.currentSlot();
+        if (slot >= 0) {
+            return model.rows.get(model.picks.get(slot).row).labelKey;
+        }
+        return branchLabel(shiftBranch());
+    }
+
+    private static void enterBuildBranch() {
+        if (rememberedBuildLeaf == 2 && WrightsConfig.allowShape()) {
+            selectShapeTool();
+            return;
+        }
         if (WrightsConfig.allowPlaceTool()) {
-            if (mode == Mode.BUILD && placeAim) {
-                return slot;
-            }
-            slot++;
-        }
-        if (WrightsConfig.allowMirror()) {
-            if (mode == Mode.BUILD && mirrorAim) {
-                return slot;
-            }
-            slot++;
-        }
-        if (WrightsConfig.allowExchange()) {
-            if (mode == Mode.BUILD && exchangeAim) {
-                return slot;
-            }
-            slot++;
+            selectPlaceTool();
+            return;
         }
         if (WrightsConfig.allowShape()) {
-            if (mode == Mode.BUILD && shapeAim) {
-                return slot;
+            selectShapeTool();
+        }
+    }
+
+    private static void choosePlaceStyle(int style) {
+        selectPlaceTool();
+        WrightsClientConfig.setPlaceStyle(style);
+        rememberedBuildLeaf = 5;
+    }
+
+    private static void chooseStairs(boolean up) {
+        if (!placeAim || !WrightsClientConfig.placeStairsStyle()) {
+            selectPlaceTool();
+            WrightsClientConfig.setPlaceStyle(3);
+        }
+        WrightsClientConfig.setPlaceStairsUp(up);
+        rememberedBuildLeaf = 5;
+    }
+
+    /** Shape forms in the same order as the Shape page: flat, then volume. */
+    private static List<Shapes.Kind> shapeMenuKinds() {
+        List<Shapes.Kind> flat = new ArrayList<>();
+        List<Shapes.Kind> volume = new ArrayList<>();
+        for (Shapes.Kind kind : Shapes.Kind.values()) {
+            if (kind.volume()) {
+                volume.add(kind);
+            } else {
+                flat.add(kind);
             }
-            slot++;
         }
-        if (mode == Mode.BUILD && (bindSupply || bindPort != null)) {
-            return slot;
+        flat.addAll(volume);
+        return flat;
+    }
+
+    private static ShiftModel shiftModel() {
+        ShiftModel menu = new ShiftModel();
+        ShiftBranch here = shiftBranch();
+        boolean showBuild = WrightsConfig.allowShape() || WrightsConfig.allowPlaceTool();
+        if (showBuild) {
+            boolean open = here == ShiftBranch.BUILD;
+            if (open) {
+                menu.header("hud.wrights.main_build", 0, true);
+            } else {
+                menu.choice("hud.wrights.main_build", 0, false, true, null, PickKind.ENTER_BUILD, 0);
+            }
+            if (open) {
+                if (WrightsConfig.allowShape()) {
+                    if (shapeAim) {
+                        menu.header("hud.wrights.tool_shape", 1, true);
+                        int selected = WrightsClientConfig.SHAPE_KIND.get();
+                        for (Shapes.Kind kind : shapeMenuKinds()) {
+                            menu.choice(
+                                    "menu.wrights.shape_kind_" + kind.name().toLowerCase(),
+                                    2,
+                                    kind.ordinal() == selected,
+                                    true,
+                                    null,
+                                    PickKind.SHAPE_KIND,
+                                    kind.ordinal());
+                        }
+                    } else {
+                        menu.choice("hud.wrights.tool_shape", 1, false, true, null, PickKind.ENTER_SHAPE, 0);
+                    }
+                }
+                if (WrightsConfig.allowPlaceTool()) {
+                    int style = WrightsClientConfig.placeStyle();
+                    boolean stairs = placeAim && WrightsClientConfig.placeStairsStyle();
+                    menu.choice("menu.wrights.place_aim_look", 1, placeAim && style == 0, true, null, PickKind.LOOK, 0);
+                    menu.choice("menu.wrights.place_aim_me", 1, placeAim && style == 1, true, null, PickKind.TO_ME, 0);
+                    menu.choice("menu.wrights.place_aim_bridge", 1, placeAim && style == 2, true, null, PickKind.BRIDGE, 0);
+                    if (stairs) {
+                        menu.header("menu.wrights.place_aim_stairs", 1, true);
+                        boolean up = WrightsClientConfig.placeStairsUp();
+                        menu.choice("menu.wrights.place_stairs_up", 2, up, true, null, PickKind.STAIRS_UP, 0);
+                        menu.choice("menu.wrights.place_stairs_down", 2, !up, true, null, PickKind.STAIRS_DOWN, 0);
+                    } else {
+                        menu.choice("menu.wrights.place_aim_stairs", 1, false, true, null, PickKind.STAIRS, 0);
+                    }
+                }
+            }
         }
-        return styleSteps();
+        boolean blueprint = here == ShiftBranch.BLUEPRINT;
+        if (blueprint) {
+            menu.header("hud.wrights.mode_blueprint", 0, true);
+            boolean making = mode == Mode.CAPTURE;
+            if (making) {
+                menu.header("hud.wrights.tool_new", 1, true);
+                boolean canMove = hasBox();
+                menu.choice("hud.wrights.mode_corners", 2, captureStyle == CaptureStyle.CORNERS, true, null, PickKind.CAPTURE, 0);
+                menu.choice("hud.wrights.mode_box", 2, captureStyle == CaptureStyle.BOX, true, null, PickKind.CAPTURE, 1);
+                menu.choice(
+                        "hud.wrights.mode_move",
+                        2,
+                        canMove && captureStyle == CaptureStyle.MOVE,
+                        canMove,
+                        canMove ? null : "hud.wrights.mode_move_need",
+                        PickKind.CAPTURE,
+                        2);
+            } else {
+                menu.choice("hud.wrights.tool_new", 1, false, true, null, PickKind.ENTER_NEW, 0);
+            }
+            boolean useOn = mode == Mode.BUILD && !bindSupply && bindPort == null
+                    && !mirrorAim && !shapeAim && !exchangeAim && !placeAim;
+            menu.choice("hud.wrights.tool_build", 1, useOn, true, null, PickKind.USE, 0);
+            boolean bindOn = mode == Mode.BUILD && (bindSupply || bindPort != null);
+            menu.choice("hud.wrights.tool_bind", 1, bindOn, true, null, PickKind.BIND, 0);
+        } else {
+            menu.choice("hud.wrights.mode_blueprint", 0, false, true, null, PickKind.ENTER_BLUEPRINT, 0);
+        }
+        if (WrightsConfig.allowExchange()) {
+            boolean open = here == ShiftBranch.EXCHANGE;
+            if (open) {
+                menu.header("hud.wrights.tool_exchange", 0, true);
+                Shapes.ExchangeForm current = WrightsClientConfig.exchangeForm();
+                if (current.stairsPath()) {
+                    current = Shapes.ExchangeForm.FLOOR;
+                }
+                for (Shapes.ExchangeForm form : Shapes.ExchangeForm.exchangeForms()) {
+                    menu.choice(form.langKey(), 1, form == current, true, null, PickKind.EXCHANGE_FORM, form.ordinal());
+                }
+            } else {
+                menu.choice("hud.wrights.tool_exchange", 0, false, true, null, PickKind.ENTER_EXCHANGE, 0);
+            }
+        }
+        if (WrightsConfig.allowMirror()) {
+            boolean open = here == ShiftBranch.MIRROR;
+            if (open) {
+                menu.header("hud.wrights.tool_mirror", 0, true);
+                boolean allowBlocks = WrightsConfig.allowMirrorBlocks();
+                boolean allowPlans = WrightsConfig.allowMirrorBlueprints();
+                boolean wantBlocks = WrightsClientConfig.mirrorBlocks();
+                if (wantBlocks && !allowBlocks) {
+                    wantBlocks = false;
+                }
+                if (!wantBlocks && !allowPlans) {
+                    wantBlocks = allowBlocks;
+                }
+                if (allowBlocks) {
+                    menu.choice("menu.wrights.mirror_blocks", 1, wantBlocks, true, null, PickKind.MIRROR_BLOCKS, 0);
+                }
+                if (allowPlans) {
+                    menu.choice("menu.wrights.mirror_blueprints", 1, !wantBlocks, true, null, PickKind.MIRROR_PLANS, 0);
+                }
+            } else {
+                menu.choice("hud.wrights.tool_mirror", 0, false, true, null, PickKind.ENTER_MIRROR, 0);
+            }
+        }
+        return menu;
     }
 
     /** Use-template / blueprints strip — clears Mirror, Shape, Exchange, and Bind inventory aims. */
@@ -2775,23 +3072,41 @@ public final class WrightsClientState {
     }
 
     public static void selectMirrorTool() {
+        selectMirrorMode(true);
+    }
+
+    /** Mirror a saved blueprint instead of the blocks in the world. */
+    public static void selectMirrorPlans() {
+        selectMirrorMode(false);
+    }
+
+    private static void selectMirrorMode(boolean blocks) {
         selectBuildTool(false);
         mirrorAim = true;
-        WrightsClientConfig.setMirrorBlocks(true);
+        boolean useBlocks = blocks && WrightsConfig.allowMirrorBlocks();
+        if (!useBlocks && !WrightsConfig.allowMirrorBlueprints()) {
+            useBlocks = WrightsConfig.allowMirrorBlocks();
+        }
+        WrightsClientConfig.setMirrorBlocks(useBlocks);
         rememberMode();
     }
 
     public static void selectShapeTool() {
         selectBuildTool(false);
         shapeAim = true;
+        rememberedBuildLeaf = 2;
         rememberMode();
     }
 
     public static void selectExchangeTool() {
         selectBuildTool(false);
         exchangeAim = true;
-        // Re-apply the saved Exchange preset so Kind/Axis match Floor/Wall/Pillar/Beam.
-        WrightsClientConfig.applyExchangeForm(WrightsClientConfig.EXCHANGE_FORM.get(), Minecraft.getInstance().player);
+        // Stairs is a Place style now. Exchange keeps Floor / Wall / Pillar / Beam / Circle.
+        int form = WrightsClientConfig.EXCHANGE_FORM.get();
+        if (Shapes.ExchangeForm.byId(form).stairsPath()) {
+            form = Shapes.ExchangeForm.FLOOR.ordinal();
+        }
+        WrightsClientConfig.applyExchangeForm(form, Minecraft.getInstance().player);
         // Default Void on so look-aim swaps solids instead of skipping every occupied cell.
         if (WrightsConfig.allowShapeVoid() && !WrightsClientConfig.SHAPE_VOID.get()) {
             WrightsClientConfig.setShapeVoid(true);
@@ -2803,8 +3118,12 @@ public final class WrightsClientState {
         selectBuildTool(false);
         placeAim = true;
         bridgeActive = false;
-        // Same form presets as Exchange — Place builds them instead of swapping.
-        WrightsClientConfig.applyExchangeForm(WrightsClientConfig.EXCHANGE_FORM.get(), Minecraft.getInstance().player);
+        rememberedBuildLeaf = 5;
+        // Same form presets as Exchange — Place Look builds them instead of swapping.
+        // Stairs is a path style and does not use that footprint.
+        if (!WrightsClientConfig.placeStairsStyle()) {
+            WrightsClientConfig.applyExchangeForm(WrightsClientConfig.EXCHANGE_FORM.get(), Minecraft.getInstance().player);
+        }
         rememberMode();
     }
 

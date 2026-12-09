@@ -415,7 +415,7 @@ public final class WrightsHud {
         CtrlHelp kind = ctrlHelpKind();
         boolean bridgeScroll = kind == CtrlHelp.SIZE
                 && WrightsClientState.placeToolActive()
-                && WrightsClientConfig.placePathStyle();
+                && (WrightsClientConfig.placePathStyle() || WrightsClientConfig.placeStairsStyle());
         String titleKey = switch (kind) {
             case SIZE -> bridgeScroll ? "hud.wrights.ctrl_bridge_title" : "hud.wrights.ctrl_size_title";
             case ROTATE -> "hud.wrights.ctrl_rotate_title";
@@ -539,25 +539,9 @@ public final class WrightsHud {
         if (WrightsClientState.portChestAim()) {
             return Component.translatable("hud.wrights.task_build_tool", Component.translatable("hud.wrights.tool_bind"));
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE) {
-            return Component.translatable("hud.wrights.task_new", Component.translatable(styleKey(WrightsClientState.captureStyle)));
-        }
-        if (WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
-            String tool;
-            if (WrightsClientState.placeToolActive()) {
-                tool = "hud.wrights.tool_place";
-            } else if (WrightsClientState.exchangeToolActive()) {
-                tool = "hud.wrights.tool_exchange";
-            } else if (WrightsClientState.shapeToolActive()) {
-                tool = "hud.wrights.tool_shape";
-            } else if (WrightsClientState.mirrorToolActive()) {
-                tool = "hud.wrights.tool_mirror";
-            } else if (WrightsClientState.bindSupply) {
-                tool = "hud.wrights.tool_bind";
-            } else {
-                tool = "hud.wrights.tool_build";
-            }
-            return Component.translatable("hud.wrights.task_build_tool", Component.translatable(tool));
+        if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
+                || WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
+            return WrightsClientState.shiftTask();
         }
         if (MineTool.active()) {
             return Component.translatable("hud.wrights.task_mine_tool", Component.translatable(MineTool.styleKey()));
@@ -688,105 +672,51 @@ public final class WrightsHud {
 
     private static void drawBuildModes(GuiGraphics graphics, Minecraft minecraft) {
         Component title = Component.translatable("hud.wrights.build_modes");
-        boolean making = WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
-                || WrightsClientState.mode == WrightsClientState.Mode.SAVING;
         // Mode strip only lists tools — full keybind catalogs live in Help.
         Component how = WrightsClientState.styleAnnounce
-                ? Component.translatable("hud.wrights.mode_now", Component.translatable(
-                        making ? styleKey(WrightsClientState.captureStyle) : buildToolKey()))
+                ? Component.translatable("hud.wrights.mode_now", WrightsClientState.shiftAnnounce())
                 : Component.translatable("hud.wrights.mode_how");
-        Component use = Component.translatable("hud.wrights.tool_build");
-        Component fresh = Component.translatable("hud.wrights.tool_new");
-        Component bind = Component.translatable("hud.wrights.tool_bind");
-        Component mirror = Component.translatable("hud.wrights.tool_mirror");
-        Component shape = Component.translatable("hud.wrights.tool_shape");
-        Component place = Component.translatable("hud.wrights.tool_place");
-        Component exchange = Component.translatable("hud.wrights.tool_exchange");
-        Component mirrorMark = Component.translatable(WrightsClientConfig.mirrorBlocks() ? "menu.wrights.mirror_blocks" : "menu.wrights.mirror_blueprints");
-        Component shapeMark = Component.translatable("menu.wrights.shape_kind_" + com.wrights.blueprint.Shapes.Kind.byId(WrightsClientConfig.SHAPE_KIND.get()).name().toLowerCase());
-        Component exchangeMark = Component.translatable(WrightsClientConfig.exchangeForm().langKey());
-        Component placeMark = Component.translatable(placeAimKey());
         Component selected = Component.translatable("hud.wrights.mode_selected");
-        Component corners = Component.translatable("hud.wrights.mode_corners");
-        Component box = Component.translatable("hud.wrights.mode_box");
-        Component move = Component.translatable("hud.wrights.mode_move");
-        Component need = Component.translatable("hud.wrights.mode_move_need");
-        boolean canMove = WrightsClientState.hasBox();
-        boolean showPlace = WrightsConfig.allowPlaceTool();
-        boolean showMirror = WrightsConfig.allowMirror();
-        boolean showShape = WrightsConfig.allowShape();
-        boolean showExchange = WrightsConfig.allowExchange();
-        int width = 168;
+        List<WrightsClientState.ShiftRow> rows = WrightsClientState.shiftRows();
+        int width = 188;
         width = Math.max(width, minecraft.font.width(title) + 28);
-        width = Math.max(width, minecraft.font.width(use) + minecraft.font.width(selected) + 36);
-        width = Math.max(width, minecraft.font.width(fresh) + minecraft.font.width(selected) + 36);
-        width = Math.max(width, minecraft.font.width(bind) + minecraft.font.width(selected) + 36);
-        if (showPlace) {
-            width = Math.max(width, minecraft.font.width(place) + minecraft.font.width(placeMark) + 36);
-        }
-        if (showMirror) {
-            width = Math.max(width, minecraft.font.width(mirror) + minecraft.font.width(mirrorMark) + 36);
-        }
-        if (showShape) {
-            width = Math.max(width, minecraft.font.width(shape) + minecraft.font.width(shapeMark) + 36);
-        }
-        if (showExchange) {
-            width = Math.max(width, minecraft.font.width(exchange) + minecraft.font.width(exchangeMark) + 36);
-        }
-        int nest = 18;
-        if (making) {
-            width = Math.max(width, minecraft.font.width(corners) + minecraft.font.width(selected) + 36 + nest);
-            width = Math.max(width, minecraft.font.width(box) + minecraft.font.width(selected) + 36 + nest);
-            width = Math.max(width, minecraft.font.width(move) + minecraft.font.width(canMove ? selected : need) + 36 + nest);
-        }
         Component crew = buildModesCrewLine();
         width = Math.max(width, minecraft.font.width(crew) + 28);
+        for (WrightsClientState.ShiftRow entry : rows) {
+            Component label = Component.translatable(entry.labelKey);
+            Component mark = entry.on
+                    ? selected
+                    : (!entry.enabled && entry.lockedKey != null ? Component.translatable(entry.lockedKey) : Component.empty());
+            int inset = entry.depth * 16;
+            width = Math.max(width, minecraft.font.width(label) + minecraft.font.width(mark) + 40 + inset);
+        }
         int row = 18;
-        int rows = 3 + (showPlace ? 1 : 0) + (showMirror ? 1 : 0) + (showShape ? 1 : 0) + (showExchange ? 1 : 0) + (making ? 3 : 0);
         int textWidth = width - 24;
         int footer = footerHeight(minecraft, how, textWidth);
         int headerH = 36; // title + wrights-per-job line
-        int height = headerH + row * rows + footer;
+        int height = headerH + row * Math.max(1, rows.size()) + footer;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
-        boolean building = WrightsClientState.mode == WrightsClientState.Mode.BUILD;
         int yRow = y + headerH;
-        drawToolRow(graphics, minecraft, x, yRow, width, making, fresh, selected);
-        int yAfterNew = yRow + row;
-        if (making) {
-            int subY = yAfterNew;
-            int railX = x + 20;
-            graphics.fill(x + 14, subY - 4, x + width - 10, subY + row * 3 - 6, 0x55101822);
-            graphics.fill(railX, subY - 2, railX + 2, subY + row * 2 + 4, WrightsUi.COPPER_DIM);
-            drawModeRow(graphics, minecraft, x, subY, width, nest, WrightsClientState.CaptureStyle.CORNERS, corners, selected, true, null);
-            drawModeRow(graphics, minecraft, x, subY + row, width, nest, WrightsClientState.CaptureStyle.BOX, box, selected, true, null);
-            drawModeRow(graphics, minecraft, x, subY + row * 2, width, nest, WrightsClientState.CaptureStyle.MOVE, move, selected, canMove, need);
-            yAfterNew = subY + row * 3;
+        for (int i = 0; i < rows.size(); i++) {
+            WrightsClientState.ShiftRow entry = rows.get(i);
+            if (entry.depth > 0 && (i == 0 || rows.get(i - 1).depth == 0)) {
+                int end = i;
+                while (end < rows.size() && rows.get(end).depth > 0) {
+                    end++;
+                }
+                graphics.fill(x + 14, yRow - 4, x + width - 10, yRow + row * (end - i) - 6, 0x55101822);
+            }
+            Component mark = !entry.enabled && entry.lockedKey != null
+                    ? Component.translatable(entry.lockedKey)
+                    : null;
+            drawShiftRow(graphics, minecraft, x, yRow, width, entry.depth, entry.on, entry.enabled,
+                    Component.translatable(entry.labelKey), selected, mark);
+            yRow += row;
         }
-        int toolY = yAfterNew;
-        boolean bindOn = building && (WrightsClientState.bindSupply || WrightsClientState.portChestAim());
-        drawToolRow(graphics, minecraft, x, toolY, width, building && !bindOn && !WrightsClientState.mirrorAim && !WrightsClientState.shapeAim && !WrightsClientState.exchangeAim && !WrightsClientState.placeAim, use, selected);
-        toolY += row;
-        if (showPlace) {
-            drawToolRow(graphics, minecraft, x, toolY, width, building && WrightsClientState.placeAim, place, placeMark);
-            toolY += row;
-        }
-        if (showMirror) {
-            drawToolRow(graphics, minecraft, x, toolY, width, building && WrightsClientState.mirrorAim, mirror, mirrorMark);
-            toolY += row;
-        }
-        if (showExchange) {
-            drawToolRow(graphics, minecraft, x, toolY, width, building && WrightsClientState.exchangeAim, exchange, exchangeMark);
-            toolY += row;
-        }
-        if (showShape) {
-            drawToolRow(graphics, minecraft, x, toolY, width, building && WrightsClientState.shapeAim, shape, shapeMark);
-            toolY += row;
-        }
-        drawToolRow(graphics, minecraft, x, toolY, width, bindOn, bind, selected);
         int foot = WrightsClientState.styleAnnounce ? 0xFFF2C14E : WrightsUi.MUTED;
         drawFooter(graphics, minecraft, how, x + 12, y + height - footer + 4, textWidth, foot);
     }
@@ -875,6 +805,15 @@ public final class WrightsHud {
                     offset,
                     width);
         }
+        if (WrightsClientConfig.placeStairsStyle()) {
+            return Component.translatable(
+                    "hud.wrights.tool_place_stairs_status",
+                    Component.translatable(WrightsClientConfig.placeStairsUp()
+                            ? "menu.wrights.place_stairs_up"
+                            : "menu.wrights.place_stairs_down"),
+                    offset,
+                    width);
+        }
         return Component.translatable("hud.wrights.tool_place_detail", name, exchangeDimText(form), aim);
     }
 
@@ -888,6 +827,7 @@ public final class WrightsHud {
         return switch (WrightsClientConfig.placeStyle()) {
             case 1 -> "menu.wrights.place_aim_me";
             case 2 -> "menu.wrights.place_aim_bridge";
+            case 3 -> "menu.wrights.place_aim_stairs";
             default -> "menu.wrights.place_aim_look";
         };
     }
@@ -896,6 +836,12 @@ public final class WrightsHud {
         int style = WrightsClientConfig.placeStyle();
         if (style == 1) {
             return Component.translatable("hud.wrights.place_me_explain");
+        }
+        if (WrightsClientConfig.placeStairsStyle()) {
+            return Component.translatable("hud.wrights.place_stairs_explain",
+                    Component.translatable(WrightsClientConfig.placeStairsUp()
+                            ? "menu.wrights.place_stairs_up"
+                            : "menu.wrights.place_stairs_down"));
         }
         if (WrightsClientConfig.placeBridgeStyle()) {
             return WrightsClientState.bridgeActive
@@ -992,6 +938,35 @@ public final class WrightsHud {
                 : "hud.wrights.shape_look_lock_explain";
     }
 
+    /** Nested Shift row. Depth 0 is a main mode; deeper rows belong to the open branch. */
+    private static void drawShiftRow(
+            GuiGraphics graphics,
+            Minecraft minecraft,
+            int x,
+            int y,
+            int width,
+            int depth,
+            boolean on,
+            boolean enabled,
+            Component label,
+            Component selected,
+            Component locked) {
+        int textX = x + 14 + depth * 16;
+        if (depth > 0) {
+            graphics.fill(x + 16 + (depth - 1) * 16, y + 3, textX - 4, y + 5, WrightsUi.COPPER_DIM);
+        }
+        if (on) {
+            graphics.fill(textX - 6, y - 3, x + width - 8, y + 11, 0xA0C47A3A);
+        }
+        int color = on ? 0xFFFFFFFF : (enabled ? WrightsUi.MUTED : 0xFF5C6A74);
+        graphics.drawString(minecraft.font, label, textX, y, color, false);
+        Component mark = on ? selected : locked;
+        if (mark != null) {
+            int markWidth = minecraft.font.width(mark);
+            graphics.drawString(minecraft.font, mark, x + width - markWidth - 14, y, on ? 0xFFFFFFFF : 0xFF5C6A74, false);
+        }
+    }
+
     private static void drawToolRow(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width, boolean on, Component label, Component selected) {
         if (on) {
             graphics.fill(x + 8, y - 3, x + width - 8, y + 11, 0xA0C47A3A);
@@ -1023,50 +998,6 @@ public final class WrightsHud {
                 BoxEdits.span(WrightsClientState.cornerA, WrightsClientState.cornerB, 2),
                 BoxEdits.volume(WrightsClientState.cornerA, WrightsClientState.cornerB),
                 WrightsClientState.solidSelection());
-    }
-
-    private static void drawModeRow(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width, int inset, WrightsClientState.CaptureStyle style, Component label, Component selected, boolean enabled, Component locked) {
-        boolean on = enabled && WrightsClientState.captureStyle == style;
-        int textX = x + 14 + inset;
-        graphics.fill(x + 20, y + 3, textX - 4, y + 5, WrightsUi.COPPER_DIM);
-        if (on) {
-            graphics.fill(textX - 6, y - 3, x + width - 8, y + 11, 0xA0C47A3A);
-        }
-        graphics.drawString(minecraft.font, label, textX, y, on ? 0xFFFFFFFF : (enabled ? WrightsUi.MUTED : 0xFF5C6A74), false);
-        Component mark = on ? selected : (!enabled ? locked : null);
-        if (mark != null) {
-            int markWidth = minecraft.font.width(mark);
-            graphics.drawString(minecraft.font, mark, x + width - markWidth - 14, y, on ? 0xFFFFFFFF : 0xFF5C6A74, false);
-        }
-    }
-
-    private static String styleKey(WrightsClientState.CaptureStyle style) {
-        if (style == WrightsClientState.CaptureStyle.BOX) {
-            return "hud.wrights.mode_box";
-        }
-        if (style == WrightsClientState.CaptureStyle.MOVE) {
-            return "hud.wrights.mode_move";
-        }
-        return "hud.wrights.mode_corners";
-    }
-
-    private static String buildToolKey() {
-        if (WrightsClientState.placeAim) {
-            return "hud.wrights.tool_place";
-        }
-        if (WrightsClientState.exchangeAim) {
-            return "hud.wrights.tool_exchange";
-        }
-        if (WrightsClientState.shapeAim) {
-            return "hud.wrights.tool_shape";
-        }
-        if (WrightsClientState.mirrorAim) {
-            return "hud.wrights.tool_mirror";
-        }
-        if (WrightsClientState.bindSupply || WrightsClientState.portChestAim()) {
-            return "hud.wrights.tool_bind";
-        }
-        return "hud.wrights.tool_build";
     }
 
     private static void drawDockWait(GuiGraphics graphics, Minecraft minecraft) {
@@ -1282,7 +1213,9 @@ public final class WrightsHud {
 
     static int sampleModeMenuWidth(Minecraft minecraft) {
         int width = Math.max(188, minecraft.font.width(Component.translatable("hud.wrights.build_modes")) + 28);
-        return Math.max(width, minecraft.font.width(buildModesCrewLine()) + 28);
+        width = Math.max(width, minecraft.font.width(buildModesCrewLine()) + 28);
+        width = Math.max(width, minecraft.font.width(Component.translatable("hud.wrights.mode_blueprint")) + 28);
+        return width;
     }
 
     static int sampleModeMenuHeight(Minecraft minecraft) {
@@ -1292,15 +1225,17 @@ public final class WrightsHud {
     static void drawSampleModeMenu(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width, int height) {
         Component title = Component.translatable("hud.wrights.build_modes");
         Component crew = buildModesCrewLine();
-        Component use = Component.translatable("hud.wrights.tool_build");
-        Component fresh = Component.translatable("hud.wrights.tool_new");
         Component selected = Component.translatable("hud.wrights.mode_selected");
         Component how = Component.translatable("hud.wrights.mode_how");
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
-        drawToolRow(graphics, minecraft, x, y + 36, width, true, fresh, selected);
-        drawToolRow(graphics, minecraft, x, y + 54, width, false, use, selected);
+        drawShiftRow(graphics, minecraft, x, y + 36, width, 0, true, true, Component.translatable("hud.wrights.main_build"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 54, width, 1, false, true, Component.translatable("hud.wrights.tool_shape"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 72, width, 1, true, true, Component.translatable("menu.wrights.place_aim_look"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 90, width, 0, false, true, Component.translatable("hud.wrights.mode_blueprint"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 108, width, 0, false, true, Component.translatable("hud.wrights.tool_exchange"), selected, null);
+        drawShiftRow(graphics, minecraft, x, y + 126, width, 0, false, true, Component.translatable("hud.wrights.tool_mirror"), selected, null);
         drawFooter(graphics, minecraft, how, x + 12, y + height - 20, width - 24, WrightsUi.MUTED);
     }
 
