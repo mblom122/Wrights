@@ -11,6 +11,7 @@ import com.wrights.WrightsConfig;
  */
 public final class PortTier {
     public static final int MK1 = 1;
+    public static final int MK2 = 2;
     public static final int MK3 = WrightsConfig.PORT_TIERS;
 
     private PortTier() {
