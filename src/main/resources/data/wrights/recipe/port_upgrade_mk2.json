@@ -1,0 +1,6 @@
+{
+  "type": "wrights:port_upgrade",
+  "category": "equipment",
+  "from_tier": 1,
+  "to_tier": 2
+}

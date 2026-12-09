@@ -1,9 +1,13 @@
 package com.wrights.research;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -13,24 +17,37 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 
 import com.wrights.WrightsMod;
+import com.wrights.item.ControllerItem;
+import com.wrights.item.ControllerModuleItem;
+import com.wrights.item.ControllerModules;
 import com.wrights.item.ModItems;
+import com.wrights.item.PersonalWrightportItem;
+import com.wrights.item.PortTier;
 
 /**
  * Keeps a player from crafting an item they have not researched. A crafting recipe is never
  * told who is crafting, so the result slot is watched instead: when it fills with a locked
  * item, it is emptied again before the player can take it.
  * <p>
- * This covers crafting tables and anything else a player opens that crafts into a result
- * slot. A machine that crafts with no player at it can still make the item; the item then does
- * nothing for a player without the research, because each feature checks again when it is used.
+ * This covers crafting tables and the 2×2 inventory grid. A machine that crafts with no player
+ * at it can still make the item; the item then does nothing for a player without the research,
+ * because each feature checks again when it is used.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class ResearchCrafting {
     private ResearchCrafting() {
     }
 
-    /** The project this item is locked behind, or null for an item anyone may make. */
+    /** The project this crafted item is locked behind, or null for an item anyone may make. */
     public static ResearchNode nodeFor(ItemStack stack) {
+        return nodeFor(stack, null);
+    }
+
+    /**
+     * Like {@link #nodeFor(ItemStack)}, and for port upgrades / module fitting also looks at the
+     * crafting grid so extracting a module or crafting a plain Mk I port is never blocked.
+     */
+    public static ResearchNode nodeFor(ItemStack stack, AbstractContainerMenu menu) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
@@ -53,10 +70,63 @@ public final class ResearchCrafting {
         if (item == ModItems.PORT_KIT_MK3.get()) {
             return ResearchNode.PORT_MK3;
         }
+        if (stack.getItem() instanceof PersonalWrightportItem) {
+            ItemStack input = findInCraft(menu, PersonalWrightportItem.class);
+            int resultTier = PortTier.of(stack);
+            int inputTier = input.isEmpty() ? 0 : PortTier.of(input);
+            if (resultTier > inputTier) {
+                return resultTier >= PortTier.MK3 ? ResearchNode.PORT_MK3 : ResearchNode.PORT_MK2;
+            }
+            return null;
+        }
+        if (stack.getItem() instanceof ControllerItem) {
+            ItemStack input = findInCraft(menu, ControllerItem.class);
+            Set<ControllerModuleItem.Kind> before = kinds(input);
+            for (ItemStack module : ControllerModules.of(stack)) {
+                if (!(module.getItem() instanceof ControllerModuleItem fitted)) {
+                    continue;
+                }
+                if (before.contains(fitted.kind())) {
+                    continue;
+                }
+                ResearchNode node = nodeFor(module);
+                if (node != null) {
+                    return node;
+                }
+            }
+        }
         return null;
     }
 
-    /** Every recipe that makes a locked item needs the full 3x3 grid, so the 2x2 grid in the inventory needs no guard. */
+    private static Set<ControllerModuleItem.Kind> kinds(ItemStack controller) {
+        Set<ControllerModuleItem.Kind> kinds = new HashSet<>();
+        if (controller == null || controller.isEmpty()) {
+            return kinds;
+        }
+        for (ItemStack module : ControllerModules.of(controller)) {
+            if (module.getItem() instanceof ControllerModuleItem fitted) {
+                kinds.add(fitted.kind());
+            }
+        }
+        return kinds;
+    }
+
+    private static ItemStack findInCraft(AbstractContainerMenu menu, Class<?> itemClass) {
+        if (menu == null) {
+            return ItemStack.EMPTY;
+        }
+        for (Slot slot : menu.slots) {
+            if (!(slot.container instanceof CraftingContainer)) {
+                continue;
+            }
+            ItemStack stack = slot.getItem();
+            if (!stack.isEmpty() && itemClass.isInstance(stack.getItem())) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     @SubscribeEvent
     public static void onOpen(PlayerContainerEvent.Open event) {
         if (event.getEntity() instanceof ServerPlayer player) {
@@ -79,7 +149,7 @@ public final class ResearchCrafting {
             if (!(slot.container instanceof ResultContainer)) {
                 return;
             }
-            ResearchNode node = nodeFor(stack);
+            ResearchNode node = nodeFor(stack, menu);
             if (node == null || !Research.refuse(player, node)) {
                 return;
             }

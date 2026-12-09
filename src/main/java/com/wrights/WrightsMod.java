@@ -19,6 +19,7 @@ import com.wrights.item.ModItems;
 import com.wrights.entity.ModEntities;
 import com.wrights.menu.ModMenus;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.recipe.ModRecipes;
 import com.wrights.sound.ModSounds;
 
 import net.minecraft.resources.ResourceLocation;
@@ -42,6 +43,7 @@ public class WrightsMod {
         ModEntities.ENTITIES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
+        ModRecipes.SERIALIZERS.register(modBus);
         modBus.addListener(BlueprintNetwork::register);
         modBus.addListener(WrightsMod::commonSetup);
         modBus.addListener(WrightsMod::registerCapabilities);

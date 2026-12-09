@@ -21,9 +21,7 @@ import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
-import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -34,26 +32,6 @@ public class WrightsJeiPlugin implements IModPlugin {
     @Override
     public ResourceLocation getPluginUid() {
         return UID;
-    }
-
-    /**
-     * Upgrade kits are separate items, so JEI will not invent a recipe from a Mk I port alone.
-     * Info pages point at the kit and how to fit it in the inventory.
-     */
-    @Override
-    public void registerRecipes(IRecipeRegistration registration) {
-        registration.addItemStackInfo(
-                PortTier.stack(PortTier.MK1),
-                Component.translatable("jei.wrights.port_upgrade_mk2"));
-        registration.addItemStackInfo(
-                PortTier.stack(PortTier.MK2),
-                Component.translatable("jei.wrights.port_upgrade_mk3"));
-        registration.addIngredientInfo(
-                ModItems.PORT_KIT_MK2.get(),
-                Component.translatable("jei.wrights.port_kit_mk2"));
-        registration.addIngredientInfo(
-                ModItems.PORT_KIT_MK3.get(),
-                Component.translatable("jei.wrights.port_kit_mk3"));
     }
 
     /**
