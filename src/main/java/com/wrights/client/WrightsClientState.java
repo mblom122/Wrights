@@ -2272,7 +2272,8 @@ public final class WrightsClientState {
                     placePathCells(minecraft.player),
                     voidBlocks,
                     force,
-                    "Place - Bridge");
+                    "Place - Bridge",
+                    !voidBlocks);
         }
         if (style == 1) {
             BlockHitResult aim = shapeLookHit();
@@ -2287,7 +2288,8 @@ public final class WrightsClientState {
                     placeToMeCells(minecraft.player, start, aim.getDirection()),
                     voidBlocks,
                     force,
-                    "Place - To me")) {
+                    "Place - To me",
+                    false)) {
                 minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_nowhere"), true);
                 return false;
             }
@@ -2439,7 +2441,7 @@ public final class WrightsClientState {
      * One Place job for every empty / replaceable cell in the path (Bridge, Stairs, To me).
      * Returns false when nothing was sent.
      */
-    private static boolean sendPlaceCells(java.util.List<BlockPos> cells, boolean voidBlocks, boolean force, String title) {
+    private static boolean sendPlaceCells(java.util.List<BlockPos> cells, boolean voidBlocks, boolean force, String title, boolean skipOccupied) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || cells == null || cells.isEmpty()) {
             return false;
@@ -2447,7 +2449,10 @@ public final class WrightsClientState {
         java.util.ArrayList<BlockPos> open = new java.util.ArrayList<>(cells.size());
         for (BlockPos at : cells) {
             BlockState state = minecraft.level.getBlockState(at);
-            if (!voidBlocks && !openPlaceCell(state)) {
+            if (!voidBlocks && skipOccupied && !openPlaceCell(state)) {
+                continue;
+            }
+            if (!voidBlocks && !skipOccupied && !state.isAir() && !state.canBeReplaced()) {
                 continue;
             }
             open.add(at.immutable());
@@ -2465,7 +2470,8 @@ public final class WrightsClientState {
                 WrightsClientConfig.SHAPE_SUPPLY.get(),
                 title,
                 WrightsClientConfig.droneCountFor(true),
-                WrightsClientConfig.QUEUE_JOBS.get()));
+                WrightsClientConfig.QUEUE_JOBS.get(),
+                skipOccupied));
         return true;
     }
 
@@ -2499,7 +2505,8 @@ public final class WrightsClientState {
                 placePathCells(minecraft.player),
                 voidBlocks,
                 false,
-                "Place - Bridge");
+                "Place - Bridge",
+                !voidBlocks);
         bridgeCooldown = placed ? 3 : 2;
     }
 

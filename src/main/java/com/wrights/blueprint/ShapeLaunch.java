@@ -253,7 +253,11 @@ public final class ShapeLaunch {
                 continue;
             }
             BlockState state = level.getBlockState(at);
-            if (!voidBlocks && !state.isAir() && (state.getFluidState().isEmpty() || !state.canBeReplaced())) {
+            if (!voidBlocks && payload.skipOccupied() && !state.isAir()
+                    && (state.getFluidState().isEmpty() || !state.canBeReplaced())) {
+                continue;
+            }
+            if (!voidBlocks && !payload.skipOccupied() && !state.isAir() && !state.canBeReplaced()) {
                 continue;
             }
             cells.add(at.immutable());
