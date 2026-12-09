@@ -880,6 +880,9 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             helpPanel.render(graphics, this.font, mouseX, mouseY);
         } else if (miningPage) {
             miningPanel.render(graphics, mouseX, mouseY);
+            if (miningPanel.tip() != null) {
+                graphics.renderTooltip(this.font, this.font.split(miningPanel.tip(), 240), mouseX, mouseY);
+            }
         } else if (options) {
             optionsPanel.renderOptions(graphics, mouseX, mouseY);
         } else if (infoPage) {

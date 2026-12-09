@@ -162,7 +162,7 @@ public final class ShapeSupply {
         if (player == null || item == null || count <= 0) {
             return count <= 0;
         }
-        if (player.getAbilities().instabuild) {
+        if (com.wrights.item.FreeWork.of(player)) {
             return true;
         }
         return available(player, item, order) >= count;
@@ -190,7 +190,7 @@ public final class ShapeSupply {
         if (player == null || item == null) {
             return 0L;
         }
-        if (player.getAbilities().instabuild) {
+        if (com.wrights.item.FreeWork.of(player)) {
             return Long.MAX_VALUE / 4L;
         }
         long total = 0L;
@@ -281,7 +281,7 @@ public final class ShapeSupply {
         if (player == null || item == null) {
             return false;
         }
-        if (player.getAbilities().instabuild) {
+        if (com.wrights.item.FreeWork.of(player)) {
             return true;
         }
         Inventory inv = player.getInventory();

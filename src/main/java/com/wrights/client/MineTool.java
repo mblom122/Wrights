@@ -18,15 +18,18 @@ import com.wrights.WrightsConfig;
 import com.wrights.blueprint.MineBoxes;
 import com.wrights.blueprint.MirrorLaunch;
 import com.wrights.item.ControllerItem;
+import com.wrights.item.ControllerModules;
 import com.wrights.network.BlueprintPayloads;
 
 /**
  * Mining mode on the controller. Quarry digs a box into the face you aim at; Dig with me keeps
- * a tunnel open in front of you while it is switched on.
+ * a tunnel open in front of you while it is switched on; Find ores scans for ores and mines what it marked.
  */
 public final class MineTool {
     public static final int QUARRY = BlueprintPayloads.MineArea.QUARRY;
     public static final int DIG = BlueprintPayloads.MineArea.DIG;
+    /** Find ores. It has its own messages to the server, so it is not a {@link BlueprintPayloads.MineArea} style. */
+    public static final int ORES = 2;
 
     /** Dig with me is switched on. Right-click toggles it while that style is selected. */
     public static boolean digActive;
@@ -46,12 +49,32 @@ public final class MineTool {
         return WrightsClientState.mode == WrightsClientState.Mode.MINE;
     }
 
+    /** True when the held controller can scan: a Scanning module is fitted, or it is the Creative Controller. */
+    public static boolean scannerReady() {
+        Minecraft minecraft = Minecraft.getInstance();
+        return WrightsConfig.allowScan() && ControllerModules.scanner(minecraft.player);
+    }
+
+    /** The style in use. Find ores falls back to Quarry while the controller has no scanner. */
+    public static int style() {
+        int style = WrightsClientConfig.mineStyle();
+        return style == ORES && !scannerReady() ? QUARRY : style;
+    }
+
     public static boolean dig() {
-        return WrightsClientConfig.mineStyle() == DIG;
+        return style() == DIG;
+    }
+
+    public static boolean ores() {
+        return style() == ORES;
     }
 
     public static String styleKey() {
-        return dig() ? "hud.wrights.mine_dig" : "hud.wrights.mine_quarry";
+        return switch (style()) {
+            case DIG -> "hud.wrights.mine_dig";
+            case ORES -> "hud.wrights.mine_ores";
+            default -> "hud.wrights.mine_quarry";
+        };
     }
 
     /** Leaving the mode or putting the controller away always stops the tunnel. */
@@ -61,17 +84,20 @@ public final class MineTool {
         SENT.clear();
     }
 
-    /** Shift+scroll: the next style. There are two today; Find ores joins with the scanning module. */
+    /** Shift+scroll: the next style. Find ores is only in the list while the controller can scan. */
     public static void cycleStyle(int direction) {
-        WrightsClientConfig.setMineStyle(Math.floorMod(WrightsClientConfig.mineStyle() + direction, 2));
+        WrightsClientConfig.setMineStyle(Math.floorMod(style() + direction, scannerReady() ? 3 : 2));
         WrightsClientState.mainPicker = false;
         WrightsClientState.styleHudTicks = WrightsClientState.STYLE_HUD_TICKS;
         WrightsClientState.styleAnnounce = true;
     }
 
-    /** Ctrl+scroll: Quarry depth, or how far ahead Dig with me clears. */
+    /** Ctrl+scroll: Quarry depth, how far ahead Dig with me clears, or the Find ores tunnel on and off. */
     public static void scroll(int step) {
-        if (dig()) {
+        if (ores()) {
+            // Up is on and down is off, so a fast scroll does not flicker between the two.
+            WrightsClientConfig.setOreTunnel(step > 0);
+        } else if (dig()) {
             WrightsClientConfig.setDigAhead(WrightsClientConfig.digAhead() + step);
         } else {
             WrightsClientConfig.setMineDepth(WrightsClientConfig.mineDepth() + step);
@@ -126,12 +152,28 @@ public final class MineTool {
                 WrightsClientConfig.digAhead());
     }
 
-    /** The box the HUD and the outline should show for the selected style. */
+    /** The box the HUD and the outline should show for the selected style. Find ores has none: the ore marks are its preview. */
     public static int[] previewBox(Player player) {
-        return dig() ? digBox(player) : quarryBox(player);
+        return switch (style()) {
+            case DIG -> digBox(player);
+            case ORES -> null;
+            default -> quarryBox(player);
+        };
     }
 
-    /** Right-click: start a Quarry, or switch Dig with me on or off. */
+    /** Find ores: scan when there is nothing marked or Sneak is held, otherwise send wrights to what is marked. */
+    private static void clickOres(Player player) {
+        if (player.isShiftKeyDown() || OreMap.count() == 0) {
+            PacketDistributor.sendToServer(new BlueprintPayloads.ScanOres());
+            return;
+        }
+        PacketDistributor.sendToServer(new BlueprintPayloads.MineOres(
+                WrightsClientConfig.oreTunnel(),
+                WrightsClientConfig.mineVoid(),
+                WrightsClientConfig.droneCountFor(false)));
+    }
+
+    /** Right-click: start a Quarry, switch Dig with me on or off, or scan and mine in Find ores. */
     public static void click(Player player) {
         if (player == null || !ControllerItem.isHeld(player)) {
             return;
@@ -146,6 +188,10 @@ public final class MineTool {
         }
         if (!WrightsConfig.allowMining()) {
             player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+            return;
+        }
+        if (ores()) {
+            clickOres(player);
             return;
         }
         if (dig()) {

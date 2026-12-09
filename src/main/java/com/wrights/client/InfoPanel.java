@@ -208,7 +208,7 @@ final class InfoPanel {
         s.infoMaxScroll = Math.max(0, lines.size() - visible);
         s.infoScroll = Mth.clamp(s.infoScroll, 0, s.infoMaxScroll);
         graphics.enableScissor(x + 2, bodyY, x + width - 2, y + height - 4);
-        boolean creative = s.minecraft().player != null && s.minecraft().player.getAbilities().instabuild;
+        boolean creative = com.wrights.item.FreeWork.of(s.minecraft().player);
         for (int i = s.infoScroll; i < lines.size() && i - s.infoScroll < visible; i++) {
             BlueprintPayloads.DigitalInfoLine line = lines.get(i);
             net.minecraft.world.item.Item item = net.minecraft.world.item.Item.byId(line.itemId());

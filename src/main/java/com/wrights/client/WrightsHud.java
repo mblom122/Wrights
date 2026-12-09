@@ -131,7 +131,9 @@ public final class WrightsHud {
             line = Component.translatable("hud.wrights.manage_explain");
         } else if (MineTool.active()) {
             line = mineStatusLine();
-            note = Component.translatable(MineTool.dig() ? "hud.wrights.mine_dig_scroll" : "hud.wrights.mine_quarry_scroll");
+            note = Component.translatable(MineTool.ores()
+                    ? (OreMap.count() > 0 ? "hud.wrights.mine_ores_scroll" : "hud.wrights.mine_ores_scan")
+                    : MineTool.dig() ? "hud.wrights.mine_dig_scroll" : "hud.wrights.mine_quarry_scroll");
         } else if (WrightsClientState.mode == WrightsClientState.Mode.INFO) {
             look = InfoLook.describe(minecraft);
             if (look.isEmpty()) {
@@ -497,8 +499,18 @@ public final class WrightsHud {
         return false;
     }
 
-    /** Quarry: width × height × depth. Dig with me: ON/OFF, tunnel size and reach. */
+    /** Quarry: width × height × depth. Dig with me: ON/OFF, tunnel size and reach. Find ores: marks left, or the scan cost. */
     private static Component mineStatusLine() {
+        if (MineTool.ores()) {
+            Component tunnel = Component.translatable(WrightsClientConfig.oreTunnel() ? "hud.wrights.mine_ores_tunnel" : "hud.wrights.mine_ores_only");
+            int marks = OreMap.count();
+            if (marks > 0) {
+                return Component.translatable("hud.wrights.mine_ores_status", marks, clock(OreMap.secondsLeft()), tunnel);
+            }
+            Minecraft minecraft = Minecraft.getInstance();
+            int cost = com.wrights.item.FreeWork.of(minecraft.player) ? 0 : WrightsConfig.scanEnergy();
+            return Component.translatable("hud.wrights.mine_ores_ready", com.wrights.energy.PortEnergy.fe(cost), WrightsConfig.scanRadius(), tunnel);
+        }
         if (MineTool.dig()) {
             return Component.translatable(
                     "hud.wrights.mine_dig_status",
@@ -513,6 +525,11 @@ public final class WrightsHud {
                 WrightsClientConfig.mineWidth(),
                 WrightsClientConfig.mineHeight(),
                 WrightsClientConfig.mineDepth());
+    }
+
+    /** Seconds as m:ss. */
+    static String clock(int seconds) {
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }
 
     private static Component taskLine() {
@@ -626,7 +643,7 @@ public final class WrightsHud {
                 && (minecraft.player.isShiftKeyDown() || WrightsClientState.styleHudTicks > 0);
     }
 
-    /** Shift list for Mining mode: the two styles, with the selected one marked. */
+    /** Shift list for Mining mode: the styles, with the selected one marked. Find ores is listed while the controller can scan. */
     private static void drawMineModes(GuiGraphics graphics, Minecraft minecraft) {
         Component title = Component.translatable("hud.wrights.mine_modes");
         Component how = WrightsClientState.styleAnnounce
@@ -641,18 +658,27 @@ public final class WrightsHud {
         width = Math.max(width, minecraft.font.width(crew) + 28);
         width = Math.max(width, minecraft.font.width(quarry) + minecraft.font.width(selected) + 36);
         width = Math.max(width, minecraft.font.width(dig) + minecraft.font.width(selected) + 36);
+        boolean scanner = MineTool.scannerReady();
+        Component ores = Component.translatable("hud.wrights.mine_ores");
+        if (scanner) {
+            width = Math.max(width, minecraft.font.width(ores) + minecraft.font.width(selected) + 36);
+        }
         int row = 18;
         int textWidth = width - 24;
         int footer = footerHeight(minecraft, how, textWidth);
         int headerH = 36;
-        int height = headerH + row * 2 + footer;
+        int height = headerH + row * (scanner ? 3 : 2) + footer;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
         WrightsUi.panel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
-        drawToolRow(graphics, minecraft, x, y + headerH, width, !MineTool.dig(), quarry, selected);
-        drawToolRow(graphics, minecraft, x, y + headerH + row, width, MineTool.dig(), dig, selected);
+        int style = MineTool.style();
+        drawToolRow(graphics, minecraft, x, y + headerH, width, style == MineTool.QUARRY, quarry, selected);
+        drawToolRow(graphics, minecraft, x, y + headerH + row, width, style == MineTool.DIG, dig, selected);
+        if (scanner) {
+            drawToolRow(graphics, minecraft, x, y + headerH + row * 2, width, style == MineTool.ORES, ores, selected);
+        }
         int foot = WrightsClientState.styleAnnounce ? 0xFFF2C14E : WrightsUi.MUTED;
         drawFooter(graphics, minecraft, how, x + 12, y + height - footer + 4, textWidth, foot);
     }

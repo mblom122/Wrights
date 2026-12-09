@@ -2,7 +2,7 @@
 
 Wrights spend Forge Energy from the port that launched them. The flying wright does not carry a battery. One block is one charge, taken after the block is legal to build and before the world changes. If the block does not stay, the charge is returned.
 
-Creative mode does not pay. Set `energy` to false in the server config and every action is free.
+Creative mode does not pay, and neither does a player who carries a Creative Wright Controller. Set `energy` to false in the server config and every action is free.
 
 ## Who pays
 
@@ -36,9 +36,23 @@ How they combine:
 - A normal place is 75. Clearing a block first, then placing, is 75 + 250.
 - A mirrored place is 100, plus 250 when that cell is cleared first.
 - Exchange is 150 for the swap. The void cost is not added on top.
-- Mining is 125. Mining with void drops is 250, and the mine cost is not added on top. Mirror mining, Quarry, and Dig with me all pay this.
+- Mining is 125. Mining with void drops is 250, and the mine cost is not added on top. Mirror mining, Quarry, Dig with me, and Find ores all pay this.
 
 The buffer is charged for the whole block at once. It does not take a partial payment.
+
+## Scan pulse
+
+The Scanning Module on the controller charges once per pulse, not per block.
+
+| Action | Config | Default |
+| --- | --- | --- |
+| Scan pulse | `energyScan` | 20,000 |
+
+- The pulse is paid by the energy items the player carries, in the inventory and then in Curios. A personal wrightport counts, and so does any other Forge Energy battery. A placed wrightport never pays for a scan.
+- It is all or nothing. If the items together hold less than the cost, nothing is taken and no scan is sent.
+- The `personalEnergyRate` limit does not apply, since that limit is per block.
+- Wright parts do not change it. No wright flies for a scan.
+- Mining the marked ores afterwards costs the normal mine or void cost per block, and so does each block of a tunnel.
 
 ## Parts change the cost
 
@@ -95,6 +109,7 @@ All live in the Wrights server config.
 | `energyExchange` | 150 | Exchange one block |
 | `energyMine` | 125 | Mine one block |
 | `energyVoid` | 250 | Void one block, or the extra cost of clearing before a place |
+| `energyScan` | 20000 | One scan pulse from the Scanning Module |
 
 ## Later
 

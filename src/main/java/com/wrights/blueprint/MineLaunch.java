@@ -7,10 +7,10 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.WrightsConfig;
 import com.wrights.item.ControllerItem;
+import com.wrights.item.ControllerModules;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintPayloads;
@@ -23,8 +23,13 @@ public final class MineLaunch {
     /** Job names. The Jobs card shows them as they are; the HUD title is built from the same prefix. */
     public static final String TITLE_QUARRY = "Mine - Quarry";
     public static final String TITLE_DIG = "Mine - Dig";
+    public static final String TITLE_ORES = "Mine - Ores";
     /** Most Dig with me stretches one player may have unfinished, so walking cannot fill the job list. */
     private static final int DIG_BACKLOG = 6;
+    /** Longest tunnel Find ores digs to one vein, in steps. */
+    private static final int TUNNEL_STEPS = 160;
+    /** Most tunnel blocks one Find ores job digs. Veins past that are still mined, just not tunnelled to. */
+    private static final int TUNNEL_BLOCKS = 4096;
 
     /** A mining job of this player that is still running, and the blocks it has already claimed. */
     private record Claim(BuildJob job, Schematic schematic) {
@@ -50,6 +55,10 @@ public final class MineLaunch {
 
     public static boolean digTitle(String name) {
         return TITLE_DIG.equals(name);
+    }
+
+    public static boolean oresTitle(String name) {
+        return TITLE_ORES.equals(name);
     }
 
     public static void mine(ServerPlayer player, BlueprintPayloads.MineArea payload) {
@@ -83,13 +92,6 @@ public final class MineLaunch {
         }
         List<Claim> claims = claims(player, level, box);
         List<BlockPos> cells = new ArrayList<>();
-        List<BlockState> states = new ArrayList<>();
-        int minX = Integer.MAX_VALUE;
-        int minY = Integer.MAX_VALUE;
-        int minZ = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE;
-        int maxY = Integer.MIN_VALUE;
-        int maxZ = Integer.MIN_VALUE;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         // Top layer first: wrights work down, so nothing is left hanging over the hole.
         for (int y = box[4]; y >= box[1]; y--) {
@@ -99,20 +101,9 @@ public final class MineLaunch {
             for (int x = box[0]; x <= box[3]; x++) {
                 for (int z = box[2]; z <= box[5]; z++) {
                     cursor.set(x, y, z);
-                    if (!level.isLoaded(cursor) || !MirrorLaunch.accepts(level, cursor, null, true) || !level.mayInteract(player, cursor)) {
-                        continue;
+                    if (minable(player, level, cursor) && !claimed(claims, x, y, z)) {
+                        cells.add(cursor.immutable());
                     }
-                    if (claimed(claims, x, y, z)) {
-                        continue;
-                    }
-                    cells.add(cursor.immutable());
-                    states.add(level.getBlockState(cursor));
-                    minX = Math.min(minX, x);
-                    minY = Math.min(minY, y);
-                    minZ = Math.min(minZ, z);
-                    maxX = Math.max(maxX, x);
-                    maxY = Math.max(maxY, y);
-                    maxZ = Math.max(maxZ, z);
                 }
             }
         }
@@ -123,19 +114,150 @@ public final class MineLaunch {
             }
             return;
         }
+        launch(player, level, cells, dig ? TITLE_DIG : TITLE_QUARRY, payload.voidBlocks(), payload.drones());
+    }
+
+    /**
+     * Find ores: mines what is left of the last scan. With the tunnel option it also digs a walkable
+     * way from the player to each vein, since wrights fly through rock and the player does not.
+     */
+    public static void ores(ServerPlayer player, BlueprintPayloads.MineOres payload) {
+        if (player == null || payload == null) {
+            return;
+        }
+        if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowScan())) {
+            return;
+        }
+        if (!ControllerModules.scanner(player)) {
+            Messages.actionBar(player, "message.wrights.scan_no_module");
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        List<BlockPos> marks = OreScan.live(player, level);
+        if (marks.isEmpty()) {
+            Messages.actionBar(player, "message.wrights.ores_no_scan");
+            return;
+        }
+        double reach = WrightsConfig.MAX_RANGE.getAsInt();
+        int cap = WrightsConfig.maxMineBlocks();
+        // Marks are nearest-first from the scan; anything past the job range waits for the player to walk closer.
+        List<BlockPos> wanted = new ArrayList<>();
+        int[] box = null;
+        for (BlockPos pos : marks) {
+            if (wanted.size() >= cap) {
+                break;
+            }
+            if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) > reach * reach || !minable(player, level, pos)) {
+                continue;
+            }
+            wanted.add(pos);
+            box = grow(box, pos);
+        }
+        if (wanted.isEmpty()) {
+            Messages.actionBar(player, "message.wrights.ores_out_of_reach");
+            return;
+        }
+        boolean tunnel = payload.tunnel();
+        if (tunnel) {
+            // A tunnel may run a block outside the ores it joins.
+            BlockPos feet = player.blockPosition();
+            box = grow(box, feet);
+            box = new int[] { box[0] - 2, box[1] - 2, box[2] - 2, box[3] + 2, box[4] + 3, box[5] + 2 };
+        }
+        List<Claim> claims = claims(player, level, box);
+        java.util.LinkedHashSet<BlockPos> cells = new java.util.LinkedHashSet<>();
+        List<BlockPos> ores = new ArrayList<>();
+        for (BlockPos pos : wanted) {
+            if (!claimed(claims, pos.getX(), pos.getY(), pos.getZ())) {
+                ores.add(pos);
+            }
+        }
+        if (ores.isEmpty()) {
+            // Every marked ore in reach is already on a job.
+            Messages.actionBar(player, "message.wrights.ores_already");
+            return;
+        }
+        if (tunnel) {
+            addTunnels(player, level, claims, ores, cells, cap);
+        }
+        cells.addAll(ores);
+        launch(player, level, new ArrayList<>(cells), TITLE_ORES, payload.voidBlocks(), payload.drones());
+    }
+
+    /** Tunnel blocks go in first, in walking order, so the way to the nearest vein is opened before the far ones. */
+    private static void addTunnels(ServerPlayer player, ServerLevel level, List<Claim> claims, List<BlockPos> ores, java.util.Set<BlockPos> cells, int cap) {
+        int[][] points = new int[ores.size()][];
+        for (int i = 0; i < ores.size(); i++) {
+            BlockPos pos = ores.get(i);
+            points[i] = new int[] { pos.getX(), pos.getY(), pos.getZ() };
+        }
+        BlockPos feet = player.blockPosition();
+        int budget = Math.max(0, Math.min(TUNNEL_BLOCKS, cap - ores.size()));
+        for (OreVeins.Link link : OreVeins.links(feet.getX(), feet.getY(), feet.getZ(), OreVeins.group(points))) {
+            List<int[]> steps = OreTunnel.steps(
+                    link.fromX(), link.fromY(), link.fromZ(),
+                    link.toX(), link.toY(), link.toZ(),
+                    TUNNEL_STEPS);
+            for (int[] cell : OreTunnel.cells(steps)) {
+                if (cells.size() >= budget) {
+                    return;
+                }
+                BlockPos pos = new BlockPos(cell[0], cell[1], cell[2]);
+                if (minable(player, level, pos) && !claimed(claims, cell[0], cell[1], cell[2])) {
+                    cells.add(pos);
+                }
+            }
+        }
+    }
+
+    /** A block this player's wrights may mine: loaded, breakable, not a fluid or a container, and not protected. */
+    private static boolean minable(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        return !level.isOutsideBuildHeight(pos.getY())
+                && level.isLoaded(pos)
+                && MirrorLaunch.accepts(level, pos, null, true)
+                && level.mayInteract(player, pos);
+    }
+
+    private static int[] grow(int[] box, BlockPos pos) {
+        if (box == null) {
+            return new int[] { pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ() };
+        }
+        box[0] = Math.min(box[0], pos.getX());
+        box[1] = Math.min(box[1], pos.getY());
+        box[2] = Math.min(box[2], pos.getZ());
+        box[3] = Math.max(box[3], pos.getX());
+        box[4] = Math.max(box[4], pos.getY());
+        box[5] = Math.max(box[5], pos.getZ());
+        return box;
+    }
+
+    /** One mining job for those blocks, in the order given. The job box is the smallest one that holds them. */
+    private static void launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, boolean voidBlocks, int drones) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlockPos at : cells) {
+            minX = Math.min(minX, at.getX());
+            minY = Math.min(minY, at.getY());
+            minZ = Math.min(minZ, at.getZ());
+            maxX = Math.max(maxX, at.getX());
+            maxY = Math.max(maxY, at.getY());
+            maxZ = Math.max(maxZ, at.getZ());
+        }
         List<Schematic.Entry> entries = new ArrayList<>(cells.size());
-        for (int i = 0; i < cells.size(); i++) {
-            BlockPos at = cells.get(i);
+        for (BlockPos at : cells) {
             entries.add(new Schematic.Entry(
                     (short) (at.getX() - minX),
                     (short) (at.getY() - minY),
                     (short) (at.getZ() - minZ),
-                    states.get(i),
+                    level.getBlockState(at),
                     false));
         }
         BlockPos min = new BlockPos(minX, minY, minZ);
         BlockPos max = new BlockPos(maxX, maxY, maxZ);
-        String title = dig ? TITLE_DIG : TITLE_QUARRY;
         Schematic schematic = new Schematic(
                 UUID.randomUUID(),
                 title,
@@ -150,9 +272,9 @@ public final class MineLaunch {
                 0,
                 0,
                 true);
-        boolean voiding = payload.voidBlocks() && WrightsConfig.allowMineVoid();
+        boolean voiding = voidBlocks && WrightsConfig.allowMineVoid();
         // No tool is needed yet. One held beside the controller still decides the drops, as in Mirror mining.
-        JobManager.startMine(player, schematic, min, true, voiding, MirrorLaunch.miningTool(player), title, Math.max(0, payload.drones()));
+        JobManager.startMine(player, schematic, min, true, voiding, MirrorLaunch.miningTool(player), title, Math.max(0, drones));
     }
 
     /** Unfinished Dig with me stretches this player already has waiting or running. */

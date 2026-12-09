@@ -661,7 +661,8 @@ public final class CellPlacement {
                 && com.wrights.blueprint.Mirror.marksBlocks(job.blueprintName());
     }
 
+    /** Creative mode or a carried Creative Controller: no Forge Energy and no items are spent. */
     static boolean freePlace(ServerPlayer player) {
-        return player.getAbilities().instabuild && !player.isSpectator();
+        return com.wrights.item.FreeWork.of(player) && !player.isSpectator();
     }
 }

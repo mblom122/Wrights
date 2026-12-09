@@ -23,6 +23,7 @@ public final class HelpTopics {
             new Topic("exchange", "help.wrights.nav.exchange"),
             new Topic("bind", "help.wrights.nav.bind"),
             new Topic("mining", "help.wrights.nav.mining"),
+            new Topic("modules", "help.wrights.nav.modules"),
             new Topic("jobs", "help.wrights.nav.jobs"),
             new Topic("work", "help.wrights.nav.work"),
             new Topic("ports", "help.wrights.nav.ports"),
@@ -126,10 +127,21 @@ public final class HelpTopics {
                     line("H", "help.wrights.mining.h2"),
                     line("P", "help.wrights.mining.p_quarry"),
                     line("P", "help.wrights.mining.p_dig"),
+                    line("P", "help.wrights.mining.p_ores"),
                     line("H", "help.wrights.mining.h3"),
                     line("P", "help.wrights.mining.p_rules"),
-                    line("K", "Right-click|Shift+Scroll|Ctrl+Scroll|Ctrl+Shift+Right-click"),
+                    line("K", "Right-click|Shift+Right-click|Shift+Scroll|Ctrl+Scroll|Ctrl+Shift+Right-click"),
                     line("T", "help.wrights.mining.tip")
+            };
+            case "modules" -> new Line[] {
+                    line("H", "help.wrights.modules.h1"),
+                    line("P", "help.wrights.modules.p1"),
+                    line("K", "Right-click|Click"),
+                    line("H", "help.wrights.modules.h2"),
+                    line("P", "help.wrights.modules.p2"),
+                    line("H", "help.wrights.modules.h3"),
+                    line("P", "help.wrights.modules.p3"),
+                    line("T", "help.wrights.modules.tip")
             };
             case "exchange" -> new Line[] {
                     line("H", "help.wrights.exchange.h1"),

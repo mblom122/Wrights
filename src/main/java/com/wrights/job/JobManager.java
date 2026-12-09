@@ -1270,7 +1270,8 @@ public final class JobManager {
         }
         if (job.waitKind() == BuildJob.WAIT_ENERGY) {
             int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
-            if (!com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
+            // A job that stalled for energy starts again as soon as the work becomes free.
+            if (!CellPlacement.freePlace(player) && !com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
                 library.setDirty();
                 return;
             }

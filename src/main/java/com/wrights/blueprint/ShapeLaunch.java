@@ -132,7 +132,7 @@ public final class ShapeLaunch {
                 ^ volume
                 ^ materials.hashCode()
                 ^ fillMode.ordinal();
-        boolean creative = player.getAbilities().instabuild || player.isSpectator();
+        boolean creative = com.wrights.item.FreeWork.of(player) || player.isSpectator();
         String fromMaterials = exchange ? (payload.fromMaterials() == null ? "" : payload.fromMaterials()) : "";
         // Same gate as blueprint builds: short stock opens Materials needed unless Build anyway (force).
         if (!payload.force() && !creative && player.serverLevel() instanceof ServerLevel level) {
@@ -273,7 +273,7 @@ public final class ShapeLaunch {
                 ^ cells.size()
                 ^ materials.hashCode()
                 ^ fillMode.ordinal();
-        boolean creative = player.getAbilities().instabuild || player.isSpectator();
+        boolean creative = com.wrights.item.FreeWork.of(player) || player.isSpectator();
         if (!payload.force() && !creative) {
             List<BlockState> planned = ShapeMaterials.assign(
                     materials,

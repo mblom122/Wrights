@@ -48,7 +48,7 @@ public final class JobSupply {
 
     /** Enough stock for {@code amount}, or a craft request for the shortfall when the network can make it. */
     static boolean hasAmount(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, Item item, int amount) {
-        if (item == null || amount <= 0 || player.getAbilities().instabuild) {
+        if (item == null || amount <= 0 || com.wrights.item.FreeWork.of(player)) {
             return true;
         }
         com.wrights.storage.DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);

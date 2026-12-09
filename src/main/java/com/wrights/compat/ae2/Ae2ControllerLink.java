@@ -26,6 +26,7 @@ public final class Ae2ControllerLink {
 
     public static void register() {
         GridLinkables.register(ModItems.CONTROLLER.get(), new Handler());
+        GridLinkables.register(ModItems.CREATIVE_CONTROLLER.get(), new Handler());
     }
 
     private static final class Handler implements IGridLinkableHandler {

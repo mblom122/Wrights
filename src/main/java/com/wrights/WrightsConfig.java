@@ -266,6 +266,15 @@ public final class WrightsConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_MINING = BUILDER
             .comment("Mining mode on the controller: Quarry and Dig with me. Mirror mining has its own switch.")
             .define("mining", true);
+    public static final ModConfigSpec.BooleanValue ALLOW_SCAN = BUILDER
+            .comment("The Scanning module on the controller: the scan pulse and the Find ores mining style. Needs mining to be on.")
+            .define("scanning", true);
+    public static final ModConfigSpec.IntValue SCAN_RADIUS = BUILDER
+            .comment("How far a scan pulse reaches from the player, in blocks.")
+            .defineInRange("scanRadius", 24, 4, 48);
+    public static final ModConfigSpec.IntValue SCAN_MARK_SECONDS = BUILDER
+            .comment("How long the ores found by a scan stay marked, in seconds. Default 300 (5 minutes).")
+            .defineInRange("scanMarkSeconds", 300, 10, 3600);
 
     public static final ModConfigSpec.BooleanValue ENERGY = BUILDER
             .comment("Placed and worn wrightports spend Forge Energy for each block a wright places, swaps, mines, or voids.")
@@ -294,6 +303,11 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue ENERGY_VOID = BUILDER
             .comment("Forge Energy to void one block. Added on top of a place when the cell is cleared first.")
             .defineInRange("energyVoid", 250, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue ENERGY_SCAN = BUILDER
+            .comment(
+                    "Forge Energy for one scan pulse from the Scanning module. Paid at once from the energy the player carries:",
+                    "a personal wrightport or any charged battery in the inventory or a Curios slot.")
+            .defineInRange("energyScan", 20_000, 0, 100_000_000);
 
     static {
         BUILDER.pop();
@@ -654,6 +668,25 @@ public final class WrightsConfig {
 
     public static int maxMineBlocks() {
         return Math.max(1, read(MAX_MINE_BLOCKS, 32_768));
+    }
+
+    /** The Scanning module may pulse, and Find ores may be used. */
+    public static boolean allowScan() {
+        return allowMining() && read(ALLOW_SCAN, true);
+    }
+
+    public static int scanRadius() {
+        return Math.max(1, read(SCAN_RADIUS, 24));
+    }
+
+    /** Ticks the marks from one scan last. */
+    public static int scanMarkTicks() {
+        return Math.max(1, read(SCAN_MARK_SECONDS, 300)) * 20;
+    }
+
+    /** Forge Energy for one scan pulse. Nothing when energy is switched off. */
+    public static int scanEnergy() {
+        return read(ENERGY, true) ? Math.max(0, read(ENERGY_SCAN, 20_000)) : 0;
     }
 
     /** Building has a blueprint list, place, mirror, shape, or exchange page to show. */

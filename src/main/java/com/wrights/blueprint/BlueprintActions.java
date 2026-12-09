@@ -1182,7 +1182,7 @@ public final class BlueprintActions {
             return;
         }
         String order = supplyOrder == null || supplyOrder.isBlank() ? ShapeSupply.DEFAULT_ORDER : ShapeSupply.encode(ShapeSupply.parse(supplyOrder));
-        if (!force && !player.getAbilities().instabuild && !player.isSpectator()) {
+        if (!force && !com.wrights.item.FreeWork.of(player) && !player.isSpectator()) {
             java.util.List<Requirements.Cost> costs = Requirements.of(
                     schematic, sx, sy, sz, placeFluids, placeNbt, placeSettings, placeAll);
             if (mirror) {
@@ -1210,7 +1210,7 @@ public final class BlueprintActions {
             library.putSchematic(snapshot);
             buildSchematicId = snapshot.id();
         }
-        boolean deferSupplies = force && queue && !player.getAbilities().instabuild && !player.isSpectator();
+        boolean deferSupplies = force && queue && !com.wrights.item.FreeWork.of(player) && !player.isSpectator();
         boolean started = JobManager.startBlueprintBuild(player, buildSchematicId, origin, sx, sy, sz, drones, placeFluids, voidBlocks, voidFluids, voidNbt, order, queue, deferSupplies, placeNbt, placeSettings, placeAll);
         if (!started && snapshot != null) {
             library.removeSchematic(snapshot.id());

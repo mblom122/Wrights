@@ -215,7 +215,7 @@ public final class ItemSource {
      * A placed wrightport never draws on a player inventory. Its chest, then the shared digital store.
      */
     public static boolean hasForPort(ServerPlayer player, ServerLevel level, Item item, Container chest, DigitalLink link) {
-        if (player.getAbilities().instabuild) {
+        if (com.wrights.item.FreeWork.of(player)) {
             return true;
         }
         if (chest != null && holds(chest, item)) {
@@ -231,7 +231,7 @@ public final class ItemSource {
     }
 
     public static void consumeForPort(ServerPlayer player, ServerLevel level, Item item, Container chest, DigitalLink link) {
-        if (player.getAbilities().instabuild) {
+        if (com.wrights.item.FreeWork.of(player)) {
             return;
         }
         if (chest != null && takeOne(chest, item)) {

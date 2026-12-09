@@ -128,8 +128,11 @@ public final class WrightsClientConfig {
             .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining.")
             .defineInRange("lastMode", 0, 0, 7);
     public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
-            .comment("Mining mode style: 0 Quarry, 1 Dig with me.")
-            .defineInRange("mineStyle", 0, 0, 1);
+            .comment("Mining mode style: 0 Quarry, 1 Dig with me, 2 Find ores (needs a Scanning module on the controller).")
+            .defineInRange("mineStyle", 0, 0, 2);
+    public static final ModConfigSpec.BooleanValue ORE_TUNNEL = BUILDER
+            .comment("Find ores also digs a tunnel you can walk from where you stand to each vein. Off mines only the ore.")
+            .define("oreTunnel", false);
     public static final ModConfigSpec.IntValue MINE_WIDTH = BUILDER
             .comment("Quarry: blocks across the face you aim at. Max 64.")
             .defineInRange("mineWidth", 5, 1, 64);
@@ -874,17 +877,29 @@ public final class WrightsClientConfig {
         save();
     }
 
-    /** Mining mode style: 0 Quarry, 1 Dig with me. */
+    /** Mining mode style as saved: 0 Quarry, 1 Dig with me, 2 Find ores. Ask MineTool for the one in use. */
     public static int mineStyle() {
-        return clamp(MINE_STYLE.get(), 0, 1);
+        return clamp(MINE_STYLE.get(), 0, 2);
     }
 
     public static void setMineStyle(int style) {
-        MINE_STYLE.set(clamp(style, 0, 1));
+        MINE_STYLE.set(clamp(style, 0, 2));
         if (mineStyle() != 1) {
             com.wrights.client.MineTool.digActive = false;
         }
         save();
+    }
+
+    /** Find ores also digs a walkable tunnel to each vein. */
+    public static boolean oreTunnel() {
+        return ORE_TUNNEL.get();
+    }
+
+    public static void setOreTunnel(boolean tunnel) {
+        if (ORE_TUNNEL.get() != tunnel) {
+            ORE_TUNNEL.set(tunnel);
+            save();
+        }
     }
 
     public static int mineWidth() {

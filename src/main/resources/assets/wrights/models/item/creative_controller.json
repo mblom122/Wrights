@@ -1,0 +1,12 @@
+{
+  "parent": "wrights:item/controller",
+  "textures": {
+    "steel": "wrights:item/part/accent",
+    "led": "wrights:item/part/led_mk5",
+    "lens": "wrights:item/part/lens_mk5",
+    "btn0": "wrights:item/part/led_mk5",
+    "btn1": "wrights:item/part/led_mk5",
+    "btn2": "wrights:item/part/led_mk5",
+    "btn3": "wrights:item/part/led_mk5"
+  }
+}

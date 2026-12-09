@@ -117,6 +117,7 @@ public final class WrightsInput {
         boundThisClick = false;
         watchMirrorMine(minecraft);
         WrightsClientState.tickCapture();
+        OreMap.tick();
         if (held) {
             WrightsClientState.tickFollow();
             WrightsClientState.tickBridge();

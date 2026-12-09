@@ -344,6 +344,58 @@ public final class PortEnergy {
         return false;
     }
 
+    /**
+     * One lump sum from everything the player carries, such as a scan pulse. All of it or none of it.
+     * Not held to the per-block rate: a battery that only gives a little per pull is asked again until it is paid.
+     */
+    public static boolean spend(ServerPlayer player, int cost) {
+        if (cost <= 0) {
+            return true;
+        }
+        if (player == null || CarriedEnergy.of(player).stored() < cost) {
+            return false;
+        }
+        int left = cost;
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize() && left > 0; slot++) {
+            left -= drain(inventory.getItem(slot), left);
+        }
+        ICuriosItemHandler handler = left > 0 ? CuriosApi.getCuriosInventory(player).orElse(null) : null;
+        if (handler != null) {
+            for (var stacks : handler.getCurios().values()) {
+                IDynamicStackHandler inv = stacks.getStacks();
+                for (int slot = 0; slot < inv.getSlots() && left > 0; slot++) {
+                    left -= drain(inv.getStackInSlot(slot), left);
+                }
+            }
+        }
+        if (left > 0) {
+            // Something reported energy it would not hand over. Put back what was taken.
+            giveToPlayer(player, cost - left);
+            return false;
+        }
+        return true;
+    }
+
+    private static int drain(ItemStack stack, int need) {
+        if (stack == null || stack.isEmpty() || need <= 0) {
+            return 0;
+        }
+        IEnergyStorage energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (energy == null || !energy.canExtract()) {
+            return 0;
+        }
+        int taken = 0;
+        while (taken < need) {
+            int got = energy.extractEnergy(need - taken, false);
+            if (got <= 0) {
+                break;
+            }
+            taken += got;
+        }
+        return taken;
+    }
+
     private static boolean takeFromPlayer(ServerPlayer player, int cost) {
         int rate = WrightsConfig.personalEnergyRate();
         if (cost > rate || available(player) < cost) {

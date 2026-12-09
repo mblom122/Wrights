@@ -21,6 +21,16 @@ public final class ModItems {
             .rarity(Rarity.UNCOMMON)
             .component(ModDataComponents.CONTROLLER.get(), ControllerData.EMPTY)));
 
+    /** No recipe: from the creative tab or a command. */
+    public static final DeferredItem<CreativeControllerItem> CREATIVE_CONTROLLER = ITEMS.register("creative_controller", () -> new CreativeControllerItem(new net.minecraft.world.item.Item.Properties()
+            .stacksTo(1)
+            .rarity(Rarity.EPIC)
+            .component(ModDataComponents.CONTROLLER.get(), ControllerData.EMPTY)));
+
+    public static final DeferredItem<ControllerModuleItem> SCANNING_MODULE = ITEMS.register("scanning_module", () -> new ControllerModuleItem(new net.minecraft.world.item.Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), ControllerModuleItem.Kind.SCANNER));
+
     public static final DeferredItem<PersonalWrightportItem> PERSONAL_WRIGHTPORT = ITEMS.register("personal_wrightport", () -> new PersonalWrightportItem(new net.minecraft.world.item.Item.Properties()
             .stacksTo(1)
             .rarity(Rarity.UNCOMMON)

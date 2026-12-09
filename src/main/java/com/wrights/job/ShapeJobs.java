@@ -776,7 +776,7 @@ public final class ShapeJobs {
         }
         if (job.waitKind() == BuildJob.WAIT_ENERGY && !fast) {
             int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
-            if (!com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
+            if (!CellPlacement.freePlace(player) && !com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
                 job.setQueued(true);
                 library.setDirty();
                 return;

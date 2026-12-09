@@ -101,6 +101,8 @@ public final class SelectionRenderer {
         drawPortChestHighlight(pose, buffers, camera, minecraft);
         drawMirrorAnchorGlow(pose, buffers, camera, minecraft);
         drawMineMarks(pose, buffers, camera, minecraft);
+        // Scanned ores stay on screen whatever is in hand, so the map is still there while you dig with a pickaxe.
+        drawOreMarks(pose, buffers, camera);
         boolean placing = minecraft.screen instanceof PlacementScreen;
         boolean adjust = minecraft.screen instanceof BlueprintAdjustScreen;
         boolean shapeSnap = minecraft.screen instanceof ShapeLookSnapScreen;
@@ -697,12 +699,15 @@ public final class SelectionRenderer {
         float alpha = on ? 0.95F : 0.28F;
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         boolean drawn = false;
-        for (WrightsClientState.ActiveBuild build : WrightsClientState.activeBuilds.values()) {
+        for (java.util.Map.Entry<UUID, WrightsClientState.ActiveBuild> active : WrightsClientState.activeBuilds.entrySet()) {
+            WrightsClientState.ActiveBuild build = active.getValue();
             if (!build.mine() || (!build.dimension().isEmpty() && !build.dimension().equals(here))) {
                 continue;
             }
             // A big Quarry only sends a sample of its blocks, so outline the whole dig instead of scattered cells.
-            if ((long) build.clipX() * build.clipY() * build.clipZ() > MINE_MARK_CELLS) {
+            // Find ores is the other way round: a few blocks spread through a wide box, so each one is marked.
+            long volume = (long) build.clipX() * build.clipY() * build.clipZ();
+            if (volume > MINE_MARK_CELLS && !scattered(active.getKey(), volume)) {
                 BlockPos origin = build.origin();
                 AABB bounds = new AABB(
                         origin.getX(), origin.getY(), origin.getZ(),
@@ -733,6 +738,52 @@ public final class SelectionRenderer {
         if (drawn) {
             buffers.endBatch(RenderType.lines());
         }
+    }
+
+    /** True for a mining job whose blocks fill less than a quarter of its box, such as Find ores. */
+    private static boolean scattered(UUID jobId, long volume) {
+        for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
+            if (job.id().equals(jobId)) {
+                return job.total() * 4L < volume;
+            }
+        }
+        return false;
+    }
+
+    /** Marks closer than this are drawn edge by edge, so an edge that passes behind the camera is cut instead of dropped. */
+    private static final double ORE_NEAR_SQR = 36.0D;
+
+    /** Outlines every ore the last scan found, through the rock, each in its ore's colour. */
+    private static void drawOreMarks(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
+        List<OreMap.Mark> marks = OreMap.shown();
+        if (marks.isEmpty()) {
+            return;
+        }
+        double wave = OreMap.wave();
+        float pulse = 0.8F + 0.2F * (float) Math.sin(System.currentTimeMillis() / 320.0D);
+        VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
+        for (OreMap.Mark mark : marks) {
+            if (mark.reach() > wave) {
+                continue;
+            }
+            BlockPos pos = mark.pos();
+            double dx = pos.getX() + 0.5D - camera.x;
+            double dy = pos.getY() + 0.5D - camera.y;
+            double dz = pos.getZ() + 0.5D - camera.z;
+            double distance = dx * dx + dy * dy + dz * dz;
+            float red = (mark.color() >> 16 & 0xFF) / 255.0F;
+            float green = (mark.color() >> 8 & 0xFF) / 255.0F;
+            float blue = (mark.color() & 0xFF) / 255.0F;
+            // Far marks fade a little, so the nearest veins stand out.
+            float alpha = pulse * Mth.clamp(1.0F - (float) Math.sqrt(distance) / 96.0F, 0.35F, 1.0F);
+            AABB box = new AABB(pos).inflate(0.01D);
+            if (distance < ORE_NEAR_SQR) {
+                drawBox(pose, lines, box, camera, red, green, blue, alpha);
+            } else {
+                LevelRenderer.renderLineBox(pose, lines, box.move(-camera.x, -camera.y, -camera.z), red, green, blue, alpha);
+            }
+        }
+        buffers.endBatch(OreRenderType.LINES);
     }
 
     /** Outlines the copies that mirror mining will break. */

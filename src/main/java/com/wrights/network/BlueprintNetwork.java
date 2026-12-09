@@ -55,6 +55,9 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.MirrorPlace.TYPE, BlueprintPayloads.MirrorPlace.STREAM_CODEC, BlueprintNetwork::mirrorPlace);
         registrar.playToServer(BlueprintPayloads.MirrorMine.TYPE, BlueprintPayloads.MirrorMine.STREAM_CODEC, BlueprintNetwork::mirrorMine);
         registrar.playToServer(BlueprintPayloads.MineArea.TYPE, BlueprintPayloads.MineArea.STREAM_CODEC, BlueprintNetwork::mineArea);
+        registrar.playToServer(BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
+        registrar.playToServer(BlueprintPayloads.MineOres.TYPE, BlueprintPayloads.MineOres.STREAM_CODEC, BlueprintNetwork::mineOres);
+        registrar.playToServer(BlueprintPayloads.ModuleEject.TYPE, BlueprintPayloads.ModuleEject.STREAM_CODEC, BlueprintNetwork::moduleEject);
         registrar.playToServer(BlueprintPayloads.ShapePlace.TYPE, BlueprintPayloads.ShapePlace.STREAM_CODEC, BlueprintNetwork::shapePlace);
         registrar.playToServer(BlueprintPayloads.PlaceCells.TYPE, BlueprintPayloads.PlaceCells.STREAM_CODEC, BlueprintNetwork::placeCells);
         registrar.playToServer(BlueprintPayloads.StopJob.TYPE, BlueprintPayloads.StopJob.STREAM_CODEC, BlueprintNetwork::stop);
@@ -108,6 +111,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.CaptureFinished.TYPE, BlueprintPayloads.CaptureFinished.STREAM_CODEC, BlueprintNetwork::clientFinished);
         registrar.playToClient(BlueprintPayloads.JobHologram.TYPE, BlueprintPayloads.JobHologram.STREAM_CODEC, BlueprintNetwork::clientJobHologram);
         registrar.playToClient(BlueprintPayloads.JobGhostDrop.TYPE, BlueprintPayloads.JobGhostDrop.STREAM_CODEC, BlueprintNetwork::clientJobGhostDrop);
+        registrar.playToClient(BlueprintPayloads.OreMarks.TYPE, BlueprintPayloads.OreMarks.STREAM_CODEC, BlueprintNetwork::clientOreMarks);
         registrar.playToClient(BlueprintPayloads.JobSync.TYPE, BlueprintPayloads.JobSync.STREAM_CODEC, BlueprintNetwork::clientJobs);
         registrar.playToClient(BlueprintPayloads.WrightSpots.TYPE, BlueprintPayloads.WrightSpots.STREAM_CODEC, BlueprintNetwork::clientWrightSpots);
         registrar.playToClient(BlueprintPayloads.PlacedPorts.TYPE, BlueprintPayloads.PlacedPorts.STREAM_CODEC, BlueprintNetwork::clientPlacedPorts);
@@ -342,6 +346,21 @@ public final class BlueprintNetwork {
     private static void mineArea(BlueprintPayloads.MineArea payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.mine(player, payload));
+    }
+
+    private static void scanOres(BlueprintPayloads.ScanOres payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.blueprint.OreScan.scan(player));
+    }
+
+    private static void mineOres(BlueprintPayloads.MineOres payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.ores(player, payload));
+    }
+
+    private static void moduleEject(BlueprintPayloads.ModuleEject payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.item.ControllerModules.eject(player, payload.slot()));
     }
 
     private static void shapePlace(BlueprintPayloads.ShapePlace payload, IPayloadContext context) {
@@ -660,6 +679,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyJobHologram(payload));
+    }
+
+    private static void clientOreMarks(BlueprintPayloads.OreMarks payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.OreMap.apply(payload));
     }
 
     private static void clientJobGhostDrop(BlueprintPayloads.JobGhostDrop payload, IPayloadContext context) {

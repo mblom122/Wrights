@@ -2295,6 +2295,80 @@ public final class BlueprintPayloads {
         }
     }
 
+    /** Scanning module: one pulse from where the player stands. The server answers with {@link OreMarks}. */
+    public record ScanOres() implements CustomPacketPayload {
+        public static final Type<ScanOres> TYPE = payloadType("scan_ores");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ScanOres> STREAM_CODEC = empty(new ScanOres());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Find ores: mine what the last scan marked. The server keeps the marks, so only the options travel. */
+    public record MineOres(boolean tunnel, boolean voidBlocks, int drones) implements CustomPacketPayload {
+        public static final Type<MineOres> TYPE = payloadType("mine_ores");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MineOres> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineOres::read);
+
+        public void write(RegistryFriendlyByteBuf buf) {
+            buf.writeBoolean(tunnel);
+            buf.writeBoolean(voidBlocks);
+            buf.writeVarInt(Math.max(0, drones));
+        }
+
+        public static MineOres read(RegistryFriendlyByteBuf buf) {
+            return new MineOres(buf.readBoolean(), buf.readBoolean(), buf.readVarInt());
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Take the module in that slot out of the held controller. */
+    public record ModuleEject(int slot) implements CustomPacketPayload {
+        public static final Type<ModuleEject> TYPE = payloadType("module_eject");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ModuleEject> STREAM_CODEC = StreamCodec.of((buf, value) -> buf.writeVarInt(value.slot()), buf -> new ModuleEject(buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * The ores one scan found. Replaces the marks the client had; an empty list clears them.
+     * {@code ticks} is how long they stay, and {@code origin} is where the pulse started.
+     */
+    public record OreMarks(String dimension, BlockPos origin, int ticks, long[] cells) implements CustomPacketPayload {
+        /** Most marks one scan keeps. The nearest ones win. */
+        public static final int MAX = 2048;
+        public static final Type<OreMarks> TYPE = payloadType("ore_marks");
+        public static final StreamCodec<RegistryFriendlyByteBuf, OreMarks> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), OreMarks::read);
+
+        public static OreMarks none() {
+            return new OreMarks("", BlockPos.ZERO, 0, new long[0]);
+        }
+
+        public void write(RegistryFriendlyByteBuf buf) {
+            buf.writeUtf(dimension == null ? "" : dimension, 64);
+            buf.writeBlockPos(origin == null ? BlockPos.ZERO : origin);
+            buf.writeVarInt(Math.max(0, ticks));
+            buf.writeLongArray(cells == null ? new long[0] : cells);
+        }
+
+        public static OreMarks read(RegistryFriendlyByteBuf buf) {
+            return new OreMarks(buf.readUtf(64), buf.readBlockPos(), buf.readVarInt(), buf.readLongArray(null, MAX));
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record ShapePlace(BlockPos pos, int face, boolean useAnchor, boolean anchorSet, BlockPos anchor, int kind, int size, int height, int thickness, int plane, int yaw, int pivot, boolean hollow, boolean voidBlocks, boolean force, boolean lookPinned, int fillMode, int orderBatch, String materials, String supplyOrder, boolean exchange, String fromMaterials, boolean silk, int drones, boolean placeTool, boolean queue) implements CustomPacketPayload {
         public static final Type<ShapePlace> TYPE = payloadType("shape_place");
         public static final StreamCodec<RegistryFriendlyByteBuf, ShapePlace> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), ShapePlace::read);

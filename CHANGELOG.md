@@ -9,6 +9,13 @@
   - Void mined blocks destroys what is dug instead of returning drops.
   - Fluids, unbreakable blocks, and blocks that store items or settings are left alone.
   - Server owners can turn the mode off with `mining` and change the size limit with `maxMineBlocks` in `wrights-server.toml`.
+- **Controller modules.** The Wright Controller has three module slots. Right-click a module onto the controller in your inventory to fit it. Right-click the controller with an empty cursor, or click the module in the Modules slots on the Mining page, to take it out. Modules stay on the controller item.
+- **Scanning Module** and **Find ores.** With the module fitted, Mining mode gets a third style. Right-click sends a pulse that outlines every ore within 24 blocks through the rock, each ore in its own colour. Right-click again and wrights mine the marked ores.
+  - A pulse costs 20,000 FE from the energy items you carry. The marks last five minutes, and each one goes when its ore is mined, so one scan can feed several jobs.
+  - Dig a tunnel to each vein (Mining page, or Ctrl+scroll) also clears a path 1 wide and 2 high from where you stand to each vein. It is off by default, so wrights take only the ore.
+  - Any block in the `c:ores` tag counts, so modded ores are found too.
+  - Server config: `scanning`, `scanRadius`, `scanMarkSeconds`, and `energyScan`.
+- **Creative Wright Controller.** A controller with no recipe, from the creative tab or a command. While it is in your inventory, wrights spend no Forge Energy and no blocks in any game mode, and it has every module built in. Hangar purchases still cost items.
 
 ### Changes
 - Fabricator Heads now draw more energy per block the higher their tier (Scout +10% up to Apex +80%), and no Power Core covers it. A wright with Apex in every slot pays 135 FE to place a block instead of 75. Basic wrights cost the same as before.

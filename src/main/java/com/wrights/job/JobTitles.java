@@ -38,7 +38,9 @@ public final class JobTitles {
             if (mineTool) {
                 task = com.wrights.blueprint.MineLaunch.digTitle(job.blueprintName())
                         ? "hud.wrights.mine_dig"
-                        : "hud.wrights.mine_quarry";
+                        : com.wrights.blueprint.MineLaunch.oresTitle(job.blueprintName())
+                                ? "hud.wrights.mine_ores"
+                                : "hud.wrights.mine_quarry";
             } else if (job.mining()) {
                 task = "hud.wrights.task_mine";
             } else if (job.kind() == BuildJob.Kind.COPY) {

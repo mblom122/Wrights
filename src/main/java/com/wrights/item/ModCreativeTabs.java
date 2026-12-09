@@ -19,6 +19,8 @@ public final class ModCreativeTabs {
             .icon(() -> ModItems.CONTROLLER.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(ModItems.CONTROLLER.get());
+                output.accept(ModItems.CREATIVE_CONTROLLER.get());
+                output.accept(ModItems.SCANNING_MODULE.get());
                 output.accept(ModItems.BLUEPRINT.get());
                 output.accept(ModItems.BLUEPRINT_FOLDER.get());
                 output.accept(ModItems.WRIGHT.get());
