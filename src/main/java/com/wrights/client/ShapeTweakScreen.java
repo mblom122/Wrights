@@ -35,10 +35,15 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
     private static final int MAX_ICONS = 6;
 
     private final boolean exchange;
+    private static final int FORM_COLS = 4;
+    private static final int CHIP = 16;
+
     private int panelX;
     private int panelY;
     private int panelW;
     private int panelH;
+    private int formLabelY = -1;
+    private int formGridY = -1;
     private int sizeY = -1;
     private int alongY = -1;
     private int thicknessY = -1;
@@ -88,7 +93,8 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
         int changeW = Math.max(48, this.font.width(change) + 12);
         int btnW = Math.max(this.font.width(done), this.font.width(edit)) + 14;
         int matsNeed = ICON * MAX_ICONS + GAP * (MAX_ICONS - 1) + GAP + changeW;
-        panelW = WrightsUi.fitW(PAD * 2 + Math.max(Math.max(rowInner, btnW * 2 + GAP), matsNeed), this.width);
+        int formNeed = FORM_COLS * 48 + GAP * (FORM_COLS - 1);
+        panelW = WrightsUi.fitW(PAD * 2 + Math.max(Math.max(Math.max(rowInner, btnW * 2 + GAP), matsNeed), formNeed), this.width);
 
         boolean anchors = WrightsConfig.allowShapeAnchor();
         boolean line = exchange && WrightsClientConfig.exchangeForm().line();
@@ -116,7 +122,8 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
                 + 1 // materials icons + Change
                 + (showLookLock ? 2 : 0)
                 + 1; // Edit / Done
-        panelH = PAD + 12 + GAP + rows * (ROW + GAP) + PAD;
+        int formBlock = formRows() == 0 ? 0 : (ROW + GAP) + formRows() * (CHIP + GAP);
+        panelH = PAD + 12 + GAP + rows * (ROW + GAP) + formBlock + PAD;
         panelH = WrightsUi.fitH(panelH, this.height);
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
@@ -128,6 +135,13 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
         int y = panelY + PAD + 12 + GAP;
 
         sizeY = alongY = thicknessY = circleMountY = placeLabelY = placeChoicesY = matchLabelY = matchChoicesY = matsLabelY = matsRowY = -1;
+        formLabelY = formGridY = -1;
+        if (formRows() > 0) {
+            formLabelY = y;
+            y += ROW + GAP;
+            formGridY = y;
+            y += formRows() * (CHIP + GAP);
+        }
         if (showSize) {
             sizeY = y;
             step(minusX, y, "-", () -> nudgeSize(-1));
@@ -193,6 +207,7 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
         if (WrightsUi.tipLabel(graphics, this.font, panelX + PAD, titleY, titleText, WrightsUi.COPPER, mouseX, mouseY, true)) {
             tip = Component.translatable("screen.wrights.shape_tweak_hint");
         }
+        drawFormGrid(graphics, mouseX, mouseY);
 
         boolean line = exchange && WrightsClientConfig.exchangeForm().line();
         boolean pillar = exchange && WrightsClientConfig.exchangeForm() == Shapes.ExchangeForm.PILLAR;
@@ -325,6 +340,96 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
         }
     }
 
+    private int formRows() {
+        int count = formCount();
+        return count == 0 ? 0 : (count + FORM_COLS - 1) / FORM_COLS;
+    }
+
+    private int formCount() {
+        return exchange ? Shapes.ExchangeForm.exchangeForms().size() : shapeKindOrder().size();
+    }
+
+    /** Flat shapes, then volumes — same order as the Shape page. */
+    private static List<Shapes.Kind> shapeKindOrder() {
+        List<Shapes.Kind> flat = new ArrayList<>();
+        List<Shapes.Kind> volume = new ArrayList<>();
+        for (Shapes.Kind entry : Shapes.Kind.values()) {
+            if (entry.volume()) {
+                volume.add(entry);
+            } else {
+                flat.add(entry);
+            }
+        }
+        flat.addAll(volume);
+        return flat;
+    }
+
+    private void drawFormGrid(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (formLabelY < 0 || formGridY < 0) {
+            return;
+        }
+        String labelKey = exchange ? "menu.wrights.exchange_form" : "menu.wrights.shape_kind";
+        graphics.drawString(this.font, Component.translatable(labelKey), panelX + PAD, formLabelY + 3, WrightsUi.MUTED, false);
+        int cols = FORM_COLS;
+        int gridW = panelW - PAD * 2;
+        int chipW = (gridW - GAP * (cols - 1)) / cols;
+        Shapes.ExchangeForm currentForm = WrightsClientConfig.exchangeForm();
+        if (currentForm.stairsPath()) {
+            currentForm = Shapes.ExchangeForm.FLOOR;
+        }
+        int selectedKind = WrightsClientConfig.SHAPE_KIND.get();
+        for (int i = 0; i < formCount(); i++) {
+            int col = i % cols;
+            int row = i / cols;
+            int x = panelX + PAD + col * (chipW + GAP);
+            int w = col == cols - 1 ? panelX + panelW - PAD - x : chipW;
+            int y = formGridY + row * (CHIP + GAP);
+            boolean on;
+            String key;
+            if (exchange) {
+                Shapes.ExchangeForm form = Shapes.ExchangeForm.exchangeForms().get(i);
+                on = form == currentForm;
+                key = form.langKey();
+            } else {
+                Shapes.Kind entry = shapeKindOrder().get(i);
+                on = entry.ordinal() == selectedKind;
+                key = "menu.wrights.shape_kind_" + entry.name().toLowerCase();
+            }
+            boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + CHIP;
+            WrightsUi.choice(graphics, x, y, w, CHIP, on, hover);
+            String label = this.font.plainSubstrByWidth(Component.translatable(key).getString(), Math.max(8, w - 6));
+            graphics.drawCenteredString(this.font, label, x + w / 2, y + 4, on ? WrightsUi.TEXT : WrightsUi.MUTED);
+        }
+    }
+
+    private boolean clickForm(double mouseX, double mouseY) {
+        if (formGridY < 0) {
+            return false;
+        }
+        int cols = FORM_COLS;
+        int gridW = panelW - PAD * 2;
+        int chipW = (gridW - GAP * (cols - 1)) / cols;
+        for (int i = 0; i < formCount(); i++) {
+            int col = i % cols;
+            int row = i / cols;
+            int x = panelX + PAD + col * (chipW + GAP);
+            int w = col == cols - 1 ? panelX + panelW - PAD - x : chipW;
+            int y = formGridY + row * (CHIP + GAP);
+            if (!hit(mouseX, mouseY, x, y, w, CHIP)) {
+                continue;
+            }
+            if (exchange) {
+                Shapes.ExchangeForm form = Shapes.ExchangeForm.exchangeForms().get(i);
+                WrightsClientConfig.applyExchangeForm(form.ordinal(), this.minecraft != null ? this.minecraft.player : null);
+            } else {
+                WrightsClientConfig.setShapeKind(shapeKindOrder().get(i).ordinal());
+            }
+            rebuild();
+            return true;
+        }
+        return false;
+    }
+
     private void drawValue(GuiGraphics graphics, int y, int value) {
         String text = Integer.toString(value);
         graphics.drawCenteredString(this.font, text, valueX + valueW / 2, y + 3, WrightsUi.TEXT);
@@ -346,6 +451,9 @@ public class ShapeTweakScreen extends WrightsScaledScreen {
     }
 
     private boolean handleModeClick(double mouseX, double mouseY) {
+        if (clickForm(mouseX, mouseY)) {
+            return true;
+        }
         boolean anchors = WrightsConfig.allowShapeAnchor();
         boolean useAnchor = anchors && WrightsClientConfig.SHAPE_USE_ANCHOR.get();
         int choiceX = panelX + PAD;

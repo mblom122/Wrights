@@ -153,7 +153,8 @@ public final class WrightsInput {
                     || minecraft.screen instanceof ShapeLookSnapScreen
                     || minecraft.screen instanceof ShapeTweakScreen
                     || minecraft.screen instanceof PlaceTweakScreen
-                    || minecraft.screen instanceof MirrorTweakScreen) {
+                    || minecraft.screen instanceof MirrorTweakScreen
+                    || minecraft.screen instanceof CaptureTweakScreen) {
                 minecraft.setScreen(null);
             }
         }
@@ -288,9 +289,13 @@ public final class WrightsInput {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
-            // Ctrl+Shift = capture tweak menu / Building page. Shift alone = second corner etc.
+            // Ctrl+Shift = capture adjust / Building page.
+            // Shift on a block sets the second corner. Shift with nothing to place opens the style tweak.
             if (menuChord(event.getEntity())) {
                 openCaptureMenu();
+                return;
+            }
+            if (event.getEntity().isShiftKeyDown() && WrightsClientState.openCaptureTweak(event.getPos())) {
                 return;
             }
             WrightsClientState.onCaptureClick(event.getPos(), event.getEntity().isShiftKeyDown());
@@ -367,6 +372,9 @@ public final class WrightsInput {
             }
             if (!(Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
                     || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                if (event.getEntity().isShiftKeyDown() && WrightsClientState.openCaptureTweak(null)) {
+                    return;
+                }
                 WrightsClientState.onCaptureClick(null, event.getEntity().isShiftKeyDown());
             }
             return;

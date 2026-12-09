@@ -2709,8 +2709,8 @@ public final class WrightsClientState {
     }
 
     /**
-     * Shift list, in order: Build, Blueprint, Exchange, Mirror.
-     * The open main mode stays expanded through its sub-modes and sub-sub-modes.
+     * Shift list: Build, Blueprint, Exchange, Mirror, plus the tools of the open mode.
+     * Shape forms, stair direction, capture style, exchange forms, and mirror targets are not rows.
      */
     public static List<ShiftRow> shiftRows() {
         return shiftModel().rows;
@@ -2736,8 +2736,38 @@ public final class WrightsClientState {
                             ? "menu.wrights.place_stairs_up"
                             : "menu.wrights.place_stairs_down"));
         }
+        if (mode == Mode.CAPTURE) {
+            return Component.translatable("hud.wrights.task_path",
+                    Component.translatable("hud.wrights.tool_new"),
+                    Component.translatable(captureStyleKey()));
+        }
+        if (exchangeAim) {
+            Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
+            if (form.stairsPath()) {
+                form = Shapes.ExchangeForm.FLOOR;
+            }
+            return Component.translatable(form.langKey());
+        }
+        if (mirrorAim) {
+            boolean blocks = WrightsClientConfig.mirrorBlocks() && WrightsConfig.allowMirrorBlocks();
+            if (!blocks && !WrightsConfig.allowMirrorBlueprints()) {
+                blocks = WrightsConfig.allowMirrorBlocks();
+            }
+            return Component.translatable(blocks ? "menu.wrights.mirror_blocks" : "menu.wrights.mirror_blueprints");
+        }
+        if (mode == Mode.BUILD && (bindSupply || bindPort != null)) {
+            return Component.translatable("hud.wrights.tool_bind");
+        }
         String leaf = shiftLeafKey();
         return Component.translatable(leaf);
+    }
+
+    private static String captureStyleKey() {
+        return switch (captureStyle) {
+            case BOX -> "hud.wrights.mode_box";
+            case MOVE -> "hud.wrights.mode_move";
+            case CORNERS -> "hud.wrights.mode_corners";
+        };
     }
 
     public static void cycleBuildTool(int direction) {
@@ -2753,7 +2783,7 @@ public final class WrightsClientState {
             styleAnnounce = true;
             return;
         }
-        int current = model.currentSlot();
+        int current = model.anchorSlot();
         if (current < 0) {
             current = 0;
         }
@@ -2780,23 +2810,15 @@ public final class WrightsClientState {
     private enum PickKind {
         ENTER_BUILD,
         ENTER_SHAPE,
-        SHAPE_KIND,
         LOOK,
         TO_ME,
         BRIDGE,
         STAIRS,
-        STAIRS_UP,
-        STAIRS_DOWN,
         ENTER_BLUEPRINT,
         ENTER_NEW,
-        CAPTURE,
         USE,
-        BIND,
         ENTER_EXCHANGE,
-        EXCHANGE_FORM,
-        ENTER_MIRROR,
-        MIRROR_BLOCKS,
-        MIRROR_PLANS
+        ENTER_MIRROR
     }
 
     private record Pick(PickKind kind, int arg, boolean enabled, int row) {
@@ -2825,20 +2847,28 @@ public final class WrightsClientState {
             return slot;
         }
 
+        /** Scroll anchor. Bind inventory is not a row, so that aim sits on Use template. */
+        private int anchorSlot() {
+            int slot = currentSlot();
+            if (slot >= 0) {
+                return slot;
+            }
+            for (int i = 0; i < picks.size(); i++) {
+                if (picks.get(i).kind == PickKind.USE) {
+                    return i;
+                }
+            }
+            return picks.isEmpty() ? -1 : 0;
+        }
+
         private void apply(Pick pick) {
             switch (pick.kind) {
                 case ENTER_BUILD -> enterBuildBranch();
                 case ENTER_SHAPE -> selectShapeTool();
-                case SHAPE_KIND -> {
-                    selectShapeTool();
-                    WrightsClientConfig.setShapeKind(pick.arg);
-                }
                 case LOOK -> choosePlaceStyle(0);
                 case TO_ME -> choosePlaceStyle(1);
                 case BRIDGE -> choosePlaceStyle(2);
                 case STAIRS -> choosePlaceStyle(3);
-                case STAIRS_UP -> chooseStairs(true);
-                case STAIRS_DOWN -> chooseStairs(false);
                 case ENTER_BLUEPRINT, USE -> selectBlueprintTool();
                 case ENTER_NEW -> {
                     CaptureStyle style = captureStyle == CaptureStyle.MOVE && !hasBox()
@@ -2846,13 +2876,7 @@ public final class WrightsClientState {
                             : captureStyle;
                     selectNewStyle(style);
                 }
-                case CAPTURE -> selectNewStyle(CaptureStyle.values()[Mth.clamp(pick.arg, 0, CaptureStyle.values().length - 1)]);
-                case BIND -> selectBindTool();
                 case ENTER_EXCHANGE -> selectExchangeTool();
-                case EXCHANGE_FORM -> {
-                    selectExchangeTool();
-                    WrightsClientConfig.applyExchangeForm(pick.arg, Minecraft.getInstance().player);
-                }
                 case ENTER_MIRROR -> {
                     if (WrightsConfig.allowMirrorBlocks()) {
                         selectMirrorTool();
@@ -2860,8 +2884,6 @@ public final class WrightsClientState {
                         selectMirrorPlans();
                     }
                 }
-                case MIRROR_BLOCKS -> selectMirrorTool();
-                case MIRROR_PLANS -> selectMirrorPlans();
                 default -> {
                 }
             }
@@ -2922,30 +2944,6 @@ public final class WrightsClientState {
         rememberedBuildLeaf = 5;
     }
 
-    private static void chooseStairs(boolean up) {
-        if (!placeAim || !WrightsClientConfig.placeStairsStyle()) {
-            selectPlaceTool();
-            WrightsClientConfig.setPlaceStyle(3);
-        }
-        WrightsClientConfig.setPlaceStairsUp(up);
-        rememberedBuildLeaf = 5;
-    }
-
-    /** Shape forms in the same order as the Shape page: flat, then volume. */
-    private static List<Shapes.Kind> shapeMenuKinds() {
-        List<Shapes.Kind> flat = new ArrayList<>();
-        List<Shapes.Kind> volume = new ArrayList<>();
-        for (Shapes.Kind kind : Shapes.Kind.values()) {
-            if (kind.volume()) {
-                volume.add(kind);
-            } else {
-                flat.add(kind);
-            }
-        }
-        flat.addAll(volume);
-        return flat;
-    }
-
     private static ShiftModel shiftModel() {
         ShiftModel menu = new ShiftModel();
         ShiftBranch here = shiftBranch();
@@ -2959,105 +2957,35 @@ public final class WrightsClientState {
             }
             if (open) {
                 if (WrightsConfig.allowShape()) {
-                    if (shapeAim) {
-                        menu.header("hud.wrights.tool_shape", 1, true);
-                        int selected = WrightsClientConfig.SHAPE_KIND.get();
-                        for (Shapes.Kind kind : shapeMenuKinds()) {
-                            menu.choice(
-                                    "menu.wrights.shape_kind_" + kind.name().toLowerCase(),
-                                    2,
-                                    kind.ordinal() == selected,
-                                    true,
-                                    null,
-                                    PickKind.SHAPE_KIND,
-                                    kind.ordinal());
-                        }
-                    } else {
-                        menu.choice("hud.wrights.tool_shape", 1, false, true, null, PickKind.ENTER_SHAPE, 0);
-                    }
+                    menu.choice("hud.wrights.tool_shape", 1, shapeAim, true, null, PickKind.ENTER_SHAPE, 0);
                 }
                 if (WrightsConfig.allowPlaceTool()) {
                     int style = WrightsClientConfig.placeStyle();
-                    boolean stairs = placeAim && WrightsClientConfig.placeStairsStyle();
                     menu.choice("menu.wrights.place_aim_look", 1, placeAim && style == 0, true, null, PickKind.LOOK, 0);
                     menu.choice("menu.wrights.place_aim_me", 1, placeAim && style == 1, true, null, PickKind.TO_ME, 0);
                     menu.choice("menu.wrights.place_aim_bridge", 1, placeAim && style == 2, true, null, PickKind.BRIDGE, 0);
-                    if (stairs) {
-                        menu.header("menu.wrights.place_aim_stairs", 1, true);
-                        boolean up = WrightsClientConfig.placeStairsUp();
-                        menu.choice("menu.wrights.place_stairs_up", 2, up, true, null, PickKind.STAIRS_UP, 0);
-                        menu.choice("menu.wrights.place_stairs_down", 2, !up, true, null, PickKind.STAIRS_DOWN, 0);
-                    } else {
-                        menu.choice("menu.wrights.place_aim_stairs", 1, false, true, null, PickKind.STAIRS, 0);
-                    }
+                    menu.choice("menu.wrights.place_aim_stairs", 1, placeAim && style == 3, true, null, PickKind.STAIRS, 0);
                 }
             }
         }
         boolean blueprint = here == ShiftBranch.BLUEPRINT;
         if (blueprint) {
             menu.header("hud.wrights.mode_blueprint", 0, true);
-            boolean making = mode == Mode.CAPTURE;
-            if (making) {
-                menu.header("hud.wrights.tool_new", 1, true);
-                boolean canMove = hasBox();
-                menu.choice("hud.wrights.mode_corners", 2, captureStyle == CaptureStyle.CORNERS, true, null, PickKind.CAPTURE, 0);
-                menu.choice("hud.wrights.mode_box", 2, captureStyle == CaptureStyle.BOX, true, null, PickKind.CAPTURE, 1);
-                menu.choice(
-                        "hud.wrights.mode_move",
-                        2,
-                        canMove && captureStyle == CaptureStyle.MOVE,
-                        canMove,
-                        canMove ? null : "hud.wrights.mode_move_need",
-                        PickKind.CAPTURE,
-                        2);
-            } else {
-                menu.choice("hud.wrights.tool_new", 1, false, true, null, PickKind.ENTER_NEW, 0);
-            }
+            boolean making = mode == Mode.CAPTURE || mode == Mode.SAVING;
+            menu.choice("hud.wrights.tool_new", 1, making, true, null, PickKind.ENTER_NEW, 0);
             boolean useOn = mode == Mode.BUILD && !bindSupply && bindPort == null
                     && !mirrorAim && !shapeAim && !exchangeAim && !placeAim;
             menu.choice("hud.wrights.tool_build", 1, useOn, true, null, PickKind.USE, 0);
-            boolean bindOn = mode == Mode.BUILD && (bindSupply || bindPort != null);
-            menu.choice("hud.wrights.tool_bind", 1, bindOn, true, null, PickKind.BIND, 0);
         } else {
             menu.choice("hud.wrights.mode_blueprint", 0, false, true, null, PickKind.ENTER_BLUEPRINT, 0);
         }
         if (WrightsConfig.allowExchange()) {
             boolean open = here == ShiftBranch.EXCHANGE;
-            if (open) {
-                menu.header("hud.wrights.tool_exchange", 0, true);
-                Shapes.ExchangeForm current = WrightsClientConfig.exchangeForm();
-                if (current.stairsPath()) {
-                    current = Shapes.ExchangeForm.FLOOR;
-                }
-                for (Shapes.ExchangeForm form : Shapes.ExchangeForm.exchangeForms()) {
-                    menu.choice(form.langKey(), 1, form == current, true, null, PickKind.EXCHANGE_FORM, form.ordinal());
-                }
-            } else {
-                menu.choice("hud.wrights.tool_exchange", 0, false, true, null, PickKind.ENTER_EXCHANGE, 0);
-            }
+            menu.choice("hud.wrights.tool_exchange", 0, open, true, null, PickKind.ENTER_EXCHANGE, 0);
         }
         if (WrightsConfig.allowMirror()) {
             boolean open = here == ShiftBranch.MIRROR;
-            if (open) {
-                menu.header("hud.wrights.tool_mirror", 0, true);
-                boolean allowBlocks = WrightsConfig.allowMirrorBlocks();
-                boolean allowPlans = WrightsConfig.allowMirrorBlueprints();
-                boolean wantBlocks = WrightsClientConfig.mirrorBlocks();
-                if (wantBlocks && !allowBlocks) {
-                    wantBlocks = false;
-                }
-                if (!wantBlocks && !allowPlans) {
-                    wantBlocks = allowBlocks;
-                }
-                if (allowBlocks) {
-                    menu.choice("menu.wrights.mirror_blocks", 1, wantBlocks, true, null, PickKind.MIRROR_BLOCKS, 0);
-                }
-                if (allowPlans) {
-                    menu.choice("menu.wrights.mirror_blueprints", 1, !wantBlocks, true, null, PickKind.MIRROR_PLANS, 0);
-                }
-            } else {
-                menu.choice("hud.wrights.tool_mirror", 0, false, true, null, PickKind.ENTER_MIRROR, 0);
-            }
+            menu.choice("hud.wrights.tool_mirror", 0, open, true, null, PickKind.ENTER_MIRROR, 0);
         }
         return menu;
     }
@@ -3168,6 +3096,38 @@ public final class WrightsClientState {
         releaseBoxDrag();
         captureStyle = style;
         rememberMode();
+    }
+
+    /** Shift+right-click style picker for New template. Move stays locked until a box exists. */
+    public static void chooseCaptureStyle(CaptureStyle style) {
+        if (style == null || (style == CaptureStyle.MOVE && !hasBox())) {
+            return;
+        }
+        selectNewStyle(style);
+        styleHudTicks = STYLE_HUD_TICKS;
+        styleAnnounce = true;
+    }
+
+    /**
+     * Opens the capture-style tweak when Shift+right-click is not already
+     * the second corner, a box-drag cancel, or a move cancel.
+     */
+    public static boolean openCaptureTweak(BlockPos clicked) {
+        if (mode != Mode.CAPTURE || !captureTweakInstead(clicked)) {
+            return false;
+        }
+        Minecraft.getInstance().setScreen(new CaptureTweakScreen());
+        return true;
+    }
+
+    private static boolean captureTweakInstead(BlockPos clicked) {
+        if (captureStyle == CaptureStyle.BOX) {
+            return !boxDragging;
+        }
+        if (captureStyle == CaptureStyle.MOVE) {
+            return !moveGrabbed;
+        }
+        return cornerA == null || clicked == null;
     }
 
     public static boolean supplyHighlighting() {
