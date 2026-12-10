@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 ### Features
 - **Mining mode.** The controller has a new main mode beside Build: hold Ctrl+Shift and scroll to Mining, or open the Mining page in the B menu. Wrights mine one block per action and need no pickaxe yet.
@@ -74,6 +74,7 @@
 - `portEnergy` in the server config now sets the placed wrightport's buffer only. The personal wrightport's buffer comes from `personalEnergyMk1`–`Mk3`.
 
 ### Fixes
+- **Several stalled Shape/Exchange jobs only the first one resumed.** A job waiting on items kept its docked crew claimed, so later stalled jobs with free blocks never got wrights. Docked waiters are released like blueprint stalls, overlapping FIFO no longer blocks a later job that can pay, and lending works for Shape/Exchange too.
 - **Shape and Exchange jobs with a block you did not have flew out and home forever.** The fill mode chose a block without checking stock, the placement failed, the wright flew home, and the job sent it straight back because another of its blocks was in stock, with a "Job stalled" toast each time. Each cell now has its own block, fixed when the job starts, and Materials needed, the ghost and the wrights all use the same plan. Wrights place the cells whose block is in stock and leave the rest in the job. A missing block is not swapped for another one. When only those cells are left, the job stalls until their block arrives and a wright is free, the same rule blueprint builds follow. Priority still moves to the next block in its list when one runs out, since that is what Priority means.
 - **Block picker tabs picked a block.** Clicking Recent, Inventory or All also picked the block under it in the top row, and the tab did not change, so Inventory looked empty. Tabs now only switch tabs.
 - **Scanned ores did not show through the rock.** The marks only drew through blocks when another outline (such as a mining job) had drawn earlier in the same frame. They now switch off the depth test themselves, so Scan shows every mark and Mine ores shows the aimed vein with no job running.
