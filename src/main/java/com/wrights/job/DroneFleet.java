@@ -480,15 +480,18 @@ public final class DroneFleet {
 
     /**
      * A wright with nothing left it can pay for on this job can join another build that its supply can continue.
+     * Runs for paste and Shape/Exchange so one stalled job does not sit on docked crew forever.
      */
     static void lendStocked(MinecraftServer server, SchematicLibrary library) {
         if (server.getTickCount() % 20 != 0) {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            boolean moved = false;
             for (BuildJob job : new ArrayList<>(library.jobsFor(player.getUUID()))) {
-                if (moved || job.finished() || job.paused() || job.undoing() || job.kind() != BuildJob.Kind.PASTE || !job.hasCrew()) {
+                if (job.finished() || job.paused() || job.undoing() || !job.hasCrew()) {
+                    continue;
+                }
+                if (job.kind() != BuildJob.Kind.PASTE && job.kind() != BuildJob.Kind.SHAPE) {
                     continue;
                 }
                 ServerLevel level = server.getLevel(job.dimension());
@@ -507,7 +510,7 @@ public final class DroneFleet {
                         continue;
                     }
                     moveUnit(player, library, job, target, units.get(i));
-                    moved = true;
+                    // One lend per source job per second; other stalled jobs still get a turn.
                     break;
                 }
             }
@@ -517,7 +520,10 @@ public final class DroneFleet {
     private static BuildJob lendTarget(MinecraftServer server, SchematicLibrary library, ServerPlayer player, BuildJob source, BuildJob.Hand hand) {
         BuildJob best = null;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
-            if (job == source || job.finished() || job.undoing() || job.kind() != BuildJob.Kind.PASTE) {
+            if (job == source || job.finished() || job.undoing()) {
+                continue;
+            }
+            if (job.kind() != BuildJob.Kind.PASTE && job.kind() != BuildJob.Kind.SHAPE) {
                 continue;
             }
             int cap = WrightsConfig.maxWrightsPerJob(job);

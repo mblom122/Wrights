@@ -892,6 +892,8 @@ public final class ShapeJobs {
                     hand.idleTicks = 0;
                 }
                 job.setQueued(true);
+                // Free docked waiters so other stalled Shape/Exchange jobs can take them.
+                DroneFleet.releaseStalledHome(player, library, job);
                 library.setDirty();
                 return;
             }
@@ -1105,6 +1107,7 @@ public final class ShapeJobs {
             DroneFleet.parkSolo(level, player, job);
             job.setQueued(true);
             job.setCrewQuota(Math.max(1, job.crewQuota()));
+            DroneFleet.releaseStalledHome(player, library, job);
         }
         // Large exchange ghosts skip per-block drops — refresh the stepped hologram on a throttle.
         if (job.exchangeJob() && job.schematicId() != null && job.total() > 8000
@@ -1351,6 +1354,7 @@ public final class ShapeJobs {
             JobAnnouncements.stalled(player, library, job, false, returned);
             job.setQueued(true);
             job.setCrewQuota(Math.max(1, job.crewQuota()));
+            DroneFleet.releaseStalledHome(player, library, job);
         } else {
             job.setWaitKind(BuildJob.WAIT_NONE);
             job.setStallNoticed(false);

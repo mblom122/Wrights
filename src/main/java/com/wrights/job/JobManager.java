@@ -1133,7 +1133,13 @@ public final class JobManager {
             if (!job.queued() || CrewRoster.holdsWrights(job)) {
                 return true;
             }
+            // Earlier queued job in list order: still blocks, unless it is only waiting on
+            // items/energy with nobody out — then a later stalled job that can pay may run.
             if (!seenSelf) {
+                int wait = job.waitKind();
+                if (wait == BuildJob.WAIT_ITEMS || wait == BuildJob.WAIT_ENERGY) {
+                    continue;
+                }
                 return true;
             }
         }
