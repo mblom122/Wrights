@@ -601,7 +601,7 @@ public class JobDroneScreen extends WrightsScaledScreen {
         if (pos == null || pos.equals(BlockPos.ZERO)) {
             return "-";
         }
-        return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
 
     private record Well(int x, int y, int w, int h) {

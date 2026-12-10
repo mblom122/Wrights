@@ -669,23 +669,14 @@ public final class ShapeJobs {
         if (open.isEmpty()) {
             return java.util.List.of();
         }
-        java.util.List<BlockState> planned = com.wrights.blueprint.ShapeMaterials.assign(
-                usable,
-                open.size(),
-                com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode()),
-                job.shapeOrderBatch(),
-                new java.util.Random(job.shapeSeed()),
-                true,
-                item -> Long.MAX_VALUE,
-                true);
         BlockPos origin = job.min();
         java.util.List<BlueprintPayloads.Bit> bits = new java.util.ArrayList<>(open.size());
-        for (int i = 0; i < open.size() && i < planned.size(); i++) {
-            BlockState state = planned.get(i);
+        for (BlockPos at : open) {
+            int index = job.scanIndex(at);
+            BlockState state = index < 0 ? null : plannedState(job, usable, index);
             if (state == null || state.isAir()) {
                 continue;
             }
-            BlockPos at = open.get(i);
             int dx = at.getX() - origin.getX();
             int dy = at.getY() - origin.getY();
             int dz = at.getZ() - origin.getZ();
@@ -787,20 +778,8 @@ public final class ShapeJobs {
         if (cells.isEmpty()) {
             return null;
         }
-        com.wrights.blueprint.ShapeMaterials.FillMode fillMode =
-                com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode());
-        java.util.List<BlockState> planned = com.wrights.blueprint.ShapeMaterials.assign(
-                usable,
-                cells.size(),
-                fillMode,
-                job.shapeOrderBatch(),
-                new java.util.Random(job.shapeSeed()),
-                true,
-                item -> Long.MAX_VALUE,
-                true);
         java.util.List<Schematic.Entry> entries = new java.util.ArrayList<>(cells.size());
-        for (int i = 0; i < cells.size() && i < planned.size(); i++) {
-            BlockPos at = cells.get(i);
+        for (BlockPos at : cells) {
             int dx = at.getX() - job.min().getX();
             int dy = at.getY() - job.min().getY();
             int dz = at.getZ() - job.min().getZ();
@@ -809,7 +788,8 @@ public final class ShapeJobs {
                     || dz < Short.MIN_VALUE || dz > Short.MAX_VALUE) {
                 continue;
             }
-            BlockState state = planned.get(i);
+            int index = job.scanIndex(at);
+            BlockState state = index < 0 ? null : plannedState(job, usable, index);
             if (state == null || state.isAir()) {
                 continue;
             }
@@ -1024,9 +1004,9 @@ public final class ShapeJobs {
                 scanned++;
                 continue;
             }
-            BlockState state = shapeNextState(job, usable, fillMode, random);
+            BlockState state = placeState(player, level, job, null, job.cursor());
             if (state == null) {
-                statusState = usable.get(0).state();
+                statusState = plannedState(job, usable, job.cursor());
                 statusWait = DroneEntity.WAIT_ITEMS;
                 job.setWaitKind(BuildJob.WAIT_ITEMS);
                 break;
@@ -1214,7 +1194,7 @@ public final class ShapeJobs {
             if (at == JobManager.NEED_ITEMS) {
                 waitingItems = true;
                 hand.aim = -1;
-                setShapeHandStatus(level, hand, usable.get(0).state(), DroneEntity.WAIT_ITEMS);
+                setShapeHandStatus(level, hand, owedIcon(level, player, job), DroneEntity.WAIT_ITEMS);
                 DroneFleet.parkForItems(level, player, hand);
                 continue;
             }
@@ -1222,11 +1202,11 @@ public final class ShapeJobs {
             hand.idle = false;
             hand.awaitingItems = false;
             BlockPos pos = job.scanPosAt(at);
-            BlockState state = shapeNextState(job, usable, fillMode, random);
+            BlockState state = placeState(player, level, job, hand, at);
             if (state == null) {
                 waitingItems = true;
                 hand.aim = -1;
-                setShapeHandStatus(level, hand, usable.get(0).state(), DroneEntity.WAIT_ITEMS);
+                setShapeHandStatus(level, hand, owedIcon(level, player, job), DroneEntity.WAIT_ITEMS);
                 DroneFleet.parkForItems(level, player, hand);
                 continue;
             }
@@ -1310,10 +1290,11 @@ public final class ShapeJobs {
                 } else if (!inOperationReachFromHover(drone.position(), cell, handFabricator(hand))) {
                     break;
                 }
-                BlockState placeState = shapeNextState(job, usable, fillMode, random);
+                BlockState placeState = placeState(player, level, job, hand, index);
                 if (placeState == null) {
-                    handItems = true;
-                    break;
+                    // This cell's block is out of stock: it stays in the job; place the others.
+                    scanned++;
+                    continue;
                 }
                 int dx = cell.getX() - job.min().getX();
                 int dy = cell.getY() - job.min().getY();
@@ -1334,8 +1315,10 @@ public final class ShapeJobs {
                     return;
                 }
                 if (result == PlaceResult.WAIT) {
-                    handItems = true;
-                    break;
+                    // Ran out of this block mid-hover: leave its cells and go on with the others.
+                    markUnpaid(level, hand, placeState);
+                    scanned++;
+                    continue;
                 }
                 if (result == PlaceResult.ENERGY) {
                     DroneFleet.stallForEnergy(level, player, library, job);
@@ -1353,7 +1336,7 @@ public final class ShapeJobs {
             // Per wright: another hand running dry must not park one whose own supply still pays.
             if (handItems) {
                 waitingItems = true;
-                setShapeHandStatus(level, hand, usable.get(0).state(), DroneEntity.WAIT_ITEMS);
+                setShapeHandStatus(level, hand, owedIcon(level, player, job), DroneEntity.WAIT_ITEMS);
                 DroneFleet.parkForItems(level, player, hand);
             }
         }
@@ -1482,7 +1465,8 @@ public final class ShapeJobs {
         if (usable.isEmpty()) {
             return JobManager.NEED_ITEMS;
         }
-        if (!shapeCanPayAny(player, level, job, hand, usable)) {
+        // Only blocks the open cells still need count: holding cobble does not help when only gold is left.
+        if (!handCanPayOwed(player, level, job, hand)) {
             return JobManager.NEED_ITEMS;
         }
         Vec3 origin = WorkPicker.handOrigin(level, hand);
@@ -1698,6 +1682,13 @@ public final class ShapeJobs {
                 // Slab finished: the crawler path decides between rebalancing, helping and idling.
                 return JobManager.PATTERN_SKIP;
             }
+            if (!handCanPayOwed(player, level, job, hand)) {
+                // Only blocks this wright cannot pay for are left: wait at home for them.
+                hand.aim = -1;
+                setShapeHandStatus(level, hand, owedIcon(level, player, job), DroneEntity.WAIT_ITEMS);
+                DroneFleet.parkForItems(level, player, hand);
+                return JobManager.PATTERN_ITEMS;
+            }
             hand.idle = true;
             hand.aim = -1;
             hand.shareRemain = 0;
@@ -1710,7 +1701,13 @@ public final class ShapeJobs {
             WorkPicker.claimAim(job, hand, anchor);
         }
         hand.idle = false;
-        BlockState state = shapeNextState(job, usable, fillMode, random);
+        // The stand has a cell this wright can pay for; its block is only the status icon here.
+        BlockState state = anchor >= 0 ? placeState(player, level, job, hand, anchor) : null;
+        for (int i = 0; state == null && i < usable.size(); i++) {
+            if (handCanPay(player, level, job, hand, usable.get(i).state())) {
+                state = usable.get(i).state();
+            }
+        }
         if (state == null) {
             hand.aim = -1;
             setShapeHandStatus(level, hand, usable.isEmpty() ? null : usable.get(0).state(), DroneEntity.WAIT_ITEMS);
@@ -1731,6 +1728,7 @@ public final class ShapeJobs {
         }
         int budget = CellPlacement.actionBudget(hand);
         int placed = 0;
+        int tries = 0;
         while (placed < budget) {
             int index = -1;
             int bestDist = Integer.MAX_VALUE;
@@ -1771,11 +1769,9 @@ public final class ShapeJobs {
                 break;
             }
             BlockPos cell = job.scanPosAt(index);
-            BlockState placeState = shapeNextState(job, usable, fillMode, random);
-            if (placeState == null) {
-                setShapeHandStatus(level, hand, usable.get(0).state(), DroneEntity.WAIT_ITEMS);
-                DroneFleet.parkForItems(level, player, hand);
-                return JobManager.PATTERN_ITEMS;
+            BlockState placeState = placeState(player, level, job, hand, index);
+            if (placeState == null || ++tries > budget + usable.size() + 2) {
+                break;
             }
             int dx = cell.getX() - job.min().getX();
             int dy = cell.getY() - job.min().getY();
@@ -1789,9 +1785,9 @@ public final class ShapeJobs {
                 return JobManager.PATTERN_CHUNK;
             }
             if (result == PlaceResult.WAIT) {
-                setShapeHandStatus(level, hand, placeState, DroneEntity.WAIT_ITEMS);
-                DroneFleet.parkForItems(level, player, hand);
-                return JobManager.PATTERN_ITEMS;
+                // Ran out of this block: its cells stay in the job; place the others from here.
+                markUnpaid(level, hand, placeState);
+                continue;
             }
             if (result == PlaceResult.ENERGY) {
                 return JobManager.PATTERN_ENERGY;
@@ -2178,7 +2174,9 @@ public final class ShapeJobs {
         FOREIGN,
         BLOCKED,
         /** Already counted toward job progress — move the hand past it without counting again. */
-        DONE
+        DONE,
+        /** Open, but this wright cannot pay for the cell's block. It stays in the job for later. */
+        UNPAID
     }
 
     private static ShapeCell classifyShapeCell(
@@ -2237,6 +2235,9 @@ public final class ShapeJobs {
         } else if (!job.voidBlocks() && !current.isAir() && !current.canBeReplaced()) {
             return ShapeCell.SKIP;
         }
+        if (hand != null && placeState(player, level, job, hand, index) == null) {
+            return ShapeCell.UNPAID;
+        }
         return ShapeCell.READY;
     }
 
@@ -2245,18 +2246,7 @@ public final class ShapeJobs {
         if (job == null || current == null || !job.exchangeJob()) {
             return false;
         }
-        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = new java.util.ArrayList<>();
-        for (com.wrights.blueprint.ShapeMaterials.Entry entry : com.wrights.blueprint.ShapeMaterials.parse(job.shapeMaterials())) {
-            if (entry != null && entry.state() != null) {
-                usable.add(entry);
-            }
-        }
-        if (usable.isEmpty()) {
-            return false;
-        }
-        com.wrights.blueprint.ShapeMaterials.FillMode fillMode =
-                com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode());
-        BlockState planned = shapeStateAt(job, usable, fillMode, null, job.shapeOrderIndex(), index);
+        BlockState planned = plannedState(job, usableOf(job), index);
         return planned != null && current.equals(planned);
     }
 
@@ -2370,7 +2360,7 @@ public final class ShapeJobs {
         if (job.kind() != BuildJob.Kind.SHAPE || job.mining() || CellPlacement.freePlace(player)) {
             return true;
         }
-        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = payableMaterials(job);
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = owedMaterials(level, player, job);
         if (usable.isEmpty()) {
             return true;
         }
@@ -2388,21 +2378,11 @@ public final class ShapeJobs {
         if (level == null || job.kind() != BuildJob.Kind.SHAPE || job.mining() || CellPlacement.freePlace(player)) {
             return true;
         }
-        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = payableMaterials(job);
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = owedMaterials(level, player, job);
         if (usable.isEmpty()) {
             return true;
         }
         return crewCanPay(player, library, level, job, usable) || shapeCanPayAny(player, level, job, new BuildJob.Hand(), usable);
-    }
-
-    private static java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> payableMaterials(BuildJob job) {
-        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = new java.util.ArrayList<>();
-        for (com.wrights.blueprint.ShapeMaterials.Entry entry : com.wrights.blueprint.ShapeMaterials.parse(job.shapeMaterials())) {
-            if (entry != null && entry.state() != null) {
-                usable.add(entry);
-            }
-        }
-        return usable;
     }
 
     /**
@@ -2410,7 +2390,12 @@ public final class ShapeJobs {
      * own supply. Part of the stock is enough: the job builds what it can and stalls again when it runs out.
      */
     private static boolean crewCanPay(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job,
-            java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable) {
+            java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> materials) {
+        // Only what the open cells still need: cobble in stock must not relaunch a job whose last cells are gold.
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = owedMaterials(level, player, job);
+        if (usable.isEmpty()) {
+            return true;
+        }
         for (BuildJob.Hand hand : job.hands()) {
             if (shapeCanPayAny(player, level, job, hand, usable)) {
                 return true;
@@ -2831,7 +2816,6 @@ public final class ShapeJobs {
             java.util.Random random,
             com.wrights.blueprint.Shapes.Kind shapeKind,
             BlockPos shapePinLocal) {
-        int orderIndex = job.shapeOrderIndex();
         int total = job.total();
         int scanCap = Math.max(64, WrightsConfig.COPY_POSITIONS_PER_TICK.getAsInt() * 8);
         // Crew shapes resolve out of order — walk unresolved AABB indices, not job.cursor() as a scan head.
@@ -2866,33 +2850,13 @@ public final class ShapeJobs {
             } else if (!job.voidBlocks() && !current.isAir() && !current.canBeReplaced()) {
                 continue;
             }
-            return shapeStateAt(job, usable, fillMode, random, orderIndex, at);
+            BlockState planned = plannedState(job, usable, at);
+            if (job.exchangeJob() && current.equals(planned)) {
+                continue;
+            }
+            return planned;
         }
         return null;
-    }
-
-    private static BlockState shapeStateAt(
-            BuildJob job,
-            java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable,
-            com.wrights.blueprint.ShapeMaterials.FillMode fillMode,
-            java.util.Random random,
-            int orderIndex,
-            int cursor) {
-        if (usable == null || usable.isEmpty()) {
-            return null;
-        }
-        return switch (fillMode == null ? com.wrights.blueprint.ShapeMaterials.FillMode.RANDOM : fillMode) {
-            case ORDER -> {
-                int batch = Math.max(1, job.shapeOrderBatch());
-                int index = (orderIndex / batch) % usable.size();
-                yield usable.get(index).state();
-            }
-            case PRIORITY -> usable.get(0).state();
-            case RANDOM -> {
-                java.util.Random local = new java.util.Random(job.shapeSeed() ^ (((long) cursor) << 1));
-                yield com.wrights.blueprint.ShapeMaterials.pick(usable, local);
-            }
-        };
     }
 
     /** {@code hand} decides the source: its port's chest and digital, or you when it has no port. */
@@ -2930,23 +2894,168 @@ public final class ShapeJobs {
         drone.setWorkStatus(CellPlacement.shapeStatusCargo(job, state, reason), ItemStack.EMPTY, reason);
     }
 
-    private static BlockState shapeNextState(
-            BuildJob job,
-            java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable,
-            com.wrights.blueprint.ShapeMaterials.FillMode fillMode,
-            java.util.Random random) {
-        if (usable == null || usable.isEmpty()) {
-            return null;
+    /** The job's materials that are real blocks, parsed once per materials string. */
+    private static final java.util.Map<String, java.util.List<com.wrights.blueprint.ShapeMaterials.Entry>> USABLE =
+            new java.util.LinkedHashMap<>(16, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(
+                        java.util.Map.Entry<String, java.util.List<com.wrights.blueprint.ShapeMaterials.Entry>> eldest) {
+                    return size() > 32;
+                }
+            };
+
+    private static java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usableOf(BuildJob job) {
+        String raw = job.shapeMaterials() == null ? "" : job.shapeMaterials();
+        return USABLE.computeIfAbsent(raw, key -> java.util.List.copyOf(
+                com.wrights.blueprint.ShapeMaterials.placeable(com.wrights.blueprint.ShapeMaterials.parse(key))));
+    }
+
+    /** The block this cell is planned to get. See {@link com.wrights.blueprint.ShapeMaterials#planAt}. */
+    private static BlockState plannedState(BuildJob job, java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable, int index) {
+        return com.wrights.blueprint.ShapeMaterials.planAt(
+                usable,
+                com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode()),
+                job.shapeOrderBatch(),
+                job.shapeSeed(),
+                index);
+    }
+
+    /**
+     * The block a wright places in this cell now, or null when it cannot pay for it. Random and Order keep the
+     * cell's own block: one that is out of stock is not swapped for another, the cell waits in the job until it
+     * arrives. Priority falls to the next block in stock, which is what Priority means.
+     */
+    private static BlockState placeState(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, int index) {
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = usableOf(job);
+        BlockState planned = plannedState(job, usable, index);
+        if (planned == null || handCanPay(player, level, job, hand, planned)) {
+            return planned;
         }
-        return switch (fillMode == null ? com.wrights.blueprint.ShapeMaterials.FillMode.RANDOM : fillMode) {
-            case ORDER -> {
-                int batch = Math.max(1, job.shapeOrderBatch());
-                int index = (job.shapeOrderIndex() / batch) % usable.size();
-                yield usable.get(index).state();
+        if (com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode())
+                == com.wrights.blueprint.ShapeMaterials.FillMode.PRIORITY) {
+            for (com.wrights.blueprint.ShapeMaterials.Entry entry : usable) {
+                if (handCanPay(player, level, job, hand, entry.state())) {
+                    return entry.state();
+                }
             }
-            case PRIORITY -> usable.get(0).state();
-            case RANDOM -> com.wrights.blueprint.ShapeMaterials.pick(usable, random);
-        };
+        }
+        return null;
+    }
+
+    /** {@link #shapeCanPay}, remembered per wright for one tick: cell searches ask it for every cell they look at. */
+    private static boolean handCanPay(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, BlockState state) {
+        if (hand == null) {
+            return shapeCanPay(player, level, job, null, state);
+        }
+        long now = level.getGameTime();
+        if (hand.payTick != now) {
+            hand.payable.clear();
+            hand.payTick = now;
+        }
+        Boolean known = hand.payable.get(state);
+        if (known == null) {
+            known = shapeCanPay(player, level, job, hand, state);
+            hand.payable.put(state, known);
+        }
+        return known;
+    }
+
+    /** A placement found the block gone after all: treat it as out of stock for the rest of this tick. */
+    private static void markUnpaid(ServerLevel level, BuildJob.Hand hand, BlockState state) {
+        if (hand != null && state != null) {
+            if (hand.payTick != level.getGameTime()) {
+                hand.payable.clear();
+                hand.payTick = level.getGameTime();
+            }
+            hand.payable.put(state, false);
+        }
+    }
+
+    private record Owed(long tick, int cursor, java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> materials) {
+    }
+
+    private static final java.util.Map<BuildJob, Owed> OWED = new java.util.WeakHashMap<>();
+
+    /**
+     * The materials the job's open cells still need, by their plan. A wright that can pay for none of these has
+     * nothing to do here, even when it holds other blocks of the job: those cells are done. Rechecked at most
+     * once a second, and soon after a placement.
+     */
+    private static java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> owedMaterials(
+            ServerLevel level, ServerPlayer player, BuildJob job) {
+        long now = level.getGameTime();
+        Owed cached = OWED.get(job);
+        if (cached != null && now >= cached.tick()
+                && (now - cached.tick() < 4 || (now - cached.tick() < 20 && cached.cursor() == job.cursor()))) {
+            return cached.materials();
+        }
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = usableOf(job);
+        java.util.Set<BlockState> states = new java.util.HashSet<>();
+        if (!usable.isEmpty()) {
+            boolean priority = com.wrights.blueprint.ShapeMaterials.FillMode.byId(job.shapeFillMode())
+                    == com.wrights.blueprint.ShapeMaterials.FillMode.PRIORITY;
+            java.util.Set<BlockState> all = new java.util.HashSet<>();
+            for (com.wrights.blueprint.ShapeMaterials.Entry entry : usable) {
+                all.add(entry.state());
+            }
+            com.wrights.blueprint.Shapes.Kind kind = com.wrights.blueprint.Shapes.Kind.byId(job.shapeKind());
+            BlockPos pin = com.wrights.blueprint.Shapes.pinLocal(
+                    kind, job.shapeSize(), job.shapeHeight(), job.shapeThickness(),
+                    job.shapeHollow(), job.shapeAxis(), job.shapePivot());
+            int looked = 0;
+            for (int index = 0; index < job.total() && states.size() < all.size(); index++) {
+                if (job.isShapeResolved(index)) {
+                    continue;
+                }
+                if (++looked > 262_144) {
+                    // Too big to read in one go: assume every block is still needed, as before.
+                    states.addAll(all);
+                    break;
+                }
+                ShapeCell cell = classifyShapeCell(level, player, job, null, index, kind, pin, false);
+                if (cell != ShapeCell.READY && cell != ShapeCell.BLOCKED) {
+                    continue;
+                }
+                if (priority) {
+                    states.addAll(all);
+                    break;
+                }
+                states.add(plannedState(job, usable, index));
+            }
+        }
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> owed = new java.util.ArrayList<>();
+        for (com.wrights.blueprint.ShapeMaterials.Entry entry : usable) {
+            if (states.contains(entry.state())) {
+                owed.add(entry);
+            }
+        }
+        owed = java.util.List.copyOf(owed);
+        OWED.put(job, new Owed(now, job.cursor(), owed));
+        return owed;
+    }
+
+    /** A block the open cells still need, for a waiting wright's status. */
+    private static BlockState owedIcon(ServerLevel level, ServerPlayer player, BuildJob job) {
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> owed = owedMaterials(level, player, job);
+        if (!owed.isEmpty()) {
+            return owed.get(0).state();
+        }
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> usable = usableOf(job);
+        return usable.isEmpty() ? null : usable.get(0).state();
+    }
+
+    /** This wright could pay for a block the job's open cells still need. Nothing owed counts as yes. */
+    private static boolean handCanPayOwed(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand) {
+        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> owed = owedMaterials(level, player, job);
+        if (owed.isEmpty()) {
+            return true;
+        }
+        for (com.wrights.blueprint.ShapeMaterials.Entry entry : owed) {
+            if (handCanPay(player, level, job, hand, entry.state())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Empty from-list = any exchangeable solid; otherwise match block item against the filter. */

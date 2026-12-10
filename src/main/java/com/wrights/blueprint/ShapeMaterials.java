@@ -241,6 +241,47 @@ public final class ShapeMaterials {
         return out;
     }
 
+    /**
+     * The block one cell of a job gets, from the cell's index in the job box ({@code x + y*w + z*w*h}). Each cell's
+     * block is fixed, so Materials needed, the ghost and the wrights agree, and a block that runs out stays
+     * planned for its own cells instead of being swapped for another. Priority plans its first block; placing
+     * falls to the next one in stock, which is what Priority means. {@code entries} must all have a state.
+     */
+    public static BlockState planAt(List<Entry> entries, FillMode mode, int orderBatch, long seed, int index) {
+        if (entries == null || entries.isEmpty()) {
+            return null;
+        }
+        int cell = Math.max(0, index);
+        return switch (mode == null ? FillMode.RANDOM : mode) {
+            case PRIORITY -> entries.get(0).state();
+            case ORDER -> entries.get((cell / clampBatch(orderBatch)) % entries.size()).state();
+            case RANDOM -> {
+                int total = 0;
+                for (Entry entry : entries) {
+                    total += clampWeight(entry.weight());
+                }
+                long mixed = seed + (cell + 1L) * 0x9E3779B97F4A7C15L;
+                mixed = (mixed ^ (mixed >>> 30)) * 0xBF58476D1CE4E5B9L;
+                mixed = (mixed ^ (mixed >>> 27)) * 0x94D049BB133111EBL;
+                mixed ^= mixed >>> 31;
+                int roll = (int) Math.floorMod(mixed, (long) Math.max(1, total));
+                int cursor = 0;
+                for (Entry entry : entries) {
+                    cursor += clampWeight(entry.weight());
+                    if (roll < cursor) {
+                        yield entry.state();
+                    }
+                }
+                yield entries.get(entries.size() - 1).state();
+            }
+        };
+    }
+
+    /** Only the entries that are real blocks, for {@link #planAt}. */
+    public static List<Entry> placeable(List<Entry> entries) {
+        return usable(entries);
+    }
+
     public static BlockState pick(List<Entry> entries, Random random) {
         List<BlockState> states = new ArrayList<>();
         List<Integer> weights = new ArrayList<>();

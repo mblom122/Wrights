@@ -56,6 +56,12 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     private WrightsButton addButton;
     private WrightsButton clearButton;
     private Tab tab = Tab.RECENT;
+    /** The tab that was open before typing moved the search to All; it comes back when the search is cleared. */
+    private Tab tabBeforeSearch;
+    /** The block under the crosshair, offered as a one-click pick. Null when there is none or it cannot be picked. */
+    private Choice lookChoice;
+    private int lookX;
+    private int lookY;
     private String builtQuery = "\0";
     private Tab builtTab;
     private int panelX;
@@ -146,14 +152,22 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(220, this.width);
+        // Wide enough for "Inventory (36)" on a tab.
+        panelW = WrightsUi.fitW(290, this.width);
         panelH = WrightsUi.fitH(multi ? 300 : 248, this.height);
         panelX = JeiPreview.left(this.width, panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
-        search = new EditBox(this.font, panelX + 12, panelY + 28, panelW - 24, 16, Component.translatable("menu.wrights.search"));
+        lookChoice = lookedAt();
+        int searchW = panelW - 24 - (lookChoice != null ? CELL + 4 : 0);
+        lookX = panelX + 12 + searchW + 4;
+        lookY = panelY + 27;
+        search = new EditBox(this.font, panelX + 12, panelY + 28, searchW, 16, Component.translatable("menu.wrights.search"));
         search.setHint(Component.translatable("menu.wrights.search"));
         search.setMaxLength(48);
-        search.setResponder(value -> rebuild(true));
+        search.setResponder(value -> {
+            followSearch(value);
+            rebuild(true);
+        });
         addRenderableWidget(search);
         int tabY = panelY + 48;
         int tabW = (panelW - 32) / 3;
@@ -183,6 +197,9 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             addRenderableWidget(new WrightsButton(panelX + 12, panelY + panelH - 28, panelW - 24, 16, Component.translatable("menu.wrights.close"), button -> onClose()));
         }
         markTabs();
+        // New tab buttons need their counts, even when the search and tab did not change (window resize).
+        builtQuery = "\0";
+        tabBeforeSearch = null;
         rebuild(true);
     }
 
@@ -268,6 +285,15 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         if (multi) {
             hovered = renderTray(graphics, mouseX, mouseY, hovered);
         }
+        if (lookChoice != null) {
+            boolean overLook = overLook(mouseX, mouseY);
+            WrightsUi.slot(graphics, lookX, lookY, overLook ? WrightsUi.COPPER : 0xFF4A5C6C);
+            drawChoice(graphics, lookChoice, lookX, lookY);
+            if (overLook && dragIndex < 0) {
+                graphics.renderTooltip(this.font, Component.translatable("screen.wrights.picker_look", lookChoice.name()), (int) mouseX, (int) mouseY);
+                hovered = null;
+            }
+        }
         if (hovered != null && dragIndex < 0) {
             if (hovered.fluid() != null) {
                 graphics.renderTooltip(this.font, hovered.name(), (int) mouseX, (int) mouseY);
@@ -283,6 +309,10 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
     private Choice renderTray(GuiGraphics graphics, int mouseX, int mouseY, Choice hovered) {
         graphics.drawString(this.font, Component.translatable("screen.wrights.picker_selected"), trayX, trayY, WrightsUi.MUTED, false);
+        Component hint = Component.translatable("screen.wrights.picker_selected_hint");
+        int hintRoom = COLS * CELL - this.font.width(Component.translatable("screen.wrights.picker_selected")) - 8;
+        String hintText = this.font.plainSubstrByWidth(hint.getString(), Math.max(8, hintRoom));
+        graphics.drawString(this.font, hintText, trayX + COLS * CELL - this.font.width(hintText), trayY, 0xFF5C6A74, false);
         int gridY = trayY + 12;
         int slots = traySlots();
         for (int i = 0; i < slots; i++) {
@@ -322,6 +352,10 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
                 return true;
             }
         }
+        if (button == 0 && lookChoice != null && overLook(mouseX, mouseY)) {
+            choose(lookChoice);
+            return true;
+        }
         if (button == 0) {
             if (multi) {
                 int trayIndex = trayIndexAt(mouseX, mouseY);
@@ -331,9 +365,10 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
                     return true;
                 }
             }
-            if (!shown.isEmpty()) {
-                int column = (int) ((mouseX - listX) / CELL);
-                int row = (int) ((mouseY - listY) / CELL);
+            // Floor, not a cast: a cast rounds a click just above the list (on a tab) into row 0 and picks a block.
+            if (!shown.isEmpty() && mouseX >= listX && mouseY >= listY) {
+                int column = (int) Math.floor((mouseX - listX) / CELL);
+                int row = (int) Math.floor((mouseY - listY) / CELL);
                 int rows = Math.max(1, (listH - 4) / CELL);
                 if (column >= 0 && column < COLS && row >= 0 && row < rows) {
                     int index = (scroll + row) * COLS + column;
@@ -375,8 +410,11 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
     private int trayIndexAt(double mouseX, double mouseY) {
         int gridY = trayY + 12;
-        int column = (int) ((mouseX - trayX) / CELL);
-        int row = (int) ((mouseY - gridY) / CELL);
+        if (mouseX < trayX || mouseY < gridY) {
+            return -1;
+        }
+        int column = (int) Math.floor((mouseX - trayX) / CELL);
+        int row = (int) Math.floor((mouseY - gridY) / CELL);
         int rows = trayRows();
         if (column < 0 || column >= COLS || row < 0 || row >= rows) {
             return -1;
@@ -404,8 +442,47 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
     private void setTab(Tab next) {
         tab = next;
+        // Picking a tab by hand keeps it, even after the search is cleared.
+        tabBeforeSearch = null;
         markTabs();
         rebuild(true);
+    }
+
+    /**
+     * Typing searches every block: Recent or Inventory may not hold the one you want, and an empty list
+     * looks like the search is broken. Clearing the search goes back to the tab you were on.
+     */
+    private void followSearch(String value) {
+        boolean typing = !value.trim().isEmpty();
+        if (typing && tab != Tab.ALL && tabBeforeSearch == null) {
+            tabBeforeSearch = tab;
+            tab = Tab.ALL;
+            markTabs();
+        } else if (!typing && tabBeforeSearch != null) {
+            tab = tabBeforeSearch;
+            tabBeforeSearch = null;
+            markTabs();
+        }
+    }
+
+    private boolean overLook(double mouseX, double mouseY) {
+        return mouseX >= lookX && mouseX < lookX + CELL && mouseY >= lookY && mouseY < lookY + CELL;
+    }
+
+    /** The block under the crosshair, at build range, if this picker can take it. */
+    private Choice lookedAt() {
+        if (this.minecraft == null || this.minecraft.level == null) {
+            return null;
+        }
+        net.minecraft.world.phys.BlockHitResult hit = WrightsClientState.lookHit();
+        if (hit == null) {
+            return null;
+        }
+        BlockState state = this.minecraft.level.getBlockState(hit.getBlockPos());
+        if (!(state.getBlock().asItem() instanceof BlockItem blockItem) || !allowsPick(blockItem.getBlock().defaultBlockState())) {
+            return null;
+        }
+        return Choice.ofBlock(blockItem);
     }
 
     private void markTabs() {
@@ -425,7 +502,22 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             scroll = 0;
         }
         shown.clear();
-        for (Choice choice : source()) {
+        shown.addAll(filtered(tab, query));
+        // Each tab says how many blocks it holds for the current search.
+        tabLabel(recentButton, "screen.wrights.picker_recent", tab == Tab.RECENT ? shown.size() : filtered(Tab.RECENT, query).size());
+        tabLabel(inventoryButton, "screen.wrights.picker_inventory", tab == Tab.INVENTORY ? shown.size() : filtered(Tab.INVENTORY, query).size());
+        tabLabel(allButton, "screen.wrights.picker_all", tab == Tab.ALL ? shown.size() : filtered(Tab.ALL, query).size());
+    }
+
+    private static void tabLabel(WrightsButton button, String key, int count) {
+        if (button != null) {
+            button.setMessage(Component.translatable("screen.wrights.picker_tab_count", Component.translatable(key), count));
+        }
+    }
+
+    private List<Choice> filtered(Tab from, String query) {
+        List<Choice> out = new ArrayList<>();
+        for (Choice choice : source(from)) {
             if (blocksOnly && choice.fluid() != null) {
                 continue;
             }
@@ -435,13 +527,14 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             if (!query.isEmpty() && !choice.name().getString().toLowerCase(Locale.ROOT).contains(query)) {
                 continue;
             }
-            shown.add(choice);
+            out.add(choice);
         }
+        return out;
     }
 
-    private List<Choice> source() {
+    private List<Choice> source(Tab from) {
         List<Choice> choices = new ArrayList<>();
-        if (tab == Tab.RECENT) {
+        if (from == Tab.RECENT) {
             for (RecentBlocks.Pick recent : RecentBlocks.picks()) {
                 if (!blocksOnly && recent.fluid() != null) {
                     addFluid(choices, recent.fluid());
@@ -451,7 +544,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             }
             return choices;
         }
-        if (tab == Tab.INVENTORY) {
+        if (from == Tab.INVENTORY) {
             Set<Item> seen = new HashSet<>();
             Set<Block> seenFluids = new HashSet<>();
             if (this.minecraft != null && this.minecraft.player != null) {

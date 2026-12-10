@@ -139,6 +139,7 @@ public final class SelectionRenderer {
                 && (WrightsClientState.bindSupply || WrightsClientState.portChestAim() || WrightsClientState.supplyBound)) {
             drawSupplyMarkers(pose, buffers, camera, minecraft);
         } else if (guiOk && (WrightsClientState.mode == WrightsClientState.Mode.LINK
+                || WrightsClientState.supplyHighlighting()
                 || MineTool.active() && (MineTool.bindAim || WrightsClientState.supplyBound))) {
             // Mining puts its drops in the same chest, so show it while you mine.
             drawSupplyMarkers(pose, buffers, camera, minecraft);

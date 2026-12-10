@@ -1777,6 +1777,9 @@ public final class BuildJob {
         public boolean waitingOnOthers;
         /** Home because every block it can reach needs an item its supply does not have. Not saved. */
         public boolean awaitingItems;
+        /** Shape/Exchange: which blocks this wright could pay for, as checked on {@link #payTick}. Not saved. */
+        public final java.util.Map<net.minecraft.world.level.block.state.BlockState, Boolean> payable = new java.util.HashMap<>();
+        public long payTick = Long.MIN_VALUE;
         /**
          * Schematic index this wright is flying to or placing. Not saved.
          * Helpers skip indexes already aimed at so the crew does not pile onto one block.

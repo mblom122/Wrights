@@ -54,6 +54,8 @@ final class MiningPanel {
     private int fitted;
     /** Hover text for this frame, drawn by the screen above everything else. */
     private Component tip;
+    /** The drops line while it names the bound chest: x, y, width. Null otherwise. Click shows the chest. */
+    private int[] chestLine;
 
     MiningPanel(WrightsMenuScreen s) {
         this.s = s;
@@ -140,10 +142,14 @@ final class MiningPanel {
                 drops = Component.translatable("hud.wrights.mine_drops_inventory");
             }
             String text = s.font().plainSubstrByWidth(drops.getString(), Math.max(20, w));
+            boolean toChest = !WrightsClientConfig.mineVoid() && WrightsClientState.supplyBound && WrightsClientState.supplyPos != null;
+            chestLine = toChest ? new int[] {x, y, s.font().width(text)} : null;
             if (WrightsUi.tipLabel(graphics, s.font(), x, y, text, WrightsUi.TEXT, mouseX, mouseY, true)) {
-                tip = Component.translatable("menu.wrights.mine_drops_hint");
+                tip = Component.translatable(toChest ? "menu.wrights.mine_drops_chest_hint" : "menu.wrights.mine_drops_hint");
             }
             y += 14;
+        } else {
+            chestLine = null;
         }
 
         if (WrightsConfig.allowMineVoid()) {
@@ -375,6 +381,13 @@ final class MiningPanel {
     }
 
     boolean click(double mouseX, double mouseY) {
+        if (chestLine != null && mouseX >= chestLine[0] - 1 && mouseX < chestLine[0] + chestLine[2] + 1
+                && mouseY >= chestLine[1] - 2 && mouseY < chestLine[1] + 11) {
+            // Show the drop chest in the world for a few seconds, like Highlight on the Bind menu.
+            WrightsClientState.highlightSupply();
+            s.minecraft().setScreen(null);
+            return true;
+        }
         int slot = slotAt(mouseX, mouseY);
         if (slot >= 0) {
             if (slot < fitted) {

@@ -50,6 +50,7 @@ public class MineTweakScreen extends WrightsScaledScreen {
     private int valueW;
     private int dropsY = -1;
     private int stopY = -1;
+    private int dropsTextW;
     private Component tip;
 
     public MineTweakScreen() {
@@ -271,8 +272,9 @@ public class MineTweakScreen extends WrightsScaledScreen {
             }
             int rowY = panelY + dropsY;
             String text = this.font.plainSubstrByWidth(drops.getString(), panelW - PAD * 2);
+            dropsTextW = this.font.width(text);
             if (WrightsUi.tipLabel(graphics, this.font, panelX + PAD, rowY + 3, text, WrightsUi.TEXT, mouseX, mouseY, true)) {
-                tip = Component.translatable("menu.wrights.mine_drops_hint");
+                tip = Component.translatable(toChest() ? "menu.wrights.mine_drops_chest_hint" : "menu.wrights.mine_drops_hint");
             }
         }
         if (tip != null) {
@@ -286,8 +288,20 @@ public class MineTweakScreen extends WrightsScaledScreen {
         return panelX + PAD + inner * index / count;
     }
 
+    /** True while drops go to the bound chest, so the drops line can show it. */
+    private static boolean toChest() {
+        return !WrightsClientConfig.mineVoid() && WrightsClientState.supplyBound && WrightsClientState.supplyPos != null;
+    }
+
     @Override
     protected boolean mouseClickedScaled(double mouseX, double mouseY, int button) {
+        if (button == 0 && dropsY >= 0 && toChest()
+                && hit(mouseX, mouseY, panelX + PAD - 1, panelY + dropsY + 1, dropsTextW + 2, 13)) {
+            // Show the drop chest in the world for a few seconds.
+            WrightsClientState.highlightSupply();
+            this.minecraft.setScreen(null);
+            return true;
+        }
         if (button == 0) {
             for (Choices row : choices) {
                 int rowY = panelY + row.y();

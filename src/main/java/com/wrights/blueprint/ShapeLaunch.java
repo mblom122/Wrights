@@ -367,6 +367,13 @@ public final class ShapeLaunch {
             int orderBatch,
             long seed) {
         BlockPos pinLocal = Shapes.pinLocal(kind, size, height, thickness, hollow, plane, pivot);
+        List<ShapeMaterials.Entry> usable = ShapeMaterials.placeable(materials);
+        if (usable.isEmpty()) {
+            return List.of();
+        }
+        int width = max.getX() - min.getX() + 1;
+        int tall = max.getY() - min.getY() + 1;
+        Map<Item, Integer> counts = new HashMap<>();
         int placeable = 0;
         int budget = Math.min(65_536, Math.max(1, WrightsConfig.MAX_BLOCKS.getAsInt()));
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -391,27 +398,21 @@ public final class ShapeLaunch {
                         continue;
                     }
                     placeable++;
+                    // Same per-cell plan the job places from, so Need matches what the wrights spend.
+                    int index = (x - min.getX()) + (y - min.getY()) * width + (z - min.getZ()) * width * tall;
+                    BlockState planned = ShapeMaterials.planAt(usable, fillMode, orderBatch, seed, index);
+                    if (exchange && world.equals(planned)) {
+                        continue;
+                    }
+                    Item payment = BlockFilters.payment(planned);
+                    if (payment != null) {
+                        counts.merge(payment, 1, Integer::sum);
+                    }
                 }
             }
         }
         if (placeable <= 0) {
             return List.of();
-        }
-        List<BlockState> planned = ShapeMaterials.assign(
-                materials,
-                placeable,
-                fillMode,
-                orderBatch,
-                new Random(seed),
-                true,
-                item -> Long.MAX_VALUE,
-                true);
-        Map<Item, Integer> counts = new HashMap<>();
-        for (BlockState state : planned) {
-            Item payment = BlockFilters.payment(state);
-            if (payment != null) {
-                counts.merge(payment, 1, Integer::sum);
-            }
         }
         List<Requirements.Cost> costs = new ArrayList<>(counts.size());
         for (Map.Entry<Item, Integer> entry : counts.entrySet()) {
