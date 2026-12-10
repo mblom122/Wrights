@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0
+## 0.2.1
 
 ### Features
 - **Mining mode.** The controller has a new main mode beside Build: hold Ctrl+Shift and scroll to Mining, or open the Mining page in the B menu. Wrights mine one block per action and need no pickaxe yet.
