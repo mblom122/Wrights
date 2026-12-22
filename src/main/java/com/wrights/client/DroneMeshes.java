@@ -29,12 +29,12 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     /** The worn personal wrightport, and its teleport effects (art/tools/export_personal_port.py). */
     private static final String PORT = "personal_port";
     private static final String PORT_FX = "personal_port_fx";
-    /** The controller, and its creative version in purple (art/tools/export_controller.py). */
+    /** The controller, and the creative one in purple (art/tools/export_controller.py). */
     private static final String CONTROLLER = "controller";
     private static final String CONTROLLER_CREATIVE = "controller_creative";
     /** Items with a mesh of their own, named by item id (art/tools/export_items.py). */
     private static final List<String> GEAR = List.of("fuel_module", "solar_module", "kinetic_module", "scanning_module",
-            "wrightport_kit_mk2", "wrightport_kit_mk3", "port_kit_mk2", "port_kit_mk3", "blueprint", "blueprint_folder");
+            "blueprint", "blueprint_folder");
     /** File prefix per tier, Scout to Apex. */
     private static final String[] TIERS = {"scout", "ranger", "vector", "tempest", "apex"};
 
@@ -64,13 +64,13 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
         return meshes.get(creative ? CONTROLLER_CREATIVE : CONTROLLER);
     }
 
-    /** The mesh of a module, upgrade kit, blueprint or blueprint folder by item id. Null until resources load. */
+    /** The mesh of a module, the blueprint or the blueprint folder by item id. Null until resources load. */
     public static DroneMesh gear(String id) {
         return meshes.get(id);
     }
 
     private static List<String> names() {
-        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER));
+        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER, CONTROLLER_CREATIVE));
         names.addAll(GEAR);
         for (String tier : TIERS) {
             for (String part : PARTS) {
@@ -95,10 +95,6 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
             } catch (Exception e) {
                 WrightsMod.LOGGER.error("Could not load drone mesh {}", id, e);
             }
-        }
-        DroneMesh controller = loaded.get(CONTROLLER);
-        if (controller != null) {
-            loaded.put(CONTROLLER_CREATIVE, controller.retextured(CONTROLLER, CONTROLLER_CREATIVE));
         }
         return loaded;
     }

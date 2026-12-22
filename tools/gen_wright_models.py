@@ -1,4 +1,4 @@
-"""Generate the 3D Wrights models: wright drone, controller, blueprint slate, blueprint case,
+"""Generate the 3D Wrights models: wright drone, controller, modules, blueprint, folder,
 personal wrightport (worn dock) and its iris blades. The placed Wrightport comes from tools/build_wrightport.py.
 
 Run from the repo root: python tools/gen_wright_models.py
@@ -650,15 +650,13 @@ CONTROLLER_DISPLAY = {
 
 GEAR = {
     "module": ("fuel_module", "solar_module", "kinetic_module", "scanning_module"),
-    "kit": ("wrightport_kit_mk2", "wrightport_kit_mk3", "port_kit_mk2", "port_kit_mk3"),
     "blueprint": ("blueprint",),
     "folder": ("blueprint_folder",),
 }
 # Per kind: icon angle and size, the hand poses, and whether a frame shows the item from above.
 GEAR_DISPLAY = {
     "module": dict(gui=[32, -35, 0], size=0.86, hand=[22, -25, 0], held=0.36, flat=True),
-    "kit": dict(gui=[25, -35, 0], size=0.84, hand=[10, -25, 0], held=0.36, flat=False),
-    "blueprint": dict(gui=[40, -35, 0], size=0.86, hand=[30, -12, 0], held=0.4, flat=True),
+    "blueprint": dict(gui=[10, -12, 0], size=1.05, hand=[5, -20, 0], held=0.4, flat=False),
     "folder": dict(gui=[15, -28, 0], size=0.95, hand=[5, -20, 0], held=0.4, flat=False),
 }
 
@@ -704,7 +702,7 @@ def main():
                                        "textures": {"particle": T("shell")}, "display": CONTROLLER_DISPLAY})
     write(MODELS / "creative_controller.json", {"parent": "wrights:item/controller"})
 
-    # Modules, upgrade kits, blueprint and folder: Blockbench meshes, drawn by GearItemRenderer (art/tools/export_items.py).
+    # Modules, blueprint and folder: Blockbench meshes, drawn by GearItemRenderer (art/tools/export_items.py).
     for kind, names in GEAR.items():
         for name in names:
             write(MODELS / f"{name}.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",

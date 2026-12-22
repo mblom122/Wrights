@@ -210,9 +210,10 @@ final class DevShotSteps {
         folder.set(com.wrights.item.ModDataComponents.FOLDER.get(), entries);
         return new ItemStack[] {new ItemStack(ModItems.FUEL_MODULE.get()), new ItemStack(ModItems.SOLAR_MODULE.get()),
                 new ItemStack(ModItems.KINETIC_MODULE.get()), new ItemStack(ModItems.SCANNING_MODULE.get()),
+                new ItemStack(ModItems.BLUEPRINT_FOLDER.get()), folder,
                 new ItemStack(ModItems.WRIGHTPORT_KIT_MK2.get()), new ItemStack(ModItems.WRIGHTPORT_KIT_MK3.get()),
                 new ItemStack(ModItems.PORT_KIT_MK2.get()), new ItemStack(ModItems.PORT_KIT_MK3.get()),
-                new ItemStack(ModItems.BLUEPRINT.get()), plan, new ItemStack(ModItems.BLUEPRINT_FOLDER.get()), folder};
+                new ItemStack(ModItems.BLUEPRINT.get()), plan};
     }
 
     /** Six of the small items from {@code first} in the hotbar, in frames ahead and on the floor, on the platform. */

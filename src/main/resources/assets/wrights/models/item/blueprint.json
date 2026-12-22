@@ -7,8 +7,8 @@
   "display": {
     "gui": {
       "rotation": [
-        40,
-        -35,
+        10,
+        -12,
         0
       ],
       "translation": [
@@ -17,9 +17,9 @@
         0
       ],
       "scale": [
-        0.86,
-        0.86,
-        0.86
+        1.05,
+        1.05,
+        1.05
       ]
     },
     "ground": {
@@ -41,14 +41,14 @@
     },
     "fixed": {
       "rotation": [
-        -90,
+        0,
         180,
         0
       ],
       "translation": [
         0,
         0,
-        -3.5
+        -2
       ],
       "scale": [
         0.85,
@@ -92,8 +92,8 @@
     },
     "firstperson_righthand": {
       "rotation": [
-        30,
-        -12,
+        5,
+        -20,
         0
       ],
       "translation": [

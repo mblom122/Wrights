@@ -12,12 +12,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-/** Draws the modules, upgrade kits, blueprint and blueprint folder from their Blockbench meshes, named by item id. */
+/** Draws the modules, the blueprint and the blueprint folder from their Blockbench meshes, named by item id. */
 public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
     /** Bone that turns: the kinetic module's flywheel and the scanning module's sensor arm. */
     private static final String SPIN = "Spin";
     private static final float SPIN_DEGREES_PER_SECOND = 60.0F;
-    /** Bones of the blueprint and the folder: their screens with and without anything stored. */
+    /** Bones of the blueprint and the folder: their plans with and without anything stored. */
     private static final String EMPTY = "Empty";
     private static final String FILLED = "Filled";
 
