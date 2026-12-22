@@ -94,6 +94,23 @@ final class DevShotSteps {
             minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
         }, () -> {
         }));
+        for (int page = 0; page < 2; page++) {
+            int first = page * 6;
+            STEPS.put("gear_icons_" + page, new Step((player, pos) -> gear(player, pos, first), () -> {
+                hold(net.minecraft.client.CameraType.FIRST_PERSON, 0.0F, 0);
+                var minecraft = net.minecraft.client.Minecraft.getInstance();
+                minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
+            }, () -> {
+            }));
+            for (int slot = 0; slot < 6; slot++) {
+                int held = slot;
+                STEPS.put("gear_" + (first + slot), new Step((player, pos) -> gear(player, pos, first), () -> hold(net.minecraft.client.CameraType.FIRST_PERSON, 0.0F, held), () -> {
+                }));
+                STEPS.put("gear_third_" + (first + slot), new Step((player, pos) -> gear(player, pos, first),
+                        () -> hold(net.minecraft.client.CameraType.THIRD_PERSON_FRONT, 35.0F, held), () -> {
+                        }));
+            }
+        }
         STEPS.put("worn_in", new Step(DevShotSteps::wear, () -> view(30.0F, 30, false), () -> {
             DevShots.server((player, pos) -> flyIn(player));
             DevShots.burst(30, 2);
@@ -180,6 +197,44 @@ final class DevShotSteps {
                 new ItemStack(ModItems.CONTROLLER.get()), 0.0D, 0.0D, 0.0D);
         dropped.setNeverPickUp();
         level.addFreshEntity(dropped);
+    }
+
+    private static ItemStack[] gear() {
+        ItemStack plan = new ItemStack(ModItems.BLUEPRINT.get());
+        ItemStack folder = new ItemStack(ModItems.BLUEPRINT_FOLDER.get());
+        var blocks = new net.minecraft.nbt.CompoundTag();
+        blocks.put("blocks", new net.minecraft.nbt.ListTag());
+        plan.set(com.wrights.item.ModDataComponents.BLUEPRINT.get(), blocks);
+        var entries = new net.minecraft.nbt.CompoundTag();
+        entries.put("entries", new net.minecraft.nbt.ListTag());
+        folder.set(com.wrights.item.ModDataComponents.FOLDER.get(), entries);
+        return new ItemStack[] {new ItemStack(ModItems.FUEL_MODULE.get()), new ItemStack(ModItems.SOLAR_MODULE.get()),
+                new ItemStack(ModItems.KINETIC_MODULE.get()), new ItemStack(ModItems.SCANNING_MODULE.get()),
+                new ItemStack(ModItems.WRIGHTPORT_KIT_MK2.get()), new ItemStack(ModItems.WRIGHTPORT_KIT_MK3.get()),
+                new ItemStack(ModItems.PORT_KIT_MK2.get()), new ItemStack(ModItems.PORT_KIT_MK3.get()),
+                new ItemStack(ModItems.BLUEPRINT.get()), plan, new ItemStack(ModItems.BLUEPRINT_FOLDER.get()), folder};
+    }
+
+    /** Six of the small items from {@code first} in the hotbar, in frames ahead and on the floor, on the platform. */
+    private static void gear(ServerPlayer player, BlockPos pos, int first) {
+        controllers(player, pos);
+        var level = player.serverLevel();
+        BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(at).inflate(8.0D),
+                entity -> !(entity instanceof net.minecraft.world.entity.player.Player)).forEach(net.minecraft.world.entity.Entity::discard);
+        for (int i = 0; i < 6; i++) {
+            ItemStack stack = gear()[first + i];
+            player.getInventory().setItem(i, stack.copy());
+            BlockPos wall = at.offset(i % 3 - 1, 1 + i / 3, -3);
+            level.setBlockAndUpdate(wall, Blocks.SMOOTH_STONE.defaultBlockState());
+            var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, wall.south(), net.minecraft.core.Direction.SOUTH);
+            frame.setItem(stack.copy(), false);
+            level.addFreshEntity(frame);
+            var dropped = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() - 1.0D + i * 0.6D, at.getY(), at.getZ() - 1.2D,
+                    stack.copy(), 0.0D, 0.0D, 0.0D);
+            dropped.setNeverPickUp();
+            level.addFreshEntity(dropped);
+        }
     }
 
     private static void hold(net.minecraft.client.CameraType camera, float side, int slot) {

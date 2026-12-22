@@ -7,8 +7,6 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.block.WrightportLamp;
 import com.wrights.drone.Swarm;
 import com.wrights.entity.ModEntities;
-import com.wrights.item.BlueprintFolderItem;
-import com.wrights.item.BlueprintItem;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ModMenus;
 
@@ -90,6 +88,20 @@ public class WrightsClient {
             }
         }, ModItems.CONTROLLER.get(), ModItems.CREATIVE_CONTROLLER.get());
 
+        event.registerItem(new IClientItemExtensions() {
+            private GearItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    renderer = new GearItemRenderer();
+                }
+                return renderer;
+            }
+        }, ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.SCANNING_MODULE.get(),
+                ModItems.WRIGHTPORT_KIT_MK2.get(), ModItems.WRIGHTPORT_KIT_MK3.get(), ModItems.PORT_KIT_MK2.get(),
+                ModItems.PORT_KIT_MK3.get(), ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get());
+
         IClientItemExtensions parts = new IClientItemExtensions() {
             private PartItemRenderer renderer;
 
@@ -119,14 +131,6 @@ public class WrightsClient {
 
     @SubscribeEvent
     public static void registerItemProperties(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemProperties.register(
-                ModItems.BLUEPRINT.get(),
-                ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "filled"),
-                (stack, level, entity, seed) -> BlueprintItem.hasData(stack) ? 1.0F : 0.0F));
-        event.enqueueWork(() -> ItemProperties.register(
-                ModItems.BLUEPRINT_FOLDER.get(),
-                ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "filled"),
-                (stack, level, entity, seed) -> BlueprintFolderItem.hasData(stack) ? 1.0F : 0.0F));
         ResourceLocation energy = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "energy");
         event.enqueueWork(() -> ItemProperties.register(ModBlocks.WRIGHTPORT_ITEM.get(), energy,
                 (stack, level, entity, seed) -> com.wrights.energy.PortEnergy.itemBars(stack) / (float) com.wrights.energy.EnergyBars.BARS));

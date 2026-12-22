@@ -32,6 +32,9 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     /** The controller, and its creative version in purple (art/tools/export_controller.py). */
     private static final String CONTROLLER = "controller";
     private static final String CONTROLLER_CREATIVE = "controller_creative";
+    /** Items with a mesh of their own, named by item id (art/tools/export_items.py). */
+    private static final List<String> GEAR = List.of("fuel_module", "solar_module", "kinetic_module", "scanning_module",
+            "wrightport_kit_mk2", "wrightport_kit_mk3", "port_kit_mk2", "port_kit_mk3", "blueprint", "blueprint_folder");
     /** File prefix per tier, Scout to Apex. */
     private static final String[] TIERS = {"scout", "ranger", "vector", "tempest", "apex"};
 
@@ -61,8 +64,14 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
         return meshes.get(creative ? CONTROLLER_CREATIVE : CONTROLLER);
     }
 
+    /** The mesh of a module, upgrade kit, blueprint or blueprint folder by item id. Null until resources load. */
+    public static DroneMesh gear(String id) {
+        return meshes.get(id);
+    }
+
     private static List<String> names() {
         List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER));
+        names.addAll(GEAR);
         for (String tier : TIERS) {
             for (String part : PARTS) {
                 names.add(tier + "_" + part);

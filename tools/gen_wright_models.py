@@ -566,50 +566,6 @@ def textures(**keys):
     return out
 
 
-# ---------------------------------------------------------------- blueprint slate & case
-
-def slate(filled):
-    els = [
-        cube([2, 0, 3], [14, 1, 13], {"side": "#frame", "up": "#slate_top", "down": "#frame"}),
-        cube([2.5, 1, 11.6], [13.5, 1.3, 12.6], {"side": "#steel", "up": "#frame"}),
-        cube([3, 1.3, 11.85], [4, 1.5, 12.35], "#led", glow=True),
-        cube([12, 1.3, 11.85], [13, 1.5, 12.35], "#led_b", glow=True),
-        cube([7, 1, 3.3], [9, 1.5, 4.3], {"side": "#frame", "up": "#lens"}, glow=True),
-        cube([1.5, 0, 2.5], [3, 1.25, 4], "#steel"),
-        cube([13, 0, 2.5], [14.5, 1.25, 4], "#steel"),
-        cube([1.5, 0, 12], [3, 1.25, 13.5], "#steel"),
-        cube([13, 0, 12], [14.5, 1.25, 13.5], "#steel"),
-    ]
-    if filled:
-        els.append(cube([5, 3, 4.5], [11, 8.5, 10.5], "#holo", glow=True))
-        els.append(cube([6.5, 4.5, 6], [9.5, 7, 9], "#holo", rot("y", 45, [8, 5.75, 7.5]), glow=True))
-        els.append(cube([7.6, 1.5, 3.6], [8.4, 3, 4.4], "#lens", glow=True))
-    return els
-
-
-def case(filled):
-    els = [
-        cube([2, 0, 5], [14, 11, 11], {"side": "#case", "end": "#frame"}),
-        cube([1.5, 0, 4.5], [2.75, 11.25, 5.75], "#steel"),
-        cube([13.25, 0, 4.5], [14.5, 11.25, 5.75], "#steel"),
-        cube([1.5, 0, 10.25], [2.75, 11.25, 11.5], "#steel"),
-        cube([13.25, 0, 10.25], [14.5, 11.25, 11.5], "#steel"),
-        cube([6, 11, 7.5], [7, 12.25, 8.5], "#steel"),
-        cube([9, 11, 7.5], [10, 12.25, 8.5], "#steel"),
-        cube([6, 12.25, 7.4], [10, 13.1, 8.6], {"side": "#grip", "end": "#grip"}),
-        cube([4, 8.5, 11], [5.5, 10, 11.5], "#steel"),
-        cube([10.5, 8.5, 11], [12, 10, 11.5], "#steel"),
-        cube([4.5, 2.5, 11], [10.5, 6.5, 11.2], {"south": "#label", "side": "#frame", "end": "#frame"}),
-        cube([11.25, 3, 11], [12.25, 4, 11.3], "#led", glow=filled),
-        cube([2, 1, 4.6], [14, 2, 5], "#hazard"),
-    ]
-    if filled:
-        for i, z in enumerate((6, 7.4, 8.8)):
-            els.append(cube([3.5 + i * 0.4, 11, z], [12.5 - i * 0.4, 12.75 - i * 0.35, z + 0.6],
-                            {"side": "#frame", "north": "#slate_top", "south": "#slate_top", "up": "#steel"}))
-    return els
-
-
 # ---------------------------------------------------------------- personal wrightport (worn dock)
 
 def pack(item=False):
@@ -682,16 +638,6 @@ PACK_TEX = dict(frame="frame", steel="steel", bay="pack_bay", cell="cell", led="
 
 # ---------------------------------------------------------------- displays
 
-ITEM_DISPLAY = json.loads((MODELS / "drone_part.json").read_text(encoding="utf-8"))["display"]
-
-FLAT_DISPLAY = {
-    **ITEM_DISPLAY,
-    "gui": {"rotation": [45, 225, 0], "translation": [0, 1.5, 0], "scale": [0.8, 0.8, 0.8]},
-    "fixed": {"rotation": [-90, 0, 0], "translation": [0, 0, -1], "scale": [0.75, 0.75, 0.75]},
-    "firstperson_righthand": {"rotation": [-20, 45, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
-    "firstperson_lefthand": {"rotation": [-20, 225, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
-}
-
 CONTROLLER_DISPLAY = {
     # Flat with the antennas north; a positive x rotation tips the screen towards the viewer.
     "gui": {"rotation": [55, -24, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]},
@@ -701,6 +647,34 @@ CONTROLLER_DISPLAY = {
     "thirdperson_righthand": {"rotation": [70, 0, 0], "translation": [0, 3, 1], "scale": [0.5, 0.5, 0.5]},
     "firstperson_righthand": {"rotation": [38, 10, 0], "translation": [-3, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
 }
+
+GEAR = {
+    "module": ("fuel_module", "solar_module", "kinetic_module", "scanning_module"),
+    "kit": ("wrightport_kit_mk2", "wrightport_kit_mk3", "port_kit_mk2", "port_kit_mk3"),
+    "blueprint": ("blueprint",),
+    "folder": ("blueprint_folder",),
+}
+# Per kind: icon angle and size, the hand poses, and whether a frame shows the item from above.
+GEAR_DISPLAY = {
+    "module": dict(gui=[32, -35, 0], size=0.86, hand=[22, -25, 0], held=0.36, flat=True),
+    "kit": dict(gui=[25, -35, 0], size=0.84, hand=[10, -25, 0], held=0.36, flat=False),
+    "blueprint": dict(gui=[40, -35, 0], size=0.86, hand=[30, -12, 0], held=0.4, flat=True),
+    "folder": dict(gui=[15, -28, 0], size=0.95, hand=[5, -20, 0], held=0.4, flat=False),
+}
+
+
+def gear_display(gui, size, hand, held, flat):
+    def pose(rotation, translation, scale):
+        return {"rotation": rotation, "translation": translation, "scale": [scale] * 3}
+    return {
+        "gui": pose(gui, [0, 0, 0], size),
+        "ground": pose([0, 0, 0], [0, 2, 0], 0.4),
+        "fixed": pose([-90 if flat else 0, 180, 0], [0, 0, -3.5 if flat else -2], 0.85),
+        "head": pose([0, 180, 0], [0, 13, 0], 0.8),
+        "thirdperson_righthand": pose([75, 0, 0], [0, 2.5, 1], 0.38),
+        "firstperson_righthand": pose(hand, [-1, 3.5, 0], held),
+    }
+
 
 PACK_DISPLAY = {
     # The renderer centres the pack in the item box; its ring faces north.
@@ -730,34 +704,11 @@ def main():
                                        "textures": {"particle": T("shell")}, "display": CONTROLLER_DISPLAY})
     write(MODELS / "creative_controller.json", {"parent": "wrights:item/controller"})
 
-    slate_tex = dict(frame="frame", steel="steel", led="led_mk3", led_b="led_off", lens="lens_mk3", holo="holo")
-    write(MODELS / "blueprint.json", {
-        "parent": "wrights:item/drone_part",
-        "textures": textures(**slate_tex, slate_top="slate"),
-        "elements": slate(False),
-        "display": FLAT_DISPLAY,
-        "overrides": [{"predicate": {"wrights:filled": 1.0}, "model": "wrights:item/blueprint_filled"}],
-    })
-    write(MODELS / "blueprint_filled.json", {
-        "parent": "wrights:item/drone_part",
-        "textures": textures(**{**slate_tex, "led_b": "led_mk2"}, slate_top="slate_filled"),
-        "elements": slate(True),
-        "display": FLAT_DISPLAY,
-    })
-
-    case_tex = dict(case="case", frame="frame", steel="steel", grip="grip", label="label", hazard="hazard",
-                    slate_top="slate_filled")
-    write(MODELS / "blueprint_folder.json", {
-        "parent": "wrights:item/drone_part",
-        "textures": textures(**case_tex, led="led_off"),
-        "elements": case(False),
-        "overrides": [{"predicate": {"wrights:filled": 1.0}, "model": "wrights:item/blueprint_folder_filled"}],
-    })
-    write(MODELS / "blueprint_folder_filled.json", {
-        "parent": "wrights:item/drone_part",
-        "textures": textures(**case_tex, led="led_mk2"),
-        "elements": case(True),
-    })
+    # Modules, upgrade kits, blueprint and folder: Blockbench meshes, drawn by GearItemRenderer (art/tools/export_items.py).
+    for kind, names in GEAR.items():
+        for name in names:
+            write(MODELS / f"{name}.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
+                                            "textures": {"particle": T("shell")}, "display": gear_display(**GEAR_DISPLAY[kind])})
 
     # Worn dock: static shell, one iris blade, and the antenna lamp. The item shows it closed.
     write(PART_MODELS / "pack.json", {"textures": textures(**PACK_TEX), "elements": pack()})

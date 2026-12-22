@@ -1,0 +1,46 @@
+package com.wrights.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.wrights.item.BlueprintFolderItem;
+import com.wrights.item.BlueprintItem;
+
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+/** Draws the modules, upgrade kits, blueprint and blueprint folder from their Blockbench meshes, named by item id. */
+public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
+    /** Bone that turns: the kinetic module's flywheel and the scanning module's sensor arm. */
+    private static final String SPIN = "Spin";
+    private static final float SPIN_DEGREES_PER_SECOND = 60.0F;
+    /** Bones of the blueprint and the folder: their screens with and without anything stored. */
+    private static final String EMPTY = "Empty";
+    private static final String FILLED = "Filled";
+
+    public GearItemRenderer() {
+        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
+    }
+
+    @Override
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        DroneMesh mesh = DroneMeshes.gear(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+        if (mesh == null) {
+            return;
+        }
+        double seconds = Util.getMillis() / 1000.0;
+        DroneMesh.Pose p = mesh.pose();
+        p.rotate(mesh.bone(SPIN), 0.0F, (float) (seconds * SPIN_DEGREES_PER_SECOND % 360.0), 0.0F);
+        boolean filled = BlueprintItem.hasData(stack) || BlueprintFolderItem.hasData(stack);
+        p.hide(mesh.bone(filled ? EMPTY : FILLED));
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        DroneDraw draw = new DroneDraw(seconds);
+        mesh.draw(draw, pose, p, light);
+        pose.popPose();
+        draw.flush(buffers);
+    }
+}
