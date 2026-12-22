@@ -47,6 +47,7 @@ final class MiningPanel {
     private int voidY = -1;
     private int tunnelY = -1;
     private int foldY = -1;
+    private int foldW;
     /** Left edge of the first module slot, or -1 when the slots are not drawn. */
     private int slotsX = -1;
     private int slotsY;
@@ -173,7 +174,13 @@ final class MiningPanel {
                 ? Component.translatable("menu.wrights.mine_void")
                 : Component.translatable("menu.wrights.off");
         boolean open = WrightsClientConfig.foldOpen(FOLD_MORE);
+        // On a short window the fold reaches the Use and Close buttons: stop it short of them.
+        int closeTop = s.closeButton != null && s.closeButton.visible ? s.closeButton.getY() - 4 : s.panelY + s.panelH;
+        if (y + WrightsUi.FOLD_H > closeTop) {
+            w = Math.max(80, Math.min(w, s.footerLeft() - 8 - x));
+        }
         foldY = y;
+        foldW = w;
         boolean foldHover = WrightsUi.over(mouseX, mouseY, x, y, w, WrightsUi.FOLD_H);
         WrightsUi.fold(graphics, s.font(), x, y, w, Component.translatable("menu.wrights.fold_more"),
                 open ? null : summary, open, foldHover);
@@ -416,7 +423,7 @@ final class MiningPanel {
                 return true;
             }
         }
-        if (foldY >= 0 && WrightsUi.over(mouseX, mouseY, bodyX, foldY, bodyW, WrightsUi.FOLD_H)) {
+        if (foldY >= 0 && WrightsUi.over(mouseX, mouseY, bodyX, foldY, foldW, WrightsUi.FOLD_H)) {
             WrightsClientConfig.toggleFold(FOLD_MORE);
             return true;
         }

@@ -9,6 +9,7 @@ import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -37,17 +38,25 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.BlockGetter;
 
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightLedger;
 
 /**
- * Two blocks tall. The lower half owns the block entity and draws the whole tower;
- * the upper half is only there for collision and to keep the space above free.
+ * The lower half owns the block entity and draws the whole dock (about 1.2 blocks with the antennas);
+ * the upper half holds the top of it and keeps the space above the iris free.
  */
 public class WrightportBlock extends BaseEntityBlock {
     public static final MapCodec<WrightportBlock> CODEC = simpleCodec(WrightportBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
+    /** Height of the dock in pixels, antennas included. */
+    public static final double HEIGHT = 21.0D;
+    /** Both halves share one shape, so the port outlines and collides as a single dock. */
+    private static final VoxelShape LOWER_SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, HEIGHT, 16.0D);
+    private static final VoxelShape UPPER_SHAPE = Block.box(0.0D, -16.0D, 0.0D, 16.0D, HEIGHT - 16.0D, 16.0D);
 
     public WrightportBlock(Properties properties) {
         super(properties.strength(3.5F, 6.0F).sound(SoundType.COPPER).mapColor(MapColor.COLOR_ORANGE)
@@ -86,6 +95,11 @@ public class WrightportBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return isUpper(state) ? UPPER_SHAPE : LOWER_SHAPE;
+    }
+
+    @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (isUpper(state)) {
@@ -119,6 +133,7 @@ public class WrightportBlock extends BaseEntityBlock {
             if (!carried.isBlank()) {
                 port.setLabel(carried);
             }
+            port.loadExtrasFromItem(stack);
             port.setSwarm(Swarm.from(stack));
             port.loadEnergyFromItem(stack);
         }
@@ -166,10 +181,43 @@ public class WrightportBlock extends BaseEntityBlock {
             Player player,
             InteractionHand hand,
             BlockHitResult hit) {
+        if (stack.getItem() instanceof com.wrights.item.WrightportKitItem kit) {
+            return upgrade(stack, kit, state, level, pos, player);
+        }
         InteractionResult opened = openPort(state, level, pos, player);
         return opened.consumesAction()
                 ? ItemInteractionResult.sidedSuccess(level.isClientSide)
                 : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    /** A Wrightport Upgrade Kit raises the port one tier, if the owner has researched it. */
+    private static ItemInteractionResult upgrade(ItemStack stack, com.wrights.item.WrightportKitItem kit, BlockState state, Level level,
+            BlockPos pos, Player player) {
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        if (!(player instanceof ServerPlayer server) || !(level.getBlockEntity(base(state, pos)) instanceof WrightportBlockEntity port)) {
+            return ItemInteractionResult.FAIL;
+        }
+        com.wrights.research.ResearchNode node = kit.tier() >= com.wrights.item.BlockPortTier.MK3
+                ? com.wrights.research.ResearchNode.WRIGHTPORT_MK3 : com.wrights.research.ResearchNode.WRIGHTPORT_MK2;
+        if (com.wrights.research.Research.refuse(server, node)) {
+            return ItemInteractionResult.FAIL;
+        }
+        if (port.tier() != kit.tier() - 1) {
+            com.wrights.util.Messages.actionBar(server, 0xFFFF5555, port.tier() >= kit.tier()
+                    ? Component.translatable("message.wrights.wrightport_kit_has", com.wrights.item.PortTier.label(port.tier()))
+                    : Component.translatable("message.wrights.wrightport_kit_order", com.wrights.item.PortTier.label(kit.tier() - 1)));
+            return ItemInteractionResult.FAIL;
+        }
+        port.setTier(kit.tier());
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+        com.wrights.util.Messages.actionBar(server, 0xFF6FCF97, Component.translatable("message.wrights.wrightport_kit_fitted",
+                com.wrights.item.PortTier.label(kit.tier())));
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.SMITHING_TABLE_USE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.1F);
+        return ItemInteractionResult.SUCCESS;
     }
 
     private static InteractionResult openPort(BlockState state, Level level, BlockPos pos, Player player) {
@@ -215,6 +263,7 @@ public class WrightportBlock extends BaseEntityBlock {
                 Swarm.write(stack, swarm);
             }
             com.wrights.item.WrightportBlockItem.writeLabel(stack, port.label());
+            port.saveExtrasToItem(stack);
             port.saveEnergyToItem(stack);
         }
         return List.of(stack);
@@ -229,6 +278,7 @@ public class WrightportBlock extends BaseEntityBlock {
                 Swarm.write(stack, swarm);
             }
             com.wrights.item.WrightportBlockItem.writeLabel(stack, port.label());
+            port.saveExtrasToItem(stack);
             port.saveEnergyToItem(stack);
         }
         return stack;

@@ -15,7 +15,25 @@ import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortTier;
 
+import java.util.Map;
+
+import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.WrightTier;
+import com.wrights.item.WrightItem;
+import com.wrights.recipe.WrightAssemblyRecipe;
+
 import mezz.jei.api.IModPlugin;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
@@ -47,6 +65,47 @@ public class WrightsJeiPlugin implements IModPlugin {
             return Integer.toString(PortTier.of(stack));
         };
         registration.registerSubtypeInterpreter(ModItems.PERSONAL_WRIGHTPORT.get(), portTier);
+        // One JEI entry per fitted loadout, so each tier of wright shows with its own icon.
+        IIngredientSubtypeInterpreter<ItemStack> wrightParts = (stack, context) -> {
+            Loadout parts = WrightItem.parts(stack);
+            return parts.chassis() + ":" + parts.rotor() + ":" + parts.fabricator() + ":" + parts.core();
+        };
+        registration.registerSubtypeInterpreter(ModItems.WRIGHT.get(), wrightParts);
+    }
+
+    /**
+     * The wright assembly recipe takes any tier, so JEI is shown one recipe per tier instead (all parts of that
+     * tier), each making the matching wright. The any-tier recipe itself is hidden in {@link #onRuntimeAvailable}.
+     */
+    @Override
+    public void registerRecipes(IRecipeRegistration registration) {
+        List<RecipeHolder<CraftingRecipe>> tiers = new ArrayList<>();
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+            Map<Character, Ingredient> key = Map.of(
+                    'R', Ingredient.of(PartSlot.ROTOR.item(tier)),
+                    'K', Ingredient.of(PartSlot.CORE.item(tier)),
+                    'C', Ingredient.of(PartSlot.CHASSIS.item(tier)),
+                    'F', Ingredient.of(PartSlot.FABRICATOR.item(tier)));
+            ShapedRecipe recipe = new ShapedRecipe("wright", CraftingBookCategory.EQUIPMENT,
+                    ShapedRecipePattern.of(key, "RKR", " C ", "RFR"), WrightItem.tierStack(tier));
+            tiers.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "jei/wright_" + tier), recipe));
+        }
+        registration.addRecipes(RecipeTypes.CRAFTING, tiers);
+    }
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime runtime) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        List<RecipeHolder<CraftingRecipe>> any = new ArrayList<>();
+        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (holder.value() instanceof WrightAssemblyRecipe) {
+                any.add(holder);
+            }
+        }
+        runtime.getRecipeManager().hideRecipes(RecipeTypes.CRAFTING, any);
     }
 
     @Override
@@ -60,6 +119,9 @@ public class WrightsJeiPlugin implements IModPlugin {
         });
         for (int tier = PortTier.MK1; tier <= PortTier.MK3; tier++) {
             stacks.add(PortTier.stack(tier));
+        }
+        for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
+            stacks.add(WrightItem.tierStack(tier));
         }
         registration.addExtraItemStacks(stacks);
     }

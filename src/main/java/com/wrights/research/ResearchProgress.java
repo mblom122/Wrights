@@ -5,10 +5,10 @@ package com.wrights.research;
  * of the others. No game classes, so it can be tested on its own.
  */
 public final class ResearchProgress {
-    private int done;
+    private long done;
     private final int[] points = new int[ResearchNode.count()];
 
-    public int mask() {
+    public long mask() {
         return done;
     }
 

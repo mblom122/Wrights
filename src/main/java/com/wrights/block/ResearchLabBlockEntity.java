@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -7,6 +9,9 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -26,11 +31,13 @@ import com.wrights.menu.ResearchLabMenu;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.research.ResearchQueue;
 
 /**
  * A Research Lab. It works for the player who placed it: it takes one Research Sample at a
  * time from its slot, spends a while on it, and counts it towards the project its owner picked.
- * Several labs can work at once, on the same project or on different ones.
+ * Several labs can work at once, on the same project or on different ones. Up to
+ * {@link #QUEUE_MAX} more projects can wait in its queue; when one is done the next one starts.
  */
 public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider {
     /**
@@ -43,9 +50,15 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static final int DATA_SECONDS = 1;
     /** The project's index plus one; 0 when the lab is idle. */
     public static final int DATA_TARGET = 2;
+    /** First of the owner's finished projects, {@link #DONE_BITS} per number so each fits in a short. */
     public static final int DATA_DONE = 3;
+    public static final int DONE_BITS = 15;
+    public static final int DONE_WORDS = (ResearchNode.count() + DONE_BITS - 1) / DONE_BITS;
+    /** Projects waiting in the lab's queue: index plus one each, 0 for a free place. */
+    public static final int QUEUE_MAX = ResearchQueue.MAX;
+    public static final int DATA_QUEUE = DATA_DONE + DONE_WORDS;
     /** First of one number per project: the samples already worked into it. */
-    public static final int DATA_POINTS = 4;
+    public static final int DATA_POINTS = DATA_QUEUE + QUEUE_MAX;
     public static final int DATA_COUNT = DATA_POINTS + ResearchNode.count();
 
     private final ItemStackHandler samples = new ItemStackHandler(1) {
@@ -66,6 +79,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     @Nullable
     private ResearchNode target;
     private int cycle;
+    private final List<ResearchNode> queue = new ArrayList<>();
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -79,12 +93,16 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             if (index == DATA_TARGET) {
                 return target == null ? 0 : target.ordinal() + 1;
             }
+            if (index >= DATA_QUEUE && index < DATA_QUEUE + QUEUE_MAX) {
+                int at = index - DATA_QUEUE;
+                return at < queue.size() ? queue.get(at).ordinal() + 1 : 0;
+            }
             if (!(level instanceof ServerLevel server) || owner == null) {
                 return 0;
             }
             ResearchLedger ledger = ResearchLedger.get(server.getServer());
-            if (index == DATA_DONE) {
-                return ledger.mask(owner);
+            if (index >= DATA_DONE && index < DATA_DONE + DONE_WORDS) {
+                return doneWord(ledger.mask(owner), index - DATA_DONE);
             }
             ResearchNode node = ResearchNode.at(index - DATA_POINTS);
             return node == null ? 0 : ledger.points(owner, node, Research.cost(node));
@@ -112,6 +130,16 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         return data;
     }
 
+    /** One short-sized part of a done mask, as the lab sends it. */
+    public static int doneWord(long mask, int word) {
+        return (int) ((mask >>> (word * DONE_BITS)) & ((1 << DONE_BITS) - 1));
+    }
+
+    /** The projects waiting after the current one, first first. */
+    public List<ResearchNode> queue() {
+        return List.copyOf(queue);
+    }
+
     @Nullable
     public UUID owner() {
         return owner;
@@ -130,6 +158,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         ownerName = name == null ? "" : name;
         target = null;
         cycle = 0;
+        queue.clear();
         setChanged();
     }
 
@@ -139,23 +168,87 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     /**
-     * The owner picked a project. Picking the one the lab is on switches the lab off. A project
-     * that is done, or that still waits on another one, is refused.
+     * The owner picked a project to work on now. Picking the one the lab is on stops it, and the
+     * next project in the queue starts. A project that is done, or that still waits on another
+     * one, is refused.
      */
     public void pick(ResearchNode node) {
-        if (!(level instanceof ServerLevel server) || owner == null || node == null) {
+        long mask = mask();
+        if (mask < 0 || node == null) {
             return;
         }
         if (node == target) {
             target = null;
-        } else if (node.available(ResearchLedger.get(server.getServer()).mask(owner))) {
+        } else if (node.available(mask)) {
+            queue.remove(node);
+            if (target != null) {
+                // The project it was on waits at the front of the queue, with its samples kept.
+                queue.add(0, target);
+            }
             target = node;
         } else {
             return;
         }
         // Work on a sample belongs to the project it was started for.
         cycle = 0;
+        settle(mask);
         setChanged();
+    }
+
+    /**
+     * Puts a project at the end of the queue, or takes it out when it is in it already. A project
+     * may wait for one that is ahead of it in the queue, or that the lab is working on.
+     */
+    public void toggleQueue(ResearchNode node) {
+        long mask = mask();
+        if (mask < 0 || node == null || node == target) {
+            return;
+        }
+        if (queue.remove(node)) {
+            settle(mask);
+            setChanged();
+            return;
+        }
+        if (!ResearchQueue.canQueue(node, mask, target, queue)) {
+            return;
+        }
+        queue.add(node);
+        settle(mask);
+        setChanged();
+    }
+
+    /** Moves a queued project one place up (towards the front) or down. A move that would put it before a project it needs is refused. */
+    public void move(ResearchNode node, boolean up) {
+        long mask = mask();
+        List<ResearchNode> moved = mask < 0 ? null : ResearchQueue.moved(queue, node, up, mask, target);
+        if (moved == null) {
+            return;
+        }
+        queue.clear();
+        queue.addAll(moved);
+        setChanged();
+    }
+
+    /** Drops queued projects that can no longer be reached, and starts the next one when the lab is free. */
+    private void settle(long mask) {
+        List<ResearchNode> keep = ResearchQueue.kept(queue, mask, target);
+        queue.clear();
+        queue.addAll(keep);
+        while (target == null && !queue.isEmpty()) {
+            ResearchNode next = queue.remove(0);
+            if (next.available(mask)) {
+                target = next;
+                cycle = 0;
+            }
+        }
+    }
+
+    /** The owner's done mask, or -1 off the server or with no owner. */
+    private long mask() {
+        if (!(level instanceof ServerLevel server) || owner == null) {
+            return -1L;
+        }
+        return ResearchLedger.get(server.getServer()).mask(owner);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ResearchLabBlockEntity lab) {
@@ -165,7 +258,14 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     private void work(ServerLevel server) {
-        if (target == null || owner == null || !WrightsConfig.research()) {
+        if (owner == null || !WrightsConfig.research()) {
+            return;
+        }
+        if (target == null) {
+            if (!queue.isEmpty()) {
+                settle(ResearchLedger.get(server.getServer()).mask(owner));
+                setChanged();
+            }
             return;
         }
         ResearchLedger ledger = ResearchLedger.get(server.getServer());
@@ -173,6 +273,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             // Another lab finished it first. The sample in the slot was not used.
             target = null;
             cycle = 0;
+            settle(ledger.mask(owner));
             setChanged();
             return;
         }
@@ -193,6 +294,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         if (ledger.add(owner, node, Research.cost(node))) {
             target = null;
             Research.finished(server.getServer(), owner, node);
+            settle(ledger.mask(owner));
         }
         setChanged();
     }
@@ -209,6 +311,11 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             tag.putString("Target", target.id());
         }
         tag.putInt("Cycle", cycle);
+        ListTag waiting = new ListTag();
+        for (ResearchNode node : queue) {
+            waiting.add(StringTag.valueOf(node.id()));
+        }
+        tag.put("Queue", waiting);
     }
 
     @Override
@@ -221,6 +328,14 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         ownerName = tag.getString("OwnerName");
         target = ResearchNode.byId(tag.getString("Target"));
         cycle = Math.max(0, tag.getInt("Cycle"));
+        queue.clear();
+        ListTag waiting = tag.getList("Queue", Tag.TAG_STRING);
+        for (int i = 0; i < waiting.size() && queue.size() < QUEUE_MAX; i++) {
+            ResearchNode node = ResearchNode.byId(waiting.getString(i));
+            if (node != null && node != target && !queue.contains(node)) {
+                queue.add(node);
+            }
+        }
     }
 
     @Override

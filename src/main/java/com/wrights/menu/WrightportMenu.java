@@ -22,14 +22,18 @@ import com.wrights.item.WrightItem;
 import com.wrights.network.PortEnergySync;
 
 public class WrightportMenu extends AbstractContainerMenu {
-    /** Hidden swarm-data slot; player inventory starts after this. */
-    public static final int PLAYER_INV_START = 1;
+    /** Hidden swarm-data slot, then the generator modules and fuel; player inventory starts after those. */
+    public static final int MODULE_START = 1;
+    public static final int FUEL_SLOT = MODULE_START + com.wrights.item.PortItems.FUEL;
+    public static final int PLAYER_INV_START = MODULE_START + com.wrights.item.PortItems.SIZE;
     public static final int PLAYER_INV_END = PLAYER_INV_START + 27;
     public static final int HOTBAR_END = PLAYER_INV_END + 9;
 
     private final BlockPos pos;
     private final ContainerLevelAccess access;
     private final Player player;
+    /** Burn left of the fuel in the port: percent, then seconds. */
+    private final net.minecraft.world.inventory.ContainerData burn = new net.minecraft.world.inventory.SimpleContainerData(2);
     private int sentStored = Integer.MIN_VALUE;
     private int sentCapacity = Integer.MIN_VALUE;
 
@@ -62,6 +66,12 @@ public class WrightportMenu extends AbstractContainerMenu {
                 return false;
             }
         });
+        WrightportBlockEntity port = level.getBlockEntity(this.pos) instanceof WrightportBlockEntity found ? found : null;
+        net.minecraft.world.Container held = port != null ? port.modules() : new SimpleContainer(com.wrights.item.PortItems.SIZE);
+        for (int i = 0; i < com.wrights.item.PortItems.SIZE; i++) {
+            int[] at = HangarLayout.moduleSlot(i);
+            addSlot(new ModuleSlot(held, i, at[0], at[1], port));
+        }
         int left = HangarLayout.invSlotLeft();
         int top = HangarLayout.invSlotTop();
         for (int row = 0; row < 3; row++) {
@@ -72,14 +82,99 @@ public class WrightportMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(inventory, col, left + col * 18, top + 58));
         }
+        addDataSlots(burn);
+    }
+
+    /** How much of the burning fuel is left, 0..100 (0 when nothing burns). */
+    public int burnPercent() {
+        return burn.get(0);
+    }
+
+    /** Seconds the burning fuel has left. */
+    public int burnSeconds() {
+        return burn.get(1);
     }
 
     public BlockPos pos() {
         return pos;
     }
 
+    /**
+     * A generator module place, or the fuel place. Module places past the port's tier are closed. A module
+     * goes in once per port; a Kinetic Charger only works carried, and an unresearched module is refused.
+     */
+    private final class ModuleSlot extends Slot {
+        private final WrightportBlockEntity port;
+
+        ModuleSlot(net.minecraft.world.Container container, int index, int x, int y, WrightportBlockEntity port) {
+            super(container, index, x, y);
+            this.port = port;
+        }
+
+        private boolean open() {
+            if (getContainerSlot() == com.wrights.item.PortItems.FUEL) {
+                return true;
+            }
+            int tier = port != null ? port.tier() : WrightportMenu.this.clientTier();
+            return getContainerSlot() < com.wrights.item.BlockPortTier.modules(tier);
+        }
+
+        @Override
+        public boolean isActive() {
+            return open() || hasItem();
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return getContainerSlot() == com.wrights.item.PortItems.FUEL ? 64 : 1;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            if (!open()) {
+                return false;
+            }
+            if (getContainerSlot() == com.wrights.item.PortItems.FUEL) {
+                return com.wrights.item.PortItems.isFuel(stack);
+            }
+            if (!(stack.getItem() instanceof com.wrights.item.PortModuleItem module)
+                    || module.kind() == com.wrights.item.PortModuleItem.Kind.KINETIC) {
+                return false;
+            }
+            if (!com.wrights.research.Research.has(player, com.wrights.item.PortModuleItem.research(module.kind()))) {
+                return false;
+            }
+            for (int i = 0; i < com.wrights.item.PortItems.MODULE_SLOTS; i++) {
+                if (i != getContainerSlot() && container.getItem(i).getItem() instanceof com.wrights.item.PortModuleItem other
+                        && other.kind() == module.kind()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    /** The port's tier as the client knows it, from the block entity it was sent. */
+    private int clientTier() {
+        return player.level().getBlockEntity(pos) instanceof WrightportBlockEntity port ? port.tier() : com.wrights.item.BlockPortTier.MK1;
+    }
+
+    /** The port's tier, Mk I to III. */
+    public int tier() {
+        return clientTier();
+    }
+
     @Override
     public void broadcastChanges() {
+        access.execute((level, at) -> {
+            if (level.getBlockEntity(at) instanceof WrightportBlockEntity port && port.burnTotal() > 0 && port.burnLeft() > 0) {
+                burn.set(0, Math.max(1, (int) ((long) port.burnLeft() * 100 / port.burnTotal())));
+                burn.set(1, Math.min(Short.MAX_VALUE, (port.burnLeft() + 19) / 20));
+            } else {
+                burn.set(0, 0);
+                burn.set(1, 0);
+            }
+        });
         super.broadcastChanges();
         if (!(player instanceof ServerPlayer server)) {
             return;
@@ -107,7 +202,7 @@ public class WrightportMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = this.slots.get(index);
-        if (slot == null || !slot.hasItem() || index < PLAYER_INV_START || index >= HOTBAR_END) {
+        if (slot == null || !slot.hasItem() || index < MODULE_START || index >= HOTBAR_END) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
@@ -130,6 +225,28 @@ public class WrightportMenu extends AbstractContainerMenu {
             }
             return copy;
         }
+        if (index >= MODULE_START && index < PLAYER_INV_START) {
+            if (!moveItemStackTo(stack, PLAYER_INV_START, HOTBAR_END, true)) {
+                return ItemStack.EMPTY;
+            }
+            if (stack.isEmpty()) {
+                slot.setByPlayer(ItemStack.EMPTY);
+            } else {
+                slot.setChanged();
+            }
+            return copy;
+        }
+        if (stack.getItem() instanceof com.wrights.item.PortModuleItem || com.wrights.item.PortItems.isFuel(stack)) {
+            // Into the port first: a module into a free module place, fuel into the fuel place.
+            if (moveItemStackTo(stack, MODULE_START, PLAYER_INV_START, false)) {
+                if (stack.isEmpty()) {
+                    slot.setByPlayer(ItemStack.EMPTY);
+                } else {
+                    slot.setChanged();
+                }
+                return copy;
+            }
+        }
         if (index < PLAYER_INV_END) {
             if (!moveItemStackTo(stack, PLAYER_INV_END, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
@@ -149,6 +266,6 @@ public class WrightportMenu extends AbstractContainerMenu {
         if (!(player.level().getBlockEntity(pos) instanceof WrightportBlockEntity port)) {
             return false;
         }
-        return port.swarm().units().size() < Swarm.capacity();
+        return port.swarm().units().size() < port.swarm().slots();
     }
 }

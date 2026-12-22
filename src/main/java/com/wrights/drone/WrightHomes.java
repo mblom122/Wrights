@@ -64,17 +64,18 @@ public final class WrightHomes {
     }
 
     /**
-     * Live worn-pack dock pose. Recompute whenever the wearer moves or turns — hatch sits inside
-     * the bay, door is the outer iris face, high is above the door for manage-add / far snaps.
+     * Live worn-pack dock pose. Recompute whenever the wearer moves or turns — hatch sits behind
+     * the force field, door hovers straight out from the ring, high is above the door for
+     * manage-add / far snaps. The client flies the wright through the ring itself (DroneRenderer).
      * Depths are doubles in blocks along {@link #packOutward}.
      */
     public record WornPack(Vec3 hatch, Vec3 door, Vec3 high, Vec3 outward, Vec3 right) {
-        /** Horizontal blocks from feet-center along outward to the iris / bay. */
-        public static final double HATCH_DEPTH = 0.38D;
-        public static final double DOOR_DEPTH = 0.72D;
-        /** Eye-ish heights above feet. */
-        public static final double HATCH_Y = 1.00D;
-        public static final double DOOR_Y = 1.35D;
+        /** Horizontal blocks from feet-center along outward. */
+        public static final double HATCH_DEPTH = 0.20D;
+        public static final double DOOR_DEPTH = 0.80D;
+        /** Heights above feet that put a wright level with the middle of the ring. */
+        public static final double HATCH_Y = 0.90D;
+        public static final double DOOR_Y = 0.90D;
 
         public static WornPack of(LivingEntity entity, double lift) {
             Vec3 outward = packOutward(entity);
@@ -126,14 +127,14 @@ public final class WrightHomes {
         return WornPack.of(player, lift).high();
     }
 
-    /** Inside the roof bay of the two-block tower, under the iris, where a returning wright disappears. */
+    /** Down the dock's shaft, under the roof iris, where a returning wright disappears. */
     public static Vec3 hatch(BlockPos port) {
-        return Vec3.atBottomCenterOf(port).add(0.0D, 1.72D, 0.0D);
+        return Vec3.atBottomCenterOf(port).add(0.0D, 0.55D, 0.0D);
     }
 
-    /** Just above the iris, where a departing wright clears the top. */
+    /** Just above the iris and the antenna tips, where a departing wright clears the top. */
     public static Vec3 lip(BlockPos port) {
-        return Vec3.atBottomCenterOf(port).add(0.0D, 2.1D, 0.0D);
+        return Vec3.atBottomCenterOf(port).add(0.0D, 1.35D, 0.0D);
     }
 
     /**
@@ -247,7 +248,7 @@ public final class WrightHomes {
         if (player != null) {
             for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
                 personal++;
-                if (free.test(unit.id()) && !ManageLock.blocks(player, unit.id())) {
+                if (unit.parts().complete() && free.test(unit.id()) && !ManageLock.blocks(player, unit.id())) {
                     personalFree++;
                 }
             }
@@ -275,7 +276,7 @@ public final class WrightHomes {
                         ports++;
                         for (Swarm.Unit unit : port.swarm().units()) {
                             portWrights++;
-                            if (free.test(unit.id())) {
+                            if (unit.parts().complete() && free.test(unit.id())) {
                                 portFree++;
                             }
                         }
@@ -397,7 +398,7 @@ public final class WrightHomes {
                         continue;
                     }
                     int held = reserved == null ? 0 : reserved.getOrDefault(pos, 0);
-                    if (port.swarm().units().size() + held >= Swarm.capacity()) {
+                    if (port.swarm().units().size() + held >= port.swarm().slots()) {
                         continue;
                     }
                     double distance = from.distanceToSqr(Vec3.atCenterOf(pos));
@@ -429,7 +430,7 @@ public final class WrightHomes {
         }
         if (playerNear) {
             for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-                if (!free.test(unit.id()) || ManageLock.blocks(player, unit.id())) {
+                if (!unit.parts().complete() || !free.test(unit.id()) || ManageLock.blocks(player, unit.id())) {
                     continue;
                 }
                 personal.add(new FreeWright(unit, null));
@@ -454,7 +455,7 @@ public final class WrightHomes {
                         continue;
                     }
                     for (Swarm.Unit unit : port.swarm().units()) {
-                        if (!free.test(unit.id())) {
+                        if (!unit.parts().complete() || !free.test(unit.id())) {
                             continue;
                         }
                         blocks.add(new FreeWright(unit, home.immutable()));
@@ -633,7 +634,7 @@ public final class WrightHomes {
             return out;
         }
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (!free.test(unit.id()) || ManageLock.blocks(player, unit.id())) {
+            if (!unit.parts().complete() || !free.test(unit.id()) || ManageLock.blocks(player, unit.id())) {
                 continue;
             }
             out.add(new FreeWright(unit, null));
@@ -657,7 +658,7 @@ public final class WrightHomes {
                 if (out.size() >= limit) {
                     break;
                 }
-                if (!free.test(unit.id())) {
+                if (!unit.parts().complete() || !free.test(unit.id())) {
                     continue;
                 }
                 out.add(new FreeWright(unit, home));

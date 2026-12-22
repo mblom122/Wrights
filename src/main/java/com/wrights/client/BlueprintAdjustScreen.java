@@ -113,7 +113,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         panelY = Math.max(4, (this.height - panelH) / 2);
 
         int left = panelX + pad;
-        nameBox = box(left, panelY + 28, leftW, 16, 48, false);
+        nameBox = box(left, panelY + 30, leftW, 16, 48, false);
         locationY = panelY + 52;
         sizeLeft = left + colW + pairGap;
         locAxisX = left + colW - axisRoom;
@@ -168,7 +168,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         addRenderableWidget(new WrightsButton(left + saveW * 2 + 8, saveY, leftW - saveW * 2 - 8, 18, Component.translatable("screen.wrights.cancel"), button -> cancel(), true));
 
         modelX = panelX + pad + leftW + gap;
-        modelY = panelY + 28;
+        modelY = panelY + 30;
         modelW = panelW - pad - (modelX - panelX);
         fluidX = modelX;
         // Leave room for the Copy options header + ? above the first toggle.

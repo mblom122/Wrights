@@ -21,6 +21,6 @@ public final class WrightItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        WrightModel.render(pose, buffers, WrightItem.parts(stack), REST, light);
+        WrightModel.render(pose, buffers, WrightItem.parts(stack), WrightModel.State.idle(REST), light);
     }
 }

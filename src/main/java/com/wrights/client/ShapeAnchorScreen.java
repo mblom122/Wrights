@@ -109,7 +109,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_anchor_hint"), panelW - 32)) {
-            graphics.drawString(this.font, line, panelX + 16, panelY + 26, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, line, panelX + 16, panelY + 30, WrightsUi.MUTED, false);
             break;
         }
         graphics.drawString(this.font, "X", panelX + 16, panelY + 55, WrightsUi.MUTED, false);

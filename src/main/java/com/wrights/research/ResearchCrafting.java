@@ -61,23 +61,30 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
-        if (item == ModItems.FUEL_MODULE.get()) {
-            return ResearchNode.FUEL;
-        }
         if (item == ModItems.PORT_KIT_MK2.get()) {
             return ResearchNode.PORT_MK2;
         }
         if (item == ModItems.PORT_KIT_MK3.get()) {
             return ResearchNode.PORT_MK3;
         }
+        if (item == ModItems.WRIGHTPORT_KIT_MK2.get()) {
+            return ResearchNode.WRIGHTPORT_MK2;
+        }
+        if (item == ModItems.WRIGHTPORT_KIT_MK3.get()) {
+            return ResearchNode.WRIGHTPORT_MK3;
+        }
         if (stack.getItem() instanceof PersonalWrightportItem) {
             ItemStack input = findInCraft(menu, PersonalWrightportItem.class);
             int resultTier = PortTier.of(stack);
             int inputTier = input.isEmpty() ? 0 : PortTier.of(input);
             if (resultTier > inputTier) {
-                return resultTier >= PortTier.MK3 ? ResearchNode.PORT_MK3 : ResearchNode.PORT_MK2;
+                return resultTier >= PortTier.MK3 ? ResearchNode.PORT_MK3
+                        : resultTier >= PortTier.MK2 ? ResearchNode.PORT_MK2 : ResearchNode.PORT_MK1;
             }
             return null;
+        }
+        if (item instanceof com.wrights.item.WrightPartItem part) {
+            return Research.partNode(part.slot(), part.tier());
         }
         if (stack.getItem() instanceof ControllerItem) {
             ItemStack input = findInCraft(menu, ControllerItem.class);
@@ -96,6 +103,25 @@ public final class ResearchCrafting {
             }
         }
         return null;
+    }
+
+    /**
+     * The first project this player still needs before taking {@code stack} out of a crafting
+     * grid, or null when they may. A wright needs every part tier it is built from.
+     */
+    public static ResearchNode lockedFor(net.minecraft.world.entity.player.Player player, ItemStack stack, AbstractContainerMenu menu) {
+        if (stack != null && stack.getItem() instanceof com.wrights.item.WrightItem) {
+            com.wrights.drone.Loadout parts = com.wrights.item.WrightItem.parts(stack);
+            for (com.wrights.drone.PartSlot slot : com.wrights.drone.PartSlot.values()) {
+                ResearchNode node = Research.partNode(slot, parts.tier(slot));
+                if (!Research.has(player, node)) {
+                    return node;
+                }
+            }
+            return null;
+        }
+        ResearchNode node = nodeFor(stack, menu);
+        return Research.has(player, node) ? null : node;
     }
 
     private static Set<ControllerModuleItem.Kind> kinds(ItemStack controller) {
@@ -149,7 +175,7 @@ public final class ResearchCrafting {
             if (!(slot.container instanceof ResultContainer)) {
                 return;
             }
-            ResearchNode node = nodeFor(stack, menu);
+            ResearchNode node = lockedFor(player, stack, menu);
             if (node == null || !Research.refuse(player, node)) {
                 return;
             }

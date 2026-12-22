@@ -18,25 +18,16 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
- * Standalone JSON models under {@code models/part}, drawn by the block entity, curio and drone renderers.
+ * Standalone JSON models under {@code models/part}, drawn by the block entity and curio renderers.
  * They come from tools/gen_wright_models.py and can be edited in Blockbench as Java block models.
  */
 public final class PartModels {
-    public static final ModelResourceLocation DRONE_BODY = id("drone_body");
-    /** Index is the rotor tier; 0 is the stock motor and prop. */
-    public static final List<ModelResourceLocation> ROTOR_MOUNTS = tiers("rotor_mount_mk", 0);
-    public static final List<ModelResourceLocation> ROTOR_BLADES = tiers("rotor_blades_mk", 0);
-    /** Counter-rotating lower blades, Apex only. */
-    public static final ModelResourceLocation ROTOR_LOW = id("rotor_low_mk5");
-    /** Index is the fabricator tier minus one; Basic draws no head. */
-    public static final List<ModelResourceLocation> FABRICATORS = tiers("fabricator_mk", 1);
-    /** Index is the Power Core tier minus one; Basic leaves the top plate bare. */
-    public static final List<ModelResourceLocation> CORES = tiers("core_mk", 1);
     public static final ModelResourceLocation PACK = id("pack");
     public static final ModelResourceLocation PACK_BLADE = id("pack_blade");
     public static final ModelResourceLocation PACK_LAMP = id("pack_lamp");
-    public static final ModelResourceLocation IRIS_BLADE = id("iris_blade");
     public static final ModelResourceLocation PORT_LAMPS = id("wrightport_lamps");
+    /** Wrightport roof iris, closed (0) to open (last), one model per animation frame. */
+    public static final List<ModelResourceLocation> PORT_IRIS = frames("wrightport_iris_", 14);
     /** Index is the number of lit charge bars, 0..6. */
     public static final List<ModelResourceLocation> PACK_CELLS = gauge("pack_cells_");
     public static final List<ModelResourceLocation> PORT_BARS = gauge("wrightport_bars_");
@@ -56,14 +47,6 @@ public final class PartModels {
     private PartModels() {
     }
 
-    private static List<ModelResourceLocation> tiers(String prefix, int first) {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>();
-        for (int tier = first; tier <= com.wrights.drone.WrightTier.APEX; tier++) {
-            ids.add(id(prefix + tier));
-        }
-        return List.copyOf(ids);
-    }
-
     private static List<ModelResourceLocation> gauge(String prefix) {
         List<ModelResourceLocation> ids = new java.util.ArrayList<>();
         for (int lit = 0; lit <= com.wrights.energy.EnergyBars.BARS; lit++) {
@@ -72,19 +55,29 @@ public final class PartModels {
         return List.copyOf(ids);
     }
 
+    private static List<ModelResourceLocation> frames(String prefix, int count) {
+        List<ModelResourceLocation> ids = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            ids.add(id(prefix + i));
+        }
+        return List.copyOf(ids);
+    }
+
+    /** The frame of {@code frames} for {@code open} in 0..1. */
+    public static ModelResourceLocation frame(List<ModelResourceLocation> frames, float open) {
+        return frames.get(Mth.clamp(Math.round(Mth.clamp(open, 0.0F, 1.0F) * (frames.size() - 1)), 0, frames.size() - 1));
+    }
+
     /** The charge gauge for {@code lit} bars, from {@link #PACK_CELLS} or {@link #PORT_BARS}. */
     public static void renderGauge(PoseStack pose, MultiBufferSource buffers, List<ModelResourceLocation> gauge, int lit) {
         render(pose, buffers, gauge.get(Mth.clamp(lit, 0, gauge.size() - 1)), FULL_BRIGHT, 0xFFFFFFFF);
     }
 
     private static List<ModelResourceLocation> all() {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(DRONE_BODY, ROTOR_LOW, PACK, PACK_BLADE, PACK_LAMP, IRIS_BLADE, PORT_LAMPS));
-        ids.addAll(ROTOR_MOUNTS);
-        ids.addAll(ROTOR_BLADES);
-        ids.addAll(FABRICATORS);
-        ids.addAll(CORES);
+        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS));
         ids.addAll(PACK_CELLS);
         ids.addAll(PORT_BARS);
+        ids.addAll(PORT_IRIS);
         return List.copyOf(ids);
     }
 

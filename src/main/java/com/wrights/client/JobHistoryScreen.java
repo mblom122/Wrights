@@ -66,7 +66,7 @@ public class JobHistoryScreen extends WrightsScaledScreen {
         Component summary = rows.isEmpty()
                 ? Component.translatable("screen.wrights.job_history_empty")
                 : Component.translatable("screen.wrights.job_history_count", rows.size());
-        graphics.drawString(this.font, summary, panelX + 16, panelY + 24, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, summary, panelX + 16, panelY + 30, WrightsUi.MUTED, false);
 
         WrightsUi.inset(graphics, listX - 2, listY - 2, listW + 4, listH + 4);
         boolean bar = maxScroll() > 0;

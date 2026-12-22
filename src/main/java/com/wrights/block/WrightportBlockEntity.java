@@ -40,6 +40,12 @@ import com.wrights.schematic.SchematicLibrary;
 
 public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     private final SimpleContainer items = new SimpleContainer(1);
+    /** Generator modules and fuel, laid out like a personal wrightport's ({@link com.wrights.item.PortItems}). */
+    private final SimpleContainer modules = new SimpleContainer(com.wrights.item.PortItems.SIZE);
+    /** Mk I to III. A port saved before tiers existed reads as Mk III. */
+    private int tier = com.wrights.item.BlockPortTier.MK1;
+    private int burnLeft;
+    private int burnTotal;
     /** Client-only lid. 0 closed, 1 open. Not saved. */
     private float hatch;
     private float hatchPrev;
@@ -62,10 +68,74 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     public WrightportBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
         items.addListener(ignored -> setChanged());
+        modules.addListener(ignored -> setChanged());
+        energy.setPercent(com.wrights.item.BlockPortTier.energyPercent(tier));
     }
 
     public Swarm swarm() {
-        return Swarm.from(items.getItem(0));
+        return Swarm.from(items.getItem(0)).withBays(com.wrights.item.BlockPortTier.bays(tier));
+    }
+
+    public int tier() {
+        return tier;
+    }
+
+    /** Raises (or sets) the port's tier: more bays, a bigger buffer and more module slots. */
+    public void setTier(int tier) {
+        this.tier = com.wrights.item.BlockPortTier.clamp(tier);
+        energy.setPercent(com.wrights.item.BlockPortTier.energyPercent(this.tier));
+        setChanged();
+        sync();
+    }
+
+    /** Module slots 0..2 and the fuel slot, see {@link com.wrights.item.PortItems}. */
+    public SimpleContainer modules() {
+        return modules;
+    }
+
+    /** Module slots this port's tier opens. */
+    public int moduleSlots() {
+        return com.wrights.item.BlockPortTier.modules(tier);
+    }
+
+    public int burnLeft() {
+        return burnLeft;
+    }
+
+    public int burnTotal() {
+        return burnTotal;
+    }
+
+    public void setBurn(int left, int total) {
+        if (left != burnLeft || total != burnTotal) {
+            burnLeft = Math.max(0, left);
+            burnTotal = Math.max(0, total);
+            setChanged();
+        }
+    }
+
+    /** The modules and fuel as a list, as a port item keeps them. */
+    public net.minecraft.core.NonNullList<ItemStack> moduleList() {
+        net.minecraft.core.NonNullList<ItemStack> list = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
+        for (int i = 0; i < list.size(); i++) {
+            list.set(i, modules.getItem(i).copy());
+        }
+        return list;
+    }
+
+    /** Copies the tier, modules and fuel onto a port item (dropped, picked). */
+    public void saveExtrasToItem(ItemStack stack) {
+        com.wrights.item.BlockPortTier.set(stack, tier);
+        com.wrights.item.PortItems.write(stack, moduleList());
+    }
+
+    /** Takes the tier, modules and fuel from a placed port item. */
+    public void loadExtrasFromItem(ItemStack stack) {
+        setTier(com.wrights.item.BlockPortTier.of(stack));
+        net.minecraft.core.NonNullList<ItemStack> list = com.wrights.item.PortItems.read(stack);
+        for (int i = 0; i < Math.min(list.size(), modules.getContainerSize()); i++) {
+            modules.setItem(i, list.get(i).copy());
+        }
     }
 
     public void setSwarm(Swarm swarm) {
@@ -213,13 +283,17 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         return Mth.lerp(partialTick, this.hatchPrev, this.hatch);
     }
 
-    /** Keeps the corner lamps in step with the crew and any job they are on. */
+    /** Keeps the antenna lamp in step with the crew and any job they are on. */
     public void tickLamp() {
         Level level = this.level;
         if (level == null || ((level.getGameTime() + this.worldPosition.asLong()) & 7L) != 0L) {
             return;
         }
         restoreTop(level);
+        if (level instanceof ServerLevel server) {
+            // This runs every eighth tick: solar and fuel modules make eight ticks' worth.
+            com.wrights.energy.BlockPortGenerators.run(server, this, 8);
+        }
         int previous = this.lamp;
         refreshLamp();
         // Cables charge the buffer without telling the port, so the gauge is checked here.
@@ -353,6 +427,14 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
             tag.put("SupplyChest", NbtUtils.writeBlockPos(supplyChest));
         }
         energy.save(tag);
+        tag.putInt("Tier", tier);
+        CompoundTag held = new CompoundTag();
+        net.minecraft.world.ContainerHelper.saveAllItems(held, moduleList(), registries);
+        tag.put("Modules", held);
+        if (burnLeft > 0) {
+            tag.putInt("BurnLeft", burnLeft);
+            tag.putInt("BurnTotal", burnTotal);
+        }
     }
 
     @Override
@@ -372,6 +454,18 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         }
         label = tag.contains("Label") ? cleanLabel(tag.getString("Label")) : "";
         supplyChest = tag.contains("SupplyChest") ? NbtUtils.readBlockPos(tag, "SupplyChest").orElse(null) : null;
+        // A port saved before tiers existed keeps the full size it had.
+        tier = tag.contains("Tier") ? com.wrights.item.BlockPortTier.clamp(tag.getInt("Tier")) : com.wrights.item.BlockPortTier.MK3;
+        energy.setPercent(com.wrights.item.BlockPortTier.energyPercent(tier));
+        net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
+        if (tag.contains("Modules", Tag.TAG_COMPOUND)) {
+            net.minecraft.world.ContainerHelper.loadAllItems(tag.getCompound("Modules"), held, registries);
+        }
+        for (int i = 0; i < held.size(); i++) {
+            modules.setItem(i, held.get(i));
+        }
+        burnLeft = tag.getInt("BurnLeft");
+        burnTotal = tag.getInt("BurnTotal");
         energy.load(tag);
     }
 

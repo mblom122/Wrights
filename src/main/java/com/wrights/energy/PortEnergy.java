@@ -39,7 +39,7 @@ public final class PortEnergy {
         if (stack != null && stack.getItem() instanceof PersonalWrightportItem) {
             return PortTier.energy(stack);
         }
-        return WrightsConfig.portEnergyCapacity();
+        return com.wrights.item.BlockPortTier.energy(com.wrights.item.BlockPortTier.of(stack));
     }
 
     /** ITEM capability for wrightport / personal wrightport stacks. Capacity follows server config. */
@@ -220,6 +220,15 @@ public final class PortEnergy {
 
     /** Placed-port buffer. A new port starts empty and has to be charged. */
     public static final class Buffer extends EnergyStorage {
+        /** Share of the configured placed-port buffer this port's tier gets. */
+        private int percent = 100;
+
+        /** Sets the share of the configured buffer (the port's tier); extra charge over the new size is lost. */
+        public void setPercent(int percent) {
+            this.percent = Mth.clamp(percent, 1, 100);
+            refresh();
+        }
+
         public Buffer() {
             super(1_000_000, 10_000, 10_000, 0);
             refresh();
@@ -281,7 +290,7 @@ public final class PortEnergy {
         }
 
         private void refresh() {
-            int cap = WrightsConfig.portEnergyCapacity();
+            int cap = (int) Math.max(1_000L, (long) WrightsConfig.portEnergyCapacity() * this.percent / 100L);
             int rate = WrightsConfig.portEnergyTransfer();
             this.capacity = cap;
             this.maxReceive = rate;

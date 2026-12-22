@@ -4,12 +4,11 @@ import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.network.chat.Component;
 
 import com.wrights.drone.Swarm;
 
-/** Screen that can show {@link WrightManagePanel} over a personal wrightport. */
+/** A wrightport screen that shows {@link WrightManagePanel} on its art. */
 interface ManageHost {
     int screenWidth();
 
@@ -25,28 +24,20 @@ interface ManageHost {
 
     void edit(int action, int index);
 
-    void rename(int unit, String name);
-
     void batch(int action, int value, int[] units);
 
-    void addButton(WrightsButton button);
+    /** Where the panel's parts sit on this screen's art. */
+    HangarSpec spec();
 
-    void addField(EditBox box);
-
-    void focus(GuiEventListener listener);
-
-    void relayout();
-
-    /** Drawn inside an existing window instead of as its own overlay. */
-    boolean embedded();
-
+    /** Top-left of the panel art. */
     int areaX();
 
     int areaY();
 
-    int areaW();
-
-    int areaH();
+    /** Help text for the screen's own parts (modules, energy, port tools) under the mouse, or null. */
+    default Component helpAt(int mouseX, int mouseY) {
+        return null;
+    }
 
     /** True when swarm edits are allowed (controller held, or this UI does not require one). */
     boolean toolHeld();

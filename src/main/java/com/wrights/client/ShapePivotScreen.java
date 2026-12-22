@@ -74,7 +74,7 @@ public class ShapePivotScreen extends WrightsScaledScreen {
         hits.clear();
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
-        int y = panelY + 28;
+        int y = panelY + 30;
         int inner = panelW - 32;
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_pivot_hint"), inner)) {
             graphics.drawString(this.font, line, panelX + 16, y, WrightsUi.MUTED, false);

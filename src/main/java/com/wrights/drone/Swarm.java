@@ -68,7 +68,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
     public record Unit(UUID id, Loadout parts, String name) {
         public Unit {
             name = cleanName(name);
-            parts = parts == null ? Loadout.BASIC : parts;
+            parts = parts == null ? Loadout.SCOUT : parts;
         }
 
         public int rotor() {
@@ -128,7 +128,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         if (swarm == null) {
             swarm = EMPTY;
         }
-        if (stack.has(ModDataComponents.PORT_TIER.get())) {
+        if (stack.getItem() instanceof com.wrights.item.PersonalWrightportItem && stack.has(ModDataComponents.PORT_TIER.get())) {
             return swarm.withBays(com.wrights.item.PortTier.bays(stack));
         }
         return swarm;
@@ -147,7 +147,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
     }
 
     public Swarm addUnit() {
-        return addUnit(Loadout.BASIC, "");
+        return addUnit(Loadout.SCOUT, "");
     }
 
     public Swarm addUnit(Loadout parts, String name) {

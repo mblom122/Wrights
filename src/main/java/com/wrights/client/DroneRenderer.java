@@ -9,49 +9,55 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 public class DroneRenderer extends EntityRenderer<DroneEntity> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/item/part/shell.png");
-    /** World body scale (25% smaller than the old 0.7). */
-    private static final float SCALE = 0.7F * 0.75F;
-    private final ItemRenderer items;
+    /** World body scale: half of the earlier 0.7 × 0.75, so wrights read as small helpers next to blocks. */
+    private static final float SCALE = 0.7F * 0.75F * 0.5F;
+
+    /** Middle of the hull above the entity's feet, in blocks at full size. */
+    private static final float MIDDLE = 0.075F + (5.6F - WrightModel.BOTTOM) / 16.0F * SCALE;
 
     public DroneRenderer(EntityRendererProvider.Context context) {
         super(context);
-        this.items = context.getItemRenderer();
-        this.shadowRadius = 0.15F;
+        this.shadowRadius = 0.075F;
     }
 
     @Override
     public void render(DroneEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        float inside = entity.portal(partialTick);
+        if (inside >= 0.999F) {
+            // Through the force field of a worn port.
+            return;
+        }
         float dock = entity.dockRenderScale();
         pose.pushPose();
+        if (inside > 0.0F && entity.packOwner() >= 0) {
+            Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),
+                    Mth.lerp(partialTick, entity.zOld, entity.getZ()));
+            Vec3 middle = feet.add(0.0D, MIDDLE, 0.0D);
+            PackPortal.Flight flight = PackPortal.flight(entity, inside, middle, yaw, partialTick);
+            if (flight != null) {
+                Vec3 move = flight.middle().subtract(middle);
+                pose.translate(move.x, move.y, move.z);
+                yaw = flight.yaw();
+            }
+        }
         float age = entity.tickCount + partialTick;
-        float bob = Mth.sin(age * 0.15F) * 0.03F * dock;
-        pose.translate(0.0F, 0.15F * dock + bob, 0.0F);
+        float bob = Mth.sin(age * 0.15F) * 0.015F * dock;
+        pose.translate(0.0F, 0.075F * dock + bob, 0.0F);
         pose.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
         float body = SCALE * dock;
         pose.scale(body, body, body);
-        pose.translate(-0.5F, -WrightModel.SKIDS / 16.0F, -0.5F);
-        WrightModel.render(pose, buffers, entity.parts(), age * 40.0F, light);
-        pose.popPose();
+        pose.translate(-0.5F, -WrightModel.BOTTOM / 16.0F, -0.5F);
         // Place/Exchange outbound: place material. Mine / Exchange after swap (void off): haul. Home: carried.
-        ItemStack cargo = entity.displayCargo();
-        if (!cargo.isEmpty()) {
-            pose.pushPose();
-            pose.translate(0.0D, -0.26D * dock, 0.0D);
-            pose.mulPose(Axis.YP.rotationDegrees((entity.tickCount + partialTick) * 3.0F));
-            float cargoScale = 0.41F * dock;
-            pose.scale(cargoScale, cargoScale, cargoScale);
-            this.items.renderStatic(cargo, ItemDisplayContext.GROUND, light, OverlayTexture.NO_OVERLAY, pose, buffers, entity.level(), entity.getId());
-            pose.popPose();
-        }
+        WrightModel.State state = new WrightModel.State(age / 20.0, age * 40.0F, entity.grip(partialTick), entity.displayCargo(),
+                entity.level(), entity.getId());
+        WrightModel.render(pose, buffers, entity.parts(), state, light);
+        pose.popPose();
         super.render(entity, yaw, partialTick, pose, buffers, light);
     }
 

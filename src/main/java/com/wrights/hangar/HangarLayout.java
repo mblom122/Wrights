@@ -1,46 +1,70 @@
 package com.wrights.hangar;
 
 /**
- * Shared hangar panel metrics (texture → screen). Used by the wrightport menu slots
- * and the client hangar UI so both stay aligned.
+ * Where the menu slots sit on the two hangar screens, relative to the screen's top-left corner. The
+ * menus (server and client) and the screens read the same numbers so slots and art line up.
  * <p>
- * Source art is high-res ({@link #TEX_W}×{@link #TEX_H}); slot/button coords stay in the
- * smaller {@link #LAYOUT_W}×{@link #LAYOUT_H} design space and {@link #SCALE} maps that to
- * on-screen pixels so the panel stays the same size while the blit keeps extra detail.
+ * The Wright Hangar (block wrightport) panel is {@link #BLOCK_W}×{@link #BLOCK_H}; the Personal
+ * Wrightport case is {@link #PERSONAL_W}×{@link #PERSONAL_H}. Both have the 176×90 inventory plate
+ * centred under them, {@link #INV_GAP} below.
  */
 public final class HangarLayout {
-    /** Actual hangar.png pixel size (original art). */
-    public static final int TEX_W = 2752;
-    public static final int TEX_H = 1536;
-    /** Design space used by bay/part/button coordinates (legacy 512 layout). */
-    public static final int LAYOUT_W = 512;
-    public static final int LAYOUT_H = 286;
-    public static final float SCALE = 0.75F;
-
-    public static final int WIDTH = sx(LAYOUT_W);
-    public static final int HEIGHT = sx(LAYOUT_H);
-    public static final int CHROME = 18;
-    public static final int PANEL_H = HEIGHT + CHROME;
+    public static final int BLOCK_W = 400;
+    public static final int BLOCK_H = 252;
+    public static final int PERSONAL_W = 312;
+    public static final int PERSONAL_H = 240;
 
     public static final int INV_W = 176;
     public static final int INV_H = 90;
-    public static final int INV_GAP = 6;
-    public static final int SCREEN_H = PANEL_H + INV_GAP + INV_H;
+    public static final int INV_GAP = 4;
+    /** First inventory item, inside the plate. */
+    public static final int INV_ITEM = 8;
+
+    /** Module wells on the Wright Hangar: three in a column, the fuel well under them. Item positions. */
+    private static final int MODULE_X = 317;
+    private static final int MODULE_Y = 51;
+    private static final int MODULE_STEP = 22;
+    private static final int FUEL_Y = 128;
 
     private HangarLayout() {
     }
 
-    public static int sx(int texPx) {
-        return Math.round(texPx * SCALE);
+    /** Where module place {@code index} (0..2, then the fuel place) puts its item on the Wright Hangar. */
+    public static int[] moduleSlot(int index) {
+        if (index >= com.wrights.item.PortItems.FUEL) {
+            return new int[] {MODULE_X, FUEL_Y};
+        }
+        return new int[] {MODULE_X, MODULE_Y + index * MODULE_STEP};
     }
 
-    /** First player-inventory slot X relative to the screen leftPos. */
+    /** Left edge of the inventory plate under a panel {@code panelW} wide. */
+    public static int invPlateLeft(int panelW) {
+        return (panelW - INV_W) / 2;
+    }
+
+    public static int invPlateTop(int panelH) {
+        return panelH + INV_GAP;
+    }
+
+    /** First player-inventory item X on the Wright Hangar. */
     public static int invSlotLeft() {
-        return 113;
+        return invPlateLeft(BLOCK_W) + INV_ITEM;
     }
 
-    /** First player-inventory slot Y relative to the screen topPos. */
+    /** First player-inventory item Y on the Wright Hangar. */
     public static int invSlotTop() {
-        return 248;
+        return invPlateTop(BLOCK_H) + INV_ITEM;
+    }
+
+    public static int personalInvSlotLeft() {
+        return invPlateLeft(PERSONAL_W) + INV_ITEM;
+    }
+
+    public static int personalInvSlotTop() {
+        return invPlateTop(PERSONAL_H) + INV_ITEM;
+    }
+
+    public static int screenHeight(int panelH) {
+        return panelH + INV_GAP + INV_H;
     }
 }

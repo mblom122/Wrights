@@ -15,7 +15,10 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
 
-/** One drone part. Fitted into its {@link PartSlot} on a wright, from Manage or by clicking it onto a wright item. */
+/**
+ * One drone part, or a chassis. Fitted into its {@link PartSlot} on a wright, from Manage or by right-clicking it
+ * onto a wright item (four at a time for rotors). A wright is first built from a chassis and all its parts.
+ */
 public class WrightPartItem extends Item {
     private final PartSlot slot;
     private final int tier;
@@ -60,13 +63,17 @@ public class WrightPartItem extends Item {
                 // Energy is paid once per cell action — Apex 19 actions/tick = up to 19 charges that tick.
                 // The figure is a place with this head on an otherwise Basic wright.
                 int base = WrightsConfig.ENERGY.get() ? WrightsConfig.ENERGY_PLACE.get() : 0;
-                int perAction = WrightTier.energyCost(base, WrightTier.BASIC, tier, WrightTier.BASIC);
+                int perAction = WrightTier.energyCost(base, WrightTier.SCOUT, tier, WrightTier.SCOUT);
                 lines.add(Component.translatable("item.wrights.fabricator.actions", WrightTier.actionsPerTick(tier)));
                 lines.add(Component.translatable("item.wrights.fabricator.energy", PortEnergy.fe(perAction)));
                 lines.add(Component.translatable(reachKey(tier)));
             }
             case CORE -> {
                 lines.add(Component.translatable("item.wrights.core.efficiency", WrightTier.coreDrainPercent(tier)));
+            }
+            case CHASSIS -> {
+                lines.add(Component.translatable("item.wrights.chassis.cap", Component.translatable(WrightTier.nameKey(tier))
+                        .withColor(WrightTier.textColor(tier) & 0xFFFFFF)));
             }
         }
         return lines;

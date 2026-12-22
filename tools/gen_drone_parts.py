@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "src" / "main" / "resources" / "assets" / "wrights"
 TEX = ASSETS / "textures" / "item" / "part"
 MODELS = ASSETS / "models" / "item"
-PART_MODELS = ASSETS / "models" / "part"
 
 S = 32
 
@@ -433,219 +432,6 @@ def blade_z(y, tex, pitch=22.5, yaw=None):
     return box(frm, to, tex, r, spin_z_faces=True)
 
 
-def rotor_textures(name, mark):
-    t = {
-        "frame": "wrights:item/part/frame",
-        "steel": "wrights:item/part/steel",
-        "motor": "wrights:item/part/motor",
-        "motor_top": "wrights:item/part/motor_top",
-        "heatsink": "wrights:item/part/heatsink",
-        "blade": f"wrights:item/part/blade_{name}",
-        "led": f"wrights:item/part/led_{name}",
-        "particle": "wrights:item/part/frame",
-    }
-    if mark >= 3:
-        t["duct"] = f"wrights:item/part/duct_{name}"
-    return t
-
-
-def rotor_parts(mark):
-    """(mount, blades, lower blades). The blades spin about the model's vertical centre line."""
-    motor = {"side": "#motor", "end": "#motor_top"}
-    els = [
-        box([0.5, 5, 7], [6, 7, 9], "#frame"),
-        box([4.5, 4.5, 6.5], [5.5, 7.5, 9.5], "#steel"),
-        box([5.5, 3.5, 5.5], [10.5, 4.5, 10.5], "#frame"),
-        box([6, 4.5, 6], [10, 8, 10], motor),
-        box([6.5, 8, 6.5], [9.5, 8.5, 9.5], "#led" if mark >= 5 else "#steel", glow=mark >= 5),
-        box([7.5, 8.5, 7.5], [8.5, 9.5, 8.5], "#steel"),
-    ]
-    blades = [
-        box([7, 9.25, 7], [9, 10.25, 9], {"side": "#frame", "end": "#motor_top"}),
-        box([7.5, 10.25, 7.5], [8.5, 11, 8.5], "#led" if mark >= 4 else "#steel", glow=mark >= 4),
-    ]
-    low = []
-    if mark >= 4:
-        els.append(box([1.5, 7, 6.75], [4, 8, 9.25], {"side": "#frame", "end": "#heatsink"}))
-        els.append(box([2, 8, 7.5], [3.5, 8.25, 8.5], "#led", glow=True))
-    else:
-        els.append(box([1.5, 7, 7.5], [4, 7.25, 8.5], "#led", glow=True))
-
-    blades.append(blade_x(9.5, "#blade"))
-    if mark >= 2:
-        blades.append(blade_z(9.5, "#blade"))
-        for frm, to in (
-            ([10, 5, 6.6], [10.75, 7.5, 7.1]), ([10, 5, 8.9], [10.75, 7.5, 9.4]),
-            ([6.6, 5, 10], [7.1, 7.5, 10.75]), ([8.9, 5, 10], [9.4, 7.5, 10.75]),
-            ([6.6, 5, 5.25], [7.1, 7.5, 6]), ([8.9, 5, 5.25], [9.4, 7.5, 6]),
-        ):
-            els.append(box(frm, to, "#heatsink"))
-    if mark >= 3:
-        els += octagon(9, 10.5, 7.4, 0.8, "#duct")
-        for x0, x1 in ((1.4, 6.5), (9.5, 14.6)):
-            for yaw in (45, -45):
-                els.append(box([x0, 8.5, 7.75], [x1, 9, 8.25], "#steel", rot("y", yaw, [8, 8.75, 8])))
-        els.append(box([0.75, 7, 7.5], [1.25, 9, 8.5], "#steel"))
-    if mark >= 4:
-        blades.append(blade_x(9.5, "#blade", yaw=45))
-        blades.append(blade_x(9.5, "#blade", yaw=-45))
-    if mark >= 5:
-        low.append(box([7, 2, 7], [9, 3.5, 9], {"side": "#frame", "end": "#motor_top"}))
-        low.append(blade_x(2.5, "#blade", yaw=22.5))
-        low.append(blade_z(2.5, "#blade", yaw=22.5))
-        els += octagon(1.75, 3.25, 7.4, 0.8, "#duct")
-        for frm, to in (
-            ([7.5, 3.25, 0.7], [8.5, 9, 1.3]), ([7.5, 3.25, 14.7], [8.5, 9, 15.3]),
-            ([14.7, 3.25, 7.5], [15.3, 9, 8.5]),
-        ):
-            els.append(box(frm, to, "#steel"))
-        for z in (4.5, 8, 11.5):
-            els.append(box([3, 1, z - 0.4], [13, 1.4, z + 0.4], "#heatsink", rot("x", 22.5, [8, 1.2, z])))
-    return els, blades, low
-
-
-def rotor(name, mark):
-    mount, blades, low = rotor_parts(mark)
-    return {"parent": "wrights:item/drone_part", "textures": rotor_textures(name, mark), "elements": mount + blades + low}
-
-
-def stock_rotor():
-    """The motor and two-blade prop every wright has before a Rotor Assembly is fitted."""
-    t = {
-        "frame": "wrights:item/part/frame",
-        "steel": "wrights:item/part/steel",
-        "motor": "wrights:item/part/motor",
-        "motor_top": "wrights:item/part/motor_top",
-        "led": "wrights:item/part/led_mk1",
-        "blade": "wrights:item/part/blade_drone",
-        "particle": "wrights:item/part/frame",
-    }
-    mount = [
-        box([1, 5, 7.25], [6.5, 6.5, 8.75], "#frame"),
-        box([2, 6.5, 7.6], [3.5, 6.75, 8.4], "#led", glow=True),
-        box([6, 3.5, 6], [10, 4.5, 10], "#frame"),
-        box([6.5, 4.5, 6.5], [9.5, 8, 9.5], {"side": "#motor", "end": "#motor_top"}),
-        box([7.5, 8, 7.5], [8.5, 9.25, 8.5], "#steel"),
-    ]
-    blades = [
-        box([7, 9.25, 7], [9, 10, 9], {"side": "#frame", "end": "#motor_top"}),
-        blade_x(9.5, "#blade"),
-    ]
-    return t, mount, blades
-
-
-def write_part(name, textures, elements):
-    PART_MODELS.mkdir(parents=True, exist_ok=True)
-    (PART_MODELS / f"{name}.json").write_text(
-        json.dumps({"textures": textures, "elements": elements}, indent=2) + "\n", encoding="utf-8")
-
-
-def fabricator(name, mark):
-    t = {
-        "frame": "wrights:item/part/frame",
-        "steel": "wrights:item/part/steel",
-        "hazard": "wrights:item/part/hazard",
-        "nozzle": "wrights:item/part/nozzle",
-        "nozzle_side": "wrights:item/part/nozzle_side",
-        "lens": f"wrights:item/part/lens_{name}",
-        "led": f"wrights:item/part/led_{name}",
-        "particle": "wrights:item/part/frame",
-    }
-    if mark >= 4:
-        t["motor"] = "wrights:item/part/motor"
-        t["motor_top"] = "wrights:item/part/motor_top"
-    if mark >= 5:
-        t["duct"] = f"wrights:item/part/duct_{name}"
-    nozzle = {"side": "#nozzle_side", "end": "#nozzle"}
-    els = [
-        box([5, 0, 5], [11, 1, 11], "#frame"),
-        box([3, 1, 3], [13, 4, 13], "#frame"),
-        box([2.5, 4, 2.5], [13.5, 5, 13.5], {"side": "#steel", "end": "#frame"}),
-        box([1, 1.5, 6], [3, 3.5, 10], "#hazard"),
-        box([4.5, 2, 13], [11.5, 2.75, 13.25], "#led", glow=True),
-        box([13, 2, 4.5], [13.25, 2.75, 11.5], "#led", glow=True),
-        box([6, 5, 6], [10, 5.75, 10], "#frame"),
-        box([6.5, 5.75, 6.5], [9.5, 8.5, 9.5], nozzle),
-        box([7, 8.5, 7], [9, 8.9, 9], "#lens", glow=True),
-    ]
-
-    def emitter(x, z, h, half=1.0):
-        els.append(box([x - half, 5, z - half], [x + half, 5 + h, z + half], nozzle))
-        lens = half * 0.6
-        els.append(box([x - lens, 5 + h, z - lens], [x + lens, 5 + h + 0.3, z + lens], "#lens", glow=True))
-
-    sats = [(8, 4), (8, 12)]
-    if mark >= 2:
-        sats += [(4, 8), (12, 8)]
-    for x, z in sats:
-        emitter(x, z, 2.25 if mark >= 3 else 2)
-    if mark >= 3:
-        for x, z in ((4.25, 4.25), (11.75, 4.25), (4.25, 11.75), (11.75, 11.75)):
-            emitter(x, z, 1.5, 0.75)
-    if mark >= 4:
-        coil = {"side": "#motor", "end": "#motor_top"}
-        els.append(box([13, 1.25, 3.25], [14.75, 3.75, 5.25], coil))
-        els.append(box([13, 1.25, 10.75], [14.75, 3.75, 12.75], coil))
-
-        def claw(base_frm, base_to, arm_frm, arm_to, r):
-            els.append(box(base_frm, base_to, "#steel"))
-            els.append(box(arm_frm, arm_to, "#frame", r))
-
-        claw([1.75, 5, 7], [3.25, 6.5, 9], [2, 6.5, 7.5], [3, 11, 8.5], rot("z", -22.5, [2.5, 6.5, 8]))
-        claw([12.75, 5, 7], [14.25, 6.5, 9], [13, 6.5, 7.5], [14, 11, 8.5], rot("z", 22.5, [13.5, 6.5, 8]))
-        if mark >= 5:
-            claw([7, 5, 1.75], [9, 6.5, 3.25], [7.5, 6.5, 2], [8.5, 11, 3], rot("x", 22.5, [8, 6.5, 2.5]))
-            claw([7, 5, 12.75], [9, 6.5, 14.25], [7.5, 6.5, 13], [8.5, 11, 14], rot("x", -22.5, [8, 6.5, 13.5]))
-    if mark >= 5:
-        els += octagon(10.25, 10.85, 5.6, 0.7, "#duct")
-    return {"parent": "wrights:item/drone_part", "textures": t, "elements": els}
-
-
-def core(name, mark):
-    """Power Core: a charge column in a cage. It stands on the chassis top plate, base at y 0."""
-    t = {
-        "frame": "wrights:item/part/frame",
-        "steel": "wrights:item/part/steel",
-        "heatsink": "wrights:item/part/heatsink",
-        "motor": "wrights:item/part/motor",
-        "motor_top": "wrights:item/part/motor_top",
-        "cell": f"wrights:item/part/cell_{name}",
-        "lens": f"wrights:item/part/lens_{name}",
-        "led": f"wrights:item/part/led_{name}",
-        "particle": "wrights:item/part/frame",
-    }
-    if mark >= 5:
-        t["duct"] = f"wrights:item/part/duct_{name}"
-    top = 6 + mark * 0.5
-    els = [
-        box([3, 0, 3], [13, 1.5, 13], {"side": "#frame", "end": "#steel"}),
-        box([4, 1.5, 4], [12, 2.25, 12], {"side": "#steel", "end": "#frame"}),
-        box([6, 2.25, 6], [10, top, 10], {"side": "#cell", "end": "#lens"}, glow=True),
-        box([5, top, 5], [11, top + 1.25, 11], {"side": "#frame", "end": "#steel"}),
-        box([7, top + 1.25, 7], [9, top + 2, 9], "#lens", glow=True),
-        box([4.5, 0.4, 13], [11.5, 1.1, 13.25], "#led", glow=True),
-        box([2.75, 0.4, 4.5], [3, 1.1, 11.5], "#led", glow=True),
-    ]
-    for x, z in ((4.25, 4.25), (11.75, 4.25), (4.25, 11.75), (11.75, 11.75)):
-        els.append(box([x - 0.5, 2.25, z - 0.5], [x + 0.5, top, z + 0.5], "#steel"))
-    if mark >= 2:
-        for y in (3.5, top - 1.75):
-            els.append(box([5.5, y, 5.5], [10.5, y + 0.75, 10.5], "#heatsink"))
-    if mark >= 3:
-        can = {"side": "#motor", "end": "#motor_top"}
-        els.append(box([0.75, 0, 6.25], [3, 4.5, 9.75], can))
-        els.append(box([13, 0, 6.25], [15.25, 4.5, 9.75], can))
-    if mark >= 4:
-        can = {"side": "#motor", "end": "#motor_top"}
-        els.append(box([6.25, 0, 0.75], [9.75, 4.5, 3], can))
-        els.append(box([6.25, 0, 13], [9.75, 4.5, 15.25], can))
-        for x, z in ((4.25, 4.25), (11.75, 4.25), (4.25, 11.75), (11.75, 11.75)):
-            els.append(box([x - 0.6, top - 1, z - 0.6], [x + 0.6, top - 0.5, z + 0.6], "#led", glow=True))
-    if mark >= 5:
-        els += octagon(5, 5.75, 6.6, 0.7, "#duct", glow=True)
-    return {"parent": "wrights:item/drone_part", "textures": t, "elements": els}
-
-
 PARENT = {
     "gui_light": "side",
     "display": {
@@ -675,29 +461,19 @@ def main():
     tex_nozzle()
     tex_nozzle_side()
     write_model("drone_part", PARENT)
-    t, mount, blades = stock_rotor()
-    write_part("rotor_mount_mk0", t, mount)
-    write_part("rotor_blades_mk0", t, blades)
+    # The wright and its part items (chassis, rotor, fabricator, core) are drawn in 3D from the Blockbench meshes in
+    # assets/wrights/drone (art/tools/export_drone_models.py) by the item renderer; their item models only hand over
+    # to it. The textures below are still used by other models.
     for mark, accent, light in TIERS:
         tag = f"mk{mark}"
         tex_blade(tag, accent, light)
         tex_led(tag, accent, light)
         tex_lens(tag, accent, light)
         tex_duct(tag, accent, light)
-        write_model(f"rotor_mk{mark}", rotor(tag, mark))
-        mount, blades, low = rotor_parts(mark)
-        rt = rotor_textures(tag, mark)
-        write_part(f"rotor_mount_mk{mark}", rt, mount)
-        write_part(f"rotor_blades_mk{mark}", rt, blades)
-        if low:
-            write_part(f"rotor_low_mk{mark}", rt, low)
-        head = fabricator(tag, mark)
-        write_model(f"fabricator_mk{mark}", head)
-        write_part(f"fabricator_mk{mark}", head["textures"], head["elements"])
         tex_cell(tag, accent, light)
-        cell = core(tag, mark)
-        write_model(f"core_mk{mark}", cell)
-        write_part(f"core_mk{mark}", cell["textures"], cell["elements"])
+        for part in ("chassis", "rotor", "fabricator", "core"):
+            write_model(f"{part}_mk{mark}", {"parent": "minecraft:builtin/entity", **PARENT,
+                                             "textures": {"particle": "wrights:item/part/frame"}})
 
 
 if __name__ == "__main__":

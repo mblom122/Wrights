@@ -74,13 +74,13 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         panelW = pad + leftW + gap + controlsW + pad;
         int extraRows = (WrightsClientState.showStoredSettings() ? 1 : 0) + (WrightsClientState.showStoredAll() ? 1 : 0);
         int pasteRows = 2 + extraRows;
-        int leftNeed = 28 + modelSize + 16 + 18 + 32 + (map ? 18 : 0) + 52 + 40 + 8;
-        int rightNeed = 28 + 32 + 36 + 48 + 12 + pasteRows * rowH + 14 + 16 + 18 + 12;
+        int leftNeed = 36 + modelSize + 16 + 18 + 32 + (map ? 18 : 0) + 52 + 40 + 8;
+        int rightNeed = 36 + 32 + 36 + 48 + 12 + pasteRows * rowH + 14 + 16 + 18 + 12;
         panelH = WrightsUi.fitH(Math.max(leftNeed, rightNeed), this.height);
         panelX = JeiPreview.left(this.width, panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
-        bodyTop = panelY + 22;
-        bodyViewH = Math.max(40, panelH - 28);
+        bodyTop = panelY + 30;
+        bodyViewH = Math.max(40, panelH - 36);
         bodyScroll = Mth.clamp(bodyScroll, 0, Math.max(0, contentH - bodyViewH));
         int origin = bodyTop - bodyScroll;
         int modelX = panelX + pad;

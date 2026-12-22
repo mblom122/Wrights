@@ -35,6 +35,7 @@ public class DroneEntity extends Entity {
     private static final EntityDataAccessor<Integer> ROTOR = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FABRICATOR = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> CORE = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> CHASSIS = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<ItemStack> CARRIED = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<ItemStack> CURRENT_BLOCK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<ItemStack> NEXT_BLOCK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.ITEM_STACK);
@@ -42,6 +43,9 @@ public class DroneEntity extends Entity {
     private static final EntityDataAccessor<Boolean> RETURNING = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
     /** 0 = full size, 1 = finished dock shrink ({@link #DOCK_SCALE_END}). */
     private static final EntityDataAccessor<Float> DOCK_SHRINK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.FLOAT);
+
+    /** Entity id of the player whose worn port this wright is passing through right now, or -1. */
+    private static final EntityDataAccessor<Integer> PACK_OWNER = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
 
     /** Not waiting — actively flying to or placing the current block. */
     public static final int WAIT_NONE = 0;
@@ -62,6 +66,21 @@ public class DroneEntity extends Entity {
     private int returnLimit;
     /** Ticks to stay at the hatch after spawn so a launch is visible before the cruise. */
     private int launchTicks;
+    /** Client only: Fabricator Head closure this tick and last tick, see {@link #grip(float)}. */
+    private float grip;
+    private float gripO;
+    /** Client only: {@link #dockShrink()} at a worn port this tick and last tick, see {@link #portal(float)}. */
+    private float portal;
+    private float portalO;
+    /** Ticks to pass the force field of a worn port, going home and leaving. */
+    public static final int PACK_IN_TICKS = 28;
+    public static final int PACK_OUT_TICKS = 24;
+    /** Ticks a wright stays, unseen, inside a worn port before it is put away. */
+    private static final int PACK_SETTLE_TICKS = 4;
+    /** Speed for holding the hover point behind a walking or sprinting wearer. */
+    private static final double PACK_FOLLOW_STEP = 0.45D;
+    /** The head closes on or lets go of its cargo over five ticks. */
+    private static final float GRIP_STEP = 0.2F;
     /**
      * Return dock phases: 0 cruise to just outside the door, 1 slow fly into the hatch,
      * 2 hold at the hatch so the dock is visible before discard.
@@ -73,8 +92,6 @@ public class DroneEntity extends Entity {
     private static final double DOCK_ENTER_STEP = 0.18D;
     private static final double APPROACH_ARRIVE_SQR = 0.36D;
     private static final double HATCH_ARRIVE_SQR_BLOCK = 0.04D;
-    /** Personal hatch is small — finish only when actually inside the bay. */
-    private static final double HATCH_ARRIVE_SQR_PERSONAL = 0.06D;
     /** Render scale when dock shrink is complete (flying into the port). */
     public static final float DOCK_SCALE_END = 0.4F;
     private UUID ownerId;
@@ -144,6 +161,7 @@ public class DroneEntity extends Entity {
         this.dockPhase = 0;
         this.dockSettleTicks = 0;
         setDockShrink(0.0F);
+        setPackOwner(-1);
         this.launchTicks = 0;
         setJobId(jobId);
         clearCurrentBlock();
@@ -190,9 +208,11 @@ public class DroneEntity extends Entity {
     /** Leaves the personal port behind the player, aimed at the work site. */
     public void departFromPlayer(ServerPlayer player, Vec3 work, int lane, int lanes) {
         setHomePort(null);
-        Vec3 from = WrightHomes.behindPlayer(player);
+        Vec3 from = WrightHomes.doorApproach(player);
         launchToward(from, work, lane, lanes, player.getYRot());
-        beginLaunch();
+        this.launchTicks = PACK_OUT_TICKS;
+        setPackOwner(player.getId());
+        setDockShrink(1.0F);
     }
 
     /** Leaves a placed wrightport hatch, aimed at the work site. */
@@ -252,6 +272,8 @@ public class DroneEntity extends Entity {
         this.dockPhase = 0;
         this.dockSettleTicks = 0;
         setDockShrink(0.0F);
+        setPackOwner(-1);
+        this.launchTicks = 0;
         this.ownerId = player.getUUID();
         this.unitId = null;
         this.setJobId(null);
@@ -297,6 +319,8 @@ public class DroneEntity extends Entity {
         this.dockPhase = 0;
         this.dockSettleTicks = 0;
         setDockShrink(0.0F);
+        setPackOwner(-1);
+        this.launchTicks = 0;
         this.ownerId = player.getUUID();
         this.setJobId(null);
         // Keep carried haul for the flight home; only clear the place/mine preview.
@@ -349,15 +373,17 @@ public class DroneEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(JOB_ID, "");
-        builder.define(ROTOR, com.wrights.drone.WrightTier.BASIC);
-        builder.define(FABRICATOR, com.wrights.drone.WrightTier.BASIC);
-        builder.define(CORE, com.wrights.drone.WrightTier.BASIC);
+        builder.define(ROTOR, com.wrights.drone.WrightTier.SCOUT);
+        builder.define(FABRICATOR, com.wrights.drone.WrightTier.SCOUT);
+        builder.define(CORE, com.wrights.drone.WrightTier.SCOUT);
+        builder.define(CHASSIS, com.wrights.drone.WrightTier.SCOUT);
         builder.define(CARRIED, ItemStack.EMPTY);
         builder.define(CURRENT_BLOCK, ItemStack.EMPTY);
         builder.define(NEXT_BLOCK, ItemStack.EMPTY);
         builder.define(WAIT_REASON, WAIT_NONE);
         builder.define(RETURNING, false);
         builder.define(DOCK_SHRINK, 0.0F);
+        builder.define(PACK_OWNER, -1);
     }
 
     private void setReturning(boolean value) {
@@ -376,14 +402,38 @@ public class DroneEntity extends Entity {
         }
     }
 
+    private void setPackOwner(int entityId) {
+        if (this.entityData.get(PACK_OWNER) != entityId) {
+            this.entityData.set(PACK_OWNER, entityId);
+        }
+    }
+
+    /** Entity id of the player whose worn port this wright is passing through right now, or -1. */
+    public int packOwner() {
+        return this.entityData.get(PACK_OWNER);
+    }
+
+    /** Client only: how far into a worn port this wright is, 0 hovering behind it to 1 gone inside. */
+    public float portal(float partialTick) {
+        if (this.tickCount == 0) {
+            return packOwner() >= 0 ? dockShrink() : 0.0F;
+        }
+        return Mth.lerp(partialTick, this.portalO, this.portal);
+    }
+
     /** 0 at door approach, 1 when finished flying into the hatch (settling / done). */
     public float dockShrink() {
         return this.entityData.get(DOCK_SHRINK);
     }
 
-    /** Model scale while docking: 1 → {@link #DOCK_SCALE_END}. */
+    /** Client only: how far the Fabricator Head has closed on its cargo, 0 open to 1 holding, for the renderer. */
+    public float grip(float partialTick) {
+        return Mth.lerp(partialTick, this.gripO, this.grip);
+    }
+
+    /** Model scale while docking at a block: 1 → {@link #DOCK_SCALE_END}. Wrights fit a worn port's ring as they are. */
     public float dockRenderScale() {
-        return Mth.lerp(dockShrink(), 1.0F, DOCK_SCALE_END);
+        return packOwner() >= 0 ? 1.0F : Mth.lerp(dockShrink(), 1.0F, DOCK_SCALE_END);
     }
 
     /** Updates shrink from approach→hatch progress (call while entering). */
@@ -560,13 +610,14 @@ public class DroneEntity extends Entity {
     }
 
     public com.wrights.drone.Loadout parts() {
-        return new com.wrights.drone.Loadout(rotor(), fabricator(), core());
+        return new com.wrights.drone.Loadout(rotor(), fabricator(), core(), this.entityData.get(CHASSIS));
     }
 
     public void setParts(com.wrights.drone.Loadout parts) {
         this.entityData.set(ROTOR, parts.rotor());
         this.entityData.set(FABRICATOR, parts.fabricator());
         this.entityData.set(CORE, parts.core());
+        this.entityData.set(CHASSIS, parts.chassis());
     }
 
     public Optional<UUID> jobId() {
@@ -631,7 +682,15 @@ public class DroneEntity extends Entity {
         this.noPhysics = true;
         this.setNoGravity(true);
         this.setDeltaMovement(Vec3.ZERO);
-        if (this.level().isClientSide || !(this.level() instanceof ServerLevel serverLevel)) {
+        if (this.level().isClientSide) {
+            this.gripO = this.grip;
+            this.grip = Mth.approach(this.grip, displayCargo().isEmpty() ? 0.0F : 1.0F, GRIP_STEP);
+            float inside = packOwner() >= 0 ? dockShrink() : 0.0F;
+            this.portalO = this.tickCount <= 1 ? inside : this.portal;
+            this.portal = inside;
+            return;
+        }
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
         if (this.unitId != null) {
@@ -639,6 +698,12 @@ public class DroneEntity extends Entity {
         }
         if (this.launchTicks > 0) {
             this.launchTicks--;
+            if (packOwner() >= 0 && !returning()) {
+                setDockShrink(this.launchTicks / (float) PACK_OUT_TICKS);
+                if (this.launchTicks == 0) {
+                    setPackOwner(-1);
+                }
+            }
         }
         if (returning()) {
             if (this.unitId != null) {
@@ -676,6 +741,10 @@ public class DroneEntity extends Entity {
                 finishReturn(serverLevel, player, arrivedAt);
                 return;
             }
+            if (!blockHome && this.dockPhase >= 1) {
+                enterPack(serverLevel, player, approach, hatch, arrivedAt);
+                return;
+            }
             // Hold at the hatch so the dock-in is visible (add, job return, shelter — all paths).
             if (this.dockPhase >= 2) {
                 setDockShrink(1.0F);
@@ -688,7 +757,7 @@ public class DroneEntity extends Entity {
             Vec3 target = this.dockPhase == 0 ? approach : hatch;
             double arriveSqr = this.dockPhase == 0
                     ? APPROACH_ARRIVE_SQR
-                    : (blockHome ? HATCH_ARRIVE_SQR_BLOCK : HATCH_ARRIVE_SQR_PERSONAL);
+                    : HATCH_ARRIVE_SQR_BLOCK;
             if (this.distanceToSqr(target) <= arriveSqr) {
                 if (this.dockPhase == 0) {
                     this.dockPhase = 1;
@@ -714,6 +783,29 @@ public class DroneEntity extends Entity {
         BuildJob job = id.flatMap(library::job).orElse(null);
         if (job == null || !job.ownsDrone(this.getUUID())) {
             this.discard();
+        }
+    }
+
+    /**
+     * Last leg into a worn port. The wright hovers behind the wearer while {@link #dockShrink()} counts up;
+     * clients draw it flying through the ring by that number, so it lines up however the wearer moves.
+     */
+    private void enterPack(ServerLevel level, ServerPlayer player, Vec3 door, Vec3 hatch, BlockPos arrivedAt) {
+        setPackOwner(player.getId());
+        if (this.dockPhase == 1) {
+            moveToward(door, PACK_FOLLOW_STEP);
+            float yaw = (float) (Mth.atan2(hatch.z - door.z, hatch.x - door.x) * Mth.RAD_TO_DEG) - 90.0F;
+            this.moveTo(this.getX(), this.getY(), this.getZ(), yaw, 0.0F);
+            setDockShrink(dockShrink() + 1.0F / PACK_IN_TICKS);
+            if (dockShrink() >= 0.999F) {
+                this.dockPhase = 2;
+                this.dockSettleTicks = PACK_SETTLE_TICKS;
+            }
+            return;
+        }
+        this.moveTo(hatch.x, hatch.y, hatch.z, this.getYRot(), 0.0F);
+        if (--this.dockSettleTicks <= 0) {
+            finishReturn(level, player, arrivedAt);
         }
     }
 

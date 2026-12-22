@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -26,14 +25,16 @@ import com.wrights.item.WrightPartItem;
 import com.wrights.network.BlueprintPayloads;
 
 /**
- * Hangar bay for one wrightport: textured 5×2 STORAGE BAY plus three DRONE HARDWARE part slots.
- * Wrights physically out of the hangar stay in their slot but are locked until they dock.
+ * The hangar part of a wrightport screen: the seven part sockets laid out like the drone (four rotors,
+ * core, chassis, fabricator), the storage bays, the BUILD / TAKE / BEST / MARK buttons and the help line.
+ * Positions come from the host's {@link HangarSpec}; the art is the host's texture. Wrights out of the
+ * hangar keep their bay but are locked until they dock.
  */
 final class WrightManagePanel {
     /** Marked dialog: first part row, and the height of each. */
     private static final int MARKED_TOP = 70;
     private static final int MARKED_ROW = 30;
-    private static final int MARKED_FOOT = 102;
+    private static final int MARKED_FOOT = 84;
     /** Add dialog: 1–10 count grid (5×2). */
     private static final int ADD_GRID_COLS = 5;
     private static final int ADD_GRID_ROWS = 2;
@@ -43,13 +44,9 @@ final class WrightManagePanel {
     private static final int ADD = 1;
     private static final int MARKED = 2;
 
-    private WrightsButton partsButton;
-    private WrightsButton backButton;
-    private EditBox countBox;
-    private Component tipLine = Component.empty();
-
     private boolean open;
-    private int scroll;
+    /** "Needs research: ..." for the locked tier chip under the mouse in the marked dialog. */
+    private Component lockTip;
     /** Hangar bay index always selected (0 = slot 1). Never -1 while the panel is open. */
     private int expanded = 0;
     private int dialog;
@@ -58,13 +55,6 @@ final class WrightManagePanel {
     private final Set<UUID> checked = new HashSet<>();
     private int panelX;
     private int panelY;
-    private int panelW = 360;
-    private int panelH;
-    private int headExtra;
-    private int boxX;
-    private int boxY;
-    private int boxW;
-    private int boxH;
 
     boolean isOpen() {
         return open;
@@ -80,10 +70,6 @@ final class WrightManagePanel {
             return false;
         }
         dialog = NONE;
-        if (countBox != null) {
-            countBox.setVisible(false);
-            countBox.setFocused(false);
-        }
         return true;
     }
 
@@ -91,7 +77,6 @@ final class WrightManagePanel {
         if (active) {
             if (!open) {
                 open = true;
-                scroll = 0;
                 expanded = 0;
                 dialog = NONE;
                 checked.clear();
@@ -100,22 +85,12 @@ final class WrightManagePanel {
         }
         open = false;
         dialog = NONE;
-        if (countBox != null) {
-            countBox.setVisible(false);
-            countBox.setFocused(false);
-        }
-        hideChrome();
     }
 
     void resetView() {
-        scroll = 0;
         expanded = 0;
         dialog = NONE;
         checked.clear();
-        if (countBox != null) {
-            countBox.setVisible(false);
-            countBox.setFocused(false);
-        }
     }
 
     /** Keep a valid bay slot selected; defaults to slot 1 (index 0). */
@@ -125,133 +100,220 @@ final class WrightManagePanel {
         }
     }
 
-    /** Tip text for the chrome strip under the hangar art. */
-    Component tipLine() {
-        return tipLine == null ? Component.empty() : tipLine;
+    /** The parts of the selected wright, or null when the selected bay is empty. */
+    Loadout selectedParts(ManageHost screen) {
+        Swarm swarm = screen.swarm();
+        return expanded >= 0 && expanded < swarm.units().size() ? swarm.units().get(expanded).parts() : null;
     }
 
-    void toggle(ManageHost screen) {
-        open = !open;
-        scroll = 0;
-        expanded = 0;
-        dialog = NONE;
-        checked.clear();
-        screen.relayout();
+    /** True when the selected wright is out of the hangar. */
+    boolean selectedAway(ManageHost screen) {
+        return away(screen, screen.swarm(), expanded);
     }
 
-    void close(ManageHost screen) {
-        if (!open) {
-            return;
+    /** Parts fitted out of the seven sockets. */
+    static int fitted(Loadout parts) {
+        if (parts == null) {
+            return 0;
         }
-        open = false;
-        dialog = NONE;
-        screen.relayout();
+        int count = 0;
+        for (PartSlot slot : PartSlot.values()) {
+            count += parts.count(slot);
+        }
+        return count;
     }
 
-    void addWidgets(ManageHost screen) {
-        place(screen);
-        // Tip strip owns most of the chrome; Upgrade marked (when checked) and Back sit right-aligned.
-        int chromeY = panelY + HangarGui.HEIGHT + 2;
-        partsButton = new WrightsButton(0, chromeY, UPGRADE_MARKED_W, 14,
-                Component.translatable("screen.wrights.manage_parts_marked"), button -> openMarked(screen));
-        partsButton.active = false;
-        screen.addButton(partsButton);
-        backButton = new WrightsButton(0, chromeY, BACK_W, 14,
-                Component.translatable("screen.wrights.back"), button -> close(screen));
-        screen.addButton(backButton);
-        countBox = new EditBox(screen.font(), 0, 0, 80, 16, Component.translatable("screen.wrights.manage_add_count"));
-        countBox.setMaxLength(4);
-        countBox.setFilter(text -> text.chars().allMatch(Character::isDigit));
-        countBox.setVisible(false);
-        screen.addField(countBox);
-        layoutChrome(screen);
-    }
-
-    private static final int UPGRADE_MARKED_W = 88;
-    private static final int BACK_W = 52;
-    private static final int CHROME_RIGHT = 8;
-    private static final int CHROME_GAP = 4;
-
-    void layoutChrome(ManageHost screen) {
-        place(screen);
-        int y = panelY + HangarGui.HEIGHT + 2;
-        int right = panelX + HangarGui.WIDTH - CHROME_RIGHT;
-        if (backButton != null) {
-            backButton.setWidth(BACK_W);
-            backButton.setX(right - BACK_W);
-            backButton.setY(y);
-        }
-        if (partsButton != null) {
-            partsButton.setWidth(UPGRADE_MARKED_W);
-            boolean showBack = !screen.embedded();
-            int upgradeRight = showBack ? right - BACK_W - CHROME_GAP : right;
-            partsButton.setX(upgradeRight - UPGRADE_MARKED_W);
-            partsButton.setY(y);
-        }
+    private void place(ManageHost screen) {
+        panelX = screen.areaX();
+        panelY = screen.areaY();
     }
 
     void render(ManageHost screen, GuiGraphics graphics, int mouseX, int mouseY) {
         place(screen);
-        layoutChrome(screen);
-        if (!screen.embedded()) {
-            graphics.fill(0, 0, screen.screenWidth(), screen.screenHeight(), 0xC0060C14);
-            HangarGui.blitPanel(graphics, panelX, panelY);
-            graphics.fill(panelX, panelY + HangarGui.HEIGHT, panelX + HangarGui.WIDTH, panelY + HangarGui.PANEL_H, 0xFF0C141C);
-        } else {
-            graphics.fill(panelX, panelY + HangarGui.HEIGHT, panelX + HangarGui.WIDTH, panelY + HangarGui.PANEL_H, 0xFF0C141C);
-        }
+        HangarSpec spec = screen.spec();
         Swarm swarm = screen.swarm();
         ensureSelected();
-        int away = awayCount(screen, swarm);
-        int home = swarm.units().size() - away;
-        headExtra = 0;
-        int marked = markedCount(screen, swarm);
-        boolean chrome = dialog == NONE;
-        boolean tool = screen.toolHeld();
-        if (partsButton != null) {
-            partsButton.setShown(open && chrome && marked > 0);
-            partsButton.active = open && chrome && tool && marked > 0;
-        }
-        if (backButton != null) {
-            backButton.setShown(open && chrome && !screen.embedded());
-        }
-        if (countBox != null) {
-            countBox.setVisible(false);
-        }
-
-        int bayX = bayX();
-        int bayY = bayY();
+        boolean live = dialog == NONE;
+        int hoverBay = live ? spec.bayAt(panelX, panelY, mouseX, mouseY) : -1;
         for (int i = 0; i < HangarBay.SLOTS; i++) {
-            int sx = HangarBay.hangarSlotX(bayX, i, HangarGui.BAY_SLOT, HangarGui.BAY_GAP);
-            int sy = HangarBay.hangarSlotY(bayY, i, HangarGui.BAY_SLOT, HangarGui.BAY_GAP_Y);
-            boolean hovered = mouseX >= sx && mouseX < sx + HangarGui.BAY_SLOT
-                    && mouseY >= sy && mouseY < sy + HangarGui.BAY_SLOT;
+            int sx = panelX + spec.bays[i][0];
+            int sy = panelY + spec.bays[i][1];
+            int size = spec.baySize;
+            boolean hovered = hoverBay == i;
             if (i < swarm.units().size()) {
                 Swarm.Unit unit = swarm.units().get(i);
                 boolean locked = away(screen, swarm, i);
                 if (locked) {
                     checked.remove(unit.id());
                 }
-                HangarBay.drawSlot(graphics, screen.font(), sx, sy, HangarGui.BAY_SLOT, WrightItem.stack(unit),
+                HangarBay.drawSlot(graphics, screen.font(), sx, sy, size, WrightItem.stack(unit),
                         checked.contains(unit.id()), i == expanded, locked, hovered, false);
+                if (!unit.parts().complete()) {
+                    // Missing parts: an amber corner tab, the wright stays docked until every slot is filled.
+                    int cx = sx + size - 7;
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(0.0F, 0.0F, 250.0F);
+                    graphics.fill(cx, sy + 2, cx + 5, sy + 7, 0xFF1A0E04);
+                    graphics.fill(cx + 1, sy + 3, cx + 4, sy + 6, PixelUi.AMBER);
+                    graphics.pose().popPose();
+                }
             } else if (i >= swarm.slots()) {
                 // A bay this port's tier does not have yet.
-                graphics.fill(sx + 1, sy + 1, sx + HangarGui.BAY_SLOT - 1, sy + HangarGui.BAY_SLOT - 1, 0xC0060C14);
-                PortItemsPanel.drawLock(graphics, sx + HangarGui.BAY_SLOT / 2, sy + HangarGui.BAY_SLOT / 2);
+                HangarSpec.bayCover(graphics, sx, sy);
             } else {
-                HangarBay.drawSlot(graphics, screen.font(), sx, sy, HangarGui.BAY_SLOT, ItemStack.EMPTY,
+                HangarBay.drawSlot(graphics, screen.font(), sx, sy, size, ItemStack.EMPTY,
                         false, i == expanded, false, hovered, false);
             }
         }
-
-        drawHardware(graphics, screen, swarm, mouseX, mouseY);
-        if (dialog == NONE) {
-            drawPartTooltip(graphics, screen, swarm, mouseX, mouseY);
-        }
-        tipLine = chromeTip();
+        drawSockets(graphics, screen, swarm, live ? mouseX : -1, live ? mouseY : -1);
+        drawActions(graphics, screen, swarm, live ? mouseX : -1, live ? mouseY : -1);
+        drawCount(graphics, spec, swarm);
+        drawHelp(graphics, screen, mouseX, mouseY);
     }
 
-    /** Dialog dim + panel above hangar/inventory; tip strip only when no modal is open. */
+    private void drawCount(GuiGraphics graphics, HangarSpec spec, Swarm swarm) {
+        String text = swarm.units().size() + "/" + swarm.slots();
+        if (spec.countLabel) {
+            text = Component.translatable("screen.wrights.port_bays").getString() + " " + text;
+        }
+        int color = swarm.room() <= 0 ? PixelUi.AMBER : spec.countLabel ? PixelUi.TEXT : PixelUi.TEXT_D;
+        if (spec.countCentered) {
+            PixelUi.centered(graphics, panelX + spec.countX, panelY + spec.countY, text, color, 0);
+        } else {
+            PixelUi.text(graphics, panelX + spec.countX, panelY + spec.countY, text, color);
+        }
+    }
+
+    /** The fitted part in socket {@code socket}, or empty. A rotor socket holds a rotor while it is one of the fitted ones. */
+    private static ItemStack socketStack(Loadout parts, int socket) {
+        if (parts == null) {
+            return ItemStack.EMPTY;
+        }
+        PartSlot slot = HangarSpec.SOCKET_PART[socket];
+        int tier = parts.tier(slot);
+        if (tier < WrightTier.SCOUT || (slot == PartSlot.ROTOR && socket >= parts.rotors())) {
+            return ItemStack.EMPTY;
+        }
+        Item item = slot.item(tier);
+        return item == null ? ItemStack.EMPTY : new ItemStack(item);
+    }
+
+    private void drawSockets(GuiGraphics graphics, ManageHost screen, Swarm swarm, int mouseX, int mouseY) {
+        HangarSpec spec = screen.spec();
+        Loadout parts = selectedParts(screen);
+        boolean locked = parts != null && away(screen, swarm, expanded);
+        PartSlot dropHint = dropPartSlot(screen);
+        int size = spec.socketSize;
+        int hover = spec.socketAt(panelX, panelY, mouseX, mouseY);
+        for (int i = 0; i < HangarSpec.SOCKETS; i++) {
+            int x = panelX + spec.sockets[i][0];
+            int y = panelY + spec.sockets[i][1];
+            ItemStack stack = socketStack(parts, i);
+            if (!stack.isEmpty()) {
+                HangarSpec.filledSocket(graphics, x, y, size);
+                int pad = (size - 16) / 2;
+                graphics.renderItem(stack, x + pad, y + pad);
+                if (locked) {
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(0.0F, 0.0F, 250.0F);
+                    graphics.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0x88060C14);
+                    graphics.pose().popPose();
+                }
+            } else if (parts != null) {
+                // The selected wright still needs this part.
+                PixelUi.box(graphics, x - 1, y - 1, size + 2, size + 2, PixelUi.AMBER);
+            }
+            PartSlot slot = HangarSpec.SOCKET_PART[i];
+            boolean validDrop = parts != null && !locked && dropHint == slot;
+            if ((hover == i && parts != null && !locked) || validDrop) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(0.0F, 0.0F, 250.0F);
+                HangarBay.hangarHoverTint(graphics, x, y, size);
+                graphics.pose().popPose();
+            }
+        }
+    }
+
+    /** Whether action {@code k} can do anything right now. */
+    private boolean actionEnabled(ManageHost screen, Swarm swarm, int k) {
+        boolean selected = expanded >= 0 && expanded < swarm.units().size() && !away(screen, swarm, expanded);
+        int marked = markedCount(screen, swarm);
+        return switch (k) {
+            case HangarSpec.ACTION_BUILD -> swarm.room() > 0;
+            case HangarSpec.ACTION_TAKE, HangarSpec.ACTION_BEST -> marked > 0 || selected;
+            case HangarSpec.ACTION_MARK -> swarm.units().size() - awayCount(screen, swarm) > 0;
+            default -> false;
+        };
+    }
+
+    private void drawActions(GuiGraphics graphics, ManageHost screen, Swarm swarm, int mouseX, int mouseY) {
+        HangarSpec spec = screen.spec();
+        int hover = spec.actionAt(panelX, panelY, mouseX, mouseY);
+        int home = swarm.units().size() - awayCount(screen, swarm);
+        boolean allMarked = home > 0 && markedCount(screen, swarm) == home;
+        for (int k = 0; k < spec.actions.length; k++) {
+            int[] a = spec.actions[k];
+            int x = panelX + a[0];
+            int y = panelY + a[1];
+            boolean enabled = actionEnabled(screen, swarm, k);
+            if (!enabled) {
+                graphics.fill(x, y, x + a[2], y + a[3], 0x99101418);
+            } else if (hover == k) {
+                graphics.fill(x + 1, y + 2, x + a[2] - 1, y + a[3] - 1, 0x30FFFFFF);
+            }
+            if (k == HangarSpec.ACTION_MARK && allMarked) {
+                // MARK is switched on: every wright here is marked.
+                PixelUi.box(graphics, x, y, a[2], a[3], PixelUi.GREEN);
+            }
+        }
+    }
+
+    /** The help line: a notice, or what is under the mouse, or the screen's hint. */
+    private void drawHelp(GuiGraphics graphics, ManageHost screen, int mouseX, int mouseY) {
+        HangarSpec spec = screen.spec();
+        Component notice = noticeTip();
+        int color = PixelUi.TEXT;
+        Component text;
+        if (!notice.getString().isEmpty()) {
+            text = notice;
+            color = WrightsClientState.noticeColor != 0 ? WrightsClientState.noticeColor : PixelUi.TEXT;
+        } else {
+            text = dialog == NONE ? helpAt(screen, mouseX, mouseY) : null;
+            if (text == null) {
+                text = Component.translatable("screen.wrights.hangar_hint");
+            }
+        }
+        PixelUi.text(graphics, panelX + spec.helpX, panelY + spec.helpY, PixelUi.clip(text.getString(), spec.helpW), color);
+    }
+
+    private Component helpAt(ManageHost screen, int mouseX, int mouseY) {
+        HangarSpec spec = screen.spec();
+        int action = spec.actionAt(panelX, panelY, mouseX, mouseY);
+        if (action >= 0) {
+            return Component.translatable(switch (action) {
+                case HangarSpec.ACTION_BUILD -> "screen.wrights.help_build";
+                case HangarSpec.ACTION_TAKE -> "screen.wrights.help_take";
+                case HangarSpec.ACTION_BEST -> "screen.wrights.help_best";
+                default -> "screen.wrights.help_mark";
+            });
+        }
+        int socket = spec.socketAt(panelX, panelY, mouseX, mouseY);
+        if (socket >= 0) {
+            return Component.translatable(socketStack(selectedParts(screen), socket).isEmpty()
+                    ? "screen.wrights.help_socket_empty" : "screen.wrights.help_socket");
+        }
+        int bay = spec.bayAt(panelX, panelY, mouseX, mouseY);
+        if (bay >= 0) {
+            Swarm swarm = screen.swarm();
+            if (bay >= swarm.slots()) {
+                return Component.translatable("screen.wrights.help_bay_locked");
+            }
+            return Component.translatable(bay < swarm.units().size() ? "screen.wrights.help_bay" : "screen.wrights.help_bay_empty");
+        }
+        return screen.helpAt(mouseX, mouseY);
+    }
+
+    /** Dialog over everything, or the part / wright tooltip under the mouse. */
     void renderOverlay(ManageHost screen, GuiGraphics graphics, int mouseX, int mouseY) {
         if (!open) {
             return;
@@ -261,67 +323,29 @@ final class WrightManagePanel {
         if (dialog != NONE) {
             graphics.pose().pushPose();
             graphics.pose().translate(0.0F, 0.0F, 400.0F);
+            lockTip = null;
             renderDialog(screen, graphics, swarm, mouseX, mouseY);
             graphics.pose().popPose();
+            if (lockTip != null) {
+                graphics.renderTooltip(screen.font(), lockTip, mouseX, mouseY);
+            }
             return;
         }
-        Component notice = noticeTip();
-        Component tip = !notice.getString().isEmpty() ? notice : tipLine();
-        if (tip.getString().isEmpty()) {
-            tip = chromeTip();
+        if (!carriedStack(screen).isEmpty()) {
+            return;
         }
-        if (!tip.getString().isEmpty()) {
-            // Colored notices set noticeColor (copper success, red warnings); else normal tip text.
-            int color = !notice.getString().isEmpty()
-                    ? (WrightsClientState.noticeColor != 0 ? WrightsClientState.noticeColor : WrightsUi.TEXT)
-                    : WrightsUi.TEXT;
-            HangarGui.drawTipStrip(graphics, screen.font(), panelX, panelY, tip, color);
+        if (drawPartTooltip(graphics, screen, swarm, mouseX, mouseY)) {
+            return;
         }
-    }
-
-    private Component chromeTip() {
-        Component notice = noticeTip();
-        if (!notice.getString().isEmpty()) {
-            return notice;
+        int bay = screen.spec().bayAt(panelX, panelY, mouseX, mouseY);
+        if (bay >= 0 && bay < swarm.units().size()) {
+            graphics.renderTooltip(screen.font(), WrightItem.stack(swarm.units().get(bay)), mouseX, mouseY);
         }
-        return Component.translatable("screen.wrights.hangar_hint");
     }
 
     /** Red tip for 1.4s when trying to edit a wright that is not in the hangar. */
     private void warnAway() {
         WrightsClientState.showNotice(Component.translatable("message.wrights.wright_away"), 0xFFFF5555);
-    }
-
-    private void drawHardware(GuiGraphics graphics, ManageHost screen, Swarm swarm, int mouseX, int mouseY) {
-        PartSlot[] slots = PartSlot.values();
-        boolean selected = expanded >= 0 && expanded < swarm.units().size();
-        boolean locked = selected && away(screen, swarm, expanded);
-        Loadout parts = selected ? swarm.units().get(expanded).parts() : null;
-        PartSlot dropHint = dropPartSlot(screen);
-        for (int i = 0; i < slots.length; i++) {
-            int x = HangarGui.partSlotX(panelX, i);
-            int y = HangarGui.partSlotY(panelY);
-            boolean hover = mouseX >= x && mouseX < x + HangarGui.PART_SLOT
-                    && mouseY >= y && mouseY < y + HangarGui.PART_SLOT;
-            ItemStack stack = ItemStack.EMPTY;
-            if (parts != null) {
-                int tier = parts.tier(slots[i]);
-                Item part = slots[i].item(tier);
-                if (part != null) {
-                    stack = new ItemStack(part);
-                }
-            }
-            if (!stack.isEmpty()) {
-                WrightsUi.slotItem(graphics, screen.font(), stack, x, y, HangarGui.PART_SLOT, 1.28F);
-                if (locked) {
-                    graphics.fill(x + 1, y + 1, x + HangarGui.PART_SLOT - 1, y + HangarGui.PART_SLOT - 1, 0x88060C14);
-                }
-            }
-            boolean validDrop = selected && !locked && dropHint == slots[i];
-            if ((hover && selected && !locked) || validDrop) {
-                HangarBay.hangarHoverTint(graphics, x, y, HangarGui.PART_SLOT);
-            }
-        }
     }
 
     /** Part slot that accepts the stack on the cursor (inventory pickup), or null. */
@@ -349,21 +373,34 @@ final class WrightManagePanel {
         return Component.empty();
     }
 
-    /** Mouse tooltip for a hardware part — name + stats. */
-    private void drawPartTooltip(GuiGraphics graphics, ManageHost screen, Swarm swarm, int mouseX, int mouseY) {
+    /** Mouse tooltip for a part socket: name and stats. */
+    private boolean drawPartTooltip(GuiGraphics graphics, ManageHost screen, Swarm swarm, int mouseX, int mouseY) {
         if (expanded < 0 || expanded >= swarm.units().size()) {
-            return;
+            return false;
         }
-        int hit = HangarGui.partHit(panelX, panelY, mouseX, mouseY);
+        int hit = screen.spec().socketAt(panelX, panelY, mouseX, mouseY);
         if (hit < 0) {
-            return;
+            return false;
         }
-        PartSlot slot = PartSlot.values()[hit];
-        int tier = swarm.units().get(expanded).parts().tier(slot);
+        PartSlot slot = HangarSpec.SOCKET_PART[hit];
+        Loadout parts = swarm.units().get(expanded).parts();
+        int tier = parts.tier(slot);
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable(slot.fittedKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF));
-        lines.addAll(WrightPartItem.stats(slot, tier));
+        if (socketStack(parts, hit).isEmpty()) {
+            lines.add(Component.translatable("screen.wrights.part_empty", Component.translatable(slot.nameKey())).withColor(0xFFAAAAAA));
+            lines.add(Component.translatable("screen.wrights.part_empty_hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        } else {
+            lines.add(Component.translatable(slot.fittedKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF));
+            lines.addAll(WrightPartItem.stats(slot, tier));
+            if (slot == PartSlot.ROTOR) {
+                lines.add(Component.translatable("item.wrights.wright.rotors", parts.rotors(), Loadout.ROTORS)
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+            lines.add(Component.translatable(slot == PartSlot.CHASSIS ? "screen.wrights.chassis_take_hint" : "screen.wrights.part_take_hint")
+                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        }
         graphics.renderComponentTooltip(screen.font(), lines, mouseX, mouseY);
+        return true;
     }
 
     boolean mouseClicked(ManageHost screen, double mouseX, double mouseY, int button) {
@@ -374,23 +411,59 @@ final class WrightManagePanel {
         if (dialog != NONE) {
             return button == 0 && dialogClick(screen, mouseX, mouseY);
         }
+        HangarSpec spec = screen.spec();
         Swarm swarm = screen.swarm();
-        int bayHit = HangarBay.hit(bayX(), bayY(), mouseX, mouseY, HangarGui.BAY_SLOT, HangarGui.BAY_GAP, HangarGui.BAY_GAP_Y);
+        int bayHit = spec.bayAt(panelX, panelY, mouseX, mouseY);
         if (button == 1) {
             if (bayHit >= 0 && bayHit < swarm.units().size()) {
                 return takeWright(screen, swarm, bayHit);
             }
             return false;
         }
-        int partHit = HangarGui.partHit(panelX, panelY, mouseX, mouseY);
-        if (partHit >= 0) {
-            return hardwareClick(screen, swarm, PartSlot.values()[partHit]);
+        int action = spec.actionAt(panelX, panelY, mouseX, mouseY);
+        if (action >= 0) {
+            if (actionEnabled(screen, swarm, action)) {
+                runAction(screen, swarm, action);
+                click(screen);
+            }
+            return true;
+        }
+        int socket = spec.socketAt(panelX, panelY, mouseX, mouseY);
+        if (socket >= 0) {
+            return hardwareClick(screen, swarm, HangarSpec.SOCKET_PART[socket]);
         }
         if (bayHit >= 0) {
             return hangarClick(screen, swarm, bayHit, mouseX, mouseY);
         }
         return false;
     }
+
+    private static void click(ManageHost screen) {
+        screen.minecraft().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    private void runAction(ManageHost screen, Swarm swarm, int action) {
+        switch (action) {
+            case HangarSpec.ACTION_BUILD -> {
+                if (!depositCarriedWright(screen, swarm)) {
+                    tryOpenAdd(screen);
+                }
+            }
+            case HangarSpec.ACTION_TAKE -> removeSelected(screen);
+            case HangarSpec.ACTION_BEST -> {
+                if (markedCount(screen, swarm) > 0) {
+                    openMarked(screen);
+                } else if (screen.requireTool() && expanded >= 0 && expanded < swarm.units().size()) {
+                    screen.batch(HangarOps.BEST_PARTS, 0, new int[] {expanded});
+                }
+            }
+            case HangarSpec.ACTION_MARK -> toggleAll(screen, swarm);
+            default -> {
+            }
+        }
+    }
+
 
     private boolean takeWright(ManageHost screen, Swarm swarm, int slot) {
         if (slot < 0 || slot >= swarm.units().size() || !screen.requireTool()) {
@@ -459,15 +532,31 @@ final class WrightManagePanel {
             }
             return true;
         }
-        if (fitted > WrightTier.BASIC) {
-            screen.edit(HangarOps.partRemove(slot), expanded);
+        Loadout parts = swarm.units().get(expanded).parts();
+        if (slot != PartSlot.CHASSIS && parts.has(slot)) {
+            // Empty hand on a fitted part: take it out into the inventory.
+            screen.edit(HangarOps.partTake(slot), expanded);
             return true;
         }
-        // Empty slot: fit the best part on hand / in digital (not only Scout). Rotor/Core
-        // looked fine when Scout was stocked; Fabricator failed when only a higher tier was.
-        int best = bestHave(screen, slot, fitted);
+        if (slot == PartSlot.CHASSIS) {
+            // Empty hand on the chassis: take it out once every part is out (the server says so otherwise).
+            int index = expanded;
+            boolean bare = !parts.has(PartSlot.ROTOR) && !parts.has(PartSlot.FABRICATOR) && !parts.has(PartSlot.CORE);
+            screen.edit(HangarOps.partTake(slot), index);
+            if (bare) {
+                // Like taking the wright: the units after it shift down into this bay cell.
+                checked.remove(swarm.units().get(index).id());
+                ensureSelected();
+            }
+            return true;
+        }
+        // Empty slot: fit the best one on hand / in digital that the chassis takes.
+        int cap = slot == PartSlot.CHASSIS ? WrightTier.APEX : parts.chassis();
+        int best = bestHave(screen, slot, fitted, cap);
         if (best > fitted) {
             screen.batch(HangarOps.partFit(slot), best, new int[] { expanded });
+        } else {
+            screen.edit(HangarOps.partNext(slot), expanded);
         }
         return true;
     }
@@ -495,8 +584,8 @@ final class WrightManagePanel {
         if (slot < swarm.units().size()) {
             Swarm.Unit unit = swarm.units().get(slot);
             boolean locked = away(screen, swarm, slot);
-            int sx = HangarBay.hangarSlotX(bayX(), slot, HangarGui.BAY_SLOT, HangarGui.BAY_GAP);
-            int sy = HangarBay.hangarSlotY(bayY(), slot, HangarGui.BAY_SLOT, HangarGui.BAY_GAP_Y);
+            int sx = panelX + screen.spec().bays[slot][0];
+            int sy = panelY + screen.spec().bays[slot][1];
             if (!locked && hit(mouseX, mouseY, sx + 2, sy + 2, 8, 8)) {
                 toggle(unit.id());
                 return true;
@@ -505,7 +594,6 @@ final class WrightManagePanel {
                 return takeWright(screen, swarm, slot);
             }
             expanded = slot;
-            scroll = 0;
             return true;
         }
         if (slot >= swarm.slots()) {
@@ -531,7 +619,6 @@ final class WrightManagePanel {
         int next = swarm.units().size();
         screen.batch(HangarOps.ADD_STOCK, 1, new int[0]);
         expanded = Math.min(next, HangarBay.SLOTS - 1);
-        scroll = 0;
         return true;
     }
 
@@ -559,10 +646,6 @@ final class WrightManagePanel {
         }
         dialog = ADD;
         craftDigital = false;
-        if (countBox != null) {
-            countBox.setVisible(false);
-            countBox.setFocused(false);
-        }
     }
 
     private static boolean creative(ManageHost screen) {
@@ -724,7 +807,10 @@ final class WrightManagePanel {
         PartSlot[] slots = PartSlot.values();
         for (int k = 0; k < slots.length; k++) {
             int chips = dy + MARKED_TOP + k * MARKED_ROW + 10;
-            if (tier >= WrightTier.BASIC && mouseY >= chips && mouseY < chips + 14) {
+            if (tier >= WrightTier.SCOUT && mouseY >= chips && mouseY < chips + 14) {
+                if (!researched(screen, slots[k], tier)) {
+                    return true;
+                }
                 screen.batch(HangarOps.partFit(slots[k]), tier, marked(screen, screen.swarm()));
                 return true;
             }
@@ -738,16 +824,8 @@ final class WrightManagePanel {
             closeTop();
             return true;
         }
-        if (hit(mouseX, mouseY, dx + 12, buttons + 18, dw - 24, 14)) {
-            int[] marked = marked(screen, screen.swarm());
-            if (marked.length > 0) {
-                screen.batch(HangarOps.STRIP_MARKED, 0, marked);
-            }
-            closeTop();
-            return true;
-        }
         if (canCraftDigitalUpgrades(screen, screen.swarm())
-                && hit(mouseX, mouseY, dx + 12, buttons + 40, dw - 24, 14)) {
+                && hit(mouseX, mouseY, dx + 12, buttons + 22, dw - 24, 14)) {
             craftDigital = !craftDigital;
             return true;
         }
@@ -807,12 +885,11 @@ final class WrightManagePanel {
             }
             int buttons = dy + MARKED_TOP + slots.length * MARKED_ROW;
             drawMini(graphics, screen, dx + 12, buttons, dw - 24, Component.translatable("screen.wrights.manage_best_parts"), tool, false, mouseX, mouseY);
-            drawMini(graphics, screen, dx + 12, buttons + 18, dw - 24, Component.translatable("screen.wrights.manage_strip"), tool, false, mouseX, mouseY);
             boolean canCraft = canCraftDigitalUpgrades(screen, swarm);
             if (!canCraft) {
                 craftDigital = false;
             }
-            int checkY = buttons + 40;
+            int checkY = buttons + 22;
             drawCheck(graphics, dx + 12, checkY + 2, craftDigital, canCraft, mouseX, mouseY);
             graphics.drawString(screen.font(), Component.translatable("screen.wrights.manage_craft_digital"),
                     dx + 26, checkY + 3, canCraft ? WrightsUi.TEXT : 0xFF6E7A86, false);
@@ -845,14 +922,22 @@ final class WrightManagePanel {
     private void drawTierChoices(GuiGraphics graphics, ManageHost screen, int x, int y, int width, PartSlot slot, int current,
             int mouseX, int mouseY, boolean tool) {
         int gap = 4;
-        int steps = WrightTier.APEX - WrightTier.BASIC;
+        int steps = WrightTier.APEX - WrightTier.SCOUT;
         int chip = (width - gap * steps) / (steps + 1);
-        for (int tier = WrightTier.BASIC; tier <= WrightTier.APEX; tier++) {
-            int chipX = x + (tier - WrightTier.BASIC) * (chip + gap);
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+            int chipX = x + (tier - WrightTier.SCOUT) * (chip + gap);
             boolean selected = tier == current;
-            boolean enabled = tool && (selected || have(screen, slot, tier));
+            boolean known = researched(screen, slot, tier);
+            boolean enabled = tool && known && (selected || have(screen, slot, tier));
             drawMini(graphics, screen, chipX, y, chip, Component.translatable(WrightTier.nameKey(tier)),
                     enabled, selected, mouseX, mouseY, WrightTier.textColor(tier));
+            if (!known) {
+                // Not researched yet: greyed with a lock; the tooltip says which project.
+                PixelUi.icon(graphics, "lock", chipX + chip - 5, y + 7, PixelUi.TEXT_D);
+                if (PixelUi.in(mouseX, mouseY, chipX, y, chip, 14)) {
+                    lockTip = com.wrights.research.Research.needs(com.wrights.research.Research.partNode(slot, tier));
+                }
+            }
         }
     }
 
@@ -868,13 +953,9 @@ final class WrightManagePanel {
         return min == Integer.MAX_VALUE ? -1 : min;
     }
 
-    private int tierAt(double mouseX) {
-        return tierAt(mouseX, panelX + 18, panelW - 36);
-    }
-
     private int tierAt(double mouseX, int x, int width) {
         int gap = 4;
-        int steps = WrightTier.APEX - WrightTier.BASIC;
+        int steps = WrightTier.APEX - WrightTier.SCOUT;
         int chip = (width - gap * steps) / (steps + 1);
         if (chip <= 0 || mouseX < x) {
             return -1;
@@ -887,31 +968,11 @@ final class WrightManagePanel {
         if (mouseX >= chipX + chip) {
             return -1;
         }
-        return WrightTier.BASIC + index;
-    }
-
-    private void place(ManageHost screen) {
-        panelW = HangarGui.WIDTH;
-        panelH = HangarGui.PANEL_H;
-        if (screen.embedded()) {
-            panelX = screen.areaX();
-            panelY = screen.areaY();
-            return;
-        }
-        panelX = WrightsUi.centerX(panelW, screen.screenWidth());
-        panelY = WrightsUi.centerY(panelH, screen.screenHeight());
+        return WrightTier.SCOUT + index;
     }
 
     boolean keyPressed(ManageHost screen, int keyCode, int scanCode, int modifiers) {
         return false;
-    }
-
-    private int bayX() {
-        return panelX + HangarGui.BAY_X;
-    }
-
-    private int bayY() {
-        return panelY + HangarGui.BAY_Y;
     }
 
     private int awayCount(ManageHost screen, Swarm swarm) {
@@ -969,17 +1030,6 @@ final class WrightManagePanel {
         }
     }
 
-    private int typedCount() {
-        if (countBox == null || countBox.getValue().isBlank()) {
-            return 0;
-        }
-        try {
-            return Integer.parseInt(countBox.getValue());
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
-    }
-
     private static int roomLeft(Swarm swarm) {
         return swarm.room();
     }
@@ -1026,6 +1076,11 @@ final class WrightManagePanel {
         return screen.minecraft().player.getInventory().countItem(item);
     }
 
+    /** True when the player has researched this part tier (Scout always). */
+    private static boolean researched(ManageHost screen, PartSlot slot, int tier) {
+        return com.wrights.research.Research.has(screen.minecraft().player, com.wrights.research.Research.partNode(slot, tier));
+    }
+
     /** True when the {@code tier} part of {@code slot} is held, stored, or craftable. Basic needs nothing. */
     private static boolean have(ManageHost screen, PartSlot slot, int tier) {
         Item part = slot.item(tier);
@@ -1039,8 +1094,8 @@ final class WrightManagePanel {
     }
 
     /** Highest tier above {@code fitted} that {@link #have} can supply, or {@code fitted} when none. */
-    private static int bestHave(ManageHost screen, PartSlot slot, int fitted) {
-        for (int tier = WrightTier.APEX; tier > fitted; tier--) {
+    private static int bestHave(ManageHost screen, PartSlot slot, int fitted, int cap) {
+        for (int tier = cap; tier > fitted; tier--) {
             if (have(screen, slot, tier)) {
                 return tier;
             }
@@ -1069,15 +1124,6 @@ final class WrightManagePanel {
     private static boolean digitalCraftable(Item item) {
         BlueprintPayloads.DigitalInfoLine line = digitalLine(item);
         return line != null && line.craftable();
-    }
-
-    private void hideChrome() {
-        if (partsButton != null) {
-            partsButton.setShown(false);
-        }
-        if (backButton != null) {
-            backButton.setShown(false);
-        }
     }
 
     private static boolean hit(double mouseX, double mouseY, int x, int y, int width, int height) {

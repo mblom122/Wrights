@@ -55,8 +55,8 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
                 return false;
             }
         });
-        int left = HangarLayout.invSlotLeft();
-        int top = HangarLayout.invSlotTop();
+        int left = HangarLayout.personalInvSlotLeft();
+        int top = HangarLayout.personalInvSlotTop();
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(inventory, col + (row + 1) * 9, left + col * 18, top + row * 18));

@@ -404,10 +404,8 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.need_controller");
             return;
         }
+        // The bound chest belongs to the player, not to a tool mode: Info, Mining and Link all bind it.
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
-        if (session.mode() != BlueprintSessions.Mode.BUILD) {
-            return;
-        }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         if (clear || pos == null) {
             session.setSupply(null, null);
@@ -430,6 +428,14 @@ public final class JobManager {
         }
         session.setSupply(pos.immutable(), level.dimension());
         library.setSupply(player.getUUID(), net.minecraft.core.GlobalPos.of(level.dimension(), pos));
+        // Running jobs that take from and drop into the player's own inventory use the new chest too,
+        // so a mining job halted on a full inventory carries on as soon as a chest is bound.
+        for (BuildJob job : library.jobsFor(player.getUUID())) {
+            if (!job.finished() && job.supplyPos() == null) {
+                job.setSupply(pos.immutable(), level.dimension());
+            }
+        }
+        library.setDirty();
         BlueprintNetwork.syncSupply(player);
         Messages.actionBar(player, "message.wrights.supply_chest");
     }

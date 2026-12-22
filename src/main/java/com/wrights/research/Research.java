@@ -26,7 +26,7 @@ import com.wrights.util.Messages;
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class Research {
     /** What the server last said this client's player has finished. Only read on the client. */
-    private static volatile int clientMask;
+    private static volatile long clientMask;
 
     private Research() {
     }
@@ -51,6 +51,14 @@ public final class Research {
         return node.done(clientMask);
     }
 
+    /** {@link #has} for a player who may be offline, by their id: a port working for its owner. */
+    public static boolean has(net.minecraft.server.MinecraftServer server, UUID owner, ResearchNode node) {
+        if (node == null || !WrightsConfig.research()) {
+            return true;
+        }
+        return server != null && owner != null && ResearchLedger.get(server).has(owner, node);
+    }
+
     /** Like {@link #has}, and tells the player what to research when the answer is no. True when refused. */
     public static boolean refuse(ServerPlayer player, ResearchNode node) {
         if (has(player, node)) {
@@ -60,6 +68,20 @@ public final class Research {
             Messages.actionBar(player, 0xFFFF5555, needs(node));
         }
         return true;
+    }
+
+    /** The project that unlocks this part tier, or null for Scout (known from the start). */
+    public static ResearchNode partNode(com.wrights.drone.PartSlot slot, int tier) {
+        return slot == null ? null : ResearchNode.partTier(ResearchNode.Group.valueOf(slot.name()), tier);
+    }
+
+    /** The highest tier of this part the player may make and fit: Scout, or the last one researched in a row. */
+    public static int partTop(Player player, com.wrights.drone.PartSlot slot) {
+        int top = com.wrights.drone.WrightTier.SCOUT;
+        while (top < com.wrights.drone.WrightTier.APEX && has(player, partNode(slot, top + 1))) {
+            top++;
+        }
+        return top;
     }
 
     /** "Needs research: Mining". */
@@ -72,7 +94,7 @@ public final class Research {
         return node.cost(WrightsConfig.researchCostPercent());
     }
 
-    public static void acceptClient(int mask) {
+    public static void acceptClient(long mask) {
         clientMask = mask;
     }
 
@@ -80,7 +102,7 @@ public final class Research {
         if (player == null) {
             return;
         }
-        int mask = ResearchLedger.get(player.getServer()).mask(player.getUUID());
+        long mask = ResearchLedger.get(player.getServer()).mask(player.getUUID());
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.ResearchSync(mask));
     }
 

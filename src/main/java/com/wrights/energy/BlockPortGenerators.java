@@ -1,0 +1,71 @@
+package com.wrights.energy;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeType;
+
+import com.wrights.WrightsConfig;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.item.PortItems;
+import com.wrights.item.PortModuleItem;
+import com.wrights.research.Research;
+
+/**
+ * The generator modules of a Wrightport block: solar under open sky, and fuel from its fuel slot.
+ * A Kinetic Charger needs to be carried, so it does nothing in a block. Modules the owner has not
+ * researched do nothing, as on a personal wrightport.
+ */
+public final class BlockPortGenerators {
+    private BlockPortGenerators() {
+    }
+
+    /** One run over {@code ticks} ticks. */
+    public static void run(ServerLevel level, WrightportBlockEntity port, int ticks) {
+        int slots = port.moduleSlots();
+        boolean solar = false;
+        boolean fuel = false;
+        for (int slot = 0; slot < slots; slot++) {
+            if (port.modules().getItem(slot).getItem() instanceof PortModuleItem module
+                    && Research.has(level.getServer(), port.owner(), PortModuleItem.research(module.kind()))) {
+                solar |= module.kind() == PortModuleItem.Kind.SOLAR;
+                fuel |= module.kind() == PortModuleItem.Kind.FUEL;
+            }
+        }
+        if (!solar && !fuel && port.burnLeft() <= 0) {
+            return;
+        }
+        int capacity = port.energyCapacity();
+        int stored = port.energyStored();
+        int made = 0;
+        if (solar && level.dimensionType().hasSkyLight()) {
+            BlockPos top = port.getBlockPos().above(2);
+            made += GeneratorMath.solar(WrightsConfig.solarEnergy(), ticks, level.isDay(), level.canSeeSky(top), level.isRaining(),
+                    capacity - stored);
+        }
+        if (fuel) {
+            made += burn(port, ticks, capacity - stored - made);
+        }
+        if (made > 0) {
+            port.refundEnergy(made);
+        }
+    }
+
+    private static int burn(WrightportBlockEntity port, int ticks, int room) {
+        ItemStack stack = port.modules().getItem(PortItems.FUEL);
+        boolean usable = PortItems.isFuel(stack);
+        int burnTime = usable ? stack.getBurnTime(RecipeType.SMELTING) : 0;
+        GeneratorMath.Burned burned = GeneratorMath.burn(port.burnLeft(), usable ? stack.getCount() : 0, burnTime,
+                WrightsConfig.fuelEnergy(), ticks, Math.max(0, room));
+        if (burned.lit() > 0) {
+            ItemStack left = stack.hasCraftingRemainingItem() ? stack.getCraftingRemainingItem() : ItemStack.EMPTY;
+            ItemStack next = stack.copy();
+            next.shrink(burned.lit());
+            // A lava bucket leaves its bucket in the slot, to be taken out like fuel.
+            port.modules().setItem(PortItems.FUEL, next.isEmpty() ? left : next);
+        }
+        int total = burned.lit() > 0 ? burnTime : port.burnTotal();
+        port.setBurn(burned.left(), burned.left() > 0 ? total : 0);
+        return burned.gain();
+    }
+}

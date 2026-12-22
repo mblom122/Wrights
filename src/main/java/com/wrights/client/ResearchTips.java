@@ -22,8 +22,8 @@ public final class ResearchTips {
         if (event.getEntity() == null) {
             return;
         }
-        ResearchNode node = ResearchCrafting.nodeFor(event.getItemStack());
-        if (node != null && !Research.has(event.getEntity(), node)) {
+        ResearchNode node = ResearchCrafting.lockedFor(event.getEntity(), event.getItemStack(), null);
+        if (node != null) {
             event.getToolTip().add(Research.needs(node).copy().withStyle(ChatFormatting.RED));
         }
     }

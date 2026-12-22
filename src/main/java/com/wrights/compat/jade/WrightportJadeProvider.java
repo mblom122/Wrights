@@ -31,7 +31,7 @@ public enum WrightportJadeProvider implements IBlockComponentProvider {
             tooltip.add(port.title());
         }
         tooltip.add(port.ownerLabel());
-        tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", port.swarm().units().size(), Swarm.capacity()));
+        tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", port.swarm().units().size(), port.swarm().slots()));
     }
 
     /** Upper half has no BE — read the lower half so both ends show the same tooltip. */

@@ -47,6 +47,16 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.RARE), 3));
 
+    /** Raises a Mk I Wrightport block to Mk II. */
+    public static final DeferredItem<WrightportKitItem> WRIGHTPORT_KIT_MK2 = ITEMS.register("wrightport_kit_mk2", () -> new WrightportKitItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), 2));
+
+    /** Raises a Mk II Wrightport block to Mk III. */
+    public static final DeferredItem<WrightportKitItem> WRIGHTPORT_KIT_MK3 = ITEMS.register("wrightport_kit_mk3", () -> new WrightportKitItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.RARE), 3));
+
     public static final DeferredItem<PortModuleItem> SOLAR_MODULE = ITEMS.register("solar_module", () -> new PortModuleItem(new Item.Properties()
             .stacksTo(16)
             .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.SOLAR));
@@ -83,6 +93,9 @@ public final class ModItems {
     /** Power Core Scout (mk1) through Apex (mk5). */
     public static final List<DeferredItem<WrightPartItem>> CORES = parts(PartSlot.CORE);
 
+    /** Chassis Scout (mk1) through Apex (mk5): the frame a wright is built on; caps the tier of its other parts. */
+    public static final List<DeferredItem<WrightPartItem>> CHASSIS = parts(PartSlot.CHASSIS);
+
     private static List<DeferredItem<WrightPartItem>> parts(PartSlot slot) {
         List<DeferredItem<WrightPartItem>> parts = new ArrayList<>();
         for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
@@ -93,7 +106,7 @@ public final class ModItems {
             String retired = switch (slot) {
                 case ROTOR -> "wright_upgrade_";
                 case FABRICATOR -> "wright_ops_";
-                case CORE -> null;
+                case CORE, CHASSIS -> null;
             };
             if (retired != null) {
                 ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, retired + RETIRED_TIERS[mark - 1]),

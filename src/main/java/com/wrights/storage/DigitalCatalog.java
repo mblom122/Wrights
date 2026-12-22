@@ -14,6 +14,7 @@ public final class DigitalCatalog {
     public static List<Item> items() {
         List<Item> items = new java.util.ArrayList<>();
         items.add(ModItems.WRIGHT.get());
+        ModItems.CHASSIS.forEach(part -> items.add(part.get()));
         ModItems.ROTORS.forEach(part -> items.add(part.get()));
         ModItems.FABRICATORS.forEach(part -> items.add(part.get()));
         ModItems.CORES.forEach(part -> items.add(part.get()));

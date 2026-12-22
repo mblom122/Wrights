@@ -24,6 +24,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -47,6 +48,11 @@ public class WrightsClient {
     }
 
     @SubscribeEvent
+    public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(DroneMeshes.INSTANCE);
+    }
+
+    @SubscribeEvent
     public static void registerItemRenderers(RegisterClientExtensionsEvent event) {
         event.registerItem(new IClientItemExtensions() {
             private WrightItemRenderer renderer;
@@ -59,6 +65,35 @@ public class WrightsClient {
                 return renderer;
             }
         }, ModItems.WRIGHT.get());
+
+        event.registerItem(new IClientItemExtensions() {
+            private PersonalPortItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    renderer = new PersonalPortItemRenderer();
+                }
+                return renderer;
+            }
+        }, ModItems.PERSONAL_WRIGHTPORT.get());
+
+        IClientItemExtensions parts = new IClientItemExtensions() {
+            private PartItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    renderer = new PartItemRenderer();
+                }
+                return renderer;
+            }
+        };
+        for (var list : java.util.List.of(ModItems.CHASSIS, ModItems.ROTORS, ModItems.FABRICATORS, ModItems.CORES)) {
+            for (var item : list) {
+                event.registerItem(parts, item.get());
+            }
+        }
     }
 
     @SubscribeEvent
@@ -80,10 +115,8 @@ public class WrightsClient {
                 ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "filled"),
                 (stack, level, entity, seed) -> BlueprintFolderItem.hasData(stack) ? 1.0F : 0.0F));
         ResourceLocation energy = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "energy");
-        for (var item : java.util.List.of(ModItems.PERSONAL_WRIGHTPORT.get(), ModBlocks.WRIGHTPORT_ITEM.get())) {
-            event.enqueueWork(() -> ItemProperties.register(item, energy,
-                    (stack, level, entity, seed) -> com.wrights.energy.PortEnergy.itemBars(stack) / (float) com.wrights.energy.EnergyBars.BARS));
-        }
+        event.enqueueWork(() -> ItemProperties.register(ModBlocks.WRIGHTPORT_ITEM.get(), energy,
+                (stack, level, entity, seed) -> com.wrights.energy.PortEnergy.itemBars(stack) / (float) com.wrights.energy.EnergyBars.BARS));
     }
 
     @SubscribeEvent

@@ -40,6 +40,11 @@ public final class WrightsInput {
     private static int resumeDelay;
     private static boolean paceSent;
     private static boolean boundThisClick;
+    /**
+     * Set when a right-click finished a chest bind. The controller is back in its old tool at once, so the
+     * repeat of a held click must not place or build: clicks are swallowed until the use key is let go.
+     */
+    static boolean swallowUse;
     private static BlockPos mineWatch;
     private static net.minecraft.world.level.block.state.BlockState mineState;
     private static boolean mineSent;
@@ -78,6 +83,9 @@ public final class WrightsInput {
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         raiseWindow(minecraft);
+        if (swallowUse && !minecraft.options.keyUse.isDown()) {
+            swallowUse = false;
+        }
         if (minecraft.player == null) {
             wasHeld = false;
             return;
@@ -240,6 +248,12 @@ public final class WrightsInput {
         if (!event.getLevel().isClientSide()) {
             return;
         }
+        if (swallowUse && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
+            event.setUseBlock(TriState.FALSE);
+            event.setUseItem(TriState.FALSE);
+            return;
+        }
         if (WrightsClientState.portChestAim() && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
@@ -359,6 +373,10 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void onItem(PlayerInteractEvent.RightClickItem event) {
         if (!event.getLevel().isClientSide()) {
+            return;
+        }
+        if (swallowUse && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
             return;
         }
         if (WrightsClientState.portChestAim() && Minecraft.getInstance().screen == null) {

@@ -1,0 +1,32 @@
+{
+ "ambientocclusion": false,
+ "textures": {
+  "iris": "wrights:block/wrightport/iris_11",
+  "particle": "wrights:block/wrightport/frame"
+ },
+ "elements": [
+  {
+   "from": [
+    3.05,
+    15.62,
+    3.05
+   ],
+   "to": [
+    12.95,
+    15.82,
+    12.95
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#iris"
+    }
+   }
+  }
+ ]
+}

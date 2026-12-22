@@ -111,7 +111,7 @@ public class JobDroneScreen extends WrightsScaledScreen {
                     ? Component.translatable("screen.wrights.drone_split_out", assignedWanted, flying, free)
                     : Component.translatable("screen.wrights.drone_split_out_busy", assignedWanted, flying, free, busy);
         }
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(summary.getString(), panelW - 32), panelX + 16, panelY + 32, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, this.font.plainSubstrByWidth(summary.getString(), panelW - 32), panelX + 16, panelY + 36, WrightsUi.MUTED, false);
 
         Well onJobWell = onJobWell();
         Well available = availableWell();

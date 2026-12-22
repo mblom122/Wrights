@@ -73,6 +73,10 @@ public final class CrewRoster {
                     continue;
                 }
                 BlockPos home = hand == null ? null : hand.homePort;
+                if (missingParts(player, jobLevel, job, home, unit)) {
+                    // Docked between trips and a part was taken out in the hangar: it leaves the crew.
+                    continue;
+                }
                 if (WrightHomes.stillThere(jobLevel, player, home, unit) && taken.add(unit)) {
                     current.add(unit);
                 } else if (WrightHomes.dockGone(jobLevel, player, home, unit) && taken.add(unit)) {
@@ -123,6 +127,10 @@ public final class CrewRoster {
                     WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, current.get(i), job.min());
                     if (found != null) {
                         job.hands().get(i).homePort = found.homePort();
+                        if (!unitIsOut(player, job, current.get(i))) {
+                            // Docked: parts changed in the hangar count from its next trip.
+                            job.hands().get(i).fit(found.unit().parts());
+                        }
                     }
                 }
             }
@@ -508,6 +516,28 @@ public final class CrewRoster {
         return level != null && level.getEntity(entityId) instanceof DroneEntity drone && drone.isAlive();
     }
 
+    /** A crew wright at home whose rotor, fabricator or core was taken out; it may not fly until refitted. */
+    private static boolean missingParts(ServerPlayer player, ServerLevel level, BuildJob job, @org.jetbrains.annotations.Nullable BlockPos home, UUID unitId) {
+        if (unitIsOut(player, job, unitId)) {
+            return false;
+        }
+        Swarm swarm;
+        if (home == null) {
+            swarm = com.wrights.drone.Wrightports.swarm(player);
+        } else if (level != null && level.isLoaded(home)
+                && level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
+            swarm = port.swarm();
+        } else {
+            return false;
+        }
+        for (Swarm.Unit unit : swarm.units()) {
+            if (unit.id().equals(unitId)) {
+                return !unit.parts().complete();
+            }
+        }
+        return false;
+    }
+
     /** True when this wright has a live flyer on any unfinished job (on site or heading home). */
     public static boolean isOutOnJob(ServerPlayer player, UUID unitId) {
         if (player == null || unitId == null || player.getServer() == null) {
@@ -830,7 +860,7 @@ public final class CrewRoster {
         for (UUID unitId : ids) {
             DroneFleet.releaseHomeWaiter(player, library, unitId, job.id());
             WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, unitId, job.min());
-            if (found == null) {
+            if (found == null || !found.unit().parts().complete()) {
                 continue;
             }
             rotors.add(WrightTier.clamp(found.unit().rotor()));

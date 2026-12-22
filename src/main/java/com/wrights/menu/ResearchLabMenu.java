@@ -21,13 +21,14 @@ import com.wrights.research.ResearchNode;
 
 /** The Research Lab screen: one sample slot, the lab's progress, and its owner's research tree. */
 public class ResearchLabMenu extends AbstractContainerMenu {
-    public static final int WIDTH = 256;
-    public static final int HEIGHT = 236;
-    public static final int SAMPLE_X = 20;
-    public static final int SAMPLE_Y = 126;
-    public static final int INV_X = 47;
-    public static final int INV_Y = 152;
-    public static final int HOTBAR_Y = 210;
+    /** Matches textures/gui/research_lab.png (made by art/concepts/game_tex.py). */
+    public static final int WIDTH = 506;
+    public static final int HEIGHT = 290;
+    public static final int SAMPLE_X = 329;
+    public static final int SAMPLE_Y = 85;
+    public static final int INV_X = 332;
+    public static final int INV_Y = 211;
+    public static final int HOTBAR_Y = 269;
 
     public static final int SAMPLE_SLOT = 0;
     public static final int PLAYER_INV_START = 1;
@@ -112,8 +113,36 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     }
 
     /** The owner's finished projects, one bit each. */
-    public int doneMask() {
-        return data.get(ResearchLabBlockEntity.DATA_DONE);
+    public long doneMask() {
+        long mask = 0L;
+        for (int word = 0; word < ResearchLabBlockEntity.DONE_WORDS; word++) {
+            long part = data.get(ResearchLabBlockEntity.DATA_DONE + word) & ((1 << ResearchLabBlockEntity.DONE_BITS) - 1);
+            mask |= part << (word * ResearchLabBlockEntity.DONE_BITS);
+        }
+        return mask;
+    }
+
+    /** The projects waiting in the lab's queue, first first. */
+    public java.util.List<ResearchNode> queue() {
+        java.util.List<ResearchNode> list = new java.util.ArrayList<>();
+        for (int i = 0; i < ResearchLabBlockEntity.QUEUE_MAX; i++) {
+            ResearchNode node = ResearchNode.at(data.get(ResearchLabBlockEntity.DATA_QUEUE + i) - 1);
+            if (node != null) {
+                list.add(node);
+            }
+        }
+        return list;
+    }
+
+    /** Button ids: action times {@link #ACTIONS} plus the project's index. */
+    public static final int ACTIONS = 64;
+    public static final int PICK = 0;
+    public static final int QUEUE = 1;
+    public static final int UP = 2;
+    public static final int DOWN = 3;
+
+    public static int button(int action, ResearchNode node) {
+        return action * ACTIONS + node.ordinal();
     }
 
     /** Samples the owner has already put into this project. */
@@ -121,14 +150,22 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return node == null ? 0 : data.get(ResearchLabBlockEntity.DATA_POINTS + node.ordinal());
     }
 
-    /** The screen sends the index of the project that was clicked. Only the owner may pick. */
+    /** The screen sends an action and the project it is for (see {@link #button}). Only the owner may change the lab. */
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        ResearchNode node = ResearchNode.at(id);
+        ResearchNode node = ResearchNode.at(id % ACTIONS);
         if (node == null || lab == null || !lab.ownedBy(player)) {
             return false;
         }
-        lab.pick(node);
+        switch (id / ACTIONS) {
+            case PICK -> lab.pick(node);
+            case QUEUE -> lab.toggleQueue(node);
+            case UP -> lab.move(node, true);
+            case DOWN -> lab.move(node, false);
+            default -> {
+                return false;
+            }
+        }
         broadcastChanges();
         return true;
     }

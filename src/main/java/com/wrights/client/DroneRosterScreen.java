@@ -74,7 +74,7 @@ public class DroneRosterScreen extends WrightsScaledScreen {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
         Component summary = Component.translatable("screen.wrights.roster_split", freeCount(), busyCount());
-        graphics.drawString(this.font, summary, panelX + 16, panelY + 22, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, summary, panelX + 16, panelY + 30, WrightsUi.MUTED, false);
         drawList(graphics, freeWell(), "screen.wrights.drones_available", freeCount(), WrightsUi.GREEN, freeRows, freeScroll, 1, mouseX, mouseY);
         drawList(graphics, busyWell(), "screen.wrights.roster_on_job", busyCount(), WrightsUi.COPPER, busyRows, busyScroll, 2, mouseX, mouseY);
         drawMoves(graphics, mouseX, mouseY);

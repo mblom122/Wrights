@@ -77,19 +77,19 @@ public class JobActionScreen extends WrightsScaledScreen {
         boolean stalled = status.equals("menu.wrights.stalled") || status.equals("menu.wrights.stalled_energy")
                 || status.equals("menu.wrights.stalled_credits");
         int statusColor = job.paused() ? WrightsUi.GOLD : stalled ? WrightsUi.TEAL : WrightsUi.COPPER;
-        WrightsUi.status(graphics, panelX + 16, panelY + 24, inner, Math.min(48, panelH - 140), statusColor);
-        graphics.drawString(this.font, Component.translatable(status), panelX + 26, panelY + 30, statusColor, false);
+        WrightsUi.status(graphics, panelX + 16, panelY + 28, inner, Math.min(48, panelH - 140), statusColor);
+        graphics.drawString(this.font, Component.translatable(status), panelX + 26, panelY + 34, statusColor, false);
         int percent = job.finished() ? 100 : WrightsClientState.percent(job);
-        graphics.drawString(this.font, Component.translatable("menu.wrights.job_percent", percent, WrightsUi.count(job.done()), WrightsUi.count(job.total())), panelX + 26, panelY + 42, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, Component.translatable("menu.wrights.job_percent", percent, WrightsUi.count(job.done()), WrightsUi.count(job.total())), panelX + 26, panelY + 46, WrightsUi.MUTED, false);
         int assigned = Math.max(job.crew().size(), job.quota());
         Component crew = assigned > 0
                 ? Component.translatable("menu.wrights.job_drone_queued", job.drones(), assigned)
                 : Component.translatable("menu.wrights.job_drone_count", job.crew().size());
-        graphics.drawString(this.font, crew, panelX + 26, panelY + 54, WrightsUi.TEXT, false);
+        graphics.drawString(this.font, crew, panelX + 26, panelY + 58, WrightsUi.TEXT, false);
         boolean tool = requireToolSilent();
         minusX = panelX + 26 + this.font.width(crew) + 6;
         plusX = minusX + CREW_STEP + 2;
-        stepY = panelY + 51;
+        stepY = panelY + 55;
         int cap = Math.max(1, job.crewCap());
         drawStep(graphics, mouseX, mouseY, minusX, stepY, "-", tool && assigned > 0);
         drawStep(graphics, mouseX, mouseY, plusX, stepY, "+", tool && assigned < cap);

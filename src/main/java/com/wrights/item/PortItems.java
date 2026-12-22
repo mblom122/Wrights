@@ -119,7 +119,7 @@ public final class PortItems {
         if (!(carried.getItem() instanceof PortModuleItem module)) {
             return false;
         }
-        if (Research.refuse(player, ResearchNode.PORT_MODULES) || Research.refuse(player, PortModuleItem.research(module.kind()))) {
+        if (Research.refuse(player, PortModuleItem.research(module.kind()))) {
             return false;
         }
         if (slot >= PortTier.moduleSlots(port)) {
@@ -199,7 +199,7 @@ public final class PortItems {
         if (!(port.getItem() instanceof PersonalWrightportItem)) {
             return false;
         }
-        if (Research.refuse(player, ResearchNode.PORT_MODULES) || Research.refuse(player, PortModuleItem.research(module.kind()))) {
+        if (Research.refuse(player, PortModuleItem.research(module.kind()))) {
             return false;
         }
         NonNullList<ItemStack> items = read(port);

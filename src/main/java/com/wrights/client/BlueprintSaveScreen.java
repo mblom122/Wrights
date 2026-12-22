@@ -93,7 +93,7 @@ public class BlueprintSaveScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
-        int hintY = panelY + 26;
+        int hintY = panelY + 30;
         for (var line : this.font.split(Component.translatable("screen.wrights.slip_save_hint"), panelW - 28)) {
             graphics.drawString(this.font, line, panelX + 14, hintY, WrightsUi.MUTED, false);
             hintY += 10;

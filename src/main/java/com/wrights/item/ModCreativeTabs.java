@@ -2,6 +2,7 @@ package com.wrights.item;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
+import com.wrights.drone.WrightTier;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -23,7 +24,10 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.SCANNING_MODULE.get());
                 output.accept(ModItems.BLUEPRINT.get());
                 output.accept(ModItems.BLUEPRINT_FOLDER.get());
-                output.accept(ModItems.WRIGHT.get());
+                for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+                    output.accept(WrightItem.tierStack(tier));
+                }
+                ModItems.CHASSIS.forEach(part -> output.accept(part.get()));
                 ModItems.ROTORS.forEach(part -> output.accept(part.get()));
                 ModItems.FABRICATORS.forEach(part -> output.accept(part.get()));
                 ModItems.CORES.forEach(part -> output.accept(part.get()));
@@ -32,6 +36,8 @@ public final class ModCreativeTabs {
                 }
                 output.accept(ModItems.PORT_KIT_MK2.get());
                 output.accept(ModItems.PORT_KIT_MK3.get());
+                output.accept(ModItems.WRIGHTPORT_KIT_MK2.get());
+                output.accept(ModItems.WRIGHTPORT_KIT_MK3.get());
                 output.accept(ModItems.SOLAR_MODULE.get());
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());

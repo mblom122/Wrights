@@ -81,7 +81,7 @@ public final class ResearchLedger extends SavedData {
     }
 
     /** The projects this player has finished, one bit each. */
-    public int mask(UUID player) {
+    public long mask(UUID player) {
         ResearchProgress progress = player == null ? null : players.get(player);
         return progress == null ? 0 : progress.mask();
     }

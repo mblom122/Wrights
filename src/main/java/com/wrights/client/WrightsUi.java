@@ -166,8 +166,8 @@ public final class WrightsUi {
         int track = viewH - 4;
         int thumb = Math.max(16, track * viewH / Math.max(viewH, contentH));
         int thumbY = viewTop + 2 + (track - thumb) * scroll / max;
-        graphics.fill(x, viewTop + 2, x + 2, viewTop + viewH - 2, LINE);
-        graphics.fill(x, thumbY, x + 2, thumbY + thumb, COPPER_DIM);
+        graphics.fill(x, viewTop + 2, x + 2, viewTop + viewH - 2, PixelUi.STEEL_0);
+        graphics.fill(x, thumbY, x + 2, thumbY + thumb, PixelUi.STEEL_4);
         return true;
     }
 
@@ -176,26 +176,41 @@ public final class WrightsUi {
     }
 
     /**
-     * The frame every Wrights window sits in: steel edge, a copper line under the top edge that
-     * ends in a short hazard-stripe tab at each corner, and a rivet in all four corners.
+     * The frame every Wrights window sits in: a riveted steel plate with a light top-left bevel,
+     * a few rust specks, and yellow-black hazard tabs in the top corners (the concept art's frame).
      */
     public static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
         graphics.fill(x + 3, y + 4, x + width + 3, y + height + 4, 0x66000000);
-        graphics.fill(x, y, x + width, y + height, PANEL);
         border(graphics, x - 1, y - 1, width + 2, height + 2, 0xFF05080C);
-        border(graphics, x, y, width, height, STEEL);
-        int tab = Math.min(28, Math.max(0, (width - 12) / 4));
-        hazard(graphics, x + 1, y + 1, tab, 2);
-        hazard(graphics, x + width - 1 - tab, y + 1, tab, 2);
-        if (width - 2 - tab * 2 > 4) {
-            graphics.fill(x + 1 + tab + 2, y + 1, x + width - 1 - tab - 2, y + 3, COPPER_DIM);
-            graphics.fill(x + 1 + tab + 2, y + 1, x + width - 1 - tab - 2, y + 2, COPPER);
+        steel(graphics, x, y, width, height, PixelUi.STEEL_2);
+        int tab = Math.min(60, Math.max(0, (width - 40) / 5));
+        if (tab >= 12 && height >= 30) {
+            hazard(graphics, x + 5, y + 3, tab, 5);
+            hazard(graphics, x + width - 5 - tab, y + 3, tab, 5);
         }
         if (width >= 60 && height >= 40) {
-            rivet(graphics, x + 4, y + 6);
-            rivet(graphics, x + width - 6, y + 6);
-            rivet(graphics, x + 4, y + height - 6);
-            rivet(graphics, x + width - 6, y + height - 6);
+            rivet(graphics, x + 2, y + height - 5);
+            rivet(graphics, x + width - 5, y + height - 5);
+        }
+    }
+
+    /** A steel face: bevel light on the top and left, dark on the bottom and right, rust specks. */
+    public static void steel(GuiGraphics graphics, int x, int y, int width, int height, int face) {
+        graphics.fill(x, y, x + width, y + height, face);
+        graphics.fill(x, y, x + width, y + 1, PixelUi.dim(face, 150));
+        graphics.fill(x, y, x + 1, y + height, PixelUi.dim(face, 135));
+        graphics.fill(x, y + height - 1, x + width, y + height, PixelUi.STEEL_0);
+        graphics.fill(x + width - 1, y, x + width, y + height, PixelUi.STEEL_0);
+        // Rust and scuffs, the same every frame for this size.
+        long seed = width * 7919L + height * 104729L;
+        int specks = width * height / 900;
+        for (int i = 0; i < specks; i++) {
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            int sx = x + 2 + (int) ((seed >>> 33) % Math.max(1, width - 4));
+            int sy = y + 2 + (int) ((seed >>> 17) % Math.max(1, height - 4));
+            int kind = (int) ((seed >>> 50) & 3);
+            int color = kind == 0 ? 0xFF8A4A22 : kind == 1 ? 0xFF6E3C1E : kind == 2 ? PixelUi.dim(face, 80) : PixelUi.dim(face, 125);
+            graphics.fill(sx, sy, sx + (kind == 3 ? 3 : 1), sy + 1, color);
         }
     }
 
@@ -214,22 +229,42 @@ public final class WrightsUi {
      * @return the first y below the plate
      */
     public static int titlePlate(GuiGraphics graphics, Font font, int x, int y, int width, Component title, Component subtitle) {
-        int top = y + 3;
         int bottom = y + PLATE_H;
-        graphics.fill(x + 1, top, x + width - 1, bottom, STEEL_DARK);
-        graphics.fill(x + 1, bottom - 1, x + width - 1, bottom, STEEL);
-        graphics.fill(x + 1, bottom, x + width - 1, bottom + 1, 0xFF070B10);
-        int textY = top + (bottom - 1 - top - 8) / 2 + 1;
-        int textX = x + 14;
         if (title != null) {
-            String shown = font.plainSubstrByWidth(title.getString(), Math.max(8, width - 28));
-            graphics.drawString(font, shown, textX, textY, COPPER, false);
-            textX += font.width(shown) + 10;
-        }
-        if (subtitle != null && textX < x + width - 40) {
-            graphics.fill(textX - 5, textY, textX - 4, textY + 8, STEEL);
-            String shown = font.plainSubstrByWidth(subtitle.getString(), Math.max(8, x + width - 14 - textX));
-            graphics.drawString(font, shown, textX, textY, MUTED, false);
+            // A steel plate in the middle of the top edge, sized to the title so the letters keep a margin.
+            String text = title.getString().toUpperCase(java.util.Locale.ROOT);
+            int scale = font.width(text) * 2 + 44 <= width / 2 ? 2 : 1;
+            int max = Math.max(8, (width - 44) / scale);
+            text = font.plainSubstrByWidth(text, max);
+            int tw = font.width(text) * scale;
+            int pw = tw + 26;
+            int px = x + (width - pw) / 2;
+            steel(graphics, px, y, pw, PLATE_H + 1, PixelUi.STEEL_2);
+            border(graphics, px - 1, y, pw + 2, PLATE_H + 2, 0xFF05080C);
+            int ix = px + 5;
+            int iy = y + 3;
+            int iw = pw - 10;
+            int ih = PLATE_H - 5;
+            graphics.fill(ix, iy, ix + iw, iy + ih, 0xFF1A1E22);
+            graphics.fill(ix, iy, ix + iw, iy + 1, PixelUi.STEEL_0);
+            graphics.fill(ix, iy, ix + 1, iy + ih, PixelUi.STEEL_0);
+            graphics.fill(ix, iy + ih - 1, ix + iw, iy + ih, PixelUi.STEEL_3);
+            graphics.fill(ix + iw - 1, iy, ix + iw, iy + ih, PixelUi.STEEL_3);
+            rivet(graphics, px + 1, y + 2);
+            rivet(graphics, px + pw - 4, y + 2);
+            int tx = px + (pw - tw) / 2;
+            int ty = iy + (ih - 7 * scale) / 2;
+            graphics.pose().pushPose();
+            graphics.pose().translate(tx, ty, 0.0F);
+            graphics.pose().scale(scale, scale, 1.0F);
+            graphics.drawString(font, text, 1, 1, 0xFF0A0A0A, false);
+            graphics.drawString(font, text, 0, 0, 0xFFC8CCCE, false);
+            graphics.pose().popPose();
+            if (subtitle != null) {
+                // The page name sits centred just under the plate, in the gap above the content.
+                String shown = PixelUi.clip(subtitle.getString().toUpperCase(java.util.Locale.ROOT), Math.max(30, width - 40));
+                PixelUi.centered(graphics, x + width / 2, y + PLATE_H + 2, shown, PixelUi.ORANGE, PixelUi.SHADOW);
+            }
         }
         return bottom + 1;
     }
@@ -262,8 +297,9 @@ public final class WrightsUi {
     }
 
     private static void rivet(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 2, y + 2, STEEL_LIGHT);
-        graphics.fill(x + 1, y + 1, x + 2, y + 2, STEEL_DARK);
+        graphics.fill(x, y, x + 3, y + 3, PixelUi.STEEL_4);
+        graphics.fill(x + 1, y + 1, x + 3, y + 3, PixelUi.STEEL_0);
+        graphics.fill(x + 1, y + 1, x + 2, y + 2, PixelUi.STEEL_5);
     }
 
     /** A selectable card: steel outline when idle, copper when hovered, cyan with a bar on top when chosen. */
@@ -273,48 +309,54 @@ public final class WrightsUi {
 
     public static void choice(GuiGraphics graphics, int x, int y, int width, int height, boolean on, boolean hover, boolean enabled) {
         if (!enabled) {
-            graphics.fill(x, y, x + width, y + height, on ? 0xFF142730 : 0xFF121920);
-            border(graphics, x, y, width, height, on ? CYAN_DIM : LINE);
+            steelButton(graphics, x, y, width, height, PixelUi.STEEL_1, on ? CYAN_DIM : PixelUi.STEEL_3);
             return;
         }
-        graphics.fill(x, y, x + width, y + height, on ? CARD_ON : (hover ? CARD_HOVER : CARD));
-        border(graphics, x, y, width, height, on ? CYAN : (hover ? COPPER : STEEL));
-        if (on && height >= 14) {
-            graphics.fill(x, y, x + width, y + 2, CYAN);
+        int face = on ? 0xFF4A535B : hover ? PixelUi.STEEL_3 : PixelUi.STEEL_2;
+        steelButton(graphics, x, y, width, height, face, on ? PixelUi.CYAN : hover ? 0xFFF0A060 : PixelUi.ORANGE);
+    }
+
+    /** A metal button: steel face, dark lower-right edge, a coloured lip along the top. */
+    public static void steelButton(GuiGraphics graphics, int x, int y, int width, int height, int face, int lip) {
+        graphics.fill(x, y, x + width, y + height, face);
+        graphics.fill(x, y + height - 1, x + width, y + height, PixelUi.STEEL_0);
+        graphics.fill(x + width - 1, y, x + width, y + height, PixelUi.STEEL_0);
+        graphics.fill(x, y, x + 1, y + height - 1, PixelUi.dim(face, 135));
+        if (height >= 8) {
+            graphics.fill(x + 1, y, x + width - 1, y + 1, lip);
+            graphics.fill(x + 1, y + 1, x + width - 1, y + 2, PixelUi.dim(lip, 60));
+        } else {
+            graphics.fill(x, y, x + width, y + 1, PixelUi.dim(face, 150));
         }
     }
 
     /** A push button with its label. The label is cut to fit. */
     public static void button(GuiGraphics graphics, Font font, int x, int y, int width, int height, Component label, boolean hover, Kind kind, boolean enabled) {
-        int textY = y + (height - 8) / 2;
+        int textY = y + (height - 8) / 2 + (height >= 14 ? 1 : 0);
         String shown = font.plainSubstrByWidth(label.getString(), Math.max(4, width - 2));
         int textX = x + (width - font.width(shown)) / 2;
         if (!enabled) {
-            graphics.fill(x, y, x + width, y + height, 0xFF121920);
-            border(graphics, x, y, width, height, LINE);
+            steelButton(graphics, x, y, width, height, PixelUi.STEEL_1, PixelUi.STEEL_3);
             graphics.drawString(font, shown, textX, textY, DISABLED, false);
             return;
         }
+        int face = hover ? PixelUi.STEEL_3 : PixelUi.STEEL_2;
         switch (kind) {
             case PRIMARY -> {
-                graphics.fill(x, y, x + width, y + height, hover ? 0xFFDD9450 : COPPER);
-                border(graphics, x, y, width, height, hover ? 0xFFF4C491 : 0xFFE0A066);
-                graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, COPPER_DIM);
-                graphics.drawString(font, shown, textX, textY, PRIMARY_TEXT, false);
+                steelButton(graphics, x, y, width, height, face, PixelUi.GREEN);
+                graphics.drawString(font, shown, textX, textY, PixelUi.WHITE, true);
             }
             case DANGER -> {
-                graphics.fill(x, y, x + width, y + height, hover ? 0xFF4A2A2E : 0xFF2A1C20);
-                border(graphics, x, y, width, height, hover ? RED : 0xFF8E4048);
-                graphics.drawString(font, shown, textX, textY, hover ? TEXT : RED, false);
+                steelButton(graphics, x, y, width, height, face, PixelUi.RED);
+                graphics.drawString(font, shown, textX, textY, hover ? TEXT : RED, true);
             }
             case GOOD -> {
-                graphics.fill(x, y, x + width, y + height, hover ? 0xFF1D4A52 : 0xFF143540);
-                border(graphics, x, y, width, height, hover ? CYAN : CYAN_DIM);
-                graphics.drawString(font, shown, textX, textY, hover ? TEXT : CYAN, false);
+                steelButton(graphics, x, y, width, height, face, PixelUi.CYAN);
+                graphics.drawString(font, shown, textX, textY, hover ? TEXT : CYAN, true);
             }
             default -> {
                 choice(graphics, x, y, width, height, false, hover);
-                graphics.drawString(font, shown, textX, textY, TEXT, false);
+                graphics.drawString(font, shown, textX, textY, TEXT, true);
             }
         }
     }
@@ -462,14 +504,15 @@ public final class WrightsUi {
     }
 
     public static void rail(GuiGraphics graphics, int x, int y, int width, int height, boolean on, boolean hover, int accent) {
+        int face = on ? 0xFF4A535B : hover ? PixelUi.STEEL_3 : PixelUi.STEEL_2;
+        graphics.fill(x, y, x + width, y + height, face);
+        graphics.fill(x, y, x + width, y + 1, PixelUi.dim(face, 140));
+        graphics.fill(x, y + height - 1, x + width, y + height, PixelUi.STEEL_0);
+        graphics.fill(x + width - 1, y, x + width, y + height, PixelUi.STEEL_0);
         if (on) {
-            graphics.fill(x, y, x + width, y + height, CARD_ON);
-            graphics.fill(x, y, x + 2, y + height, accent);
-        } else {
-            graphics.fill(x, y, x + width, y + height, hover ? CARD_HOVER : 0xFF121A22);
-            if (hover) {
-                graphics.fill(x, y, x + 2, y + height, COPPER_DIM);
-            }
+            graphics.fill(x, y, x + 3, y + height, accent);
+        } else if (hover) {
+            graphics.fill(x, y, x + 2, y + height, COPPER_DIM);
         }
     }
 
@@ -522,11 +565,30 @@ public final class WrightsUi {
         return 0xFF3CFE9A;
     }
 
-    /** A sunken well for lists and detail cards. */
+    /** A sunken screen for lists and detail cards: dark glass with a faint grid, bevelled into the steel. */
     public static void inset(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, INSET);
-        border(graphics, x, y, width, height, LINE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + 2, 0xFF060A0F);
+        graphics.fill(x, y, x + width, y + height, 0xFF0A141E);
+        int grid = 0xFF0F1C28;
+        for (int gx = x + 8; gx < x + width - 1; gx += 8) {
+            graphics.fill(gx, y + 1, gx + 1, y + height - 1, grid);
+        }
+        for (int gy = y + 8; gy < y + height - 1; gy += 8) {
+            graphics.fill(x + 1, gy, x + width - 1, gy + 1, grid);
+        }
+        graphics.fill(x, y, x + width, y + 1, PixelUi.STEEL_0);
+        graphics.fill(x, y, x + 1, y + height, PixelUi.STEEL_0);
+        graphics.fill(x, y + height - 1, x + width, y + height, PixelUi.STEEL_3);
+        graphics.fill(x + width - 1, y, x + width, y + height, PixelUi.STEEL_3);
+    }
+
+    /** The '?' help line along the bottom of a window, with {@code text} in the small pixel font. */
+    public static void helpBar(GuiGraphics graphics, int x, int y, int width, Component text, int color) {
+        PixelUi.inset(graphics, x, y, width, 11, 0xFF080C10);
+        graphics.fill(x + 2, y + 2, x + 9, y + 9, PixelUi.CYAN_DD);
+        PixelUi.text(graphics, x + 4, y + 3, "?", PixelUi.CYAN);
+        if (text != null) {
+            PixelUi.text(graphics, x + 13, y + 3, PixelUi.clip(text.getString(), width - 17), color);
+        }
     }
 
     public static void slot(GuiGraphics graphics, int x, int y, int edge) {

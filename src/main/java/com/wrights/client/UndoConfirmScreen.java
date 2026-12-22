@@ -64,11 +64,11 @@ public class UndoConfirmScreen extends WrightsScaledScreen {
                         ? "screen.wrights.undo_missing"
                         : "screen.wrights.undo_inventory";
         int statusH = Math.max(40, panelH - 70);
-        WrightsUi.status(graphics, panelX + 16, panelY + 26, panelW - 32, statusH, WrightsUi.GOLD);
+        WrightsUi.status(graphics, panelX + 16, panelY + 30, panelW - 32, statusH, WrightsUi.GOLD);
         int y = panelY + 34;
         int wrap = panelW - 52;
         for (var line : this.font.split(Component.translatable(key, extra), wrap)) {
-            if (y > panelY + 26 + statusH - 12) {
+            if (y > panelY + 30 + statusH - 12) {
                 break;
             }
             graphics.drawString(this.font, line, panelX + 26, y, WrightsUi.TEXT, false);

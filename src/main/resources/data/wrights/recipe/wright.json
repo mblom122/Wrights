@@ -1,21 +1,80 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "wrights:wright_assembly",
   "category": "equipment",
   "pattern": [
+    "RKR",
     " C ",
-    "RAR",
-    " C "
+    "RFR"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
-    },
-    "R": {
-      "item": "minecraft:redstone"
-    },
-    "A": {
-      "item": "minecraft:amethyst_shard"
-    }
+    "R": [
+      {
+        "item": "wrights:rotor_mk1"
+      },
+      {
+        "item": "wrights:rotor_mk2"
+      },
+      {
+        "item": "wrights:rotor_mk3"
+      },
+      {
+        "item": "wrights:rotor_mk4"
+      },
+      {
+        "item": "wrights:rotor_mk5"
+      }
+    ],
+    "K": [
+      {
+        "item": "wrights:core_mk1"
+      },
+      {
+        "item": "wrights:core_mk2"
+      },
+      {
+        "item": "wrights:core_mk3"
+      },
+      {
+        "item": "wrights:core_mk4"
+      },
+      {
+        "item": "wrights:core_mk5"
+      }
+    ],
+    "C": [
+      {
+        "item": "wrights:chassis_mk1"
+      },
+      {
+        "item": "wrights:chassis_mk2"
+      },
+      {
+        "item": "wrights:chassis_mk3"
+      },
+      {
+        "item": "wrights:chassis_mk4"
+      },
+      {
+        "item": "wrights:chassis_mk5"
+      }
+    ],
+    "F": [
+      {
+        "item": "wrights:fabricator_mk1"
+      },
+      {
+        "item": "wrights:fabricator_mk2"
+      },
+      {
+        "item": "wrights:fabricator_mk3"
+      },
+      {
+        "item": "wrights:fabricator_mk4"
+      },
+      {
+        "item": "wrights:fabricator_mk5"
+      }
+    ]
   },
   "result": {
     "id": "wrights:wright",

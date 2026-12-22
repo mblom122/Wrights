@@ -2013,6 +2013,7 @@ public final class WrightsClientState {
         }
         PacketDistributor.sendToServer(new BlueprintPayloads.BindPortChest(bindPort, chest, false));
         clearPortChestAim();
+        WrightsInput.swallowUse = true;
     }
 
     /** True while aiming a wrightport supply chest (controller Bind tool for that port). */
@@ -2021,6 +2022,7 @@ public final class WrightsClientState {
     }
 
     public static void finishSupplyBind(BlockPos pos) {
+        WrightsInput.swallowUse = true;
         supplyBound = true;
         supplyPos = pos.immutable();
         PacketDistributor.sendToServer(new BlueprintPayloads.BindSupply(pos, false));

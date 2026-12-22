@@ -8,7 +8,7 @@ import com.wrights.drone.Swarm;
 
 /**
  * Fixed 5×2 hangar grid. Classic Manage uses large drawn slots; the textured hangar uses
- * {@link HangarGui} cell size over painted frames.
+ * hangar screens draw only the item, marks and selection over the wells in their art.
  */
 final class HangarBay {
     static final int COLS = 5;

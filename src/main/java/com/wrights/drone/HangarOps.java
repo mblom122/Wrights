@@ -12,11 +12,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
+import com.wrights.research.Research;
 import com.wrights.item.ModItems;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.item.WrightItem;
@@ -36,13 +36,12 @@ public final class HangarOps {
     public static final int TAKE = 9;
     /** Edit action: fit the next tier of a part. Plus {@link PartSlot#ordinal()}; see {@link #partNext}. */
     private static final int PART_NEXT = 20;
-    /** Edit action: take a part out. Plus {@link PartSlot#ordinal()}; see {@link #partRemove}. */
-    private static final int PART_REMOVE = 30;
+    /** Edit action: take a part out, leaving its slot empty. Plus {@link PartSlot#ordinal()}; see {@link #partTake}. */
+    private static final int PART_TAKE = 30;
 
     public static final int ADD_COUNT = 1;
     public static final int BEST_PARTS = 3;
     public static final int TAKE_MARKED = 4;
-    public static final int STRIP_MARKED = 5;
     /** Pull inventory + digital stock only (no craft order). */
     public static final int ADD_STOCK = 6;
     /** Order a craft for new wrights (no inventory pull). */
@@ -62,10 +61,6 @@ public final class HangarOps {
     public static final int STACK = 2;
     public static final int ALL = 3;
 
-    public static final int IRON = 4;
-    public static final int REDSTONE = 2;
-    public static final int AMETHYST = 1;
-
     private HangarOps() {
     }
 
@@ -73,8 +68,8 @@ public final class HangarOps {
         return PART_NEXT + slot.ordinal();
     }
 
-    public static int partRemove(PartSlot slot) {
-        return PART_REMOVE + slot.ordinal();
+    public static int partTake(PartSlot slot) {
+        return PART_TAKE + slot.ordinal();
     }
 
     public static int partFit(PartSlot slot) {
@@ -142,7 +137,6 @@ public final class HangarOps {
                 case ADD_CRAFT -> insertCraft(player, owner, swarm, value);
                 case BEST_PARTS -> bestParts(player, swarm, units, value != 0);
                 case TAKE_MARKED -> takeMarked(player, swarm, units);
-                case STRIP_MARKED -> stripMarked(player, swarm, units);
                 default -> {
                     PartSlot slot = slotOf(action, PART_FIT);
                     yield slot == null ? swarm : fitMarked(player, swarm, units, slot, WrightTier.clamp(value));
@@ -200,7 +194,7 @@ public final class HangarOps {
 
     static boolean targetsUnit(int action) {
         return action == REMOVE || action == UP || action == DOWN || action == TAKE
-                || slotOf(action, PART_NEXT) != null || slotOf(action, PART_REMOVE) != null;
+                || slotOf(action, PART_NEXT) != null || slotOf(action, PART_TAKE) != null;
     }
 
     static boolean awayUnit(ServerPlayer player, Swarm swarm, int unit) {
@@ -248,11 +242,9 @@ public final class HangarOps {
                 case TAKE -> take(player, swarm, index);
                 default -> {
                     PartSlot next = slotOf(action, PART_NEXT);
-                    PartSlot out = slotOf(action, PART_REMOVE);
-                    if (next != null) {
-                        yield fitNext(player, swarm, index, next);
-                    }
-                    yield out == null ? swarm : fitOne(player, swarm, index, out, WrightTier.BASIC);
+                    PartSlot out = slotOf(action, PART_TAKE);
+                    yield next != null ? fitNext(player, swarm, index, next)
+                            : out != null ? takePart(player, swarm, index, out) : swarm;
                 }
             };
         } finally {
@@ -377,7 +369,7 @@ public final class HangarOps {
     private static List<Taken> creativeTaken(int count) {
         List<Taken> tiers = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            tiers.add(new Taken(Loadout.BASIC, ""));
+            tiers.add(new Taken(Loadout.SCOUT, ""));
         }
         return tiers;
     }
@@ -392,7 +384,7 @@ public final class HangarOps {
         }
         if (player.getAbilities().instabuild) {
             while (tiers.size() < count) {
-                tiers.add(new Taken(Loadout.BASIC, ""));
+                tiers.add(new Taken(Loadout.SCOUT, ""));
             }
         }
         return new Pull(tiers, crafting);
@@ -465,7 +457,7 @@ public final class HangarOps {
         }
         if (player.getAbilities().instabuild) {
             while (tiers.size() < count) {
-                tiers.add(new Taken(Loadout.BASIC, ""));
+                tiers.add(new Taken(Loadout.SCOUT, ""));
             }
         }
         return new Pull(tiers, 0);
@@ -526,12 +518,26 @@ public final class HangarOps {
         if (index < 0 || index >= swarm.units().size()) {
             return swarm;
         }
-        int tier = swarm.units().get(index).parts().tier(slot);
+        Loadout fitted = swarm.units().get(index).parts();
+        int tier = fitted.tier(slot);
+        if (slot == PartSlot.ROTOR && fitted.rotors() > 0 && fitted.rotors() < Loadout.ROTORS) {
+            // A rotor set that is not whole yet is filled up with its own tier first.
+            return fitOne(player, swarm, index, slot, tier);
+        }
         if (tier >= WrightTier.APEX) {
             Messages.actionBar(player, "message.wrights.part_max", Component.translatable(slot.fittedKey(tier)));
             return swarm;
         }
-        int best = bestOnHand(player, slot, tier);
+        if (tier >= cap(fitted, slot)) {
+            Messages.actionBar(player, TIP_WARN, "message.wrights.part_over_chassis",
+                    Component.translatable(PartSlot.CHASSIS.fittedKey(fitted.chassis())));
+            return swarm;
+        }
+        if (tier >= cap(player, fitted, slot)) {
+            Research.refuse(player, Research.partNode(slot, tier + 1));
+            return swarm;
+        }
+        int best = bestOnHand(player, slot, tier, cap(player, fitted, slot), Math.max(1, fitted.count(slot)));
         if (best <= tier) {
             Messages.actionBar(player, TIP_WARN, "message.wrights.part_need",
                     Component.translatable(slot.fittedKey(Math.min(WrightTier.APEX, tier + 1))));
@@ -540,53 +546,76 @@ public final class HangarOps {
         return fitOne(player, swarm, index, slot, best);
     }
 
-    /** Fits the {@code target} part to one wright, or takes the part out when {@code target} is Basic. */
+    /** Fits the {@code target} part to one wright and hands back the part it had. */
     private static Swarm fitOne(ServerPlayer player, Swarm swarm, int index, PartSlot slot, int target) {
         if (index < 0 || index >= swarm.units().size()) {
             return swarm;
         }
         Loadout parts = swarm.units().get(index).parts();
         int tier = parts.tier(slot);
-        if (tier == target) {
-            boolean empty = target <= WrightTier.BASIC;
-            Messages.actionBar(player, empty ? "message.wrights.part_empty" : "message.wrights.part_same",
-                    Component.translatable(empty ? slot.nameKey() : slot.fittedKey(target)));
+        if (parts.full(slot, target)) {
+            Messages.actionBar(player, "message.wrights.part_same", Component.translatable(slot.fittedKey(target)));
             return swarm;
         }
-        Item need = target > WrightTier.BASIC ? slot.item(target) : null;
+        if (!refuseFit(player, parts, slot, target)) {
+            return swarm;
+        }
+        int count = parts.needFor(slot, target);
+        int backCount = parts.backFor(slot, target);
+        Item need = slot.item(target);
         Item back = slot.item(tier);
-        if (!canSwapRefund(player, need, back)) {
+        if (!canSwapRefund(player, need, count, back, backCount)) {
             Messages.actionBar(player, "message.wrights.inv_no_space");
             return swarm;
         }
-        boolean took = false;
-        if (target > WrightTier.BASIC) {
-            ItemSource.Take taken = takeUpgrade(player, need, 1);
-            if (taken.result() == ItemSource.Result.CRAFTING) {
-                Messages.actionBar(player, "message.wrights.digital_crafted", Math.max(1, taken.crafted()), new ItemStack(need).getHoverName());
-                return swarm;
+        ItemSource.Take taken = takeUpgrade(player, need, count);
+        if (taken.result() == ItemSource.Result.CRAFTING) {
+            Messages.actionBar(player, "message.wrights.digital_crafted", Math.max(1, taken.crafted()), new ItemStack(need).getHoverName());
+            return swarm;
+        }
+        if (taken.result() != ItemSource.Result.OK) {
+            if (!DigitalNetworks.craftFailureExplained()) {
+                Messages.actionBar(player, "message.wrights.part_need_count", count, Component.translatable(slot.fittedKey(target)));
             }
-            if (taken.result() != ItemSource.Result.OK) {
-                if (!DigitalNetworks.craftFailureExplained()) {
-                    Messages.actionBar(player, "message.wrights.part_need", Component.translatable(slot.fittedKey(target)));
-                }
-                return swarm;
-            }
-            took = true;
-            // Green = fitted/added, orange = took out. Red stays for warnings.
-            Messages.actionBar(player, TIP_ADD, "message.wrights.part_fitted", Component.translatable(slot.fittedKey(target)));
+            return swarm;
+        }
+        // Green = fitted/added. Red stays for warnings.
+        Messages.actionBar(player, TIP_ADD, "message.wrights.part_fitted", Component.translatable(slot.fittedKey(target)));
+        if (!refund(player, slot, tier, backCount)) {
+            // Space was checked first; restore the taken parts if the refund somehow failed.
+            player.getInventory().add(new ItemStack(need, count));
+            Messages.actionBar(player, "message.wrights.inv_no_space");
+            return swarm;
+        }
+        return swarm.withParts(index, parts.fit(slot, target));
+    }
+
+    /** True when {@code parts} may take {@code slot} at {@code target}; otherwise says why and returns false. */
+    private static boolean refuseFit(ServerPlayer player, Loadout parts, PartSlot slot, int target) {
+        if (Research.refuse(player, Research.partNode(slot, target))) {
+            return false;
+        }
+        if (parts.allows(slot, target)) {
+            return true;
+        }
+        if (slot == PartSlot.CHASSIS) {
+            Messages.actionBar(player, TIP_WARN, "message.wrights.chassis_under_parts",
+                    Component.translatable(slot.fittedKey(target)), Component.translatable(WrightTier.nameKey(parts.topPart())));
         } else {
-            Messages.actionBar(player, TIP_TAKE, "message.wrights.part_removed", Component.translatable(slot.fittedKey(tier)));
+            Messages.actionBar(player, TIP_WARN, "message.wrights.part_over_chassis",
+                    Component.translatable(PartSlot.CHASSIS.fittedKey(parts.chassis())));
         }
-        if (!refund(player, slot, tier)) {
-            if (took && need != null) {
-                // Space was checked first; restore the taken upgrade if refund somehow failed.
-                player.getInventory().add(new ItemStack(need));
-            }
-            Messages.actionBar(player, "message.wrights.inv_no_space");
-            return swarm;
-        }
-        return swarm.withParts(index, parts.with(slot, target));
+        return false;
+    }
+
+    /** Highest tier {@code slot} may reach on this wright: the chassis for parts, Apex for the chassis. */
+    private static int cap(Loadout parts, PartSlot slot) {
+        return slot == PartSlot.CHASSIS ? WrightTier.APEX : parts.chassis();
+    }
+
+    /** Like {@link #cap(Loadout, PartSlot)}, and no higher than the player has researched. */
+    private static int cap(ServerPlayer player, Loadout parts, PartSlot slot) {
+        return Math.min(cap(parts, slot), Research.partTop(player, slot));
     }
 
     /**
@@ -596,28 +625,28 @@ public final class HangarOps {
     private static Swarm swapPart(ServerPlayer player, Swarm swarm, int index, PartSlot slot, int target) {
         Loadout parts = swarm.units().get(index).parts();
         int tier = parts.tier(slot);
-        if (tier == target) {
+        if (parts.full(slot, target) || !parts.allows(slot, target)) {
             return swarm;
         }
-        Item need = target > WrightTier.BASIC ? slot.item(target) : null;
+        int count = parts.needFor(slot, target);
+        int backCount = parts.backFor(slot, target);
+        Item need = slot.item(target);
         Item back = slot.item(tier);
-        if (need != null && !afford(player, need, 1)) {
+        if (!afford(player, need, count)) {
             return swarm;
         }
-        if (!canSwapRefund(player, need, back)) {
+        if (!canSwapRefund(player, need, count, back, backCount)) {
             return swarm;
         }
-        if (need != null) {
-            // Stock only — marked bulk crafts are ordered separately. Prefer the cursor stack.
-            ItemSource.Take taken = takeUpgrade(player, need, 1, false);
-            if (taken.result() != ItemSource.Result.OK) {
-                return swarm;
-            }
-        }
-        if (!refund(player, slot, tier)) {
+        // Stock only — marked bulk crafts are ordered separately. Prefer the cursor stack.
+        ItemSource.Take taken = takeUpgrade(player, need, count, false);
+        if (taken.result() != ItemSource.Result.OK) {
             return swarm;
         }
-        return swarm.withParts(index, parts.with(slot, target));
+        if (!refund(player, slot, tier, backCount)) {
+            return swarm;
+        }
+        return swarm.withParts(index, parts.fit(slot, target));
     }
 
     private static Swarm fitMarked(ServerPlayer player, Swarm swarm, int[] units, PartSlot slot, int target) {
@@ -628,23 +657,34 @@ public final class HangarOps {
         if (picked.length == 1) {
             return fitOne(player, swarm, picked[0], slot, target);
         }
+        if (Research.refuse(player, Research.partNode(slot, target))) {
+            return swarm;
+        }
         Item part = slot.item(target);
         Component label = Component.translatable(slot.fittedKey(target));
         Swarm next = swarm;
         int moved = 0;
         int missing = 0;
         int noSpace = 0;
+        int blocked = 0;
+        int count = 1;
         for (int index : picked) {
-            int tier = next.units().get(index).parts().tier(slot);
-            if (tier == target) {
+            Loadout fitted = next.units().get(index).parts();
+            int tier = fitted.tier(slot);
+            if (fitted.full(slot, target)) {
                 continue;
             }
+            if (!fitted.allows(slot, target)) {
+                blocked++;
+                continue;
+            }
+            count = fitted.needFor(slot, target);
             Item back = slot.item(tier);
-            if (part != null && !afford(player, part, 1)) {
+            if (!afford(player, part, count)) {
                 missing++;
                 continue;
             }
-            if (!canSwapRefund(player, part, back)) {
+            if (!canSwapRefund(player, part, count, back, fitted.backFor(slot, target))) {
                 noSpace++;
                 continue;
             }
@@ -656,9 +696,12 @@ public final class HangarOps {
             next = changed;
             moved++;
         }
-        boolean crafting = missing > 0 && part != null && orderCraft(player, part, missing);
+        boolean crafting = missing > 0 && orderCraft(player, part, missing * count);
         if (moved == 0) {
-            if (noSpace > 0) {
+            if (blocked > 0 && missing == 0 && noSpace == 0) {
+                Messages.actionBar(player, TIP_WARN, slot == PartSlot.CHASSIS ? "message.wrights.marked_chassis_low"
+                        : "message.wrights.marked_over_chassis", label);
+            } else if (noSpace > 0) {
                 Messages.actionBar(player, "message.wrights.inv_no_space");
             } else if (missing == 0) {
                 Messages.actionBar(player, "message.wrights.marked_same", label);
@@ -701,13 +744,14 @@ public final class HangarOps {
         boolean noSpace = false;
         for (int index : picked) {
             boolean any = false;
-            for (PartSlot slot : PartSlot.values()) {
-                int tier = next.units().get(index).parts().tier(slot);
-                int goal = bestOnHand(player, slot, tier);
+            for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
+                Loadout fitted = next.units().get(index).parts();
+                int tier = fitted.tier(slot);
+                int goal = bestOnHand(player, slot, tier, cap(player, fitted, slot), fitted.needFor(slot, tier + 1));
                 if (goal <= tier) {
                     continue;
                 }
-                if (!canSwapRefund(player, slot.item(goal), slot.item(tier))) {
+                if (!canSwapRefund(player, slot.item(goal), fitted.needFor(slot, goal), slot.item(tier), fitted.backFor(slot, goal))) {
                     noSpace = true;
                     continue;
                 }
@@ -732,21 +776,23 @@ public final class HangarOps {
             return swarm;
         }
         boolean ordered = false;
-        for (PartSlot slot : PartSlot.values()) {
+        for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
             int[] missing = new int[WrightTier.APEX + 1];
             for (int index : picked) {
-                int tier = swarm.units().get(index).parts().tier(slot);
-                if (tier >= WrightTier.APEX) {
+                Loadout fitted = swarm.units().get(index).parts();
+                int tier = fitted.tier(slot);
+                int top = cap(player, fitted, slot);
+                if (tier >= top) {
                     continue;
                 }
-                int want = WrightTier.APEX;
-                for (int step = WrightTier.APEX; step > tier; step--) {
+                int want = top;
+                for (int step = top; step > tier; step--) {
                     if (ItemSource.craftable(player, slot.item(step))) {
                         want = step;
                         break;
                     }
                 }
-                missing[want]++;
+                missing[want] += fitted.needFor(slot, want);
             }
             for (int step = WrightTier.SCOUT; step <= WrightTier.APEX; step++) {
                 if (missing[step] > 0 && orderCraft(player, slot.item(step), missing[step])) {
@@ -762,68 +808,57 @@ public final class HangarOps {
         return swarm;
     }
 
-    /** Highest tier above {@code tier} whose part is on hand, or {@code tier} when none is. */
-    private static int bestOnHand(ServerPlayer player, PartSlot slot, int tier) {
-        for (int step = WrightTier.APEX; step > tier; step--) {
-            if (afford(player, slot.item(step), 1)) {
+    /** Highest tier above {@code tier}, up to {@code cap}, whose parts are on hand, or {@code tier} when none are. */
+    private static int bestOnHand(ServerPlayer player, PartSlot slot, int tier, int cap, int count) {
+        for (int step = cap; step > tier; step--) {
+            if (afford(player, slot.item(step), count)) {
                 return step;
             }
         }
         return tier;
     }
 
-    private static Swarm stripMarked(ServerPlayer player, Swarm swarm, int[] units) {
-        int[] picked = unique(swarm, units);
-        if (picked.length == 0) {
-            Messages.actionBar(player, "message.wrights.no_wrights");
+    /** Gives back {@code count} parts of {@code slot} at {@code tier}; nothing to give for an empty slot. */
+    private static boolean refund(ServerPlayer player, PartSlot slot, int tier, int count) {
+        Item item = slot.item(tier);
+        return item == null || count <= 0 || giveStack(player, new ItemStack(item, count));
+    }
+
+    /** Takes the part out of one wright's {@code slot} into the player's inventory, leaving the slot empty. */
+    private static Swarm takePart(ServerPlayer player, Swarm swarm, int index, PartSlot slot) {
+        if (index < 0 || index >= swarm.units().size()) {
             return swarm;
         }
-        List<ItemStack> refunds = new ArrayList<>();
-        int withParts = 0;
-        for (int index : picked) {
-            Loadout parts = swarm.units().get(index).parts();
-            if (parts.isBasic()) {
-                continue;
+        Loadout parts = swarm.units().get(index).parts();
+        if (slot == PartSlot.CHASSIS) {
+            // The chassis is the wright: it comes out last, and the wright with it.
+            if (parts.has(PartSlot.ROTOR) || parts.has(PartSlot.FABRICATOR) || parts.has(PartSlot.CORE)) {
+                Messages.actionBar(player, TIP_WARN, "message.wrights.chassis_parts_first");
+                return swarm;
             }
-            withParts++;
-            for (PartSlot slot : PartSlot.values()) {
-                Item item = slot.item(parts.tier(slot));
-                if (item != null) {
-                    refunds.add(new ItemStack(item));
-                }
+            if (!refund(player, slot, parts.chassis(), 1)) {
+                Messages.actionBar(player, "message.wrights.inv_no_space");
+                return swarm;
             }
+            Messages.actionBar(player, TIP_TAKE, "message.wrights.part_removed", Component.translatable(slot.fittedKey(parts.chassis())));
+            return swarm.removeUnit(index);
         }
-        if (withParts == 0) {
-            Messages.actionBar(player, "message.wrights.marked_bare");
+        int tier = parts.tier(slot);
+        if (!parts.has(slot)) {
             return swarm;
         }
-        if (!canFitAll(player, refunds)) {
+        // One at a time: a single rotor of the four, or the whole part of any other slot.
+        if (!canSwapRefund(player, null, 0, slot.item(tier), 1)) {
             Messages.actionBar(player, "message.wrights.inv_no_space");
             return swarm;
         }
-        Swarm next = swarm;
-        int stripped = 0;
-        for (int index : picked) {
-            Loadout parts = next.units().get(index).parts();
-            if (parts.isBasic()) {
-                continue;
-            }
-            for (PartSlot slot : PartSlot.values()) {
-                if (!refund(player, slot, parts.tier(slot))) {
-                    Messages.actionBar(player, "message.wrights.inv_no_space");
-                    return swarm;
-                }
-            }
-            next = next.withParts(index, Loadout.BASIC);
-            stripped++;
+        if (!refund(player, slot, tier, 1)) {
+            Messages.actionBar(player, "message.wrights.inv_no_space");
+            return swarm;
         }
-        Messages.actionBar(player, TIP_TAKE, "message.wrights.marked_stripped", stripped);
-        return next;
-    }
-
-    private static boolean refund(ServerPlayer player, PartSlot slot, int tier) {
-        Item part = slot.item(tier);
-        return part == null || giveStack(player, new ItemStack(part));
+        Messages.actionBar(player, TIP_TAKE, "message.wrights.part_removed", Component.translatable(slot.fittedKey(tier)));
+        Loadout taken = slot == PartSlot.ROTOR ? parts.withRotors(tier, parts.rotors() - 1) : parts.with(slot, Loadout.EMPTY);
+        return swarm.withParts(index, taken);
     }
 
     private static Swarm takeMarked(ServerPlayer player, Swarm swarm, int[] units) {
@@ -1068,15 +1103,19 @@ public final class HangarOps {
      * After optionally consuming one {@code need} from the player inventory (digital/chest takes
      * free no inventory space), can the {@code refund} part fully fit?
      */
-    private static boolean canSwapRefund(ServerPlayer player, Item need, Item refund) {
-        if (refund == null || player.getAbilities().instabuild) {
+    private static boolean canSwapRefund(ServerPlayer player, Item need, Item refund, int count) {
+        return canSwapRefund(player, need, count, refund, count);
+    }
+
+    private static boolean canSwapRefund(ServerPlayer player, Item need, int needCount, Item refund, int backCount) {
+        if (refund == null || backCount <= 0 || player.getAbilities().instabuild) {
             return true;
         }
         NonNullList<ItemStack> sim = copyPlayerItems(player);
-        if (need != null) {
-            removeFrom(sim, need, 1);
+        if (need != null && needCount > 0) {
+            removeFrom(sim, need, needCount);
         }
-        ItemStack left = new ItemStack(refund);
+        ItemStack left = new ItemStack(refund, backCount);
         mergeInto(sim, left);
         return left.isEmpty();
     }
@@ -1167,28 +1206,24 @@ public final class HangarOps {
             Messages.actionBar(player, "message.wrights.wright_cap", WrightsConfig.maxWrightsOwned());
             return swarm;
         }
-        if (!ItemSource.canAfford(player, Items.IRON_INGOT, IRON)
-                || !ItemSource.canAfford(player, Items.REDSTONE, REDSTONE)
-                || !ItemSource.canAfford(player, Items.AMETHYST_SHARD, AMETHYST)) {
-            if (tryCraftParts(player, Items.IRON_INGOT, IRON)
-                    || tryCraftParts(player, Items.REDSTONE, REDSTONE)
-                    || tryCraftParts(player, Items.AMETHYST_SHARD, AMETHYST)) {
+        // A new wright starts as a bare Scout chassis; its parts go in slot by slot.
+        Item chassis = PartSlot.CHASSIS.item(WrightTier.SCOUT);
+        if (!ItemSource.canAfford(player, chassis, 1)) {
+            if (tryCraftParts(player, chassis, 1)) {
                 Messages.actionBar(player, "message.wrights.digital_crafting");
                 return swarm;
             }
             if (!DigitalNetworks.craftFailureExplained()) {
-                Messages.actionBar(player, "message.wrights.drone_parts", IRON, REDSTONE, AMETHYST);
+                Messages.actionBar(player, "message.wrights.drone_parts");
             }
             return swarm;
         }
-        if (takeOrCraft(player, Items.IRON_INGOT, IRON)
-                || takeOrCraft(player, Items.REDSTONE, REDSTONE)
-                || takeOrCraft(player, Items.AMETHYST_SHARD, AMETHYST)) {
+        if (takeOrCraft(player, chassis, 1)) {
             return swarm;
         }
         Messages.actionBar(player, "message.wrights.drone_built", swarm.units().size() + 1);
-        HangarDock.show(player, List.of(Loadout.BASIC));
-        return swarm.addUnit();
+        HangarDock.show(player, List.of(Loadout.FRAME));
+        return swarm.addUnit(Loadout.FRAME, "");
     }
 
     /** Returns true when a craft was requested instead of taking items. */

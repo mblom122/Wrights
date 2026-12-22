@@ -34,11 +34,12 @@ public class PortModuleItem extends Item {
         return kind;
     }
 
-    /** The research a player needs before this module can be fitted or does anything. */
+    /** The research a player needs before this module can be fitted or does anything; null for the Fuel Generator, known from the start. */
+    @org.jetbrains.annotations.Nullable
     public static ResearchNode research(Kind kind) {
         return switch (kind) {
             case SOLAR -> ResearchNode.SOLAR;
-            case FUEL -> ResearchNode.FUEL;
+            case FUEL -> null;
             case KINETIC -> ResearchNode.KINETIC;
         };
     }

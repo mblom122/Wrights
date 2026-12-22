@@ -86,7 +86,7 @@ public final class DroneFleet {
 
     private static void paint(DroneEntity drone, BuildJob job) {
         BuildJob.Hand lead = job.hands().isEmpty() ? null : job.hands().get(0);
-        drone.setParts(lead == null ? com.wrights.drone.Loadout.BASIC : lead.parts());
+        drone.setParts(lead == null ? com.wrights.drone.Loadout.SCOUT : lead.parts());
     }
 
     static DroneEntity ensureHand(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, BlockPos workPos) {

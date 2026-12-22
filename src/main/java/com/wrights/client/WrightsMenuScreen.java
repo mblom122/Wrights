@@ -31,6 +31,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     private static final int PAGE_HELP = 5;
     private static final int PAGE_MINING = 6;
     static final int PORT_ROWS = 8;
+    /** The '?' help line along the bottom of the frame. */
+    private static final int HELP_H = 14;
     private static int savedPage = PAGE_BUILDING;
     private static int savedScroll;
     private static int savedHistoryScroll;
@@ -76,6 +78,18 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     private WrightsButton moveButton;
     private WrightsButton buildButton;
     WrightsButton closeButton;
+
+    /** Left edge of the Use/Build and Close buttons at the bottom right, or the panel's right edge when none show. */
+    int footerLeft() {
+        int left = panelX + panelW;
+        if (buildButton != null && buildButton.visible) {
+            left = Math.min(left, buildButton.getX());
+        }
+        if (closeButton != null && closeButton.visible) {
+            left = Math.min(left, closeButton.getX());
+        }
+        return left;
+    }
     private WrightsButton renameButton;
     private WrightsButton discardButton;
     private WrightsButton resumeButton;
@@ -552,10 +566,12 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     private void layout() {
         panelW = WrightsUi.fitW(540, this.width);
-        panelH = WrightsUi.fitH(miningPage || mirrorPage || shapePage || exchangePage || placePage ? 480 : 360, this.height);
+        // One height for every page, so the window does not jump when you move between pages.
+        panelH = WrightsUi.fitH(480, this.height - HELP_H);
         // Leave a lane on the right so JEI can stay open beside Manage / hangar.
         panelX = JeiPreview.left(this.width, panelW);
-        panelY = WrightsUi.centerY(panelH, this.height);
+        // The help line hangs under the panel's content, inside its frame.
+        panelY = WrightsUi.centerY(panelH + HELP_H, this.height);
         listX = panelX + 126;
         headingY = panelY + 36;
         searchY = panelY + 68;
@@ -818,7 +834,9 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         WrightsUi.scrim(graphics, this.width, this.height);
-        WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
+        WrightsUi.panel(graphics, panelX, panelY, panelW, panelH + HELP_H);
+        // The nav column sits on its own darker plate.
+        WrightsUi.steel(graphics, panelX + 8, navViewTop() - 6, 116, navViewH() + 10, PixelUi.STEEL_1);
         if ((mirrorPage || shapePage || exchangePage || placePage) && !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage) {
             int x = listX - 2;
             int width = panelX + panelW - 12 - x;
@@ -950,6 +968,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
                 shelfPanel.renderSortMenu(graphics, mouseX, mouseY);
             }
         }
+        drawHelpBar(graphics);
         // Always last so Jobs/Manage cards cannot cover the warning.
         if (!toolHeld()) {
             drawNeedController(graphics);
@@ -1058,7 +1077,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             return;
         }
         int x = panelX + 14;
-        WrightsUi.rail(graphics, x, y, 100, 22, active, WrightsUi.CYAN);
+        WrightsUi.rail(graphics, x, y, 100, 22, active, PixelUi.ORANGE);
         graphics.drawString(this.font, label, x + 8, y + 7, active ? WrightsUi.TEXT : WrightsUi.MUTED, false);
         if (soon) {
             graphics.drawString(this.font, Component.translatable("menu.wrights.soon"), x + 68, y + 7, WrightsUi.DISABLED, false);
@@ -1070,7 +1089,26 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         if (y < 0) {
             return;
         }
-        graphics.drawString(this.font, Component.translatable(key), panelX + 14, y + 2, WrightsUi.DISABLED, false);
+        graphics.drawString(this.font, Component.translatable(key).getString().toUpperCase(java.util.Locale.ROOT), panelX + 14, y + 2, PixelUi.ORANGE, true);
+    }
+
+    /** The '?' line under the panel: a notice while one shows, else how to use this page. */
+    private void drawHelpBar(GuiGraphics graphics) {
+        Component text = helpHint();
+        int color = WrightsUi.TEXT;
+        if (WrightsClientState.notice != null && System.currentTimeMillis() < WrightsClientState.noticeUntil
+                && !WrightsClientState.notice.getString().isEmpty()) {
+            text = WrightsClientState.notice;
+            color = WrightsClientState.noticeColor != 0 ? WrightsClientState.noticeColor : WrightsUi.TEXT;
+        }
+        WrightsUi.helpBar(graphics, panelX + 10, panelY + panelH + 1, panelW - 20, text, color);
+    }
+
+    private Component helpHint() {
+        String page = helpPage ? "help" : options ? "options" : infoPage ? "info" : managePage ? "manage"
+                : jobsPage ? "jobs" : miningPage ? "mining" : mirrorPage || shapePage || exchangePage || placePage ? "tool"
+                : "blueprints";
+        return Component.translatable("menu.wrights.help_bar." + page);
     }
 
     /** The page name on the title plate. */

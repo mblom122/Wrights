@@ -160,8 +160,8 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         lookChoice = lookedAt();
         int searchW = panelW - 24 - (lookChoice != null ? CELL + 4 : 0);
         lookX = panelX + 12 + searchW + 4;
-        lookY = panelY + 27;
-        search = new EditBox(this.font, panelX + 12, panelY + 28, searchW, 16, Component.translatable("menu.wrights.search"));
+        lookY = panelY + 30;
+        search = new EditBox(this.font, panelX + 12, panelY + 31, searchW, 16, Component.translatable("menu.wrights.search"));
         search.setHint(Component.translatable("menu.wrights.search"));
         search.setMaxLength(48);
         search.setResponder(value -> {

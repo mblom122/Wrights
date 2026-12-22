@@ -1,5 +1,5 @@
 """Generate the 3D Wrights models: wright drone, controller, blueprint slate, blueprint case,
-personal wrightport (worn dock), the two-block wrightport tower, and the iris hatch blades.
+personal wrightport (worn dock) and its iris blades. The placed Wrightport comes from tools/build_wrightport.py.
 
 Run from the repo root: python tools/gen_wright_models.py
 Textures land in textures/item/part next to the upgrade part textures.
@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gen_drone_parts import (  # noqa: E402
     COPPER, GUN, MODELS, S, STEEL, add, bevel, bolt, cyl, get, image, mix, mul, noisy, put, save,
-    PARENT, tex_blade,
+    PARENT,
 )
 
 ASSETS = MODELS.parent.parent
@@ -301,40 +301,6 @@ def tex_port_panel():
     save(img, "port_panel")
 
 
-def tex_port_core():
-    rng = random.Random(24)
-    img = image()
-    base = (56, 60, 70)
-    for y in range(S):
-        for x in range(S):
-            c = noisy(rng, base, 3)
-            if x < 9 or x > 22:
-                rib = x % 3
-                c = add(c, 20 if rib == 0 else (-16 if rib == 2 else 0))
-            put(img, x, y, c)
-    bevel(img, 26, -40)
-    for y in (2, 29):
-        for x in range(2, 30):
-            put(img, x, y, add(base, -26))
-    for cx, cy in ((12, 4), (19, 4), (12, 27), (19, 27)):
-        bolt(img, cx, cy)
-    save(img, "port_core")
-
-
-def tex_port_gauge():
-    """Dark plate behind the tower's energy bars."""
-    img = image()
-    for y in range(S):
-        for x in range(S):
-            t = 1 - abs(x - 15.5) / 15.5
-            put(img, x, y, mix((14, 15, 18), (30, 33, 38), t))
-    for i in range(S):
-        for d in (0, S - 1):
-            put(img, i, d, (54, 58, 66))
-            put(img, d, i, (54, 58, 66))
-    save(img, "port_gauge")
-
-
 # Lit colour of the energy bars, by how many of the six are lit. See EnergyBars.java.
 ENERGY = dict(off=(34, 37, 42), red=(226, 52, 40), yellow=(246, 196, 44), green=(60, 220, 92))
 BARS = 6
@@ -358,24 +324,6 @@ def tex_energy():
         save(img, f"energy_{name}")
 
 
-def tex_bay():
-    img = image()
-    c0 = (S - 1) / 2
-    for y in range(S):
-        for x in range(S):
-            r = math.hypot(x - c0, y - c0)
-            c = mix((14, 15, 18), (40, 44, 50), min(1, r / 16))
-            if abs(r - 11.5) < 0.9:
-                c = AMBER if int(math.degrees(math.atan2(y - c0, x - c0)) // 15) % 2 else mul(AMBER, 0.55)
-            elif abs(r - 6) < 0.6:
-                c = (60, 160, 200)
-            if abs(x - c0) < 0.6 or abs(y - c0) < 0.6:
-                if 2 < r < 5:
-                    c = (120, 200, 230)
-            put(img, x, y, c)
-    save(img, "bay")
-
-
 def tex_iris_blade():
     img = image()
     for y in range(S):
@@ -395,20 +343,6 @@ def tex_iris_blade():
     save(img, "iris_blade")
 
 
-def tex_pillar():
-    img = image()
-    for y in range(S):
-        for x in range(S):
-            rib = x % 4
-            c = add(STEEL, [22, 4, -18, -44][rib] - 30)
-            if y % 16 in (0, 1):
-                c = add(GUN, -10 if y % 16 else 20)
-            put(img, x, y, c)
-    for cy in (8, 24):
-        bolt(img, 15, cy)
-    save(img, "pillar")
-
-
 def tex_lamp():
     img = image()
     c0 = (S - 1) / 2
@@ -423,33 +357,6 @@ def tex_lamp():
         put(img, i, S - 1, (90, 90, 90))
         put(img, S - 1, i, (90, 90, 90))
     save(img, "lamp")
-
-
-def tex_port_door():
-    rng = random.Random(25)
-    img = image()
-    base = (78, 84, 96)
-    for y in range(S):
-        for x in range(S):
-            put(img, x, y, noisy(rng, base, 3))
-    for i in range(S):
-        for d in range(3):
-            put(img, i, d, add(GUN, 10 - d * 6))
-            put(img, d, i, add(GUN, 10 - d * 6))
-            put(img, i, S - 1 - d, add(GUN, -20 + d * 6))
-            put(img, S - 1 - d, i, add(GUN, -20 + d * 6))
-    for y in range(4, 9):
-        for x in range(4, 28):
-            put(img, x, y, (232, 182, 44) if ((x + y) // 3) % 2 else (30, 30, 34))
-    for y in range(14, 18):
-        for x in range(10, 22):
-            put(img, x, y, (26, 28, 32) if y in (14, 17) else add(STEEL, 20))
-    for y in range(22, 27):
-        for x in range(6, 14):
-            put(img, x, y, (222, 216, 198) if (x + y) % 5 else (60, 60, 60))
-    for cx, cy in ((5, 12), (26, 12), (5, 27), (26, 27)):
-        bolt(img, cx, cy)
-    save(img, "port_door")
 
 
 def tex_pack_bay():
@@ -645,7 +552,6 @@ class Iris:
         return out
 
 
-BLOCK_IRIS = Iris("y", (8, 8), 30.1, 1.0)
 PACK_IRIS = Iris("z", (8, 18), 10.7, 0.6, thick=0.04, step=0.03)
 
 
@@ -658,45 +564,6 @@ def textures(**keys):
     out = {k: (v if ":" in v else T(v)) for k, v in keys.items()}
     out.setdefault("particle", T("frame"))
     return out
-
-
-# ---------------------------------------------------------------- wright drone
-
-# Rotor mount plates, matching PODS in client/WrightModel.java. A rotor part stands on each plate top (y 7).
-PODS = [(3.25, 3.25), (12.75, 3.25), (3.25, 12.75), (12.75, 12.75)]
-
-
-def drone_body():
-    """The bare chassis. Rotors stand on the four plates, the Power Core on the raised top plate (y 9.25),
-    and the Fabricator Head hangs under the belly plate (y 5)."""
-    shell = {"side": "#shell", "up": "#shell", "down": "#frame"}
-    els = [
-        cube([5, 6, 5], [11, 8.5, 11], shell),
-        cube([6, 8.5, 6], [10, 9.25, 10], {"side": "#steel", "up": "#frame"}),
-        cube([7.25, 9.25, 6.5], [8.75, 9.45, 9.5], "#accent", tint=True),
-        cube([5.5, 5, 5.5], [10.5, 6, 10.5], "#frame"),
-        cube([6.5, 6.1, 4.1], [9.5, 8.1, 5], "#frame"),
-        cube([7, 6.5, 3.8], [9, 7.7, 4.1], "#lens", glow=True),
-        cube([4.85, 6.6, 6], [5, 7.8, 10], "#accent", tint=True),
-        cube([11, 6.6, 6], [11.15, 7.8, 10], "#accent", tint=True),
-        cube([6.5, 4.6, 6.5], [9.5, 5, 9.5], {"side": "#steel", "down": "#frame", "up": "#frame"}),
-        cube([10.6, 6.7, 6.6], [11.6, 7.6, 7.4], "#led", glow=True),
-    ]
-    for x0, x1 in ((1.3, 6), (10, 14.7)):
-        for ang in (45, -45):
-            els.append(cube([x0, 6.4, 7.5], [x1, 7, 8.5], {"side": "#frame", "end": "#steel"}, rot("y", ang, [8, 6.7, 8])))
-    for px, pz in PODS:
-        els.append(cube([px - 1.1, 6.5, pz - 1.1], [px + 1.1, 7, pz + 1.1], {"side": "#steel", "end": "#frame"}))
-        els.append(cube([px - 0.5, 6.1, pz - 0.5], [px + 0.5, 6.5, pz + 0.5], "#led", glow=True))
-    for x0 in (4.6, 10.6):
-        els.append(cube([x0, 0.8, 4], [x0 + 0.8, 1.3, 12], "#steel"))
-        for z in (5.5, 10):
-            els.append(cube([x0 + 0.15, 1.3, z], [x0 + 0.6, 6.4, z + 0.5], "#frame"))
-    return els
-
-
-DRONE_TEX = dict(shell="shell", frame="frame", steel="steel", motor="motor", motor_top="motor_top",
-                 lens="lens_mk3", led="led_mk1", blade="blade_drone")
 
 
 # ---------------------------------------------------------------- controller
@@ -838,75 +705,6 @@ PACK_TEX = dict(frame="frame", steel="steel", bay="pack_bay", cell="cell", led="
                 blade="iris_blade", lamp="lamp")
 
 
-# ---------------------------------------------------------------- wrightport tower
-
-LAMPS = [(-0.75, -0.75), (14.75, -0.75), (-0.75, 14.75), (14.75, 14.75)]
-
-
-def tower():
-    els = [
-        cube([-1, 0, -1], [17, 2, 17], {"side": "#hazard", "end": "#frame"}),
-        cube([0, 2, 0], [16, 14, 16], {"side": "#panel", "end": None}),
-        cube([4, 3, -0.4], [12, 12.5, 0], {"north": "#door", "side": "#steel", "end": "#steel"}),
-        cube([16, 4, 4], [16.8, 12, 12], "#heatsink"),
-        cube([-0.8, 4, 4], [0, 12, 12], "#heatsink"),
-        cube([-0.5, 14, -0.5], [16.5, 16, 16.5], {"side": "#band", "end": "#frame"}),
-        cube([1, 16, 1], [15, 28, 15], {"side": "#core", "end": None}),
-        cube([11.5, 2, 16], [12.75, 28, 16.75], {"side": "#nozzle_side", "end": "#steel"}),
-        cube([-0.75, 2, 3.25], [0, 14, 4.5], {"side": "#nozzle_side", "end": "#steel"}),
-        cube([-1, 28, -1], [17, 30, 17], {"side": "#frame", "up": "#bay", "down": "#frame"}),
-        cube([-1, 30, -1], [17, 31, 3], {"side": "#steel", "end": "#frame"}),
-        cube([-1, 30, 13], [17, 31, 17], {"side": "#steel", "end": "#frame"}),
-        cube([-1, 30, 3], [3, 31, 13], {"side": "#steel", "end": "#frame"}),
-        cube([13, 30, 3], [17, 31, 13], {"side": "#steel", "end": "#frame"}),
-    ]
-    for x, z in ((-1, -1), (14.5, -1), (-1, 14.5), (14.5, 14.5)):
-        els.append(cube([x, 2, z], [x + 2.5, 28, z + 2.5], {"side": "#pillar", "end": None}))
-    for frm, to in (
-        ([5.5, 18, 0.6], [10.5, 26, 1]), ([5.5, 18, 15], [10.5, 26, 15.4]),
-        ([0.6, 18, 5.5], [1, 26, 10.5]), ([15, 18, 5.5], [15.4, 26, 10.5]),
-    ):
-        els.append(cube(frm, to, "#gauge"))
-    for z0, z1 in ((0.4, 1.2), (14.8, 15.6)):
-        for y in (17.4, 26):
-            els.append(cube([5, y, z0], [11, y + 0.6, z1], "#steel"))
-    for x0, x1 in ((0.4, 1.2), (14.8, 15.6)):
-        for y in (17.4, 26):
-            els.append(cube([x0, y, 5], [x1, y + 0.6, 11], "#steel"))
-    for frm, to in (
-        ([2, 31, -0.6], [14, 31.2, 0]), ([2, 31, 16], [14, 31.2, 16.6]),
-        ([-0.6, 31, 2], [0, 31.2, 14]), ([16, 31, 2], [16.6, 31.2, 14]),
-    ):
-        els.append(cube(frm, to, "#led", glow=True))
-    els += ring((8, 8), 31, 31.6, 7.2, 3.2, "#bezel")
-    return els
-
-
-def tower_lamps():
-    return [cube([x, 31, z], [x + 2, 32, z + 2], "#lamp", tint=True, glow=True) for x, z in LAMPS]
-
-
-def tower_bars():
-    """Six bars on each gauge plate, bottom up, textured #e0..#e5. Drawn by the block entity renderer in the world."""
-    els = []
-    for i in range(BARS):
-        y0 = 18.5 + i * 1.21
-        y1 = y0 + 0.95
-        els += [
-            cube([6, y0, 0.5], [10, y1, 0.6], f"#e{i}", glow=True),
-            cube([6, y0, 15.4], [10, y1, 15.5], f"#e{i}", glow=True),
-            cube([0.5, y0, 6], [0.6, y1, 10], f"#e{i}", glow=True),
-            cube([15.4, y0, 6], [15.5, y1, 10], f"#e{i}", glow=True),
-        ]
-    return els
-
-
-TOWER_TEX = dict(frame="frame", steel="steel", hazard="hazard", panel="port_panel", door="port_door",
-                 heatsink="heatsink", band="duct_mk1", core="port_core", gauge="port_gauge",
-                 nozzle_side="nozzle_side", bay="bay", pillar="pillar", led="led_mk1", bezel="duct_mk1",
-                 blade="iris_blade", lamp="lamp")
-
-
 # ---------------------------------------------------------------- displays
 
 ITEM_DISPLAY = json.loads((MODELS / "drone_part.json").read_text(encoding="utf-8"))["display"]
@@ -920,40 +718,25 @@ FLAT_DISPLAY = {
 }
 
 PACK_DISPLAY = {
-    # Slightly smaller and higher in the GUI slot (energy strip under Manage is separate UI).
-    "gui": {"rotation": [20, 160, 0], "translation": [-1.6, -5.5, 0], "scale": [0.56, 0.56, 0.56]},
-    "ground": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [0.3, 0.3, 0.3]},
-    "fixed": {"rotation": [0, 180, 0], "translation": [0, -4, 0], "scale": [0.6, 0.6, 0.6]},
-    "head": {"rotation": [0, 180, 0], "translation": [0, -2, 0], "scale": [0.6, 0.6, 0.6]},
-    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, -1, 0], "scale": [0.375, 0.375, 0.375]},
-    "thirdperson_lefthand": {"rotation": [75, 45, 0], "translation": [0, -1, 0], "scale": [0.375, 0.375, 0.375]},
-    "firstperson_righthand": {"rotation": [0, 135, 0], "translation": [0, -2, 0], "scale": [0.4, 0.4, 0.4]},
-    "firstperson_lefthand": {"rotation": [0, 315, 0], "translation": [0, -2, 0], "scale": [0.4, 0.4, 0.4]},
-}
-
-TOWER_DISPLAY = {
-    "gui": {"rotation": [30, 225, 0], "translation": [0, -4.25, 0], "scale": [0.36, 0.36, 0.36]},
-    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.2, 0.2, 0.2]},
-    "fixed": {"rotation": [0, 0, 0], "translation": [0, -4, 0], "scale": [0.4, 0.4, 0.4]},
-    "head": {"rotation": [0, 0, 0], "translation": [0, 6, 0], "scale": [0.5, 0.5, 0.5]},
-    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 0, 0], "scale": [0.25, 0.25, 0.25]},
-    "thirdperson_lefthand": {"rotation": [75, 45, 0], "translation": [0, 0, 0], "scale": [0.25, 0.25, 0.25]},
-    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, -1, 0], "scale": [0.25, 0.25, 0.25]},
-    "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, -1, 0], "scale": [0.25, 0.25, 0.25]},
+    # The renderer centres the pack in the item box; its ring faces north.
+    "gui": {"rotation": [20, 160, 0], "translation": [0, 0, 0], "scale": [0.95, 0.95, 0.95]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.45, 0.45, 0.45]},
+    "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.85, 0.85, 0.85]},
+    "head": {"rotation": [0, 180, 0], "translation": [0, 13, 0], "scale": [0.8, 0.8, 0.8]},
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
+    "thirdperson_lefthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.45, 0.45, 0.45]},
+    "firstperson_righthand": {"rotation": [0, 135, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
+    "firstperson_lefthand": {"rotation": [0, 315, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
 }
 
 
 def main():
     for fn in (tex_shell, tex_accent, tex_screen, tex_grip, tex_slate, tex_holo, tex_case, tex_label, tex_led_off,
-               tex_port_panel, tex_port_core, tex_port_gauge, tex_bay, tex_iris_blade, tex_pillar, tex_lamp,
-               tex_port_door, tex_pack_bay, tex_cell, tex_strap, tex_energy):
+               tex_port_panel, tex_iris_blade, tex_lamp, tex_pack_bay, tex_cell, tex_strap, tex_energy):
         fn()
-    tex_blade("drone", (206, 212, 220), (246, 248, 250))
 
-    # Wright: only the chassis is a model. Rotors and the Fabricator Head are drawn on it from the fitted
-    # parts, by the entity renderer in the world and by the item renderer for the icon.
-    write(PART_MODELS / "drone_body.json", {"textures": textures(**{**DRONE_TEX, "accent": "accent"}),
-                                            "elements": drone_body()})
+    # Wright: drawn from the Blockbench meshes in assets/wrights/drone by the entity renderer in the world and
+    # by the item renderer for the icon (art/tools/export_drone_models.py).
     write(MODELS / "wright.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
                                    "textures": {"particle": T("shell")}, "display": PARENT["display"]})
 
@@ -1003,28 +786,13 @@ def main():
     # Energy bars: one base model with #e0..#e5, and a texture-only child per lit count (0..6).
     write(PART_MODELS / "pack_cells.json", {"textures": textures(**energy_textures(0)), "elements": pack_bars()})
     write_energy_variants(PART_MODELS, "pack_cells", "wrights:part/pack_cells")
-    write(MODELS / "personal_wrightport.json", {"gui_light": "side",
-                                                "textures": textures(**PACK_TEX, **energy_textures(0)),
-                                                "elements": pack(item=True), "display": PACK_DISPLAY,
-                                                "overrides": energy_overrides("wrights:item/personal_wrightport")})
-    write_energy_variants(MODELS, "personal_wrightport_energy", "wrights:item/personal_wrightport", 1)
+    # Personal wrightport: worn and as an item it is drawn from the Blockbench mesh (art/tools/export_personal_port.py).
+    write(MODELS / "personal_wrightport.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
+                                                "textures": {"particle": T("frame")}, "display": PACK_DISPLAY})
 
-    # Wrightport tower: two blocks tall. The lower half draws everything; the upper half is collision only.
-    write(BLOCK_MODELS / "wrightport.json", {"ambientocclusion": False, "textures": textures(**TOWER_TEX),
-                                             "elements": tower()})
+    # Wrightport: the block, item, iris, lamp and bar models come from the Blockbench model through
+    # tools/build_wrightport.py. The upper half is collision only.
     write(BLOCK_MODELS / "wrightport_upper.json", {"textures": {"particle": T("frame")}, "elements": []})
-    write(PART_MODELS / "iris_blade.json", {"textures": textures(**TOWER_TEX),
-                                            "elements": [BLOCK_IRIS.blade_model("#blade")]})
-    write(PART_MODELS / "wrightport_lamps.json", {"textures": textures(**TOWER_TEX), "elements": tower_lamps()})
-    write(PART_MODELS / "wrightport_bars.json", {"textures": textures(**energy_textures(0)), "elements": tower_bars()})
-    write_energy_variants(PART_MODELS, "wrightport_bars", "wrights:part/wrightport_bars")
-    write(MODELS / "wrightport.json", {"ambientocclusion": False, "gui_light": "side",
-                                       "textures": textures(**TOWER_TEX, **energy_textures(0)),
-                                       "elements": tower() + BLOCK_IRIS.closed_blades("#blade") + tower_lamps()
-                                       + tower_bars(),
-                                       "display": TOWER_DISPLAY,
-                                       "overrides": energy_overrides("wrights:item/wrightport")})
-    write_energy_variants(MODELS, "wrightport_energy", "wrights:item/wrightport", 1)
     write(BLOCKSTATES / "wrightport.json", {"variants": {
         "half=lower": {"model": "wrights:block/wrightport"},
         "half=upper": {"model": "wrights:block/wrightport_upper"},

@@ -5,10 +5,6 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
@@ -16,25 +12,44 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
+import com.wrights.item.PortTier;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
 
-/** Hangar UI for a carried personal wrightport (no placed-port tools). */
-public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangarMenu> implements ManageHost, JeiPreview {
+/**
+ * The Personal Wrightport: a carried steel case with a porthole. The selected wright's parts sit in the
+ * porthole, the charge runs round it as a ring of cells; modules, bays and actions are on the right.
+ */
+public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMenu> implements ManageHost, JeiPreview {
+    private static final HangarSpec SPEC = HangarSpec.PERSONAL;
+    private static final int CX = 86;
+    private static final int CY = 136;
+    private static final int RING_R0 = 63;
+    private static final int RING_R1 = 68;
+    private static final int LCD_X = CX - 16;
+    private static final int LCD_Y = CY + 58;
+    private static final int LCD_W = 32;
+    private static final int AREA_X = 266;
+    private static final int AREA_Y = 168;
+    private static final int MK_X = 260;
+    private static final int MK_Y = 25;
+
     private final WrightManagePanel manage = new WrightManagePanel();
 
     public PersonalHangarScreen(PersonalHangarMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        this.imageWidth = HangarGui.WIDTH;
-        this.imageHeight = HangarGui.SCREEN_H;
+        this.imageWidth = SPEC.width;
+        this.imageHeight = SPEC.screenHeight();
     }
 
     @Override
     protected void init() {
-        this.imageWidth = HangarGui.WIDTH;
-        this.imageHeight = HangarGui.SCREEN_H;
+        this.imageWidth = SPEC.width;
+        this.imageHeight = SPEC.screenHeight();
         super.init();
         this.leftPos = JeiPreview.left(this.width, this.imageWidth);
         this.topPos = Math.max(4, (this.height - this.imageHeight) / 3);
@@ -46,8 +61,6 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
             return;
         }
         manage.setActive(true);
-        clearWidgets();
-        manage.addWidgets(this);
         PacketDistributor.sendToServer(new BlueprintPayloads.PortHold(menu.kind(), menu.index(), true));
     }
 
@@ -57,30 +70,188 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
         super.onClose();
     }
 
+    private ItemStack port() {
+        return menu.getSlot(0).getItem();
+    }
+
+    // ------------------------------------------------------------------ drawing
+
     @Override
-    public void addButton(WrightsButton button) {
-        addRenderableWidget(button);
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        HangarScreenEvents.postRender(this, graphics, mouseX, mouseY);
     }
 
     @Override
-    public void addField(EditBox box) {
-        addRenderableWidget(box);
+    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        SPEC.blit(graphics, leftPos, topPos);
+        ItemStack port = port();
+        double t = EnergyCell.seconds();
+        float level = EnergyCell.level(PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
+        drawSweep(graphics, t);
+        EnergyCell.ring(graphics, leftPos + CX, topPos + CY, RING_R0, RING_R1, level, t);
+        EnergyCell.readout(graphics, font, leftPos + LCD_X, topPos + LCD_Y, LCD_W, level);
+        PixelUi.centered(graphics, leftPos + MK_X + 14, topPos + MK_Y + 3, "MK " + WrightportScreen.roman(PortTier.of(port)), PixelUi.ORANGE, 0);
+        drawStatus(graphics);
+        boolean live = !manage.dialogOpen();
+        PortItemsPanel.draw(graphics, font, leftPos, topPos, port, mouseX, mouseY, live);
+        HangarSpec.tool(graphics, leftPos + AREA_X, topPos + AREA_Y, 0, true, WrightportBounds.personalShowing(),
+                live && overArea(mouseX, mouseY));
+        manage.render(this, graphics, mouseX, mouseY);
+    }
+
+    /** The porthole's radar sweep, a faint line turning once every four seconds. */
+    private void drawSweep(GuiGraphics graphics, double t) {
+        double angle = Math.toRadians((t * 90.0D) % 360.0D);
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        for (int k = 4; k < 52; k++) {
+            int x = leftPos + CX + (int) Math.round(k * cos);
+            int y = topPos + CY + (int) Math.round(k * sin);
+            graphics.fill(x, y, x + 1, y + 1, PixelUi.alpha(PixelUi.CYAN, 0x18 + k));
+        }
+    }
+
+    /** The selected wright's chassis tier above the porthole, with a lamp: green ready, amber missing parts. */
+    private void drawStatus(GuiGraphics graphics) {
+        Loadout parts = manage.selectedParts(this);
+        int x = leftPos + CX + 32;
+        int y = topPos + 51;
+        if (parts == null) {
+            return;
+        }
+        int tier = parts.chassis();
+        graphics.drawString(font, Component.translatable(WrightTier.nameKey(tier)), x, y, WrightTier.textColor(tier), false);
+        int lamp = manage.selectedAway(this) ? PixelUi.RED : parts.complete() ? PixelUi.GREEN : PixelUi.AMBER;
+        int lx = leftPos + CX + 27;
+        int ly = topPos + 54;
+        graphics.fill(lx - 2, ly - 2, lx + 3, ly + 3, PixelUi.STEEL_0);
+        graphics.fill(lx - 1, ly - 1, lx + 2, ly + 2, lamp);
+    }
+
+    private boolean overArea(double mouseX, double mouseY) {
+        return PixelUi.in(mouseX, mouseY, leftPos + AREA_X, topPos + AREA_Y, 22, 22);
+    }
+
+    private boolean overEnergy(double mouseX, double mouseY) {
+        double dx = mouseX - (leftPos + CX);
+        double dy = mouseY - (topPos + CY);
+        double r = Math.sqrt(dx * dx + dy * dy);
+        return (r >= RING_R0 - 2 && r <= RING_R1 + 2) || PixelUi.in(mouseX, mouseY, leftPos + LCD_X, topPos + LCD_Y, LCD_W, 11);
     }
 
     @Override
-    public void focus(GuiEventListener listener) {
-        setFocused(listener);
+    protected void renderOver(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        manage.renderOverlay(this, graphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected void renderTips(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (manage.dialogOpen() || !menu.getCarried().isEmpty()) {
+            return;
+        }
+        ItemStack port = port();
+        ItemStack hovered = PortItemsPanel.hoverStack(leftPos, topPos, port, mouseX, mouseY);
+        if (!hovered.isEmpty()) {
+            graphics.renderTooltip(font, hovered, mouseX, mouseY);
+            return;
+        }
+        java.util.List<Component> lines = PortItemsPanel.hoverLines(leftPos, topPos, port, mouseX, mouseY);
+        if (lines.isEmpty() && PixelUi.in(mouseX, mouseY, leftPos + MK_X, topPos + MK_Y, 28, 11)) {
+            lines = PortItemsPanel.tierLines(port);
+        }
+        if (lines.isEmpty() && overEnergy(mouseX, mouseY)) {
+            lines = EnergyCell.tooltip(PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
+        }
+        if (!lines.isEmpty()) {
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+            return;
+        }
+        super.renderTips(graphics, mouseX, mouseY);
+    }
+
+    @Override
+    public Component helpAt(int mouseX, int mouseY) {
+        if (overArea(mouseX, mouseY)) {
+            return Component.translatable("screen.wrights.boundary_personal");
+        }
+        int slot = PortItemsPanel.hit(leftPos, topPos, mouseX, mouseY);
+        if (slot == com.wrights.item.PortItems.FUEL) {
+            return Component.translatable("screen.wrights.help_fuel");
+        }
+        if (slot >= 0) {
+            return Component.translatable("screen.wrights.help_module");
+        }
+        if (overEnergy(mouseX, mouseY)) {
+            return Component.translatable("screen.wrights.help_energy_personal");
+        }
+        if (PixelUi.in(mouseX, mouseY, leftPos + MK_X, topPos + MK_Y, 28, 11)) {
+            return Component.translatable("screen.wrights.help_port_tier");
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ input
+
+    @Override
+    protected boolean clicked(double mouseX, double mouseY, int button) {
+        if (manage.dialogOpen()) {
+            manage.mouseClicked(this, mouseX, mouseY, button);
+            return true;
+        }
+        if (button == 0 && overArea(mouseX, mouseY)) {
+            WrightportBounds.togglePersonal();
+            click();
+            return true;
+        }
+        if (clickPortItem(mouseX, mouseY, button)) {
+            return true;
+        }
+        return manage.mouseClicked(this, mouseX, mouseY, button);
+    }
+
+    /** Module and fuel slots are not menu slots: the click goes to the server, which changes the port itself. */
+    private boolean clickPortItem(double mouseX, double mouseY, int button) {
+        if (button != 0 && button != 1) {
+            return false;
+        }
+        int slot = PortItemsPanel.hit(leftPos, topPos, mouseX, mouseY);
+        if (slot < 0) {
+            return false;
+        }
+        PacketDistributor.sendToServer(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), slot, button, hasShiftDown()));
+        return true;
+    }
+
+    @Override
+    protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
+        if (manage.dialogOpen()) {
+            return;
+        }
+        if (type == ClickType.QUICK_MOVE && slot != null && manage.tryQuickFitPart(this, slot.getItem())) {
+            return;
+        }
+        super.slotClicked(slot, slotId, mouseButton, type);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == 256 && manage.closeTop()) {
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    // ------------------------------------------------------------------ ManageHost
+
+    @Override
+    public HangarSpec spec() {
+        return SPEC;
     }
 
     @Override
     public void edit(int action, int index) {
         PacketDistributor.sendToServer(new BlueprintPayloads.PortEdit(menu.kind(), menu.index(), action, index));
-    }
-
-    @Override
-    public void rename(int unit, String name) {
-        PacketDistributor.sendToServer(new BlueprintPayloads.RenameWright(
-                1, "", net.minecraft.core.BlockPos.ZERO, menu.kind(), menu.index(), unit, name));
     }
 
     @Override
@@ -110,22 +281,12 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
 
     @Override
     public Swarm swarm() {
-        return Swarm.from(menu.getSlot(0).getItem());
+        return Swarm.from(port());
     }
 
     @Override
     public boolean away(UUID id) {
         return WrightsClientState.wrightAway(id);
-    }
-
-    @Override
-    public void relayout() {
-        manage.layoutChrome(this);
-    }
-
-    @Override
-    public boolean embedded() {
-        return true;
     }
 
     @Override
@@ -139,13 +300,13 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
     }
 
     @Override
-    public int areaW() {
-        return HangarGui.WIDTH;
+    public boolean toolHeld() {
+        return true;
     }
 
     @Override
-    public int areaH() {
-        return HangarGui.PANEL_H;
+    public boolean requireTool() {
+        return true;
     }
 
     @Override
@@ -176,213 +337,5 @@ public class PersonalHangarScreen extends AbstractContainerScreen<PersonalHangar
     @Override
     public int jeiScreenHeight() {
         return height;
-    }
-
-    @Override
-    public boolean toolHeld() {
-        return true;
-    }
-
-    @Override
-    public boolean requireTool() {
-        return true;
-    }
-
-    @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        HangarGui.blitPanel(graphics, leftPos, topPos);
-        HangarGui.drawInventoryPanel(graphics, leftPos, topPos);
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (WrightsGuiScale.active()) {
-            graphics.fill(0, 0, this.width, this.height, 0xC0101010);
-        }
-        int localX = WrightsGuiScale.localX(mouseX, this.width);
-        int localY = WrightsGuiScale.localY(mouseY, this.height);
-        WrightsGuiScale.begin(graphics, this.width, this.height);
-        try {
-            this.renderBackground(graphics, localX, localY, partialTick);
-            renderBg(graphics, partialTick, localX, localY);
-            manage.render(this, graphics, localX, localY);
-            ItemStack port = menu.getSlot(0).getItem();
-            HangarGui.drawEnergyGauge(graphics, leftPos, topPos,
-                    PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
-            drawBoundaryButton(graphics, localX, localY);
-            boolean modal = manage.dialogOpen();
-            PortItemsPanel.draw(graphics, this.font, leftPos, topPos, port, localX, localY, !modal);
-            this.hoveredSlot = null;
-            if (!modal) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(leftPos, topPos, 0.0F);
-                for (var slot : this.menu.slots) {
-                    if (!slot.isActive()) {
-                        continue;
-                    }
-                    this.renderSlot(graphics, slot);
-                    if (this.isHovering(slot.x, slot.y, 16, 16, localX, localY)) {
-                        this.hoveredSlot = slot;
-                        AbstractContainerScreen.renderSlotHighlight(graphics, slot.x, slot.y, 0);
-                    }
-                }
-                graphics.pose().popPose();
-            }
-            for (Renderable widget : this.renderables) {
-                widget.render(graphics, localX, localY, partialTick);
-            }
-            manage.renderOverlay(this, graphics, localX, localY);
-            var carried = this.menu.getCarried();
-            if (!carried.isEmpty()) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(0.0F, 0.0F, 500.0F);
-                graphics.renderItem(carried, localX - 8, localY - 8);
-                graphics.renderItemDecorations(this.font, carried, localX - 8, localY - 8);
-                graphics.pose().popPose();
-            }
-            Component boundaryTip = boundaryTip(localX, localY);
-            if (boundaryTip != null) {
-                graphics.renderTooltip(this.font, boundaryTip, localX, localY);
-            }
-            if (!modal && carried.isEmpty()) {
-                drawPortItemTip(graphics, port, localX, localY);
-            }
-            this.renderTooltip(graphics, localX, localY);
-        } finally {
-            WrightsGuiScale.end(graphics);
-        }
-        // Screen coords (not localX/Y): JEI lays out beside the hangar in unscaled GUI space.
-        HangarScreenEvents.postRender(this, graphics, mouseX, mouseY);
-    }
-
-    private void drawBoundaryButton(GuiGraphics graphics, int mouseX, int mouseY) {
-        int size = HangarGui.BTN_SLOT;
-        int x = HangarGui.buttonX(leftPos);
-        int y = HangarGui.buttonY(topPos, HangarGui.BTN_BOUNDARY);
-        boolean hover = mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
-        boolean on = WrightportBounds.personalShowing();
-        HangarGui.blitButton(graphics, leftPos, topPos, HangarGui.BTN_BOUNDARY,
-                HangarGui.buttonState(true, on, hover));
-    }
-
-    /** Tooltip for the module slots, the fuel slot and the burn bar. */
-    private void drawPortItemTip(GuiGraphics graphics, ItemStack port, int mouseX, int mouseY) {
-        ItemStack hovered = PortItemsPanel.hoverStack(leftPos, topPos, port, mouseX, mouseY);
-        if (!hovered.isEmpty()) {
-            graphics.renderTooltip(this.font, hovered, mouseX, mouseY);
-            return;
-        }
-        java.util.List<Component> lines = PortItemsPanel.hoverLines(leftPos, topPos, port, mouseX, mouseY);
-        if (!lines.isEmpty()) {
-            graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
-        }
-    }
-
-    /** Module and fuel slots are not menu slots: the click goes to the server, which changes the port itself. */
-    private boolean clickPortItem(double mouseX, double mouseY, int button) {
-        if (button != 0 && button != 1) {
-            return false;
-        }
-        int slot = PortItemsPanel.hit(leftPos, topPos, mouseX, mouseY);
-        if (slot < 0) {
-            return false;
-        }
-        PacketDistributor.sendToServer(new BlueprintPayloads.PortItemClick(menu.kind(), menu.index(), slot, button, hasShiftDown()));
-        return true;
-    }
-
-    private boolean clickBoundaryButton(double mouseX, double mouseY) {
-        int hit = HangarGui.buttonHit(leftPos, topPos, mouseX, mouseY);
-        if (hit != HangarGui.BTN_BOUNDARY) {
-            return false;
-        }
-        WrightportBounds.togglePersonal();
-        return true;
-    }
-
-    private Component boundaryTip(int mouseX, int mouseY) {
-        int hit = HangarGui.buttonHit(leftPos, topPos, mouseX, mouseY);
-        if (hit != HangarGui.BTN_BOUNDARY) {
-            return null;
-        }
-        return Component.translatable("screen.wrights.boundary_personal");
-    }
-
-    @Override
-    protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
-        if (type == ClickType.QUICK_MOVE && slot != null
-                && manage.tryQuickFitPart(this, slot.getItem())) {
-            return;
-        }
-        super.slotClicked(slot, slotId, mouseButton, type);
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        double localX = WrightsGuiScale.localX(mouseX, this.width);
-        double localY = WrightsGuiScale.localY(mouseY, this.height);
-        if (button == 0 && clickBoundaryButton(localX, localY)) {
-            return true;
-        }
-        if (!manage.dialogOpen() && clickPortItem(localX, localY, button)) {
-            return true;
-        }
-        if (manage.mouseClicked(this, localX, localY, button)) {
-            return true;
-        }
-        for (GuiEventListener child : this.children()) {
-            if (child.mouseClicked(localX, localY, button)) {
-                setFocused(child);
-                return true;
-            }
-        }
-        return super.mouseClicked(localX, localY, button);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return super.mouseReleased(
-                WrightsGuiScale.localX(mouseX, this.width),
-                WrightsGuiScale.localY(mouseY, this.height),
-                button);
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return super.mouseDragged(
-                WrightsGuiScale.localX(mouseX, this.width),
-                WrightsGuiScale.localY(mouseY, this.height),
-                button,
-                WrightsGuiScale.localDelta(dragX),
-                WrightsGuiScale.localDelta(dragY));
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        double localX = WrightsGuiScale.localX(mouseX, this.width);
-        double localY = WrightsGuiScale.localY(mouseY, this.height);
-        if (manage.mouseScrolled(this, localX, localY, scrollY)) {
-            return true;
-        }
-        return super.mouseScrolled(localX, localY, scrollX, scrollY);
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (manage.keyPressed(this, keyCode, scanCode, modifiers)) {
-            return true;
-        }
-        if (getFocused() instanceof EditBox box && box.isFocused()) {
-            box.keyPressed(keyCode, scanCode, modifiers);
-            return true;
-        }
-        if (keyCode == 256 && manage.closeTop()) {
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 }

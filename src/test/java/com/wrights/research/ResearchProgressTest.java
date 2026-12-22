@@ -25,8 +25,9 @@ class ResearchProgressTest {
     void aProjectWithNothingAboveItCanStartAtOnce() {
         assertTrue(ResearchNode.MINING.available(0));
         assertTrue(ResearchNode.MODULES.available(0));
-        assertTrue(ResearchNode.PORT_MODULES.available(0));
-        assertTrue(ResearchNode.PORT_MK2.available(0));
+        assertTrue(ResearchNode.SOLAR.available(0));
+        assertTrue(ResearchNode.PORT_MK1.available(0));
+        assertTrue(ResearchNode.CHASSIS_RANGER.available(0));
     }
 
     @Test
@@ -37,6 +38,10 @@ class ResearchProgressTest {
         assertTrue(ResearchNode.SCANNING.available(ResearchNode.MINING.bit() | ResearchNode.MODULES.bit()));
         assertFalse(ResearchNode.PORT_MK3.available(0));
         assertTrue(ResearchNode.PORT_MK3.available(ResearchNode.PORT_MK2.bit()));
+        assertFalse(ResearchNode.PORT_MK2.available(0));
+        assertTrue(ResearchNode.PORT_MK2.available(ResearchNode.PORT_MK1.bit()));
+        assertFalse(ResearchNode.ROTOR_VECTOR.available(0));
+        assertTrue(ResearchNode.ROTOR_VECTOR.available(ResearchNode.ROTOR_RANGER.bit()));
     }
 
     @Test
@@ -69,10 +74,23 @@ class ResearchProgressTest {
     }
 
     @Test
-    void theWholeTreeFitsInTheMaskALabSends() {
-        // A lab sends the mask to its screen as a short.
-        assertTrue(ResearchNode.all() <= Short.MAX_VALUE);
-        assertEquals(ResearchNode.count(), Integer.bitCount(ResearchNode.all()));
+    void theWholeTreeFitsInTheMask() {
+        assertTrue(ResearchNode.count() < 64);
+        assertEquals(ResearchNode.count(), Long.bitCount(ResearchNode.all()));
+    }
+
+    @Test
+    void everyPartTierAboveScoutHasAProject() {
+        for (ResearchNode.Group group : new ResearchNode.Group[] {ResearchNode.Group.CHASSIS, ResearchNode.Group.ROTOR,
+                ResearchNode.Group.FABRICATOR, ResearchNode.Group.CORE}) {
+            assertNull(ResearchNode.partTier(group, 1));
+            for (int tier = 2; tier <= 5; tier++) {
+                ResearchNode node = ResearchNode.partTier(group, tier);
+                assertNotNull(node, group + " tier " + tier);
+                assertEquals(tier, node.tier());
+                assertEquals(group, node.group());
+            }
+        }
     }
 
     @Test
@@ -133,14 +151,14 @@ class ResearchProgressTest {
     void twoLabsOnOneProjectShareItsSamples() {
         // Two labs are two callers of add; the project needs the same samples in total.
         ResearchProgress progress = new ResearchProgress();
-        int cost = ResearchNode.PORT_MK2.cost(100);
+        int cost = ResearchNode.PORT_MK1.cost(100);
         int used = 0;
         boolean done = false;
         while (!done) {
-            done = progress.add(ResearchNode.PORT_MK2, cost);
+            done = progress.add(ResearchNode.PORT_MK1, cost);
             used++;
             if (!done) {
-                done = progress.add(ResearchNode.PORT_MK2, cost);
+                done = progress.add(ResearchNode.PORT_MK1, cost);
                 used++;
             }
         }
@@ -162,9 +180,9 @@ class ResearchProgressTest {
         // The server made research cheaper while a project was part done.
         ResearchProgress progress = new ResearchProgress();
         for (int i = 0; i < 10; i++) {
-            progress.add(ResearchNode.PORT_MK3.needs().get(0), 100);
+            progress.add(ResearchNode.CHASSIS_VECTOR.needs().get(0), 100);
         }
-        ResearchNode first = ResearchNode.PORT_MK3.needs().get(0);
+        ResearchNode first = ResearchNode.CHASSIS_VECTOR.needs().get(0);
         assertEquals(3, progress.points(first, 4), "a part-done project never reads as full");
         assertTrue(progress.add(first, 4));
     }

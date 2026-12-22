@@ -1,0 +1,175 @@
+package com.wrights.client;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.function.BiConsumer;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+
+import com.wrights.WrightsMod;
+
+/**
+ * Development only, and off unless the environment variable {@code WRIGHTS_QA} is set: opens the
+ * world {@code WRIGHTS_QA_WORLD} (default "WrightsQA"), sets up and opens each screen listed in
+ * {@code WRIGHTS_QA} (comma separated), saves a screenshot of each as {@code qa_<name>.png} in the
+ * run folder's screenshots, and quits. It lets the screens be checked in the real game without a
+ * person at the keyboard.
+ */
+@EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
+public final class DevShots {
+    private static final String STEPS = System.getenv("WRIGHTS_QA");
+    private static boolean opened;
+    private static int tick;
+    private static Deque<String> todo;
+    private static String current;
+    private static int stepTick;
+    private static int burst;
+    private static int burstEvery = 1;
+    private static int burstShot;
+
+    private DevShots() {
+    }
+
+    private static boolean on() {
+        return STEPS != null && !STEPS.isBlank();
+    }
+
+    @SubscribeEvent
+    public static void onScreen(ScreenEvent.Opening event) {
+        if (!on() || opened || !(event.getNewScreen() instanceof TitleScreen)) {
+            return;
+        }
+        opened = true;
+        Minecraft mc = Minecraft.getInstance();
+        int w = Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_W", "1920"));
+        int h = Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_H", "1080"));
+        mc.getWindow().setWindowed(w, h);
+        mc.options.guiScale().set(Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_SCALE", "3")));
+        mc.options.hideGui = false;
+        mc.resizeDisplay();
+        String world = System.getenv().getOrDefault("WRIGHTS_QA_WORLD", "WrightsQA");
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.execute(() -> minecraft.createWorldOpenFlows().openWorld(world, () -> WrightsMod.LOGGER.error("QA: no world {}", world)));
+    }
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!on() || minecraft.player == null || minecraft.level == null || minecraft.getSingleplayerServer() == null) {
+            return;
+        }
+        tick++;
+        if (todo == null) {
+            if (tick < 60) {
+                return;
+            }
+            todo = new ArrayDeque<>();
+            for (String step : STEPS.split(",")) {
+                if (!step.isBlank()) {
+                    todo.add(step.trim());
+                }
+            }
+        }
+        if (current == null) {
+            current = todo.poll();
+            stepTick = 0;
+            if (current == null) {
+                WrightsMod.LOGGER.info("QA: done");
+                minecraft.stop();
+                return;
+            }
+            WrightsMod.LOGGER.info("QA: step {}", current);
+        }
+        stepTick++;
+        DevShotSteps.Step step = DevShotSteps.get(current);
+        if (step == null) {
+            WrightsMod.LOGGER.error("QA: unknown step {}", current);
+            current = null;
+            return;
+        }
+        if (stepTick == 5) {
+            if (minecraft.screen != null) {
+                minecraft.player.closeContainer();
+                minecraft.setScreen(null);
+            }
+            server(step.setup());
+        } else if (stepTick == 25) {
+            step.open().run();
+        } else if (stepTick == 50) {
+            step.after().run();
+        } else if (burst > 0 && stepTick > 50) {
+            // A row of screenshots instead of one, for things that move.
+            if ((stepTick - 50) % burstEvery == 0) {
+                String name = String.format("qa_%s_%02d.png", current, burstShot++);
+                Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), message -> {
+                });
+                if (--burst == 0) {
+                    current = null;
+                }
+            }
+        } else if (stepTick == 80) {
+            String name = "qa_" + current + ".png";
+            Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(),
+                    message -> WrightsMod.LOGGER.info("QA: {}", message.getString()));
+            current = null;
+        }
+    }
+
+    /** Makes the current step take {@code shots} screenshots, one every {@code every} ticks, as qa_step_00.png and on. */
+    static void burst(int shots, int every) {
+        burst = shots;
+        burstEvery = every;
+        burstShot = 0;
+    }
+
+    /** Runs {@code work} on the server thread with the player and the block two ahead of them. */
+    static void server(BiConsumer<ServerPlayer, BlockPos> work) {
+        Minecraft minecraft = Minecraft.getInstance();
+        MinecraftServer server = minecraft.getSingleplayerServer();
+        if (server == null || minecraft.player == null) {
+            return;
+        }
+        java.util.UUID id = minecraft.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                work.accept(player, spot(player));
+            }
+        });
+    }
+
+    /** Where screens' blocks go: two blocks south of the player, at their feet. */
+    static BlockPos spot(net.minecraft.world.entity.player.Player player) {
+        return player.blockPosition().south(2);
+    }
+
+    /** Right-clicks the block at the spot, as the player would. */
+    static void use() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.gameMode == null) {
+            return;
+        }
+        BlockPos pos = spot(minecraft.player);
+        minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
+    }
+
+    static ServerLevel level(ServerPlayer player) {
+        return player.serverLevel();
+    }
+}
