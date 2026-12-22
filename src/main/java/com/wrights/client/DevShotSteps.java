@@ -139,6 +139,21 @@ final class DevShotSteps {
         STEPS.put("holoforge_one", new Step((player, pos) -> holoforge(player, 18000L, 0.2D, 1.7D, 180.0F, 38.0F, 1), () -> {
         }, () -> {
         }));
+        STEPS.put("bay_run", new Step((player, pos) -> bay(player), () -> {
+        }, () -> DevShots.burst(16, 3)));
+        STEPS.put("bay_start", new Step((player, pos) -> {
+            bay(player);
+            toggleResearch(player);
+        }, () -> {
+        }, () -> {
+            DevShots.server((player, pos) -> toggleResearch(player));
+            DevShots.burst(10, 2);
+        }));
+        STEPS.put("bay_stop", new Step((player, pos) -> bay(player), () -> {
+        }, () -> {
+            DevShots.server((player, pos) -> toggleResearch(player));
+            DevShots.burst(10, 2);
+        }));
         STEPS.put("holoforge_window", new Step((player, pos) -> holoforge(player, 6000L, -1.6D, 0.05D, 270.0F, 36.0F), () -> {
         }, () -> {
         }));
@@ -440,6 +455,38 @@ final class DevShotSteps {
         player.getInventory().setItem(1, new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()));
         player.getInventory().setItem(2, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), 12));
         player.teleportTo(level, at.getX() + 0.5D + dx, at.getY(), at.getZ() + 0.5D + dz, yaw, pitch);
+    }
+
+    /** A Research Lab with one sample, at work, on a platform in the sky with its bay just below eye height. */
+    private static void bay(ServerPlayer player) {
+        research(player, true, ResearchNode.CHASSIS_RANGER);
+        var level = player.serverLevel();
+        BlockPos at = bayLab(player);
+        for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, -2, 3))) {
+            level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+        }
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, ModBlocks.RESEARCH_LAB.get().defaultBlockState()
+                .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
+        level.setDayTime(6000L);
+        if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
+            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.samples().insertItem(0, new ItemStack(ModItems.RESEARCH_SAMPLE.get()), false);
+            lab.pick(ResearchNode.CHASSIS_VECTOR);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.teleportTo(level, at.getX() + 0.65D, at.getY() - 1.0D, at.getZ() + 1.75D, 180.0F, 24.0F);
+    }
+
+    private static BlockPos bayLab(ServerPlayer player) {
+        return player.serverLevel().getSharedSpawnPos().offset(-24, 0, -12).atY(262);
+    }
+
+    /** Starts or stops the project of the lab that {@link #bay} placed. */
+    private static void toggleResearch(ServerPlayer player) {
+        if (player.serverLevel().getBlockEntity(bayLab(player)) instanceof ResearchLabBlockEntity lab) {
+            lab.pick(ResearchNode.CHASSIS_VECTOR);
+        }
     }
 
     /** Two wrights beside the port (client side only, for scale); the nearer one opens the iris. */

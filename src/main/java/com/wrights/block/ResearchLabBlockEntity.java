@@ -90,6 +90,13 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     private int sentDisplay = -1;
     /** Client side: the hologram as the server last sent it. */
     private int shownDisplay = WrightTier.SCOUT;
+    /** Client side: false until the first display arrives, so a lab that comes into view shows its bay as it is. */
+    private boolean displayReceived;
+    /** Client side: game times when each bay holder last filled or emptied, and when work last started or stopped. */
+    private final long[] holderChanged = {LONG_AGO, LONG_AGO};
+    private long workChanged = LONG_AGO;
+    /** Client side: how long the samples have been turning, in ticks, up to {@link #workChanged}. */
+    private long turned;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -306,9 +313,61 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         return (shownDisplay & SHOW_WORKING) != 0;
     }
 
-    /** Client side: how many Research Samples lie in the Analysis Bay: none, one, or two for two or more. */
-    public int shownSamples() {
-        return (shownDisplay & SHOW_SAMPLE) == 0 ? 0 : (shownDisplay & SHOW_PAIR) != 0 ? 2 : 1;
+    /** Sample holders in the Analysis Bay, the front one first. */
+    public static final int BAY_HOLDERS = 2;
+    /** Ticks a sample takes to appear in its holder or leave it, and the scan to fade in when work starts. */
+    private static final float BAY_TICKS = 14.0F;
+    private static final long LONG_AGO = -1000L;
+
+    /** Whether a sample lies in a holder: both are filled while the lab works, otherwise as many as were put in. */
+    private static boolean holderFilled(int display, int holder) {
+        return (display & (SHOW_WORKING | (holder == 0 ? SHOW_SAMPLE : SHOW_PAIR))) != 0;
+    }
+
+    /** Client side: how far the sample in a holder has appeared, 0 (none) to 1. */
+    public float shownSample(int holder, float partialTick) {
+        return since(holderChanged[holder], partialTick, holderFilled(shownDisplay, holder));
+    }
+
+    /** Client side: how strongly the samples are being scanned, 0 (at rest) to 1. */
+    public float shownScan(float partialTick) {
+        return since(workChanged, partialTick, shownWorking());
+    }
+
+    /** Client side: how long the samples have been turning, in seconds. It stands still while the lab does. */
+    public float shownTurning(float partialTick) {
+        return (turned + (shownWorking() ? gameTime() - workChanged + partialTick : 0.0F)) / 20.0F;
+    }
+
+    private float since(long change, float partialTick, boolean on) {
+        float t = Math.clamp((gameTime() - change + partialTick) / BAY_TICKS, 0.0F, 1.0F);
+        t = t * t * (3.0F - 2.0F * t);
+        return on ? t : 1.0F - t;
+    }
+
+    private long gameTime() {
+        return level == null ? 0L : level.getGameTime();
+    }
+
+    private void show(int display) {
+        int before = shownDisplay;
+        shownDisplay = display;
+        if (!displayReceived) {
+            displayReceived = true;
+            return;
+        }
+        long now = gameTime();
+        for (int holder = 0; holder < BAY_HOLDERS; holder++) {
+            if (holderFilled(before, holder) != holderFilled(display, holder)) {
+                holderChanged[holder] = now;
+            }
+        }
+        if (((before ^ display) & SHOW_WORKING) != 0) {
+            if ((before & SHOW_WORKING) != 0) {
+                turned += now - workChanged;
+            }
+            workChanged = now;
+        }
     }
 
     /** Only what the hologram needs: the owner's research and the samples stay on the server. */
@@ -327,7 +386,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         if (tag.contains("Display")) {
-            shownDisplay = tag.getInt("Display");
+            show(tag.getInt("Display"));
         }
     }
 
