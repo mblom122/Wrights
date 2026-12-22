@@ -3,6 +3,11 @@
 ## 0.3.1
 
 ### Changes
+- **Build tools are researched.** Only **Place** (To me, Bridge, and Stairs) works from the start. The other Build tools are new projects under Controller in the Research Lab:
+  - Shape (4 samples) leads to Exchange (6). Blueprints (6) leads to Mirror (10).
+  - Locked tools stay in the Shift list and the B menu, marked as needing research, but you cannot pick them or open their pages. The controller switches to Place if the tool it was on is locked.
+  - The Blueprints page is locked too, so your library opens again once you research Blueprints. Nothing in it is lost.
+  - This applies to worlds that already exist: Shape, Blueprints, Exchange, and Mirror stop working until you research them. Jobs already running carry on.
 - **Wrightport upgrades replace tiers.** Wrightports and Personal Wrightports no longer have Mk I–III tiers or upgrade kits. Each one has two upgrade slots instead, for **Energy Upgrades** and **Wright Bay Upgrades**. Upgrades stack in their slot, and research sets how many of each one port takes.
   - With no upgrades, a port holds 4 wrights and a quarter of `portEnergy` (250,000 FE by default). Each Wright Bay Upgrade adds one bay. Each Energy Upgrade adds an eighth of `portEnergy`, so six give the full store.
   - Research: Energy Upgrades I–III and Wright Bay Upgrades I–III let one port take 2, 4 or 6 of each.
@@ -49,7 +54,7 @@
 
 - **Research.** Mining mode, controller modules, the Scanning Module, the Personal Wrightport's module slots and generator modules, and its upgrade kits now start locked. A **Research Lab** unlocks them one project at a time.
   - Craft a Research Lab and place it. It works for the player who placed it. Put **Research Samples** in its slot, pick a category, and click a project in its tree. The lab uses up one sample every 15 seconds and counts it towards that project.
-  - The lab opens on four picture buttons: Controller, Wrights, Wrightports, and Power. Each one shows how much of it you have researched and how many projects you can start, and opens its own tree. Tabs above a tree lead to the other three, and clicking a project in the queue shows it in its tree.
+  - The lab opens on three picture buttons: Controller, Wrights, and Wrightports. Each one shows how much of it you have researched and how many projects you can start, and opens its own tree. Tabs above a tree lead to the other two, and clicking a project in the queue shows it in its tree. Research Samples are outlined in your inventory there, and other items are faded.
   - One lab works on one project. More labs research faster: they can share a project or take one each. A lab keeps working while its owner is away, as long as its chunk is loaded, and hoppers can feed it.
   - The tree: Mining (4 samples) and Controller Modules (4) lead to Scanning (12). Wrightport Modules (4) leads to Solar Module (6), Kinetic Charger (6), and Fuel Generator (8). Wrightport Mk II (8) leads to Wrightport Mk III (16). A project cannot start before the ones above it are done.
   - A locked item cannot be crafted by a player: the result slot stays empty, and the item's tooltip names the project. A locked feature does nothing, even with an item someone else made. A machine that crafts with no player at it can still make the item.

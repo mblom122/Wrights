@@ -27,6 +27,8 @@ import com.wrights.util.Messages;
 public final class Research {
     /** What the server last said this client's player has finished. Only read on the client. */
     private static volatile long clientMask;
+    /** False from joining a world until the server has said what is finished. Only read on the client. */
+    private static volatile boolean clientReady;
 
     private Research() {
     }
@@ -104,6 +106,18 @@ public final class Research {
 
     public static void acceptClient(long mask) {
         clientMask = mask;
+        clientReady = true;
+    }
+
+    /** A new world is being joined: what the last one said no longer counts. */
+    public static void resetClient() {
+        clientMask = 0L;
+        clientReady = false;
+    }
+
+    /** Whether this client knows its player's research yet, so nothing is put away as locked too early. */
+    public static boolean clientReady() {
+        return clientReady;
     }
 
     public static void sync(ServerPlayer player) {

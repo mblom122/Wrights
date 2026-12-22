@@ -22,6 +22,8 @@ import com.wrights.item.ControllerItem;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.schematic.BlueprintShelf;
 import com.wrights.schematic.GlobalBlueprintStore;
 import com.wrights.schematic.Requirements;
@@ -211,7 +213,7 @@ public final class BlueprintActions {
             return;
         }
         if (mode == 1) {
-            if (WrightsConfig.refuse(player, WrightsConfig.allowCapture())) {
+            if (WrightsConfig.refuse(player, WrightsConfig.allowCapture()) || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
                 return;
             }
             session.startCapture(player.level().dimension(), suggestName(blueprintNames(SchematicLibrary.get(player.getServer()), null)));
@@ -220,7 +222,8 @@ public final class BlueprintActions {
     }
 
     public static void startCapture(ServerPlayer player) {
-        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())) {
+        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())
+                || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
             return;
         }
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
@@ -382,7 +385,8 @@ public final class BlueprintActions {
     }
 
     public static void confirm(ServerPlayer player, String name, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, boolean buildAfter, byte[] turns) {
-        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())) {
+        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())
+                || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
             return;
         }
         copyFluids = copyFluids && WrightsConfig.allowCopyFluids();
@@ -698,7 +702,7 @@ public final class BlueprintActions {
     }
 
     public static void beginEdit(ServerPlayer player, java.util.UUID id) {
-        if (WrightsConfig.refuse(player, WrightsConfig.allowEdit())) {
+        if (WrightsConfig.refuse(player, WrightsConfig.allowEdit()) || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
             return;
         }
         Schematic schematic = editable(player, id, false);
@@ -773,7 +777,8 @@ public final class BlueprintActions {
     }
 
     public static void recapture(ServerPlayer player, java.util.UUID id) {
-        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowEdit())) {
+        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowEdit())
+                || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -1081,7 +1086,8 @@ public final class BlueprintActions {
         if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowPlace())) {
             return;
         }
-        if (id == null || id.equals(Util.NIL_UUID)) {
+        // Every Build tool enters Build this way, Place too, so without the research only the blueprint is left out.
+        if (id == null || id.equals(Util.NIL_UUID) || !Research.has(player, ResearchNode.BLUEPRINTS)) {
             BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
             session.clear();
             session.setMode(BlueprintSessions.Mode.BUILD);
@@ -1144,7 +1150,9 @@ public final class BlueprintActions {
     }
 
     public static void launch(ServerPlayer player, java.util.UUID id, BlockPos anchorPoint, int sizeX, int sizeY, int sizeZ, int pivotX, int pivotY, int pivotZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean force, String supplyOrder, boolean queue, boolean placeNbt, boolean placeSettings, boolean placeAll, boolean mirror, BlockPos mirrorAnchor, int mirrorFace, int mirrorPattern, boolean mirrorShapes, int mirrorAxes) {
-        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowPlace())) {
+        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowPlace())
+                || Research.refuse(player, ResearchNode.BLUEPRINTS)
+                || mirror && Research.refuse(player, ResearchNode.MIRROR)) {
             return;
         }
         placeFluids = placeFluids && WrightsConfig.allowPlaceFluids();

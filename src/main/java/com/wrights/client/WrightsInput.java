@@ -107,6 +107,7 @@ public final class WrightsInput {
             }
             // Cancel / menu / sync can leave Ready while still holding — always restore.
             WrightsClientState.ensureMode();
+            WrightsClientState.leaveLockedTool();
         }
         // The Controls list comes back for a few seconds when the controller is taken out or a hotkey is held.
         if (held && (!wasHeld || minecraft.screen == null && (minecraft.player.isShiftKeyDown() || controlHeld()))) {

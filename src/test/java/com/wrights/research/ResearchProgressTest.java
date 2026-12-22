@@ -33,6 +33,16 @@ class ResearchProgressTest {
     }
 
     @Test
+    void buildToolsUnlockInTwoSteps() {
+        assertTrue(ResearchNode.SHAPE.available(0));
+        assertTrue(ResearchNode.BLUEPRINTS.available(0));
+        assertFalse(ResearchNode.EXCHANGE.available(ResearchNode.BLUEPRINTS.bit()));
+        assertTrue(ResearchNode.EXCHANGE.available(ResearchNode.SHAPE.bit()));
+        assertFalse(ResearchNode.MIRROR.available(ResearchNode.SHAPE.bit()));
+        assertTrue(ResearchNode.MIRROR.available(ResearchNode.BLUEPRINTS.bit()));
+    }
+
+    @Test
     void aProjectWaitsForEverythingItBuildsOn() {
         assertFalse(ResearchNode.SCANNING.available(0));
         assertFalse(ResearchNode.SCANNING.available(ResearchNode.MINING.bit()));

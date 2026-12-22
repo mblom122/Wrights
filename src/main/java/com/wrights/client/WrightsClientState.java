@@ -35,6 +35,8 @@ import com.wrights.blueprint.BlueprintClientFlags;
 import com.wrights.blueprint.Shapes;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 
 public final class WrightsClientState {
     public enum Mode {
@@ -814,15 +816,15 @@ public final class WrightsClientState {
         }
         clearBuildAims();
         int tool = com.wrights.WrightsClientConfig.LAST_BUILD_TOOL.get();
-        if (tool == 1 && WrightsConfig.allowMirror()) {
+        if (tool == 1 && BuildModes.mirror()) {
             mirrorAim = true;
             WrightsClientConfig.setMirrorBlocks(mirrorBlocksAllowed(WrightsClientConfig.mirrorBlocks()));
-        } else if (tool == 2 && WrightsConfig.allowShape()) {
+        } else if (tool == 2 && BuildModes.shape()) {
             shapeAim = true;
             rememberedBuildLeaf = 2;
         } else if (tool == 3) {
             bindSupply = true;
-        } else if (tool == 4 && WrightsConfig.allowExchange()) {
+        } else if (tool == 4 && BuildModes.exchange()) {
             exchangeAim = true;
             if (WrightsClientConfig.exchangeForm().stairsPath()) {
                 WrightsClientConfig.applyExchangeForm(Shapes.ExchangeForm.FLOOR.ordinal(), null);
@@ -830,7 +832,7 @@ public final class WrightsClientState {
         } else if (tool == 5 && WrightsConfig.allowPlaceTool()) {
             // A saved Look style is not a tool. Shape places that form at look, or on the
             // anchor when use-anchor is already on.
-            if (WrightsClientConfig.placeStyle() == 0 && WrightsConfig.allowShape()) {
+            if (WrightsClientConfig.placeStyle() == 0 && BuildModes.shape()) {
                 shapeAim = true;
                 rememberedBuildLeaf = 2;
             } else {
@@ -845,6 +847,7 @@ public final class WrightsClientState {
     }
 
     public static void prepareJoin() {
+        Research.resetClient();
         mode = Mode.NONE;
         cornerA = null;
         cornerB = null;
@@ -933,7 +936,7 @@ public final class WrightsClientState {
     }
 
     public static void tryResume() {
-        if (mode != Mode.NONE || resumeSent) {
+        if (mode != Mode.NONE || resumeSent || !Research.clientReady()) {
             return;
         }
         resumeSent = true;
@@ -965,19 +968,20 @@ public final class WrightsClientState {
                     id = net.minecraft.Util.NIL_UUID;
                 }
             }
-            // Drop a missing blueprint id so Build (and Shape/Mirror) still resumes.
-            if (!id.equals(net.minecraft.Util.NIL_UUID) && libraryKnown && summary(id) == null) {
+            // Drop a missing or locked blueprint so Build (and Shape/Mirror) still resumes.
+            if (!BuildModes.blueprints() || !id.equals(net.minecraft.Util.NIL_UUID) && libraryKnown && summary(id) == null) {
                 id = net.minecraft.Util.NIL_UUID;
             }
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.Resume(2, id));
             return;
         }
-        if (last == 1 && WrightsConfig.allowCapture()) {
+        if (last == 1 && WrightsConfig.allowCapture() && BuildModes.blueprints()) {
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                     new com.wrights.network.BlueprintPayloads.Resume(1, net.minecraft.Util.NIL_UUID));
             return;
         }
-        // New player / no last task / retired Manage: New blueprint (box is the default lastStyle).
+        // New player / no last task / retired Manage: Place until Blueprints is researched,
+        // then New blueprint (box is the default lastStyle).
         enterDefaultNew();
     }
 
@@ -997,8 +1001,57 @@ public final class WrightsClientState {
         tryResume();
     }
 
+    /**
+     * Put away a tool the player has not researched: the last one used in creative mode or before
+     * the project was taken away. Place takes over, or the first tool the server allows.
+     */
+    static void leaveLockedTool() {
+        ResearchNode needed = toolResearch();
+        if (needed != null && Research.clientReady() && !BuildModes.known(needed)) {
+            enterOpenTool();
+        }
+    }
+
+    /** What the Build tool in hand needs researched, or null. Binding a chest and Place need nothing. */
+    private static ResearchNode toolResearch() {
+        if (mode == Mode.CAPTURE) {
+            return ResearchNode.BLUEPRINTS;
+        }
+        if (mode != Mode.BUILD || bindSupply || bindPort != null || placeAim) {
+            return null;
+        }
+        return mirrorAim ? ResearchNode.MIRROR
+                : shapeAim ? ResearchNode.SHAPE
+                : exchangeAim ? ResearchNode.EXCHANGE
+                : ResearchNode.BLUEPRINTS;
+    }
+
+    /** Place, or the first other thing this player may use. Changes nothing when there is none. */
+    private static void enterOpenTool() {
+        boolean build = WrightsConfig.allowPlace();
+        if (build && WrightsConfig.allowPlaceTool()) {
+            selectPlaceTool();
+        } else if (build && BuildModes.shape()) {
+            selectShapeTool();
+        } else if (build && BuildModes.exchange()) {
+            selectExchangeTool();
+        } else if (build && BuildModes.mirror()) {
+            selectMirrorMode(WrightsClientConfig.mirrorBlocks());
+        } else if (WrightsConfig.allowJobs()) {
+            enterJobs();
+        } else if (WrightsConfig.allowInfo()) {
+            enterInfo();
+        } else if (WrightsConfig.allowLink()) {
+            enterLink();
+        }
+    }
+
     /** First-hold / empty last-mode: New template with the saved style (defaults to box). */
     private static void enterDefaultNew() {
+        if (!BuildModes.blueprints()) {
+            enterOpenTool();
+            return;
+        }
         if (!WrightsConfig.allowCapture()) {
             if (WrightsConfig.allowPlace()) {
                 enterBuildFromLast();
@@ -1125,7 +1178,7 @@ public final class WrightsClientState {
         if (mode == Mode.BUILD && buildId != null) {
             return;
         }
-        UUID id = lastBlueprintId();
+        UUID id = BuildModes.blueprints() ? lastBlueprintId() : null;
         BlueprintPayloads.Summary known = summary(id);
         if (known != null) {
             armBuild(known);
@@ -3050,7 +3103,7 @@ public final class WrightsClientState {
      */
     private static void enterBuildBranch(boolean fromTop) {
         if (fromTop) {
-            if (WrightsConfig.allowShape()) {
+            if (BuildModes.shape()) {
                 selectShapeTool();
                 return;
             }
@@ -3065,14 +3118,14 @@ public final class WrightsClientState {
             selectPlaceTool();
             return;
         }
-        if (WrightsConfig.allowShape()) {
+        if (BuildModes.shape()) {
             selectShapeTool();
         }
     }
 
     private static void choosePlaceStyle(int style) {
         if (style <= 0) {
-            if (WrightsConfig.allowShape()) {
+            if (BuildModes.shape()) {
                 selectShapeTool();
                 return;
             }
@@ -3088,15 +3141,17 @@ public final class WrightsClientState {
         boolean showBuild = WrightsConfig.allowShape() || WrightsConfig.allowPlaceTool();
         if (showBuild) {
             boolean open = here == ShiftBranch.BUILD;
+            String shapeLock = BuildModes.lockedKey(ResearchNode.SHAPE);
+            String groupLock = WrightsConfig.allowPlaceTool() ? null : shapeLock;
             // Not "Build": the full Shift list already has Build as the main mode above this group.
             if (open) {
                 menu.header("hud.wrights.group_shape_place", 0, true);
             } else {
-                menu.choice("hud.wrights.group_shape_place", 0, false, true, null, PickKind.ENTER_BUILD, 0);
+                menu.choice("hud.wrights.group_shape_place", 0, false, groupLock == null, groupLock, PickKind.ENTER_BUILD, 0);
             }
             if (open) {
                 if (WrightsConfig.allowShape()) {
-                    menu.choice("hud.wrights.tool_shape", 1, shapeAim, true, null, PickKind.ENTER_SHAPE, 0);
+                    menu.choice("hud.wrights.tool_shape", 1, shapeAim, shapeLock == null, shapeLock, PickKind.ENTER_SHAPE, 0);
                 }
                 if (WrightsConfig.allowPlaceTool()) {
                     int style = WrightsClientConfig.placeStyle();
@@ -3107,29 +3162,35 @@ public final class WrightsClientState {
             }
         }
         boolean blueprint = here == ShiftBranch.BLUEPRINT;
+        String blueprintLock = BuildModes.lockedKey(ResearchNode.BLUEPRINTS);
         if (blueprint) {
             menu.header("hud.wrights.mode_blueprint", 0, true);
             boolean making = mode == Mode.CAPTURE || mode == Mode.SAVING;
-            menu.choice("hud.wrights.tool_new", 1, making, true, null, PickKind.ENTER_NEW, 0);
+            menu.choice("hud.wrights.tool_new", 1, making, blueprintLock == null, blueprintLock, PickKind.ENTER_NEW, 0);
             boolean useOn = mode == Mode.BUILD && !bindSupply && bindPort == null
                     && !mirrorAim && !shapeAim && !exchangeAim && !placeAim;
-            menu.choice("hud.wrights.tool_build", 1, useOn, true, null, PickKind.USE, 0);
+            menu.choice("hud.wrights.tool_build", 1, useOn, blueprintLock == null, blueprintLock, PickKind.USE, 0);
         } else {
-            menu.choice("hud.wrights.mode_blueprint", 0, false, true, null, PickKind.ENTER_BLUEPRINT, 0);
+            menu.choice("hud.wrights.mode_blueprint", 0, false, blueprintLock == null, blueprintLock, PickKind.ENTER_BLUEPRINT, 0);
         }
         if (WrightsConfig.allowExchange()) {
             boolean open = here == ShiftBranch.EXCHANGE;
-            menu.choice("hud.wrights.tool_exchange", 0, open, true, null, PickKind.ENTER_EXCHANGE, 0);
+            String lock = BuildModes.lockedKey(ResearchNode.EXCHANGE);
+            menu.choice("hud.wrights.tool_exchange", 0, open, lock == null, lock, PickKind.ENTER_EXCHANGE, 0);
         }
         if (WrightsConfig.allowMirror()) {
             boolean open = here == ShiftBranch.MIRROR;
-            menu.choice("hud.wrights.tool_mirror", 0, open, true, null, PickKind.ENTER_MIRROR, 0);
+            String lock = BuildModes.lockedKey(ResearchNode.MIRROR);
+            menu.choice("hud.wrights.tool_mirror", 0, open, lock == null, lock, PickKind.ENTER_MIRROR, 0);
         }
         return menu;
     }
 
     /** Use-template / blueprints strip — clears Mirror, Shape, Exchange, and Bind inventory aims. */
     public static void selectBlueprintTool() {
+        if (BuildModes.refuse(ResearchNode.BLUEPRINTS)) {
+            return;
+        }
         selectBuildTool(false);
     }
 
@@ -3147,6 +3208,9 @@ public final class WrightsClientState {
     }
 
     private static void selectMirrorMode(boolean blocks) {
+        if (BuildModes.refuse(ResearchNode.MIRROR)) {
+            return;
+        }
         selectBuildTool(false);
         mirrorAim = true;
         WrightsClientConfig.setMirrorBlocks(mirrorBlocksAllowed(blocks));
@@ -3163,6 +3227,9 @@ public final class WrightsClientState {
     }
 
     public static void selectShapeTool() {
+        if (BuildModes.refuse(ResearchNode.SHAPE)) {
+            return;
+        }
         selectBuildTool(false);
         shapeAim = true;
         rememberedBuildLeaf = 2;
@@ -3170,6 +3237,9 @@ public final class WrightsClientState {
     }
 
     public static void selectExchangeTool() {
+        if (BuildModes.refuse(ResearchNode.EXCHANGE)) {
+            return;
+        }
         selectBuildTool(false);
         exchangeAim = true;
         // Stairs is a Place style now. Exchange keeps Floor / Wall / Pillar / Beam / Circle.
@@ -3223,6 +3293,9 @@ public final class WrightsClientState {
     }
 
     private static void selectNewStyle(CaptureStyle style) {
+        if (BuildModes.refuse(ResearchNode.BLUEPRINTS)) {
+            return;
+        }
         clearBuildAims();
         clearPortChestAim();
         if (mode == Mode.SAVING) {

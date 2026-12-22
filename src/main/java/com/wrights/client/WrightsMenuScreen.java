@@ -20,6 +20,8 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 
 public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview {
     static final int ROW = 18;
@@ -173,6 +175,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     /** Until this millis, draw the controller banner brighter after a blocked click. */
     private long needControllerFlashUntil;
     private boolean lastToolHeld;
+    /** The research this page needed at the last tick, or null once it is unlocked. */
+    private ResearchNode lastLock;
     int drag;
     int wallSliderX;
     int wallSliderY;
@@ -309,7 +313,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             } else if (last == 2 && WrightsConfig.allowPlace()) {
                 mode = WrightsClientState.Mode.BUILD;
                 buildTool = WrightsClientConfig.LAST_BUILD_TOOL.get();
-            } else if (last == 1 && WrightsConfig.allowCapture()) {
+            } else if (last == 1 && WrightsConfig.allowCapture() && BuildModes.blueprints()) {
                 mode = WrightsClientState.Mode.CAPTURE;
             } else if (last == 4 && WrightsConfig.allowManage()) {
                 mode = WrightsClientState.Mode.MANAGE;
@@ -647,7 +651,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         boolean many = marked.size() > 1;
         boolean tool = toolHeld();
         boolean world = !WrightsClientState.libraryGlobal;
-        editButton.active = blueprint && !many;
+        boolean plans = BuildModes.blueprints();
+        editButton.active = blueprint && !many && plans;
         deleteButton.active = any;
         renameButton.active = any && !many;
         deleteButton.setMessage(Component.translatable(any && confirming() ? "menu.wrights.delete_confirm" : "menu.wrights.delete"));
@@ -695,7 +700,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         deleteButton.visible = building;
         placeShelfButtons(building, any);
         buildButton.visible = building || toolModePage || miningPage;
-        buildButton.active = toolModePage || miningPage ? tool : blueprint && tool && !many;
+        buildButton.active = miningPage ? tool : pageLock() == null && (toolModePage ? tool : blueprint && tool && !many);
         // Mirror and Mining arm a tool; "Build" reads like starting a paste job.
         buildButton.setMessage(Component.translatable(mirrorPage || miningPage ? "menu.wrights.use" : "menu.wrights.build"));
         buildButton.setPrimary(true);
@@ -703,7 +708,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         discardButton.visible = building && (capture || WrightsClientState.mode == WrightsClientState.Mode.SAVING);
         resumeButton.visible = building && capture;
         if (newButton != null) {
-            newButton.active = tool;
+            newButton.active = tool && plans;
         }
         if (moveButton != null) {
             moveButton.active = marked.stream().anyMatch(this::isBlueprint);
@@ -955,8 +960,8 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             shelfPanel.drawTabs(graphics, mouseX, mouseY);
             shelfPanel.renderList(graphics, mouseX, mouseY);
             renderDetail(graphics);
-            if (!toolHeld() && buildButton != null && buildButton.visible) {
-                Component needed = Component.translatable("menu.wrights.controller_needed");
+            if ((!toolHeld() || pageLock() != null) && buildButton != null && buildButton.visible) {
+                Component needed = pageLock() != null ? Research.needs(pageLock()) : Component.translatable("menu.wrights.controller_needed");
                 int textW = this.font.width(needed);
                 int labelX = buildButton.getX() + buildButton.getWidth() / 2 - textW / 2;
                 int minX = detailX + 4;
@@ -975,6 +980,11 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         }
         if (introOpen()) {
             drawIntro(graphics, mouseX, mouseY);
+        } else {
+            ResearchNode locked = lockedSubAt(mouseX, mouseY);
+            if (locked != null) {
+                graphics.renderTooltip(this.font, BuildModes.needs(locked), mouseX, mouseY);
+            }
         }
     }
 
@@ -1154,6 +1164,18 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         WrightsUi.slider(graphics, x, y, width, along, Math.max(1, span));
     }
 
+    /** The project this Building page still needs, or null when the player can use it. */
+    ResearchNode pageLock() {
+        if (!buildingPage() || placePage) {
+            return null;
+        }
+        ResearchNode node = mirrorPage ? ResearchNode.MIRROR
+                : shapePage ? ResearchNode.SHAPE
+                : exchangePage ? ResearchNode.EXCHANGE
+                : ResearchNode.BLUEPRINTS;
+        return BuildModes.known(node) ? null : node;
+    }
+
     private boolean buildingPage() {
         return !options && !jobsPage && !infoPage && !managePage && !helpPage && !miningPage;
     }
@@ -1269,6 +1291,25 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             if (!WrightsConfig.allowExchange()) {
                 exchangePage = false;
             }
+            if (pageLock() != null) {
+                openUnlockedPage();
+            }
+        }
+    }
+
+    /** A page that is not researched cannot be open: go to Place, or the first page that is. */
+    private void openUnlockedPage() {
+        clearBuildStrip();
+        if (WrightsConfig.allowPlaceTool()) {
+            placePage = true;
+        } else if (WrightsConfig.allowBlueprints() && BuildModes.blueprints()) {
+            return;
+        } else if (BuildModes.shape()) {
+            shapePage = true;
+        } else if (BuildModes.exchange()) {
+            exchangePage = true;
+        } else if (BuildModes.mirror()) {
+            mirrorPage = true;
         }
     }
 
@@ -1501,23 +1542,23 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             graphics.fill(panelX + 22, railTop, panelX + 24, railBot, WrightsUi.COPPER_DIM);
         }
         if (taskBlueprintsY() >= 0) {
-            drawSubTask(graphics, Component.translatable("menu.wrights.sub_blueprints"), !mirrorPage && !shapePage && !exchangePage && !placePage, taskBlueprintsY());
+            drawSubTask(graphics, Component.translatable("menu.wrights.sub_blueprints"), !mirrorPage && !shapePage && !exchangePage && !placePage, ResearchNode.BLUEPRINTS, taskBlueprintsY());
         }
         if (taskPlaceY() >= 0) {
-            drawSubTask(graphics, Component.translatable("menu.wrights.sub_place"), placePage, taskPlaceY());
+            drawSubTask(graphics, Component.translatable("menu.wrights.sub_place"), placePage, null, taskPlaceY());
         }
         if (taskMirrorY() >= 0) {
-            drawSubTask(graphics, Component.translatable("menu.wrights.sub_mirror"), mirrorPage, taskMirrorY());
+            drawSubTask(graphics, Component.translatable("menu.wrights.sub_mirror"), mirrorPage, ResearchNode.MIRROR, taskMirrorY());
         }
         if (taskExchangeY() >= 0) {
-            drawSubTask(graphics, Component.translatable("menu.wrights.sub_exchange"), exchangePage, taskExchangeY());
+            drawSubTask(graphics, Component.translatable("menu.wrights.sub_exchange"), exchangePage, ResearchNode.EXCHANGE, taskExchangeY());
         }
         if (taskShapeY() >= 0) {
-            drawSubTask(graphics, Component.translatable("menu.wrights.sub_shape"), shapePage, taskShapeY());
+            drawSubTask(graphics, Component.translatable("menu.wrights.sub_shape"), shapePage, ResearchNode.SHAPE, taskShapeY());
         }
     }
 
-    private void drawSubTask(GuiGraphics graphics, Component label, boolean active, int contentY) {
+    private void drawSubTask(GuiGraphics graphics, Component label, boolean active, ResearchNode needs, int contentY) {
         int y = navScreenY(contentY);
         if (y < 0) {
             return;
@@ -1525,7 +1566,11 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         int x = panelX + 30;
         WrightsUi.rail(graphics, x, y, 84, 18, active, WrightsUi.CYAN);
         String text = this.font.plainSubstrByWidth(label.getString(), 74);
-        graphics.drawString(this.font, text, x + 8, y + 5, active ? WrightsUi.TEXT : WrightsUi.MUTED, false);
+        boolean locked = needs != null && !BuildModes.known(needs);
+        graphics.drawString(this.font, text, x + 8, y + 5, active ? WrightsUi.TEXT : locked ? WrightsUi.DISABLED : WrightsUi.MUTED, false);
+        if (locked) {
+            PixelUi.icon(graphics, "lock", x + 76, y + 9, WrightsUi.RED);
+        }
     }
 
     private boolean hitSub(double mouseX, double mouseY, int contentY) {
@@ -1763,11 +1808,40 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
         BLUEPRINTS, PLACE, MIRROR, SHAPE, EXCHANGE
     }
 
+    /** What a Building page needs researched before it opens, or null for Place. */
+    private static ResearchNode researchFor(BuildMode mode) {
+        return switch (mode) {
+            case BLUEPRINTS -> ResearchNode.BLUEPRINTS;
+            case PLACE -> null;
+            case MIRROR -> ResearchNode.MIRROR;
+            case SHAPE -> ResearchNode.SHAPE;
+            case EXCHANGE -> ResearchNode.EXCHANGE;
+        };
+    }
+
+    /** What the locked page button under the mouse needs researched, or null. */
+    private ResearchNode lockedSubAt(double mouseX, double mouseY) {
+        if (!buildingPage()) {
+            return null;
+        }
+        ResearchNode node = hitSub(mouseX, mouseY, taskBlueprintsY()) ? ResearchNode.BLUEPRINTS
+                : hitSub(mouseX, mouseY, taskMirrorY()) ? ResearchNode.MIRROR
+                : hitSub(mouseX, mouseY, taskExchangeY()) ? ResearchNode.EXCHANGE
+                : hitSub(mouseX, mouseY, taskShapeY()) ? ResearchNode.SHAPE
+                : null;
+        return node == null || BuildModes.known(node) ? null : node;
+    }
+
     /**
      * Switches the Building page only. Does not arm the controller — browsing Shape / Place /
      * Mirror / Exchange used to change the held mode. {@link #onBuildClick()} arms that mode.
      */
     private boolean chooseBuildMode(BuildMode mode) {
+        ResearchNode needs = researchFor(mode);
+        if (needs != null && !BuildModes.known(needs)) {
+            WrightsClientState.showNotice(Research.needs(needs), WrightsUi.RED);
+            return true;
+        }
         placePage = mode == BuildMode.PLACE;
         mirrorPage = mode == BuildMode.MIRROR;
         shapePage = mode == BuildMode.SHAPE;
@@ -2348,8 +2422,10 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
     public void tick() {
         super.tick();
         boolean tool = toolHeld();
-        if (tool != lastToolHeld) {
+        ResearchNode lock = pageLock();
+        if (tool != lastToolHeld || lock != lastLock) {
             lastToolHeld = tool;
+            lastLock = lock;
             refresh();
         }
         if (jobsPage && portStockTick++ % 20 == 0) {
@@ -2477,6 +2553,9 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
             }
             return;
         }
+        if (BuildModes.refuse(ResearchNode.BLUEPRINTS)) {
+            return;
+        }
         WrightsClientState.beginCaptureLocal();
         PacketDistributor.sendToServer(new BlueprintPayloads.StartCapture());
         this.minecraft.setScreen(null);
@@ -2484,7 +2563,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     private void edit() {
         BlueprintPayloads.Summary summary = selected();
-        if (summary == null) {
+        if (summary == null || BuildModes.refuse(ResearchNode.BLUEPRINTS)) {
             return;
         }
         PacketDistributor.sendToServer(new BlueprintPayloads.BeginEdit(summary.id()));
@@ -2513,7 +2592,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     /** Puts the controller on this page's mode with its current settings, then closes the menu. */
     private void armToolMode() {
-        if (!requireTool()) {
+        if (!requireTool() || pageLock() != null) {
             return;
         }
         if (shapePage) {
@@ -2534,7 +2613,7 @@ public class WrightsMenuScreen extends WrightsScaledScreen implements JeiPreview
 
     void build() {
         BlueprintPayloads.Summary summary = selected();
-        if (summary == null || !requireTool()) {
+        if (summary == null || !requireTool() || BuildModes.refuse(ResearchNode.BLUEPRINTS)) {
             return;
         }
         WrightsClientState.armBuild(summary);

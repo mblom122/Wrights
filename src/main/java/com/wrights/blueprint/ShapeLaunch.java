@@ -19,6 +19,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Requirements;
 import com.wrights.util.BlockFilters;
 import com.wrights.util.Messages;
@@ -46,6 +48,10 @@ public final class ShapeLaunch {
                 ? WrightsConfig.allowExchange()
                 : (WrightsConfig.allowShape() || WrightsConfig.allowPlaceTool());
         if (WrightsConfig.refuse(player, allowed)) {
+            return;
+        }
+        // To me, Bridge and Stairs come in through placeCells, which needs no research. Any form sent here is a shape.
+        if (Research.refuse(player, exchange ? ResearchNode.EXCHANGE : ResearchNode.SHAPE)) {
             return;
         }
         List<ShapeMaterials.Entry> materials = ShapeMaterials.parse(payload.materials());

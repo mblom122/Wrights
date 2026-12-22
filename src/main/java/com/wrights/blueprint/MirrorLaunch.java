@@ -31,6 +31,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.item.ControllerItem;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockEntityNbt;
@@ -58,7 +60,8 @@ public final class MirrorLaunch {
 
     /** Places the block in the other hand, then asks wrights to build the reflected copies. */
     public static void placeHeld(ServerPlayer player, BlueprintPayloads.MirrorPlace payload) {
-        if (!ControllerItem.isHeld(player) || payload == null || WrightsConfig.refuse(player, WrightsConfig.allowMirrorBlocks())) {
+        if (!ControllerItem.isHeld(player) || payload == null || WrightsConfig.refuse(player, WrightsConfig.allowMirrorBlocks())
+                || Research.refuse(player, ResearchNode.MIRROR)) {
             return;
         }
         InteractionHand hand = blockHand(player);
@@ -263,7 +266,7 @@ public final class MirrorLaunch {
         if (player == null || payload == null || WrightsConfig.refuse(player, WrightsConfig.allowMirrorMine())) {
             return;
         }
-        if (!ControllerItem.isHeld(player)) {
+        if (!ControllerItem.isHeld(player) || Research.refuse(player, ResearchNode.MIRROR)) {
             return;
         }
         ServerLevel level = player.serverLevel();

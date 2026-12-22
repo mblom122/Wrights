@@ -10,9 +10,17 @@ import java.util.List;
  * tree rules can be tested on their own.
  * <p>
  * Known from the start, so not in this tree: the Research Lab, the Scout parts, the Wrightport
- * block, the module slots on a wrightport and the Fuel Generator module.
+ * block, the module slots on a wrightport, the Fuel Generator module and Place on the controller.
  */
 public enum ResearchNode {
+    /** The Shape tool. Place is the one Build tool that needs no research. */
+    SHAPE("shape", Group.BUILDING, 0, 4),
+    /** Blueprint: capturing, editing and building templates. */
+    BLUEPRINTS("blueprints", Group.BUILDING, 0, 6),
+    EXCHANGE("exchange", Group.BUILDING, 0, 6, SHAPE),
+    /** Mirror, for blocks and for blueprints. */
+    MIRROR("mirror", Group.BUILDING, 0, 10, BLUEPRINTS),
+
     /** Mining mode on the controller: Quarry and Dig with me. */
     MINING("mining", Group.TOOLS, 0, 4),
     /** The module slots on the controller. */
@@ -58,7 +66,7 @@ public enum ResearchNode {
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE;
+        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {
