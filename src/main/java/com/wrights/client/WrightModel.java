@@ -87,7 +87,16 @@ public final class WrightModel {
     }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, Loadout parts, State state, int light) {
-        DroneDraw draw = new DroneDraw(state.seconds());
+        draw(new DroneDraw(state.seconds()), pose, buffers, parts, state, light);
+    }
+
+    /** The wright as a glowing hologram in {@code argb}, as the Research Lab projects it. Its cargo is not drawn. */
+    public static void renderHologram(PoseStack pose, MultiBufferSource buffers, Loadout parts, State state, int argb) {
+        draw(DroneDraw.hologram(state.seconds(), argb), pose, buffers, parts,
+                new State(state.seconds(), state.spin(), state.grip(), ItemStack.EMPTY, state.level(), state.seed()), PartModels.FULL_BRIGHT);
+    }
+
+    private static void draw(DroneDraw draw, PoseStack pose, MultiBufferSource buffers, Loadout parts, State state, int light) {
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
 

@@ -80,6 +80,20 @@ final class DevShotSteps {
             minecraft.player.getInventory().selected = 8;
         }, () -> {
         }));
+        STEPS.put("ctl_first", new Step(DevShotSteps::controllers, () -> hold(net.minecraft.client.CameraType.FIRST_PERSON, 0.0F, 0), () -> {
+        }));
+        STEPS.put("ctl_creative", new Step(DevShotSteps::controllers, () -> hold(net.minecraft.client.CameraType.FIRST_PERSON, 0.0F, 1), () -> {
+        }));
+        STEPS.put("ctl_front", new Step(DevShotSteps::controllers, () -> hold(net.minecraft.client.CameraType.THIRD_PERSON_FRONT, 35.0F, 0), () -> {
+        }));
+        STEPS.put("ctl_back", new Step(DevShotSteps::controllers, () -> hold(net.minecraft.client.CameraType.THIRD_PERSON_BACK, -50.0F, 0), () -> {
+        }));
+        STEPS.put("ctl_icon", new Step(DevShotSteps::controllers, () -> {
+            hold(net.minecraft.client.CameraType.FIRST_PERSON, 0.0F, 0);
+            var minecraft = net.minecraft.client.Minecraft.getInstance();
+            minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
+        }, () -> {
+        }));
         STEPS.put("worn_in", new Step(DevShotSteps::wear, () -> view(30.0F, 30, false), () -> {
             DevShots.server((player, pos) -> flyIn(player));
             DevShots.burst(30, 2);
@@ -89,6 +103,35 @@ final class DevShotSteps {
             DevShots.burst(20, 2);
         }));
         STEPS.put("dock", new Step(DevShotSteps::dock, DevShotSteps::dockDrones, () -> {
+        }));
+        STEPS.put("holoforge", new Step((player, pos) -> holoforge(player, 6000L, -1.8D, 2.8D, 225.0F, 22.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_close", new Step((player, pos) -> holoforge(player, 6000L, -0.9D, 1.6D, 209.0F, 26.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_night", new Step((player, pos) -> holoforge(player, 18000L, -1.8D, 2.8D, 225.0F, 22.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_back", new Step((player, pos) -> holoforge(player, 6000L, 2.4D, -1.8D, 53.0F, 24.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_bay", new Step((player, pos) -> holoforge(player, 6000L, 0.2D, 1.7D, 180.0F, 38.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_one", new Step((player, pos) -> holoforge(player, 18000L, 0.2D, 1.7D, 180.0F, 38.0F, 1), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_window", new Step((player, pos) -> holoforge(player, 6000L, -1.6D, 0.05D, 270.0F, 36.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_holo", new Step((player, pos) -> holoforge(player, 6000L, -1.0D, 1.3D, 217.0F, 27.0F), () -> {
+        }, () -> {
+        }));
+        STEPS.put("holoforge_icons", new Step((player, pos) -> holoforge(player, 6000L, -1.8D, 2.8D, 225.0F, 22.0F), () -> {
+            var minecraft = net.minecraft.client.Minecraft.getInstance();
+            minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
+        }, () -> {
         }));
     }
 
@@ -114,6 +157,37 @@ final class DevShotSteps {
             level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
         }
         player.teleportTo(level, at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, 180.0F, 15.0F);
+    }
+
+    /** Both controllers in the hotbar, one in a frame ahead and one on the floor, on the platform {@link #wear} builds. */
+    private static void controllers(ServerPlayer player, BlockPos pos) {
+        wear(player, pos);
+        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player)
+                .ifPresent(handler -> handler.setEquippedCurio(com.wrights.drone.Wrightports.SLOT, 0, ItemStack.EMPTY));
+        player.getInventory().setItem(0, new ItemStack(ModItems.CONTROLLER.get()));
+        player.getInventory().setItem(1, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
+        var level = player.serverLevel();
+        BlockPos at = level.getSharedSpawnPos().offset(-12, 0, -12).atY(260);
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(at).inflate(8.0D),
+                entity -> !(entity instanceof net.minecraft.world.entity.player.Player)).forEach(net.minecraft.world.entity.Entity::discard);
+        for (int side = -2; side <= 0; side++) {
+            level.setBlockAndUpdate(at.offset(side, 1, -3), Blocks.SMOOTH_STONE.defaultBlockState());
+        }
+        var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, at.offset(-1, 1, -2), net.minecraft.core.Direction.SOUTH);
+        frame.setItem(new ItemStack(ModItems.CONTROLLER.get()), false);
+        level.addFreshEntity(frame);
+        var dropped = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() - 0.6D, at.getY(), at.getZ() - 1.0D,
+                new ItemStack(ModItems.CONTROLLER.get()), 0.0D, 0.0D, 0.0D);
+        dropped.setNeverPickUp();
+        level.addFreshEntity(dropped);
+    }
+
+    private static void hold(net.minecraft.client.CameraType camera, float side, int slot) {
+        view(side, camera == net.minecraft.client.CameraType.FIRST_PERSON ? 70 : 30, false);
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        minecraft.options.setCameraType(camera);
+        minecraft.options.hideGui = camera != net.minecraft.client.CameraType.FIRST_PERSON;
+        minecraft.player.getInventory().selected = slot;
     }
 
     /** Third person from behind, the camera turned {@code side} degrees off the player's back. */
@@ -272,6 +346,44 @@ final class DevShotSteps {
         com.wrights.drone.Swarm.write(item, crew());
         player.setItemInHand(InteractionHand.MAIN_HAND, item);
         player.teleportTo(player.serverLevel(), port.getX() + 2.8D, port.getY(), port.getZ() + 2.8D, 135.0F, 9.0F);
+    }
+
+    /**
+     * A Research Lab on the ground near spawn, its bay to the south, working on Vector chassis with samples in the bay,
+     * seen from {@code dx, dz} blocks off its south-west corner. The lab item and samples are in the hotbar.
+     */
+    private static void holoforge(ServerPlayer player, long time, double dx, double dz, float yaw, float pitch) {
+        holoforge(player, time, dx, dz, yaw, pitch, 12);
+    }
+
+    private static void holoforge(ServerPlayer player, long time, double dx, double dz, float yaw, float pitch, int samples) {
+        research(player, true, ResearchNode.CHASSIS_RANGER);
+        var level = player.serverLevel();
+        BlockPos at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                level.getSharedSpawnPos().offset(-6, 0, 6));
+        while (level.getBlockState(at.below()).is(ModBlocks.RESEARCH_LAB.get())) {
+            at = at.below();
+        }
+        for (BlockPos clear : BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 3, 3))) {
+            if (level.getBlockEntity(clear) instanceof ResearchLabBlockEntity old) {
+                old.samples().setStackInSlot(0, ItemStack.EMPTY);
+            }
+            level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
+        }
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(4.0D))
+                .forEach(net.minecraft.world.entity.Entity::discard);
+        level.setDayTime(time);
+        level.setBlockAndUpdate(at, ModBlocks.RESEARCH_LAB.get().defaultBlockState()
+                .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
+        if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
+            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.samples().insertItem(0, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), samples), false);
+            lab.pick(ResearchNode.CHASSIS_VECTOR);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.getInventory().setItem(1, new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()));
+        player.getInventory().setItem(2, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), 12));
+        player.teleportTo(level, at.getX() + 0.5D + dx, at.getY(), at.getZ() + 0.5D + dz, yaw, pitch);
     }
 
     /** Two wrights beside the port (client side only, for scale); the nearer one opens the iris. */

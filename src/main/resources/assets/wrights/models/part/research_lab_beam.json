@@ -1,0 +1,118 @@
+{
+ "textures": {
+  "beam": "wrights:block/research_lab/beam",
+  "particle": "wrights:block/research_lab/beam"
+ },
+ "elements": [
+  {
+   "from": [
+    2.8,
+    11.85,
+    7.4
+   ],
+   "to": [
+    12.4,
+    17.3,
+    7.4
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      8,
+      16
+     ],
+     "texture": "#beam"
+    }
+   }
+  },
+  {
+   "from": [
+    7.6,
+    11.85,
+    2.6
+   ],
+   "to": [
+    7.6,
+    17.3,
+    12.2
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      0,
+      0,
+      8,
+      16
+     ],
+     "texture": "#beam"
+    }
+   }
+  },
+  {
+   "from": [
+    2.8,
+    11.85,
+    7.4
+   ],
+   "to": [
+    12.4,
+    17.3,
+    7.4
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     7.6,
+     11.85,
+     7.4
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      8,
+      16
+     ],
+     "texture": "#beam"
+    }
+   }
+  },
+  {
+   "from": [
+    2.8,
+    11.85,
+    7.4
+   ],
+   "to": [
+    12.4,
+    17.3,
+    7.4
+   ],
+   "rotation": {
+    "angle": -45,
+    "axis": "y",
+    "origin": [
+     7.6,
+     11.85,
+     7.4
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      8,
+      16
+     ],
+     "texture": "#beam"
+    }
+   }
+  }
+ ]
+}

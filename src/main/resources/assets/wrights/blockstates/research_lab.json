@@ -1,7 +1,19 @@
 {
-  "variants": {
-    "": {
-      "model": "wrights:block/research_lab"
-    }
+ "variants": {
+  "facing=south": {
+   "model": "wrights:block/research_lab"
+  },
+  "facing=west": {
+   "model": "wrights:block/research_lab",
+   "y": 90
+  },
+  "facing=north": {
+   "model": "wrights:block/research_lab",
+   "y": 180
+  },
+  "facing=east": {
+   "model": "wrights:block/research_lab",
+   "y": 270
   }
+ }
 }

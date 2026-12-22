@@ -8,10 +8,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
 import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -31,6 +38,12 @@ public final class PartModels {
     /** Index is the number of lit charge bars, 0..6. */
     public static final List<ModelResourceLocation> PACK_CELLS = gauge("pack_cells_");
     public static final List<ModelResourceLocation> PORT_BARS = gauge("wrightport_bars_");
+    /** Research Lab light cone from the projector lens up to the hologram. */
+    public static final ModelResourceLocation LAB_BEAM = id("research_lab_beam");
+    /** Research Lab scan ring around the hologram, centred on the projector. */
+    public static final ModelResourceLocation LAB_SCAN = id("research_lab_scan");
+    /** The three small hologram blocks in the Research Lab's side window, front to back. */
+    public static final List<ModelResourceLocation> LAB_CELLS = frames("research_lab_cell_", 3);
 
     public static final List<ModelResourceLocation> ALL = all();
 
@@ -74,10 +87,11 @@ public final class PartModels {
     }
 
     private static List<ModelResourceLocation> all() {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS));
+        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS, LAB_BEAM, LAB_SCAN));
         ids.addAll(PACK_CELLS);
         ids.addAll(PORT_BARS);
         ids.addAll(PORT_IRIS);
+        ids.addAll(LAB_CELLS);
         return List.copyOf(ids);
     }
 
@@ -96,6 +110,29 @@ public final class PartModels {
                 pose.last(), buffers.getBuffer(type), null, model, r, g, b, light, OverlayTexture.NO_OVERLAY,
                 ModelData.EMPTY, type);
     }
+
+    /**
+     * Draws a see-through part that gives its own light, such as a light cone: the texture's alpha is how strong
+     * it shines, {@code argb} tints it and its alpha fades the whole part. It does not hide what is behind it.
+     */
+    public static void renderGlow(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int argb) {
+        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
+        var type = RenderType.entityTranslucentEmissive(TextureAtlas.LOCATION_BLOCKS);
+        VertexConsumer out = buffers.getBuffer(type);
+        float a = ((argb >>> 24) & 0xFF) / 255.0F;
+        float r = ((argb >> 16) & 0xFF) / 255.0F;
+        float g = ((argb >> 8) & 0xFF) / 255.0F;
+        float b = (argb & 0xFF) / 255.0F;
+        RandomSource random = RandomSource.create(42L);
+        for (Direction side : SIDES) {
+            random.setSeed(42L);
+            for (BakedQuad quad : model.getQuads(null, side, random, ModelData.EMPTY, null)) {
+                out.putBulkData(pose.last(), quad, r, g, b, a, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            }
+        }
+    }
+
+    private static final Direction[] SIDES = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null};
 
     /** How far blade {@code index} has opened when the hatch as a whole is at {@code open}. */
     public static float bladeOpen(float open, int index) {

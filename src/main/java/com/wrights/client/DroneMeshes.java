@@ -29,6 +29,9 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     /** The worn personal wrightport, and its teleport effects (art/tools/export_personal_port.py). */
     private static final String PORT = "personal_port";
     private static final String PORT_FX = "personal_port_fx";
+    /** The controller, and its creative version in purple (art/tools/export_controller.py). */
+    private static final String CONTROLLER = "controller";
+    private static final String CONTROLLER_CREATIVE = "controller_creative";
     /** File prefix per tier, Scout to Apex. */
     private static final String[] TIERS = {"scout", "ranger", "vector", "tempest", "apex"};
 
@@ -53,8 +56,13 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
         return meshes.get(PORT_FX);
     }
 
+    /** The controller item. Null until resources load. */
+    public static DroneMesh controller(boolean creative) {
+        return meshes.get(creative ? CONTROLLER_CREATIVE : CONTROLLER);
+    }
+
     private static List<String> names() {
-        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX));
+        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER));
         for (String tier : TIERS) {
             for (String part : PARTS) {
                 names.add(tier + "_" + part);
@@ -79,11 +87,16 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
                 WrightsMod.LOGGER.error("Could not load drone mesh {}", id, e);
             }
         }
+        DroneMesh controller = loaded.get(CONTROLLER);
+        if (controller != null) {
+            loaded.put(CONTROLLER_CREATIVE, controller.retextured(CONTROLLER, CONTROLLER_CREATIVE));
+        }
         return loaded;
     }
 
     @Override
     protected void apply(Map<String, DroneMesh> loaded, ResourceManager resources, ProfilerFiller profiler) {
         meshes = Map.copyOf(loaded);
+        HoloTextures.clear();
     }
 }

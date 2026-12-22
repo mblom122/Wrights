@@ -12,7 +12,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,11 +25,13 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import com.wrights.WrightsConfig;
+import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
 import com.wrights.menu.ResearchLabMenu;
 import com.wrights.research.Research;
@@ -80,6 +86,10 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     private ResearchNode target;
     private int cycle;
     private final List<ResearchNode> queue = new ArrayList<>();
+    /** What the hologram shows, as last sent to clients ({@link #display()}); -1 before the first send. */
+    private int sentDisplay = -1;
+    /** Client side: the hologram as the server last sent it. */
+    private int shownDisplay = WrightTier.SCOUT;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -254,6 +264,78 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ResearchLabBlockEntity lab) {
         if (level instanceof ServerLevel server) {
             lab.work(server);
+            int display = lab.display();
+            if (display != lab.sentDisplay) {
+                lab.sentDisplay = display;
+                server.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    private static final int SHOW_TIER = 0x7;
+    private static final int SHOW_WORKING = 0x8;
+    private static final int SHOW_SAMPLE = 0x10;
+    private static final int SHOW_PAIR = 0x20;
+
+    /**
+     * The hologram in one number: the wright tier on the projector (the tier of the part being
+     * researched, a Scout otherwise), whether the lab is working, and whether one sample or more lie in the bay.
+     */
+    private int display() {
+        int count = samples.getStackInSlot(0).getCount();
+        boolean sample = count > 0;
+        boolean working = sample && target != null && owner != null && WrightsConfig.research();
+        int tier = WrightTier.SCOUT;
+        if (target != null && target.tier() >= WrightTier.RANGER) {
+            switch (target.group()) {
+                case CHASSIS, ROTOR, FABRICATOR, CORE -> tier = Math.min(WrightTier.APEX, target.tier());
+                default -> {
+                }
+            }
+        }
+        return tier | (working ? SHOW_WORKING : 0) | (sample ? SHOW_SAMPLE : 0) | (count > 1 ? SHOW_PAIR : 0);
+    }
+
+    /** Client side: the wright tier the hologram shows. */
+    public int shownTier() {
+        return Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, shownDisplay & SHOW_TIER));
+    }
+
+    /** Client side: whether the lab is working through a sample. */
+    public boolean shownWorking() {
+        return (shownDisplay & SHOW_WORKING) != 0;
+    }
+
+    /** Client side: how many Research Samples lie in the Analysis Bay: none, one, or two for two or more. */
+    public int shownSamples() {
+        return (shownDisplay & SHOW_SAMPLE) == 0 ? 0 : (shownDisplay & SHOW_PAIR) != 0 ? 2 : 1;
+    }
+
+    /** Only what the hologram needs: the owner's research and the samples stay on the server. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("Display", display());
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("Display")) {
+            shownDisplay = tag.getInt("Display");
+        }
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+        CompoundTag tag = packet.getTag();
+        if (tag != null) {
+            handleUpdateTag(tag, registries);
         }
     }
 

@@ -78,6 +78,18 @@ public class WrightsClient {
             }
         }, ModItems.PERSONAL_WRIGHTPORT.get());
 
+        event.registerItem(new IClientItemExtensions() {
+            private ControllerItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    renderer = new ControllerItemRenderer();
+                }
+                return renderer;
+            }
+        }, ModItems.CONTROLLER.get(), ModItems.CREATIVE_CONTROLLER.get());
+
         IClientItemExtensions parts = new IClientItemExtensions() {
             private PartItemRenderer renderer;
 
@@ -100,6 +112,7 @@ public class WrightsClient {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.DRONE.get(), DroneRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.WRIGHTPORT.get(), WrightportRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.RESEARCH_LAB.get(), ResearchLabRenderer::new);
         // Curios copies this map at the end of AddLayers. Registering there is too late, so the back model never draws.
         CuriosRendererRegistry.register(ModItems.PERSONAL_WRIGHTPORT.get(), PersonalWrightportRenderer::new);
     }

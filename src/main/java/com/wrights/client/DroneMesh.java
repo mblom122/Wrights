@@ -113,8 +113,7 @@ public final class DroneMesh {
         this.frames = new int[texs.size()];
         for (int i = 0; i < texs.size(); i++) {
             JsonObject t = texs.get(i).getAsJsonObject();
-            this.textures[i] = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID,
-                    "textures/drone/" + t.get("name").getAsString() + ".png");
+            this.textures[i] = texture(t.get("name").getAsString());
             this.frames[i] = Math.max(1, t.get("frames").getAsInt());
         }
 
@@ -182,6 +181,25 @@ public final class DroneMesh {
             }
             this.animations.put(entry.getKey(), new Animation(a.get("length").getAsFloat(), a.get("loop").getAsBoolean(), channels));
         }
+    }
+
+    private DroneMesh(DroneMesh mesh, ResourceLocation from, ResourceLocation to) {
+        this.textures = mesh.textures.clone();
+        java.util.Arrays.setAll(this.textures, i -> mesh.textures[i].equals(from) ? to : mesh.textures[i]);
+        this.frames = mesh.frames;
+        this.bones = mesh.bones;
+        this.roots = mesh.roots;
+        this.boneIndex.putAll(mesh.boneIndex);
+        this.animations.putAll(mesh.animations);
+    }
+
+    /** The same mesh with texture {@code from} swapped for {@code to}, both names in textures/drone. */
+    DroneMesh retextured(String from, String to) {
+        return new DroneMesh(this, texture(from), texture(to));
+    }
+
+    private static ResourceLocation texture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/drone/" + name + ".png");
     }
 
     public static DroneMesh parse(JsonObject json) {

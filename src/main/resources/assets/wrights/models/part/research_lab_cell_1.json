@@ -1,0 +1,145 @@
+{
+ "textures": {
+  "beam": "wrights:block/research_lab/beam",
+  "particle": "wrights:block/research_lab/beam"
+ },
+ "elements": [
+  {
+   "from": [
+    1.35,
+    3.95,
+    5.35
+   ],
+   "to": [
+    2.65,
+    6.65,
+    6.85
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8,
+      8,
+      10,
+      11
+     ],
+     "texture": "#beam"
+    },
+    "east": {
+     "uv": [
+      8,
+      8,
+      10,
+      11
+     ],
+     "texture": "#beam"
+    },
+    "south": {
+     "uv": [
+      8,
+      8,
+      10,
+      11
+     ],
+     "texture": "#beam"
+    },
+    "west": {
+     "uv": [
+      8,
+      8,
+      10,
+      11
+     ],
+     "texture": "#beam"
+    },
+    "up": {
+     "uv": [
+      10,
+      8,
+      12,
+      10
+     ],
+     "texture": "#beam"
+    },
+    "down": {
+     "uv": [
+      10,
+      8,
+      12,
+      10
+     ],
+     "texture": "#beam"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    4.15,
+    5.5
+   ],
+   "to": [
+    2,
+    6.55,
+    6.7
+   ],
+   "faces": {
+    "west": {
+     "uv": [
+      14,
+      8,
+      16,
+      11
+     ],
+     "texture": "#beam"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    3.66,
+    5.3
+   ],
+   "to": [
+    2,
+    5.2,
+    6.9
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "texture": "#beam"
+    }
+   }
+  },
+  {
+   "from": [
+    1.2,
+    3.66,
+    6.1
+   ],
+   "to": [
+    2.8,
+    5.2,
+    6.1
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      10,
+      11,
+      12,
+      14
+     ],
+     "texture": "#beam"
+    }
+   }
+  }
+ ]
+}

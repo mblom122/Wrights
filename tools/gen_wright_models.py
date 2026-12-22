@@ -566,31 +566,6 @@ def textures(**keys):
     return out
 
 
-# ---------------------------------------------------------------- controller
-
-def controller():
-    els = [
-        cube([2, 1, 4], [14, 3, 12], {"side": "#frame", "up": "#steel", "down": "#frame"}),
-        cube([4.5, 3, 5.5], [11.5, 3.2, 10.5], {"up": "#screen", "side": "#frame", "down": None}, glow=True),
-        cube([4, 3, 5], [12, 3.1, 11], {"side": "#steel", "up": "#frame", "down": None}),
-        cube([0.5, 0.5, 5], [3, 3, 11.5], "#grip"),
-        cube([13, 0.5, 5], [15.5, 3, 11.5], "#grip"),
-        cube([2.5, 2, 3.4], [5, 2.9, 4], "#led"),
-        cube([11, 2, 3.4], [13.5, 2.9, 4], "#led"),
-        cube([6, 1.5, 3.2], [10, 2.75, 4], "#frame"),
-        cube([7, 1.8, 3], [9, 2.45, 3.2], "#lens", glow=True),
-        cube([12, 3, 4.4], [12.6, 7, 5], "#steel"),
-        cube([11.9, 7, 4.3], [12.7, 7.6, 5.1], "#led", glow=True),
-    ]
-    for x in (1.75,):
-        els.append(cube([x - 0.75, 3, 6.75], [x + 0.75, 3.4, 8.25], "#frame"))
-        els.append(cube([x - 0.35, 3.4, 7.15], [x + 0.35, 4.6, 7.85], "#steel"))
-        els.append(cube([x - 0.65, 4.6, 6.85], [x + 0.65, 5, 8.15], {"side": "#grip", "end": "#motor_top"}))
-    for i, (bx, bz) in enumerate(((13.6, 7.0), (14.6, 8.0), (13.6, 9.0), (12.6, 8.0))):
-        els.append(cube([bx - 0.4, 3, bz - 0.4], [bx + 0.4, 3.35, bz + 0.4], f"#btn{i}", glow=True))
-    return els
-
-
 # ---------------------------------------------------------------- blueprint slate & case
 
 def slate(filled):
@@ -717,6 +692,16 @@ FLAT_DISPLAY = {
     "firstperson_lefthand": {"rotation": [-20, 225, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
 }
 
+CONTROLLER_DISPLAY = {
+    # Flat with the antennas north; a positive x rotation tips the screen towards the viewer.
+    "gui": {"rotation": [55, -24, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 1, 0], "scale": [0.45, 0.45, 0.45]},
+    "fixed": {"rotation": [-90, 180, 0], "translation": [0, 0, -1], "scale": [0.8, 0.8, 0.8]},
+    "head": {"rotation": [0, 180, 0], "translation": [0, 13, 0], "scale": [0.8, 0.8, 0.8]},
+    "thirdperson_righthand": {"rotation": [70, 0, 0], "translation": [0, 3, 1], "scale": [0.5, 0.5, 0.5]},
+    "firstperson_righthand": {"rotation": [38, 10, 0], "translation": [-3, 3.5, 0], "scale": [0.5, 0.5, 0.5]},
+}
+
 PACK_DISPLAY = {
     # The renderer centres the pack in the item box; its ring faces north.
     "gui": {"rotation": [20, 160, 0], "translation": [0, 0, 0], "scale": [0.95, 0.95, 0.95]},
@@ -740,14 +725,10 @@ def main():
     write(MODELS / "wright.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
                                    "textures": {"particle": T("shell")}, "display": PARENT["display"]})
 
-    write(MODELS / "controller.json", {
-        "parent": "wrights:item/drone_part",
-        "textures": textures(frame="frame", steel="steel", screen="screen", grip="grip", led="led_mk1",
-                             lens="lens_mk3", motor_top="motor_top", btn0="led_mk2", btn1="led_mk3",
-                             btn2="led_mk5", btn3="led_mk4"),
-        "elements": controller(),
-        "display": FLAT_DISPLAY,
-    })
+    # Controller: drawn from the Blockbench mesh by ControllerItemRenderer (art/tools/export_controller.py).
+    write(MODELS / "controller.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
+                                       "textures": {"particle": T("shell")}, "display": CONTROLLER_DISPLAY})
+    write(MODELS / "creative_controller.json", {"parent": "wrights:item/controller"})
 
     slate_tex = dict(frame="frame", steel="steel", led="led_mk3", led_b="led_off", lens="lens_mk3", holo="holo")
     write(MODELS / "blueprint.json", {
