@@ -119,7 +119,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
 
     public static final StreamCodec<RegistryFriendlyByteBuf, Swarm> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
 
-    /** The wrights in this port stack. A personal wrightport with a tier gets that tier's bays. */
+    /** The wrights in this port stack. A personal wrightport gets the bays its Wright Bay Upgrades give. */
     public static Swarm from(ItemStack stack) {
         if (stack.isEmpty()) {
             return EMPTY;
@@ -128,8 +128,8 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         if (swarm == null) {
             swarm = EMPTY;
         }
-        if (stack.getItem() instanceof com.wrights.item.PersonalWrightportItem && stack.has(ModDataComponents.PORT_TIER.get())) {
-            return swarm.withBays(com.wrights.item.PortTier.bays(stack));
+        if (stack.getItem() instanceof com.wrights.item.PersonalWrightportItem) {
+            return swarm.withBays(com.wrights.item.PortUpgrades.bays(com.wrights.item.PortUpgrades.count(stack, com.wrights.item.PortUpgrades.Kind.BAYS)));
         }
         return swarm;
     }

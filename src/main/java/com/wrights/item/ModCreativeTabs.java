@@ -31,13 +31,9 @@ public final class ModCreativeTabs {
                 ModItems.ROTORS.forEach(part -> output.accept(part.get()));
                 ModItems.FABRICATORS.forEach(part -> output.accept(part.get()));
                 ModItems.CORES.forEach(part -> output.accept(part.get()));
-                for (int tier = PortTier.MK1; tier <= PortTier.MK3; tier++) {
-                    output.accept(PortTier.stack(tier));
-                }
-                output.accept(ModItems.PORT_KIT_MK2.get());
-                output.accept(ModItems.PORT_KIT_MK3.get());
-                output.accept(ModItems.WRIGHTPORT_KIT_MK2.get());
-                output.accept(ModItems.WRIGHTPORT_KIT_MK3.get());
+                output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
+                output.accept(ModItems.ENERGY_UPGRADE.get());
+                output.accept(ModItems.BAY_UPGRADE.get());
                 output.accept(ModItems.SOLAR_MODULE.get());
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());

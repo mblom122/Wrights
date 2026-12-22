@@ -653,20 +653,23 @@ GEAR = {
     "module": ("fuel_module", "solar_module", "kinetic_module", "scanning_module"),
     "blueprint": ("blueprint",),
     "folder": ("blueprint_folder",),
+    "upgrade": ("energy_upgrade", "bay_upgrade"),
 }
 # Per kind: icon angle and size, the hand poses, and whether a frame shows the item from above.
 GEAR_DISPLAY = {
     "module": dict(gui=[32, -35, 0], size=0.86, hand=[22, -25, 0], held=0.36, flat=True),
     "blueprint": dict(gui=[10, -12, 0], size=1.05, hand=[5, -20, 0], held=0.4, flat=False),
     "folder": dict(gui=[15, -28, 0], size=0.95, hand=[5, -20, 0], held=0.4, flat=False),
+    # Flat: the mesh sits low in the item box, so the icon is lifted to the middle of the slot.
+    "upgrade": dict(gui=[32, -35, 0], size=0.92, hand=[22, -25, 0], held=0.36, flat=True, lift=2.5),
 }
 
 
-def gear_display(gui, size, hand, held, flat):
+def gear_display(gui, size, hand, held, flat, lift=0.0):
     def pose(rotation, translation, scale):
         return {"rotation": rotation, "translation": translation, "scale": [scale] * 3}
     return {
-        "gui": pose(gui, [0, 0, 0], size),
+        "gui": pose(gui, [0, lift, 0], size),
         "ground": pose([0, 0, 0], [0, 2, 0], 0.4),
         "fixed": pose([-90 if flat else 0, 180, 0], [0, 0, -3.5 if flat else -2], 0.85),
         "head": pose([0, 180, 0], [0, 13, 0], 0.8),
@@ -704,7 +707,7 @@ def main():
                                        "textures": {"particle": T("shell")}, "display": CONTROLLER_DISPLAY})
     write(MODELS / "creative_controller.json", {"parent": "wrights:item/controller"})
 
-    # Modules, blueprint and folder: Blockbench meshes, drawn by GearItemRenderer (art/tools/export_items.py).
+    # Modules, upgrades, blueprint and folder: Blockbench meshes, drawn by GearItemRenderer (art/tools/export_items.py).
     for kind, names in GEAR.items():
         for name in names:
             write(MODELS / f"{name}.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",

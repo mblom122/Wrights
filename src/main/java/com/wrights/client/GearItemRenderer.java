@@ -12,7 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-/** Draws the modules, the blueprint and the blueprint folder from their Blockbench meshes, named by item id. */
+/** Draws the modules, the port upgrades, the blueprint and the blueprint folder from their Blockbench meshes, named by item id. */
 public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
     /** Bone that turns: the kinetic module's flywheel and the scanning module's sensor arm. */
     private static final String SPIN = "Spin";

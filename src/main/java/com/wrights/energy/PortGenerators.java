@@ -27,7 +27,7 @@ import com.wrights.item.PersonalWrightportItem;
 import com.wrights.item.PortBurn;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortModuleItem;
-import com.wrights.item.PortTier;
+import com.wrights.item.PortUpgrades;
 import com.wrights.research.Research;
 
 /**
@@ -72,13 +72,9 @@ public final class PortGenerators {
             if (!(port.getItem() instanceof PersonalWrightportItem)) {
                 continue;
             }
-            // A port from before tiers reads as Mk III. Writing that on it gives it the Mk III
-            // bay count from the config as well, the same as a port upgraded to Mk III.
-            boolean stamped = !port.has(ModDataComponents.PORT_TIER.get());
-            if (stamped) {
-                PortTier.set(port, PortTier.MK3);
-            }
-            if (run(player, port, moved) || stamped) {
+            // A port from when ports had tiers gets the upgrades its tier stood for, in its slots.
+            boolean migrated = PortUpgrades.migrate(port);
+            if (run(player, port, moved) || migrated) {
                 WrightportPlaces.touch(player, spot.kind(), spot.index());
             }
         }

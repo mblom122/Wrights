@@ -37,25 +37,23 @@ public final class ModItems {
             .component(ModDataComponents.SWARM.get(), com.wrights.drone.Swarm.EMPTY)
             .component(ModDataComponents.PORT_ENERGY.get(), 0)));
 
-    /** Raises a Mk I personal wrightport to Mk II. */
-    public static final DeferredItem<PortKitItem> PORT_KIT_MK2 = ITEMS.register("port_kit_mk2", () -> new PortKitItem(new Item.Properties()
+    /** Grows a wrightport's energy store. Stacks in the port's energy upgrade slot. */
+    public static final DeferredItem<PortUpgradeItem> ENERGY_UPGRADE = ITEMS.register("energy_upgrade", () -> new PortUpgradeItem(new Item.Properties()
             .stacksTo(16)
-            .rarity(Rarity.UNCOMMON), 2));
+            .rarity(Rarity.UNCOMMON), PortUpgrades.Kind.ENERGY));
 
-    /** Raises a Mk II personal wrightport to Mk III. */
-    public static final DeferredItem<PortKitItem> PORT_KIT_MK3 = ITEMS.register("port_kit_mk3", () -> new PortKitItem(new Item.Properties()
+    /** Lets a wrightport hold one more wright. Stacks in the port's bay upgrade slot. */
+    public static final DeferredItem<PortUpgradeItem> BAY_UPGRADE = ITEMS.register("bay_upgrade", () -> new PortUpgradeItem(new Item.Properties()
             .stacksTo(16)
-            .rarity(Rarity.RARE), 3));
+            .rarity(Rarity.UNCOMMON), PortUpgrades.Kind.BAYS));
 
-    /** Raises a Mk I Wrightport block to Mk II. */
-    public static final DeferredItem<WrightportKitItem> WRIGHTPORT_KIT_MK2 = ITEMS.register("wrightport_kit_mk2", () -> new WrightportKitItem(new Item.Properties()
-            .stacksTo(16)
-            .rarity(Rarity.UNCOMMON), 2));
-
-    /** Raises a Mk II Wrightport block to Mk III. */
-    public static final DeferredItem<WrightportKitItem> WRIGHTPORT_KIT_MK3 = ITEMS.register("wrightport_kit_mk3", () -> new WrightportKitItem(new Item.Properties()
-            .stacksTo(16)
-            .rarity(Rarity.RARE), 3));
+    static {
+        // Ports had tiers, raised with kits, before they took upgrades. A kit still in a chest loads as an upgrade.
+        ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "port_kit_mk2"), ENERGY_UPGRADE.getId());
+        ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wrightport_kit_mk2"), ENERGY_UPGRADE.getId());
+        ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "port_kit_mk3"), BAY_UPGRADE.getId());
+        ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wrightport_kit_mk3"), BAY_UPGRADE.getId());
+    }
 
     public static final DeferredItem<PortModuleItem> SOLAR_MODULE = ITEMS.register("solar_module", () -> new PortModuleItem(new Item.Properties()
             .stacksTo(16)

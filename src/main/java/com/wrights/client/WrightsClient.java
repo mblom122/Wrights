@@ -99,7 +99,7 @@ public class WrightsClient {
                 return renderer;
             }
         }, ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.SCANNING_MODULE.get(),
-                ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get());
+                ModItems.ENERGY_UPGRADE.get(), ModItems.BAY_UPGRADE.get(), ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get());
 
         IClientItemExtensions parts = new IClientItemExtensions() {
             private PartItemRenderer renderer;

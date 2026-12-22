@@ -17,16 +17,18 @@ import com.wrights.research.ResearchNode;
 import com.wrights.util.Messages;
 
 /**
- * What a personal wrightport holds besides wrights: three generator module slots and one fuel
- * slot. Everything is kept on the item, and every change is made on the item itself, so the
- * hangar screen never works on a copy that can go stale.
+ * What a wrightport holds besides wrights: three generator module slots, one fuel slot, and one
+ * upgrade slot per {@link PortUpgrades.Kind}. A personal wrightport keeps these on the item, and
+ * every change is made on the item itself, so the hangar screen never works on a copy that can go
+ * stale. A placed Wrightport keeps the same layout in its block entity.
  */
 public final class PortItems {
-    /** Module slots on the top tier. A lower tier uses the first few. */
     public static final int MODULE_SLOTS = 3;
     /** Slot index of the fuel. */
     public static final int FUEL = MODULE_SLOTS;
-    public static final int SIZE = MODULE_SLOTS + 1;
+    /** First upgrade slot: Energy Upgrades, then Wright Bay Upgrades. */
+    public static final int UPGRADES = FUEL + 1;
+    public static final int SIZE = UPGRADES + PortUpgrades.Kind.values().length;
 
     private static final int TIP_ADD = 0xFF6FCF97;
     private static final int TIP_TAKE = 0xFFC47A3A;
@@ -60,15 +62,14 @@ public final class PortItems {
         }
     }
 
-    /** The generator kinds this port runs: the modules in the slots its tier has. */
+    /** The generator kinds this port runs. */
     public static Set<PortModuleItem.Kind> kinds(ItemStack port) {
         Set<PortModuleItem.Kind> kinds = EnumSet.noneOf(PortModuleItem.Kind.class);
         if (port == null || port.isEmpty() || !port.has(ModDataComponents.PORT_ITEMS.get())) {
             return kinds;
         }
         NonNullList<ItemStack> items = read(port);
-        int slots = PortTier.moduleSlots(port);
-        for (int slot = 0; slot < slots; slot++) {
+        for (int slot = 0; slot < MODULE_SLOTS; slot++) {
             if (items.get(slot).getItem() instanceof PortModuleItem module) {
                 kinds.add(module.kind());
             }
@@ -83,7 +84,13 @@ public final class PortItems {
                 && stack.getBurnTime(RecipeType.SMELTING) > 0;
     }
 
-    /** A click on a module or fuel slot in the hangar. Works with the stack on the cursor, like a normal slot. */
+    /** The upgrade slot a slot index is, or null for a module or fuel slot. */
+    public static PortUpgrades.Kind upgradeAt(int slot) {
+        int k = slot - UPGRADES;
+        return k >= 0 && k < PortUpgrades.Kind.values().length ? PortUpgrades.Kind.values()[k] : null;
+    }
+
+    /** A click on a module, fuel or upgrade slot in the hangar. Works with the stack on the cursor, like a normal slot. */
     public static void click(ServerPlayer player, int kind, int index, int slot, int button, boolean shift) {
         if (!(player.containerMenu instanceof PersonalHangarMenu menu) || menu.kind() != kind || menu.index() != index) {
             return;
@@ -93,7 +100,10 @@ public final class PortItems {
             return;
         }
         NonNullList<ItemStack> items = read(port);
-        boolean changed = slot == FUEL
+        PortUpgrades.Kind upgrade = upgradeAt(slot);
+        boolean changed = upgrade != null
+                ? clickUpgrade(player, menu, items, upgrade, button, shift)
+                : slot == FUEL
                 ? clickFuel(player, menu, port, items, button, shift)
                 : clickModule(player, menu, port, items, slot, shift);
         if (changed) {
@@ -122,10 +132,6 @@ public final class PortItems {
         if (Research.refuse(player, PortModuleItem.research(module.kind()))) {
             return false;
         }
-        if (slot >= PortTier.moduleSlots(port)) {
-            Messages.actionBar(player, TIP_WARN, "message.wrights.port_module_locked");
-            return false;
-        }
         for (int other = 0; other < MODULE_SLOTS; other++) {
             if (other != slot && items.get(other).getItem() instanceof PortModuleItem same && same.kind() == module.kind()) {
                 Messages.actionBar(player, TIP_WARN, "message.wrights.port_module_duplicate");
@@ -146,6 +152,57 @@ public final class PortItems {
         Messages.actionBar(player, TIP_ADD, "message.wrights.port_module_fitted", items.get(slot).getHoverName());
         player.playNotifySound(SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
         return true;
+    }
+
+    /** Takes upgrades out (left: all, right: half) or adds them up to what the player has researched. */
+    private static boolean clickUpgrade(ServerPlayer player, PersonalHangarMenu menu, NonNullList<ItemStack> items, PortUpgrades.Kind kind,
+            int button, boolean shift) {
+        ItemStack carried = menu.getCarried();
+        int slot = kind.slot();
+        ItemStack fitted = items.get(slot);
+        if (carried.isEmpty()) {
+            if (fitted.isEmpty()) {
+                return false;
+            }
+            int count = button == 1 ? (fitted.getCount() + 1) / 2 : fitted.getCount();
+            ItemStack out = fitted.split(count);
+            items.set(slot, fitted.isEmpty() ? ItemStack.EMPTY : fitted);
+            hand(player, menu, out, shift);
+            player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
+            return true;
+        }
+        if (PortUpgrades.kindOf(carried) != kind) {
+            return false;
+        }
+        int moved = fitUpgrades(player, items, kind, button == 1 ? 1 : carried.getCount());
+        if (moved <= 0) {
+            return false;
+        }
+        carried.shrink(moved);
+        menu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
+        return true;
+    }
+
+    /**
+     * Adds up to {@code wanted} upgrades of a kind to a port's slots, as many as the player's research
+     * allows. Says on the action bar what happened. Returns how many went in.
+     */
+    public static int fitUpgrades(ServerPlayer player, NonNullList<ItemStack> items, PortUpgrades.Kind kind, int wanted) {
+        int limit = PortUpgrades.limit(player, kind);
+        if (limit <= 0) {
+            Research.refuse(player, kind.node(1));
+            return 0;
+        }
+        int have = PortUpgrades.count(items, kind);
+        int moved = Math.min(wanted, limit - have);
+        if (moved <= 0) {
+            Messages.actionBar(player, TIP_WARN, "message.wrights.port_upgrade_full", limit);
+            return 0;
+        }
+        items.set(kind.slot(), new ItemStack(PortUpgradeItem.item(kind), have + moved));
+        Messages.actionBar(player, TIP_ADD, "message.wrights.port_upgrade_fitted", have + moved, limit);
+        player.playNotifySound(SoundEvents.ARMOR_EQUIP_IRON.value(), player.getSoundSource(), 0.8F, 1.4F);
+        return moved;
     }
 
     private static boolean clickFuel(ServerPlayer player, PersonalHangarMenu menu, ItemStack port, NonNullList<ItemStack> items, int button, boolean shift) {
@@ -190,20 +247,34 @@ public final class PortItems {
         return true;
     }
 
-    /** Shift-click from the inventory: one module into the first free slot. False when it does not fit. */
+    /**
+     * Shift-click from the inventory: one module into the first free slot, or upgrades into their
+     * slot as far as research allows. False when nothing fits.
+     */
     public static boolean quickFit(ServerPlayer player, int kind, int index, ItemStack stack) {
-        if (!(stack.getItem() instanceof PortModuleItem module)) {
-            return false;
-        }
         ItemStack port = WrightportPlaces.stack(player, kind, index);
         if (!(port.getItem() instanceof PersonalWrightportItem)) {
+            return false;
+        }
+        PortUpgrades.Kind upgrade = PortUpgrades.kindOf(stack);
+        if (upgrade != null) {
+            NonNullList<ItemStack> items = read(port);
+            int moved = fitUpgrades(player, items, upgrade, stack.getCount());
+            if (moved <= 0) {
+                return false;
+            }
+            stack.shrink(moved);
+            write(port, items);
+            WrightportPlaces.touch(player, kind, index);
+            return true;
+        }
+        if (!(stack.getItem() instanceof PortModuleItem module)) {
             return false;
         }
         if (Research.refuse(player, PortModuleItem.research(module.kind()))) {
             return false;
         }
         NonNullList<ItemStack> items = read(port);
-        int slots = PortTier.moduleSlots(port);
         int free = -1;
         for (int slot = 0; slot < MODULE_SLOTS; slot++) {
             ItemStack fitted = items.get(slot);
@@ -211,7 +282,7 @@ public final class PortItems {
                 Messages.actionBar(player, TIP_WARN, "message.wrights.port_module_duplicate");
                 return false;
             }
-            if (free < 0 && slot < slots && fitted.isEmpty()) {
+            if (free < 0 && fitted.isEmpty()) {
                 free = slot;
             }
         }

@@ -26,7 +26,9 @@ class ResearchProgressTest {
         assertTrue(ResearchNode.MINING.available(0));
         assertTrue(ResearchNode.MODULES.available(0));
         assertTrue(ResearchNode.SOLAR.available(0));
-        assertTrue(ResearchNode.PORT_MK1.available(0));
+        assertTrue(ResearchNode.PERSONAL_PORT.available(0));
+        assertTrue(ResearchNode.ENERGY_UPGRADE_1.available(0));
+        assertTrue(ResearchNode.BAY_UPGRADE_1.available(0));
         assertTrue(ResearchNode.CHASSIS_RANGER.available(0));
     }
 
@@ -36,10 +38,12 @@ class ResearchProgressTest {
         assertFalse(ResearchNode.SCANNING.available(ResearchNode.MINING.bit()));
         assertFalse(ResearchNode.SCANNING.available(ResearchNode.MODULES.bit()));
         assertTrue(ResearchNode.SCANNING.available(ResearchNode.MINING.bit() | ResearchNode.MODULES.bit()));
-        assertFalse(ResearchNode.PORT_MK3.available(0));
-        assertTrue(ResearchNode.PORT_MK3.available(ResearchNode.PORT_MK2.bit()));
-        assertFalse(ResearchNode.PORT_MK2.available(0));
-        assertTrue(ResearchNode.PORT_MK2.available(ResearchNode.PORT_MK1.bit()));
+        assertFalse(ResearchNode.ENERGY_UPGRADE_3.available(0));
+        assertTrue(ResearchNode.ENERGY_UPGRADE_3.available(ResearchNode.ENERGY_UPGRADE_2.bit()));
+        assertFalse(ResearchNode.ENERGY_UPGRADE_2.available(0));
+        assertTrue(ResearchNode.ENERGY_UPGRADE_2.available(ResearchNode.ENERGY_UPGRADE_1.bit()));
+        assertFalse(ResearchNode.BAY_UPGRADE_2.available(ResearchNode.ENERGY_UPGRADE_1.bit()));
+        assertTrue(ResearchNode.BAY_UPGRADE_2.available(ResearchNode.BAY_UPGRADE_1.bit()));
         assertFalse(ResearchNode.ROTOR_VECTOR.available(0));
         assertTrue(ResearchNode.ROTOR_VECTOR.available(ResearchNode.ROTOR_RANGER.bit()));
     }
@@ -151,14 +155,14 @@ class ResearchProgressTest {
     void twoLabsOnOneProjectShareItsSamples() {
         // Two labs are two callers of add; the project needs the same samples in total.
         ResearchProgress progress = new ResearchProgress();
-        int cost = ResearchNode.PORT_MK1.cost(100);
+        int cost = ResearchNode.PERSONAL_PORT.cost(100);
         int used = 0;
         boolean done = false;
         while (!done) {
-            done = progress.add(ResearchNode.PORT_MK1, cost);
+            done = progress.add(ResearchNode.PERSONAL_PORT, cost);
             used++;
             if (!done) {
-                done = progress.add(ResearchNode.PORT_MK1, cost);
+                done = progress.add(ResearchNode.PERSONAL_PORT, cost);
                 used++;
             }
         }
@@ -190,15 +194,24 @@ class ResearchProgressTest {
     @Test
     void aCommandCanGrantAndTakeBack() {
         ResearchProgress progress = new ResearchProgress();
-        assertTrue(progress.finish(ResearchNode.PORT_MK3));
-        assertFalse(progress.finish(ResearchNode.PORT_MK3));
-        assertTrue(progress.has(ResearchNode.PORT_MK3));
-        assertFalse(progress.has(ResearchNode.PORT_MK2));
+        assertTrue(progress.finish(ResearchNode.ENERGY_UPGRADE_3));
+        assertFalse(progress.finish(ResearchNode.ENERGY_UPGRADE_3));
+        assertTrue(progress.has(ResearchNode.ENERGY_UPGRADE_3));
+        assertFalse(progress.has(ResearchNode.ENERGY_UPGRADE_2));
 
-        assertTrue(progress.forget(ResearchNode.PORT_MK3));
-        assertFalse(progress.forget(ResearchNode.PORT_MK3));
-        assertFalse(progress.has(ResearchNode.PORT_MK3));
+        assertTrue(progress.forget(ResearchNode.ENERGY_UPGRADE_3));
+        assertFalse(progress.forget(ResearchNode.ENERGY_UPGRADE_3));
+        assertFalse(progress.has(ResearchNode.ENERGY_UPGRADE_3));
         assertTrue(progress.empty());
+    }
+
+    @Test
+    void retiredPortTiersMapToUpgradeLevels() {
+        assertEquals(java.util.List.of(ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1), ResearchNode.retired("port_mk2"));
+        assertEquals(java.util.List.of(ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1), ResearchNode.retired("wrightport_mk2"));
+        assertTrue(ResearchNode.retired("wrightport_mk3").contains(ResearchNode.BAY_UPGRADE_2));
+        assertTrue(ResearchNode.retired("port_mk3").contains(ResearchNode.ENERGY_UPGRADE_2));
+        assertTrue(ResearchNode.retired("mining").isEmpty());
     }
 
     @Test

@@ -76,8 +76,8 @@ public final class ModDataComponents {
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
 
     /**
-     * Tier of a personal wrightport, 1 to 3. Absent on ports made before tiers existed, and on the
-     * stack a placed wrightport keeps its wrights in; both count as Mk III.
+     * Tier a wrightport item had, 1 to 3, from before ports took upgrades. Only read to turn an old
+     * port's tier into upgrades ({@link PortUpgrades#migrate}); nothing writes it any more.
      */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PORT_TIER =
             DATA_COMPONENTS.registerComponentType("port_tier", builder -> builder

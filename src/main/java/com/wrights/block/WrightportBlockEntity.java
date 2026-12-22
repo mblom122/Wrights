@@ -34,16 +34,21 @@ import com.wrights.drone.Swarm;
 import com.wrights.energy.PortEnergy;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
+import com.wrights.item.PortItems;
+import com.wrights.item.PortUpgrades;
 import com.wrights.job.BuildJob;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.schematic.SchematicLibrary;
 
 public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
+    /** Written on every save since ports took upgrades. A save without it is from when ports had tiers. */
+    private static final int UPGRADE_LAYOUT = 2;
     private final SimpleContainer items = new SimpleContainer(1);
-    /** Generator modules and fuel, laid out like a personal wrightport's ({@link com.wrights.item.PortItems}). */
-    private final SimpleContainer modules = new SimpleContainer(com.wrights.item.PortItems.SIZE);
-    /** Mk I to III. A port saved before tiers existed reads as Mk III. */
-    private int tier = com.wrights.item.BlockPortTier.MK1;
+    /** Generator modules, fuel and upgrades, laid out like a personal wrightport's ({@link PortItems}). */
+    private final SimpleContainer modules = new SimpleContainer(PortItems.SIZE);
+    /** Energy and Wright Bay Upgrades in {@link #modules}, as last counted. */
+    private int energyUpgrades;
+    private int bayUpgrades;
     private int burnLeft;
     private int burnTotal;
     /** Client-only lid. 0 closed, 1 open. Not saved. */
@@ -68,34 +73,44 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     public WrightportBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
         items.addListener(ignored -> setChanged());
-        modules.addListener(ignored -> setChanged());
-        energy.setPercent(com.wrights.item.BlockPortTier.energyPercent(tier));
+        modules.addListener(ignored -> {
+            setChanged();
+            countUpgrades();
+        });
+        energy.setUpgrades(0);
     }
 
     public Swarm swarm() {
-        return Swarm.from(items.getItem(0)).withBays(com.wrights.item.BlockPortTier.bays(tier));
+        return Swarm.from(items.getItem(0)).withBays(PortUpgrades.bays(bayUpgrades));
     }
 
-    public int tier() {
-        return tier;
+    /** Upgrades of a kind fitted in this port. */
+    public int upgrades(PortUpgrades.Kind kind) {
+        return kind == PortUpgrades.Kind.ENERGY ? energyUpgrades : bayUpgrades;
     }
 
-    /** Raises (or sets) the port's tier: more bays, a bigger buffer and more module slots. */
-    public void setTier(int tier) {
-        this.tier = com.wrights.item.BlockPortTier.clamp(tier);
-        energy.setPercent(com.wrights.item.BlockPortTier.energyPercent(this.tier));
+    /** Recounts the upgrades after the slots changed: the energy store and the bays follow them. */
+    private void countUpgrades() {
+        net.minecraft.core.NonNullList<ItemStack> list = moduleList();
+        int energyNow = PortUpgrades.count(list, PortUpgrades.Kind.ENERGY);
+        int baysNow = PortUpgrades.count(list, PortUpgrades.Kind.BAYS);
+        if (energyNow == energyUpgrades && baysNow == bayUpgrades) {
+            return;
+        }
+        energyUpgrades = energyNow;
+        bayUpgrades = baysNow;
+        energy.setUpgrades(energyNow);
         setChanged();
         sync();
     }
 
-    /** Module slots 0..2 and the fuel slot, see {@link com.wrights.item.PortItems}. */
+    /** Module slots 0..2, the fuel slot and the upgrade slots, see {@link PortItems}. */
     public SimpleContainer modules() {
         return modules;
     }
 
-    /** Module slots this port's tier opens. */
     public int moduleSlots() {
-        return com.wrights.item.BlockPortTier.modules(tier);
+        return PortItems.MODULE_SLOTS;
     }
 
     public int burnLeft() {
@@ -123,16 +138,16 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         return list;
     }
 
-    /** Copies the tier, modules and fuel onto a port item (dropped, picked). */
+    /** Copies the modules, fuel and upgrades onto a port item (dropped, picked). */
     public void saveExtrasToItem(ItemStack stack) {
-        com.wrights.item.BlockPortTier.set(stack, tier);
-        com.wrights.item.PortItems.write(stack, moduleList());
+        PortItems.write(stack, moduleList());
     }
 
-    /** Takes the tier, modules and fuel from a placed port item. */
+    /** Takes the modules, fuel and upgrades from a placed port item. An item from when ports had tiers brings the upgrades its tier stood for. */
     public void loadExtrasFromItem(ItemStack stack) {
-        setTier(com.wrights.item.BlockPortTier.of(stack));
-        net.minecraft.core.NonNullList<ItemStack> list = com.wrights.item.PortItems.read(stack);
+        ItemStack copy = stack.copy();
+        PortUpgrades.migrate(copy);
+        net.minecraft.core.NonNullList<ItemStack> list = PortItems.read(copy);
         for (int i = 0; i < Math.min(list.size(), modules.getContainerSize()); i++) {
             modules.setItem(i, list.get(i).copy());
         }
@@ -427,7 +442,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
             tag.put("SupplyChest", NbtUtils.writeBlockPos(supplyChest));
         }
         energy.save(tag);
-        tag.putInt("Tier", tier);
+        tag.putInt("PortLayout", UPGRADE_LAYOUT);
         CompoundTag held = new CompoundTag();
         net.minecraft.world.ContainerHelper.saveAllItems(held, moduleList(), registries);
         tag.put("Modules", held);
@@ -454,16 +469,27 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         }
         label = tag.contains("Label") ? cleanLabel(tag.getString("Label")) : "";
         supplyChest = tag.contains("SupplyChest") ? NbtUtils.readBlockPos(tag, "SupplyChest").orElse(null) : null;
-        // A port saved before tiers existed keeps the full size it had.
-        tier = tag.contains("Tier") ? com.wrights.item.BlockPortTier.clamp(tag.getInt("Tier")) : com.wrights.item.BlockPortTier.MK3;
-        energy.setPercent(com.wrights.item.BlockPortTier.energyPercent(tier));
         net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
         if (tag.contains("Modules", Tag.TAG_COMPOUND)) {
             net.minecraft.world.ContainerHelper.loadAllItems(tag.getCompound("Modules"), held, registries);
         }
+        if (tag.getInt("PortLayout") < UPGRADE_LAYOUT) {
+            // Saved when ports had tiers (none written: from before tiers, so the top one). The tier becomes upgrades.
+            int tier = tag.contains("Tier") ? tag.getInt("Tier") : 3;
+            for (PortUpgrades.Kind kind : PortUpgrades.Kind.values()) {
+                int add = PortUpgrades.fromTier(tier, kind, false);
+                if (add > 0) {
+                    held.set(kind.slot(), new ItemStack(com.wrights.item.PortUpgradeItem.item(kind),
+                            Math.min(PortUpgrades.MAX, PortUpgrades.count(held, kind) + add)));
+                }
+            }
+        }
         for (int i = 0; i < held.size(); i++) {
             modules.setItem(i, held.get(i));
         }
+        energyUpgrades = PortUpgrades.count(held, PortUpgrades.Kind.ENERGY);
+        bayUpgrades = PortUpgrades.count(held, PortUpgrades.Kind.BAYS);
+        energy.setUpgrades(energyUpgrades);
         burnLeft = tag.getInt("BurnLeft");
         burnTotal = tag.getInt("BurnTotal");
         energy.load(tag);

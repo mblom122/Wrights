@@ -242,8 +242,8 @@ final class DevShotSteps {
         return new ItemStack[] {new ItemStack(ModItems.FUEL_MODULE.get()), new ItemStack(ModItems.SOLAR_MODULE.get()),
                 new ItemStack(ModItems.KINETIC_MODULE.get()), new ItemStack(ModItems.SCANNING_MODULE.get()),
                 new ItemStack(ModItems.BLUEPRINT_FOLDER.get()), folder,
-                new ItemStack(ModItems.WRIGHTPORT_KIT_MK2.get()), new ItemStack(ModItems.WRIGHTPORT_KIT_MK3.get()),
-                new ItemStack(ModItems.PORT_KIT_MK2.get()), new ItemStack(ModItems.PORT_KIT_MK3.get()),
+                new ItemStack(ModItems.ENERGY_UPGRADE.get()), new ItemStack(ModItems.BAY_UPGRADE.get()),
+                new ItemStack(ModItems.ENERGY_UPGRADE.get(), 6), new ItemStack(ModItems.BAY_UPGRADE.get(), 6),
                 new ItemStack(ModItems.BLUEPRINT.get()), plan};
     }
 
@@ -352,7 +352,7 @@ final class DevShotSteps {
 
     private static void lab(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.MINING, ResearchNode.MODULES, ResearchNode.CHASSIS_RANGER,
-                ResearchNode.ROTOR_RANGER, ResearchNode.CORE_RANGER, ResearchNode.PORT_MK1, ResearchNode.SOLAR);
+                ResearchNode.ROTOR_RANGER, ResearchNode.CORE_RANGER, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR);
         ResearchLedger ledger = ResearchLedger.get(player.getServer());
         for (int i = 0; i < 6; i++) {
             ledger.add(player.getUUID(), ResearchNode.CHASSIS_VECTOR, Research.cost(ResearchNode.CHASSIS_VECTOR));
@@ -365,7 +365,7 @@ final class DevShotSteps {
         lab.pick(ResearchNode.CHASSIS_VECTOR);
         lab.toggleQueue(ResearchNode.ROTOR_VECTOR);
         lab.toggleQueue(ResearchNode.FABRICATOR_RANGER);
-        lab.toggleQueue(ResearchNode.PORT_MK2);
+        lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);
         lab.toggleQueue(ResearchNode.CHASSIS_TEMPEST);
     }
 
@@ -390,14 +390,15 @@ final class DevShotSteps {
     }
 
     private static void hangar(ServerPlayer player, BlockPos pos) {
-        research(player, true, ResearchNode.MODULES, ResearchNode.SOLAR, ResearchNode.WRIGHTPORT_MK2);
+        research(player, true, ResearchNode.MODULES, ResearchNode.SOLAR, ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1);
         clearSpot(player, pos);
         player.serverLevel().setBlockAndUpdate(pos, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         if (!(player.serverLevel().getBlockEntity(pos) instanceof com.wrights.block.WrightportBlockEntity port)) {
             return;
         }
         port.assignOwner(player.getUUID(), player.getGameProfile().getName());
-        port.setTier(com.wrights.item.BlockPortTier.MK2);
+        port.modules().setItem(com.wrights.item.PortUpgrades.Kind.ENERGY.slot(), new ItemStack(ModItems.ENERGY_UPGRADE.get(), 2));
+        port.modules().setItem(com.wrights.item.PortUpgrades.Kind.BAYS.slot(), new ItemStack(ModItems.BAY_UPGRADE.get(), 2));
         port.setSwarm(crew());
         port.energyStorage().loadAmount(port.energyCapacity() * 62 / 100);
         port.modules().setItem(0, new ItemStack(ModItems.SOLAR_MODULE.get()));
@@ -408,7 +409,7 @@ final class DevShotSteps {
 
     /** A placed wrightport seen from its front corner (console and east gauge), the port item in hand. */
     private static void dock(ServerPlayer player, BlockPos pos) {
-        research(player, true, ResearchNode.PORT_MK1);
+        research(player, true, ResearchNode.PERSONAL_PORT);
         // On the ground near spawn, so it does not depend on where the player last stood (or flew).
         var level = player.serverLevel();
         BlockPos port = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
@@ -525,15 +526,18 @@ final class DevShotSteps {
     }
 
     private static void personal(ServerPlayer player, BlockPos pos) {
-        research(player, true, ResearchNode.PORT_MK1, ResearchNode.PORT_MK2, ResearchNode.SOLAR, ResearchNode.KINETIC);
+        research(player, true, ResearchNode.PERSONAL_PORT, ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1,
+                ResearchNode.SOLAR, ResearchNode.KINETIC);
         clearSpot(player, pos);
-        ItemStack port = com.wrights.item.PortTier.stack(com.wrights.item.PortTier.MK2);
-        com.wrights.drone.Swarm.write(port, crew());
-        com.wrights.energy.PortEnergy.writeItem(port, com.wrights.energy.PortEnergy.itemCapacity(port) * 46 / 100);
+        ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
         net.minecraft.core.NonNullList<ItemStack> items = com.wrights.item.PortItems.read(port);
         items.set(0, new ItemStack(ModItems.SOLAR_MODULE.get()));
         items.set(1, new ItemStack(ModItems.KINETIC_MODULE.get()));
+        items.set(com.wrights.item.PortUpgrades.Kind.ENERGY.slot(), new ItemStack(ModItems.ENERGY_UPGRADE.get(), 2));
+        items.set(com.wrights.item.PortUpgrades.Kind.BAYS.slot(), new ItemStack(ModItems.BAY_UPGRADE.get(), 2));
         com.wrights.item.PortItems.write(port, items);
+        com.wrights.drone.Swarm.write(port, crew());
+        com.wrights.energy.PortEnergy.writeItem(port, com.wrights.energy.PortEnergy.itemCapacity(port) * 46 / 100);
         player.setItemInHand(InteractionHand.MAIN_HAND, port);
     }
 }

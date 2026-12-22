@@ -1,24 +1,24 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
+  "category": "equipment",
   "pattern": [
-    "III",
-    "GAG",
-    "III"
+    "ICI",
+    "CAC",
+    "ICI"
   ],
   "key": {
     "I": {
-      "item": "minecraft:iron_block"
+      "item": "minecraft:iron_ingot"
     },
-    "G": {
-      "item": "minecraft:gold_ingot"
+    "C": {
+      "item": "minecraft:copper_ingot"
     },
     "A": {
       "item": "minecraft:amethyst_shard"
     }
   },
   "result": {
-    "id": "wrights:wrightport_kit_mk2",
+    "id": "wrights:bay_upgrade",
     "count": 1
   }
 }

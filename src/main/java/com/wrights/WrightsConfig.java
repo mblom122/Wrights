@@ -308,7 +308,7 @@ public final class WrightsConfig {
     public static final ModConfigSpec.BooleanValue RESEARCH = BUILDER
             .comment(
                     "Research at the Research Lab. While on, Mining mode, controller modules, the Scanning Module,",
-                    "the personal wrightport upgrade kits and its generator modules are locked for each player until",
+                    "the Personal Wrightport, wrightport upgrades and generator modules are locked for each player until",
                     "that player has researched them. Off unlocks everything for everyone.")
             .define("research", true);
     public static final ModConfigSpec.IntValue RESEARCH_SAMPLE_SECONDS = BUILDER
@@ -328,7 +328,9 @@ public final class WrightsConfig {
             .comment("Placed and worn wrightports spend Forge Energy for each block a wright places, swaps, mines, or voids.")
             .define("energy", true);
     public static final ModConfigSpec.IntValue PORT_ENERGY = BUILDER
-            .comment("Forge Energy buffer on a placed wrightport. A newly placed port starts empty.")
+            .comment(
+                    "Forge Energy store of a wrightport, placed or personal, with every Energy Upgrade it can take (six).",
+                    "A port with none stores a quarter of this, and each upgrade adds an eighth. A newly placed port starts empty.")
             .defineInRange("portEnergy", 1_000_000, 1_000, 1_000_000_000);
     public static final ModConfigSpec.IntValue PORT_ENERGY_TRANSFER = BUILDER
             .comment("Forge Energy a wrightport item or placed port can accept or emit per transfer, for cables, batteries, and wireless item chargers.")
@@ -356,30 +358,6 @@ public final class WrightsConfig {
                     "Forge Energy for one scan pulse from the Scanning module. Paid at once from the energy the player carries:",
                     "a personal wrightport or any charged battery in the inventory or a Curios slot.")
             .defineInRange("energyScan", 20_000, 0, 100_000_000);
-
-    /** Personal wrightport tiers, Mk I first. A port made before tiers existed counts as Mk III. */
-    public static final int PORT_TIERS = 3;
-    private static final int[] TIER_BAYS = { 4, 6, 10 };
-    private static final int[] TIER_ENERGY = { 250_000, 500_000, 1_000_000 };
-    private static final int[] TIER_MODULES = { 1, 2, 3 };
-    public static final ModConfigSpec.IntValue[] PERSONAL_BAYS = new ModConfigSpec.IntValue[PORT_TIERS];
-    public static final ModConfigSpec.IntValue[] PERSONAL_ENERGY = new ModConfigSpec.IntValue[PORT_TIERS];
-    public static final ModConfigSpec.IntValue[] PERSONAL_MODULES = new ModConfigSpec.IntValue[PORT_TIERS];
-
-    static {
-        for (int tier = 0; tier < PORT_TIERS; tier++) {
-            int mark = tier + 1;
-            PERSONAL_BAYS[tier] = BUILDER
-                    .comment("Wrights a Mk " + mark + " personal wrightport can hold. Never more than maxWrightsCarried.")
-                    .defineInRange("personalBaysMk" + mark, TIER_BAYS[tier], 1, 10);
-            PERSONAL_ENERGY[tier] = BUILDER
-                    .comment("Forge Energy buffer on a Mk " + mark + " personal wrightport.")
-                    .defineInRange("personalEnergyMk" + mark, TIER_ENERGY[tier], 1_000, 1_000_000_000);
-            PERSONAL_MODULES[tier] = BUILDER
-                    .comment("Generator module slots on a Mk " + mark + " personal wrightport.")
-                    .defineInRange("personalModulesMk" + mark, TIER_MODULES[tier], 0, 3);
-        }
-    }
 
     public static final ModConfigSpec.IntValue SOLAR_ENERGY = BUILDER
             .comment("Forge Energy per tick a Solar Module makes in daylight under open sky. Rain halves it.")
@@ -546,26 +524,6 @@ public final class WrightsConfig {
 
     public static int portEnergyTransfer() {
         return read(PORT_ENERGY_TRANSFER, 10_000);
-    }
-
-    /** {@code tier} is 1 to {@link #PORT_TIERS}; anything else is read as the nearest one. */
-    private static int tierIndex(int tier) {
-        return Math.max(1, Math.min(PORT_TIERS, tier)) - 1;
-    }
-
-    public static int personalBays(int tier) {
-        int index = tierIndex(tier);
-        return read(PERSONAL_BAYS[index], TIER_BAYS[index]);
-    }
-
-    public static int personalEnergy(int tier) {
-        int index = tierIndex(tier);
-        return read(PERSONAL_ENERGY[index], TIER_ENERGY[index]);
-    }
-
-    public static int personalModules(int tier) {
-        int index = tierIndex(tier);
-        return read(PERSONAL_MODULES[index], TIER_MODULES[index]);
     }
 
     /** Generators make nothing while energy is switched off: there is nothing to pay for. */

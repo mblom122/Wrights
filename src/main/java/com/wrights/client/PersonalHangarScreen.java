@@ -16,7 +16,6 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
-import com.wrights.item.PortTier;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
 
@@ -35,8 +34,6 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
     private static final int LCD_W = 32;
     private static final int AREA_X = 266;
     private static final int AREA_Y = 168;
-    private static final int MK_X = 260;
-    private static final int MK_Y = 25;
 
     private final WrightManagePanel manage = new WrightManagePanel();
 
@@ -91,7 +88,6 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         drawSweep(graphics, t);
         EnergyCell.ring(graphics, leftPos + CX, topPos + CY, RING_R0, RING_R1, level, t);
         EnergyCell.readout(graphics, font, leftPos + LCD_X, topPos + LCD_Y, LCD_W, level);
-        PixelUi.centered(graphics, leftPos + MK_X + 14, topPos + MK_Y + 3, "MK " + WrightportScreen.roman(PortTier.of(port)), PixelUi.ORANGE, 0);
         drawStatus(graphics);
         boolean live = !manage.dialogOpen();
         PortItemsPanel.draw(graphics, font, leftPos, topPos, port, mouseX, mouseY, live);
@@ -157,9 +153,6 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
             return;
         }
         java.util.List<Component> lines = PortItemsPanel.hoverLines(leftPos, topPos, port, mouseX, mouseY);
-        if (lines.isEmpty() && PixelUi.in(mouseX, mouseY, leftPos + MK_X, topPos + MK_Y, 28, 11)) {
-            lines = PortItemsPanel.tierLines(port);
-        }
         if (lines.isEmpty() && overEnergy(mouseX, mouseY)) {
             lines = EnergyCell.tooltip(PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
         }
@@ -179,14 +172,14 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         if (slot == com.wrights.item.PortItems.FUEL) {
             return Component.translatable("screen.wrights.help_fuel");
         }
+        if (slot >= 0 && com.wrights.item.PortItems.upgradeAt(slot) != null) {
+            return Component.translatable("screen.wrights.help_upgrades");
+        }
         if (slot >= 0) {
             return Component.translatable("screen.wrights.help_module");
         }
         if (overEnergy(mouseX, mouseY)) {
             return Component.translatable("screen.wrights.help_energy_personal");
-        }
-        if (PixelUi.in(mouseX, mouseY, leftPos + MK_X, topPos + MK_Y, 28, 11)) {
-            return Component.translatable("screen.wrights.help_port_tier");
         }
         return null;
     }
@@ -210,7 +203,7 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         return manage.mouseClicked(this, mouseX, mouseY, button);
     }
 
-    /** Module and fuel slots are not menu slots: the click goes to the server, which changes the port itself. */
+    /** Module, fuel and upgrade slots are not menu slots: the click goes to the server, which changes the port itself. */
     private boolean clickPortItem(double mouseX, double mouseY, int button) {
         if (button != 0 && button != 1) {
             return false;

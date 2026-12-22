@@ -10,7 +10,7 @@ import java.util.List;
  * tree rules can be tested on their own.
  * <p>
  * Known from the start, so not in this tree: the Research Lab, the Scout parts, the Wrightport
- * Mk I, the module slots on a wrightport and the Fuel Generator module.
+ * block, the module slots on a wrightport and the Fuel Generator module.
  */
 public enum ResearchNode {
     /** Mining mode on the controller: Quarry and Dig with me. */
@@ -40,22 +40,25 @@ public enum ResearchNode {
     CORE_TEMPEST("core_tempest", Group.CORE, 4, 16, CORE_VECTOR),
     CORE_APEX("core_apex", Group.CORE, 5, 24, CORE_TEMPEST),
 
-    /** The Personal Wrightport itself. */
-    PORT_MK1("port_mk1", Group.PERSONAL_PORT, 1, 6),
-    /** The kit that raises a personal wrightport to Mk II. */
-    PORT_MK2("port_mk2", Group.PERSONAL_PORT, 2, 8, PORT_MK1),
-    PORT_MK3("port_mk3", Group.PERSONAL_PORT, 3, 16, PORT_MK2),
+    /** The Personal Wrightport itself. Saved as "port_mk1" from when ports had tiers. */
+    PERSONAL_PORT("port_mk1", Group.PORTS, 0, 6),
 
     SOLAR("solar", Group.PORT_MODULE, 0, 6),
     KINETIC("kinetic", Group.PORT_MODULE, 0, 6),
 
-    /** The kit that raises a Wrightport block to Mk II. */
-    WRIGHTPORT_MK2("wrightport_mk2", Group.WRIGHTPORT, 2, 10),
-    WRIGHTPORT_MK3("wrightport_mk3", Group.WRIGHTPORT, 3, 20, WRIGHTPORT_MK2);
+    /** How many Energy Upgrades a wrightport takes: level 1 to 3 (see {@code PortUpgrades}). */
+    ENERGY_UPGRADE_1("energy_upgrade_1", Group.ENERGY_UPGRADE, 1, 6),
+    ENERGY_UPGRADE_2("energy_upgrade_2", Group.ENERGY_UPGRADE, 2, 12, ENERGY_UPGRADE_1),
+    ENERGY_UPGRADE_3("energy_upgrade_3", Group.ENERGY_UPGRADE, 3, 20, ENERGY_UPGRADE_2),
+
+    /** How many Wright Bay Upgrades a wrightport takes: level 1 to 3. */
+    BAY_UPGRADE_1("bay_upgrade_1", Group.BAY_UPGRADE, 1, 6),
+    BAY_UPGRADE_2("bay_upgrade_2", Group.BAY_UPGRADE, 2, 12, BAY_UPGRADE_1),
+    BAY_UPGRADE_3("bay_upgrade_3", Group.BAY_UPGRADE, 3, 20, BAY_UPGRADE_2);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PERSONAL_PORT, PORT_MODULE, WRIGHTPORT;
+        TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {
@@ -98,7 +101,7 @@ public enum ResearchNode {
         return group;
     }
 
-    /** The part or port tier it unlocks (2 = Ranger / Mk II), or 0 when it unlocks no tier. */
+    /** The part tier it unlocks (2 = Ranger), the upgrade level (1 to 3), or 0 when it unlocks neither. */
     public int tier() {
         return tier;
     }
@@ -179,6 +182,18 @@ public enum ResearchNode {
             }
         }
         return null;
+    }
+
+    /**
+     * What a finished project from an older version counts as now. Wrightports had tiers (Mk II and
+     * III) before they took upgrades: Mk II is level 1 of both upgrades, Mk III level 2 of both.
+     */
+    public static List<ResearchNode> retired(String id) {
+        return switch (id) {
+            case "port_mk2", "wrightport_mk2" -> List.of(ENERGY_UPGRADE_1, BAY_UPGRADE_1);
+            case "port_mk3", "wrightport_mk3" -> List.of(ENERGY_UPGRADE_1, ENERGY_UPGRADE_2, BAY_UPGRADE_1, BAY_UPGRADE_2);
+            default -> List.of();
+        };
     }
 
     /** Every project done. */

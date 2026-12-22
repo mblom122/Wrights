@@ -158,14 +158,9 @@ final class HangarSpec {
         }
     }
 
-    /** The hazard cover over a bay this port's tier does not open. */
+    /** The hazard cover over a bay this port does not open: it needs more Wright Bay Upgrades. */
     static void bayCover(GuiGraphics graphics, int x, int y) {
         sprite(graphics, x, y, 0, 22, 22, 22);
-    }
-
-    /** The cover over a closed 18px module well. */
-    static void moduleCover(GuiGraphics graphics, int x, int y) {
-        sprite(graphics, x, y, 22, 22, 18, 18);
     }
 
     /** A lit socket face (cyan edge) behind a fitted part. */

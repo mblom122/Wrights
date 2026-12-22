@@ -22,7 +22,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.network.PortEnergySync;
 
 public class WrightportMenu extends AbstractContainerMenu {
-    /** Hidden swarm-data slot, then the generator modules and fuel; player inventory starts after those. */
+    /** Hidden swarm-data slot, then the generator modules, fuel and upgrades; player inventory starts after those. */
     public static final int MODULE_START = 1;
     public static final int FUEL_SLOT = MODULE_START + com.wrights.item.PortItems.FUEL;
     public static final int PLAYER_INV_START = MODULE_START + com.wrights.item.PortItems.SIZE;
@@ -70,7 +70,7 @@ public class WrightportMenu extends AbstractContainerMenu {
         net.minecraft.world.Container held = port != null ? port.modules() : new SimpleContainer(com.wrights.item.PortItems.SIZE);
         for (int i = 0; i < com.wrights.item.PortItems.SIZE; i++) {
             int[] at = HangarLayout.moduleSlot(i);
-            addSlot(new ModuleSlot(held, i, at[0], at[1], port));
+            addSlot(new ModuleSlot(held, i, at[0], at[1]));
         }
         int left = HangarLayout.invSlotLeft();
         int top = HangarLayout.invSlotTop();
@@ -100,39 +100,39 @@ public class WrightportMenu extends AbstractContainerMenu {
     }
 
     /**
-     * A generator module place, or the fuel place. Module places past the port's tier are closed. A module
-     * goes in once per port; a Kinetic Charger only works carried, and an unresearched module is refused.
+     * A generator module place, the fuel place or an upgrade place. A module goes in once per port; a
+     * Kinetic Charger only works carried, and an unresearched module is refused. An upgrade place takes
+     * its own kind, as many as the player's research allows.
      */
     private final class ModuleSlot extends Slot {
-        private final WrightportBlockEntity port;
-
-        ModuleSlot(net.minecraft.world.Container container, int index, int x, int y, WrightportBlockEntity port) {
+        ModuleSlot(net.minecraft.world.Container container, int index, int x, int y) {
             super(container, index, x, y);
-            this.port = port;
         }
 
-        private boolean open() {
-            if (getContainerSlot() == com.wrights.item.PortItems.FUEL) {
-                return true;
-            }
-            int tier = port != null ? port.tier() : WrightportMenu.this.clientTier();
-            return getContainerSlot() < com.wrights.item.BlockPortTier.modules(tier);
-        }
-
-        @Override
-        public boolean isActive() {
-            return open() || hasItem();
+        private com.wrights.item.PortUpgrades.Kind upgrade() {
+            return com.wrights.item.PortItems.upgradeAt(getContainerSlot());
         }
 
         @Override
         public int getMaxStackSize() {
+            com.wrights.item.PortUpgrades.Kind upgrade = upgrade();
+            if (upgrade != null) {
+                return Math.max(1, com.wrights.item.PortUpgrades.limit(player, upgrade));
+            }
             return getContainerSlot() == com.wrights.item.PortItems.FUEL ? 64 : 1;
         }
 
         @Override
+        public int getMaxStackSize(ItemStack stack) {
+            return Math.min(getMaxStackSize(), stack.getMaxStackSize());
+        }
+
+        @Override
         public boolean mayPlace(ItemStack stack) {
-            if (!open()) {
-                return false;
+            com.wrights.item.PortUpgrades.Kind upgrade = upgrade();
+            if (upgrade != null) {
+                return com.wrights.item.PortUpgrades.kindOf(stack) == upgrade
+                        && com.wrights.item.PortUpgrades.limit(player, upgrade) > getItem().getCount();
             }
             if (getContainerSlot() == com.wrights.item.PortItems.FUEL) {
                 return com.wrights.item.PortItems.isFuel(stack);
@@ -154,14 +154,9 @@ public class WrightportMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The port's tier as the client knows it, from the block entity it was sent. */
-    private int clientTier() {
-        return player.level().getBlockEntity(pos) instanceof WrightportBlockEntity port ? port.tier() : com.wrights.item.BlockPortTier.MK1;
-    }
-
-    /** The port's tier, Mk I to III. */
-    public int tier() {
-        return clientTier();
+    /** The placed port this menu shows, as this side knows it. */
+    public WrightportBlockEntity port() {
+        return player.level().getBlockEntity(pos) instanceof WrightportBlockEntity port ? port : null;
     }
 
     @Override
@@ -236,8 +231,9 @@ public class WrightportMenu extends AbstractContainerMenu {
             }
             return copy;
         }
-        if (stack.getItem() instanceof com.wrights.item.PortModuleItem || com.wrights.item.PortItems.isFuel(stack)) {
-            // Into the port first: a module into a free module place, fuel into the fuel place.
+        if (stack.getItem() instanceof com.wrights.item.PortModuleItem || stack.getItem() instanceof com.wrights.item.PortUpgradeItem
+                || com.wrights.item.PortItems.isFuel(stack)) {
+            // Into the port first: a module into a free module place, fuel into the fuel place, an upgrade into its own place.
             if (moveItemStackTo(stack, MODULE_START, PLAYER_INV_START, false)) {
                 if (stack.isEmpty()) {
                     slot.setByPlayer(ItemStack.EMPTY);

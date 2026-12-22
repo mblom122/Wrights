@@ -17,15 +17,16 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
-import com.wrights.item.BlockPortTier;
+import com.wrights.hangar.HangarLayout;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortModuleItem;
+import com.wrights.item.PortUpgrades;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.network.BlueprintPayloads;
 
 /**
  * The Wright Hangar of a placed wrightport: the assembly screen with the energy cell and the seven part
- * sockets, the modules and fuel, the storage bays, the port tools (AREA, BIND, FIND) and the actions.
+ * sockets, the modules and fuel, the upgrades, the storage bays, the port tools (AREA, BIND, FIND) and the actions.
  */
 public class WrightportScreen extends PixelContainerScreen<WrightportMenu> implements ManageHost, JeiPreview {
     private static final HangarSpec SPEC = HangarSpec.BLOCK;
@@ -138,6 +139,7 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         drawStatus(graphics);
         drawLamps(graphics, level);
         drawModules(graphics);
+        drawUpgrades(graphics);
         drawTools(graphics, mouseX, mouseY);
         manage.render(this, graphics, mouseX, mouseY);
     }
@@ -175,7 +177,6 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
     }
 
     private void drawModules(GuiGraphics graphics) {
-        int open = BlockPortTier.modules(menu.tier());
         boolean burner = false;
         for (int k = 0; k < PortItems.MODULE_SLOTS; k++) {
             ItemStack stack = menu.getSlot(WrightportMenu.MODULE_START + k).getItem();
@@ -186,10 +187,6 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
                 int color = kindColor(module.kind());
                 PixelUi.litIcon(graphics, kindIcon(module.kind()), lx + 7, ly + 7, color);
                 PixelUi.text(graphics, lx + 13, ly + 5, kindName(module.kind()), color);
-            } else if (k >= open) {
-                HangarSpec.moduleCover(graphics, leftPos + MODULE_X, topPos + MODULE_Y + k * MODULE_STEP);
-                PixelUi.icon(graphics, "lock", lx + 6, ly + 7, PixelUi.TEXT_D);
-                PixelUi.text(graphics, lx + 11, ly + 5, "MK " + roman(tierWithModule(k)), PixelUi.TEXT_D);
             } else {
                 PixelUi.text(graphics, lx + 5, ly + 5, "EMPTY", PixelUi.dim(PixelUi.TEXT_D, 70));
             }
@@ -197,6 +194,30 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         HangarSpec.flame(graphics, leftPos + 340, topPos + 132, burner ? menu.burnPercent() : 0);
         String time = !burner ? "OFF" : menu.burnPercent() > 0 ? WrightsHud.clock(menu.burnSeconds()) : "--";
         PixelUi.text(graphics, leftPos + 355, topPos + 139, time, burner && menu.burnPercent() > 0 ? PixelUi.ORANGE : PixelUi.TEXT_D);
+    }
+
+    /** The upgrade wells beside the energy cell, with what this player may fit under each. */
+    private void drawUpgrades(GuiGraphics graphics) {
+        for (PortUpgrades.Kind kind : PortUpgrades.Kind.values()) {
+            int[] at = HangarLayout.moduleSlot(kind.slot());
+            UpgradeWells.draw(graphics, leftPos + at[0] - 1, topPos + at[1] - 1, 18, 21, kind, upgradeStack(kind));
+        }
+        PixelUi.text(graphics, leftPos + 48, topPos + 42, "UPGRADES", PixelUi.TEXT_D);
+    }
+
+    private ItemStack upgradeStack(PortUpgrades.Kind kind) {
+        return menu.getSlot(WrightportMenu.MODULE_START + kind.slot()).getItem();
+    }
+
+    /** The upgrade well under the mouse, or null. */
+    private PortUpgrades.Kind upgradeAt(double mouseX, double mouseY) {
+        for (PortUpgrades.Kind kind : PortUpgrades.Kind.values()) {
+            int[] at = HangarLayout.moduleSlot(kind.slot());
+            if (PixelUi.in(mouseX, mouseY, leftPos + at[0] - 1, topPos + at[1] - 1, 18, 27)) {
+                return kind;
+            }
+        }
+        return null;
     }
 
     static String kindIcon(PortModuleItem.Kind kind) {
@@ -221,20 +242,6 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
             case FUEL -> "FUEL";
             case KINETIC -> "KINETIC";
         };
-    }
-
-    static String roman(int tier) {
-        return tier >= 3 ? "III" : tier == 2 ? "II" : "I";
-    }
-
-    /** The first block port tier that opens module place {@code k}. */
-    private static int tierWithModule(int k) {
-        for (int tier = BlockPortTier.MK1; tier <= BlockPortTier.MK3; tier++) {
-            if (BlockPortTier.modules(tier) > k) {
-                return tier;
-            }
-        }
-        return BlockPortTier.MK3;
     }
 
     private void drawTools(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -278,6 +285,11 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
             graphics.renderComponentTooltip(font, EnergyCell.tooltip(stored(), capacity()), mouseX, mouseY);
             return;
         }
+        PortUpgrades.Kind upgrade = upgradeAt(mouseX, mouseY);
+        if (upgrade != null) {
+            graphics.renderComponentTooltip(font, UpgradeWells.tooltip(upgrade, upgradeStack(upgrade)), mouseX, mouseY);
+            return;
+        }
         super.renderTips(graphics, mouseX, mouseY);
     }
 
@@ -300,13 +312,14 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         }
         for (int k = 0; k < PortItems.MODULE_SLOTS; k++) {
             if (PixelUi.in(mouseX, mouseY, leftPos + MODULE_X, topPos + MODULE_Y + k * MODULE_STEP, 70, 18)) {
-                return k < BlockPortTier.modules(menu.tier())
-                        ? Component.translatable("screen.wrights.help_module")
-                        : Component.translatable("screen.wrights.port_module_locked", Component.literal("Mk " + roman(tierWithModule(k))));
+                return Component.translatable("screen.wrights.help_module");
             }
         }
         if (PixelUi.in(mouseX, mouseY, leftPos + MODULE_X, topPos + FUEL_Y, 70, 18)) {
             return Component.translatable("screen.wrights.help_fuel");
+        }
+        if (upgradeAt(mouseX, mouseY) != null) {
+            return Component.translatable("screen.wrights.help_upgrades");
         }
         return null;
     }
@@ -421,7 +434,8 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
 
     @Override
     public Swarm swarm() {
-        return Swarm.from(menu.getSlot(0).getItem()).withBays(BlockPortTier.bays(menu.tier()));
+        return Swarm.from(menu.getSlot(0).getItem())
+                .withBays(PortUpgrades.bays(UpgradeWells.count(upgradeStack(PortUpgrades.Kind.BAYS), PortUpgrades.Kind.BAYS)));
     }
 
     @Override

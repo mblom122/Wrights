@@ -25,12 +25,19 @@ public final class HangarLayout {
     private static final int MODULE_Y = 51;
     private static final int MODULE_STEP = 22;
     private static final int FUEL_Y = 128;
+    /** Upgrade wells on the Wright Hangar, beside the energy bar: energy, then bays. Item positions. */
+    public static final int UPGRADE_X = 49;
+    public static final int UPGRADE_Y = 51;
+    public static final int UPGRADE_STEP = 24;
 
     private HangarLayout() {
     }
 
-    /** Where module place {@code index} (0..2, then the fuel place) puts its item on the Wright Hangar. */
+    /** Where port place {@code index} (0..2 modules, the fuel place, then the upgrade places) puts its item on the Wright Hangar. */
     public static int[] moduleSlot(int index) {
+        if (index >= com.wrights.item.PortItems.UPGRADES) {
+            return new int[] {UPGRADE_X + (index - com.wrights.item.PortItems.UPGRADES) * UPGRADE_STEP, UPGRADE_Y};
+        }
         if (index >= com.wrights.item.PortItems.FUEL) {
             return new int[] {MODULE_X, FUEL_Y};
         }

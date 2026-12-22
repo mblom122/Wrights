@@ -46,11 +46,11 @@ public class WrightportBlockItem extends BlockItem {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        int tier = BlockPortTier.of(stack);
-        tooltip.add(Component.translatable("item.wrights.wrightport.tier", PortTier.label(tier)).withStyle(ChatFormatting.GOLD));
         Swarm swarm = Swarm.from(stack);
-        tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", swarm.units().size(), BlockPortTier.bays(tier)).withStyle(ChatFormatting.GRAY));
+        int bays = PortUpgrades.count(stack, PortUpgrades.Kind.BAYS);
+        tooltip.add(Component.translatable("item.wrights.personal_wrightport.drones", swarm.units().size(), PortUpgrades.bays(bays)).withStyle(ChatFormatting.GRAY));
         PortEnergy.appendItemTooltip(stack, tooltip);
+        PersonalWrightportItem.appendUpgrades(stack, tooltip);
         tooltip.add(Component.translatable("item.wrights.wrightport.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 

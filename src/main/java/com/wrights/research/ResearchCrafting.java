@@ -22,7 +22,6 @@ import com.wrights.item.ControllerModuleItem;
 import com.wrights.item.ControllerModules;
 import com.wrights.item.ModItems;
 import com.wrights.item.PersonalWrightportItem;
-import com.wrights.item.PortTier;
 
 /**
  * Keeps a player from crafting an item they have not researched. A crafting recipe is never
@@ -44,8 +43,8 @@ public final class ResearchCrafting {
     }
 
     /**
-     * Like {@link #nodeFor(ItemStack)}, and for port upgrades / module fitting also looks at the
-     * crafting grid so extracting a module or crafting a plain Mk I port is never blocked.
+     * Like {@link #nodeFor(ItemStack)}, and for the personal wrightport and module fitting also looks
+     * at the crafting grid, so a recipe that only hands back what was put in is never blocked.
      */
     public static ResearchNode nodeFor(ItemStack stack, AbstractContainerMenu menu) {
         if (stack == null || stack.isEmpty()) {
@@ -61,27 +60,12 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
-        if (item == ModItems.PORT_KIT_MK2.get()) {
-            return ResearchNode.PORT_MK2;
-        }
-        if (item == ModItems.PORT_KIT_MK3.get()) {
-            return ResearchNode.PORT_MK3;
-        }
-        if (item == ModItems.WRIGHTPORT_KIT_MK2.get()) {
-            return ResearchNode.WRIGHTPORT_MK2;
-        }
-        if (item == ModItems.WRIGHTPORT_KIT_MK3.get()) {
-            return ResearchNode.WRIGHTPORT_MK3;
+        if (item instanceof com.wrights.item.PortUpgradeItem upgrade) {
+            return upgrade.kind().node(1);
         }
         if (stack.getItem() instanceof PersonalWrightportItem) {
-            ItemStack input = findInCraft(menu, PersonalWrightportItem.class);
-            int resultTier = PortTier.of(stack);
-            int inputTier = input.isEmpty() ? 0 : PortTier.of(input);
-            if (resultTier > inputTier) {
-                return resultTier >= PortTier.MK3 ? ResearchNode.PORT_MK3
-                        : resultTier >= PortTier.MK2 ? ResearchNode.PORT_MK2 : ResearchNode.PORT_MK1;
-            }
-            return null;
+            // A new port needs the research; a recipe that hands back a port it was given does not.
+            return findInCraft(menu, PersonalWrightportItem.class).isEmpty() ? ResearchNode.PERSONAL_PORT : null;
         }
         if (item instanceof com.wrights.item.WrightPartItem part) {
             return Research.partNode(part.slot(), part.tier());

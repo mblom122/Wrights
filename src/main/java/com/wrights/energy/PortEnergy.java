@@ -21,8 +21,6 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
-import com.wrights.item.PersonalWrightportItem;
-import com.wrights.item.PortTier;
 import com.wrights.job.BuildJob;
 
 import top.theillusivec4.curios.api.CuriosApi;
@@ -34,12 +32,9 @@ public final class PortEnergy {
     private PortEnergy() {
     }
 
-    /** How much one port stack holds: its tier's buffer for a personal wrightport, the placed-port size otherwise. */
+    /** How much one port stack holds, personal or placed-port: what its Energy Upgrades give. */
     public static int itemCapacity(ItemStack stack) {
-        if (stack != null && stack.getItem() instanceof PersonalWrightportItem) {
-            return PortTier.energy(stack);
-        }
-        return com.wrights.item.BlockPortTier.energy(com.wrights.item.BlockPortTier.of(stack));
+        return com.wrights.item.PortUpgrades.energy(com.wrights.item.PortUpgrades.count(stack, com.wrights.item.PortUpgrades.Kind.ENERGY));
     }
 
     /** ITEM capability for wrightport / personal wrightport stacks. Capacity follows server config. */
@@ -220,12 +215,12 @@ public final class PortEnergy {
 
     /** Placed-port buffer. A new port starts empty and has to be charged. */
     public static final class Buffer extends EnergyStorage {
-        /** Share of the configured placed-port buffer this port's tier gets. */
-        private int percent = 100;
+        /** Energy Upgrades fitted in the port: they set its size. */
+        private int upgrades;
 
-        /** Sets the share of the configured buffer (the port's tier); extra charge over the new size is lost. */
-        public void setPercent(int percent) {
-            this.percent = Mth.clamp(percent, 1, 100);
+        /** Sets the Energy Upgrades the port has; charge over the new size is lost. */
+        public void setUpgrades(int upgrades) {
+            this.upgrades = Math.max(0, upgrades);
             refresh();
         }
 
@@ -290,7 +285,7 @@ public final class PortEnergy {
         }
 
         private void refresh() {
-            int cap = (int) Math.max(1_000L, (long) WrightsConfig.portEnergyCapacity() * this.percent / 100L);
+            int cap = com.wrights.item.PortUpgrades.energy(this.upgrades);
             int rate = WrightsConfig.portEnergyTransfer();
             this.capacity = cap;
             this.maxReceive = rate;

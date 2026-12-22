@@ -51,6 +51,14 @@ public final class Research {
         return node.done(clientMask);
     }
 
+    /**
+     * Whether the server has told this client its player finished that project, for tooltips that
+     * have no player at hand. Creative mode and a Creative Controller are not counted here.
+     */
+    public static boolean knownToClient(ResearchNode node) {
+        return node == null || !WrightsConfig.research() || node.done(clientMask);
+    }
+
     /** {@link #has} for a player who may be offline, by their id: a port working for its owner. */
     public static boolean has(net.minecraft.server.MinecraftServer server, UUID owner, ResearchNode node) {
         if (node == null || !WrightsConfig.research()) {

@@ -128,8 +128,8 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
             syncGhost();
             return copy;
         }
-        if (stack.getItem() instanceof PortModuleItem) {
-            // Only the server knows whether the module fits. It moves one, and the slot is
+        if (stack.getItem() instanceof PortModuleItem || stack.getItem() instanceof com.wrights.item.PortUpgradeItem) {
+            // Only the server knows whether the module or upgrade fits. It moves one, and the slot is
             // re-sent, so the client predicts nothing. Returning empty also stops the
             // Shift-click from repeating and fitting a second module.
             if (player instanceof ServerPlayer server && PortItems.quickFit(server, kind, this.index, stack)) {

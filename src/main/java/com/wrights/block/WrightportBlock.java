@@ -181,8 +181,8 @@ public class WrightportBlock extends BaseEntityBlock {
             Player player,
             InteractionHand hand,
             BlockHitResult hit) {
-        if (stack.getItem() instanceof com.wrights.item.WrightportKitItem kit) {
-            return upgrade(stack, kit, state, level, pos, player);
+        if (stack.getItem() instanceof com.wrights.item.PortUpgradeItem upgrade && !player.isShiftKeyDown()) {
+            return upgrade(stack, upgrade.kind(), state, level, pos, player);
         }
         InteractionResult opened = openPort(state, level, pos, player);
         return opened.consumesAction()
@@ -190,8 +190,8 @@ public class WrightportBlock extends BaseEntityBlock {
                 : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
-    /** A Wrightport Upgrade Kit raises the port one tier, if the owner has researched it. */
-    private static ItemInteractionResult upgrade(ItemStack stack, com.wrights.item.WrightportKitItem kit, BlockState state, Level level,
+    /** Right-click with upgrades: as many go in as the player's research allows for this port. */
+    private static ItemInteractionResult upgrade(ItemStack stack, com.wrights.item.PortUpgrades.Kind kind, BlockState state, Level level,
             BlockPos pos, Player player) {
         if (level.isClientSide) {
             return ItemInteractionResult.SUCCESS;
@@ -199,24 +199,15 @@ public class WrightportBlock extends BaseEntityBlock {
         if (!(player instanceof ServerPlayer server) || !(level.getBlockEntity(base(state, pos)) instanceof WrightportBlockEntity port)) {
             return ItemInteractionResult.FAIL;
         }
-        com.wrights.research.ResearchNode node = kit.tier() >= com.wrights.item.BlockPortTier.MK3
-                ? com.wrights.research.ResearchNode.WRIGHTPORT_MK3 : com.wrights.research.ResearchNode.WRIGHTPORT_MK2;
-        if (com.wrights.research.Research.refuse(server, node)) {
+        net.minecraft.core.NonNullList<ItemStack> items = port.moduleList();
+        int moved = com.wrights.item.PortItems.fitUpgrades(server, items, kind, stack.getCount());
+        if (moved <= 0) {
             return ItemInteractionResult.FAIL;
         }
-        if (port.tier() != kit.tier() - 1) {
-            com.wrights.util.Messages.actionBar(server, 0xFFFF5555, port.tier() >= kit.tier()
-                    ? Component.translatable("message.wrights.wrightport_kit_has", com.wrights.item.PortTier.label(port.tier()))
-                    : Component.translatable("message.wrights.wrightport_kit_order", com.wrights.item.PortTier.label(kit.tier() - 1)));
-            return ItemInteractionResult.FAIL;
-        }
-        port.setTier(kit.tier());
+        port.modules().setItem(kind.slot(), items.get(kind.slot()));
         if (!player.getAbilities().instabuild) {
-            stack.shrink(1);
+            stack.shrink(moved);
         }
-        com.wrights.util.Messages.actionBar(server, 0xFF6FCF97, Component.translatable("message.wrights.wrightport_kit_fitted",
-                com.wrights.item.PortTier.label(kit.tier())));
-        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.SMITHING_TABLE_USE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.1F);
         return ItemInteractionResult.SUCCESS;
     }
 

@@ -40,8 +40,14 @@ public final class ResearchLedger extends SavedData {
             ResearchProgress progress = new ResearchProgress();
             ListTag done = entry.getList("done", Tag.TAG_STRING);
             for (int n = 0; n < done.size(); n++) {
-                // A project this version does not know is skipped, not an error.
-                progress.finish(ResearchNode.byId(done.getString(n)));
+                // A project this version does not know is skipped, not an error. A retired one counts as what replaced it.
+                String id = done.getString(n);
+                ResearchNode node = ResearchNode.byId(id);
+                if (node != null) {
+                    progress.finish(node);
+                } else {
+                    ResearchNode.retired(id).forEach(progress::finish);
+                }
             }
             CompoundTag points = entry.getCompound("points");
             for (String key : points.getAllKeys()) {

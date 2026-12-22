@@ -2,23 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "G G",
-    "RAR",
-    "G G"
+    "IRI",
+    "RGR",
+    "IRI"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:gold_ingot"
+    "I": {
+      "item": "minecraft:iron_ingot"
     },
     "R": {
       "item": "minecraft:redstone"
     },
-    "A": {
-      "item": "minecraft:amethyst_shard"
+    "G": {
+      "item": "minecraft:gold_ingot"
     }
   },
   "result": {
-    "id": "wrights:port_kit_mk2",
+    "id": "wrights:energy_upgrade",
     "count": 1
   }
 }

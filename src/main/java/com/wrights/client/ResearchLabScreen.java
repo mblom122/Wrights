@@ -2,6 +2,9 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+
+import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,14 +25,36 @@ import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchNode.Group;
 
 /**
- * The Research Lab, as in the concept art: the owner's whole research tree on a circuit board
- * (one row per kind of thing, tiers left to right), the project under the mouse, this lab's samples
- * and progress, and its queue. Click a project to research it now, Shift+click to queue it.
+ * The Research Lab: a circuit board that opens on four category buttons, each leading to the
+ * research tree of that category, with tabs to go straight from one tree to another. Beside it the
+ * project under the mouse, this lab's samples and progress, and its queue. Click a project to
+ * research it now, Shift+click to queue it.
  */
 public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/research_lab.png");
 
-    private static final int CHIP = 16;
+    /** The category icons, made by tools/gen_lab_icons.py: four of 48x48, and below them the same four at 16x16. */
+    private static final ResourceLocation ICONS = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/research_icons.png");
+    private static final int ICONS_W = 192;
+    private static final int ICONS_H = 64;
+    private static final int BIG = 48;
+    private static final int SMALL = 16;
+
+    private static final int CARD_X = 14;
+    private static final int CARD_Y = 50;
+    private static final int CARD_W = 148;
+    private static final int CARD_H = 102;
+    private static final int CARD_GAP = 4;
+
+    private static final int TAB_Y = 49;
+    private static final int TAB_H = 20;
+    private static final int BACK_X = 14;
+    private static final int BACK_W = 24;
+    private static final int TAB_X = 41;
+    private static final int TAB_W = 67;
+    private static final int TAB_STEP = 69;
+
+    private static final int CHIP = 24;
     private static final int TRACE = PixelUi.rgb(20, 70, 76);
     private static final int TRACE_ON = PixelUi.rgb(60, 200, 110);
     private static final int ROW_DIM = PixelUi.rgb(90, 150, 160);
@@ -43,56 +68,156 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
     private static final int STOP_W = 132;
     private static final int STOP_H = 14;
 
-    /** One chip on the board: a project, or something known from the start ({@code node} null). */
-    private record Chip(Group group, int column, ResearchNode node, String label, String icon, int tier) {
+    /** A button on the first page, and the tree it opens. In the order of the icons on the sheet. */
+    private enum Category {
+        CONTROLLER(PixelUi.ORANGE, Group.TOOLS),
+        WRIGHTS(PixelUi.CYAN, Group.CHASSIS, Group.ROTOR, Group.FABRICATOR, Group.CORE),
+        WRIGHTPORTS(PixelUi.YELLOW, Group.PORTS, Group.BAY_UPGRADE),
+        POWER(PixelUi.GREEN, Group.PORT_MODULE, Group.ENERGY_UPGRADE);
+
+        final int accent;
+        final List<Group> groups;
+        final List<ResearchNode> nodes = new ArrayList<>();
+
+        Category(int accent, Group... groups) {
+            this.accent = accent;
+            this.groups = List.of(groups);
+            for (Group group : groups) {
+                nodes.addAll(group.nodes());
+            }
+        }
+
+        static Category of(ResearchNode node) {
+            for (Category category : CATEGORIES) {
+                if (category.nodes.contains(node)) {
+                    return category;
+                }
+            }
+            return CONTROLLER;
+        }
+
+        String nameKey() {
+            return "screen.wrights.lab_cat." + name().toLowerCase(Locale.ROOT);
+        }
+
+        int done(long mask) {
+            int done = 0;
+            for (ResearchNode node : nodes) {
+                done += node.done(mask) ? 1 : 0;
+            }
+            return done;
+        }
+
+        /** Projects that can be started now. */
+        int open(long mask) {
+            int open = 0;
+            for (ResearchNode node : nodes) {
+                open += node.available(mask) ? 1 : 0;
+            }
+            return open;
+        }
+
+        int cardX() {
+            return CARD_X + ordinal() % 2 * (CARD_W + CARD_GAP);
+        }
+
+        int cardY() {
+            return CARD_Y + ordinal() / 2 * (CARD_H + CARD_GAP);
+        }
+
+        int tabX() {
+            return TAB_X + ordinal() * TAB_STEP;
+        }
+    }
+
+    private static final Category[] CATEGORIES = Category.values();
+
+    /**
+     * One chip on the board, centred on (x, y): a project, or something known from the start
+     * ({@code node} null). {@code from} is the known thing its first project branches off, if any.
+     */
+    private record Chip(Category category, Group group, int x, int y, ResearchNode node, String label, String icon, int tier, Chip from) {
         boolean base() {
             return node == null;
         }
     }
 
-    private static final Group[] ROWS = Group.values();
+    /** The heading in front of a row of chips. */
+    private record Heading(Category category, Group group, int y) {
+    }
+
     private final List<Chip> chips = new ArrayList<>();
+    private final List<Heading> headings = new ArrayList<>();
+    /** The open tree, or null on the page with the category buttons. */
+    private Category open;
 
     public ResearchLabScreen(ResearchLabMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = ResearchLabMenu.WIDTH;
         this.imageHeight = ResearchLabMenu.HEIGHT;
-        build();
+        buildController();
+        buildWrights();
+        buildWrightports();
+        buildPower();
     }
 
-    private void build() {
-        for (Group group : ROWS) {
-            int column = 0;
-            switch (group) {
-                case CHASSIS, ROTOR, FABRICATOR, CORE ->
-                        chips.add(new Chip(group, column++, null, tierLabel(WrightTier.SCOUT), partIcon(group), WrightTier.SCOUT));
-                case PORT_MODULE -> {
-                    chips.add(new Chip(group, column++, null, lang("screen.wrights.lab_base_slots"), "chip", 0));
-                    chips.add(new Chip(group, column++, null, lang("screen.wrights.lab_base_fuel"), "flame", 0));
-                }
-                case WRIGHTPORT -> chips.add(new Chip(group, column++, null, "MK I", null, 1));
-                default -> {
-                }
-            }
+    // ------------------------------------------------------------------ the four trees
+
+    /** What needs nothing stands on the left; what builds on it on the right, halfway between. */
+    private void buildController() {
+        int first = 0;
+        int later = 0;
+        for (ResearchNode node : Group.TOOLS.nodes()) {
+            boolean root = node.needs().isEmpty();
+            int y = root ? 114 + first++ * 68 : 148 + later++ * 68;
+            chips.add(new Chip(Category.CONTROLLER, Group.TOOLS, root ? 110 : 218, y, node, lang(node.nameKey() + ".short"), toolIcon(node), 0, null));
+        }
+    }
+
+    /** One row per part, Scout to Apex. */
+    private void buildWrights() {
+        int row = 0;
+        for (Group group : Category.WRIGHTS.groups) {
+            int y = 92 + row++ * 45;
+            headings.add(new Heading(Category.WRIGHTS, group, y));
+            Chip scout = new Chip(Category.WRIGHTS, group, 104, y, null, tierLabel(WrightTier.SCOUT), partIcon(group), WrightTier.SCOUT, null);
+            chips.add(scout);
+            int column = 1;
             for (ResearchNode node : group.nodes()) {
-                String label;
-                String icon;
-                switch (group) {
-                    case CHASSIS, ROTOR, FABRICATOR, CORE -> {
-                        label = tierLabel(node.tier());
-                        icon = partIcon(group);
-                    }
-                    case PERSONAL_PORT, WRIGHTPORT -> {
-                        label = "MK " + roman(node.tier());
-                        icon = null;
-                    }
-                    default -> {
-                        label = lang(node.nameKey() + ".short");
-                        icon = toolIcon(node);
-                    }
-                }
-                chips.add(new Chip(group, column++, node, label, icon, node.tier()));
+                chips.add(new Chip(Category.WRIGHTS, group, 104 + column++ * 47, y, node, tierLabel(node.tier()), partIcon(group), node.tier(), scout));
             }
+        }
+    }
+
+    /** The two ports, and under them how many bay upgrades a port takes. */
+    private void buildWrightports() {
+        headings.add(new Heading(Category.WRIGHTPORTS, Group.PORTS, 114));
+        chips.add(new Chip(Category.WRIGHTPORTS, Group.PORTS, 114, 114, null, lang("screen.wrights.lab_base_wrightport"), "hangar", 0, null));
+        int column = 1;
+        for (ResearchNode node : Group.PORTS.nodes()) {
+            chips.add(new Chip(Category.WRIGHTPORTS, Group.PORTS, 114 + column++ * 62, 114, node, lang("screen.wrights.lab_personal"), "port", 0, null));
+        }
+        buildLevels(Category.WRIGHTPORTS, Group.BAY_UPGRADE, "drone", 182);
+    }
+
+    /** The module slots with every generator branching off them, and the energy upgrades below. */
+    private void buildPower() {
+        headings.add(new Heading(Category.POWER, Group.PORT_MODULE, 137));
+        Chip slots = new Chip(Category.POWER, Group.PORT_MODULE, 114, 137, null, lang("screen.wrights.lab_base_slots"), "chip", 0, null);
+        chips.add(slots);
+        chips.add(new Chip(Category.POWER, Group.PORT_MODULE, 176, 92, null, lang("screen.wrights.lab_base_fuel"), "flame", 0, slots));
+        int row = 1;
+        for (ResearchNode node : Group.PORT_MODULE.nodes()) {
+            chips.add(new Chip(Category.POWER, Group.PORT_MODULE, 176, 92 + row++ * 45, node, lang(node.nameKey() + ".short"), toolIcon(node), 0, slots));
+        }
+        buildLevels(Category.POWER, Group.ENERGY_UPGRADE, "battery", 227);
+    }
+
+    private void buildLevels(Category category, Group group, String icon, int y) {
+        headings.add(new Heading(category, group, y));
+        int column = 0;
+        for (ResearchNode node : group.nodes()) {
+            chips.add(new Chip(category, group, 114 + column++ * 62, y, node, lang(node.nameKey() + ".short"), icon, 0, null));
         }
     }
 
@@ -102,15 +227,6 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
 
     private static String tierLabel(int tier) {
         return lang(WrightTier.nameKey(tier));
-    }
-
-    private static String roman(int tier) {
-        return switch (tier) {
-            case 1 -> "I";
-            case 2 -> "II";
-            case 3 -> "III";
-            default -> String.valueOf(tier);
-        };
     }
 
     private static String partIcon(Group group) {
@@ -126,29 +242,22 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         return switch (group) {
             case TOOLS -> "pick";
             case CHASSIS, ROTOR, FABRICATOR, CORE -> partIcon(group);
-            case PERSONAL_PORT -> "port";
+            case PORTS -> "hangar";
             case PORT_MODULE -> "chip";
-            case WRIGHTPORT -> "hangar";
+            case ENERGY_UPGRADE -> "battery";
+            case BAY_UPGRADE -> "drone";
         };
     }
 
     private static String toolIcon(ResearchNode node) {
         return switch (node) {
-            case MINING -> "pick";
+            case MINING -> "pickaxe";
             case MODULES -> "chip";
             case SCANNING -> "radar";
             case SOLAR -> "sun";
             case KINETIC -> "kinetic";
             default -> "chip";
         };
-    }
-
-    private static int rowY(int row) {
-        return 60 + row * 26;
-    }
-
-    private static int colX(int column) {
-        return 88 + column * 50;
     }
 
     // ------------------------------------------------------------------ drawing
@@ -178,19 +287,33 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         }
 
         Chip over = chipAt(mx, my);
-        for (int row = 0; row < ROWS.length; row++) {
-            Group group = ROWS[row];
-            int cy = rowY(row);
-            PixelUi.icon(graphics, rowIcon(group), 21, cy, ROW_DIM);
-            PixelUi.text(graphics, 29, cy - 2, lang(group.nameKey()), PixelUi.TEXT, PixelUi.SHADOW);
-            drawTraces(graphics, row, mask, target, t);
-        }
-        for (Chip chip : chips) {
-            int queued = chip.node() == null ? 0 : queue.indexOf(chip.node()) + 1;
-            drawChip(graphics, chip, mask, target, queued, chip == over);
+        Category card = cardAt(mx, my);
+        if (open == null) {
+            for (Category category : CATEGORIES) {
+                drawCard(graphics, category, mask, target, category == card);
+            }
+        } else {
+            drawTabs(graphics, mask, target, mx, my);
+            for (Heading heading : headings) {
+                if (heading.category() == open) {
+                    PixelUi.icon(graphics, rowIcon(heading.group()), 21, heading.y(), ROW_DIM);
+                    PixelUi.text(graphics, 29, heading.y() - 2, lang(heading.group().nameKey()), PixelUi.TEXT, PixelUi.SHADOW);
+                }
+            }
+            drawTraces(graphics, mask, target, t);
+            for (Chip chip : chips) {
+                if (chip.category() == open) {
+                    int queued = chip.node() == null ? 0 : queue.indexOf(chip.node()) + 1;
+                    drawChip(graphics, chip, mask, target, queued, chip == over);
+                }
+            }
         }
 
-        drawProject(graphics, over != null ? over : target == null ? null : chipOf(target), mask, target);
+        if (card != null) {
+            drawCategory(graphics, card, mask);
+        } else {
+            drawProject(graphics, over != null ? over : target == null ? null : chipOf(target), mask, target);
+        }
         drawSamples(graphics, target);
         drawQueue(graphics, target, queue, mx, my);
         drawControls(graphics, target, mx, my);
@@ -199,45 +322,166 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         graphics.pose().popPose();
     }
 
-    private void drawTraces(GuiGraphics graphics, int row, long mask, ResearchNode target, float t) {
-        List<Chip> line = new ArrayList<>();
-        for (Chip chip : chips) {
-            if (chip.group() == ROWS[row]) {
-                line.add(chip);
-            }
+    /** A category button: its icon, name, what is in it, and how much of it is done. */
+    private void drawCard(GuiGraphics graphics, Category category, long mask, ResearchNode target, boolean hover) {
+        int x = category.cardX();
+        int y = category.cardY();
+        int accent = category.accent;
+        graphics.fill(x, y, x + CARD_W, y + CARD_H, PixelUi.STEEL_0);
+        graphics.fill(x + 1, y + 1, x + CARD_W - 1, y + CARD_H - 1, hover ? PixelUi.STEEL_3 : PixelUi.STEEL_2);
+        graphics.fill(x + 1, y, x + CARD_W - 1, y + 1, accent);
+        graphics.fill(x + 1, y + 1, x + CARD_W - 1, y + 2, PixelUi.dim(accent, 60));
+        // the dark window the icon stands in
+        graphics.fill(x + 4, y + 5, x + CARD_W - 4, y + 60, hover ? PixelUi.rgb(18, 40, 50) : PixelUi.rgb(10, 24, 30));
+        PixelUi.box(graphics, x + 4, y + 5, CARD_W - 8, 55, hover ? accent : PixelUi.STEEL_0);
+        int cx = x + CARD_W / 2;
+        if (hover) {
+            graphics.fill(cx - 34, y + 6, cx + 34, y + 59, PixelUi.alpha(accent, 0x14));
+            graphics.fill(cx - 28, y + 6, cx + 28, y + 59, PixelUi.alpha(accent, 0x14));
         }
-        int cy = rowY(row);
-        if (ROWS[row] == Group.PORT_MODULE) {
-            // The module slots feed every module along one bus.
-            int first = colX(0);
-            int last = colX(line.size() - 1);
-            graphics.fill(first + 8, cy, last - 8, cy + 1, TRACE_ON);
-            for (int k = 1; k < line.size(); k++) {
-                int nx = colX(k) - 11;
-                graphics.fill(nx - 1, cy - 1, nx + 2, cy + 2, TRACE_ON);
-            }
-            return;
+        picture(graphics, cx - BIG / 2, y + 8, category.ordinal() * BIG, 0, BIG);
+
+        int done = category.done(mask);
+        int all = category.nodes.size();
+        int ready = category.open(mask);
+        if (target != null && category.nodes.contains(target)) {
+            badge(graphics, x + 7, y + 8, lang("screen.wrights.lab_cat_working"), PixelUi.CYAN);
+        } else if (ready > 0) {
+            badge(graphics, x + 7, y + 8, Component.translatable("screen.wrights.lab_cat_open", ready).getString(), PixelUi.ORANGE);
+        } else if (done == all) {
+            badge(graphics, x + 7, y + 8, lang("screen.wrights.lab_cat_done"), PixelUi.GREEN);
         }
-        for (int k = 0; k + 1 < line.size(); k++) {
-            Chip a = line.get(k);
-            Chip b = line.get(k + 1);
-            boolean aOn = a.base() || a.node().done(mask);
-            boolean bOn = b.node() != null && (b.node().done(mask) || b.node() == target);
-            int ax = colX(a.column()) + 8;
-            int bx = colX(b.column()) - 8;
-            graphics.fill(ax, cy, bx, cy + 1, aOn && bOn ? TRACE_ON : TRACE);
-            if (b.node() != null && b.node() == target && menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).hasItem()) {
-                // Data flowing into the project the lab is on.
-                int span = Math.max(1, bx - ax - 2);
-                int px = ax + (int) ((t * 30.0F) % span);
-                graphics.fill(px, cy - 1, px + 2, cy + 1, PixelUi.WHITE);
+
+        String name = lang(category.nameKey());
+        graphics.drawString(font, name, cx - font.width(name) / 2, y + 65, hover ? PixelUi.WHITE : PixelUi.TEXT, true);
+        PixelUi.centered(graphics, cx, y + 78, PixelUi.clip(lang(category.nameKey() + ".short"), CARD_W - 10), hover ? PixelUi.TEXT : PixelUi.TEXT_D, PixelUi.SHADOW);
+
+        String count = done + "/" + all;
+        int bx = x + 6;
+        int bw = CARD_W - 12 - 26;
+        graphics.fill(bx, y + 89, bx + bw, y + 95, PixelUi.STEEL_0);
+        graphics.fill(bx + 1, y + 90, bx + 1 + (bw - 2) * done / all, y + 94, PixelUi.GREEN);
+        PixelUi.text(graphics, x + CARD_W - 6 - PixelUi.width(count), y + 90, count, done == all ? PixelUi.GREEN : PixelUi.TEXT, PixelUi.SHADOW);
+    }
+
+    /** One icon off the sheet, blended: its halo is see-through. */
+    private static void picture(GuiGraphics graphics, int x, int y, int u, int v, int size) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(ICONS, x, y, u, v, size, size, ICONS_W, ICONS_H);
+        RenderSystem.disableBlend();
+    }
+
+    private static void badge(GuiGraphics graphics, int x, int y, String text, int color) {
+        int w = PixelUi.width(text.toUpperCase(Locale.ROOT)) + 4;
+        graphics.fill(x, y, x + w, y + 9, PixelUi.dim(color, 25));
+        graphics.fill(x, y, x + 1, y + 9, color);
+        PixelUi.text(graphics, x + 3, y + 2, text, color);
+    }
+
+    /** Over a tree: back to the categories, and one tab per category. */
+    private void drawTabs(GuiGraphics graphics, long mask, ResearchNode target, int mx, int my) {
+        boolean back = backAt(mx, my);
+        PixelUi.button(graphics, BACK_X, TAB_Y, BACK_W, TAB_H, null, PixelUi.ORANGE, back, true);
+        PixelUi.icon(graphics, "grid", BACK_X + BACK_W / 2, TAB_Y + TAB_H / 2 + 1, back ? PixelUi.WHITE : PixelUi.TEXT);
+        Category over = tabAt(mx, my);
+        for (Category category : CATEGORIES) {
+            int x = category.tabX();
+            boolean on = category == open;
+            boolean hover = category == over;
+            graphics.fill(x, TAB_Y, x + TAB_W, TAB_Y + TAB_H, on ? PixelUi.rgb(20, 44, 52) : hover ? PixelUi.STEEL_2 : PixelUi.STEEL_1);
+            PixelUi.box(graphics, x, TAB_Y, TAB_W, TAB_H, PixelUi.STEEL_0);
+            graphics.fill(x + 1, TAB_Y, x + TAB_W - 1, TAB_Y + 1, on || hover ? category.accent : PixelUi.dim(category.accent, 45));
+            picture(graphics, x + 2, TAB_Y + 2, category.ordinal() * SMALL, BIG, SMALL);
+            PixelUi.text(graphics, x + 20, TAB_Y + 8, PixelUi.clip(lang(category.nameKey()), TAB_W - 21), on || hover ? PixelUi.WHITE : PixelUi.TEXT_D, PixelUi.SHADOW);
+            // how much of it is done, along the bottom edge
+            graphics.fill(x + 1, TAB_Y + TAB_H - 1, x + 1 + (TAB_W - 2) * category.done(mask) / category.nodes.size(), TAB_Y + TAB_H, PixelUi.GREEN);
+            if (target != null && category.nodes.contains(target)) {
+                graphics.fill(x + TAB_W - 5, TAB_Y + 3, x + TAB_W - 2, TAB_Y + 6, PixelUi.CYAN);
             }
         }
     }
 
+    /** The chips a chip is wired to: the projects it needs, or else the known thing it branches off. */
+    private List<Chip> sources(Chip chip) {
+        List<Chip> list = new ArrayList<>();
+        if (chip.node() != null) {
+            for (ResearchNode need : chip.node().needs()) {
+                Chip source = chipOf(need);
+                if (source != null && source.category() == chip.category()) {
+                    list.add(source);
+                }
+            }
+        }
+        if (list.isEmpty() && chip.from() != null) {
+            list.add(chip.from());
+        }
+        return list;
+    }
+
+    private void drawTraces(GuiGraphics graphics, long mask, ResearchNode target, float t) {
+        // Lit traces go last, so they lie on top where two share a stretch.
+        for (int pass = 0; pass < 2; pass++) {
+            for (Chip chip : chips) {
+                if (chip.category() != open) {
+                    continue;
+                }
+                boolean reached = chip.base() || chip.node().done(mask) || chip.node() == target;
+                for (Chip source : sources(chip)) {
+                    boolean lit = reached && (source.base() || source.node().done(mask));
+                    if (lit == (pass == 1)) {
+                        trace(graphics, source, chip, lit ? TRACE_ON : TRACE);
+                    }
+                }
+            }
+        }
+        if (target == null || !menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).hasItem()) {
+            return;
+        }
+        Chip chip = chipOf(target);
+        if (chip != null && chip.category() == open) {
+            // Data flowing into the project the lab is on.
+            for (Chip source : sources(chip)) {
+                pulse(graphics, source, chip, t);
+            }
+        }
+    }
+
+    /** Right out of {@code a}, up or down halfway, and into the left side of {@code b}. */
+    private static void trace(GuiGraphics graphics, Chip a, Chip b, int color) {
+        int ax = a.x() + CHIP / 2;
+        int bx = b.x() - CHIP / 2;
+        int mid = (ax + bx) / 2;
+        graphics.fill(ax, a.y(), mid + 1, a.y() + 1, color);
+        graphics.fill(mid, Math.min(a.y(), b.y()), mid + 1, Math.max(a.y(), b.y()) + 1, color);
+        graphics.fill(mid, b.y(), bx, b.y() + 1, color);
+        graphics.fill(bx - 2, b.y() - 1, bx, b.y() + 2, color);
+    }
+
+    private static void pulse(GuiGraphics graphics, Chip a, Chip b, float t) {
+        int ax = a.x() + CHIP / 2;
+        int bx = b.x() - CHIP / 2;
+        int mid = (ax + bx) / 2;
+        int drop = Math.abs(b.y() - a.y());
+        int along = (int) (t * 30.0F % Math.max(1, bx - ax + drop));
+        int x;
+        int y;
+        if (along < mid - ax) {
+            x = ax + along;
+            y = a.y();
+        } else if (along < mid - ax + drop) {
+            x = mid;
+            y = a.y() + Integer.signum(b.y() - a.y()) * (along - (mid - ax));
+        } else {
+            x = ax + along - drop;
+            y = b.y();
+        }
+        graphics.fill(x, y - 1, x + 2, y + 1, PixelUi.WHITE);
+    }
+
     private void drawChip(GuiGraphics graphics, Chip chip, long mask, ResearchNode target, int queued, boolean hover) {
-        int cx = colX(chip.column());
-        int cy = rowY(ROWS_INDEX(chip.group()));
+        int cx = chip.x();
+        int cy = chip.y();
         int x = cx - CHIP / 2;
         int y = cy - CHIP / 2;
         String state = state(chip, mask, target);
@@ -275,7 +519,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             PixelUi.box(graphics, x - 1, y - 1, CHIP + 2, CHIP + 2, PixelUi.alpha(edge, 0x80));
         }
         int icol;
-        if (chip.group() == Group.CHASSIS || chip.group() == Group.ROTOR || chip.group() == Group.FABRICATOR || chip.group() == Group.CORE) {
+        if (isPart(chip.group())) {
             icol = PixelUi.tier(chip.tier());
         } else {
             icol = switch (state) {
@@ -289,21 +533,25 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         if (state.equals("locked")) {
             icol = PixelUi.dim(icol, 50) + 0x141414;
         }
-        if (chip.icon() == null) {
-            PixelUi.centered(graphics, cx, cy - 2, roman(chip.tier()), icol, 0);
-        } else if (state.equals("locked") || state.equals("base")) {
-            PixelUi.icon(graphics, chip.icon(), cx, cy, icol);
-        } else {
-            PixelUi.litIcon(graphics, chip.icon(), cx, cy, icol);
+        if (!state.equals("locked") && !state.equals("base")) {
+            graphics.fill(x + 2, y + 2, x + CHIP - 2, y + CHIP - 2, PixelUi.alpha(icol, 0x18));
         }
+        // the mini icon at twice its size, its middle pixel on the chip's middle
+        graphics.pose().pushPose();
+        graphics.pose().translate(cx - 1, cy - 1, 0.0F);
+        graphics.pose().scale(2.0F, 2.0F, 1.0F);
+        PixelUi.icon(graphics, chip.icon(), 0, 0, icol);
+        graphics.pose().popPose();
         if (state.equals("done")) {
-            PixelUi.icon(graphics, "check", x + CHIP - 4, y + 4, PixelUi.GREEN);
+            graphics.fill(x + CHIP - 8, y + 1, x + CHIP - 1, y + 8, face);
+            PixelUi.icon(graphics, "check", x + CHIP - 5, y + 4, PixelUi.GREEN);
         }
         if (state.equals("locked")) {
-            PixelUi.icon(graphics, "lock", x + CHIP - 3, y + CHIP - 3, PixelUi.STEEL_5);
+            graphics.fill(x + CHIP - 8, y + CHIP - 8, x + CHIP - 1, y + CHIP - 1, face);
+            PixelUi.icon(graphics, "lock", x + CHIP - 5, y + CHIP - 5, PixelUi.STEEL_5);
         }
         if (state.equals("work")) {
-            drawRing(graphics, cx, cy, progressOf(chip.node()));
+            drawFrame(graphics, x - 3, y - 3, CHIP + 6, progressOf(chip.node()));
         }
         if (queued > 0) {
             graphics.fill(x + 1, y + 1, x + 6, y + 8, PixelUi.ORANGE);
@@ -312,19 +560,21 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         PixelUi.centered(graphics, cx, cy + CHIP / 2 + 3, chip.label(), state.equals("locked") ? PixelUi.TEXT_D : PixelUi.TEXT, PixelUi.SHADOW);
     }
 
-    private static int ROWS_INDEX(Group group) {
-        return group.ordinal();
-    }
-
-    private static void drawRing(GuiGraphics graphics, int cx, int cy, float progress) {
-        int steps = 48;
-        for (int k = 0; k < steps; k++) {
-            double a = Math.toRadians(-90.0D + 360.0D * k / steps);
-            int px = cx + (int) Math.round(11 * Math.cos(a));
-            int py = cy + (int) Math.round(11 * Math.sin(a));
-            boolean on = (float) k / steps < progress;
-            graphics.fill(px, py, px + 1, py + 1, on ? PixelUi.CYAN : PixelUi.CYAN_DD);
-        }
+    /** The progress of the project being researched, clockwise round its chip from the top left. */
+    private static void drawFrame(GuiGraphics graphics, int x, int y, int size, float progress) {
+        PixelUi.box(graphics, x, y, size, size, PixelUi.CYAN_DD);
+        int side = size - 1;
+        int left = Math.round(4 * side * progress);
+        int run = Math.min(side, left);
+        graphics.fill(x, y, x + run, y + 1, PixelUi.CYAN);
+        left -= run;
+        run = Math.min(side, left);
+        graphics.fill(x + side, y, x + side + 1, y + run, PixelUi.CYAN);
+        left -= run;
+        run = Math.min(side, left);
+        graphics.fill(x + size - run, y + side, x + size, y + side + 1, PixelUi.CYAN);
+        left -= run;
+        graphics.fill(x, y + size - left, x + 1, y + size, PixelUi.CYAN);
     }
 
     /** base / done / work / open / locked. */
@@ -355,12 +605,24 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         return Mth.clamp(points / cost, 0.0F, 1.0F);
     }
 
+    /** What a category holds, while the mouse is on its button. */
+    private void drawCategory(GuiGraphics graphics, Category category, long mask) {
+        graphics.drawString(font, lang(category.nameKey()), 330, 33, category.accent, true);
+        int y = 44;
+        for (String line : PixelUi.wrap(lang(category.nameKey() + ".text"), 164, 3)) {
+            PixelUi.text(graphics, 330, y, line, PixelUi.TEXT_D, PixelUi.SHADOW);
+            y += 7;
+        }
+        String status = Component.translatable("screen.wrights.lab_cat_status", category.done(mask), category.nodes.size(), category.open(mask)).getString();
+        PixelUi.text(graphics, 330, 72, PixelUi.clip(status, 164), PixelUi.GREEN, PixelUi.SHADOW);
+    }
+
     private void drawProject(GuiGraphics graphics, Chip chip, long mask, ResearchNode target) {
         int x = 330;
         int max = 164;
         if (chip == null) {
             int y = 34;
-            for (String line : PixelUi.wrap(lang(menu.mine() ? "screen.wrights.lab_pick" : "screen.wrights.lab_watch"), max, 5)) {
+            for (String line : PixelUi.wrap(lang(open == null ? "screen.wrights.lab_cat_pick" : menu.mine() ? "screen.wrights.lab_pick" : "screen.wrights.lab_watch"), max, 5)) {
                 PixelUi.text(graphics, x, y, line, PixelUi.TEXT_D, PixelUi.SHADOW);
                 y += 7;
             }
@@ -401,7 +663,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
     private String baseName(Chip chip) {
         return switch (chip.group()) {
             case PORT_MODULE -> chip.icon().equals("flame") ? lang("item.wrights.fuel_module") : lang("screen.wrights.lab_base_slots_name");
-            case WRIGHTPORT -> lang("screen.wrights.lab_base_wrightport");
+            case PORTS -> lang("screen.wrights.lab_base_wrightport");
             default -> lang(com.wrights.drone.PartSlot.valueOf(chip.group().name()).fittedKey(WrightTier.SCOUT));
         };
     }
@@ -468,10 +730,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         }
         Chip chip = chipOf(node);
         int icol = chip != null && isPart(chip.group()) ? PixelUi.tier(node.tier()) : active ? PixelUi.CYAN : PixelUi.rgb(240, 190, 120);
-        if (chip != null && chip.icon() != null) {
+        if (chip != null) {
             PixelUi.icon(graphics, chip.icon(), x + 16, y + 6, icol);
-        } else {
-            PixelUi.centered(graphics, x + 16, y + 4, roman(node.tier()), icol, 0);
         }
         int nameMax = active ? QUEUE_W - 30 : QUEUE_W - 56;
         PixelUi.text(graphics, x + 24, y + 4, PixelUi.clip(lang(node.nameKey()), nameMax), active ? PixelUi.WHITE : PixelUi.TEXT, PixelUi.SHADOW);
@@ -498,13 +758,37 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
 
     private Chip chipAt(int mx, int my) {
         for (Chip chip : chips) {
-            int cx = colX(chip.column());
-            int cy = rowY(ROWS_INDEX(chip.group()));
-            if (PixelUi.in(mx, my, cx - CHIP / 2 - 1, cy - CHIP / 2 - 1, CHIP + 2, CHIP + 2)) {
+            if (chip.category() == open && PixelUi.in(mx, my, chip.x() - CHIP / 2 - 1, chip.y() - CHIP / 2 - 1, CHIP + 2, CHIP + 2)) {
                 return chip;
             }
         }
         return null;
+    }
+
+    private Category cardAt(int mx, int my) {
+        if (open == null) {
+            for (Category category : CATEGORIES) {
+                if (PixelUi.in(mx, my, category.cardX(), category.cardY(), CARD_W, CARD_H)) {
+                    return category;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Category tabAt(int mx, int my) {
+        if (open != null) {
+            for (Category category : CATEGORIES) {
+                if (PixelUi.in(mx, my, category.tabX(), TAB_Y, TAB_W, TAB_H)) {
+                    return category;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean backAt(int mx, int my) {
+        return open != null && PixelUi.in(mx, my, BACK_X, TAB_Y, BACK_W, TAB_H);
     }
 
     private Chip chipOf(ResearchNode node) {
@@ -564,9 +848,18 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             }
             return Component.translatable(node.available(mask) ? "screen.wrights.lab_help_open" : "screen.wrights.lab_help_locked");
         }
+        Category category = open == null ? cardAt(mx, my) : tabAt(mx, my);
+        if (category != null) {
+            return Component.translatable("screen.wrights.lab_cat_help", Component.translatable(category.nameKey()));
+        }
+        if (backAt(mx, my)) {
+            return Component.translatable("screen.wrights.lab_cat_back");
+        }
         int[] q = queueAt(mx, my);
         if (q != null && queueNode(q[0]) != null) {
-            return Component.translatable(switch (q[1]) {
+            // The row the lab is on has no buttons; neither has any row in someone else's lab.
+            boolean buttons = menu.mine() && queueNode(q[0]) != menu.target();
+            return Component.translatable(switch (buttons ? q[1] : 0) {
                 case 1 -> "screen.wrights.lab_help_up";
                 case 2 -> "screen.wrights.lab_help_down";
                 case 3 -> "screen.wrights.lab_help_remove";
@@ -579,7 +872,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         if (hoveredSlot != null && hoveredSlot.index == ResearchLabMenu.SAMPLE_SLOT) {
             return Component.translatable("screen.wrights.lab_sample_slot");
         }
-        return Component.translatable("screen.wrights.lab_help");
+        return Component.translatable(open == null ? "screen.wrights.lab_cat_pick" : "screen.wrights.lab_help");
     }
 
     @Override
@@ -644,10 +937,22 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             }
             return true;
         }
+        Category category = open == null ? cardAt(mx, my) : tabAt(mx, my);
+        if (category != null) {
+            show(category);
+            return true;
+        }
+        if (backAt(mx, my)) {
+            show(null);
+            return true;
+        }
         int[] q = queueAt(mx, my);
         if (q != null) {
             ResearchNode node = queueNode(q[0]);
-            if (node != null && menu.mine() && node != menu.target()) {
+            boolean buttons = node != null && menu.mine() && node != menu.target();
+            if (node != null && (q[1] == 0 || !buttons)) {
+                show(Category.of(node));
+            } else if (buttons) {
                 switch (q[1]) {
                     case 1 -> button(ResearchLabMenu.button(ResearchLabMenu.UP, node));
                     case 2 -> button(ResearchLabMenu.button(ResearchLabMenu.DOWN, node));
@@ -666,6 +971,14 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             return true;
         }
         return false;
+    }
+
+    /** Opens a category's tree, or the page with the category buttons for null. */
+    private void show(Category category) {
+        if (category != open) {
+            open = category;
+            click();
+        }
     }
 
     private void pickOrQueue(ResearchNode node, boolean shift) {

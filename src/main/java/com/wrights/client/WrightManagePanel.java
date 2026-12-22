@@ -158,7 +158,7 @@ final class WrightManagePanel {
                     graphics.pose().popPose();
                 }
             } else if (i >= swarm.slots()) {
-                // A bay this port's tier does not have yet.
+                // A bay this port does not have yet: it takes more Wright Bay Upgrades.
                 HangarSpec.bayCover(graphics, sx, sy);
             } else {
                 HangarBay.drawSlot(graphics, screen.font(), sx, sy, size, ItemStack.EMPTY,
