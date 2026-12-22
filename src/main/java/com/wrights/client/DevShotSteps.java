@@ -160,6 +160,22 @@ final class DevShotSteps {
         STEPS.put("holoforge_holo", new Step((player, pos) -> holoforge(player, 6000L, -1.0D, 1.3D, 217.0F, 27.0F), () -> {
         }, () -> {
         }));
+        STEPS.put("wright_icons", new Step((player, pos) -> {
+        }, () -> DevShots.server((player, pos) -> {
+            var shown = new net.minecraft.world.SimpleContainer(27);
+            for (int at = 0; at < ModItems.CHASSIS.size(); at++) {
+                shown.setItem(at, com.wrights.item.WrightItem.tierStack(com.wrights.drone.WrightTier.SCOUT + at));
+                shown.setItem(9 + at, new ItemStack(ModItems.CHASSIS.get(at).get()));
+                shown.setItem(18 + at, new ItemStack(ModItems.ROTORS.get(at).get()));
+            }
+            shown.setItem(6, new ItemStack(ModItems.CONTROLLER.get()));
+            shown.setItem(7, new ItemStack(ModItems.SOLAR_MODULE.get()));
+            shown.setItem(15, new ItemStack(ModItems.BLUEPRINT.get()));
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, opener) ->
+                    net.minecraft.world.inventory.ChestMenu.threeRows(id, inventory, shown),
+                    net.minecraft.network.chat.Component.literal("Icons")));
+        }), () -> {
+        }));
         STEPS.put("holoforge_icons", new Step((player, pos) -> holoforge(player, 6000L, -1.8D, 2.8D, 225.0F, 22.0F), () -> {
             var minecraft = net.minecraft.client.Minecraft.getInstance();
             minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));

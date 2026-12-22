@@ -446,6 +446,9 @@ PARENT = {
     },
 }
 
+# A whole wright or its chassis is wide and flat: tipped further towards the viewer and larger, it fills its slot.
+WIDE_GUI = {"rotation": [42, 225, 0], "translation": [0, 0, 0], "scale": [0.93, 0.93, 0.93]}
+
 
 def write_model(name, data):
     (MODELS / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -472,7 +475,8 @@ def main():
         tex_duct(tag, accent, light)
         tex_cell(tag, accent, light)
         for part in ("chassis", "rotor", "fabricator", "core"):
-            write_model(f"{part}_mk{mark}", {"parent": "minecraft:builtin/entity", **PARENT,
+            display = {**PARENT["display"], "gui": WIDE_GUI} if part == "chassis" else PARENT["display"]
+            write_model(f"{part}_mk{mark}", {"parent": "minecraft:builtin/entity", **PARENT, "display": display,
                                              "textures": {"particle": "wrights:item/part/frame"}})
 
 

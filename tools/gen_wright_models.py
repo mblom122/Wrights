@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_drone_parts import (  # noqa: E402
     COPPER, GUN, MODELS, S, STEEL, add, bevel, bolt, cyl, get, image, mix, mul, noisy, put, save,
     PARENT,
+    WIDE_GUI,
 )
 
 ASSETS = MODELS.parent.parent
@@ -695,7 +696,8 @@ def main():
     # Wright: drawn from the Blockbench meshes in assets/wrights/drone by the entity renderer in the world and
     # by the item renderer for the icon (art/tools/export_drone_models.py).
     write(MODELS / "wright.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
-                                   "textures": {"particle": T("shell")}, "display": PARENT["display"]})
+                                   "textures": {"particle": T("shell")},
+                                   "display": {**PARENT["display"], "gui": {**WIDE_GUI, "translation": [0, 0.4, 0]}}})
 
     # Controller: drawn from the Blockbench mesh by ControllerItemRenderer (art/tools/export_controller.py).
     write(MODELS / "controller.json", {"parent": "minecraft:builtin/entity", "gui_light": "side",
