@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changes
+
+- **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. Scroll to pick one, click to see its modes, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
+  - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
+  - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
+  - Scrolling goes round within a row instead of on into the next main mode. Ctrl+Shift+scroll still changes main mode, now in the order Build, Jobs, Info, Link / Bind, Mining.
+- **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
+
 ### Fixes
 
 - Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.

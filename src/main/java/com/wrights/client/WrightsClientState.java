@@ -201,26 +201,6 @@ public final class WrightsClientState {
 
     public static CaptureStyle captureStyle = CaptureStyle.CORNERS;
 
-    /**
-     * One row of the Shift mode list. Depth 0 is a main mode, 1 a sub-mode, 2 a sub-sub-mode.
-     * The selected path is marked so the open branch stays obvious.
-     */
-    public static final class ShiftRow {
-        public final String labelKey;
-        public final int depth;
-        public final boolean on;
-        public final boolean enabled;
-        /** Shown in place of Selected when the row cannot be chosen yet. */
-        public final String lockedKey;
-
-        private ShiftRow(String labelKey, int depth, boolean on, boolean enabled, String lockedKey) {
-            this.labelKey = labelKey;
-            this.depth = depth;
-            this.on = on;
-            this.enabled = enabled;
-            this.lockedKey = lockedKey;
-        }
-    }
     public static boolean boxDragging;
     public static boolean moveGrabbed;
     /** Ticks the mode list stays up after a change. One second. */
@@ -754,8 +734,6 @@ public final class WrightsClientState {
     private static int rememberedStyle = -1;
     private static int rememberedTool = -1;
     private static String rememberedBuild = "";
-    /** Last Shape (2) or Place (5) leaf, so scrolling back to Build restores that sub-mode. */
-    private static int rememberedBuildLeaf = 5;
 
     private static int currentBuildTool() {
         if (mirrorAim) {
@@ -840,7 +818,6 @@ public final class WrightsClientState {
             WrightsClientConfig.setMirrorBlocks(mirrorBlocksAllowed(WrightsClientConfig.mirrorBlocks()));
         } else if (tool == 2 && BuildModes.shape()) {
             shapeAim = true;
-            rememberedBuildLeaf = 2;
         } else if (tool == 3) {
             bindSupply = true;
         } else if (tool == 4 && BuildModes.exchange()) {
@@ -853,13 +830,11 @@ public final class WrightsClientState {
             // anchor when use-anchor is already on.
             if (WrightsClientConfig.placeStyle() == 0 && BuildModes.shape()) {
                 shapeAim = true;
-                rememberedBuildLeaf = 2;
             } else {
                 if (WrightsClientConfig.placeStyle() == 0) {
                     WrightsClientConfig.setPlaceStyle(1);
                 }
                 placeAim = true;
-                rememberedBuildLeaf = 5;
             }
         }
         rememberedTool = currentBuildTool();
@@ -891,7 +866,6 @@ public final class WrightsClientState {
         styleHudTicks = bridgeCooldown = buildCooldown = pickCooldown = 0;
         styleAnnounce = mainPicker = false;
         rememberedMode = rememberedStyle = rememberedTool = -1;
-        rememberedBuildLeaf = 5;
         rememberedBuild = "";
         restorePlacementPending = false;
 
@@ -1262,9 +1236,9 @@ public final class WrightsClientState {
 
     /**
      * Controller scroll tasks, in scroll order. Manage is only on the B menu now.
-     * Ids: 0 Building, 4 Mining, 1 Jobs, 2 Info, 3 Link.
+     * Ids: 0 Building, 1 Jobs, 2 Info, 3 Link, 4 Mining.
      */
-    /** Main modes the server allows, in Shift-list order. 0 Build, 4 Mining, 1 Jobs, 2 Info, 3 Link. */
+    /** Main modes the server allows, in the Shift menu's order. 0 Build, 1 Jobs, 2 Info, 3 Link, 4 Mining. */
     public static int[] mainModeIds() {
         return mainModes();
     }
@@ -1306,9 +1280,6 @@ public final class WrightsClientState {
         if (WrightsConfig.showBuilding()) {
             modes[n++] = 0;
         }
-        if (WrightsConfig.allowMining()) {
-            modes[n++] = 4;
-        }
         if (WrightsConfig.allowJobs()) {
             modes[n++] = 1;
         }
@@ -1317,6 +1288,9 @@ public final class WrightsClientState {
         }
         if (WrightsConfig.allowLink()) {
             modes[n++] = 3;
+        }
+        if (WrightsConfig.allowMining()) {
+            modes[n++] = 4;
         }
         if (n == 0) {
             return new int[0];
@@ -1329,53 +1303,8 @@ public final class WrightsClientState {
         return trimmed;
     }
 
-    /**
-     * Shift+scroll walks one long list: the tools of the main mode you are in, then on into
-     * the next main mode. Scrolling down lands on that mode's first tool, scrolling up on its last.
-     * Jobs, Info and Link have no tools, so one step moves straight past them.
-     */
-    public static void shiftScroll(int direction) {
-        int main = currentMainMode();
-        if (main == 0) {
-            // Saving a name keeps you where you are; the list only shows it.
-            if (mode == Mode.SAVING || !buildToolAtEnd(direction)) {
-                cycleBuildTool(direction);
-                return;
-            }
-        } else if (main == 4 && MineTool.step(direction)) {
-            return;
-        }
-        stepMainMode(direction, true);
-    }
-
-    /** True when the next Shift step in {@code direction} would wrap past the first or last Build tool. */
-    private static boolean buildToolAtEnd(int direction) {
-        ShiftModel model = shiftModel();
-        if (model.picks.isEmpty()) {
-            return true;
-        }
-        int at = model.anchorSlot();
-        if (at < 0) {
-            return false;
-        }
-        for (int i = at + direction; i >= 0 && i < model.picks.size(); i += direction) {
-            if (model.picks.get(i).enabled) {
-                return false;
-            }
-        }
-        return true;
-    }
-
+    /** Ctrl+Shift+scroll: the next main mode, on the tool last used there. */
     public static void cycleMainMode(int delta) {
-        stepMainMode(delta, false);
-    }
-
-    /**
-     * @param intoTools true from Shift+scroll: land on the first tool of the new mode when
-     *                  scrolling down, or its last tool when scrolling up. Ctrl+Shift+scroll
-     *                  keeps the tool you last used there.
-     */
-    private static void stepMainMode(int delta, boolean intoTools) {
         int[] modes = mainModes();
         if (modes.length == 0) {
             return;
@@ -1402,9 +1331,6 @@ public final class WrightsClientState {
         if (next == 0) {
             enterBuildFromLast();
             applyLastBuildTool();
-            if (intoTools) {
-                enterBuildAtEnd(delta > 0);
-            }
             rememberMode();
         } else if (next == 1) {
             enterJobs();
@@ -1412,29 +1338,12 @@ public final class WrightsClientState {
             enterInfo();
         } else if (next == 4) {
             enterMine();
-            if (intoTools) {
-                MineTool.enterAt(delta > 0);
-            }
         } else {
             enterLink();
         }
-        // From Shift, a mode with tools announces the tool; Jobs / Info / Link announce the mode.
-        mainPicker = !intoTools || next == 1 || next == 2 || next == 3;
+        mainPicker = true;
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
-    }
-
-    /** Pick Build's first tool ({@code first}) or its last one, as if scrolling onto it. */
-    private static void enterBuildAtEnd(boolean first) {
-        ShiftModel model = shiftModel();
-        int size = model.picks.size();
-        for (int step = 0; step < size; step++) {
-            Pick pick = model.picks.get(first ? step : size - 1 - step);
-            if (pick.enabled) {
-                model.apply(pick, first ? 1 : -1);
-                return;
-            }
-        }
     }
 
     private static UUID lastBlueprintId() {
@@ -2888,6 +2797,7 @@ public final class WrightsClientState {
             styleHudTicks--;
         } else {
             styleAnnounce = false;
+            mainPicker = false;
         }
         if (moveGrabbed) {
             tickMove();
@@ -2904,40 +2814,6 @@ public final class WrightsClientState {
         cornerB = aimCorner(cornerA);
     }
 
-    public static void cycleStyle(int direction) {
-        mainPicker = false;
-        CaptureStyle[] values = CaptureStyle.values();
-        int next = captureStyle.ordinal();
-        for (int step = 0; step < values.length; step++) {
-            next = Math.floorMod(next + direction, values.length);
-            if (values[next] != CaptureStyle.MOVE || hasBox()) {
-                break;
-            }
-        }
-        if (values[next] == captureStyle) {
-            styleHudTicks = STYLE_HUD_TICKS;
-            styleAnnounce = true;
-            return;
-        }
-        if (moveGrabbed) {
-            moveGrabbed = false;
-            sendUpdate();
-        }
-        releaseBoxDrag();
-        captureStyle = values[next];
-        styleHudTicks = STYLE_HUD_TICKS;
-        styleAnnounce = true;
-        rememberMode();
-    }
-
-    /**
-     * Shift list: Build, Blueprint, Exchange, Mirror, plus the tools of the open mode.
-     * Shape forms, stair direction, capture style, exchange forms, and mirror targets are not rows.
-     */
-    public static List<ShiftRow> shiftRows() {
-        return shiftModel().rows;
-    }
-
     /** Hotbar title: main mode and the selected leaf (Shape · Circle, Stairs · Up, …). */
     public static Component shiftTask() {
         return Component.translatable("hud.wrights.task_path",
@@ -2945,7 +2821,7 @@ public final class WrightsClientState {
                 shiftAnnounce());
     }
 
-    /** Name used in the "Changed to" line after a Shift scroll. */
+    /** Name used in the "Changed to" line. */
     public static Component shiftAnnounce() {
         if (shapeToolActive()) {
             Shapes.Kind kind = Shapes.Kind.byId(WrightsClientConfig.SHAPE_KIND.get());
@@ -2992,38 +2868,6 @@ public final class WrightsClientState {
         };
     }
 
-    public static void cycleBuildTool(int direction) {
-        mainPicker = false;
-        if (mode == Mode.SAVING) {
-            styleHudTicks = STYLE_HUD_TICKS;
-            styleAnnounce = true;
-            return;
-        }
-        ShiftModel model = shiftModel();
-        if (model.picks.isEmpty()) {
-            styleHudTicks = STYLE_HUD_TICKS;
-            styleAnnounce = true;
-            return;
-        }
-        int current = model.anchorSlot();
-        if (current < 0) {
-            current = 0;
-        }
-        int next = current;
-        for (int step = 0; step < model.picks.size(); step++) {
-            next = Math.floorMod(next + direction, model.picks.size());
-            if (model.picks.get(next).enabled) {
-                break;
-            }
-        }
-        // Branch headers (collapsed Build / Blueprint) open to the leaf that is next in
-        // list order: first child when scrolling down, last child when scrolling up.
-        model.apply(model.picks.get(next), direction);
-        styleHudTicks = STYLE_HUD_TICKS;
-        styleAnnounce = true;
-        rememberMode();
-    }
-
     private enum ShiftBranch {
         BUILD,
         BLUEPRINT,
@@ -3031,91 +2875,7 @@ public final class WrightsClientState {
         MIRROR
     }
 
-    private enum PickKind {
-        ENTER_BUILD,
-        ENTER_SHAPE,
-        TO_ME,
-        BRIDGE,
-        STAIRS,
-        ENTER_BLUEPRINT,
-        ENTER_NEW,
-        USE,
-        ENTER_EXCHANGE,
-        ENTER_MIRROR
-    }
-
-    private record Pick(PickKind kind, int arg, boolean enabled, int row) {
-    }
-
-    private static final class ShiftModel {
-        private final List<ShiftRow> rows = new ArrayList<>();
-        private final List<Pick> picks = new ArrayList<>();
-
-        private void header(String key, int depth, boolean on) {
-            rows.add(new ShiftRow(key, depth, on, true, null));
-        }
-
-        private void choice(String key, int depth, boolean on, boolean enabled, String locked, PickKind kind, int arg) {
-            rows.add(new ShiftRow(key, depth, on, enabled, locked));
-            picks.add(new Pick(kind, arg, enabled, rows.size() - 1));
-        }
-
-        private int currentSlot() {
-            int slot = -1;
-            for (int i = 0; i < picks.size(); i++) {
-                if (rows.get(picks.get(i).row).on) {
-                    slot = i;
-                }
-            }
-            return slot;
-        }
-
-        /** Scroll anchor. Bind inventory is not a row, so that aim sits on Use template. */
-        private int anchorSlot() {
-            int slot = currentSlot();
-            if (slot >= 0) {
-                return slot;
-            }
-            for (int i = 0; i < picks.size(); i++) {
-                if (picks.get(i).kind == PickKind.USE) {
-                    return i;
-                }
-            }
-            return picks.isEmpty() ? -1 : 0;
-        }
-
-        /**
-         * @param direction scroll step that landed on this pick ({@code +1} next / down,
-         *                  {@code -1} previous / up). Branch headers use it so entering a
-         *                  closed group does not skip to the remembered or last leaf.
-         */
-        private void apply(Pick pick, int direction) {
-            switch (pick.kind) {
-                case ENTER_BUILD -> enterBuildBranch(direction >= 0);
-                case ENTER_SHAPE -> selectShapeTool();
-                case TO_ME -> choosePlaceStyle(1);
-                case BRIDGE -> choosePlaceStyle(2);
-                case STAIRS -> choosePlaceStyle(3);
-                // Closed Blueprint row: next → New (first child), previous → Use (last child).
-                case ENTER_BLUEPRINT -> {
-                    if (direction >= 0) {
-                        enterNewTemplate();
-                    } else {
-                        selectBlueprintTool();
-                    }
-                }
-                case USE -> selectBlueprintTool();
-                case ENTER_NEW -> enterNewTemplate();
-                case ENTER_EXCHANGE -> selectExchangeTool();
-                // Keep the last Blocks / Blueprints choice when scrolling back to Mirror.
-                case ENTER_MIRROR -> selectMirrorMode(WrightsClientConfig.mirrorBlocks());
-                default -> {
-                }
-            }
-        }
-    }
-
-    private static void enterNewTemplate() {
+    static void enterNewTemplate() {
         CaptureStyle style = captureStyle == CaptureStyle.MOVE && !hasBox()
                 ? CaptureStyle.CORNERS
                 : captureStyle;
@@ -3148,41 +2908,26 @@ public final class WrightsClientState {
     }
 
     private static String shiftLeafKey() {
-        ShiftModel model = shiftModel();
-        int slot = model.currentSlot();
-        if (slot >= 0) {
-            return model.rows.get(model.picks.get(slot).row).labelKey;
+        if (placeAim) {
+            return switch (WrightsClientConfig.placeStyle()) {
+                case 2 -> "menu.wrights.place_aim_bridge";
+                case 3 -> "menu.wrights.place_aim_stairs";
+                default -> "menu.wrights.place_aim_me";
+            };
         }
-        return branchLabel(shiftBranch());
+        if (mode == Mode.SAVING) {
+            return "hud.wrights.tool_new";
+        }
+        return blueprintToolActive() ? "hud.wrights.tool_build" : branchLabel(shiftBranch());
     }
 
-    /**
-     * Open the Build group. {@code fromTop} is true when scrolling onto Build from above
-     * (pick the first leaf); false when scrolling up from below (pick the last leaf).
-     */
-    private static void enterBuildBranch(boolean fromTop) {
-        if (fromTop) {
-            if (BuildModes.shape()) {
-                selectShapeTool();
-                return;
-            }
-            if (WrightsConfig.allowPlaceTool()) {
-                WrightsClientConfig.setPlaceStyle(1);
-                selectPlaceTool();
-            }
-            return;
-        }
-        if (WrightsConfig.allowPlaceTool()) {
-            WrightsClientConfig.setPlaceStyle(3);
-            selectPlaceTool();
-            return;
-        }
-        if (BuildModes.shape()) {
-            selectShapeTool();
-        }
+    /** Use template is in hand: Build with no other tool aimed. */
+    static boolean blueprintToolActive() {
+        return mode == Mode.BUILD && !bindSupply && bindPort == null
+                && !mirrorAim && !shapeAim && !exchangeAim && !placeAim;
     }
 
-    private static void choosePlaceStyle(int style) {
+    static void choosePlaceStyle(int style) {
         if (style <= 0) {
             if (BuildModes.shape()) {
                 selectShapeTool();
@@ -3192,57 +2937,6 @@ public final class WrightsClientState {
         }
         WrightsClientConfig.setPlaceStyle(style);
         selectPlaceTool();
-    }
-
-    private static ShiftModel shiftModel() {
-        ShiftModel menu = new ShiftModel();
-        ShiftBranch here = shiftBranch();
-        boolean showBuild = WrightsConfig.allowShape() || WrightsConfig.allowPlaceTool();
-        if (showBuild) {
-            boolean open = here == ShiftBranch.BUILD;
-            String shapeLock = BuildModes.lockedKey(ResearchNode.SHAPE);
-            String groupLock = WrightsConfig.allowPlaceTool() ? null : shapeLock;
-            // Not "Build": the full Shift list already has Build as the main mode above this group.
-            if (open) {
-                menu.header("hud.wrights.group_shape_place", 0, true);
-            } else {
-                menu.choice("hud.wrights.group_shape_place", 0, false, groupLock == null, groupLock, PickKind.ENTER_BUILD, 0);
-            }
-            if (open) {
-                if (WrightsConfig.allowShape()) {
-                    menu.choice("hud.wrights.tool_shape", 1, shapeAim, shapeLock == null, shapeLock, PickKind.ENTER_SHAPE, 0);
-                }
-                if (WrightsConfig.allowPlaceTool()) {
-                    int style = WrightsClientConfig.placeStyle();
-                    menu.choice("menu.wrights.place_aim_me", 1, placeAim && style == 1, true, null, PickKind.TO_ME, 0);
-                    menu.choice("menu.wrights.place_aim_bridge", 1, placeAim && style == 2, true, null, PickKind.BRIDGE, 0);
-                    menu.choice("menu.wrights.place_aim_stairs", 1, placeAim && style == 3, true, null, PickKind.STAIRS, 0);
-                }
-            }
-        }
-        boolean blueprint = here == ShiftBranch.BLUEPRINT;
-        String blueprintLock = BuildModes.lockedKey(ResearchNode.BLUEPRINTS);
-        if (blueprint) {
-            menu.header("hud.wrights.mode_blueprint", 0, true);
-            boolean making = mode == Mode.CAPTURE || mode == Mode.SAVING;
-            menu.choice("hud.wrights.tool_new", 1, making, blueprintLock == null, blueprintLock, PickKind.ENTER_NEW, 0);
-            boolean useOn = mode == Mode.BUILD && !bindSupply && bindPort == null
-                    && !mirrorAim && !shapeAim && !exchangeAim && !placeAim;
-            menu.choice("hud.wrights.tool_build", 1, useOn, blueprintLock == null, blueprintLock, PickKind.USE, 0);
-        } else {
-            menu.choice("hud.wrights.mode_blueprint", 0, false, blueprintLock == null, blueprintLock, PickKind.ENTER_BLUEPRINT, 0);
-        }
-        if (WrightsConfig.allowExchange()) {
-            boolean open = here == ShiftBranch.EXCHANGE;
-            String lock = BuildModes.lockedKey(ResearchNode.EXCHANGE);
-            menu.choice("hud.wrights.tool_exchange", 0, open, lock == null, lock, PickKind.ENTER_EXCHANGE, 0);
-        }
-        if (WrightsConfig.allowMirror()) {
-            boolean open = here == ShiftBranch.MIRROR;
-            String lock = BuildModes.lockedKey(ResearchNode.MIRROR);
-            menu.choice("hud.wrights.tool_mirror", 0, open, lock == null, lock, PickKind.ENTER_MIRROR, 0);
-        }
-        return menu;
     }
 
     /** Use-template / blueprints strip — clears Mirror, Shape, Exchange, and Bind inventory aims. */
@@ -3266,7 +2960,7 @@ public final class WrightsClientState {
         selectMirrorMode(false);
     }
 
-    private static void selectMirrorMode(boolean blocks) {
+    static void selectMirrorMode(boolean blocks) {
         if (BuildModes.refuse(ResearchNode.MIRROR)) {
             return;
         }
@@ -3291,7 +2985,6 @@ public final class WrightsClientState {
         }
         selectBuildTool(false);
         shapeAim = true;
-        rememberedBuildLeaf = 2;
         rememberMode();
     }
 
@@ -3322,7 +3015,6 @@ public final class WrightsClientState {
         selectBuildTool(false);
         placeAim = true;
         bridgeActive = false;
-        rememberedBuildLeaf = 5;
         // Stairs is a path style and does not use the exchange footprint.
         if (!WrightsClientConfig.placeStairsStyle()) {
             WrightsClientConfig.applyExchangeForm(WrightsClientConfig.EXCHANGE_FORM.get(), Minecraft.getInstance().player);

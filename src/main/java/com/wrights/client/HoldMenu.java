@@ -1,0 +1,172 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * Where the player is in the menu shown while Shift is held: up to three levels of entries.
+ * The tree is read again on every call, because research, modules and the mode in use can change
+ * while the menu is open. Only the ids of the opened entries and of the selection are kept.
+ */
+final class HoldMenu {
+    /**
+     * @param lockedKey what is missing before this can be picked, or null when it can
+     * @param on        true for the entry in use right now
+     * @param select    switches to this entry
+     */
+    record Entry(String id, String labelKey, String icon, String lockedKey, boolean on, Runnable select, List<Entry> children) {
+        boolean locked() {
+            return lockedKey != null;
+        }
+    }
+
+    /** One level; {@code selected} is -1 when nothing in it is selected. */
+    record Level(List<Entry> entries, int selected) {
+    }
+
+    private final Supplier<List<Entry>> tree;
+    /** Ids of the opened entries, outermost first. */
+    private final List<String> path = new ArrayList<>();
+    /** Id of the selection in the current level, or null for the entry in use. */
+    private String pick;
+    private boolean open;
+
+    HoldMenu(Supplier<List<Entry>> tree) {
+        this.tree = tree;
+    }
+
+    void open() {
+        reset();
+        open = true;
+    }
+
+    void close() {
+        reset();
+        open = false;
+    }
+
+    private void reset() {
+        path.clear();
+        pick = null;
+    }
+
+    boolean isOpen() {
+        return open;
+    }
+
+    /** 0 for the tools, 1 or 2 inside them. */
+    int level() {
+        return levels().size() - 1;
+    }
+
+    List<Entry> entries() {
+        return current().entries();
+    }
+
+    int selected() {
+        return current().selected();
+    }
+
+    /** The levels above the current one, outermost first, each with the opened entry selected. */
+    List<Level> parents() {
+        List<Level> levels = levels();
+        return List.copyOf(levels.subList(0, levels.size() - 1));
+    }
+
+    /** Moves to the next entry that is not locked, past the ends of the row, and switches to it. */
+    void scroll(int direction) {
+        Level level = settle();
+        int size = level.entries().size();
+        int step = Integer.signum(direction);
+        if (size == 0 || step == 0) {
+            return;
+        }
+        int at = level.selected() < 0 && step < 0 ? 0 : level.selected();
+        for (int i = 1; i <= size; i++) {
+            int next = Math.floorMod(at + step * i, size);
+            Entry entry = level.entries().get(next);
+            if (next != level.selected() && !entry.locked()) {
+                pick = entry.id();
+                entry.select().run();
+                return;
+            }
+        }
+    }
+
+    /** Opens the entries inside the selection. False when it has none. */
+    boolean enter() {
+        Level level = settle();
+        if (level.selected() < 0) {
+            return false;
+        }
+        Entry entry = level.entries().get(level.selected());
+        if (entry.locked() || entry.children().isEmpty()) {
+            return false;
+        }
+        path.add(entry.id());
+        pick = null;
+        return true;
+    }
+
+    /** Back to the level above. False at the first level. */
+    boolean back() {
+        settle();
+        if (path.isEmpty()) {
+            return false;
+        }
+        pick = path.remove(path.size() - 1);
+        return true;
+    }
+
+    private Level current() {
+        List<Level> levels = levels();
+        return levels.get(levels.size() - 1);
+    }
+
+    /** Forgets opened entries that are gone, and returns the current level. */
+    private Level settle() {
+        List<Level> levels = levels();
+        Level last = levels.get(levels.size() - 1);
+        while (path.size() > levels.size() - 1) {
+            path.remove(path.size() - 1);
+            pick = last.selected() < 0 ? null : last.entries().get(last.selected()).id();
+        }
+        return last;
+    }
+
+    private List<Level> levels() {
+        List<Level> levels = new ArrayList<>();
+        List<Entry> entries = tree.get();
+        for (String id : path) {
+            int at = indexOf(entries, id);
+            if (at < 0 || entries.get(at).locked() || entries.get(at).children().isEmpty()) {
+                levels.add(new Level(entries, at < 0 ? inUse(entries) : at));
+                return levels;
+            }
+            levels.add(new Level(entries, at));
+            entries = entries.get(at).children();
+        }
+        int at = indexOf(entries, pick);
+        levels.add(new Level(entries, at < 0 ? inUse(entries) : at));
+        return levels;
+    }
+
+    private static int indexOf(List<Entry> entries, String id) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int inUse(List<Entry> entries) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).on()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}

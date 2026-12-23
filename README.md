@@ -30,7 +30,7 @@ Creative mode and a Creative Wright Controller bypass research. The server can a
 
 ## Controller
 
-With the controller in hand, **Ctrl + Shift + scroll** switches between Build, Mining, Jobs, Info and Link / Bind. **Shift + scroll** cycles through tools and continues to the next mode at the end of the list. **B** opens the menu.
+With the controller in hand, **Ctrl + Shift + scroll** switches between Build, Jobs, Info, Link / Bind and Mining. Hold **Shift** for the tool menu: scroll to pick a tool, click to see its modes, right-click to go back, and let go to use it. **Shift + right-click** opens quick settings for the tool. **B** opens the menu.
 
 **New template** marks a blueprint. Select two corners or drag a box. Move lets you reposition the box before saving. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
 

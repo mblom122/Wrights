@@ -17,6 +17,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -34,6 +35,14 @@ public final class WrightsInput {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_B,
             "key.categories.wrights");
+
+    /** Ticks Shift is held before its menu opens, so a quick sneak shows nothing. */
+    private static final int HOLD_MENU_TICKS = 5;
+    static final HoldMenu HOLD_MENU = new HoldMenu(HoldMenuTree::build);
+    private static final HoldMenuPress ATTACK_PRESS = new HoldMenuPress();
+    private static final HoldMenuPress USE_PRESS = new HoldMenuPress();
+    private static int shiftTicks;
+    private static int holdSlot = -1;
 
     private static boolean wasHeld;
     private static int resumeDelay;
@@ -81,6 +90,7 @@ public final class WrightsInput {
         }
         if (minecraft.player == null) {
             wasHeld = false;
+            closeHoldMenu();
             return;
         }
         if (!paceSent && minecraft.getConnection() != null) {
@@ -131,6 +141,7 @@ public final class WrightsInput {
             WrightsClientState.tickBridge();
             MineTool.tick();
         }
+        tickHoldMenu(minecraft, held);
         while (MENU.consumeClick()) {
             WrightsHud.wakeKeyHints();
             if (minecraft.screen != null && minecraft.screen.getFocused() instanceof EditBox) {
@@ -170,6 +181,72 @@ public final class WrightsInput {
         }
     }
 
+    private static void tickHoldMenu(Minecraft minecraft, boolean held) {
+        ATTACK_PRESS.tick(minecraft.options.keyAttack.isDown());
+        USE_PRESS.tick(minecraft.options.keyUse.isDown());
+        int slot = minecraft.player.getInventory().selected;
+        if (held) {
+            HoldMenuTree.remember();
+        }
+        boolean shift = held && minecraft.screen == null && minecraft.player.isAlive() && minecraft.player.isShiftKeyDown();
+        if (!shift || slot != holdSlot) {
+            holdSlot = slot;
+            closeHoldMenu();
+            return;
+        }
+        if (!HOLD_MENU.isOpen()) {
+            if (++shiftTicks >= HOLD_MENU_TICKS) {
+                openHoldMenu(minecraft);
+            }
+        } else if (controlHeld() && HOLD_MENU.level() > 0) {
+            // Ctrl+Shift changes the main mode, so it shows the tools.
+            HOLD_MENU.open();
+        }
+    }
+
+    private static void openHoldMenu(Minecraft minecraft) {
+        HOLD_MENU.open();
+        ATTACK_PRESS.menuOpened(minecraft.options.keyAttack.isDown());
+        USE_PRESS.menuOpened(minecraft.options.keyUse.isDown());
+        // A block half broken when the menu opens is let go of; the game refuses right-clicks while it breaks one.
+        if (minecraft.gameMode != null) {
+            minecraft.gameMode.stopDestroyBlock();
+        }
+    }
+
+    private static void closeHoldMenu() {
+        shiftTicks = 0;
+        if (HOLD_MENU.isOpen()) {
+            HOLD_MENU.close();
+            HoldMenuHud.closed();
+        }
+    }
+
+    /** With the Shift menu open, left-click opens a level and right-click goes back one. The world gets neither. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onHoldMenuClick(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack() && !event.isUseItem()) {
+            return;
+        }
+        boolean open = HOLD_MENU.isOpen() && Minecraft.getInstance().screen == null;
+        // Right-click at the first level still opens the quick settings.
+        HoldMenuPress.Result result = event.isAttack()
+                ? ATTACK_PRESS.click(open, true)
+                : USE_PRESS.click(open, open && HOLD_MENU.level() > 0 && !controlHeld());
+        if (result == HoldMenuPress.Result.PASS) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        if (result == HoldMenuPress.Result.STEP) {
+            if (event.isUseItem()) {
+                HOLD_MENU.back();
+            } else if (!controlHeld()) {
+                HOLD_MENU.enter();
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onMine(PlayerInteractEvent.LeftClickBlock event) {
         if (!event.getLevel().isClientSide() || event.getEntity() == null || !event.getEntity().getAbilities().instabuild) {
@@ -182,7 +259,7 @@ public final class WrightsInput {
     }
 
     private static void watchMirrorMine(Minecraft minecraft) {
-        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || !mirrorMineReady(minecraft)) {
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || HOLD_MENU.isOpen() || !mirrorMineReady(minecraft)) {
             mineWatch = null;
             mineState = null;
             mineSent = false;
@@ -740,8 +817,10 @@ public final class WrightsInput {
         boolean control = InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
                 || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
         if (shift && control) {
-            WrightsClientState.cycleMainMode(event.getScrollDeltaY() > 0.0D ? -1 : 1);
             event.setCanceled(true);
+            WrightsClientState.cycleMainMode(event.getScrollDeltaY() > 0.0D ? -1 : 1);
+            // Again from the first level, on the tool this landed on.
+            openHoldMenu(minecraft);
             return;
         }
         if (control) {
@@ -814,9 +893,17 @@ public final class WrightsInput {
         if (!shift) {
             return;
         }
-        // One list: past the last tool of a main mode, Shift+scroll goes on into the next one.
-        WrightsClientState.shiftScroll(event.getScrollDeltaY() > 0.0D ? -1 : 1);
         event.setCanceled(true);
+        if (!HOLD_MENU.isOpen()) {
+            openHoldMenu(minecraft);
+        }
+        // Saving a name keeps you where you are; the menu only shows it.
+        if (WrightsClientState.mode != WrightsClientState.Mode.SAVING) {
+            HOLD_MENU.scroll(event.getScrollDeltaY() > 0.0D ? -1 : 1);
+        }
+        // The menu itself shows the change, so nothing is announced after it closes.
+        WrightsClientState.styleHudTicks = 0;
+        WrightsClientState.styleAnnounce = false;
     }
 
     private static void openCaptureMenu() {

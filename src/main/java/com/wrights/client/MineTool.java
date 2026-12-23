@@ -43,8 +43,8 @@ public final class MineTool {
     public static final int STAIRS_DOWN = 4;
     public static final int STAIRS_UP = 5;
 
-    /** Shift+scroll order: the Dig group, then the Ores group. */
-    private static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, SCAN, MINE_ORES};
+    /** Menu order: the Dig group, then the Ores group. */
+    static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, SCAN, MINE_ORES};
 
     /** Tunnel is switched on. Right-click toggles it while that mode is selected. */
     public static boolean digActive;
@@ -140,43 +140,7 @@ public final class MineTool {
         SENT.clear();
     }
 
-    /** The modes Shift+scroll can land on, in list order. The Ores modes only while the controller can scan. */
-    public static int[] order() {
-        if (scannerReady()) {
-            return ORDER;
-        }
-        int[] dig = new int[ORDER.length - 2];
-        int n = 0;
-        for (int style : ORDER) {
-            if (!oreStyle(style)) {
-                dig[n++] = style;
-            }
-        }
-        return dig;
-    }
-
-    /**
-     * Shift+scroll inside Mining: the next mode in {@link #order()}. Returns false, and changes nothing,
-     * at either end of the list, so the scroll can go on into the next main mode.
-     */
-    public static boolean step(int direction) {
-        int[] order = order();
-        int at = indexOf(order, style());
-        int next = at + direction;
-        if (at < 0 || next < 0 || next >= order.length) {
-            return false;
-        }
-        choose(order[next]);
-        return true;
-    }
-
-    /** Land on the first mode ({@code first}) or the last one, as Shift+scroll does when entering Mining. */
-    public static void enterAt(boolean first) {
-        int[] order = order();
-        WrightsClientConfig.setMineStyle(order[first ? 0 : order.length - 1]);
-    }
-
-    /** Pick a mode, as a Shift+scroll or a click in the quick settings does. */
+    /** Pick a mode, as the Shift menu or a click in the quick settings does. */
     public static void choose(int style) {
         if (oreStyle(style) && !scannerReady()) {
             return;
@@ -186,15 +150,6 @@ public final class MineTool {
         WrightsClientState.mainPicker = false;
         WrightsClientState.styleHudTicks = WrightsClientState.STYLE_HUD_TICKS;
         WrightsClientState.styleAnnounce = true;
-    }
-
-    private static int indexOf(int[] order, int style) {
-        for (int i = 0; i < order.length; i++) {
-            if (order[i] == style) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     /** Ctrl+scroll: Quarry depth, how far ahead Tunnel clears, how many Stairs steps, or the Mine ores tunnel on and off. */

@@ -1,0 +1,198 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import org.joml.Matrix4f;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+import com.wrights.WrightsClientConfig;
+import com.wrights.WrightsConfig;
+import com.wrights.blueprint.ShapeMaterials;
+import com.wrights.blueprint.Shapes;
+
+/** The quick settings hologram: what the tool would build now, in the chosen blocks, turning slowly. */
+final class QuickEditModel {
+    /** Seen from a little above, the same angle the platforms are drawn at. */
+    private static final float PITCH = 25F;
+    private static final float DEGREES_PER_SECOND = 14F;
+    /** A small shape stays a small shape instead of filling the platform. */
+    private static final float MAX_BLOCK = 16F;
+    /** To me has no length of its own; it runs from the player to the block aimed at. */
+    private static final int TO_ME_LENGTH = 8;
+
+    private static List<Object> shownKey;
+    private static QuickEditModel shown;
+
+    private final List<WrightsClientState.Ghost> ghosts;
+    /** Open block sides, twelve numbers each: the outline that glows. */
+    private final List<float[]> faces;
+    private final Shapes.Bounds box;
+
+    private QuickEditModel(List<WrightsClientState.Ghost> ghosts, List<float[]> faces, Shapes.Bounds box) {
+        this.ghosts = ghosts;
+        this.faces = faces;
+        this.box = box;
+    }
+
+    /** Full size of the current Shape or Swap form. */
+    static Shapes.Bounds shapeBounds(Shapes.Kind kind) {
+        return Shapes.bounds(kind, BlockPos.ZERO, WrightsClientConfig.SHAPE_SIZE.get(), WrightsClientConfig.SHAPE_HEIGHT.get(),
+                WrightsClientConfig.SHAPE_THICKNESS.get(), hollow(), WrightsClientConfig.SHAPE_PLANE.get(), 0);
+    }
+
+    /** The current Shape or Swap form, or null when no materials are chosen. */
+    static QuickEditModel shape(Shapes.Kind kind) {
+        Shapes.Bounds full = shapeBounds(kind);
+        int longest = Math.max(full.sizeX(), Math.max(full.sizeY(), full.sizeZ()));
+        int size = QuickEditPreview.cap(WrightsClientConfig.SHAPE_SIZE.get(), longest);
+        int height = QuickEditPreview.cap(WrightsClientConfig.SHAPE_HEIGHT.get(), longest);
+        int thickness = QuickEditPreview.cap(WrightsClientConfig.SHAPE_THICKNESS.get(), longest);
+        boolean hollow = hollow();
+        int plane = WrightsClientConfig.SHAPE_PLANE.get();
+        return of(List.of(kind, size, height, thickness, hollow, plane), false,
+                () -> Shapes.blocks(kind, BlockPos.ZERO, size, height, thickness, hollow, plane, 0));
+    }
+
+    /** Bridge or Stairs, or null when no materials are chosen. */
+    static QuickEditModel path() {
+        int offset = WrightsClientConfig.placeBridgeOffset();
+        int width = WrightsClientConfig.placeBridgeWidth();
+        boolean stairs = WrightsClientConfig.placeStairsStyle();
+        boolean up = WrightsClientConfig.placeStairsUp();
+        return of(List.of("path", offset, width, stairs, up), true,
+                () -> WrightsClientState.placePathCells(BlockPos.ZERO, Direction.SOUTH, offset, width, stairs, up));
+    }
+
+    static QuickEditModel toMe() {
+        int width = WrightsClientConfig.placeBridgeWidth();
+        int height = WrightsClientConfig.placeToMeHeight();
+        return of(List.of("to_me", width, height), true, () -> {
+            List<BlockPos> cells = new ArrayList<>();
+            for (int along = 0; along < TO_ME_LENGTH; along++) {
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        cells.add(new BlockPos(x, y, along));
+                    }
+                }
+            }
+            return cells;
+        });
+    }
+
+    private static boolean hollow() {
+        return WrightsClientConfig.SHAPE_HOLLOW.get() && WrightsConfig.allowShapeHollow();
+    }
+
+    private static QuickEditModel of(List<Object> form, boolean listOrder, Supplier<List<BlockPos>> cells) {
+        List<ShapeMaterials.Entry> materials = ShapeMaterials.placeable(WrightsClientConfig.shapeMaterials());
+        if (materials.isEmpty()) {
+            return null;
+        }
+        ShapeMaterials.FillMode fill = WrightsClientConfig.shapeFillMode();
+        int batch = WrightsClientConfig.SHAPE_ORDER_BATCH.get();
+        List<Object> key = List.of(form, materials, fill, batch);
+        if (!key.equals(shownKey)) {
+            shown = build(cells.get(), listOrder, materials, fill, batch);
+            shownKey = key;
+        }
+        return shown;
+    }
+
+    private static QuickEditModel build(List<BlockPos> cells, boolean listOrder, List<ShapeMaterials.Entry> materials,
+            ShapeMaterials.FillMode fill, int batch) {
+        if (cells.isEmpty()) {
+            return null;
+        }
+        List<BlockPos> outer = QuickEditPreview.outer(cells);
+        int[] plan = QuickEditPreview.planIndexes(cells, outer, listOrder);
+        Set<BlockPos> filled = new HashSet<>(cells);
+        List<WrightsClientState.Ghost> ghosts = new ArrayList<>(outer.size());
+        List<float[]> faces = new ArrayList<>();
+        for (int i = 0; i < plan.length; i++) {
+            BlockPos cell = outer.get(i);
+            BlockState state = ShapeMaterials.planAt(materials, fill, batch, QuickEditPreview.SEED, plan[i]);
+            ghosts.add(new WrightsClientState.Ghost(cell.getX(), cell.getY(), cell.getZ(), 1F, 1F, 1F, Block.getId(state)));
+            for (Direction side : Direction.values()) {
+                if (!filled.contains(cell.relative(side))) {
+                    faces.add(face(cell, side));
+                }
+            }
+        }
+        return new QuickEditModel(ghosts, faces, new Shapes.Bounds(Shapes.origin(cells), Shapes.extent(cells)));
+    }
+
+    /** Corners of one block side, counter-clockwise seen from outside. */
+    private static float[] face(BlockPos cell, Direction side) {
+        boolean out = side.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        int axis = side.getAxis().ordinal();
+        int first = (axis + (out ? 1 : 2)) % 3;
+        int second = (axis + (out ? 2 : 1)) % 3;
+        float[] corners = new float[12];
+        for (int i = 0; i < 4; i++) {
+            float[] at = {cell.getX(), cell.getY(), cell.getZ()};
+            at[axis] += out ? 1F : 0F;
+            at[first] += i == 1 || i == 2 ? 1F : 0F;
+            at[second] += i >= 2 ? 1F : 0F;
+            System.arraycopy(at, 0, corners, i * 3, 3);
+        }
+        return corners;
+    }
+
+    /** Stands on the platform at {@code x, floor}, no wider than {@code radius} each way and no taller than {@code room}. */
+    void draw(GuiGraphics graphics, float x, float floor, float radius, float room) {
+        float around = (float) Math.hypot(box.sizeX(), box.sizeZ()) / 2F;
+        double pitch = Math.toRadians(PITCH);
+        float tall = (float) (box.sizeY() * Math.cos(pitch) + around * Math.sin(pitch));
+        float scale = Math.min(MAX_BLOCK, Math.min(radius / around, room / tall));
+        float yaw = (Util.getMillis() % 360000L) / 1000F * DEGREES_PER_SECOND % 360F;
+        // A rim of light: the outline a little to every side, behind the blocks.
+        for (int i = 0; i < 16; i++) {
+            float away = i < 8 ? 2.6F : 1.3F;
+            double angle = i * Math.PI / 4;
+            outline(graphics, x + (float) Math.cos(angle) * away, floor + (float) Math.sin(angle) * away, 20F + i, scale, yaw,
+                    HoloDraw.alpha(HoloStyle.CYAN, i < 8 ? 0.10F : 0.22F));
+        }
+        graphics.flush();
+        graphics.pose().pushPose();
+        place(graphics.pose(), x, floor, 150F, scale, scale, yaw);
+        BlueprintModelView.renderHere(graphics, ghosts);
+        graphics.pose().popPose();
+    }
+
+    private void outline(GuiGraphics graphics, float x, float y, float z, float scale, float yaw, int color) {
+        graphics.pose().pushPose();
+        // Flattened, so all of it stays behind the blocks.
+        place(graphics.pose(), x, y, z, scale, 0.004F, yaw);
+        Matrix4f pose = graphics.pose().last().pose();
+        VertexConsumer out = graphics.bufferSource().getBuffer(RenderType.gui());
+        for (float[] face : faces) {
+            for (int i = 0; i < 12; i += 3) {
+                out.addVertex(pose, face[i], face[i + 1], face[i + 2]).setColor(color);
+            }
+        }
+        graphics.pose().popPose();
+    }
+
+    private void place(PoseStack pose, float x, float floor, float z, float scale, float depth, float yaw) {
+        pose.translate(x, floor, z);
+        pose.scale(scale, -scale, depth);
+        pose.mulPose(Axis.XP.rotationDegrees(PITCH));
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.translate(-(box.min().getX() + box.sizeX() / 2F), -box.min().getY(), -(box.min().getZ() + box.sizeZ() / 2F));
+    }
+}

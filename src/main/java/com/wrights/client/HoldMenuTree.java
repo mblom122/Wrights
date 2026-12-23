@@ -1,0 +1,384 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.client.Minecraft;
+
+import com.wrights.WrightsClientConfig;
+import com.wrights.WrightsConfig;
+import com.wrights.blueprint.Shapes;
+import com.wrights.research.ResearchNode;
+
+/**
+ * What the Shift menu holds right now: every tool the server allows, and the modes inside each.
+ * Each level is written in the order its entries can first be unlocked, and {@link #level} then moves
+ * the locked ones behind the others, so none stands between two that can be used.
+ */
+final class HoldMenuTree {
+    private static final int JOBS = 1;
+    private static final int INFO = 2;
+    private static final int LINK = 3;
+
+    /** What the menu asks about and does to the game. An entry's path is its ids from the first level: "build/shape/box". */
+    interface Source {
+        /** The server has it switched on. */
+        boolean allowed(String path);
+
+        /** What is missing before it can be picked, or null. */
+        String lock(String path);
+
+        /** It is in use, or something inside it is. */
+        boolean on(String path);
+
+        /** Id of the entry last used inside a group that is not a tool itself (Build, Wrights), or null. */
+        String last(String path);
+
+        void pick(String path);
+    }
+
+    private static final Source GAME = new Game();
+
+    /** Tool last used inside Build, or null before the first one. */
+    private static String buildLast;
+    /** Copy was last on New template rather than Use template. */
+    private static boolean copyNew = true;
+    /** The one of Jobs, Info and Link used last. */
+    private static String wrightsLast;
+
+    private HoldMenuTree() {
+    }
+
+    static List<HoldMenu.Entry> build() {
+        remember();
+        return build(GAME);
+    }
+
+    static List<HoldMenu.Entry> build(Source source) {
+        return level(
+                folder(source, "build", "hud.wrights.main_build", "house", level(
+                        tool(source, "build/place", "hud.wrights.tool_place", "path", level(
+                                leaf(source, "build/place/to_me", "menu.wrights.place_aim_me", "path"),
+                                leaf(source, "build/place/bridge", "menu.wrights.place_aim_bridge", "bridge"),
+                                leaf(source, "build/place/stairs_up", "hud.wrights.mine_stairs_up", "stairs"),
+                                leaf(source, "build/place/stairs_down", "hud.wrights.mine_stairs_down", "stairs_down"))),
+                        tool(source, "build/shape", "hud.wrights.tool_shape", "sphere", shapes(source)),
+                        tool(source, "build/copy", "hud.wrights.hold_copy", "copy", level(
+                                leaf(source, "build/copy/corners", "hud.wrights.mode_corners", "floor"),
+                                leaf(source, "build/copy/box", "hud.wrights.mode_box", "box"),
+                                // Beside Box: Use template drops the box that Move needs. Locked, it still comes last.
+                                leaf(source, "build/copy/move", "hud.wrights.mode_move", "path"),
+                                leaf(source, "build/copy/use", "hud.wrights.tool_build", "house"))),
+                        tool(source, "build/swap", "hud.wrights.hold_swap", "swap", forms(source)),
+                        tool(source, "build/mirror", "hud.wrights.tool_mirror", "mirror", level(
+                                leaf(source, "build/mirror/blocks", "menu.wrights.mirror_blocks", "cube"),
+                                leaf(source, "build/mirror/blueprints", "menu.wrights.mirror_blueprints", "house"))))),
+                folder(source, "wrights", "hud.wrights.hold_wrights", "drone", level(
+                        leaf(source, "wrights/jobs", "hud.wrights.main_jobs", "drone"),
+                        leaf(source, "wrights/info", "hud.wrights.main_info", "tower"),
+                        leaf(source, "wrights/link", "hud.wrights.hold_link", "copy"))),
+                tool(source, "dig", "hud.wrights.hold_dig", "pit", level(
+                        leaf(source, "dig/quarry", "hud.wrights.mine_quarry", icon(MineTool.QUARRY)),
+                        leaf(source, "dig/tunnel", "hud.wrights.mine_dig", icon(MineTool.TUNNEL)),
+                        leaf(source, "dig/stairs_down", "hud.wrights.mine_stairs_down", icon(MineTool.STAIRS_DOWN)),
+                        leaf(source, "dig/stairs_up", "hud.wrights.mine_stairs_up", icon(MineTool.STAIRS_UP)),
+                        leaf(source, "dig/scan", "hud.wrights.mine_scan", icon(MineTool.SCAN)),
+                        leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)))));
+    }
+
+    private static List<HoldMenu.Entry> shapes(Source source) {
+        List<HoldMenu.Entry> kinds = new ArrayList<>();
+        for (Shapes.Kind kind : ShapeTweakScreen.shapeKindOrder()) {
+            String name = kind.name().toLowerCase(Locale.ROOT);
+            kinds.add(leaf(source, "build/shape/" + name, "menu.wrights.shape_kind_" + name, icon(kind)));
+        }
+        return level(kinds.toArray(HoldMenu.Entry[]::new));
+    }
+
+    private static List<HoldMenu.Entry> forms(Source source) {
+        List<HoldMenu.Entry> forms = new ArrayList<>();
+        for (Shapes.ExchangeForm form : Shapes.ExchangeForm.exchangeForms()) {
+            forms.add(leaf(source, "build/swap/" + form.name().toLowerCase(Locale.ROOT), form.langKey(), icon(form)));
+        }
+        return level(forms.toArray(HoldMenu.Entry[]::new));
+    }
+
+    /** One level without the entries that are switched off (null), the locked ones last. */
+    private static List<HoldMenu.Entry> level(HoldMenu.Entry... entries) {
+        List<HoldMenu.Entry> level = new ArrayList<>();
+        for (HoldMenu.Entry entry : entries) {
+            if (entry != null) {
+                level.add(entry);
+            }
+        }
+        // A stable sort: apart from the locks the order stays as written.
+        level.sort(Comparator.comparing(HoldMenu.Entry::locked));
+        return List.copyOf(level);
+    }
+
+    private static HoldMenu.Entry leaf(Source source, String path, String label, String icon) {
+        return source.allowed(path) ? entry(source, path, label, icon, source.lock(path), () -> source.pick(path), List.of()) : null;
+    }
+
+    /** A tool with modes inside. Picking it leaves the mode to the tool, which remembers its own. */
+    private static HoldMenu.Entry tool(Source source, String path, String label, String icon, List<HoldMenu.Entry> modes) {
+        return group(source, path, label, icon, modes, () -> source.pick(path));
+    }
+
+    /** Only holds other entries. Picking it picks the one last used, or the first that is open. */
+    private static HoldMenu.Entry folder(Source source, String path, String label, String icon, List<HoldMenu.Entry> inside) {
+        return group(source, path, label, icon, inside, () -> {
+            String last = source.last(path);
+            inside.stream().filter(entry -> !entry.locked())
+                    .min(Comparator.comparing(entry -> !entry.id().equals(last)))
+                    .ifPresent(entry -> entry.select().run());
+        });
+    }
+
+    private static HoldMenu.Entry group(Source source, String path, String label, String icon, List<HoldMenu.Entry> inside, Runnable select) {
+        if (inside.isEmpty() || !source.allowed(path)) {
+            return null;
+        }
+        String lock = source.lock(path);
+        // The open ones come first, so a locked first entry means they all are.
+        return entry(source, path, label, icon, lock == null ? inside.get(0).lockedKey() : lock, select, inside);
+    }
+
+    private static HoldMenu.Entry entry(Source source, String path, String label, String icon, String lock, Runnable select,
+            List<HoldMenu.Entry> children) {
+        return new HoldMenu.Entry(path.substring(path.lastIndexOf('/') + 1), label, icon, lock, source.on(path), select, children);
+    }
+
+    /** Notes what is in use, so Build, Copy and Wrights can go back to it. Called every tick the controller is held. */
+    static void remember() {
+        String tool = making() || WrightsClientState.blueprintToolActive() ? "copy"
+                : WrightsClientState.placeToolActive() ? "place"
+                : WrightsClientState.shapeToolActive() ? "shape"
+                : WrightsClientState.exchangeToolActive() ? "swap"
+                : WrightsClientState.mirrorToolActive() ? "mirror" : null;
+        if (tool != null) {
+            buildLast = tool;
+        }
+        if (making()) {
+            copyNew = true;
+        } else if (WrightsClientState.blueprintToolActive()) {
+            copyNew = false;
+        }
+        switch (WrightsClientState.currentMainMode()) {
+            case JOBS -> wrightsLast = "jobs";
+            case INFO -> wrightsLast = "info";
+            case LINK -> wrightsLast = "link";
+            default -> {
+            }
+        }
+    }
+
+    private static boolean making() {
+        return WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
+                || WrightsClientState.mode == WrightsClientState.Mode.SAVING;
+    }
+
+    /** The menu on the running game. */
+    private static final class Game implements Source {
+        @Override
+        public boolean allowed(String path) {
+            return switch (path) {
+                case "build/place" -> WrightsConfig.allowPlaceTool();
+                case "build/shape" -> WrightsConfig.allowShape();
+                case "build/copy/corners", "build/copy/box", "build/copy/move" -> WrightsConfig.allowCapture();
+                case "build/copy/use" -> WrightsConfig.allowPlace();
+                case "build/swap" -> WrightsConfig.allowExchange();
+                case "build/mirror/blocks" -> WrightsConfig.allowMirrorBlocks();
+                case "build/mirror/blueprints" -> WrightsConfig.allowMirrorBlueprints();
+                case "wrights/jobs" -> WrightsConfig.allowJobs();
+                case "wrights/info" -> WrightsConfig.allowInfo();
+                case "wrights/link" -> WrightsConfig.allowLink();
+                case "dig" -> WrightsConfig.allowMining();
+                case "dig/scan", "dig/mine_ores" -> WrightsConfig.allowScan();
+                default -> true;
+            };
+        }
+
+        @Override
+        public String lock(String path) {
+            return switch (path) {
+                case "build/shape" -> BuildModes.lockedKey(ResearchNode.SHAPE);
+                case "build/copy" -> BuildModes.lockedKey(ResearchNode.BLUEPRINTS);
+                // Coming back from another tool starts without a box.
+                case "build/copy/move" -> making() && WrightsClientState.hasBox() ? null : "hud.wrights.mode_move_need";
+                case "build/swap" -> BuildModes.lockedKey(ResearchNode.EXCHANGE);
+                case "build/mirror" -> BuildModes.lockedKey(ResearchNode.MIRROR);
+                case "dig" -> BuildModes.lockedKey(ResearchNode.MINING);
+                case "dig/scan", "dig/mine_ores" -> MineTool.oresLockedKey();
+                default -> null;
+            };
+        }
+
+        @Override
+        public boolean on(String path) {
+            int main = WrightsClientState.currentMainMode();
+            return switch (path) {
+                case "build" -> main == 0;
+                case "build/place" -> WrightsClientState.placeToolActive();
+                case "build/place/to_me" -> placing(1);
+                case "build/place/bridge" -> placing(2);
+                case "build/place/stairs_up" -> placing(3) && WrightsClientConfig.placeStairsUp();
+                case "build/place/stairs_down" -> placing(3) && !WrightsClientConfig.placeStairsUp();
+                case "build/shape" -> WrightsClientState.shapeToolActive();
+                case "build/copy" -> making() || WrightsClientState.blueprintToolActive();
+                case "build/copy/corners" -> capturing(WrightsClientState.CaptureStyle.CORNERS);
+                case "build/copy/box" -> capturing(WrightsClientState.CaptureStyle.BOX);
+                case "build/copy/move" -> capturing(WrightsClientState.CaptureStyle.MOVE);
+                case "build/copy/use" -> WrightsClientState.blueprintToolActive();
+                case "build/swap" -> WrightsClientState.exchangeToolActive();
+                case "build/mirror" -> WrightsClientState.mirrorToolActive();
+                case "build/mirror/blocks" -> WrightsClientConfig.mirrorBlocks();
+                case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
+                case "wrights" -> main == JOBS || main == INFO || main == LINK;
+                case "wrights/jobs" -> main == JOBS;
+                case "wrights/info" -> main == INFO;
+                case "wrights/link" -> main == LINK;
+                case "dig" -> MineTool.active();
+                default -> path.startsWith("build/shape/") ? kind(path).ordinal() == WrightsClientConfig.SHAPE_KIND.get()
+                        : path.startsWith("build/swap/") ? form(path) == exchangeForm()
+                        : path.startsWith("dig/") && digStyle(path) == MineTool.style();
+            };
+        }
+
+        @Override
+        public String last(String path) {
+            if (path.equals("wrights")) {
+                return wrightsLast;
+            }
+            if (buildLast != null) {
+                return buildLast;
+            }
+            // The tool saved from the last time the game ran.
+            return switch (WrightsClientConfig.LAST_BUILD_TOOL.get()) {
+                case 0 -> "copy";
+                case 1 -> "mirror";
+                case 2 -> "shape";
+                case 4 -> "swap";
+                default -> "place";
+            };
+        }
+
+        @Override
+        public void pick(String path) {
+            switch (path) {
+                case "build/place" -> WrightsClientState.selectPlaceTool();
+                case "build/place/to_me" -> WrightsClientState.choosePlaceStyle(1);
+                case "build/place/bridge" -> WrightsClientState.choosePlaceStyle(2);
+                case "build/place/stairs_up", "build/place/stairs_down" -> {
+                    WrightsClientConfig.setPlaceStairsUp(path.equals("build/place/stairs_up"));
+                    WrightsClientState.choosePlaceStyle(3);
+                }
+                case "build/shape" -> WrightsClientState.selectShapeTool();
+                case "build/copy" -> {
+                    if (WrightsConfig.allowCapture() && (copyNew || !WrightsConfig.allowPlace())) {
+                        WrightsClientState.enterNewTemplate();
+                    } else {
+                        WrightsClientState.selectBlueprintTool();
+                    }
+                }
+                case "build/copy/corners" -> WrightsClientState.chooseCaptureStyle(WrightsClientState.CaptureStyle.CORNERS);
+                case "build/copy/box" -> WrightsClientState.chooseCaptureStyle(WrightsClientState.CaptureStyle.BOX);
+                case "build/copy/move" -> WrightsClientState.chooseCaptureStyle(WrightsClientState.CaptureStyle.MOVE);
+                case "build/copy/use" -> WrightsClientState.selectBlueprintTool();
+                case "build/swap" -> WrightsClientState.selectExchangeTool();
+                case "build/mirror" -> WrightsClientState.selectMirrorMode(WrightsClientConfig.mirrorBlocks());
+                case "build/mirror/blocks" -> WrightsClientState.selectMirrorTool();
+                case "build/mirror/blueprints" -> WrightsClientState.selectMirrorPlans();
+                case "wrights/jobs" -> WrightsClientState.enterJobs();
+                case "wrights/info" -> WrightsClientState.enterInfo();
+                case "wrights/link" -> WrightsClientState.enterLink();
+                case "dig" -> WrightsClientState.enterMine();
+                default -> {
+                    if (path.startsWith("build/shape/")) {
+                        WrightsClientConfig.setShapeKind(kind(path).ordinal());
+                    } else if (path.startsWith("build/swap/")) {
+                        WrightsClientConfig.applyExchangeForm(form(path).ordinal(), Minecraft.getInstance().player);
+                    } else if (path.startsWith("dig/")) {
+                        MineTool.choose(digStyle(path));
+                    }
+                }
+            }
+        }
+
+        private static boolean placing(int style) {
+            return WrightsClientState.placeToolActive() && WrightsClientConfig.placeStyle() == style;
+        }
+
+        private static boolean capturing(WrightsClientState.CaptureStyle style) {
+            return making() && WrightsClientState.captureStyle == style;
+        }
+
+        /** Stairs belongs to Place now; Swap shows Floor for an old setting. */
+        private static Shapes.ExchangeForm exchangeForm() {
+            Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
+            return form.stairsPath() ? Shapes.ExchangeForm.FLOOR : form;
+        }
+
+        private static Shapes.Kind kind(String path) {
+            return Shapes.Kind.valueOf(name(path));
+        }
+
+        private static Shapes.ExchangeForm form(String path) {
+            return Shapes.ExchangeForm.valueOf(name(path));
+        }
+
+        private static String name(String path) {
+            return path.substring(path.lastIndexOf('/') + 1).toUpperCase(Locale.ROOT);
+        }
+
+        private static int digStyle(String path) {
+            return switch (path) {
+                case "dig/tunnel" -> MineTool.TUNNEL;
+                case "dig/stairs_down" -> MineTool.STAIRS_DOWN;
+                case "dig/stairs_up" -> MineTool.STAIRS_UP;
+                case "dig/scan" -> MineTool.SCAN;
+                case "dig/mine_ores" -> MineTool.MINE_ORES;
+                default -> MineTool.QUARRY;
+            };
+        }
+    }
+
+    static String icon(Shapes.Kind kind) {
+        return switch (kind) {
+            case CIRCLE -> "circle";
+            case RING -> "ring";
+            case SQUARE -> "wall";
+            case RECTANGLE -> "floor";
+            case BOX -> "box";
+            case SPHERE -> "sphere";
+            case CUBE -> "cube";
+            case CYLINDER -> "cyl";
+            case DOME -> "dome";
+            case PYRAMID -> "pyramid";
+        };
+    }
+
+    static String icon(Shapes.ExchangeForm form) {
+        return switch (form) {
+            case WALL -> "wall";
+            case PILLAR -> "cyl";
+            case BEAM -> "path";
+            case CIRCLE -> "circle";
+            default -> "floor";
+        };
+    }
+
+    /** Icon of a Mining mode. */
+    static String icon(int style) {
+        return switch (style) {
+            case MineTool.TUNNEL -> "tunnel";
+            case MineTool.STAIRS_DOWN -> "stairs_down";
+            case MineTool.STAIRS_UP -> "stairs";
+            case MineTool.SCAN -> "cube";
+            case MineTool.MINE_ORES -> "ore";
+            default -> "pit";
+        };
+    }
+}

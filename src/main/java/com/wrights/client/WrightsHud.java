@@ -45,6 +45,10 @@ public final class WrightsHud {
         if (minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
             return;
         }
+        if (WrightsInput.HOLD_MENU.isOpen()) {
+            HoldMenuHud.draw(event.getGuiGraphics(), WrightsInput.HOLD_MENU);
+            return;
+        }
         Component line = null;
         Component sub = null;
         Component note = null;
@@ -235,7 +239,7 @@ public final class WrightsHud {
         graphics.fill(taskX, taskY, taskX + taskWidth, taskY + taskH, 0xC0101822);
         graphics.fill(taskX, taskY, taskX + 2, taskY + taskH, WrightsUi.COPPER);
         graphics.drawString(minecraft.font, task, taskX + 8, taskY + 3, WrightsUi.COPPER, false);
-        if (line == null && look.isEmpty() && !showModes(minecraft) && !showMainModes(minecraft) && !showCtrlHelp(minecraft) && !keyHintsShown()) {
+        if (line == null && look.isEmpty() && !showChange(minecraft) && !showCtrlHelp(minecraft) && !keyHintsShown()) {
             return;
         }
         if (!look.isEmpty() || line != null) {
@@ -271,11 +275,11 @@ public final class WrightsHud {
             drawStateBanner(graphics, minecraft, MineTool.digActive,
                     MineTool.digActive ? "hud.wrights.mine_dig_banner_on" : "hud.wrights.mine_dig_banner_off");
         }
-        if (!showMainModes(minecraft) && !showCtrlHelp(minecraft) && !showModes(minecraft)) {
+        if (!showCtrlHelp(minecraft) && !showChange(minecraft)) {
             drawMissingSetupBanner(graphics, minecraft);
         }
-        if (showMainModes(minecraft) || showModes(minecraft)) {
-            drawAllModes(graphics, minecraft);
+        if (showChange(minecraft)) {
+            drawChange(graphics, minecraft);
         } else if (showCtrlHelp(minecraft)) {
             drawCtrlHelp(graphics, minecraft);
         } else if (keyHintsShown()) {
@@ -722,109 +726,50 @@ public final class WrightsHud {
         return Component.translatable("hud.wrights.task_ready");
     }
 
-    /** Ctrl+Shift held, or the main mode was just changed by scrolling. */
-    private static boolean showMainModes(Minecraft minecraft) {
-        return minecraft.player.isShiftKeyDown() && controlDown(minecraft)
-                || WrightsClientState.mainPicker && WrightsClientState.styleHudTicks > 0;
+    /** The mode was just changed from a menu or with Ctrl+Shift+scroll. */
+    private static boolean showChange(Minecraft minecraft) {
+        return WrightsClientState.styleAnnounce && WrightsClientState.styleHudTicks > 0 && !minecraft.player.isShiftKeyDown();
     }
 
-    /** Shift held in any main mode, or a tool was just changed by scrolling. */
-    private static boolean showModes(Minecraft minecraft) {
-        return minecraft.player.isShiftKeyDown() || WrightsClientState.styleHudTicks > 0;
-    }
-
-    private record ModeRow(Component label, int depth, boolean on, boolean enabled, Component locked) {
-    }
-
-    /**
-     * The one Shift list: every main mode is always listed, and the one you are in opens to its
-     * tools underneath (Build: Shape & Place, Blueprint, Exchange, Mirror; Mining: its styles).
-     */
-    private static void drawAllModes(GuiGraphics graphics, Minecraft minecraft) {
-        Component title = Component.translatable("hud.wrights.main_modes");
-        Component selected = Component.translatable("hud.wrights.mode_selected");
+    /** One line that says which mode the controller is on now. */
+    private static void drawChange(GuiGraphics graphics, Minecraft minecraft) {
         int current = WrightsClientState.currentMainMode();
-        List<ModeRow> rows = new java.util.ArrayList<>();
-        for (int id : WrightsClientState.mainModeIds()) {
-            boolean on = id == current;
-            rows.add(new ModeRow(Component.translatable(mainModeKey(id)), 0, on, true, null));
-            if (!on) {
-                continue;
-            }
-            if (id == 0) {
-                for (WrightsClientState.ShiftRow entry : WrightsClientState.shiftRows()) {
-                    Component locked = !entry.enabled && entry.lockedKey != null ? Component.translatable(entry.lockedKey) : null;
-                    rows.add(new ModeRow(Component.translatable(entry.labelKey), entry.depth + 1, entry.on, entry.enabled, locked));
-                }
-            } else if (id == 4) {
-                // Two groups like Build: Dig and Ores. Only the group you are in shows its modes.
-                int style = MineTool.style();
-                boolean ores = MineTool.oreStyle(style);
-                rows.add(new ModeRow(Component.translatable("hud.wrights.mine_group_dig"), 1, !ores, true, null));
-                if (!ores) {
-                    for (int dig : new int[] {MineTool.QUARRY, MineTool.TUNNEL, MineTool.STAIRS_DOWN, MineTool.STAIRS_UP}) {
-                        rows.add(new ModeRow(Component.translatable(MineTool.styleKey(dig)), 2, style == dig, true, null));
-                    }
-                }
-                String locked = MineTool.oresLockedKey();
-                rows.add(new ModeRow(Component.translatable("hud.wrights.mine_group_ores"), 1, ores, locked == null,
-                        locked == null ? null : Component.translatable(locked)));
-                if (ores) {
-                    for (int ore : new int[] {MineTool.SCAN, MineTool.MINE_ORES}) {
-                        rows.add(new ModeRow(Component.translatable(MineTool.styleKey(ore)), 2, style == ore, true, null));
-                    }
-                }
-            }
-        }
-        Component how;
-        if (WrightsClientState.styleAnnounce && WrightsClientState.styleHudTicks > 0) {
-            Component now = WrightsClientState.mainPicker
-                    ? Component.translatable(mainModeKey(current))
-                    : current == 4 ? Component.translatable(MineTool.styleKey()) : WrightsClientState.shiftAnnounce();
-            how = Component.translatable("hud.wrights.mode_now", now);
-        } else {
-            how = Component.translatable("hud.wrights.modes_how");
-        }
-        // The crew line only matters where a right-click starts a job.
-        Component crew = current == 0 || current == 4 ? buildModesCrewLine() : null;
-        int width = 188;
-        width = Math.max(width, minecraft.font.width(title) + 28);
-        if (crew != null) {
-            width = Math.max(width, minecraft.font.width(crew) + 28);
-        }
-        for (ModeRow entry : rows) {
-            Component mark = entry.on() ? selected : entry.locked() == null ? Component.empty() : entry.locked();
-            width = Math.max(width, minecraft.font.width(entry.label()) + minecraft.font.width(mark) + 40 + entry.depth() * 16);
-        }
-        int row = 18;
-        int textWidth = width - 24;
-        int footer = footerHeight(minecraft, how, textWidth);
-        int headerH = crew != null ? 36 : 24;
-        int height = headerH + row * Math.max(1, rows.size()) + footer;
+        Component now = WrightsClientState.mainPicker || current < 0 || current > 0 && current != 4
+                ? Component.translatable(mainModeKey(current))
+                : current == 4 ? Component.translatable(MineTool.styleKey()) : WrightsClientState.shiftAnnounce();
+        Component text = Component.translatable("hud.wrights.mode_now", now);
+        int width = minecraft.font.width(text) + 24;
+        int height = 22;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
         WrightsUi.hudPanel(graphics, x, y, width, height);
-        graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
-        if (crew != null) {
-            graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
+        graphics.drawString(minecraft.font, text, x + 12, y + 7, 0xFFF2C14E, false);
+    }
+
+    /** What Ctrl+scroll does with the tool in hand, as the end of a {@code hold_do_} key, or null when it does nothing. */
+    static String ctrlScrollHint() {
+        if (MineTool.active()) {
+            return switch (MineTool.style()) {
+                case MineTool.TUNNEL -> "ahead";
+                case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "steps";
+                case MineTool.MINE_ORES -> "ore_tunnel";
+                case MineTool.SCAN -> null;
+                default -> "depth";
+            };
         }
-        int yRow = y + headerH;
-        for (int i = 0; i < rows.size(); i++) {
-            ModeRow entry = rows.get(i);
-            // Shade the open mode's tools as one block under their main mode.
-            if (entry.depth() > 0 && (i == 0 || rows.get(i - 1).depth() == 0)) {
-                int end = i;
-                while (end < rows.size() && rows.get(end).depth() > 0) {
-                    end++;
+        return switch (ctrlHelpKind()) {
+            case RESIZE -> "size";
+            case ROTATE -> "turn";
+            case SIZE -> {
+                if (WrightsClientState.placeToolActive()
+                        && (WrightsClientConfig.placePathStyle() || WrightsClientConfig.placeStairsStyle())) {
+                    yield "distance";
                 }
-                graphics.fill(x + 14, yRow - 4, x + width - 10, yRow + row * (end - i) - 6, 0x55101822);
+                Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
+                yield form == Shapes.ExchangeForm.PILLAR ? "height" : form.line() ? "length" : "size";
             }
-            drawShiftRow(graphics, minecraft, x, yRow, width, entry.depth(), entry.on(), entry.enabled(),
-                    entry.label(), selected, entry.locked());
-            yRow += row;
-        }
-        int foot = WrightsClientState.styleAnnounce && WrightsClientState.styleHudTicks > 0 ? 0xFFF2C14E : WrightsUi.MUTED;
-        drawFooter(graphics, minecraft, how, x + 12, y + height - footer + 4, textWidth, foot);
+            case NONE -> null;
+        };
     }
 
     private static String mainModeKey(int id) {
@@ -838,7 +783,7 @@ public final class WrightsHud {
     }
 
     /** Effective wrights a new job will ask for — always capped by server maxWrightsPerJob. */
-    private static Component buildModesCrewLine() {
+    static Component buildModesCrewLine() {
         int cap = WrightsConfig.maxWrightsPerJob();
         int count = WrightsClientConfig.droneCount();
         if (WrightsClientConfig.DRONE_MAX.get() || count >= cap) {

@@ -166,6 +166,18 @@ public final class BlueprintModelView {
         graphics.disableScissor();
     }
 
+    /**
+     * Draws the blocks where the pose already is, one block per unit, without a box or scissor around them.
+     * The mesh is only built again when {@code ghosts} is another list.
+     */
+    static void renderHere(GuiGraphics graphics, List<WrightsClientState.Ghost> ghosts) {
+        graphics.flush();
+        Matrix4f modelView = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(graphics.pose().last().pose());
+        RenderSystem.enableDepthTest();
+        meshFor(ghosts).draw(modelView, new Matrix4f(RenderSystem.getProjectionMatrix()));
+        RenderSystem.disableDepthTest();
+    }
+
     /** Twelve AABB edges as thin beams, or a single segment when only one edge is passed. */
     private static void drawFrameBeams(
             Matrix4f modelView,
