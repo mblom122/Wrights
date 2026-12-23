@@ -199,6 +199,14 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public void disconnect(UUID player) {
+        // Only unsubmitted plans are pending. Never cancel an accepted network craft.
+        PENDING.keySet().removeIf(key -> key.player.equals(player));
+        QUIET_UNTIL.keySet().removeIf(key -> key.player.equals(player));
+        ACCEPTED_UNTIL.keySet().removeIf(key -> key.player.equals(player));
+    }
+
+    @Override
     public void reset() {
         PENDING.clear();
         QUIET_UNTIL.clear();

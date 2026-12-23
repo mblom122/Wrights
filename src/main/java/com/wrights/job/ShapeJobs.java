@@ -613,8 +613,8 @@ public final class ShapeJobs {
     private static java.util.List<BlueprintPayloads.Bit> shapeGhostBits(ServerLevel level, BuildJob job) {
         com.wrights.blueprint.Shapes.Kind kind = com.wrights.blueprint.Shapes.Kind.byId(job.shapeKind());
         long scan = com.wrights.blueprint.Shapes.scanVolume(kind, job.shapeSize(), job.shapeHeight(), job.shapeThickness());
-        int cap = WrightsConfig.shapePreviewListCap();
-        if (scan > cap || job.shapeCenter() == null) {
+        int cap = Math.min(WrightsConfig.shapePreviewListCap(), WrightsConfig.networkPreviewLimit());
+        if (cap == 0 || scan > cap || job.shapeCenter() == null) {
             return java.util.List.of();
         }
         // shapeCenter is the formula origin, not the pin. blocksPinned anchors its target,

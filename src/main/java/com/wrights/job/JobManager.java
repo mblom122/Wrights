@@ -101,9 +101,14 @@ public final class JobManager {
         com.wrights.drone.HangarDock.tick(server);
         WrightFlights.sweepReturns();
         SchematicLibrary library = SchematicLibrary.get(server);
-        List<BuildJob> jobs = new ArrayList<>(library.jobs());
+        // Snapshot active jobs before a completion prunes history or launches another job.
+        // Offline crews keep their saved assignments until the owner returns.
+        List<BuildJob> jobs = new ArrayList<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            library.collectActiveJobs(player.getUUID(), jobs);
+        }
         for (BuildJob job : jobs) {
-            if (job.finished() && !job.undoing()) {
+            if (job.finished() || library.job(job.id()).isEmpty()) {
                 continue;
             }
             try {
@@ -129,7 +134,8 @@ public final class JobManager {
         DroneFleet.lendStocked(server, library);
         if (server.getTickCount() % 10 == 0) {
             java.util.Set<java.util.UUID> owners = new java.util.HashSet<>();
-            for (BuildJob job : library.jobs()) {
+            // Include jobs completed this tick so their final update still arrives.
+            for (BuildJob job : jobs) {
                 owners.add(job.owner());
             }
             for (java.util.UUID owner : owners) {
@@ -640,7 +646,7 @@ public final class JobManager {
                 && pos.getZ() >= min.getZ() && pos.getZ() <= maxZ;
     }
 
-    static boolean openStand(ServerLevel level, BlockPos feet) {
+    public static boolean openStand(ServerLevel level, BlockPos feet) {
         BlockPos head = feet.above();
         return !level.isOutsideBuildHeight(feet) && !level.isOutsideBuildHeight(head)
                 && level.getWorldBorder().isWithinBounds(feet)
@@ -1300,7 +1306,7 @@ public final class JobManager {
         Schematic previous = null;
         if (job.replaceSchematicId() != null) {
             previous = library.schematic(job.replaceSchematicId()).orElse(null);
-            if (previous == null) {
+            if (previous == null && WrightsConfig.allowGlobal()) {
                 previous = com.wrights.schematic.GlobalBlueprintStore.get().schematic(job.replaceSchematicId()).orElse(null);
             }
             if (previous != null) {

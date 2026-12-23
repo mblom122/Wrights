@@ -2,15 +2,21 @@ package com.wrights;
 
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
+import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.blueprint.MirrorLaunch;
+import com.wrights.blueprint.OreScan;
+import com.wrights.energy.PortGenerators;
 import com.wrights.drone.CraftDeliveries;
 import com.wrights.drone.DockRecovery;
 import com.wrights.drone.HangarDock;
 import com.wrights.drone.ManageLock;
 import com.wrights.job.WrightFlights;
+import com.wrights.schematic.GlobalBlueprintStore;
 import com.wrights.storage.DigitalNetworks;
 
 /**
@@ -25,15 +31,39 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         resetCaches();
+        if (WrightsConfig.allowGlobal()) {
+            GlobalBlueprintStore.reload();
+        }
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
-        com.wrights.schematic.GlobalBlueprintStore.flushPending();
+        GlobalBlueprintStore.flushPending();
         resetCaches();
     }
 
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            HangarDock.cancel(player, false);
+            ManageLock.clear(player);
+            DockRecovery.clear(player.getUUID());
+            DigitalNetworks.disconnect(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            HangarDock.cancel(player, true);
+            ManageLock.clear(player);
+        }
+    }
+
     private static void resetCaches() {
+        BlueprintSessions.reset();
+        OreScan.reset();
+        PortGenerators.reset();
         WrightFlights.reset();
         CraftDeliveries.reset();
         HangarDock.reset();

@@ -43,6 +43,10 @@ public interface DigitalAccess {
     default void tickCrafts(net.minecraft.server.MinecraftServer server) {
     }
 
+    /** Forget pending calculations when their requesting player disconnects. */
+    default void disconnect(java.util.UUID player) {
+    }
+
     /** Drops cached craft state when the server starts or stops. Tick counts restart with each world. */
     default void reset() {
     }

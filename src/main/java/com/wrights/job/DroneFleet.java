@@ -154,7 +154,7 @@ public final class DroneFleet {
         SchematicLibrary library = SchematicLibrary.get(level.getServer());
         boolean dirty = false;
         for (BuildJob job : library.jobs()) {
-            if (job.finished()) {
+            if (job.finished() || !level.dimension().equals(job.dimension())) {
                 continue;
             }
             List<UUID> units = job.crewUnits();
@@ -174,11 +174,7 @@ public final class DroneFleet {
                     }
                 }
                 dirty = true;
-                ServerLevel jobLevel = level.getServer().getLevel(job.dimension());
-                if (jobLevel == null || hand.entityId == null) {
-                    continue;
-                }
-                if (jobLevel.getEntity(hand.entityId) instanceof DroneEntity drone && drone.isAlive()) {
+                if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone && drone.isAlive()) {
                     drone.strand(units.get(i));
                 }
             }
@@ -261,7 +257,7 @@ public final class DroneFleet {
             BlockPos where = next != null
                     ? next
                     : (drone != null ? drone.blockPosition() : (hand.lastPos != null ? hand.lastPos : job.min()));
-            BlockPos docked = DockRecovery.recover(level, player, where, id, hand.parts(), name);
+            BlockPos docked = DockRecovery.recover(level, player, job.owner(), where, id, hand.parts(), name);
             dirty = true;
             if (docked != null) {
                 noteDocked(level.getServer(), id, docked);

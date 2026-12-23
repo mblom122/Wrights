@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Dedicated servers and multiplayer
+
+- Nearby Wrightport searches stay in loaded chunks. The port list updates when a chunk loads or a port changes. Nearby ports share the same crew status check each tick.
+- Building jobs wait for their owner to reconnect. Returning drones keep their owner when a port is full, replaced or missing. Ports in another dimension at the same coordinates remain separate.
+- Closing a hangar, moving away or changing dimensions during docking no longer opens a stale menu. Disconnecting clears unsubmitted crafting plans.
+- Blueprint editor changes stay private until saved. Cancelling leaves other players' changes intact. A stale editor cannot overwrite a newer save or bring back a deleted blueprint.
+- Server previews respect a zero or very small block limit. Large previews have a 90,000-cell network ceiling. Holograms, jobs, ore marks and wright locations support long dimension IDs.
+- The new `serverBundle` task packages one Wrights JAR and a [dedicated server guide](SERVER.md). Install Curios separately.
+
 ### Changes
 
 - **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. Scroll to pick one, click to see its modes, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.

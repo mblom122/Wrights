@@ -58,6 +58,11 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public void disconnect(UUID player) {
+        QUIET_UNTIL.keySet().removeIf(key -> key.player.equals(player));
+    }
+
+    @Override
     public void reset() {
         QUIET_UNTIL.clear();
     }

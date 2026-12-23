@@ -136,6 +136,16 @@ public final class Schematic {
         return voidNbt;
     }
 
+    /** All persisted fields, including anchor and capture source. A disk reload can replace the instance. */
+    public boolean sameRevision(Schematic other) {
+        return this == other || (other != null && id.equals(other.id) && name.equals(other.name)
+                && sizeX == other.sizeX && sizeY == other.sizeY && sizeZ == other.sizeZ
+                && anchorX == other.anchorX && anchorY == other.anchorY && anchorZ == other.anchorZ
+                && sourceMin.equals(other.sourceMin) && sourceMax.equals(other.sourceMax)
+                && sourceDimension.equals(other.sourceDimension) && ephemeral == other.ephemeral
+                && samePaste(other) && entries.equals(other.entries));
+    }
+
     public boolean samePaste(Schematic other) {
         return other != null
                 && placeFluids == other.placeFluids

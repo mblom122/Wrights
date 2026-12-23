@@ -269,6 +269,21 @@ tasks.withType(Test).configureEach {
     workingDir = layout.buildDirectory.get().asFile
 }
 
+// Package only the current output. The development instance can contain older builds.
+tasks.register('serverBundle', Zip) {
+    group = 'wrights'
+    description = 'Package the tested Wrights jar and server guide without third-party mods.'
+    dependsOn tasks.named('build')
+    archiveClassifier = 'server'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(tasks.named('jar', Jar).flatMap { it.archiveFile }) {
+        into 'mods'
+    }
+    from layout.projectDirectory.file('SERVER.md')
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+}
+
 // Copies the built jar into modpack/mods. Curios is still required in that instance, and Jade
 // has to be installed beside this jar when the wright tooltip should be tested. See modpack/INSTANCE.txt.
 tasks.register('isolatedPack', Copy) {

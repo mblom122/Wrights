@@ -47,6 +47,17 @@ public final class HangarDock {
         REOPEN.clear();
     }
 
+    /** A fly-in is cosmetic. Never carry its screen or camera into the next session. */
+    public static void cancel(ServerPlayer player, boolean notify) {
+        UUID owner = player.getUUID();
+        boolean pending = PENDING.remove(owner) != null;
+        TARGETS.remove(owner);
+        REOPEN.remove(owner);
+        if (pending && notify) {
+            PacketDistributor.sendToPlayer(player, encode(0, null));
+        }
+    }
+
     /** Uses the hangar currently pushed on {@link CraftDeliveries}. */
     public static void show(ServerPlayer player, List<Loadout> tiers) {
         show(player, CraftDeliveries.active(), tiers);
@@ -58,7 +69,7 @@ public final class HangarDock {
         }
         if (hangar.placed()) {
             ServerLevel level = player.getServer() == null ? null : player.getServer().getLevel(hangar.dimension());
-            if (level == null || hangar.pos() == null || !level.isLoaded(hangar.pos())) {
+            if (level == null || level != player.level() || hangar.pos() == null || !level.isLoaded(hangar.pos())) {
                 return;
             }
             spawn(player, level, hangar, hangar.pos(), tiers);
@@ -80,8 +91,12 @@ public final class HangarDock {
             DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
             drone.setParts(tiers.get(i));
             drone.dockIn(player, port, i, count);
-            level.addFreshEntity(drone);
-            pending.add(drone.getUUID());
+            if (level.addFreshEntity(drone)) {
+                pending.add(drone.getUUID());
+            }
+        }
+        if (pending.isEmpty()) {
+            PENDING.remove(player.getUUID());
         }
         sync(player, pending.size());
     }
@@ -121,7 +136,7 @@ public final class HangarDock {
             REOPEN.remove(player.getUUID());
             return;
         }
-        long at = player.level().getGameTime() + REOPEN_DELAY_TICKS;
+        long at = player.server.overworld().getGameTime() + REOPEN_DELAY_TICKS;
         REOPEN.put(player.getUUID(), new Reopen(hangar, at));
     }
 
@@ -147,21 +162,12 @@ public final class HangarDock {
     }
 
     private static void reopen(ServerPlayer player, @Nullable CraftDeliveries.Hangar hangar) {
-        if (hangar == null) {
+        // The player may have deliberately opened another container during the delay.
+        if (hangar == null || player.containerMenu != player.inventoryMenu || player.isSpectator()) {
             return;
         }
         if (hangar.placed()) {
-            if (player.containerMenu instanceof com.wrights.menu.WrightportMenu open
-                    && hangar.pos() != null
-                    && open.pos().equals(hangar.pos())) {
-                return;
-            }
             reopenPlaced(player, hangar);
-            return;
-        }
-        if (player.containerMenu instanceof com.wrights.menu.PersonalHangarMenu open
-                && open.kind() == hangar.kind()
-                && open.index() == hangar.index()) {
             return;
         }
         reopenPersonal(player, hangar);
@@ -182,8 +188,11 @@ public final class HangarDock {
         if (player == null || hangar == null || hangar.pos() == null || hangar.dimension() == null || !player.isAlive()) {
             return;
         }
-        ServerLevel level = player.getServer().getLevel(hangar.dimension());
-        if (level == null || !(level.getBlockEntity(hangar.pos()) instanceof WrightportBlockEntity port)) {
+        ServerLevel level = player.serverLevel();
+        if (!level.dimension().equals(hangar.dimension()) || !level.isLoaded(hangar.pos())
+                || !player.canInteractWithBlock(hangar.pos(), 4.0)
+                || !(level.getBlockEntity(hangar.pos()) instanceof WrightportBlockEntity port)
+                || !java.util.Objects.equals(port.owner(), hangar.owner())) {
             return;
         }
         player.openMenu(port, buffer -> buffer.writeBlockPos(hangar.pos()));

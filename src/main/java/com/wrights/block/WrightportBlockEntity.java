@@ -1,7 +1,5 @@
 package com.wrights.block;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
@@ -36,7 +34,6 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
-import com.wrights.job.BuildJob;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -308,7 +305,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     /** Keeps the antenna lamp in step with the crew and any job they are on. */
     public void tickLamp() {
         Level level = this.level;
-        if (level == null || ((level.getGameTime() + this.worldPosition.asLong()) & 7L) != 0L) {
+        if (level == null || ((level.getGameTime() + this.worldPosition.hashCode()) & 7L) != 0L) {
             return;
         }
         restoreTop(level);
@@ -349,17 +346,10 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
             return;
         }
         Swarm swarm = swarm();
-        Set<UUID> busy = new HashSet<>();
-        if (!swarm.units().isEmpty()) {
-            for (BuildJob job : SchematicLibrary.get(level.getServer()).jobs()) {
-                if (job.finished() || job.kind() == BuildJob.Kind.COPY) {
-                    continue;
-                }
-                busy.addAll(job.crewUnits());
-            }
-        }
         boolean starved = energy.getEnergyStored() <= 0 && !swarm.units().isEmpty();
-        int next = WrightportLamp.color(swarm, busy::contains, starved);
+        var server = level.getServer();
+        int next = WrightportLamp.color(swarm,
+                id -> SchematicLibrary.get(server).busyForLamp(server.getTickCount(), id), starved);
         if (next != this.lamp) {
             this.lamp = next;
             setChanged();

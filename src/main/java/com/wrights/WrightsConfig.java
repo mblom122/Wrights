@@ -145,7 +145,7 @@ public final class WrightsConfig {
 
     public static final ModConfigSpec.IntValue MAX_PREVIEW_BLOCKS = BUILDER
             .comment(
-                    "Most solid blocks drawn for one blueprint preview. Larger blueprints still copy and build, but their block models stay hidden.",
+                    "Most blocks in a server preview. Larger blueprints are sampled. Set to 0 for bounds only. Network previews cap at 90000 blocks.",
                     "Raising this can lag the client.")
             .defineInRange("maxPreviewBlocks", 48_000, 0, 1_000_000);
 
@@ -601,6 +601,11 @@ public final class WrightsConfig {
 
     public static int maxPreviewBlocks() {
         return read(MAX_PREVIEW_BLOCKS, 48_000);
+    }
+
+    /** Three shorts and a VarInt use at most 11 bytes per cell. Leave space for headers below 1 MiB. */
+    public static int networkPreviewLimit() {
+        return Math.min(90_000, maxPreviewBlocks());
     }
 
     public static int ghostBudget() {

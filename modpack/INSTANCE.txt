@@ -3,6 +3,8 @@ Wrights isolated test instance
 
 This folder is a mod list for a NeoForge 1.21.1 instance used to test Wrights before it goes into a large pack.
 
+For a dedicated server, see SERVER.md in the repository root. Run gradlew serverBundle to package one current Wrights jar. The mods folder here may contain several old builds.
+
 To run the development client, use the following command from the repository root.
 
     gradlew runClient

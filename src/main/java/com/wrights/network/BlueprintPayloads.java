@@ -723,7 +723,7 @@ public final class BlueprintPayloads {
             for (Bit bit : bits) {
                 bit.write(buf);
             }
-            buf.writeUtf(dimension == null ? "" : dimension, 64);
+            buf.writeUtf(dimension == null ? "" : dimension);
             buf.writeBoolean(mine);
         }
 
@@ -739,7 +739,7 @@ public final class BlueprintPayloads {
             for (int i = 0; i < count; i++) {
                 bits.add(Bit.read(buf));
             }
-            return new JobHologram(jobId, origin, clipX, clipY, clipZ, clear, bits, buf.readUtf(64), buf.readBoolean());
+            return new JobHologram(jobId, origin, clipX, clipY, clipZ, clear, bits, buf.readUtf(), buf.readBoolean());
         }
 
         @Override
@@ -839,7 +839,7 @@ public final class BlueprintPayloads {
             buf.writeBoolean(undoing);
             buf.writeBoolean(stopped);
             buf.writeBoolean(undone);
-            buf.writeUtf(dimension, 64);
+            buf.writeUtf(dimension);
             buf.writeBlockPos(anchor);
             buf.writeBlockPos(origin);
             buf.writeVarInt(sizeX);
@@ -882,7 +882,7 @@ public final class BlueprintPayloads {
                     buf.readBoolean(),
                     buf.readBoolean(),
                     buf.readBoolean(),
-                    buf.readUtf(64),
+                    buf.readUtf(),
                     buf.readBlockPos(),
                     buf.readBlockPos(),
                     buf.readVarInt(),
@@ -1058,7 +1058,7 @@ public final class BlueprintPayloads {
                     buf.writeVarInt(value.spots.size());
                     for (WrightSpot spot : value.spots) {
                         buf.writeUUID(spot.unit);
-                        buf.writeUtf(spot.dimension == null ? "" : spot.dimension, 64);
+                        buf.writeUtf(spot.dimension == null ? "" : spot.dimension);
                         buf.writeBlockPos(spot.pos == null ? BlockPos.ZERO : spot.pos);
                         buf.writeByte(spot.state);
                     }
@@ -1067,7 +1067,7 @@ public final class BlueprintPayloads {
                     int count = buf.readVarInt();
                     List<WrightSpot> spots = new ArrayList<>(count);
                     for (int i = 0; i < count; i++) {
-                        spots.add(new WrightSpot(buf.readUUID(), buf.readUtf(64), buf.readBlockPos(), buf.readByte()));
+                        spots.add(new WrightSpot(buf.readUUID(), buf.readUtf(), buf.readBlockPos(), buf.readByte()));
                     }
                     return new WrightSpots(spots);
                 });
@@ -1188,15 +1188,26 @@ public final class BlueprintPayloads {
             int elapsedSeconds) {
         public void write(RegistryFriendlyByteBuf buf) {
             buf.writeVarInt(kind);
-            buf.writeUtf(jobName == null ? "" : jobName, 128);
-            buf.writeUtf(detail == null ? "" : detail, 256);
-            buf.writeUtf(location == null ? "" : location, 64);
+            buf.writeUtf(displayText(jobName, 128), 128);
+            buf.writeUtf(displayText(detail, 256), 256);
+            buf.writeUtf(displayText(location, 64), 64);
             buf.writeLong(gameTime);
             buf.writeVarInt(Math.max(0, sizeX));
             buf.writeVarInt(Math.max(0, sizeY));
             buf.writeVarInt(Math.max(0, sizeZ));
             buf.writeVarInt(Math.max(0, blocks));
             buf.writeVarInt(Math.max(0, elapsedSeconds));
+        }
+
+        // Display fields may contain translated mod names or older, longer saved values.
+        private static String displayText(String value, int max) {
+            if (value == null) {
+                return "";
+            }
+            if (value.length() <= max) {
+                return value;
+            }
+            return value.substring(0, Character.isHighSurrogate(value.charAt(max - 1)) ? max - 1 : max);
         }
 
         public static HistoryLine read(RegistryFriendlyByteBuf buf) {
@@ -2453,14 +2464,14 @@ public final class BlueprintPayloads {
         }
 
         public void write(RegistryFriendlyByteBuf buf) {
-            buf.writeUtf(dimension == null ? "" : dimension, 64);
+            buf.writeUtf(dimension == null ? "" : dimension);
             buf.writeBlockPos(origin == null ? BlockPos.ZERO : origin);
             buf.writeVarInt(Math.max(0, ticks));
             buf.writeLongArray(cells == null ? new long[0] : cells);
         }
 
         public static OreMarks read(RegistryFriendlyByteBuf buf) {
-            return new OreMarks(buf.readUtf(64), buf.readBlockPos(), buf.readVarInt(), buf.readLongArray(null, MAX));
+            return new OreMarks(buf.readUtf(), buf.readBlockPos(), buf.readVarInt(), buf.readLongArray(null, MAX));
         }
 
         @Override

@@ -26,7 +26,7 @@ public final class PlacedPortManage {
             return;
         }
         WrightLedger ledger = WrightLedger.get(player.getServer());
-        ledger.sweep(player.getServer());
+        // Chunk load, port changes and removal maintain the ledger for all players.
         var owned = ledger.listed(player.getUUID());
         var ports = new java.util.ArrayList<BlueprintPayloads.PlacedPort>(Math.min(owned.size(), 512));
         for (int i = 0; i < owned.size() && ports.size() < 512; i++) {
@@ -148,6 +148,10 @@ public final class PlacedPortManage {
             return;
         }
         BlockPos spot = standNear(level, pos);
+        if (spot == null) {
+            Messages.actionBar(player, "message.wrights.visit_blocked");
+            return;
+        }
         player.teleportTo(level, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
         Messages.actionBar(player, "message.wrights.visited", spot.getX(), spot.getY(), spot.getZ());
     }
@@ -184,21 +188,27 @@ public final class PlacedPortManage {
         if (level == null) {
             return null;
         }
-        level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) {
+            return null;
+        }
+        // Remote management may load a known owned port, never an unrecognized chunk.
+        if (!level.isLoaded(pos) && !WrightLedger.get(player.server).ownedBy(id.toString(), pos, player.getUUID())) {
+            return null;
+        }
         return level;
     }
 
     private static BlockPos standNear(ServerLevel level, BlockPos port) {
         BlockPos[] tries = {
-                port.above(),
+                port.above(2),
                 port.north(), port.south(), port.east(), port.west(),
                 port.north().above(), port.south().above(), port.east().above(), port.west().above()
         };
         for (BlockPos spot : tries) {
-            if (level.getBlockState(spot).isAir() && level.getBlockState(spot.above()).isAir()) {
+            if (level.isLoaded(spot) && com.wrights.job.JobManager.openStand(level, spot)) {
                 return spot;
             }
         }
-        return port.above();
+        return null;
     }
 }

@@ -384,7 +384,8 @@ public final class GlobalBlueprintStore {
 
     public static synchronized void reload() {
         flushPending();
-        if (instance == null || !instance.pendingSave) {
+        if (instance == null || (!instance.pendingSave
+                && (instance.diskStamp == null || !instance.diskStamp.equals(stamp(instance.target))))) {
             instance = load(file());
         }
     }

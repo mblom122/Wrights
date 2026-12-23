@@ -80,6 +80,10 @@ public final class PortGenerators {
         }
     }
 
+    public static void reset() {
+        TRACKS.clear();
+    }
+
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         TRACKS.remove(event.getEntity().getUUID());

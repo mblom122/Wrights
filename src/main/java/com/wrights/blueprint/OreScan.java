@@ -55,6 +55,11 @@ public final class OreScan {
     private OreScan() {
     }
 
+    public static void reset() {
+        MARKS.clear();
+        LAST_SCAN.clear();
+    }
+
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         MARKS.remove(event.getEntity().getUUID());

@@ -59,7 +59,7 @@ When a job runs out of blocks or energy, its crew flies home. The job waits for 
 
 Optional integrations include Jade, JEI, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+. AE2 links from a wireless access point. Refined Storage links from Link mode.
 
-Server limits live in the world's `serverconfig/wrights-server.toml`.
+NeoForge 21.1.265 loads `config/wrights-server.toml` by default. A file at `<world>/serverconfig/wrights-server.toml` overrides it for that world. See the [dedicated server guide](SERVER.md) for installation, multiplayer settings, backups and an upgrade test plan.
 
 ## License
 
@@ -72,6 +72,7 @@ Use Java 21. On Windows run the Gradle wrapper with `.\gradlew.bat`. On Linux or
 | Task | What it checks |
 | --- | --- |
 | `build` | Compiles the mod, runs the JUnit tests and packages the release jar. |
+| `serverBundle` | Runs the build and puts one current Wrights jar and the server guide in a ZIP under the Gradle build directory's `distributions` folder. Install Curios separately. |
 | `runGameTestServer -PwrightsMinimal` | Starts a dedicated NeoForge test server with Curios and runs the in-game regression tests. |
 | `runGameTestServer` | Repeats the tests with the optional development mods, including AE2. |
 | `runGameTestServer -PwrightsRefinedStorage` | Adds Refined Storage and tests both storage adapters together. |

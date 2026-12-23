@@ -191,7 +191,7 @@ public class DroneEntity extends Entity {
         this.stranded = false;
         ServerPlayer player = this.ownerId == null ? null : server.getServer().getPlayerList().getPlayer(this.ownerId);
         BlockPos where = this.homePort != null ? this.homePort : this.blockPosition();
-        BlockPos docked = com.wrights.drone.DockRecovery.recover(server, player, where, this.unitId, parts(), this.unitName);
+        BlockPos docked = com.wrights.drone.DockRecovery.recover(server, player, this.ownerId, where, this.unitId, parts(), this.unitName);
         if (this.unitId == null) {
             return;
         }
@@ -889,7 +889,7 @@ public class DroneEntity extends Entity {
     private void finishReturn(ServerLevel level, ServerPlayer player, BlockPos where) {
         if (this.stranded) {
             this.stranded = false;
-            BlockPos docked = com.wrights.drone.DockRecovery.recover(level, player, where, this.unitId, parts(), this.unitName);
+            BlockPos docked = com.wrights.drone.DockRecovery.recover(level, player, this.ownerId, where, this.unitId, parts(), this.unitName);
             if (this.unitId != null) {
                 if (docked != null) {
                     com.wrights.job.DroneFleet.noteDocked(level.getServer(), this.unitId, docked);

@@ -718,7 +718,9 @@ public final class BlueprintActions {
         }
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         boolean drafting = building(player, id);
-        session.armEdit(schematic, drafting, drafting && session.draftDirty());
+        if (session.editBaseline() == null || !id.equals(session.editBaseline().id()) || drafting != session.editWasDraft()) {
+            session.armEdit(schematic, drafting, drafting && session.draftDirty());
+        }
         BlueprintNetwork.preview(player, schematic, drafting, true);
     }
 
@@ -731,56 +733,60 @@ public final class BlueprintActions {
         Schematic baseline = session.editBaseline();
         boolean wasDraft = session.editWasDraft();
         boolean baselineDirty = session.editBaselineDirty();
-        Schematic draft = session.draft();
+        Schematic working = wasDraft ? session.draft() : session.editWorking();
         session.clearEdit();
-        if (baseline == null) {
+        if (baseline == null || working == null || (wasDraft && !building(player, baseline.id()))) {
             return;
         }
-        if (wasDraft && session.mode() == BlueprintSessions.Mode.BUILD && baseline.id().equals(session.buildId())) {
-            if (!keep) {
+        if (!keep) {
+            if (wasDraft) {
                 session.setDraft(baseline);
                 session.setDraftDirty(baselineDirty);
                 BlueprintNetwork.preview(player, baseline, false, false);
-                Messages.actionBar(player, "message.wrights.edit_discarded");
-                return;
-            }
-            Schematic saved = (draft != null ? draft : baseline).withStored(placeFluids, placeNbt, placeSettings, placeAll).withPaste(placeFluids, baseline.voidBlocks(), baseline.voidFluids(), baseline.voidNbt());
-            storeSaved(player, saved);
-            session.setDraft(saved);
-            session.setDraftDirty(false);
-            BlueprintNetwork.syncLibrary(player);
-            BlueprintNetwork.preview(player, saved, false, false);
-            if (!saved.sameBlocks(baseline) || saved.placeFluids() != baseline.placeFluids()) {
-                Messages.actionBar(player, "message.wrights.session_saved", saved.name());
             } else {
-                Messages.actionBar(player, "message.wrights.session_clean");
+                refreshSaved(player, held(player, baseline.id()));
             }
-            return;
-        }
-        Schematic current = held(player, baseline.id());
-        if (keep) {
-            if (current != null) {
-                Schematic saved = current.withStored(placeFluids, placeNbt, placeSettings, placeAll).withPaste(placeFluids, current.voidBlocks(), current.voidFluids(), current.voidNbt());
-                if (!saved.sameBlocks(current) || saved.placeFluids() != current.placeFluids()) {
-                    storeSaved(player, saved);
-                    current = saved;
-                }
-                BlueprintNetwork.syncLibrary(player);
-                BlueprintNetwork.preview(player, current, false, false);
-            }
-            if (current != null && !current.sameBlocks(baseline)) {
-                Messages.actionBar(player, "message.wrights.session_saved", current.name());
-            } else {
-                Messages.actionBar(player, "message.wrights.session_clean");
-            }
-            return;
-        }
-        if (current != baseline) {
-            storeSaved(player, baseline);
-            BlueprintNetwork.syncLibrary(player);
-            BlueprintNetwork.preview(player, baseline, false, false);
             Messages.actionBar(player, "message.wrights.edit_discarded");
+            return;
         }
+        Schematic source = wasDraft ? session.draftSource() : baseline;
+        Schematic current = held(player, baseline.id());
+        if (!canSave(player, source, current)) {
+            return;
+        }
+        Schematic saved = working.withStored(placeFluids, placeNbt, placeSettings, placeAll)
+                .withPaste(placeFluids, working.voidBlocks(), working.voidFluids(), working.voidNbt());
+        if (!saved.sameRevision(current)) {
+            storeSaved(player, saved);
+            Messages.actionBar(player, "message.wrights.session_saved", saved.name());
+        } else {
+            Messages.actionBar(player, "message.wrights.session_clean");
+        }
+        if (wasDraft) {
+            session.loadDraft(saved);
+        }
+        refreshSaved(player, saved);
+    }
+
+    private static void refreshSaved(ServerPlayer player, Schematic current) {
+        BlueprintNetwork.syncLibrary(player);
+        if (current != null) {
+            BlueprintNetwork.preview(player, current, false, false);
+        }
+    }
+
+    // Compare against the version opened, never a newer library entry with the same id.
+    private static boolean canSave(ServerPlayer player, Schematic source, Schematic current) {
+        if (source == null || !source.sameRevision(current)) {
+            refreshSaved(player, current);
+            Messages.actionBar(player, "message.wrights.blueprint_changed");
+            return false;
+        }
+        if (SchematicLibrary.get(player.getServer()).isInUse(current.id())) {
+            Messages.actionBar(player, "message.wrights.blueprint_in_use");
+            return false;
+        }
+        return true;
     }
 
     public static void recapture(ServerPlayer player, java.util.UUID id) {
@@ -1071,20 +1077,18 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
             return;
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        if (library.isInUse(session.buildId())) {
-            Messages.actionBar(player, "message.wrights.blueprint_in_use");
+        Schematic stored = held(player, session.buildId());
+        if (!canSave(player, session.draftSource(), stored)) {
             return;
         }
         Schematic next = draft.withStored(placeFluids, placeNbt, placeSettings, placeAll).withPaste(placeFluids, voidBlocks, voidFluids, voidNbt);
-        Schematic stored = held(player, session.buildId());
-        if (!session.draftDirty() && stored != null && stored.sameBlocks(next) && stored.samePaste(next)) {
+        if (stored.sameRevision(next)) {
+            session.loadDraft(stored);
             Messages.actionBar(player, "message.wrights.session_clean");
             return;
         }
         storeSaved(player, next);
-        session.setDraft(next);
-        session.setDraftDirty(false);
+        session.loadDraft(next);
         BlueprintNetwork.syncLibrary(player);
         Messages.actionBar(player, "message.wrights.session_saved", draft.name());
     }
@@ -1104,7 +1108,7 @@ public final class BlueprintActions {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         Schematic schematic = library.schematic(id).orElse(null);
         boolean fromGlobal = false;
-        if (schematic == null) {
+        if (schematic == null && WrightsConfig.allowGlobal()) {
             schematic = GlobalBlueprintStore.get().schematic(id).orElse(null);
             fromGlobal = schematic != null;
         }
@@ -1118,8 +1122,7 @@ public final class BlueprintActions {
         session.setMode(BlueprintSessions.Mode.BUILD);
         session.setBuildId(id);
         session.setName(schematic.name());
-        session.setDraft(schematic);
-        session.setDraftDirty(false);
+        session.loadDraft(schematic);
         if (fromGlobal) {
             GlobalBlueprintStore store = GlobalBlueprintStore.get();
             store.shelf().noteUse(player.getUUID(), id);
@@ -1432,11 +1435,14 @@ public final class BlueprintActions {
         List<Schematic.Entry> entries = schematic.entries();
         // World build needs a denser set so the client can keep the nearest ghosts to the
         // player; menu/tooltips stay on the lighter sample budget.
-        int budget = forBuild ? WrightsConfig.maxPreviewBlocks() : WrightsConfig.previewSampleBudget();
+        int budget = WrightsConfig.networkPreviewLimit();
+        if (!forBuild) {
+            budget = Math.min(budget, WrightsConfig.previewSampleBudget());
+        }
         boolean sampled = entries.size() > budget;
-        int step = sampled ? Math.max(1, (entries.size() + budget - 1) / budget) : 1;
+        int step = sampled && budget > 0 ? Math.ceilDiv(entries.size(), budget) : 1;
         List<BlueprintPayloads.Bit> bits = new ArrayList<>(Math.min(entries.size(), budget));
-        for (int i = 0; i < entries.size(); i += step) {
+        for (int i = 0; budget > 0 && i < entries.size(); i += step) {
             Schematic.Entry entry = entries.get(i);
             bits.add(new BlueprintPayloads.Bit(entry.x(), entry.y(), entry.z(), Block.getId(entry.state())));
         }
@@ -1448,7 +1454,7 @@ public final class BlueprintActions {
                 schematic.sizeZ(),
                 schematic.blockCount(),
                 sampled,
-                false,
+                budget == 0,
                 bits,
                 schematic.anchorX(),
                 schematic.anchorY(),
@@ -1501,7 +1507,7 @@ public final class BlueprintActions {
         if (world != null) {
             return world;
         }
-        return GlobalBlueprintStore.get().schematic(id).orElse(null);
+        return WrightsConfig.allowGlobal() ? GlobalBlueprintStore.get().schematic(id).orElse(null) : null;
     }
 
     private static Schematic workingCopy(ServerPlayer player, java.util.UUID id) {
@@ -1519,8 +1525,13 @@ public final class BlueprintActions {
             BlueprintNetwork.preview(player, updated, true, false);
             return;
         }
-        storeSaved(player, updated);
-        BlueprintNetwork.syncLibrary(player);
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        if (session.editWorking() != null && id.equals(session.editWorking().id())) {
+            session.setEditWorking(updated);
+        } else {
+            storeSaved(player, updated);
+            BlueprintNetwork.syncLibrary(player);
+        }
         BlueprintNetwork.preview(player, updated, false, false);
     }
 
@@ -1528,6 +1539,10 @@ public final class BlueprintActions {
         Schematic draft = workingCopy(player, id);
         if (draft != null) {
             return draft;
+        }
+        Schematic working = BlueprintSessions.get(player).editWorking();
+        if (working != null && working.id().equals(id)) {
+            return working;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         Schematic schematic = stored(player, id);
@@ -1561,10 +1576,12 @@ public final class BlueprintActions {
             library.putSchematic(schematic);
             return;
         }
-        GlobalBlueprintStore store = GlobalBlueprintStore.get();
-        if (store.schematic(schematic.id()).isPresent() || global(player)) {
-            store.putSchematic(schematic);
-            return;
+        if (WrightsConfig.allowGlobal()) {
+            GlobalBlueprintStore store = GlobalBlueprintStore.get();
+            if (store.schematic(schematic.id()).isPresent() || global(player)) {
+                store.putSchematic(schematic);
+                return;
+            }
         }
         library.putSchematic(schematic);
     }

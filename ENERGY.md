@@ -1,6 +1,6 @@
 # Wrightport energy
 
-Wrights spend Forge Energy (FE) when they work on blocks. Flight itself costs no energy. Creative mode and the Creative Wright Controller bypass block costs. Set `energy` to `false` in the world's `serverconfig/wrights-server.toml` to disable energy costs and generator output.
+Wrights spend Forge Energy (FE) when they work on blocks. Flight itself costs no energy. Creative mode and the Creative Wright Controller bypass block costs. To disable energy costs and generator output, set `energy = false` under `[features]` in `config/wrights-server.toml`. If `<world>/serverconfig/wrights-server.toml` exists, edit that override instead. See the [server guide](SERVER.md).
 
 ## Which store pays?
 

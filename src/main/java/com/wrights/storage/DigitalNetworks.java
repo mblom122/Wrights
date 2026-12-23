@@ -202,6 +202,12 @@ public final class DigitalNetworks {
         }
     }
 
+    public static void disconnect(java.util.UUID player) {
+        for (DigitalAccess access : ACCESS) {
+            access.disconnect(player);
+        }
+    }
+
     /** Clears per-world craft state in every loaded backend. Does not load backends that are not booted. */
     public static void reset() {
         for (DigitalAccess access : ACCESS) {

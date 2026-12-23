@@ -1178,7 +1178,8 @@ public final class BlueprintNetwork {
         if (player == null || job == null) {
             return;
         }
-        java.util.List<BlueprintPayloads.Bit> ghosts = bits == null ? java.util.List.of() : bits;
+        int limit = com.wrights.WrightsConfig.networkPreviewLimit();
+        java.util.List<BlueprintPayloads.Bit> ghosts = bits == null || bits.size() > limit ? java.util.List.of() : bits;
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobHologram(
                 job.id(),
                 job.min(),
@@ -1193,7 +1194,10 @@ public final class BlueprintNetwork {
 
     /** Every cell that still needs a block, up to the preview cap. Stepping used to leave empty holes. */
     private static java.util.List<BlueprintPayloads.Bit> hologramBits(BuildJob job, Schematic schematic) {
-        int limit = Math.max(1, com.wrights.WrightsConfig.maxPreviewBlocks());
+        int limit = com.wrights.WrightsConfig.networkPreviewLimit();
+        if (limit == 0) {
+            return java.util.List.of();
+        }
         int remaining = Math.max(1, job.total() - job.placed() - job.skipped());
         java.util.List<BlueprintPayloads.Bit> bits = new java.util.ArrayList<>(Math.min(remaining, limit));
         for (Schematic.Entry entry : schematic.entries()) {

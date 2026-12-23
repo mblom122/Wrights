@@ -194,6 +194,7 @@
   "message.wrights.craft_pending": "This network is already crafting wrights. No new order was placed.",
   "message.wrights.craft_link_changed": "Storage link changed. The pending craft was not submitted.",
   "message.wrights.delivery_link_changed": "Storage link changed. Collect your wrights from the original network.",
+  "message.wrights.blueprint_changed": "This blueprint changed or was deleted. Your changes were not saved. Reopen the library to see the latest version.",
   "message.wrights.global_save_failed": "Couldn't save %s to the global library. Kept it in this world's library.",
   "message.wrights.digital_pulled": "Pulled %s %s from digital storage",
   "message.wrights.digital_crafted": "Crafting %s %s from digital storage",

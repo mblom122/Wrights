@@ -24,6 +24,10 @@ import com.wrights.util.Messages;
 public final class DockRecovery {
     private static final Map<UUID, Notice> NOTICES = new HashMap<>();
 
+    public static void clear(UUID player) {
+        NOTICES.remove(player);
+    }
+
     private DockRecovery() {
     }
 
@@ -37,17 +41,21 @@ public final class DockRecovery {
      * of that spot. Returns the port it docked in, or null when the wright went to digital storage or the ground.
      */
     @Nullable
-    public static BlockPos recover(ServerLevel level, ServerPlayer player, BlockPos where, @Nullable UUID unitId, Loadout parts, @Nullable String name) {
+    public static BlockPos recover(ServerLevel level, @Nullable ServerPlayer player, @Nullable UUID owner,
+            BlockPos where, @Nullable UUID unitId, Loadout parts, @Nullable String name) {
         if (level == null || where == null) {
             return null;
         }
-        if (redock(level, player, where, unitId, parts, name)) {
+        // A stranded drone keeps its owner's UUID even after the player disconnects.
+        if (player != null && !player.getUUID().equals(owner)) {
+            player = null;
+        }
+        if (redock(level, owner, where, unitId, parts, name)) {
             notice(player, level, null, where, Where.DOCK);
             return where;
         }
-        UUID owner = player == null ? null : player.getUUID();
         BlockPos other = WrightHomes.openPort(level, where, owner, null);
-        if (other != null && !other.equals(where) && redock(level, player, other, unitId, parts, name)) {
+        if (other != null && !other.equals(where) && redock(level, owner, other, unitId, parts, name)) {
             notice(player, level, null, other, Where.DOCK);
             return other;
         }
@@ -62,7 +70,7 @@ public final class DockRecovery {
         return null;
     }
 
-    private static boolean redock(ServerLevel level, ServerPlayer player, BlockPos where, @Nullable UUID unitId, Loadout parts, @Nullable String name) {
+    private static boolean redock(ServerLevel level, @Nullable UUID owner, BlockPos where, @Nullable UUID unitId, Loadout parts, @Nullable String name) {
         if (!level.isLoaded(where)) {
             return false;
         }
@@ -70,17 +78,17 @@ public final class DockRecovery {
         if (!(entity instanceof WrightportBlockEntity port)) {
             return false;
         }
-        UUID owner = port.owner();
-        if (player != null && owner != null && !owner.equals(player.getUUID())) {
+        if (owner == null || !owner.equals(port.owner())) {
             return false;
         }
-        if (unitId != null && port.swarm().contains(unitId)) {
+        Swarm current = port.swarm();
+        if (unitId != null && current.contains(unitId)) {
             return true;
         }
         Swarm next = unitId == null
-                ? port.swarm().addUnit(parts, name == null ? "" : name)
-                : port.swarm().adopt(new Swarm.Unit(unitId, parts, name == null ? "" : name));
-        if (next == port.swarm()) {
+                ? current.addUnit(parts, name == null ? "" : name)
+                : current.adopt(new Swarm.Unit(unitId, parts, name == null ? "" : name));
+        if (next == current) {
             return false;
         }
         port.setSwarm(next);

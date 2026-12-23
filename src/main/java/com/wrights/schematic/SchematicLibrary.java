@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
@@ -44,6 +46,8 @@ public final class SchematicLibrary extends SavedData {
     private final Map<UUID, DigitalLink> digitalLinks = new HashMap<>();
     private final com.wrights.job.JobEventLog eventLog = new com.wrights.job.JobEventLog();
     private int historyClock;
+    private final Set<UUID> lampCrew = new HashSet<>();
+    private int lampCrewTick = -1;
 
     public static SchematicLibrary get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_ID);
@@ -325,6 +329,16 @@ public final class SchematicLibrary extends SavedData {
         }
     }
 
+    /** Append active jobs in this player's queue order without copying the entire history. */
+    public void collectActiveJobs(UUID playerId, List<BuildJob> result) {
+        for (UUID id : jobsByPlayer.getOrDefault(playerId, List.of())) {
+            BuildJob job = jobs.get(id);
+            if (job != null && !job.finished()) {
+                result.add(job);
+            }
+        }
+    }
+
     public List<BuildJob> jobsFor(UUID playerId) {
         List<UUID> ids = jobsByPlayer.get(playerId);
         if (ids == null || ids.isEmpty()) {
@@ -349,7 +363,22 @@ public final class SchematicLibrary extends SavedData {
         return jobs.values();
     }
 
+    /** A per-tick snapshot for status lamps only. Crew allocation must use live assignments. */
+    public boolean busyForLamp(int tick, UUID unit) {
+        if (lampCrewTick != tick) {
+            lampCrew.clear();
+            for (BuildJob job : jobs.values()) {
+                if (!job.finished() && job.kind() != BuildJob.Kind.COPY) {
+                    lampCrew.addAll(job.crewUnits());
+                }
+            }
+            lampCrewTick = tick;
+        }
+        return lampCrew.contains(unit);
+    }
+
     public void addJob(BuildJob job) {
+        lampCrewTick = -1;
         jobs.put(job.id(), job);
         List<UUID> ids = jobsByPlayer.computeIfAbsent(job.owner(), id -> new ArrayList<>());
         if (!ids.contains(job.id())) {
@@ -359,6 +388,7 @@ public final class SchematicLibrary extends SavedData {
     }
 
     public void removeJob(BuildJob job) {
+        lampCrewTick = -1;
         if (job.schematicId() != null) {
             Schematic schematic = schematics.get(job.schematicId());
             // detachJobs points every job of a deleted or moved blueprint at one snapshot; keep it while another uses it.

@@ -12,6 +12,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.schematic.Schematic;
 
@@ -27,6 +28,10 @@ public final class BlueprintSessions {
     private static final Map<UUID, BlueprintSession> SESSIONS = new HashMap<>();
 
     private BlueprintSessions() {
+    }
+
+    public static void reset() {
+        SESSIONS.clear();
     }
 
     public static BlueprintSession get(ServerPlayer player) {
@@ -52,6 +57,7 @@ public final class BlueprintSessions {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            remove(player.getUUID());
             com.wrights.item.ControllerItem.quietLegacy(player);
             com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
             net.minecraft.core.GlobalPos supply = library.supply(player.getUUID());
@@ -60,6 +66,7 @@ public final class BlueprintSessions {
             }
             get(player).setDigitalLink(library.digital(player.getUUID()));
             com.wrights.network.BlueprintNetwork.syncCapture(player);
+            com.wrights.network.BlueprintNetwork.syncJobs(player);
             com.wrights.network.BlueprintNetwork.syncJobHolograms(player);
             com.wrights.network.BlueprintNetwork.syncSupply(player);
             com.wrights.network.BlueprintNetwork.syncDigital(player);
@@ -75,6 +82,8 @@ public final class BlueprintSessions {
         private UUID editingId;
         private UUID buildId;
         private Schematic draft;
+        private Schematic draftSource;
+        private Schematic editWorking;
         private boolean draftDirty;
         private Schematic editBaseline;
         private boolean editWasDraft;
@@ -91,7 +100,7 @@ public final class BlueprintSessions {
         }
 
         public boolean libraryGlobal() {
-            return libraryGlobal;
+            return libraryGlobal && WrightsConfig.allowGlobal();
         }
 
         public void setLibraryGlobal(boolean libraryGlobal) {
@@ -154,6 +163,16 @@ public final class BlueprintSessions {
             return draft;
         }
 
+        public Schematic draftSource() {
+            return draftSource;
+        }
+
+        public void loadDraft(Schematic source) {
+            draftSource = source;
+            draft = source;
+            draftDirty = false;
+        }
+
         public void setDraft(Schematic draft) {
             this.draft = draft;
         }
@@ -164,6 +183,14 @@ public final class BlueprintSessions {
 
         public void setDraftDirty(boolean draftDirty) {
             this.draftDirty = draftDirty;
+        }
+
+        public Schematic editWorking() {
+            return editWorking;
+        }
+
+        public void setEditWorking(Schematic working) {
+            editWorking = working;
         }
 
         public Schematic editBaseline() {
@@ -180,12 +207,14 @@ public final class BlueprintSessions {
 
         public void armEdit(Schematic baseline, boolean wasDraft, boolean baselineDirty) {
             this.editBaseline = baseline;
+            this.editWorking = wasDraft ? null : baseline;
             this.editWasDraft = wasDraft;
             this.editBaselineDirty = baselineDirty;
         }
 
         public void clearEdit() {
             editBaseline = null;
+            editWorking = null;
             editWasDraft = false;
             editBaselineDirty = false;
         }
@@ -239,8 +268,7 @@ public final class BlueprintSessions {
             cornerB = null;
             editingId = null;
             buildId = null;
-            draft = null;
-            draftDirty = false;
+            loadDraft(null);
             clearEdit();
             name = suggestedName == null || suggestedName.isBlank() ? "Blueprint 1" : suggestedName;
             buildAfterSave = false;
@@ -280,8 +308,7 @@ public final class BlueprintSessions {
             cornerB = null;
             editingId = null;
             buildId = null;
-            draft = null;
-            draftDirty = false;
+            loadDraft(null);
             buildAfterSave = false;
             clearEdit();
             bump();

@@ -525,11 +525,7 @@ public final class WrightHomes {
                 return found.get(0);
             }
         }
-        Swarm.Unit near = findUnit(player, id);
-        if (near == null) {
-            return null;
-        }
-        return new FreeWright(near, homeOf(player, id));
+        return level == player.level() ? findNearby(player, id) : null;
     }
 
     /** Wrights in the worn port and in placed wrightports within {@link #BLOCK_RANGE}, kept when {@code include} says so. */
@@ -628,106 +624,99 @@ public final class WrightHomes {
         return best < 0 ? WrightTier.APEX : best;
     }
 
+    /**
+     * Keep the original 48-block horizontal and 8-block vertical search box. Only inspect
+     * block entities in chunks already available on the main thread. Looking up every
+     * block position in this box used to synchronously load chunks near the player.
+     */
+    private static List<WrightportBlockEntity> nearbyPorts(ServerPlayer player) {
+        List<WrightportBlockEntity> ports = new ArrayList<>();
+        BlockPos center = player.blockPosition();
+        var chunks = player.serverLevel().getChunkSource();
+        int maxX = SectionPos.blockToSectionCoord(center.getX() + BLOCK_RANGE);
+        int maxZ = SectionPos.blockToSectionCoord(center.getZ() + BLOCK_RANGE);
+        for (int x = SectionPos.blockToSectionCoord(center.getX() - BLOCK_RANGE); x <= maxX; x++) {
+            for (int z = SectionPos.blockToSectionCoord(center.getZ() - BLOCK_RANGE); z <= maxZ; z++) {
+                LevelChunk chunk = chunks.getChunkNow(x, z);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity entity : chunk.getBlockEntities().values()) {
+                    if (!(entity instanceof WrightportBlockEntity port) || port.isRemoved() || !ownedBy(port, player)) {
+                        continue;
+                    }
+                    BlockPos pos = port.getBlockPos();
+                    if (Math.abs(pos.getX() - center.getX()) <= BLOCK_RANGE
+                            && Math.abs(pos.getY() - center.getY()) <= 8
+                            && Math.abs(pos.getZ() - center.getZ()) <= BLOCK_RANGE) {
+                        ports.add(port);
+                    }
+                }
+            }
+        }
+        // Match BlockPos.betweenClosed iteration when multiple ports can supply a unit.
+        ports.sort(java.util.Comparator.comparingInt((WrightportBlockEntity p) -> p.getBlockPos().getZ())
+                .thenComparingInt(p -> p.getBlockPos().getY()).thenComparingInt(p -> p.getBlockPos().getX()));
+        return ports;
+    }
+
     public static List<FreeWright> freeNear(ServerPlayer player, Predicate<UUID> free, int limit) {
         List<FreeWright> out = new ArrayList<>();
         if (limit <= 0) {
             return out;
         }
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (!unit.parts().complete() || !free.test(unit.id()) || ManageLock.blocks(player, unit.id())) {
-                continue;
-            }
-            out.add(new FreeWright(unit, null));
-            if (out.size() >= limit) {
-                return out;
+            if (unit.parts().complete() && free.test(unit.id()) && !ManageLock.blocks(player, unit.id())) {
+                out.add(new FreeWright(unit, null));
+                if (out.size() >= limit) {
+                    return out;
+                }
             }
         }
-        Level level = player.level();
-        BlockPos center = player.blockPosition();
-        int r = BLOCK_RANGE;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -8, -r), center.offset(r, 8, r))) {
-            if (out.size() >= limit) {
-                break;
-            }
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, player)) {
-                continue;
-            }
-            BlockPos home = pos.immutable();
+        for (WrightportBlockEntity port : nearbyPorts(player)) {
             for (Swarm.Unit unit : port.swarm().units()) {
-                if (out.size() >= limit) {
-                    break;
+                if (unit.parts().complete() && free.test(unit.id())) {
+                    out.add(new FreeWright(unit, port.getBlockPos()));
+                    if (out.size() >= limit) {
+                        return out;
+                    }
                 }
-                if (!unit.parts().complete() || !free.test(unit.id())) {
-                    continue;
-                }
-                out.add(new FreeWright(unit, home));
             }
         }
         return out;
     }
 
     public static boolean hasAny(ServerPlayer player) {
-        if (!Wrightports.swarm(player).units().isEmpty()) {
-            return true;
-        }
-        Level level = player.level();
-        BlockPos center = player.blockPosition();
-        int r = BLOCK_RANGE;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -8, -r), center.offset(r, 8, r))) {
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (entity instanceof WrightportBlockEntity port && ownedBy(port, player) && !port.swarm().units().isEmpty()) {
-                return true;
+        return !Wrightports.swarm(player).units().isEmpty()
+                || nearbyPorts(player).stream().anyMatch(port -> !port.swarm().units().isEmpty());
+    }
+
+    @Nullable
+    private static FreeWright findNearby(ServerPlayer player, UUID unitId) {
+        for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
+            if (unit.id().equals(unitId)) {
+                return new FreeWright(unit, null);
             }
         }
-        return false;
+        for (WrightportBlockEntity port : nearbyPorts(player)) {
+            for (Swarm.Unit unit : port.swarm().units()) {
+                if (unit.id().equals(unitId)) {
+                    return new FreeWright(unit, port.getBlockPos());
+                }
+            }
+        }
+        return null;
     }
 
     @Nullable
     public static Swarm.Unit findUnit(ServerPlayer player, UUID unitId) {
-        for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (unit.id().equals(unitId)) {
-                return unit;
-            }
-        }
-        Level level = player.level();
-        BlockPos center = player.blockPosition();
-        int r = BLOCK_RANGE;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -8, -r), center.offset(r, 8, r))) {
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, player)) {
-                continue;
-            }
-            for (Swarm.Unit unit : port.swarm().units()) {
-                if (unit.id().equals(unitId)) {
-                    return unit;
-                }
-            }
-        }
-        return null;
+        FreeWright found = findNearby(player, unitId);
+        return found == null ? null : found.unit();
     }
 
     @Nullable
     public static BlockPos homeOf(ServerPlayer player, UUID unitId) {
-        for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (unit.id().equals(unitId)) {
-                return null;
-            }
-        }
-        Level level = player.level();
-        BlockPos center = player.blockPosition();
-        int r = BLOCK_RANGE;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, -8, -r), center.offset(r, 8, r))) {
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, player)) {
-                continue;
-            }
-            for (Swarm.Unit unit : port.swarm().units()) {
-                if (unit.id().equals(unitId)) {
-                    return pos.immutable();
-                }
-            }
-        }
-        return null;
+        FreeWright found = findNearby(player, unitId);
+        return found == null ? null : found.homePort();
     }
 }
