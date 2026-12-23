@@ -1,0 +1,388 @@
+package com.wrights.job;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import com.wrights.WrightsConfig;
+import com.wrights.WrightsMod;
+import com.wrights.block.BasicAssemblerBlockEntity;
+import com.wrights.block.ModBlocks;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.WrightTier;
+import com.wrights.item.ModCreativeTabs;
+import com.wrights.item.ModItems;
+import com.wrights.item.WrightItem;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchCrafting;
+import com.wrights.research.ResearchLedger;
+import com.wrights.research.ResearchNode;
+
+/** Platings and the other part materials: what they are made of, and what opens them. */
+@GameTestHolder(WrightsMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class WrightsGameTestsParts {
+    private static final List<String> MATERIALS = List.of("copper_plating", "iron_plating", "gold_plating", "obsidian_plating",
+            "netherite_plating", "lift_coil", "swarm_thread", "resonance_crystal");
+    private static final List<String> PLATINGS = MATERIALS.subList(0, 5);
+    private static final List<Item> METALS = List.of(Items.COPPER_INGOT, Items.IRON_INGOT, Items.GOLD_INGOT, Items.DIAMOND, Items.NETHERITE_INGOT);
+
+    private WrightsGameTestsParts() {
+    }
+
+    private static Item item(String id) {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, id));
+    }
+
+    private static ItemStack craft(GameTestHelper helper, int width, List<Item> cells) {
+        var input = CraftingInput.of(width, cells.size() / width, cells.stream().map(ItemStack::new).toList());
+        return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(found -> found.value().assemble(input, helper.getLevel().registryAccess())).orElse(ItemStack.EMPTY);
+    }
+
+    /** Fills a 3x3 grid from a pattern like "PRP/ A /PRP" and checks what comes out. */
+    private static void makes(GameTestHelper helper, String id, int count, String pattern, Object... keys) {
+        Map<Character, Item> key = new HashMap<>();
+        for (int i = 0; i < keys.length; i += 2) {
+            key.put((Character) keys[i], (Item) keys[i + 1]);
+        }
+        List<Item> cells = new ArrayList<>();
+        String[] rows = pattern.split("/");
+        for (int y = 0; y < 3; y++) {
+            for (int x = 0; x < 3; x++) {
+                char c = y < rows.length && x < rows[y].length() ? rows[y].charAt(x) : ' ';
+                cells.add(c == ' ' ? Items.AIR : key.get(c));
+            }
+        }
+        ItemStack made = craft(helper, 3, cells);
+        helper.assertTrue(made.is(item(id)) && made.getCount() == count, "Expected " + count + " " + id + ", got " + made);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void partMaterialsAreItems(GameTestHelper helper) {
+        for (String id : MATERIALS) {
+            Item item = item(id);
+            helper.assertTrue(item != Items.AIR, id + " is not registered");
+            helper.assertTrue(item.getDefaultMaxStackSize() == 64, id + " does not stack to 64");
+            helper.assertTrue(item.components().has(DataComponents.FIRE_RESISTANT) == id.equals("netherite_plating"), id + " fire resistance");
+        }
+        CreativeModeTab tab = ModCreativeTabs.WRIGHTS.get();
+        tab.buildContents(new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), true, helper.getLevel().registryAccess()));
+        for (String id : MATERIALS) {
+            helper.assertTrue(tab.getDisplayItems().stream().anyMatch(stack -> stack.is(item(id))), id + " is not in the creative tab");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void partMaterialRecipes(GameTestHelper helper) {
+        Item copper = Items.COPPER_INGOT, redstone = Items.REDSTONE, shard = Items.AMETHYST_SHARD, diamond = Items.DIAMOND, pane = Items.GLASS_PANE;
+        Item coil = item("lift_coil"), thread = item("swarm_thread"), crystal = item("resonance_crystal"), glow = Items.GLOWSTONE_DUST;
+        makes(helper, "copper_plating", 1, "M/M", 'M', copper);
+        makes(helper, "iron_plating", 1, "M/M", 'M', Items.IRON_INGOT);
+        makes(helper, "gold_plating", 1, "MTM", 'M', Items.GOLD_INGOT, 'T', thread);
+        makes(helper, "obsidian_plating", 1, "OTO/ D ", 'O', Items.OBSIDIAN, 'T', thread, 'D', diamond);
+        makes(helper, "netherite_plating", 4, "TMT", 'M', Items.NETHERITE_INGOT, 'T', thread);
+        makes(helper, "lift_coil", 1, "CRC/I I/CRC", 'C', copper, 'R', redstone, 'I', Items.IRON_INGOT);
+        makes(helper, "swarm_thread", 2, "CSR/RSC", 'C', copper, 'S', Items.STRING, 'R', redstone);
+        makes(helper, "resonance_crystal", 1, " D /ATA/ATA", 'D', diamond, 'A', shard, 'T', thread);
+
+        makes(helper, "chassis_mk1", 1, "PRP/ A /PRP", 'P', item("copper_plating"), 'R', redstone, 'A', shard);
+        makes(helper, "rotor_mk1", 1, "GPG/R R/GGG", 'G', pane, 'P', item("copper_plating"), 'R', redstone);
+        makes(helper, "fabricator_mk1", 1, "GCG/ACA/GGG", 'G', pane, 'C', copper, 'A', shard);
+        makes(helper, "core_mk1", 1, "GPG/L L/GGG", 'G', pane, 'P', item("copper_plating"), 'L', glow);
+        for (int tier = 2; tier <= 5; tier++) {
+            Item plating = item(PLATINGS.get(tier - 1)), metal = METALS.get(tier - 1);
+            makes(helper, "chassis_mk" + tier, 1, "PRP/PRP", 'P', plating, 'R', redstone);
+            makes(helper, "rotor_mk" + tier, 1, " P /RKR/ L ", 'P', plating, 'R', redstone, 'K', PartSlot.ROTOR.item(tier - 1), 'L', coil);
+            Item head = PartSlot.FABRICATOR.item(tier - 1), core = PartSlot.CORE.item(tier - 1);
+            if (tier == 2) {
+                makes(helper, "fabricator_mk2", 1, " M /AKA", 'M', metal, 'A', shard, 'K', head);
+            } else {
+                makes(helper, "fabricator_mk" + tier, 1, " M /AKA/T T", 'M', metal, 'A', shard, 'K', head, 'T', thread);
+            }
+            switch (tier) {
+                case 2, 3 -> makes(helper, "core_mk" + tier, 1, " P /LKL", 'P', plating, 'L', glow, 'K', core);
+                case 4 -> makes(helper, "core_mk4", 1, " P /LKL/ X ", 'P', plating, 'L', glow, 'K', core, 'X', crystal);
+                default -> makes(helper, "core_mk5", 1, "CXC/PKP/C C", 'C', coil, 'X', crystal, 'P', plating, 'K', core);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void platingLeavesVanillaIronRecipesAlone(GameTestHelper helper) {
+        Item iron = Items.IRON_INGOT, none = Items.AIR;
+        helper.assertTrue(craft(helper, 2, List.of(iron, iron, none, none)).is(Items.HEAVY_WEIGHTED_PRESSURE_PLATE), "Two iron side by side is no pressure plate");
+        helper.assertTrue(craft(helper, 2, List.of(none, iron, iron, none)).is(Items.SHEARS), "Two iron on the diagonal is no shears");
+        helper.assertTrue(craft(helper, 2, List.of(iron, none, iron, none)).is(item("iron_plating")), "Two upright iron is no plating in the small grid");
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ the recipe tree
+
+    /** The recipe for one of our own items, by its id, or null for anything else. */
+    private static CraftingRecipe recipe(GameTestHelper helper, Item item) {
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        return !id.getNamespace().equals(WrightsMod.MOD_ID) ? null : helper.getLevel().getRecipeManager().byKey(id)
+                .filter(found -> found.value() instanceof CraftingRecipe).map(found -> (CraftingRecipe) found.value()).orElse(null);
+    }
+
+    private static List<Item> ingredients(CraftingRecipe recipe) {
+        List<Item> items = new ArrayList<>();
+        for (Ingredient ingredient : recipe.getIngredients()) {
+            if (!ingredient.isEmpty()) {
+                items.add(ingredient.getItems()[0].getItem());
+            }
+        }
+        return items;
+    }
+
+    /** The tier an item belongs to: a part's own, a plating's metal, and the first tier the others are used in. */
+    private static int tier(Item item) {
+        String id = BuiltInRegistries.ITEM.getKey(item).getPath();
+        return switch (id) {
+            case "lift_coil" -> 2;
+            case "swarm_thread" -> 3;
+            case "resonance_crystal" -> 4;
+            default -> PLATINGS.contains(id) ? PLATINGS.indexOf(id) + 1
+                    : item instanceof com.wrights.item.WrightPartItem part ? part.tier() : 0;
+        };
+    }
+
+    /** Adds the item after everything it is made of. Fails on a loop, a missing recipe, or an ingredient of a later tier. */
+    private static void walk(GameTestHelper helper, Item item, Set<Item> path, Set<Item> done) {
+        if (done.contains(item)) {
+            return;
+        }
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        helper.assertTrue(path.add(item), "Loop through " + id);
+        if (!id.getNamespace().equals("minecraft")) {
+            CraftingRecipe recipe = recipe(helper, item);
+            helper.assertTrue(recipe != null, "No way to make " + id);
+            for (Item part : ingredients(recipe)) {
+                helper.assertTrue(tier(part) <= tier(item), id + " needs the later " + part);
+                walk(helper, part, path, done);
+            }
+        }
+        path.remove(item);
+        done.add(item);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void everyPartCanBeMadeFromVanillaItems(GameTestHelper helper) {
+        Set<Item> done = new LinkedHashSet<>();
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+            for (PartSlot slot : PartSlot.values()) {
+                walk(helper, slot.item(tier), new LinkedHashSet<>(), done);
+            }
+        }
+        for (String id : MATERIALS) {
+            helper.assertTrue(done.contains(item(id)), "No part uses " + id);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void firstApexCostsFourNetherite(GameTestHelper helper) {
+        // One Scout raised a tier at a time. The parts taken off go into the next tier's parts.
+        Map<Item, Integer> need = new HashMap<>();
+        for (PartSlot slot : PartSlot.values()) {
+            need.merge(slot.item(WrightTier.APEX), slot.perWright(), Integer::sum);
+        }
+        for (int tier = WrightTier.SCOUT; tier < WrightTier.APEX; tier++) {
+            need.merge(PartSlot.CHASSIS.item(tier), 1, Integer::sum);
+        }
+        Set<Item> order = new LinkedHashSet<>();
+        need.keySet().forEach(item -> walk(helper, item, new LinkedHashSet<>(), order));
+        for (Item item : new ArrayList<>(order).reversed()) {
+            CraftingRecipe recipe = recipe(helper, item);
+            if (recipe == null) {
+                continue;
+            }
+            int gives = recipe.getResultItem(helper.getLevel().registryAccess()).getCount();
+            int crafts = Math.ceilDiv(need.getOrDefault(item, 0), gives);
+            ingredients(recipe).forEach(part -> need.merge(part, crafts, Integer::sum));
+        }
+        Map<String, Integer> raw = new java.util.TreeMap<>();
+        need.forEach((item, count) -> {
+            if (recipe(helper, item) == null) {
+                raw.put(BuiltInRegistries.ITEM.getKey(item).getPath(), count);
+            }
+        });
+        WrightsMod.LOGGER.info("First Apex, raw: {}", raw);
+        helper.assertTrue(raw.get("netherite_ingot") == 4, "A first Apex costs " + raw);
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 60)
+    public static void aCrafterMakesPlatingWithNoPlayer(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        helper.setBlock(at, Blocks.CRAFTER.defaultBlockState().setValue(BlockStateProperties.ORIENTATION, net.minecraft.core.FrontAndTop.UP_NORTH));
+        CrafterBlockEntity crafter = helper.getBlockEntity(at);
+        crafter.setItem(1, new ItemStack(Items.IRON_INGOT));
+        crafter.setItem(4, new ItemStack(Items.IRON_INGOT));
+        helper.setBlock(at.relative(Direction.EAST), Blocks.REDSTONE_BLOCK);
+        helper.succeedWhen(() -> helper.assertItemEntityPresent(item("iron_plating"), at.above(), 2.0));
+    }
+
+    /** Crafts the recipe of that item from its own ingredients, in the grid it is written for. */
+    private static ItemStack craftOwn(GameTestHelper helper, Item item) {
+        var recipe = (net.minecraft.world.item.crafting.ShapedRecipe) recipe(helper, item);
+        List<Item> cells = recipe.getIngredients().stream().map(cell -> cell.isEmpty() ? Items.AIR : cell.getItems()[0].getItem()).toList();
+        return craft(helper, recipe.getWidth(), cells);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aCraftedKitTurnsAScoutIntoARanger(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var level = helper.getLevel();
+        level.setBlockAndUpdate(pos, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState());
+        var bench = (BasicAssemblerBlockEntity) level.getBlockEntity(pos);
+        var player = player(helper);
+        for (PartSlot slot : PartSlot.values()) {
+            finish(helper, player, node(slot, 2));
+            ItemStack made = craftOwn(helper, slot.item(2));
+            helper.assertTrue(made.is(slot.item(2)) && ResearchCrafting.lockedFor(player, made, null) == null, "Could not make " + slot);
+            bench.items().setStackInSlot(BasicAssemblerBlockEntity.PARTS + slot.ordinal(), made.copyWithCount(slot.perWright()));
+        }
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.stack(Loadout.SCOUT, "Berta", 1));
+        helper.assertTrue(bench.start(player), "The assembler did not start");
+        for (int i = 0; i < 2_000 && bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT).isEmpty(); i++) {
+            BasicAssemblerBlockEntity.serverTick(level, pos, bench.getBlockState(), bench);
+        }
+        ItemStack ranger = bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT);
+        helper.assertTrue(WrightItem.parts(ranger).equals(new Loadout(2, 2, 2, 2)) && "Berta".equals(WrightItem.nameOf(ranger)), "Made " + ranger);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ research
+
+    private static ServerPlayer player(GameTestHelper helper) {
+        return FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Maker"));
+    }
+
+    private static ResearchNode locked(ServerPlayer player, String id) {
+        return ResearchCrafting.lockedFor(player, new ItemStack(item(id)), null);
+    }
+
+    private static ResearchNode node(PartSlot slot, int tier) {
+        return Research.partNode(slot, tier);
+    }
+
+    /** Refused with that project named before, and open with only one of {@code openers} done. */
+    private static void opens(GameTestHelper helper, String id, ResearchNode named, Set<ResearchNode> openers) {
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        var fresh = player(helper);
+        helper.assertTrue(locked(fresh, id) == named, id + " is refused with " + locked(fresh, id));
+        for (ResearchNode node : ResearchNode.values()) {
+            var player = player(helper);
+            ledger.finish(player.getUUID(), node);
+            ResearchNode left = locked(player, id);
+            helper.assertTrue(left == (openers.contains(node) ? null : named), id + " with only " + node + ": " + left);
+        }
+    }
+
+    private static Set<ResearchNode> tierNodes(int from, int to) {
+        Set<ResearchNode> nodes = EnumSet.noneOf(ResearchNode.class);
+        for (int tier = from; tier <= to; tier++) {
+            for (PartSlot slot : PartSlot.values()) {
+                nodes.add(node(slot, tier));
+            }
+        }
+        return nodes;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void oneProjectOpensAPartMaterial(GameTestHelper helper) {
+        helper.assertTrue(locked(player(helper), "copper_plating") == null, "Copper Plating is locked");
+        for (int tier = 2; tier <= 5; tier++) {
+            opens(helper, PLATINGS.get(tier - 1), node(PartSlot.CHASSIS, tier), tierNodes(tier, tier));
+        }
+        opens(helper, "swarm_thread", ResearchNode.CHASSIS_VECTOR, tierNodes(3, 5));
+        // The Apex Core is made with Lift Coils, and its project asks for no rotor project.
+        opens(helper, "lift_coil", ResearchNode.ROTOR_RANGER, EnumSet.of(ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR,
+                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX));
+        opens(helper, "resonance_crystal", ResearchNode.CORE_TEMPEST, EnumSet.of(ResearchNode.CORE_TEMPEST, ResearchNode.CORE_APEX));
+        helper.succeed();
+    }
+
+    private static void finish(GameTestHelper helper, ServerPlayer player, ResearchNode node) {
+        node.needs().forEach(need -> finish(helper, player, need));
+        ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aResearchedPartCanAlwaysBeMade(GameTestHelper helper) {
+        for (int tier = 1; tier <= 5; tier++) {
+            for (PartSlot slot : PartSlot.values()) {
+                var player = player(helper);
+                if (tier > 1) {
+                    helper.assertTrue(ResearchCrafting.lockedFor(player, new ItemStack(slot.item(tier)), null) != null, slot + " " + tier + " was never locked");
+                    finish(helper, player, node(slot, tier));
+                }
+                Set<Item> all = new LinkedHashSet<>();
+                walk(helper, slot.item(tier), new LinkedHashSet<>(), all);
+                for (Item item : all) {
+                    ResearchNode left = ResearchCrafting.lockedFor(player, new ItemStack(item), null);
+                    helper.assertTrue(left == null, slot + " " + tier + " is researched, but " + item + " needs " + left);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void nothingIsLockedWithoutResearchOrInCreative(GameTestHelper helper) {
+        var creative = player(helper);
+        creative.getAbilities().instabuild = true;
+        var carrier = player(helper);
+        carrier.getInventory().add(new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
+        var plain = player(helper);
+        for (String id : MATERIALS) {
+            helper.assertTrue(locked(creative, id) == null, id + " is locked in creative");
+            helper.assertTrue(locked(carrier, id) == null, id + " is locked with a Creative Controller");
+        }
+        helper.assertTrue(locked(plain, "netherite_plating") != null, "Research is off in this test world");
+        WrightsConfig.RESEARCH.set(false);
+        try {
+            for (String id : MATERIALS) {
+                helper.assertTrue(locked(plain, id) == null, id + " is locked with research off");
+            }
+        } finally {
+            WrightsConfig.RESEARCH.set(true);
+        }
+        helper.succeed();
+    }
+}

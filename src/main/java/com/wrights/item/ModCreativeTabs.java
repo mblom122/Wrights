@@ -31,6 +31,10 @@ public final class ModCreativeTabs {
                 ModItems.ROTORS.forEach(part -> output.accept(part.get()));
                 ModItems.FABRICATORS.forEach(part -> output.accept(part.get()));
                 ModItems.CORES.forEach(part -> output.accept(part.get()));
+                ModItems.PLATINGS.forEach(plating -> output.accept(plating.get()));
+                output.accept(ModItems.LIFT_COIL.get());
+                output.accept(ModItems.SWARM_THREAD.get());
+                output.accept(ModItems.RESONANCE_CRYSTAL.get());
                 output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
                 output.accept(ModItems.ENERGY_UPGRADE.get());
                 output.accept(ModItems.BAY_UPGRADE.get());

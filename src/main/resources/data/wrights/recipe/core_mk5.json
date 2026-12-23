@@ -2,21 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "GMG",
-    "LPL",
-    "GGG"
+    "CXC",
+    "PKP",
+    "C C"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:glass_pane"
+    "C": {
+      "item": "wrights:lift_coil"
     },
-    "M": {
-      "item": "minecraft:netherite_ingot"
-    },
-    "L": {
-      "item": "minecraft:glowstone_dust"
+    "X": {
+      "item": "wrights:resonance_crystal"
     },
     "P": {
+      "item": "wrights:netherite_plating"
+    },
+    "K": {
       "item": "wrights:core_mk4"
     }
   },

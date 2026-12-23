@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " D ",
+    "ATA",
+    "ATA"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "T": {
+      "item": "wrights:swarm_thread"
+    }
+  },
+  "result": {
+    "id": "wrights:resonance_crystal",
+    "count": 1
+  }
+}

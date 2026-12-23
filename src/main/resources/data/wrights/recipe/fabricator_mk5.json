@@ -2,15 +2,26 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "GMG",
-    "APA",
-    "GGG"
+    " M ",
+    "AKA",
+    "T T"
   ],
   "key": {
-    "G": { "item": "minecraft:glass_pane" },
-    "M": { "item": "minecraft:netherite_ingot" },
-    "A": { "item": "minecraft:amethyst_shard" },
-    "P": { "item": "wrights:fabricator_mk4" }
+    "M": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "K": {
+      "item": "wrights:fabricator_mk4"
+    },
+    "T": {
+      "item": "wrights:swarm_thread"
+    }
   },
-  "result": { "id": "wrights:fabricator_mk5", "count": 1 }
+  "result": {
+    "id": "wrights:fabricator_mk5",
+    "count": 1
+  }
 }

@@ -114,6 +114,19 @@ public final class ModItems {
         return List.copyOf(parts);
     }
 
+    /** Copper, Iron, Gold, Obsidian and Netherite Plating: one for each tier, Scout first. */
+    public static final List<DeferredItem<PartMaterialItem>> PLATINGS = List.of(material("copper_plating", new Item.Properties()),
+            material("iron_plating", new Item.Properties()), material("gold_plating", new Item.Properties()),
+            material("obsidian_plating", new Item.Properties()), material("netherite_plating", new Item.Properties().fireResistant()));
+
+    public static final DeferredItem<PartMaterialItem> LIFT_COIL = material("lift_coil", new Item.Properties());
+    public static final DeferredItem<PartMaterialItem> SWARM_THREAD = material("swarm_thread", new Item.Properties());
+    public static final DeferredItem<PartMaterialItem> RESONANCE_CRYSTAL = material("resonance_crystal", new Item.Properties());
+
+    private static DeferredItem<PartMaterialItem> material(String id, Item.Properties properties) {
+        return ITEMS.register(id, () -> new PartMaterialItem(properties));
+    }
+
     private ModItems() {
     }
 }

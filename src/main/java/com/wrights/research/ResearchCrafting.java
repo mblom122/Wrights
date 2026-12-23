@@ -104,8 +104,33 @@ public final class ResearchCrafting {
             }
             return null;
         }
+        if (stack != null && stack.getItem() instanceof com.wrights.item.PartMaterialItem) {
+            return materialLock(player, stack.getItem());
+        }
         ResearchNode node = nodeFor(stack, menu);
         return Research.has(player, node) ? null : node;
+    }
+
+    /**
+     * What a plating or other part material still needs, or null when it may be made. Any one project
+     * with a use for it opens it, so a part that is researched can always be made.
+     */
+    private static ResearchNode materialLock(net.minecraft.world.entity.player.Player player, Item item) {
+        // The first project is the one to name while none of them is done.
+        java.util.List<ResearchNode> any = new java.util.ArrayList<>();
+        for (int tier = com.wrights.drone.WrightTier.RANGER; tier <= com.wrights.drone.WrightTier.APEX; tier++) {
+            for (com.wrights.drone.PartSlot slot : com.wrights.drone.PartSlot.UPGRADE_ORDER) {
+                if (item == ModItems.PLATINGS.get(tier - 1).get()
+                        || item == ModItems.LIFT_COIL.get() && slot == com.wrights.drone.PartSlot.ROTOR
+                        // The Apex Core is made with Lift Coils too, and its project needs no rotor project.
+                        || item == ModItems.LIFT_COIL.get() && slot == com.wrights.drone.PartSlot.CORE && tier == com.wrights.drone.WrightTier.APEX
+                        || item == ModItems.SWARM_THREAD.get() && tier >= com.wrights.drone.WrightTier.VECTOR
+                        || item == ModItems.RESONANCE_CRYSTAL.get() && slot == com.wrights.drone.PartSlot.CORE && tier >= com.wrights.drone.WrightTier.TEMPEST) {
+                    any.add(Research.partNode(slot, tier));
+                }
+            }
+        }
+        return any.isEmpty() || any.stream().anyMatch(node -> Research.has(player, node)) ? null : any.getFirst();
     }
 
     private static Set<ControllerModuleItem.Kind> kinds(ItemStack controller) {

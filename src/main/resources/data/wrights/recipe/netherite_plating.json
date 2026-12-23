@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "TMT"
+  ],
+  "key": {
+    "T": {
+      "item": "wrights:swarm_thread"
+    },
+    "M": {
+      "item": "minecraft:netherite_ingot"
+    }
+  },
+  "result": {
+    "id": "wrights:netherite_plating",
+    "count": 4
+  }
+}

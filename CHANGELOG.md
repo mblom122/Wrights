@@ -11,6 +11,12 @@
 - **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
 
 - **New block: Basic Assembler.** Put in the parts of a new wright, or a wright and the parts of its next tier, and press Assemble. The arm fetches one part at a time and solders it on, and turns the wright over to put its Fabricator Head on last. A desk lamp lights the bench while it works. One press builds one wright after another until the parts run out. It builds up to Vector, keeps the wright's name and hands back the old parts. Faster Assembly I and II in the Research Lab speed it up.
+- **Wrights go up one tier at a time.** Only a Scout is built from parts. Ranger, Vector, Tempest and Apex Chassis are now Upgrade Kits: a finished wright of the tier below, its kit and the new parts make the next one. At the Basic Assembler the arm lifts the old body off, swaps the core, welds on the new panels, hood and rotors, and swaps the head. Wrights and chassis you already have still work. The crafting grid makes only Scouts.
+- **Wright parts are made of new things.** There is a plating for each tier: Copper, Iron, Gold, Obsidian and Netherite. Chassis and Upgrade Kits use the most, and rotors and cores use some. Rotors from Ranger and up need a Lift Coil. Plating and Fabricator Heads from Vector and up need Swarm Thread. Tempest and Apex cores need a Resonance Crystal.
+  - A first Apex takes 4 netherite ingots instead of 8, but more copper, iron and redstone.
+  - An Upgrade Kit no longer takes the kit of the tier below.
+  - The new items open together with the parts they are used in. Copper Plating is open from the start.
+  - Parts, kits and wrights you already have work as before.
 
 ### Fixes
 
