@@ -317,6 +317,15 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue RESEARCH_COST_PERCENT = BUILDER
             .comment("Scales how many Research Samples every project needs. 100 is the normal cost, 50 is half, 200 is double.")
             .defineInRange("researchCostPercent", 100, 1, 10_000);
+    public static final ModConfigSpec.IntValue AGE_RESEARCH_PERCENT = BUILDER
+            .comment("How much of an age's research has to be done before the next age can be opened, in percent.")
+            .defineInRange("ageResearchPercent", 75, 0, 100);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> AGE_BLOCKS = BUILDER
+            .comment("Blocks a player's wrights have to place in the Scout, Ranger, Vector and Tempest age before the next age can be opened.")
+            .defineList("ageBlocks", List.of(500, 1500, 4000, 8000), () -> 0, WrightsConfig::ageNumber);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> AGE_LEVELS = BUILDER
+            .comment("Experience levels it costs to leave the Scout, Ranger, Vector and Tempest age.")
+            .defineList("ageLevels", List.of(5, 15, 25, 30), () -> 0, WrightsConfig::ageNumber);
     public static final ModConfigSpec.IntValue ASSEMBLER_TICKS = BUILDER
             .comment("Ticks the Basic Assembler takes to build or upgrade a wright (20 ticks are one second).")
             .defineInRange("assemblerTicks", 400, 20, 72_000);
@@ -804,6 +813,39 @@ public final class WrightsConfig {
 
     public static int researchCostPercent() {
         return Math.max(1, read(RESEARCH_COST_PERCENT, 100));
+    }
+
+    public static int ageResearchPercent() {
+        return read(AGE_RESEARCH_PERCENT, 75);
+    }
+
+    /** Blocks to build in that age before the next one opens. */
+    public static int ageBlocks(int age) {
+        return ofAge(AGE_BLOCKS, age);
+    }
+
+    /** Levels it costs to leave that age. */
+    public static int ageLevels(int age) {
+        return ofAge(AGE_LEVELS, age);
+    }
+
+    private static boolean ageNumber(Object value) {
+        return value instanceof Integer number && number >= 0;
+    }
+
+    /** The number for an age in a list with one per age, or its default when the list is too short. 0 in the last age. */
+    private static int ofAge(ModConfigSpec.ConfigValue<List<? extends Integer>> value, int age) {
+        List<? extends Integer> normal = value.getDefault();
+        if (age < 1 || age > normal.size()) {
+            return 0;
+        }
+        List<? extends Integer> list;
+        try {
+            list = value.get();
+        } catch (IllegalStateException exception) {
+            list = normal;
+        }
+        return (age <= list.size() ? list : normal).get(age - 1);
     }
 
     public static int assemblerTicks() {

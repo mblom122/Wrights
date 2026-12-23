@@ -2,7 +2,9 @@ package com.wrights.research;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -22,7 +24,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import com.wrights.WrightsMod;
 
 /**
- * {@code /wrights research grant|revoke <players> <project|all>} for operators: hand out or take
+ * {@code /wrights research grant|revoke <players> <project|all>} and
+ * {@code /wrights research age <players> <1-5>} for operators: hand out or take
  * back research without a lab. Handy for testing and for fixing a player's tree on a server.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -56,7 +59,42 @@ public final class ResearchCommand {
                                 .then(Commands.argument("players", EntityArgument.players())
                                         .then(Commands.argument("project", StringArgumentType.word())
                                                 .suggests(PROJECTS)
-                                                .executes(context -> change(context, false)))))));
+                                                .executes(context -> change(context, false)))))
+                        .then(Commands.literal("age")
+                                .then(Commands.argument("players", EntityArgument.players())
+                                        .then(Commands.argument("age", IntegerArgumentType.integer(Ages.FIRST, Ages.LAST))
+                                                .executes(ResearchCommand::age))))));
+    }
+
+    /** Gives or takes one project, or every project when {@code one} is null: then the player also gets the last age, or the first. */
+    static void change(ResearchLedger ledger, UUID player, ResearchNode one, boolean grant) {
+        for (ResearchNode node : ResearchNode.values()) {
+            if (one != null && one != node) {
+                continue;
+            }
+            if (grant) {
+                ledger.finish(player, node);
+            } else {
+                ledger.forget(player, node);
+            }
+        }
+        if (one == null) {
+            ledger.setAge(player, grant ? Ages.LAST : Ages.FIRST);
+        }
+    }
+
+    private static int age(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "players");
+        int age = IntegerArgumentType.getInteger(context, "age");
+        ResearchLedger ledger = ResearchLedger.get(context.getSource().getServer());
+        for (ServerPlayer player : players) {
+            ledger.setAge(player.getUUID(), age);
+            Research.sync(player);
+        }
+        int count = players.size();
+        context.getSource().sendSuccess(() -> Component.translatable("commands.wrights.research.age",
+                Component.translatable(Ages.nameKey(age)), count), true);
+        return count;
     }
 
     private static int change(CommandContext<CommandSourceStack> context, boolean grant) throws CommandSyntaxException {
@@ -68,21 +106,12 @@ public final class ResearchCommand {
         }
         ResearchLedger ledger = ResearchLedger.get(context.getSource().getServer());
         for (ServerPlayer player : players) {
-            for (ResearchNode node : ResearchNode.values()) {
-                if (one != null && one != node) {
-                    continue;
-                }
-                if (grant) {
-                    ledger.finish(player.getUUID(), node);
-                } else {
-                    ledger.forget(player.getUUID(), node);
-                }
-            }
+            change(ledger, player.getUUID(), one, grant);
             Research.sync(player);
         }
         Component what = one == null
                 ? Component.translatable("commands.wrights.research.everything")
-                : Component.translatable(one.nameKey());
+                : Research.name(one);
         int count = players.size();
         context.getSource().sendSuccess(() -> Component.translatable(
                 grant ? "commands.wrights.research.granted" : "commands.wrights.research.revoked", what, count), true);

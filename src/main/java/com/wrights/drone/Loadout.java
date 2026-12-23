@@ -82,6 +82,11 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
         return tier < WrightTier.SCOUT ? EMPTY : Math.min(tier, WrightTier.APEX);
     }
 
+    /** The tier of the worst part: a full Ranger wright is 2, one with an empty slot or a rotor missing 0. */
+    public int lowest() {
+        return rotors < ROTORS ? EMPTY : Math.min(Math.min(rotor, fabricator), Math.min(core, chassis));
+    }
+
     public int tier(PartSlot slot) {
         return switch (slot) {
             case ROTOR -> rotor;

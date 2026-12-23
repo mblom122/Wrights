@@ -31,16 +31,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import com.wrights.WrightsConfig;
-import com.wrights.drone.WrightTier;
-import com.wrights.item.ModItems;
+import com.wrights.item.ResearchSampleItem;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchQueue;
 
 /**
- * A Research Lab. It works for the player who placed it: it takes one Research Sample at a
+ * A Research Lab or a Basic Research Lab, which differ only in the last age they can do projects of. It works for the player who placed it: it takes one Research Sample at a
  * time from its slot, spends a while on it, and counts it towards the project its owner picked.
  * Several labs can work at once, on the same project or on different ones. Up to
  * {@link #QUEUE_MAX} more projects can wait in its queue; when one is done the next one starts.
@@ -65,12 +65,16 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static final int DATA_QUEUE = DATA_DONE + DONE_WORDS;
     /** First of one number per project: the samples already worked into it. */
     public static final int DATA_POINTS = DATA_QUEUE + QUEUE_MAX;
-    public static final int DATA_COUNT = DATA_POINTS + ResearchNode.count();
+    /** The owner's age, the blocks built in it ({@link #DONE_BITS} per number, the low ones first) and whether a full wright has flown. */
+    public static final int DATA_AGE = DATA_POINTS + ResearchNode.count();
+    public static final int DATA_BUILT = DATA_AGE + 1;
+    public static final int DATA_FLOWN = DATA_BUILT + 2;
+    public static final int DATA_COUNT = DATA_FLOWN + 1;
 
     private final ItemStackHandler samples = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.is(ModItems.RESEARCH_SAMPLE.get());
+            return stack.getItem() instanceof ResearchSampleItem;
         }
 
         @Override
@@ -86,10 +90,13 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     private ResearchNode target;
     private int cycle;
     private final List<ResearchNode> queue = new ArrayList<>();
-    /** What the hologram shows, as last sent to clients ({@link #display()}); -1 before the first send. */
+    /** What the lab shows, as last sent to clients ({@link #display()}); -1 before the first send. */
     private int sentDisplay = -1;
-    /** Client side: the hologram as the server last sent it. */
-    private int shownDisplay = WrightTier.SCOUT;
+    /** Client side: what the lab shows, as the server last sent it. */
+    private LabDisplay shown = LabDisplay.OFF;
+    private final LabHologram hologram = new LabHologram();
+    /** Client side: the age of the samples last seen in each holder, for one that is fading away. */
+    private final int[] holderAge = {Ages.FIRST, Ages.FIRST};
     /** Client side: false until the first display arrives, so a lab that comes into view shows its bay as it is. */
     private boolean displayReceived;
     /** Client side: game times when each bay holder last filled or emptied, and when work last started or stopped. */
@@ -121,8 +128,17 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             if (index >= DATA_DONE && index < DATA_DONE + DONE_WORDS) {
                 return doneWord(ledger.mask(owner), index - DATA_DONE);
             }
+            if (index == DATA_AGE) {
+                return ledger.age(owner);
+            }
+            if (index == DATA_BUILT || index == DATA_BUILT + 1) {
+                return doneWord(ledger.built(owner), index - DATA_BUILT);
+            }
+            if (index == DATA_FLOWN) {
+                return ledger.flown(owner) ? 1 : 0;
+            }
             ResearchNode node = ResearchNode.at(index - DATA_POINTS);
-            return node == null ? 0 : ledger.points(owner, node, Research.cost(node));
+            return node == null ? 0 : Math.min(Short.MAX_VALUE, ledger.points(owner, node, Research.cost(node)));
         }
 
         @Override
@@ -136,7 +152,17 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     };
 
     public ResearchLabBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.RESEARCH_LAB.get(), pos, state);
+        super(((ResearchLabBlock) state.getBlock()).entityType(), pos, state);
+    }
+
+    /** The last age this lab can do projects of. */
+    public int highestAge() {
+        return ((ResearchLabBlock) getBlockState().getBlock()).highestAge();
+    }
+
+    /** The last age it can do projects of for its owner now. */
+    private int reach() {
+        return Math.min(age(), highestAge());
     }
 
     public ItemStackHandler samples() {
@@ -191,7 +217,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
      */
     public void pick(ResearchNode node) {
         long mask = mask();
-        if (mask < 0 || !ResearchQueue.canPick(node, mask, target, queue)) {
+        if (mask < 0 || !ResearchQueue.canPick(node, mask, reach(), target, queue)) {
             return;
         }
         if (node == target) {
@@ -224,7 +250,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             setChanged();
             return;
         }
-        if (!ResearchQueue.canQueue(node, mask, target, queue)) {
+        if (!ResearchQueue.canQueue(node, mask, reach(), target, queue)) {
             return;
         }
         queue.add(node);
@@ -249,13 +275,17 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         List<ResearchNode> keep = ResearchQueue.kept(queue, mask, target);
         queue.clear();
         queue.addAll(keep);
-        while (target == null && !queue.isEmpty()) {
-            ResearchNode next = queue.remove(0);
-            if (next.available(mask)) {
-                target = next;
-                cycle = 0;
-            }
+        ResearchNode next = target == null ? ResearchQueue.next(queue, mask, reach()) : null;
+        if (next != null) {
+            queue.remove(next);
+            target = next;
+            cycle = 0;
         }
+    }
+
+    /** The age the owner has reached. */
+    private int age() {
+        return level instanceof ServerLevel server ? ResearchLedger.get(server.getServer()).age(owner) : Ages.FIRST;
     }
 
     /** The owner's done mask, or -1 off the server or with no owner. */
@@ -269,7 +299,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ResearchLabBlockEntity lab) {
         if (level instanceof ServerLevel server) {
             lab.work(server);
-            int display = lab.display();
+            int display = lab.display().pack();
             if (display != lab.sentDisplay) {
                 lab.sentDisplay = display;
                 server.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
@@ -277,38 +307,36 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         }
     }
 
-    private static final int SHOW_TIER = 0x7;
-    private static final int SHOW_WORKING = 0x8;
-    private static final int SHOW_SAMPLE = 0x10;
-    private static final int SHOW_PAIR = 0x20;
-
     /**
-     * The hologram in one number: the wright tier on the projector (the tier of the part being
-     * researched, a Scout otherwise), whether the lab is working, and whether one sample or more lie in the bay.
+     * What the lab shows right now. It is working only while it really gets through a sample: with a
+     * project, and with samples in it that are good enough for that project.
      */
-    private int display() {
-        int count = samples.getStackInSlot(0).getCount();
-        boolean sample = count > 0;
-        boolean working = sample && target != null && owner != null && WrightsConfig.research();
-        int tier = WrightTier.SCOUT;
-        if (target != null && target.tier() >= WrightTier.RANGER) {
-            switch (target.group()) {
-                case CHASSIS, ROTOR, FABRICATOR, CORE -> tier = Math.min(WrightTier.APEX, target.tier());
-                default -> {
-                }
-            }
+    private LabDisplay display() {
+        ItemStack stack = samples.getStackInSlot(0);
+        int age = ResearchSampleItem.ageOf(stack);
+        boolean working = owner != null && WrightsConfig.research() && target != null && Research.sampleWorks(age, target)
+                && target.available(mask(), reach());
+        if (!working || !(level instanceof ServerLevel server)) {
+            return new LabDisplay(null, stack.getCount(), age, 0, owner != null && WrightsConfig.research() ? target : null);
         }
-        return tier | (working ? SHOW_WORKING : 0) | (sample ? SHOW_SAMPLE : 0) | (count > 1 ? SHOW_PAIR : 0);
+        int cost = Research.cost(target);
+        return new LabDisplay(target, stack.getCount(), age, LabDisplay.tenths(ResearchLedger.get(server.getServer()).points(owner, target, cost),
+                cycle, WrightsConfig.researchSampleTicks(), cost));
     }
 
-    /** Client side: the wright tier the hologram shows. */
-    public int shownTier() {
-        return Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, shownDisplay & SHOW_TIER));
+    /** Client side: what the lab shows. */
+    public LabDisplay shown() {
+        return shown;
+    }
+
+    /** Client side: the hologram over the projector. */
+    public LabHologram hologram() {
+        return hologram;
     }
 
     /** Client side: whether the lab is working through a sample. */
     public boolean shownWorking() {
-        return (shownDisplay & SHOW_WORKING) != 0;
+        return shown.project() != null;
     }
 
     /** Sample holders in the Analysis Bay, the front one first. */
@@ -317,14 +345,19 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     private static final float BAY_TICKS = 14.0F;
     private static final long LONG_AGO = -1000L;
 
-    /** Whether a sample lies in a holder: both are filled while the lab works, otherwise as many as were put in. */
-    private static boolean holderFilled(int display, int holder) {
-        return (display & (SHOW_WORKING | (holder == 0 ? SHOW_SAMPLE : SHOW_PAIR))) != 0;
+    /** Whether a sample lies in a holder: the front one with one sample in the lab, both with two or more. */
+    private static boolean holderFilled(LabDisplay display, int holder) {
+        return display.samples() > holder;
+    }
+
+    /** Client side: the age of the sample in a holder, or of the one that is just leaving it. */
+    public int shownSampleAge(int holder) {
+        return holderAge[holder];
     }
 
     /** Client side: how far the sample in a holder has appeared, 0 (none) to 1. */
     public float shownSample(int holder, float partialTick) {
-        return since(holderChanged[holder], partialTick, holderFilled(shownDisplay, holder));
+        return since(holderChanged[holder], partialTick, holderFilled(shown, holder));
     }
 
     /** Client side: how strongly the samples are being scanned, 0 (at rest) to 1. */
@@ -347,21 +380,28 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         return level == null ? 0L : level.getGameTime();
     }
 
-    private void show(int display) {
-        int before = shownDisplay;
-        shownDisplay = display;
+    private void show(LabDisplay display) {
+        LabDisplay before = shown;
+        shown = display;
+        for (int holder = 0; holder < BAY_HOLDERS; holder++) {
+            if (holderFilled(display, holder)) {
+                holderAge[holder] = display.sampleAge();
+            }
+        }
         if (!displayReceived) {
             displayReceived = true;
+            hologram.start(display.project());
             return;
         }
         long now = gameTime();
+        hologram.show(display.project(), now);
         for (int holder = 0; holder < BAY_HOLDERS; holder++) {
             if (holderFilled(before, holder) != holderFilled(display, holder)) {
                 holderChanged[holder] = now;
             }
         }
-        if (((before ^ display) & SHOW_WORKING) != 0) {
-            if ((before & SHOW_WORKING) != 0) {
+        if ((before.project() == null) != (display.project() == null)) {
+            if (before.project() != null) {
                 turned += now - workChanged;
             }
             workChanged = now;
@@ -372,7 +412,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("Display", display());
+        tag.putInt("Display", display().pack());
         return tag;
     }
 
@@ -384,7 +424,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         if (tag.contains("Display")) {
-            show(tag.getInt("Display"));
+            show(LabDisplay.unpack(tag.getInt("Display")));
         }
     }
 
@@ -401,9 +441,12 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             return;
         }
         if (target == null) {
-            if (!queue.isEmpty()) {
+            int waiting = queue.size();
+            if (waiting > 0) {
                 settle(ResearchLedger.get(server.getServer()).mask(owner));
-                setChanged();
+                if (queue.size() != waiting) {
+                    setChanged();
+                }
             }
             return;
         }
@@ -416,8 +459,20 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             setChanged();
             return;
         }
-        if (samples.getStackInSlot(0).isEmpty()) {
-            // Out of samples: the lab waits where it is.
+        if (!target.available(ledger.mask(owner), reach())) {
+            // Chosen before there were ages, or for a better lab. It waits, and lets a queued project that can start go first.
+            ResearchNode next = ResearchQueue.next(queue, ledger.mask(owner), reach());
+            if (next != null) {
+                queue.remove(next);
+                queue.add(0, target);
+                target = next;
+                cycle = 0;
+                setChanged();
+            }
+            return;
+        }
+        if (!Research.sampleWorks(ResearchSampleItem.ageOf(samples.getStackInSlot(0)), target)) {
+            // Out of samples, or the ones in it are of too early an age: the lab waits where it is and uses none.
             return;
         }
         cycle++;
@@ -479,7 +534,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.wrights.research_lab");
+        return getBlockState().getBlock().getName();
     }
 
     @Override

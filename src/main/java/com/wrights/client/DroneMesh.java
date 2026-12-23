@@ -203,8 +203,9 @@ public final class DroneMesh {
         }
     }
 
+    /** A name with a folder in it is another model's texture, as "block/research_lab/body". */
     private static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/drone/" + name + ".png");
+        return ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/" + (name.indexOf('/') < 0 ? "drone/" : "") + name + ".png");
     }
 
     public static DroneMesh parse(JsonObject json) {

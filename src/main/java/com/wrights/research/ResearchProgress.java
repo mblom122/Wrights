@@ -1,15 +1,76 @@
 package com.wrights.research;
 
 /**
- * One player's research: which projects are done, and how many samples have gone into each
- * of the others. No game classes, so it can be tested on its own.
+ * One player's research: which projects are done, how many samples have gone into each of the
+ * others, the age they have reached, and what they have built in it. No game classes, so it can be tested on its own.
  */
 public final class ResearchProgress {
+    /** Enough for any goal, and it still fits where the lab's screen is told of it. */
+    public static final int MOST_BUILT = 999_999_999;
+
     private long done;
+    private int age = Ages.FIRST;
+    private int built;
+    private boolean flown;
     private final int[] points = new int[ResearchNode.count()];
 
     public long mask() {
         return done;
+    }
+
+    /** The age reached, 1 (Scout) to 5 (Apex). */
+    public int age() {
+        return age;
+    }
+
+    /** Blocks this player's wrights have placed in this age. */
+    public int built() {
+        return built;
+    }
+
+    /** Whether a wright with every part of this age or better has placed a block in this age. */
+    public boolean flown() {
+        return flown;
+    }
+
+    /** Wrights placed blocks. {@code lowestPartTier} is the tier of the worst part on the one that did, 0 when none did. */
+    public void placed(int count, int lowestPartTier) {
+        built = (int) Math.min(MOST_BUILT, (long) built + Math.max(0, count));
+        flown |= count > 0 && lowestPartTier >= age;
+    }
+
+    /** Goes on to the next age, where building starts from nothing again. False in the last age. */
+    public boolean advance() {
+        if (age >= Ages.LAST) {
+            return false;
+        }
+        setAge(age + 1);
+        return true;
+    }
+
+    /** Puts the player in that age. What was built counts for the age it was built in, so it starts again. */
+    public void setAge(int age) {
+        this.age = Ages.clamp(age);
+        built = 0;
+        flown = false;
+    }
+
+    /** For loading: what was built in the age, as it was saved. */
+    public void restoreBuilt(int built, boolean flown) {
+        this.built = Math.clamp(built, 0, MOST_BUILT);
+        this.flown = flown;
+    }
+
+    /** The age a player from before there were ages starts in: that of the best wright part they have researched. */
+    public int impliedAge() {
+        int best = Ages.FIRST;
+        for (int i = 0; i < ResearchNode.count(); i++) {
+            ResearchNode node = ResearchNode.at(i);
+            if (node.part() && has(node)) {
+                best = Math.max(best, node.age());
+            }
+        }
+        return best;
     }
 
     public boolean has(ResearchNode node) {
@@ -25,13 +86,13 @@ public final class ResearchProgress {
     }
 
     /**
-     * Counts one more sample towards a project. Nothing is counted for a project that is done
-     * or that still waits on another one, so a lab can never skip ahead in the tree.
+     * Counts one more sample towards a project. Nothing is counted for a project that is done,
+     * that still waits on another one or that belongs to a later age, so a lab can never skip ahead.
      *
      * @return true when this sample finished the project
      */
     public boolean add(ResearchNode node, int cost) {
-        if (node == null || !node.available(done)) {
+        if (node == null || !node.available(done, age)) {
             return false;
         }
         if (points[node.ordinal()] < Math.max(1, cost) - 1) {
@@ -75,7 +136,7 @@ public final class ResearchProgress {
     }
 
     public boolean empty() {
-        if (done != 0) {
+        if (done != 0 || age != Ages.FIRST || built != 0 || flown) {
             return false;
         }
         for (int value : points) {

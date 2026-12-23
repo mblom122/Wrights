@@ -1406,12 +1406,12 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** The research projects this player has finished, one bit each in {@code ResearchNode} order. */
-    public record ResearchSync(long mask) implements CustomPacketPayload {
+    /** The research projects this player has finished, one bit each in {@code ResearchNode} order, and the age they have reached. */
+    public record ResearchSync(long mask, int age) implements CustomPacketPayload {
         public static final Type<ResearchSync> TYPE = payloadType("research_sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, ResearchSync> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> buf.writeVarLong(value.mask),
-                buf -> new ResearchSync(buf.readVarLong()));
+                (buf, value) -> buf.writeVarLong(value.mask).writeVarInt(value.age),
+                buf -> new ResearchSync(buf.readVarLong(), buf.readVarInt()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

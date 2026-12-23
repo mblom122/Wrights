@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "wrights:research_sample_tempest"
+    },
+    {
+      "item": "wrights:research_sample_tempest"
+    },
+    {
+      "item": "minecraft:netherite_scrap"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "id": "wrights:research_sample_apex",
+    "count": 2
+  }
+}

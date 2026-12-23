@@ -1,5 +1,7 @@
 package com.wrights.block;
 
+import java.util.function.Supplier;
+
 import javax.annotation.Nullable;
 
 import com.mojang.serialization.MapCodec;
@@ -35,35 +37,50 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The Research Lab block (the Holo-Forge). Right-click opens the research tree of the player who placed it.
- * Its Analysis Bay faces the player who placed it; the hologram over the projector is drawn by ResearchLabRenderer.
+ * A lab: the Basic Research Lab for projects of the first ages, or the Research Lab (the Holo-Forge) for all of them.
+ * Right-click opens the research map of the player who placed it. Its front faces the player who placed it; the
+ * samples, the hologram and the chalk are drawn by ResearchLabRenderer and BasicLabRenderer, where the block's {@link LabLook} says.
  */
 public class ResearchLabBlock extends BaseEntityBlock {
-    public static final MapCodec<ResearchLabBlock> CODEC = simpleCodec(ResearchLabBlock::new);
-    /** The side with the Analysis Bay. The model is built with it to the south. */
+    /** The front: the side with the Analysis Bay, or the open side of the desk. The models are built with it to the south. */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
-    /** Body, back console, projector and front console, in model pixels with the bay to the south. */
-    private static final double[][] PARTS = {
-            {0.0, 0.0, 0.0, 16.0, 11.0, 16.0},
-            {0.3, 11.0, 0.3, 11.4, 14.3, 3.2},
-            {3.3, 11.0, 3.1, 11.9, 12.3, 11.7},
-            {8.0, 11.0, 11.6, 14.4, 12.6, 15.3},
-    };
-    private static final VoxelShape SOUTH = shape(0);
-    private static final VoxelShape WEST = shape(1);
-    private static final VoxelShape NORTH = shape(2);
-    private static final VoxelShape EAST = shape(3);
+    private final MapCodec<ResearchLabBlock> codec;
+    private final int highestAge;
+    private final LabLook look;
+    private final Supplier<BlockEntityType<ResearchLabBlockEntity>> entity;
+    /** South, west, north and east. */
+    private final VoxelShape[] shapes = new VoxelShape[4];
 
-    public ResearchLabBlock(Properties properties) {
+    /** @param highestAge the last age it can do projects of */
+    public ResearchLabBlock(Properties properties, int highestAge, LabLook look, Supplier<BlockEntityType<ResearchLabBlockEntity>> entity) {
         super(properties.strength(3.0F, 6.0F).sound(SoundType.COPPER).mapColor(MapColor.COLOR_CYAN).noOcclusion());
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
+        this.codec = simpleCodec(p -> new ResearchLabBlock(p, highestAge, look, entity));
+        this.highestAge = highestAge;
+        this.look = look;
+        this.entity = entity;
+        for (int quarters = 0; quarters < 4; quarters++) {
+            shapes[quarters] = shape(quarters, look.solid());
+        }
     }
 
-    /** The parts turned clockwise (seen from above) by {@code quarters} quarter turns, as the blockstate turns the model. */
-    private static VoxelShape shape(int quarters) {
+    public int highestAge() {
+        return highestAge;
+    }
+
+    public LabLook look() {
+        return look;
+    }
+
+    BlockEntityType<ResearchLabBlockEntity> entityType() {
+        return entity.get();
+    }
+
+    /** The boxes turned clockwise (seen from above) by {@code quarters} quarter turns, as the blockstate turns the model. */
+    private static VoxelShape shape(int quarters, java.util.List<double[]> boxes) {
         VoxelShape out = Shapes.empty();
-        for (double[] p : PARTS) {
+        for (double[] p : boxes) {
             double x0 = p[0], z0 = p[2], x1 = p[3], z1 = p[5];
             for (int i = 0; i < quarters; i++) {
                 double nx0 = 16.0 - z1, nx1 = 16.0 - z0, nz0 = x0, nz1 = x1;
@@ -79,7 +96,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
 
     @Override
     protected MapCodec<ResearchLabBlock> codec() {
-        return CODEC;
+        return codec;
     }
 
     @Override
@@ -106,16 +123,16 @@ public class ResearchLabBlock extends BaseEntityBlock {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (state.getValue(FACING)) {
-            case WEST -> WEST;
-            case NORTH -> NORTH;
-            case EAST -> EAST;
-            default -> SOUTH;
+            case WEST -> shapes[1];
+            case NORTH -> shapes[2];
+            case EAST -> shapes[3];
+            default -> shapes[0];
         };
     }
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return look.baked() ? RenderShape.MODEL : RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override
@@ -126,7 +143,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.RESEARCH_LAB.get(), ResearchLabBlockEntity::serverTick);
+        return level.isClientSide ? null : createTickerHelper(type, entityType(), ResearchLabBlockEntity::serverTick);
     }
 
     @Override
@@ -150,6 +167,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
                 buffer.writeBlockPos(pos);
                 buffer.writeBoolean(mine);
                 buffer.writeUtf(ownerName, 64);
+                buffer.writeVarInt(highestAge);
             });
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

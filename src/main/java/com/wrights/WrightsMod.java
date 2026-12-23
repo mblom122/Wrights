@@ -74,6 +74,10 @@ public class WrightsMod {
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.RESEARCH_LAB.get(),
                 (lab, side) -> lab.samples());
+        event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK,
+                ModBlockEntities.BASIC_RESEARCH_LAB.get(),
+                (lab, side) -> lab.samples());
         event.registerItem(
                 Capabilities.EnergyStorage.ITEM,
                 (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),

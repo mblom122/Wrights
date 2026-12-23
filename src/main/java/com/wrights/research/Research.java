@@ -27,6 +27,8 @@ import com.wrights.util.Messages;
 public final class Research {
     /** What the server last said this client's player has finished. Only read on the client. */
     private static volatile long clientMask;
+    /** The age the server last said this client's player has reached. Only read on the client. */
+    private static volatile int clientAge = Ages.FIRST;
     /** False from joining a world until the server has said what is finished. Only read on the client. */
     private static volatile boolean clientReady;
 
@@ -94,9 +96,15 @@ public final class Research {
         return top;
     }
 
+    /** What a project is called. A chassis project has the name of its item, so the two never differ. */
+    public static Component name(ResearchNode node) {
+        return node.group() == ResearchNode.Group.CHASSIS ? com.wrights.drone.PartSlot.CHASSIS.item(node.tier()).getDescription()
+                : Component.translatable(node.nameKey());
+    }
+
     /** "Needs research: Mining". */
     public static Component needs(ResearchNode node) {
-        return Component.translatable("message.wrights.research_needed", Component.translatable(node.nameKey()));
+        return Component.translatable("message.wrights.research_needed", name(node));
     }
 
     /** Samples this project costs on this server. */
@@ -104,14 +112,26 @@ public final class Research {
         return node.cost(WrightsConfig.researchCostPercent());
     }
 
-    public static void acceptClient(long mask) {
+    /** Whether a sample of that age is good enough for this project: one of its own age, or of a later one. */
+    public static boolean sampleWorks(int sampleAge, ResearchNode node) {
+        return node != null && node.takes(sampleAge);
+    }
+
+    /** The age this client's player has reached. */
+    public static int clientAge() {
+        return clientAge;
+    }
+
+    public static void acceptClient(long mask, int age) {
         clientMask = mask;
+        clientAge = Ages.clamp(age);
         clientReady = true;
     }
 
     /** A new world is being joined: what the last one said no longer counts. */
     public static void resetClient() {
         clientMask = 0L;
+        clientAge = Ages.FIRST;
         clientReady = false;
     }
 
@@ -124,8 +144,8 @@ public final class Research {
         if (player == null) {
             return;
         }
-        long mask = ResearchLedger.get(player.getServer()).mask(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.ResearchSync(mask));
+        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.ResearchSync(ledger.mask(player.getUUID()), ledger.age(player.getUUID())));
     }
 
     /** A lab finished a project for this player. They are told if they are online, wherever they are. */
@@ -135,7 +155,7 @@ public final class Research {
             return;
         }
         sync(player);
-        player.sendSystemMessage(Component.translatable("message.wrights.research_done", Component.translatable(node.nameKey()))
+        player.sendSystemMessage(Component.translatable("message.wrights.research_done", name(node))
                 .withStyle(ChatFormatting.GREEN));
         player.playNotifySound(SoundEvents.PLAYER_LEVELUP, player.getSoundSource(), 0.6F, 1.3F);
     }

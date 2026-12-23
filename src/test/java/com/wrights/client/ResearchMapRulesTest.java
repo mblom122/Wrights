@@ -1,0 +1,153 @@
+package com.wrights.client;
+
+import static com.wrights.research.ResearchNode.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.wrights.client.ResearchMapRules.Act;
+import com.wrights.client.ResearchMapRules.Look;
+import com.wrights.client.ResearchMapRules.Wait;
+import com.wrights.client.ResearchMapRules.Why;
+import com.wrights.research.ResearchNode;
+
+class ResearchMapRulesTest {
+    private static long done(ResearchNode... nodes) {
+        long mask = 0;
+        for (var node : nodes) {
+            mask |= node.bit();
+        }
+        return mask;
+    }
+
+    private static ResearchMapRules lab(long mask, int age, ResearchNode target, ResearchNode... queue) {
+        return new ResearchMapRules(mask, age, target, List.of(queue), true, 5, 5);
+    }
+
+    @Test
+    void whatAProjectLooksLike() {
+        var lab = lab(done(BLUEPRINTS), 1, null);
+        assertEquals(Look.FOUND, lab.look(BLUEPRINTS));
+        assertEquals(Look.OPEN, lab.look(SHAPE));
+        assertEquals(Look.LATER, lab.look(MIRROR));
+        assertEquals(Look.UNKNOWN, lab.look(EXCHANGE));
+        assertEquals(Look.UNKNOWN, lab.look(CHASSIS_APEX));
+        assertEquals(Look.RUNNING, lab(0, 1, SHAPE).look(SHAPE));
+        // What it needs is on its way, so it can be queued already.
+        assertEquals(Look.OPEN, lab(0, 1, SHAPE).look(EXCHANGE));
+        assertEquals(Look.OPEN, lab(0, 1, MINING, SHAPE).look(EXCHANGE));
+        // Found before there were ages, and later than the player's age now.
+        assertEquals(Look.FOUND, lab(done(CHASSIS_APEX), 1, null).look(CHASSIS_APEX));
+    }
+
+    @Test
+    void theButtonDoesOneThing() {
+        assertEquals(Act.RESEARCH, lab(0, 1, null).act(SHAPE));
+        assertEquals(Act.QUEUE, lab(0, 1, MINING).act(SHAPE));
+        assertEquals(Act.QUEUE, lab(0, 1, SHAPE).act(EXCHANGE));
+        assertEquals(Act.STOP, lab(0, 1, SHAPE).act(SHAPE));
+        assertEquals(Act.REMOVE, lab(0, 1, MINING, SHAPE).act(SHAPE));
+        assertEquals(Act.NONE, lab(done(SHAPE), 1, null).act(SHAPE));
+    }
+
+    @Test
+    void aGreyButtonSaysWhy() {
+        assertEquals(Why.FOUND, lab(done(SHAPE), 1, null).why(SHAPE));
+        assertEquals(Why.NEEDS, lab(0, 1, null).why(EXCHANGE));
+        assertEquals(List.of(SHAPE), lab(0, 1, null).missing(EXCHANGE));
+        assertEquals(List.of(MODULES), lab(done(MINING), 2, null).missing(SCANNING));
+        assertEquals(Why.LATER, lab(done(BLUEPRINTS), 1, null).why(MIRROR));
+        assertEquals(Why.FULL, lab(0, 1, SHAPE, MINING, MODULES, BLUEPRINTS, SOLAR).why(PERSONAL_PORT));
+        assertEquals(Why.NONE, lab(0, 1, null).why(SHAPE));
+    }
+
+    @Test
+    void someoneElsesLabCanOnlyBeRead() {
+        var lab = new ResearchMapRules(0, 1, MINING, List.of(SHAPE, MODULES), false, 5, 5);
+        for (var node : ResearchNode.values()) {
+            assertEquals(Act.NONE, lab.act(node), node.id());
+            assertFalse(lab.canUp(node) || lab.canDown(node) || lab.canQueue(node), node.id());
+        }
+        assertEquals(Why.NOT_YOURS, lab.why(SOLAR));
+    }
+
+    @Test
+    void theFirstInLineMovesUpIntoTheLab() {
+        var lab = lab(0, 1, MINING, SHAPE, EXCHANGE, MODULES);
+        assertTrue(lab.canUp(SHAPE));
+        assertFalse(lab.canUp(EXCHANGE), "It would come before Shape, which it needs");
+        assertTrue(lab.canUp(MODULES));
+        assertTrue(lab.canDown(EXCHANGE));
+        assertFalse(lab.canDown(MODULES));
+        assertFalse(lab(0, 1, SHAPE, EXCHANGE).canUp(EXCHANGE), "It needs what the lab is on");
+    }
+
+    @Test
+    void theLabSaysWhatItWaitsFor() {
+        assertEquals(Wait.NOTHING, lab(0, 2, CORE_RANGER).waits());
+        assertEquals(Wait.NOTHING, lab(0, 2, null).waits());
+        assertEquals(Wait.SAMPLES, new ResearchMapRules(0, 2, CORE_RANGER, List.of(), true, 1, 5).waits());
+        assertEquals(Wait.SAMPLES, new ResearchMapRules(0, 2, CORE_RANGER, List.of(), true, 0, 5).waits());
+        assertEquals(Wait.AGE, lab(done(CORE_RANGER), 1, CORE_VECTOR).waits());
+    }
+
+    @Test
+    void newThingsAreCountedOnce() {
+        assertEquals(List.of(EXCHANGE), ResearchMapRules.fresh(0, 1, done(SHAPE), 1));
+        assertEquals(List.of(), ResearchMapRules.fresh(0, 1, done(BLUEPRINTS), 1), "Mirror is of a later age");
+        assertTrue(ResearchMapRules.fresh(done(BLUEPRINTS), 1, done(BLUEPRINTS), 2).contains(MIRROR));
+        assertEquals(List.of(), ResearchMapRules.fresh(done(SHAPE), 1, done(SHAPE), 1));
+        assertEquals(List.of(), ResearchMapRules.fresh(done(SHAPE), 1, 0, 1), "Taken away by a command");
+    }
+
+    @Test
+    void itOpensWhereThereIsSomethingToDo() {
+        assertEquals(CORE_RANGER, lab(0, 2, CORE_RANGER).start());
+        assertEquals(MINING, lab(done(SHAPE, BLUEPRINTS, EXCHANGE, PERSONAL_PORT, SOLAR), 1, null).start());
+        assertNull(lab(ResearchNode.all(), 5, null).start());
+    }
+
+    private static ResearchMapRules basic(long mask, int age, ResearchNode target, ResearchNode... queue) {
+        return new ResearchMapRules(mask, age, target, List.of(queue), true, 5, 2);
+    }
+
+    @Test
+    void aBasicLabShowsLaterProjectsButCannotDoThem() {
+        long mask = done(CHASSIS_RANGER);
+        var lab = basic(mask, 3, null);
+        assertEquals(Look.OPEN, lab.look(CHASSIS_VECTOR), "It looks as it does in any lab");
+        assertEquals(Act.NONE, lab.act(CHASSIS_VECTOR));
+        assertEquals(Why.LAB, lab.why(CHASSIS_VECTOR));
+        assertFalse(lab.canQueue(CHASSIS_VECTOR));
+        assertEquals(Why.LAB, basic(0, 1, null).why(CORE_APEX));
+        assertEquals(Act.RESEARCH, lab.act(CORE_RANGER));
+        assertEquals(Act.QUEUE, basic(mask, 3, CORE_RANGER).act(ROTOR_RANGER));
+        assertEquals(Why.FOUND, basic(done(CHASSIS_VECTOR), 3, null).why(CHASSIS_VECTOR));
+        assertEquals(Act.RESEARCH, lab(mask, 3, null).act(CHASSIS_VECTOR));
+    }
+
+    @Test
+    void aProjectTooLateForABasicLabWaitsAndCanBeTakenOut() {
+        long mask = done(CHASSIS_RANGER);
+        assertEquals(Wait.LAB, basic(mask, 3, CHASSIS_VECTOR).waits());
+        assertEquals(Act.STOP, basic(mask, 3, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
+        assertEquals(Act.REMOVE, basic(mask, 3, MINING, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
+        assertFalse(basic(mask, 3, MINING, CHASSIS_VECTOR).canUp(CHASSIS_VECTOR));
+        assertEquals(Wait.NOTHING, basic(mask, 3, MINING).waits());
+    }
+
+    @Test
+    void aBasicLabStartsOnSomethingItCanDo() {
+        long first = 0;
+        for (var node : ResearchNode.values()) {
+            first |= node.age() <= 2 ? node.bit() : 0;
+        }
+        assertNull(basic(first, 3, null).start());
+        assertTrue(lab(first, 3, null).start().age() == 3);
+    }
+}

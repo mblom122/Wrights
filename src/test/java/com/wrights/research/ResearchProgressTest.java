@@ -157,6 +157,7 @@ class ResearchProgressTest {
         assertEquals(0, progress.points(ResearchNode.SCANNING, cost));
 
         research(progress, ResearchNode.MODULES);
+        progress.setAge(2);
         research(progress, ResearchNode.SCANNING);
         assertTrue(progress.has(ResearchNode.SCANNING));
     }
@@ -201,6 +202,7 @@ class ResearchProgressTest {
     void aLowerCostFinishesOnTheNextSample() {
         // The server made research cheaper while a project was part done.
         ResearchProgress progress = new ResearchProgress();
+        progress.setAge(2);
         for (int i = 0; i < 10; i++) {
             progress.add(ResearchNode.CHASSIS_VECTOR.needs().get(0), 100);
         }
@@ -273,5 +275,156 @@ class ResearchProgressTest {
         assertEquals(0, progress.saved(null));
         progress.restore(null, 3);
         assertTrue(progress.empty());
+    }
+
+    @Test
+    void aProjectOfALaterAgeTakesNoSamples() {
+        ResearchProgress progress = new ResearchProgress();
+        assertFalse(progress.add(ResearchNode.CORE_RANGER, 1));
+        assertTrue(progress.empty());
+        progress.setAge(2);
+        assertTrue(progress.add(ResearchNode.CORE_RANGER, 1));
+    }
+
+    @Test
+    void onlyAFullWrightOfTheAgeCountsAsFlown() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.placed(3, 0);
+        assertEquals(3, progress.built());
+        assertFalse(progress.flown());
+        progress.placed(1, 1);
+        assertTrue(progress.flown());
+        progress.setAge(3);
+        progress.placed(1, 2);
+        assertFalse(progress.flown());
+        progress.placed(1, 4);
+        assertTrue(progress.flown(), "A better wright counts too");
+        // One weak block does not take it back.
+        progress.placed(1, 1);
+        assertTrue(progress.flown());
+    }
+
+    @Test
+    void builtBlocksNeverWrap() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.placed(Integer.MAX_VALUE, 1);
+        progress.placed(Integer.MAX_VALUE, 1);
+        assertTrue(progress.built() > 0);
+        progress.placed(-5, 1);
+        assertTrue(progress.built() > 0);
+    }
+
+    @Test
+    void theNextAgeStartsCountingAgain() {
+        ResearchProgress progress = new ResearchProgress();
+        research(progress, ResearchNode.MINING);
+        progress.placed(700, 1);
+        assertTrue(progress.advance());
+        assertEquals(2, progress.age());
+        assertEquals(0, progress.built());
+        assertFalse(progress.flown());
+        assertTrue(progress.has(ResearchNode.MINING));
+        assertTrue(progress.advance());
+        assertTrue(progress.advance());
+        assertTrue(progress.advance());
+        assertEquals(5, progress.age());
+        progress.placed(9, 5);
+        assertFalse(progress.advance());
+        assertEquals(5, progress.age());
+        assertEquals(9, progress.built());
+    }
+
+    @Test
+    void anAgeOutsideTheFiveIsPulledIn() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.setAge(0);
+        assertEquals(1, progress.age());
+        progress.setAge(9);
+        assertEquals(5, progress.age());
+    }
+
+    @Test
+    void builtBlocksAloneAreWorthSaving() {
+        ResearchProgress progress = new ResearchProgress();
+        assertTrue(progress.empty());
+        progress.placed(1, 0);
+        assertFalse(progress.empty());
+        ResearchProgress later = new ResearchProgress();
+        later.setAge(2);
+        assertFalse(later.empty());
+    }
+
+    @Test
+    void anOldWorldStartsAtTheAgeOfItsBestPart() {
+        ResearchProgress progress = new ResearchProgress();
+        assertEquals(1, progress.impliedAge());
+        // Only parts count: these could be had at once before there were ages.
+        progress.finish(ResearchNode.MIRROR);
+        progress.finish(ResearchNode.ENERGY_UPGRADE_3);
+        assertEquals(1, progress.impliedAge());
+        progress.finish(ResearchNode.CORE_VECTOR);
+        progress.finish(ResearchNode.CHASSIS_RANGER);
+        assertEquals(3, progress.impliedAge());
+    }
+
+    private static net.minecraft.nbt.CompoundTag oldWorld(java.util.UUID player, String... done) {
+        var entry = new net.minecraft.nbt.CompoundTag();
+        entry.putUUID("id", player);
+        var list = new net.minecraft.nbt.ListTag();
+        for (String id : done) {
+            list.add(net.minecraft.nbt.StringTag.valueOf(id));
+        }
+        entry.put("done", list);
+        var points = new net.minecraft.nbt.CompoundTag();
+        points.putInt("chassis_tempest", 7);
+        entry.put("points", points);
+        var players = new net.minecraft.nbt.ListTag();
+        players.add(entry);
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.put("players", players);
+        return tag;
+    }
+
+    @Test
+    void anOldWorldKeepsEverythingAndGetsItsAge() {
+        var player = java.util.UUID.randomUUID();
+        ResearchLedger ledger = ResearchLedger.load(oldWorld(player, "chassis_ranger", "chassis_vector", "energy_upgrade_3", "mirror"), null);
+        assertEquals(3, ledger.age(player));
+        assertTrue(ledger.has(player, ResearchNode.CHASSIS_VECTOR));
+        assertTrue(ledger.has(player, ResearchNode.ENERGY_UPGRADE_3), "Finished projects of a later age stay finished");
+        assertTrue(ledger.has(player, ResearchNode.MIRROR));
+        assertEquals(7, ledger.points(player, ResearchNode.CHASSIS_TEMPEST, 16));
+        assertEquals(1, ResearchLedger.load(oldWorld(player, "mirror"), null).age(player));
+    }
+
+    @Test
+    void aPlayerFromBeforeTheBasicLabKeepsTheResearchLab() {
+        var player = java.util.UUID.randomUUID();
+        assertTrue(ResearchLedger.load(oldWorld(player, "mirror"), null).has(player, ResearchNode.RESEARCH_LAB));
+        assertFalse(ResearchLedger.load(oldWorld(player), null).has(player, ResearchNode.RESEARCH_LAB), "Nothing was finished");
+        for (int age = 1; age <= 5; age++) {
+            var tag = oldWorld(player, "mining");
+            tag.getList("players", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putInt("age", age);
+            ResearchLedger ledger = ResearchLedger.load(tag, null);
+            assertEquals(age >= 3, ledger.has(player, ResearchNode.RESEARCH_LAB), "age " + age);
+            assertEquals(age, ledger.age(player));
+        }
+    }
+
+    @Test
+    void theLedgerSavesTheAgeAsItIs() {
+        var player = java.util.UUID.randomUUID();
+        ResearchLedger ledger = ResearchLedger.load(oldWorld(player, "chassis_vector"), null);
+        ledger.setAge(player, 2);
+        ledger.placed(player, 40, 2);
+        ResearchLedger again = ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), null), null);
+        assertEquals(2, again.age(player), "A saved age is not worked out again");
+        assertEquals(40, again.built(player));
+        assertTrue(again.flown(player));
+
+        var builder = java.util.UUID.randomUUID();
+        again.placed(builder, 5, 0);
+        assertEquals(5, ResearchLedger.load(again.save(new net.minecraft.nbt.CompoundTag(), null), null).built(builder));
+        assertEquals(1, again.age(null));
     }
 }

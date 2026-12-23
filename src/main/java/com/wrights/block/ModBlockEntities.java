@@ -15,6 +15,8 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ResearchLabBlockEntity>> RESEARCH_LAB = TYPES.register("research_lab",
             () -> BlockEntityType.Builder.of(ResearchLabBlockEntity::new, ModBlocks.RESEARCH_LAB.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ResearchLabBlockEntity>> BASIC_RESEARCH_LAB = TYPES.register("basic_research_lab",
+            () -> BlockEntityType.Builder.of(ResearchLabBlockEntity::new, ModBlocks.BASIC_RESEARCH_LAB.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BasicAssemblerBlockEntity>> BASIC_ASSEMBLER = TYPES.register("basic_assembler",
             () -> BlockEntityType.Builder.of(BasicAssemblerBlockEntity::new, ModBlocks.BASIC_ASSEMBLER.get()).build(null));

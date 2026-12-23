@@ -3,8 +3,8 @@
   "category": "misc",
   "pattern": [
     "GAG",
-    "CRC",
-    "III"
+    "CBC",
+    "OOO"
   ],
   "key": {
     "G": {
@@ -16,11 +16,11 @@
     "C": {
       "item": "minecraft:copper_ingot"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "B": {
+      "item": "wrights:basic_research_lab"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "O": {
+      "item": "minecraft:gold_ingot"
     }
   },
   "result": {

@@ -42,9 +42,10 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());
                 output.accept(ModBlocks.WRIGHTPORT_ITEM.get());
+                output.accept(ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
                 output.accept(ModBlocks.RESEARCH_LAB_ITEM.get());
                 output.accept(ModBlocks.BASIC_ASSEMBLER_ITEM.get());
-                output.accept(ModItems.RESEARCH_SAMPLE.get());
+                ModItems.SAMPLES.forEach(sample -> output.accept(sample.get()));
             })
             .build());
 

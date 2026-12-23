@@ -42,7 +42,7 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     static final String ASSEMBLER_BASIC = "assembler_basic";
     /** Items with a mesh of their own, named by item id (art/tools/export_items.py). */
     private static final List<String> GEAR = List.of("fuel_module", "solar_module", "kinetic_module", "scanning_module",
-            "energy_upgrade", "bay_upgrade", "blueprint", "blueprint_folder");
+            "energy_upgrade", "bay_upgrade", "blueprint", "blueprint_folder", "research_lab", "basic_research_lab");
     /** File prefix per tier, Scout to Apex. */
     private static final String[] TIERS = {"scout", "ranger", "vector", "tempest", "apex"};
 
@@ -80,6 +80,11 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     /** The mesh of a module, the blueprint or the blueprint folder by item id. Null until resources load. */
     public static DroneMesh gear(String id) {
         return meshes.get("basic_assembler".equals(id) ? ASSEMBLER_BASIC : id);
+    }
+
+    /** The mesh with that file name. Null until resources load. */
+    static DroneMesh named(String name) {
+        return meshes.get(name);
     }
 
     /** The inner frame of every wright. Null until resources load. */

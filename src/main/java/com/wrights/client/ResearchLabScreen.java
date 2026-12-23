@@ -3,302 +3,886 @@ package com.wrights.client;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
-import com.wrights.block.ResearchLabBlockEntity;
+import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.client.ResearchMapRules.Act;
+import com.wrights.client.ResearchMapRules.Look;
+import com.wrights.client.ResearchMapRules.Wait;
+import com.wrights.client.ResearchMapRules.Why;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
-import com.wrights.item.WrightItem;
+import com.wrights.item.ResearchSampleItem;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.research.Ages;
+import com.wrights.research.Breakthrough;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
-import com.wrights.research.ResearchNode.Group;
+import com.wrights.research.ResearchNode.Branch;
 
 /**
- * The Research Lab: a circuit board that opens on three category buttons, each leading to the
- * research tree of that category, with tabs to go straight from one tree to another. Beside it the
- * project under the mouse, this lab's samples and progress, and its queue. Click a project to
- * research it now, Shift+click to queue it.
+ * The Research Lab: a map with the lab in the middle, one ring for each age and a quarter for each
+ * branch. Click a project for its card and the one button on it, Shift+click to queue it. The bar
+ * below has what the lab is on, its queue, and the way to the next age ({@link AgePage}).
  */
 public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "textures/gui/research_lab.png");
-
-    /** Sizes of a category's icon: on its button and on its tab. */
-    private static final int BIG = 80;
-    private static final int SMALL = 16;
-
-    private static final int CARD_X = 14;
-    private static final int CARD_Y = 50;
-    private static final int CARD_W = 98;
-    private static final int CARD_H = 208;
-    private static final int CARD_GAP = 4;
-
-    private static final int TAB_Y = 49;
-    private static final int TAB_H = 20;
-    private static final int BACK_X = 14;
-    private static final int BACK_W = 24;
-    private static final int TAB_X = 41;
-    private static final int TAB_W = 90;
-    private static final int TAB_STEP = 92;
-
-    private static final int CHIP = 24;
-    private static final int TRACE = PixelUi.rgb(20, 70, 76);
-    private static final int TRACE_ON = PixelUi.rgb(60, 200, 110);
-    private static final int ROW_DIM = PixelUi.rgb(90, 150, 160);
+    private static final int SPACE = 0xFF060C13;
+    private static final int GRID = 0xFF0F2A35;
+    private static final int OUTLINE = 0xC0040810;
+    private static final int WARNING = 0xFFFFA62B;
+    /** From this zoom on projects have names and pictures. */
+    private static final double NEAR = 0.6;
+    private static final double START_ZOOM = MapNames.OPEN_ZOOM;
+    private static final double HOME_ZOOM = 0.7;
+    private static final float R = 21;
+    private static final float R_SELECTED = 27;
+    private static final float BRANCH_NAME = 1.4F;
+    /** Names go over the pictures, which stand up to 60 out of the screen. */
+    private static final float OVER_ITEMS = 70;
+    /** Windows over the map. Slots and what is in them come up to 260 by themselves. */
+    private static final float WINDOW = 140;
+    private static final int FRESH_MILLIS = 6000;
+    private static final int DOUBLE_CLICK = 300;
     private static final int TIP_W = 200;
-    /** The colour of an empty slot, laid over items the lab has no use for. */
-    private static final int FADED = PixelUi.alpha(PixelUi.rgb(92, 97, 104), 0xB8);
-    private static final int QUEUE_X = 328;
-    private static final int QUEUE_Y = 117;
-    private static final int QUEUE_ROW = 14;
-    private static final int QUEUE_W = 168;
-    private static final int STOP_X = 364;
-    private static final int STOP_Y = 192;
-    private static final int STOP_W = 132;
-    private static final int STOP_H = 14;
 
-    /** A button on the first page, and the tree it opens. */
-    private enum Category {
-        CONTROLLER(PixelUi.ORANGE, Group.BUILDING, Group.TOOLS),
-        WRIGHTS(PixelUi.CYAN, Group.CHASSIS, Group.ROTOR, Group.FABRICATOR, Group.CORE),
-        WRIGHTPORTS(PixelUi.YELLOW, Group.PORTS, Group.PORT_MODULE, Group.BAY_UPGRADE, Group.ENERGY_UPGRADE);
+    private static final Branch[] BRANCHES = Branch.values();
+    private static final ResearchNode[] NODES = ResearchNode.values();
 
-        final int accent;
-        final List<Group> groups;
-        final List<ResearchNode> nodes = new ArrayList<>();
+    private final ResearchMapLayout places = ResearchMapLayout.build(List.of(NODES));
+    private final MapView view = new MapView(places.bounds());
+    private final Map<ResearchNode, ResearchPicture> pictures = new EnumMap<>(ResearchNode.class);
+    private final Map<ResearchNode, ItemStack> items = new EnumMap<>(ResearchNode.class);
+    private final Map<Branch, ItemStack> branchItems = new EnumMap<>(Branch.class);
+    private final ItemStack labItem;
+    private ResearchLabLayout layout;
+    private ResearchMapRules rules;
 
-        Category(int accent, Group... groups) {
-            this.accent = accent;
-            this.groups = List.of(groups);
-            for (Group group : groups) {
-                nodes.addAll(group.nodes());
-            }
-        }
+    @Nullable
+    private ResearchNode selected;
+    private boolean samplesOpen;
+    private boolean agesOpen;
+    /** The project the sample panel last opened itself for, so it does not come back after the player closed it. */
+    @Nullable
+    private ResearchNode askedFor;
+    /** The queue place whose buttons are out, or -1. */
+    private int moving = -1;
 
-        static Category of(ResearchNode node) {
-            for (Category category : CATEGORIES) {
-                if (category.nodes.contains(node)) {
-                    return category;
-                }
-            }
-            return CONTROLLER;
-        }
+    private boolean started;
+    private long knownMask;
+    private int knownAge;
+    private List<ResearchNode> fresh = List.of();
+    private long freshUntil;
 
-        /** The item whose model is its icon. */
-        ItemStack item() {
-            return switch (this) {
-                case CONTROLLER -> new ItemStack(ModItems.CONTROLLER.get());
-                case WRIGHTS -> WrightItem.tierStack(WrightTier.APEX);
-                case WRIGHTPORTS -> new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get());
-            };
-        }
-
-        String nameKey() {
-            return "screen.wrights.lab_cat." + name().toLowerCase(Locale.ROOT);
-        }
-
-        int done(long mask) {
-            int done = 0;
-            for (ResearchNode node : nodes) {
-                done += node.done(mask) ? 1 : 0;
-            }
-            return done;
-        }
-
-        /** Projects that can be started now. */
-        int open(long mask) {
-            int open = 0;
-            for (ResearchNode node : nodes) {
-                open += node.available(mask) ? 1 : 0;
-            }
-            return open;
-        }
-
-        int cardX() {
-            return CARD_X + ordinal() * (CARD_W + CARD_GAP);
-        }
-
-        int cardY() {
-            return CARD_Y;
-        }
-
-        int tabX() {
-            return TAB_X + ordinal() * TAB_STEP;
-        }
-    }
-
-    private static final Category[] CATEGORIES = Category.values();
-
-    /**
-     * One chip on the board, centred on (x, y): a project, or something known from the start
-     * ({@code node} null). {@code from} is the known thing its first project branches off, if any.
-     */
-    private record Chip(Category category, Group group, int x, int y, ResearchNode node, String label, String icon, int tier, Chip from) {
-        boolean base() {
-            return node == null;
-        }
-    }
-
-    /** The heading in front of a row of chips. */
-    private record Heading(Category category, Group group, int y) {
-    }
-
-    private final Map<Category, ItemStack> icons = new EnumMap<>(Category.class);
-    private final List<Chip> chips = new ArrayList<>();
-    private final List<Heading> headings = new ArrayList<>();
-    /** The open tree, or null on the page with the category buttons. */
-    private Category open;
+    private boolean pressed;
+    /** A press that began on this screen's own things. The slots hear nothing of it. */
+    private boolean ownPress;
+    private double dragged;
+    private long lastEmptyClick;
+    private long lastFrame = Util.getMillis();
 
     public ResearchLabScreen(ResearchLabMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        labItem = new ItemStack(menu.labAge() < Ages.LAST ? ModBlocks.BASIC_RESEARCH_LAB.get() : ModBlocks.RESEARCH_LAB.get());
         this.imageWidth = ResearchLabMenu.WIDTH;
         this.imageHeight = ResearchLabMenu.HEIGHT;
-        for (Category category : CATEGORIES) {
-            icons.put(category, category.item());
+        for (ResearchNode node : NODES) {
+            ResearchPicture picture = ResearchPicture.of(node);
+            pictures.put(node, picture);
+            items.put(node, picture.stack());
         }
-        buildController();
-        buildWrights();
-        buildWrightports();
+        branchItems.put(Branch.CONTROLLER, new ItemStack(ModItems.CONTROLLER.get()));
+        branchItems.put(Branch.WRIGHTS, com.wrights.item.WrightItem.tierStack(WrightTier.APEX));
+        branchItems.put(Branch.PORTS, new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get()));
+        menu.showSlots(false);
+        rules = read();
     }
 
-    // ------------------------------------------------------------------ the three trees
-
-    /** The Build tools branch off Place, known from the start. Below them Mining and the module slots lead to Scanning. */
-    private void buildController() {
-        headings.add(new Heading(Category.CONTROLLER, Group.BUILDING, 92));
-        Chip place = new Chip(Category.CONTROLLER, Group.BUILDING, portX(0), 92, null, lang("menu.wrights.sub_place"), "place", 0, null);
-        chips.add(place);
-        controllerChip(ResearchNode.SHAPE, 1, 92, place);
-        controllerChip(ResearchNode.EXCHANGE, 2, 92, null);
-        controllerChip(ResearchNode.BLUEPRINTS, 1, 137, place);
-        controllerChip(ResearchNode.MIRROR, 2, 137, null);
-        headings.add(new Heading(Category.CONTROLLER, Group.TOOLS, 182));
-        controllerChip(ResearchNode.MINING, 0, 182, null);
-        controllerChip(ResearchNode.MODULES, 0, 227, null);
-        controllerChip(ResearchNode.SCANNING, 1, 204, null);
-        controllerChip(ResearchNode.ASSEMBLER_FAST_1, 2, 227, null);
-        controllerChip(ResearchNode.ASSEMBLER_FAST_2, 3, 227, null);
+    @Override
+    protected void init() {
+        super.init();
+        layout = ResearchLabLayout.of(this.width, this.height);
+        leftPos = layout.slotsLeft();
+        topPos = layout.window().y();
+        view.place(layout.map().x(), layout.map().y(), layout.map().w(), layout.map().h());
     }
 
-    private void controllerChip(ResearchNode node, int column, int y, Chip from) {
-        chips.add(new Chip(Category.CONTROLLER, node.group(), portX(column), y, node, lang(node.nameKey() + ".short"), toolIcon(node), 0, from));
+    private static MutableComponent text(String key, Object... values) {
+        return Component.translatable("screen.wrights.lab_" + key, values);
     }
 
-    /** One row per part, Scout to Apex. */
-    private void buildWrights() {
-        int row = 0;
-        for (Group group : Category.WRIGHTS.groups) {
-            int y = 92 + row++ * 45;
-            headings.add(new Heading(Category.WRIGHTS, group, y));
-            Chip scout = new Chip(Category.WRIGHTS, group, 104, y, null, tierLabel(WrightTier.SCOUT), partIcon(group), WrightTier.SCOUT, null);
-            chips.add(scout);
-            int column = 1;
-            for (ResearchNode node : group.nodes()) {
-                chips.add(new Chip(Category.WRIGHTS, group, 104 + column++ * 47, y, node, tierLabel(node.tier()), partIcon(group), node.tier(), scout));
+    private static Component name(ResearchNode node) {
+        return Research.name(node);
+    }
+
+    private ResearchMapRules read() {
+        return new ResearchMapRules(menu.doneMask(), menu.age(), menu.target(), menu.queue(), menu.mine(), menu.sampleAge(), menu.labAge());
+    }
+
+    // ------------------------------------------------------------------ what changes by itself
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        rules = read();
+        if (!menu.ready()) {
+            return;
+        }
+        if (!started) {
+            started = true;
+            ResearchNode start = rules.start();
+            if (start == null) {
+                view.jumpTo(0, 0, START_ZOOM);
+            } else if (rules.target() != null) {
+                view.jumpTo(places.at(start).x(), places.at(start).y(), START_ZOOM);
+            } else {
+                double[] middle = middle(start.branch());
+                view.jumpTo(middle[0], middle[1], START_ZOOM);
+            }
+        } else {
+            List<ResearchNode> found = ResearchMapRules.fresh(knownMask, knownAge, rules.mask(), rules.reach());
+            if (!found.isEmpty()) {
+                fresh = found;
+                freshUntil = Util.getMillis() + FRESH_MILLIS;
             }
         }
-    }
+        knownMask = rules.mask();
+        knownAge = rules.reach();
 
-    /** The two ports, the generator modules on one bus from the module slots, and how many upgrades of each kind a port takes. */
-    private void buildWrightports() {
-        headings.add(new Heading(Category.WRIGHTPORTS, Group.PORTS, 92));
-        chips.add(new Chip(Category.WRIGHTPORTS, Group.PORTS, portX(0), 92, null, lang("screen.wrights.lab_base_wrightport"), "hangar", 0, null));
-        int column = 1;
-        for (ResearchNode node : Group.PORTS.nodes()) {
-            chips.add(new Chip(Category.WRIGHTPORTS, Group.PORTS, portX(column++), 92, node, lang("screen.wrights.lab_personal"), "port", 0, null));
-        }
-        headings.add(new Heading(Category.WRIGHTPORTS, Group.PORT_MODULE, 137));
-        Chip slots = new Chip(Category.WRIGHTPORTS, Group.PORT_MODULE, portX(0), 137, null, lang("screen.wrights.lab_base_slots"), "chip", 0, null);
-        chips.add(slots);
-        chips.add(new Chip(Category.WRIGHTPORTS, Group.PORT_MODULE, portX(1), 137, null, lang("screen.wrights.lab_base_fuel"), "flame", 0, slots));
-        column = 2;
-        for (ResearchNode node : Group.PORT_MODULE.nodes()) {
-            chips.add(new Chip(Category.WRIGHTPORTS, Group.PORT_MODULE, portX(column++), 137, node, lang(node.nameKey() + ".short"), toolIcon(node), 0, slots));
-        }
-        buildLevels(Category.WRIGHTPORTS, Group.BAY_UPGRADE, "drone", 182);
-        buildLevels(Category.WRIGHTPORTS, Group.ENERGY_UPGRADE, "battery", 227);
-    }
-
-    private static int portX(int column) {
-        return 110 + column * 60;
-    }
-
-    private void buildLevels(Category category, Group group, String icon, int y) {
-        headings.add(new Heading(category, group, y));
-        int column = 0;
-        for (ResearchNode node : group.nodes()) {
-            chips.add(new Chip(category, group, portX(column++), y, node, lang(node.nameKey() + ".short"), icon, 0, null));
+        if (rules.mine() && rules.waits() == Wait.SAMPLES) {
+            if (askedFor != rules.target() && !agesOpen) {
+                askedFor = rules.target();
+                showSamples(true);
+            }
+        } else {
+            askedFor = null;
         }
     }
 
-    private static String lang(String key) {
-        return Component.translatable(key).getString();
+    private void showSamples(boolean open) {
+        samplesOpen = open;
+        menu.showSlots(open && !agesOpen);
     }
 
-    private static String tierLabel(int tier) {
-        return lang(WrightTier.nameKey(tier));
+    private void showAges(boolean open) {
+        agesOpen = open;
+        menu.showSlots(samplesOpen && !open);
     }
 
-    private static String partIcon(Group group) {
-        return switch (group) {
-            case CHASSIS -> "chassis";
-            case ROTOR -> "rotor";
-            case FABRICATOR -> "fab";
-            default -> "core";
-        };
+    /** The middle of what the player can see of a branch. */
+    private double[] middle(Branch branch) {
+        for (int pass = 0; pass < 2; pass++) {
+            double x = 0;
+            double y = 0;
+            int count = 0;
+            for (ResearchNode node : NODES) {
+                Look look = rules.look(node);
+                boolean use = pass == 1 || look == Look.OPEN || look == Look.RUNNING;
+                if (node.branch() == branch && use) {
+                    x += places.at(node).x();
+                    y += places.at(node).y();
+                    count++;
+                }
+            }
+            if (count > 0) {
+                return new double[] {x / count, y / count};
+            }
+        }
+        return new double[] {0, 0};
     }
 
-    private static String rowIcon(Group group) {
-        return switch (group) {
-            case BUILDING -> "place";
-            case TOOLS -> "pick";
-            case CHASSIS, ROTOR, FABRICATOR, CORE -> partIcon(group);
-            case PORTS -> "hangar";
-            case PORT_MODULE -> "chip";
-            case ENERGY_UPGRADE -> "battery";
-            case BAY_UPGRADE -> "drone";
-        };
-    }
-
-    private static String toolIcon(ResearchNode node) {
-        return switch (node) {
-            case SHAPE -> "shape";
-            case BLUEPRINTS -> "plans";
-            case EXCHANGE -> "exchange";
-            case MIRROR -> "mirror";
-            case MINING -> "pickaxe";
-            case MODULES -> "chip";
-            case SCANNING -> "radar";
-            case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> "chassis";
-            case SOLAR -> "sun";
-            case KINETIC -> "kinetic";
-            default -> "chip";
-        };
+    /** How far a project is, 0 to 1, counting the sample the lab is working on. */
+    private float progressOf(ResearchNode node) {
+        float points = menu.points(node);
+        if (node == rules.target() && rules.waits() == Wait.NOTHING) {
+            points += menu.progress();
+        }
+        return Math.clamp(points / Math.max(1, Research.cost(node)), 0F, 1F);
     }
 
     // ------------------------------------------------------------------ drawing
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
+        long now = Util.getMillis();
+        view.tick(Math.min(0.25, (now - lastFrame) / 1000.0));
+        lastFrame = now;
+        HoloDraw draw = new HoloDraw(graphics);
+        Area window = layout.window();
+        draw.framed(window.x(), window.y(), window.w(), window.h(), 5, HoloStyle.PANEL_TOP, HoloStyle.PANEL_SOLID, HoloStyle.EDGE);
+        draw.framed(window.x() + 2, window.y() + 2, window.w() - 4, window.h() - 4, 4, HoloStyle.PANEL_TOP, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
+        graphics.flush();
+        if (agesOpen) {
+            AgePage.render(draw, layout.agePage(), status(), rules.mine(), mouseX, mouseY);
+            return;
+        }
+        topBar(draw, mouseX, mouseY);
+        map(draw, mouseX, mouseY, now);
+        bottomBar(draw, mouseX, mouseY, now);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0F, 0F, WINDOW);
+        overMap(draw, mouseX, mouseY, now);
+        if (samplesOpen) {
+            samplePanel(draw);
+        } else if (selected != null) {
+            card(draw, mouseX, mouseY);
+        }
+        graphics.flush();
+        graphics.pose().popPose();
     }
 
-    /** Research Samples stand out in the player's inventory; everything else there is faded, as the lab has no use for it. */
+    private Breakthrough.Status status() {
+        return Breakthrough.status(minecraft.player, rules.age(), menu.built(), menu.flown(), rules.mask());
+    }
+
+    private void topBar(HoloDraw draw, int mouseX, int mouseY) {
+        Area title = layout.title();
+        draw.text(text("title"), title.x(), title.y() + 6, title.w(), 1.1F, HoloStyle.TEXT);
+        Branch inView = branchInView();
+        for (Branch branch : BRANCHES) {
+            Area at = layout.branches().get(branch.ordinal());
+            draw.button(at.x(), at.y(), at.w(), at.h(), branch == inView, at.has(mouseX, mouseY));
+            boolean named = at.w() >= ResearchLabLayout.NAMED_BRANCH;
+            float x = named ? at.x() + 12 : at.x() + at.w() / 2F;
+            branchPicture(draw, branch, x, at.y() + at.h() / 2F, 16);
+            if (named) {
+                draw.text(Component.translatable(branch.nameKey()), at.x() + 23, at.y() + 6, at.w() - 27, 0.9F, HoloStyle.TEXT);
+            }
+        }
+        Area at = layout.samples();
+        ItemStack stack = menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).getItem();
+        boolean asks = rules.waits() == Wait.SAMPLES;
+        draw.button(at.x(), at.y(), at.w(), at.h(), samplesOpen, at.has(mouseX, mouseY));
+        draw.item(stack.isEmpty() ? sampleFor(rules.target()) : stack, at.x() + 13, at.y() + at.h() / 2F, 16);
+        draw.text(Component.literal("x " + stack.getCount()), at.x() + 25, at.y() + 6, at.w() - 30, 1F, asks ? WARNING : HoloStyle.TEXT);
+    }
+
+    private static ItemStack sampleFor(@Nullable ResearchNode node) {
+        return new ItemStack(ModItems.sample(node == null ? Ages.FIRST : node.age()));
+    }
+
+    /** The scissor counts real GUI pixels, also when the screen is drawn smaller. */
+    private void clip(GuiGraphics graphics, Area area) {
+        float factor = WrightsGuiScale.factor();
+        graphics.enableScissor(
+                Math.round((area.x() - this.width / 2F) * factor + this.width / 2F),
+                Math.round((area.y() - this.height / 2F) * factor + this.height / 2F),
+                Math.round((area.x() + area.w() - this.width / 2F) * factor + this.width / 2F),
+                Math.round((area.y() + area.h() - this.height / 2F) * factor + this.height / 2F));
+    }
+
+    private float sx(ResearchNode node) {
+        return (float) view.toScreenX(places.at(node).x());
+    }
+
+    private float sy(ResearchNode node) {
+        return (float) view.toScreenY(places.at(node).y());
+    }
+
+    private void map(HoloDraw draw, int mouseX, int mouseY, long now) {
+        GuiGraphics graphics = draw.graphics;
+        Area map = layout.map();
+        clip(graphics, map);
+        draw.rect(map.x(), map.y(), map.w(), map.h(), SPACE);
+        float left = (float) view.toScreenX(0);
+        float top = (float) view.toScreenY(0);
+        for (float x = map.x() + Math.floorMod(Math.round(left) - map.x(), 14); x < map.x() + map.w(); x += 14) {
+            draw.rect(x, map.y(), 1, map.h(), GRID);
+        }
+        for (float y = map.y() + Math.floorMod(Math.round(top) - map.y(), 14); y < map.y() + map.h(); y += 14) {
+            draw.rect(map.x(), y, map.w(), 1, GRID);
+        }
+        rings(draw, left, top);
+        lines(draw, now);
+        graphics.flush();
+
+        float zoom = (float) view.zoom();
+        boolean near = zoom >= NEAR;
+        draw.platform(left, top, R_SELECTED * zoom, false, false);
+        if (near) {
+            draw.item(labItem, left, top - 9 * zoom, 30 * zoom);
+        }
+        ResearchNode over = nodeAt(mouseX, mouseY);
+        for (ResearchNode node : NODES) {
+            if (node != selected) {
+                project(draw, node, zoom, node == over, now);
+            }
+        }
+        if (selected != null) {
+            project(draw, selected, zoom, selected == over, now);
+        }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0F, 0F, OVER_ITEMS);
+        ringNames(draw, left, top, zoom);
+        if (near) {
+            label(draw, labItem.getHoverName(), left, top + 15 * zoom, 90 * zoom, zoom, HoloStyle.LIGHT_CYAN);
+        } else {
+            branchNames(draw);
+        }
+        names(left, top, zoom, near).forEach((node, at) -> caption(draw, node, at, zoom));
+        graphics.flush();
+        graphics.pose().popPose();
+        graphics.disableScissor();
+    }
+
+    private void rings(HoloDraw draw, float x, float y) {
+        float zoom = (float) view.zoom();
+        float innerX = 0;
+        float innerY = 0;
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            float rx = (float) places.ring(age).rx() * zoom;
+            float ry = (float) places.ring(age).ry() * zoom;
+            boolean reached = age <= rules.age();
+            int color = Ages.color(age);
+            if (reached) {
+                draw.band(x, y, rx, ry, innerX, innerY, HoloDraw.alpha(color, 0.07F));
+            }
+            draw.ellipse(x, y, rx, ry, reached ? 1.6F : 1.2F, !reached, HoloDraw.alpha(color, reached ? 0.85F : 0.4F));
+            innerX = rx;
+            innerY = ry;
+        }
+    }
+
+    private float ringNameY(int age, float y, float zoom) {
+        return y + (float) places.ring(age).ry() * zoom - 4;
+    }
+
+    private void ringNames(HoloDraw draw, float x, float y, float zoom) {
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            label(draw, Component.translatable(Ages.nameKey(age)), x, ringNameY(age, y, zoom), 80, 1F,
+                    HoloDraw.alpha(Ages.color(age), age <= rules.age() ? 1F : 0.65F));
+        }
+    }
+
+    /** Seen from far away: each branch's name out in its quarter, kept inside the window. */
+    private void branchNames(HoloDraw draw) {
+        for (Branch branch : BRANCHES) {
+            var at = branchName(branch);
+            label(draw, Component.translatable(branch.nameKey()), (float) at.x(), (float) at.y(), 90, BRANCH_NAME, HoloStyle.TEXT);
+        }
+    }
+
+    private ResearchMapLayout.Spot branchName(Branch branch) {
+        Area map = layout.map();
+        var ring = places.ring(Ages.LAST);
+        boolean left = branch == Branch.CONTROLLER || branch == Branch.PORTS;
+        boolean up = branch == Branch.CONTROLLER || branch == Branch.WRIGHTS;
+        double x = view.toScreenX((left ? -0.72 : 0.72) * ring.rx());
+        double y = view.toScreenY((up ? -0.72 : 0.72) * ring.ry());
+        // The zoom buttons are in the corner below to the right.
+        return new ResearchMapLayout.Spot(Math.clamp(x, map.x() + 40, map.x() + map.w() - 52), Math.clamp(y, map.y() + 12, map.y() + map.h() - 44));
+    }
+
+    /** Text on a dark strip, with its middle at x. */
+    private static void label(HoloDraw draw, Component text, float x, float y, float room, float scale, int color) {
+        float width = Math.min(room, draw.font.width(text) * scale);
+        draw.box(x - width / 2 - 3, y - 1.5F, width + 6, 8 * scale + 3, 2, OUTLINE, OUTLINE);
+        draw.graphics.flush();
+        draw.centered(text, x, y, room, scale, color);
+    }
+
+    private void lines(HoloDraw draw, long now) {
+        // The brightest go last, so they lie on top where two cross.
+        for (Look pass : new Look[] {Look.UNKNOWN, Look.LATER, Look.OPEN, Look.RUNNING, Look.FOUND}) {
+            for (ResearchNode node : NODES) {
+                if (rules.look(node) != pass) {
+                    continue;
+                }
+                for (ResearchNode need : node.needs()) {
+                    float x1 = sx(need);
+                    float y1 = sy(need);
+                    float x2 = sx(node);
+                    float y2 = sy(node);
+                    draw.line(x1, y1, x2, y2, 4, OUTLINE);
+                    boolean working = pass == Look.RUNNING && rules.waits() == Wait.NOTHING;
+                    switch (pass) {
+                        case FOUND -> draw.line(x1, y1, x2, y2, 2, HoloStyle.CYAN);
+                        case OPEN, RUNNING -> draw.dashes(x1, y1, x2, y2, 2, 5, working ? now % 1000 / 100F : 0, HoloStyle.CYAN);
+                        case LATER -> draw.dashes(x1, y1, x2, y2, 2, 5, 0, Ages.color(node.age()));
+                        case UNKNOWN -> draw.dashes(x1, y1, x2, y2, 2, 5, 0, HoloStyle.EDGE);
+                    }
+                }
+            }
+        }
+    }
+
+    private void project(HoloDraw draw, ResearchNode node, float zoom, boolean hover, long now) {
+        float x = sx(node);
+        float y = sy(node);
+        Area map = layout.map();
+        float reach = 60 * zoom;
+        if (x < map.x() - reach || x > map.x() + map.w() + reach || y < map.y() - reach || y > map.y() + map.h() + reach) {
+            return;
+        }
+        Look look = rules.look(node);
+        boolean unknown = look == Look.UNKNOWN;
+        boolean on = node == selected;
+        float r = (on ? R_SELECTED : unknown ? R * 0.75F : R) * zoom;
+        if (now < freshUntil && fresh.contains(node)) {
+            draw.halo(x, y, r, AgePage.GOOD, 0.6F + 0.3F * (float) Math.sin(now / 180.0));
+        } else if (hover && !on) {
+            draw.halo(x, y, r, HoloStyle.LIGHT_CYAN, 0.45F);
+        }
+        draw.platform(x, y, r, on, unknown || look == Look.LATER);
+        if (look == Look.LATER && !on) {
+            draw.rim(x, y, r, Ages.color(node.age()));
+        } else if (look == Look.FOUND && !on) {
+            draw.rim(x, y, r, HoloDraw.alpha(HoloStyle.CYAN, 0.6F));
+        } else if (look == Look.RUNNING && !on) {
+            draw.rim(x, y, r, HoloStyle.LIGHT_CYAN);
+        }
+        draw.graphics.flush();
+        if (zoom < NEAR) {
+            return;
+        }
+        if (unknown) {
+            over(draw, () -> draw.centered(Component.literal("?"), x, y - 6 * zoom, 30, 1.5F * zoom, on ? HoloStyle.TEXT : HoloStyle.MUTED));
+            over(draw, () -> corners(draw, node, x, y, r, zoom));
+            return;
+        }
+        picture(draw, node, x, y - r * 0.5F, r * 1.75F, on, look == Look.LATER);
+        over(draw, () -> corners(draw, node, x, y, r, zoom));
+    }
+
+    private static void over(HoloDraw draw, Runnable what) {
+        draw.graphics.pose().pushPose();
+        draw.graphics.pose().translate(0F, 0F, OVER_ITEMS);
+        what.run();
+        draw.graphics.flush();
+        draw.graphics.pose().popPose();
+    }
+
+    /** What a project unlocks, with its middle at x, y. */
+    private void picture(HoloDraw draw, ResearchNode node, float x, float y, float size, boolean bright, boolean grey) {
+        String tool = pictures.get(node).tool();
+        if (tool != null) {
+            float w = size * 1.2F;
+            float h = w * 92F / 112F;
+            draw.icon(tool + (grey ? "_g" : "_c"), x - w / 2, y - h / 2, w, h, bright ? HoloStyle.SELECTED_BRIGHT : 1F);
+        } else {
+            draw.item(items.get(node), x, y, size);
+        }
+    }
+
+    /** The strips of the names, and of the other words on the map, at this moment. */
+    private Map<ResearchNode, MapNames.Box> names(float left, float top, float zoom, boolean near) {
+        List<MapNames.Box> taken = new ArrayList<>();
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            taken.add(strip(Component.translatable(Ages.nameKey(age)), left, ringNameY(age, top, zoom), 80, 1F));
+        }
+        if (near) {
+            taken.add(strip(labItem.getHoverName(), left, top + 15 * zoom, 90 * zoom, zoom));
+        } else {
+            for (Branch branch : BRANCHES) {
+                var at = branchName(branch);
+                taken.add(strip(Component.translatable(branch.nameKey()), (float) at.x(), (float) at.y(), 90, BRANCH_NAME));
+            }
+        }
+        for (Area at : List.of(layout.zoomIn(), layout.zoomOut())) {
+            taken.add(new MapNames.Box(at.x(), at.y(), at.w(), at.h()));
+        }
+        taken.add(hintStrip());
+        List<MapNames.Wish<ResearchNode>> wishes = new ArrayList<>();
+        for (ResearchNode node : NODES) {
+            Look look = rules.look(node);
+            if (look == Look.UNKNOWN || look == Look.LATER && !near && node != selected) {
+                continue;
+            }
+            int rank = node == selected ? 0 : switch (look) {
+                case RUNNING -> 1;
+                case OPEN -> 2;
+                case FOUND -> 3;
+                default -> 4;
+            };
+            wishes.add(MapNames.wish(node, sx(node), sy(node), (node == selected ? R_SELECTED : R) * zoom, zoom, font.width(name(node)), mark(look), look == Look.RUNNING, rank));
+        }
+        return MapNames.place(wishes, taken);
+    }
+
+    private MapNames.Box strip(Component text, float x, float y, float room, float scale) {
+        float width = Math.min(room, font.width(text) * scale);
+        return new MapNames.Box(x - width / 2 - 3, y - 1.5F, width + 6, 8 * scale + 3);
+    }
+
+    /** Room for the tick or the lock before a name. */
+    private static float mark(Look look) {
+        return look == Look.LATER || look == Look.FOUND ? 11 : 0;
+    }
+
+    /** Name and state of a project. */
+    private void caption(HoloDraw draw, ResearchNode node, MapNames.Box at, float zoom) {
+        Look look = rules.look(node);
+        float scale = MapNames.scale(zoom);
+        int color = look == Look.LATER ? Ages.color(node.age()) : look == Look.FOUND ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT;
+        float side = mark(look);
+        float left = (float) at.x() + MapNames.SIDE;
+        float y = (float) at.y() + MapNames.RIM;
+        draw.box((float) at.x(), (float) at.y(), (float) at.w(), 8 * scale + 2 * MapNames.RIM, 2, OUTLINE, OUTLINE);
+        draw.graphics.flush();
+        if (look == Look.FOUND) {
+            draw.tick(left, y, AgePage.GOOD);
+        } else if (look == Look.LATER) {
+            draw.lock(left + 1, y);
+        }
+        draw.text(name(node), left + side, y, MapNames.room(zoom, side), scale, color);
+        if (look == Look.RUNNING) {
+            float middle = (float) (at.x() + at.w() / 2);
+            draw.bar(middle - 20, y + 8 * scale + 3, 40, 3, 8, progressOf(node), rules.waits() == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
+        }
+    }
+
+    /** On a platform's corners, close up: its category, and its place in the queue. */
+    private void corners(HoloDraw draw, ResearchNode node, float x, float y, float r, float zoom) {
+        float size = 12 * zoom;
+        float left = x - r * 1.05F;
+        float up = y - r * 1.2F;
+        draw.framed(left, up, size, size, 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.EDGE);
+        draw.graphics.flush();
+        branchPicture(draw, node.branch(), left + size / 2, up + size / 2, 10 * zoom);
+        int queued = rules.queue().indexOf(node) + 1;
+        if (queued > 0) {
+            draw.framed(x + 14 * zoom, y - 27 * zoom, 11, 11, 2, HoloStyle.ON_FILL, HoloStyle.ON_FILL, HoloStyle.CYAN);
+            draw.graphics.flush();
+            draw.centered(Component.literal(String.valueOf(queued)), x + 14 * zoom + 5.5F, y - 27 * zoom + 2, 10, 0.9F, HoloStyle.TEXT);
+        }
+    }
+
+    /** The picture on a category's button, with its middle at x, y. */
+    private void branchPicture(HoloDraw draw, Branch branch, float x, float y, float size) {
+        if (branchItems.containsKey(branch)) {
+            draw.item(branchItems.get(branch), x, y, size);
+        } else {
+            float w = size * 17 / 16;
+            draw.icon("pit_c", x - w / 2, y - w * 14 / 34, w, w * 14 / 17, 1F);
+        }
+    }
+
+    /** The category the map shows now: the open project's, or the quarter in the middle. None from far away or over the lab. */
+    @Nullable
+    private Branch branchInView() {
+        if (view.zoom() < NEAR) {
+            return null;
+        }
+        if (selected != null) {
+            return selected.branch();
+        }
+        Area map = layout.map();
+        double x = view.toMapX(map.x() + map.w() / 2.0);
+        double y = view.toMapY(map.y() + map.h() / 2.0);
+        if (Math.hypot(x, y) < 2 * R) {
+            return null;
+        }
+        return y < 0 ? x < 0 ? Branch.CONTROLLER : Branch.WRIGHTS : x < 0 ? Branch.PORTS : Branch.DIGGING;
+    }
+
+    /** Category and age of a project. */
+    private static MutableComponent where(ResearchNode node) {
+        return text("where", Component.translatable(node.branch().nameKey()), Component.translatable(Ages.nameKey(node.age())));
+    }
+
+    /** The small things on the map's window: zoom, whose lab it is, what is new. */
+    private void overMap(HoloDraw draw, int mouseX, int mouseY, long now) {
+        Area map = layout.map();
+        Area out = layout.zoomOut();
+        Area in = layout.zoomIn();
+        draw.button(out.x(), out.y(), out.w(), out.h(), false, out.has(mouseX, mouseY));
+        draw.button(in.x(), in.y(), in.w(), in.h(), false, in.has(mouseX, mouseY));
+        draw.rect(out.x() + 5, out.y() + 8, 8, 2, HoloStyle.TEXT);
+        draw.rect(in.x() + 5, in.y() + 8, 8, 2, HoloStyle.TEXT);
+        draw.rect(in.x() + 8, in.y() + 5, 2, 8, HoloStyle.TEXT);
+        if (!rules.mine()) {
+            Component whose = text("read_only", menu.ownerName());
+            float room = map.w() - 20;
+            label(draw, whose, map.x() + 8 + Math.min(room, draw.font.width(whose)) / 2F, map.y() + 6, room, 1F, WARNING);
+        }
+        if (now < freshUntil) {
+            Component news = fresh.size() == 1 ? text("fresh_one") : text("fresh", fresh.size());
+            label(draw, news, map.x() + map.w() / 2F, map.y() + 20, map.w() - 40, 1.5F, AgePage.GOOD);
+        }
+        Component hint = text("hint");
+        label(draw, hint, map.x() + 8 + draw.font.width(hint) * 0.375F, map.y() + map.h() - 10, map.w() - 70, 0.75F, HoloStyle.MUTED);
+        draw.graphics.flush();
+    }
+
+    private MapNames.Box hintStrip() {
+        Component hint = text("hint");
+        Area map = layout.map();
+        return strip(hint, map.x() + 8 + font.width(hint) * 0.375F, map.y() + map.h() - 10, map.w() - 70, 0.75F);
+    }
+
+    private void bottomBar(HoloDraw draw, int mouseX, int mouseY, long now) {
+        Area run = layout.running();
+        ResearchNode target = rules.target();
+        if (target == null) {
+            draw.text(text("nothing"), run.x() + 6, run.y() + 5, run.w() - 10, 0.9F, HoloStyle.TEXT);
+            if (rules.mine()) {
+                draw.text(text("nothing_hint"), run.x() + 6, run.y() + 15, run.w() - 10, 0.75F, HoloStyle.MUTED);
+            }
+        } else {
+            if (run.has(mouseX, mouseY)) {
+                draw.framed(run.x(), run.y(), run.w(), run.h(), 3, HoloStyle.ON_FILL, HoloStyle.ON_FILL, HoloStyle.CYAN);
+                draw.graphics.flush();
+            }
+            picture(draw, target, run.x() + 15, run.y() + run.h() / 2F, 20, false, false);
+            float x = run.x() + 30;
+            float room = run.w() - 33;
+            Wait waits = rules.waits();
+            draw.text(waits == Wait.NOTHING ? name(target) : waiting(), x, run.y() + 4, room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
+            int cost = Research.cost(target);
+            draw.bar(x, run.y() + 16, 62, 6, 10, progressOf(target), waits == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
+            draw.text(Component.literal(menu.points(target) + "/" + cost), x + 65, run.y() + 15, room - 65, 0.85F, HoloStyle.TEXT);
+        }
+
+        List<ResearchNode> queue = rules.queue();
+        moving = queuePlace(mouseX, mouseY);
+        for (int i = 0; i < layout.queue().size(); i++) {
+            Area at = layout.queue().get(i);
+            if (i < queue.size()) {
+                draw.button(at.x(), at.y(), at.w(), at.h(), false, moving == i || at.has(mouseX, mouseY));
+                picture(draw, queue.get(i), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 16, false, queue.get(i).age() > rules.reach());
+            } else {
+                int color = HoloStyle.EDGE;
+                draw.dashes(at.x(), at.y() + 0.5F, at.x() + at.w(), at.y() + 0.5F, 1, 2, 0, color);
+                draw.dashes(at.x(), at.y() + at.h() - 0.5F, at.x() + at.w(), at.y() + at.h() - 0.5F, 1, 2, 0, color);
+                draw.dashes(at.x() + 0.5F, at.y(), at.x() + 0.5F, at.y() + at.h(), 1, 2, 0, color);
+                draw.dashes(at.x() + at.w() - 0.5F, at.y(), at.x() + at.w() - 0.5F, at.y() + at.h(), 1, 2, 0, color);
+                draw.rect(at.x() + 8, at.y() + 10.5F, 6, 1, color);
+                draw.rect(at.x() + 10.5F, at.y() + 8, 1, 6, color);
+            }
+        }
+        draw.graphics.flush();
+        if (moving >= 0) {
+            moveButtons(draw, queue.get(moving), mouseX, mouseY);
+        }
+
+        if (layout.goals() != null) {
+            goalBar(draw, layout.goals());
+        }
+        Area see = layout.seeGoals();
+        draw.button(see.x(), see.y(), see.w(), see.h(), false, see.has(mouseX, mouseY));
+        draw.centered(text("see_goals"), see.x() + see.w() / 2F, see.y() + 6, see.w() - 8, 1F, HoloStyle.TEXT);
+        draw.graphics.flush();
+    }
+
+    private Component waiting() {
+        ResearchNode target = rules.target();
+        return switch (rules.waits()) {
+            case LAB -> needsLab();
+            case AGE -> text("waits_age", Component.translatable(Ages.nameKey(target.age())));
+            default -> text("put_in", Component.translatable(WrightTier.nameKey(target.age())));
+        };
+    }
+
+    private static Component needsLab() {
+        return text("needs_lab", name(ResearchNode.RESEARCH_LAB));
+    }
+
+    /** How many of the age's projects are found, with a mark where there are enough. */
+    private void goalBar(HoloDraw draw, Area at) {
+        int age = rules.age();
+        int all = ResearchNode.ofAge(age).size();
+        int found = Ages.found(age, rules.mask());
+        int goal = status().goals().foundGoal();
+        boolean last = age >= Ages.LAST;
+        Component line = last ? text("age_count", Component.translatable(Ages.nameKey(age)), found, all)
+                : text("age_count", Component.translatable(Ages.nameKey(age)), found, goal);
+        draw.text(line, at.x(), at.y() + 3, at.w(), 0.85F, HoloStyle.TEXT);
+        float width = 120;
+        draw.bar(at.x(), at.y() + 14, width, 6, all, (float) found / Math.max(1, all), Ages.color(age));
+        if (!last) {
+            float mark = at.x() + (width + 1) * goal / Math.max(1, all) - 1;
+            draw.rect(mark - 0.5F, at.y() + 12, 1.5F, 10, HoloStyle.TEXT);
+        }
+    }
+
+    /** Sooner, later and away, over the queued project under the mouse. */
+    private void moveButtons(HoloDraw draw, ResearchNode node, int mouseX, int mouseY) {
+        draw.graphics.pose().pushPose();
+        draw.graphics.pose().translate(0F, 0F, WINDOW);
+        List<Area> buttons = layout.queueButtons(moving);
+        boolean[] can = {rules.canUp(node), rules.canDown(node), true};
+        String[] signs = {"<", ">", "x"};
+        for (int i = 0; i < 3; i++) {
+            Area at = buttons.get(i);
+            boolean hover = can[i] && at.has(mouseX, mouseY);
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 1, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
+            draw.graphics.flush();
+            draw.centered(Component.literal(signs[i]), at.x() + at.w() / 2F + 0.5F, at.y() + 2, 10, 1F,
+                    !can[i] ? HoloStyle.INNER_EDGE : i == 2 ? AgePage.BAD : HoloStyle.TEXT);
+        }
+        draw.graphics.flush();
+        draw.graphics.pose().popPose();
+    }
+
+    private void card(HoloDraw draw, int mouseX, int mouseY) {
+        ResearchNode node = selected;
+        Area card = layout.card();
+        Look look = rules.look(node);
+        Area map = layout.map();
+        float nx = sx(node);
+        float ny = sy(node);
+        if (map.has(nx, ny) && nx < card.x() - 8) {
+            clip(draw.graphics, map);
+            float r = R_SELECTED * (float) view.zoom();
+            draw.line(nx + r, ny, card.x() - 8, card.y() + 24, 1.5F, HoloStyle.LIGHT_CYAN);
+            draw.line(card.x() - 8, card.y() + 24, card.x(), card.y() + 24, 1.5F, HoloStyle.LIGHT_CYAN);
+            draw.graphics.flush();
+            draw.graphics.disableScissor();
+        }
+        draw.framed(card.x(), card.y(), card.w(), card.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
+        draw.graphics.flush();
+        float x = card.x() + 8;
+        float room = card.w() - 16;
+        boolean unknown = look == Look.UNKNOWN;
+        if (unknown) {
+            draw.platform(x + 17, card.y() + 28, 17, false, true);
+            draw.centered(Component.literal("?"), x + 17, card.y() + 21, 20, 1.5F, HoloStyle.MUTED);
+        } else {
+            draw.platform(x + 17, card.y() + 28, 17, false, look == Look.LATER);
+            picture(draw, node, x + 17, card.y() + 21, 28, false, look == Look.LATER);
+        }
+        title(draw, unknown ? text("unknown") : name(node), x + 40, card.y() + 7, room - 40);
+        draw.text(where(node), x + 40, card.y() + 33, room - 40, 0.85F, Ages.color(node.age()));
+
+        Area button = cardButton();
+        float bottom = button.y() - 4;
+        if (look != Look.FOUND) {
+            int cost = Research.cost(node);
+            bottom -= 11;
+            Component samples = look == Look.RUNNING && rules.waits() == Wait.NOTHING
+                    ? text("next_sample", menu.points(node), cost, WrightsHud.clock(menu.secondsLeft()))
+                    : text("samples_needed", menu.points(node), cost, Component.translatable(WrightTier.nameKey(node.age())));
+            draw.item(sampleFor(node), x + 5, bottom + 4, 12);
+            draw.text(samples, x + 14, bottom, room - 14, 0.85F, HoloStyle.TEXT);
+        }
+        float top = card.y() + 46;
+        Component about = unknown ? needsFirst(node) : Component.translatable(node.textKey());
+        List<ResearchNode> opens = node.opens();
+        // On a small screen the words about it go before the pictures.
+        if (!opens.isEmpty() && AgePage.linesOf(draw, about, room) * 8 <= bottom - 32 - top) {
+            bottom -= 30;
+            draw.text(text("then"), x, bottom, room, 0.75F, HoloStyle.MUTED);
+            for (int i = 0; i < Math.min(5, opens.size()); i++) {
+                ResearchNode next = opens.get(i);
+                float at = x + 9 + i * 24;
+                draw.framed(at - 9, bottom + 8, 19, 19, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+                draw.graphics.flush();
+                if (known(next)) {
+                    picture(draw, next, at + 0.5F, bottom + 17.5F, 14, false, false);
+                } else {
+                    draw.centered(Component.literal("?"), at + 0.5F, bottom + 14, 14, 1F, HoloStyle.MUTED);
+                }
+            }
+        }
+        AgePage.lines(draw, about, x, top, room, (int) ((bottom - 2 - top) / 8));
+
+        Act act = rules.act(node);
+        float middle = button.x() + button.w() / 2F;
+        if (act == Act.NONE) {
+            boolean found = rules.why(node) == Why.FOUND;
+            draw.button(button.x(), button.y(), button.w(), button.h(), false, false);
+            if (found) {
+                draw.tick(button.x() + 8, button.y() + 6, AgePage.GOOD);
+            }
+            draw.centered(why(node), middle + (found ? 6 : 0), button.y() + 6, button.w() - (found ? 34 : 10), 0.9F, found ? AgePage.GOOD : HoloStyle.MUTED);
+        } else if (act == Act.RESEARCH || act == Act.QUEUE) {
+            draw.bright(button.x(), button.y(), button.w(), button.h(), button.has(mouseX, mouseY));
+            draw.centered(text(act == Act.RESEARCH ? "research" : "add"), middle, button.y() + 6, button.w() - 10, 1F, HoloStyle.DARK_TEXT);
+        } else {
+            draw.button(button.x(), button.y(), button.w(), button.h(), false, button.has(mouseX, mouseY));
+            draw.centered(text(act == Act.STOP ? "stop_button" : "remove"), middle, button.y() + 6, button.w() - 10, 1F, HoloStyle.TEXT);
+        }
+    }
+
+    /** A name in double size, on two lines when that lets it be bigger. */
+    private static void title(HoloDraw draw, Component name, float x, float y, float room) {
+        if (draw.font.width(name) * 1.1F <= room) {
+            draw.text(name, x, y + 5, room, 2F, HoloStyle.TEXT);
+            return;
+        }
+        List<FormattedCharSequence> lines = draw.font.split(name, (int) (room / 1.1F));
+        for (int i = 0; i < Math.min(2, lines.size()); i++) {
+            draw.line(lines.get(i), x, y + i * 12, lines.size() > 2 ? 0.9F : 1.1F, HoloStyle.TEXT);
+        }
+    }
+
+    private boolean known(ResearchNode node) {
+        return node == selected || node.done(rules.mask()) || node.needs().stream().allMatch(need -> need.done(rules.mask()) || need == selected
+                && rules.look(selected) != Look.UNKNOWN);
+    }
+
+    private Area cardButton() {
+        Area card = layout.card();
+        return new Area(card.x() + 8, card.y() + card.h() - 27, card.w() - 16, 20);
+    }
+
+    private Component why(ResearchNode node) {
+        return switch (rules.why(node)) {
+            case FOUND -> text("found");
+            case NOT_YOURS -> text("not_yours", menu.ownerName());
+            case LAB -> needsLab();
+            case LATER -> text("later_age", Component.translatable(Ages.nameKey(node.age())));
+            case NEEDS -> needsFirst(node);
+            case FULL -> text("queue_full");
+            case NONE -> Component.empty();
+        };
+    }
+
+    private Component needsFirst(ResearchNode node) {
+        MutableComponent needs = Component.empty();
+        List<ResearchNode> missing = rules.missing(node);
+        for (int i = 0; i < missing.size(); i++) {
+            if (i > 0) {
+                needs.append(", ");
+            }
+            needs.append(name(missing.get(i)));
+        }
+        return text("find_first", needs);
+    }
+
+    private void samplePanel(HoloDraw draw) {
+        Area panel = layout.samplePanel();
+        draw.framed(panel.x(), panel.y(), panel.w(), panel.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
+        draw.graphics.flush();
+        for (Slot slot : menu.slots) {
+            boolean lab = slot.index == ResearchLabMenu.SAMPLE_SLOT;
+            draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
+                    lab ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
+        }
+        draw.graphics.flush();
+        draw.text(text("samples_title"), panel.x() + 8, panel.y() + 6, panel.w() - 30, 1F, HoloStyle.TEXT);
+        draw.centered(Component.literal("x"), panel.x() + panel.w() - 10, panel.y() + 5, 10, 1F, HoloStyle.MUTED);
+        float x = panel.x() + 30;
+        float y = panel.y() + 21;
+        float room = panel.w() - 38;
+        ResearchNode target = rules.target();
+        if (target == null) {
+            draw.text(text("samples_any"), x, y + 4, room, 0.85F, HoloStyle.LIGHT_CYAN);
+        } else if (rules.waits() == Wait.NOTHING) {
+            int left = Math.max(1, Research.cost(target) - menu.points(target));
+            draw.text(name(target), x, y, room, 0.85F, HoloStyle.TEXT);
+            draw.text(text("samples_left", left), x, y + 10, room, 0.85F, HoloStyle.LIGHT_CYAN);
+        } else {
+            draw.text(waiting(), x, y, room, 0.85F, WARNING);
+            draw.text(text(rules.sampleAge() > 0 && rules.waits() == Wait.SAMPLES ? "samples_weak" : "samples_for", name(target)),
+                    x, y + 10, room, 0.75F, HoloStyle.LIGHT_CYAN);
+        }
+    }
+
+    /** Samples stand out in the player's inventory; everything else there is faded, as the lab has no use for it. */
     @Override
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
         if (slot.index < ResearchLabMenu.PLAYER_INV_START || !slot.hasItem()) {
@@ -307,760 +891,399 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         }
         int x = slot.x;
         int y = slot.y;
-        if (slot.getItem().is(ModItems.RESEARCH_SAMPLE.get())) {
-            graphics.fill(x, y, x + 16, y + 16, PixelUi.alpha(PixelUi.ORANGE, 0x50));
+        if (slot.getItem().getItem() instanceof ResearchSampleItem) {
+            ResearchNode target = rules.target();
+            boolean works = target == null || ResearchSampleItem.ageOf(slot.getItem()) >= target.age();
+            graphics.fill(x, y, x + 16, y + 16, works ? 0x5022E0F2 : 0x50FFA62B);
             super.renderSlot(graphics, slot);
-            int glow = 0x50 + (int) (0x30 * Mth.sin(net.minecraft.Util.getMillis() / 300.0F));
-            PixelUi.box(graphics, x - 2, y - 2, 20, 20, PixelUi.alpha(PixelUi.ORANGE, glow));
-            PixelUi.box(graphics, x - 1, y - 1, 18, 18, PixelUi.ORANGE);
             return;
         }
         super.renderSlot(graphics, slot);
         graphics.pose().pushPose();
-        // Over the item and its count (up to 300), under a carried stack (from 370).
-        graphics.pose().translate(0.0F, 0.0F, 320.0F);
-        graphics.fill(x, y, x + 16, y + 16, FADED);
+        // Over the item and its count, under a carried stack.
+        graphics.pose().translate(0F, 0F, 320F);
+        graphics.fill(x, y, x + 16, y + 16, 0xB00A0C14);
         graphics.pose().popPose();
     }
 
-    @Override
-    protected void renderOver(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(leftPos, topPos, 0.0F);
-        int mx = mouseX - leftPos;
-        int my = mouseY - topPos;
-        long mask = menu.doneMask();
-        ResearchNode target = menu.target();
-        List<ResearchNode> queue = menu.queue();
-        long time = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0L;
-        float t = (time + partialTick) / 20.0F;
+    // ------------------------------------------------------------------ what is under the mouse
 
-        int done = Long.bitCount(mask & ResearchNode.all());
-        PixelUi.text(graphics, 98, 36, done + "/" + ResearchNode.count(), PixelUi.GREEN, PixelUi.SHADOW);
-        if (!menu.mine()) {
-            String whose = Component.translatable("screen.wrights.lab_other", menu.ownerName()).getString();
-            PixelUi.text(graphics, 316 - PixelUi.width(PixelUi.clip(whose, 180)), 36, PixelUi.clip(whose, 180), PixelUi.TEXT_D, PixelUi.SHADOW);
-        }
-
-        Chip over = chipAt(mx, my);
-        Category card = cardAt(mx, my);
-        if (open == null) {
-            for (Category category : CATEGORIES) {
-                drawCard(graphics, category, mask, target, category == card);
-            }
-        } else {
-            drawTabs(graphics, mask, target, mx, my);
-            for (Heading heading : headings) {
-                if (heading.category() == open) {
-                    PixelUi.icon(graphics, rowIcon(heading.group()), 21, heading.y(), ROW_DIM);
-                    PixelUi.text(graphics, 29, heading.y() - 2, lang(heading.group().nameKey()), PixelUi.TEXT, PixelUi.SHADOW);
-                }
-            }
-            drawTraces(graphics, mask, target, t);
-            for (Chip chip : chips) {
-                if (chip.category() == open) {
-                    int queued = chip.node() == null ? 0 : queue.indexOf(chip.node()) + 1;
-                    drawChip(graphics, chip, mask, target, queued, chip == over);
-                }
-            }
-        }
-
-        if (card != null) {
-            drawCategory(graphics, card, mask);
-        } else {
-            drawProject(graphics, over != null ? over : target == null ? null : chipOf(target), mask, target);
-        }
-        drawSamples(graphics, target);
-        drawQueue(graphics, target, queue, mx, my);
-        drawControls(graphics, target, mx, my);
-        Component help = helpAt(mx, my);
-        PixelUi.help(graphics, 23, 269, help.getString(), 292);
-        graphics.pose().popPose();
+    /** Whether something lies over the map there. */
+    private boolean covered(double mouseX, double mouseY) {
+        return layout.zoomIn().has(mouseX, mouseY) || layout.zoomOut().has(mouseX, mouseY)
+                || samplesOpen && layout.samplePanel().has(mouseX, mouseY)
+                || !samplesOpen && selected != null && layout.card().has(mouseX, mouseY)
+                || queuePlace(mouseX, mouseY) >= 0;
     }
 
-    /** A category button: its icon, name, what is in it, and how much of it is done. */
-    private void drawCard(GuiGraphics graphics, Category category, long mask, ResearchNode target, boolean hover) {
-        int x = category.cardX();
-        int y = category.cardY();
-        int accent = category.accent;
-        graphics.fill(x, y, x + CARD_W, y + CARD_H, PixelUi.STEEL_0);
-        graphics.fill(x + 1, y + 1, x + CARD_W - 1, y + CARD_H - 1, hover ? PixelUi.STEEL_3 : PixelUi.STEEL_2);
-        graphics.fill(x + 1, y, x + CARD_W - 1, y + 1, accent);
-        graphics.fill(x + 1, y + 1, x + CARD_W - 1, y + 2, PixelUi.dim(accent, 60));
-        // the dark window the icon stands in
-        graphics.fill(x + 4, y + 5, x + CARD_W - 4, y + 113, hover ? PixelUi.rgb(18, 40, 50) : PixelUi.rgb(10, 24, 30));
-        PixelUi.box(graphics, x + 4, y + 5, CARD_W - 8, 108, hover ? accent : PixelUi.STEEL_0);
-        int cx = x + CARD_W / 2;
-        if (hover) {
-            graphics.fill(cx - 36, y + 6, cx + 36, y + 112, PixelUi.alpha(accent, 0x14));
-            graphics.fill(cx - 26, y + 6, cx + 26, y + 112, PixelUi.alpha(accent, 0x14));
-        }
-        picture(graphics, category, cx - BIG / 2, y + 24, BIG);
-
-        int done = category.done(mask);
-        int all = category.nodes.size();
-        int ready = category.open(mask);
-        if (target != null && category.nodes.contains(target)) {
-            badge(graphics, x + 7, y + 8, lang("screen.wrights.lab_cat_working"), PixelUi.CYAN);
-        } else if (ready > 0) {
-            badge(graphics, x + 7, y + 8, Component.translatable("screen.wrights.lab_cat_open", ready).getString(), PixelUi.ORANGE);
-        } else if (done == all) {
-            badge(graphics, x + 7, y + 8, lang("screen.wrights.lab_cat_done"), PixelUi.GREEN);
-        }
-
-        String name = lang(category.nameKey());
-        graphics.drawString(font, name, cx - font.width(name) / 2, y + 121, hover ? PixelUi.WHITE : PixelUi.TEXT, true);
-        int line = y + 137;
-        for (String text : PixelUi.wrap(lang(category.nameKey() + ".short"), CARD_W - 12, 4)) {
-            PixelUi.centered(graphics, cx, line, text, hover ? PixelUi.TEXT : PixelUi.TEXT_D, PixelUi.SHADOW);
-            line += 8;
-        }
-
-        String count = done + "/" + all;
-        PixelUi.centered(graphics, cx, y + 185, count, done == all ? PixelUi.GREEN : PixelUi.TEXT, PixelUi.SHADOW);
-        int bw = CARD_W - 12;
-        graphics.fill(x + 6, y + 194, x + 6 + bw, y + 200, PixelUi.STEEL_0);
-        graphics.fill(x + 7, y + 195, x + 7 + (bw - 2) * done / all, y + 199, PixelUi.GREEN);
-    }
-
-    /** A category's icon, {@link #BIG} or {@link #SMALL}: the item's own model. */
-    private void picture(GuiGraphics graphics, Category category, int x, int y, int size) {
-        float scale = size / 16.0F;
-        graphics.pose().pushPose();
-        // Items are drawn 150 up; keep them there when enlarged, below tooltips and a carried stack.
-        graphics.pose().translate(x, y, 150.0F - 150.0F * scale);
-        graphics.pose().scale(scale, scale, scale);
-        graphics.renderFakeItem(icons.get(category), 0, 0);
-        graphics.pose().popPose();
-    }
-
-    private static void badge(GuiGraphics graphics, int x, int y, String text, int color) {
-        int w = PixelUi.width(text.toUpperCase(Locale.ROOT)) + 4;
-        graphics.fill(x, y, x + w, y + 9, PixelUi.dim(color, 25));
-        graphics.fill(x, y, x + 1, y + 9, color);
-        PixelUi.text(graphics, x + 3, y + 2, text, color);
-    }
-
-    /** Over a tree: back to the categories, and one tab per category. */
-    private void drawTabs(GuiGraphics graphics, long mask, ResearchNode target, int mx, int my) {
-        boolean back = backAt(mx, my);
-        PixelUi.button(graphics, BACK_X, TAB_Y, BACK_W, TAB_H, null, PixelUi.ORANGE, back, true);
-        PixelUi.icon(graphics, "grid", BACK_X + BACK_W / 2, TAB_Y + TAB_H / 2 + 1, back ? PixelUi.WHITE : PixelUi.TEXT);
-        Category over = tabAt(mx, my);
-        for (Category category : CATEGORIES) {
-            int x = category.tabX();
-            boolean on = category == open;
-            boolean hover = category == over;
-            graphics.fill(x, TAB_Y, x + TAB_W, TAB_Y + TAB_H, on ? PixelUi.rgb(20, 44, 52) : hover ? PixelUi.STEEL_2 : PixelUi.STEEL_1);
-            PixelUi.box(graphics, x, TAB_Y, TAB_W, TAB_H, PixelUi.STEEL_0);
-            graphics.fill(x + 1, TAB_Y, x + TAB_W - 1, TAB_Y + 1, on || hover ? category.accent : PixelUi.dim(category.accent, 45));
-            picture(graphics, category, x + 2, TAB_Y + 2, SMALL);
-            PixelUi.text(graphics, x + 20, TAB_Y + 8, PixelUi.clip(lang(category.nameKey()), TAB_W - 21), on || hover ? PixelUi.WHITE : PixelUi.TEXT_D, PixelUi.SHADOW);
-            // how much of it is done, along the bottom edge
-            graphics.fill(x + 1, TAB_Y + TAB_H - 1, x + 1 + (TAB_W - 2) * category.done(mask) / category.nodes.size(), TAB_Y + TAB_H, PixelUi.GREEN);
-            if (target != null && category.nodes.contains(target)) {
-                graphics.fill(x + TAB_W - 5, TAB_Y + 3, x + TAB_W - 2, TAB_Y + 6, PixelUi.CYAN);
-            }
-        }
-    }
-
-    /** The chips a chip is wired to: the projects it needs, or else the known thing it branches off. */
-    private List<Chip> sources(Chip chip) {
-        List<Chip> list = new ArrayList<>();
-        if (chip.node() != null) {
-            for (ResearchNode need : chip.node().needs()) {
-                Chip source = chipOf(need);
-                if (source != null && source.category() == chip.category()) {
-                    list.add(source);
-                }
-            }
-        }
-        if (list.isEmpty() && chip.from() != null) {
-            list.add(chip.from());
-        }
-        return list;
-    }
-
-    private void drawTraces(GuiGraphics graphics, long mask, ResearchNode target, float t) {
-        // Lit traces go last, so they lie on top where two share a stretch.
-        for (int pass = 0; pass < 2; pass++) {
-            for (Chip chip : chips) {
-                if (chip.category() != open) {
-                    continue;
-                }
-                boolean reached = chip.base() || chip.node().done(mask) || chip.node() == target;
-                for (Chip source : sources(chip)) {
-                    boolean lit = reached && (source.base() || source.node().done(mask));
-                    if (lit == (pass == 1)) {
-                        trace(graphics, source, chip, lit ? TRACE_ON : TRACE);
-                    }
-                }
-            }
-        }
-        if (target == null || !menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).hasItem()) {
-            return;
-        }
-        Chip chip = chipOf(target);
-        if (chip != null && chip.category() == open) {
-            // Data flowing into the project the lab is on.
-            for (Chip source : sources(chip)) {
-                pulse(graphics, source, chip, t);
-            }
-        }
-    }
-
-    /** Right out of {@code a}, up or down halfway, and into the left side of {@code b}. */
-    private static void trace(GuiGraphics graphics, Chip a, Chip b, int color) {
-        int ax = a.x() + CHIP / 2;
-        int bx = b.x() - CHIP / 2;
-        int mid = (ax + bx) / 2;
-        graphics.fill(ax, a.y(), mid + 1, a.y() + 1, color);
-        graphics.fill(mid, Math.min(a.y(), b.y()), mid + 1, Math.max(a.y(), b.y()) + 1, color);
-        graphics.fill(mid, b.y(), bx, b.y() + 1, color);
-        graphics.fill(bx - 2, b.y() - 1, bx, b.y() + 2, color);
-    }
-
-    private static void pulse(GuiGraphics graphics, Chip a, Chip b, float t) {
-        int ax = a.x() + CHIP / 2;
-        int bx = b.x() - CHIP / 2;
-        int mid = (ax + bx) / 2;
-        int drop = Math.abs(b.y() - a.y());
-        int along = (int) (t * 30.0F % Math.max(1, bx - ax + drop));
-        int x;
-        int y;
-        if (along < mid - ax) {
-            x = ax + along;
-            y = a.y();
-        } else if (along < mid - ax + drop) {
-            x = mid;
-            y = a.y() + Integer.signum(b.y() - a.y()) * (along - (mid - ax));
-        } else {
-            x = ax + along - drop;
-            y = b.y();
-        }
-        graphics.fill(x, y - 1, x + 2, y + 1, PixelUi.WHITE);
-    }
-
-    private void drawChip(GuiGraphics graphics, Chip chip, long mask, ResearchNode target, int queued, boolean hover) {
-        int cx = chip.x();
-        int cy = chip.y();
-        int x = cx - CHIP / 2;
-        int y = cy - CHIP / 2;
-        String state = state(chip, mask, target);
-        int edge;
-        int face;
-        switch (state) {
-            case "done", "base" -> {
-                edge = PixelUi.GREEN;
-                face = PixelUi.rgb(16, 44, 30);
-            }
-            case "work" -> {
-                edge = PixelUi.CYAN;
-                face = PixelUi.rgb(12, 40, 52);
-            }
-            case "open" -> {
-                edge = PixelUi.ORANGE;
-                face = PixelUi.rgb(40, 30, 18);
-            }
-            default -> {
-                edge = PixelUi.STEEL_3;
-                face = PixelUi.rgb(26, 30, 32);
-            }
-        }
-        if (hover && !state.equals("locked")) {
-            face = PixelUi.dim(face, 160);
-        }
-        // pins along the top and bottom, like a chip on a board
-        for (int k = 3; k < CHIP - 2; k += 4) {
-            graphics.fill(x + k, y - 1, x + k + 1, y, PixelUi.STEEL_4);
-            graphics.fill(x + k, y + CHIP, x + k + 1, y + CHIP + 1, PixelUi.STEEL_4);
-        }
-        graphics.fill(x, y, x + CHIP, y + CHIP, face);
-        PixelUi.box(graphics, x, y, CHIP, CHIP, edge);
-        if (hover) {
-            PixelUi.box(graphics, x - 1, y - 1, CHIP + 2, CHIP + 2, PixelUi.alpha(edge, 0x80));
-        }
-        int icol;
-        if (isPart(chip.group())) {
-            icol = PixelUi.tier(chip.tier());
-        } else {
-            icol = switch (state) {
-                case "done" -> PixelUi.rgb(150, 240, 170);
-                case "base" -> PixelUi.rgb(120, 180, 140);
-                case "work" -> PixelUi.CYAN;
-                case "open" -> PixelUi.rgb(240, 190, 120);
-                default -> PixelUi.STEEL_4;
-            };
-        }
-        if (state.equals("locked")) {
-            icol = PixelUi.dim(icol, 50) + 0x141414;
-        }
-        if (!state.equals("locked") && !state.equals("base")) {
-            graphics.fill(x + 2, y + 2, x + CHIP - 2, y + CHIP - 2, PixelUi.alpha(icol, 0x18));
-        }
-        // the mini icon at twice its size, its middle pixel on the chip's middle
-        graphics.pose().pushPose();
-        graphics.pose().translate(cx - 1, cy - 1, 0.0F);
-        graphics.pose().scale(2.0F, 2.0F, 1.0F);
-        PixelUi.icon(graphics, chip.icon(), 0, 0, icol);
-        graphics.pose().popPose();
-        if (state.equals("done")) {
-            graphics.fill(x + CHIP - 8, y + 1, x + CHIP - 1, y + 8, face);
-            PixelUi.icon(graphics, "check", x + CHIP - 5, y + 4, PixelUi.GREEN);
-        }
-        if (state.equals("locked")) {
-            graphics.fill(x + CHIP - 8, y + CHIP - 8, x + CHIP - 1, y + CHIP - 1, face);
-            PixelUi.icon(graphics, "lock", x + CHIP - 5, y + CHIP - 5, PixelUi.STEEL_5);
-        }
-        if (state.equals("work")) {
-            drawFrame(graphics, x - 3, y - 3, CHIP + 6, progressOf(chip.node()));
-        }
-        if (queued > 0) {
-            graphics.fill(x + 1, y + 1, x + 6, y + 8, PixelUi.ORANGE);
-            PixelUi.text(graphics, x + 2, y + 2, String.valueOf(queued), PixelUi.rgb(30, 16, 4));
-        }
-        PixelUi.centered(graphics, cx, cy + CHIP / 2 + 3, chip.label(), state.equals("locked") ? PixelUi.TEXT_D : PixelUi.TEXT, PixelUi.SHADOW);
-    }
-
-    /** The progress of the project being researched, clockwise round its chip from the top left. */
-    private static void drawFrame(GuiGraphics graphics, int x, int y, int size, float progress) {
-        PixelUi.box(graphics, x, y, size, size, PixelUi.CYAN_DD);
-        int side = size - 1;
-        int left = Math.round(4 * side * progress);
-        int run = Math.min(side, left);
-        graphics.fill(x, y, x + run, y + 1, PixelUi.CYAN);
-        left -= run;
-        run = Math.min(side, left);
-        graphics.fill(x + side, y, x + side + 1, y + run, PixelUi.CYAN);
-        left -= run;
-        run = Math.min(side, left);
-        graphics.fill(x + size - run, y + side, x + size, y + side + 1, PixelUi.CYAN);
-        left -= run;
-        graphics.fill(x, y + size - left, x + 1, y + size, PixelUi.CYAN);
-    }
-
-    /** base / done / work / open / locked. */
-    private String state(Chip chip, long mask, ResearchNode target) {
-        ResearchNode node = chip.node();
-        if (node == null) {
-            return "base";
-        }
-        if (node.done(mask)) {
-            return "done";
-        }
-        if (node == target) {
-            return "work";
-        }
-        return node.available(mask) ? "open" : "locked";
-    }
-
-    /** How far a project is, 0 to 1, counting the sample the lab is working on. */
-    private float progressOf(ResearchNode node) {
-        if (node == null) {
-            return 0.0F;
-        }
-        int cost = Math.max(1, Research.cost(node));
-        float points = menu.points(node);
-        if (node == menu.target() && menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).hasItem()) {
-            points += menu.progress();
-        }
-        return Mth.clamp(points / cost, 0.0F, 1.0F);
-    }
-
-    /** What a category holds, while the mouse is on its button. */
-    private void drawCategory(GuiGraphics graphics, Category category, long mask) {
-        graphics.drawString(font, lang(category.nameKey()), 330, 33, category.accent, true);
-        int y = 44;
-        for (String line : PixelUi.wrap(lang(category.nameKey() + ".text"), 164, 3)) {
-            PixelUi.text(graphics, 330, y, line, PixelUi.TEXT_D, PixelUi.SHADOW);
-            y += 7;
-        }
-        String status = Component.translatable("screen.wrights.lab_cat_status", category.done(mask), category.nodes.size(), category.open(mask)).getString();
-        PixelUi.text(graphics, 330, 72, PixelUi.clip(status, 164), PixelUi.GREEN, PixelUi.SHADOW);
-    }
-
-    private void drawProject(GuiGraphics graphics, Chip chip, long mask, ResearchNode target) {
-        int x = 330;
-        int max = 164;
-        if (chip == null) {
-            int y = 34;
-            for (String line : PixelUi.wrap(lang(open == null ? "screen.wrights.lab_cat_pick" : menu.mine() ? "screen.wrights.lab_pick" : "screen.wrights.lab_watch"), max, 5)) {
-                PixelUi.text(graphics, x, y, line, PixelUi.TEXT_D, PixelUi.SHADOW);
-                y += 7;
-            }
-            return;
-        }
-        ResearchNode node = chip.node();
-        String name = node == null ? baseName(chip) : lang(node.nameKey());
-        int color = chip.tier() >= 1 && isPart(chip.group()) ? PixelUi.tier(chip.tier()) : PixelUi.WHITE;
-        graphics.drawString(font, font.plainSubstrByWidth(name, max), x, 33, color, true);
-        String text = node == null ? lang("screen.wrights.lab_base_text") : lang(node.textKey());
-        int y = 44;
-        for (String line : PixelUi.wrap(text, max, 3)) {
-            PixelUi.text(graphics, x, y, line, PixelUi.TEXT_D, PixelUi.SHADOW);
-            y += 7;
-        }
-        String status;
-        int statusColor;
-        if (node == null) {
-            status = lang("screen.wrights.lab_state_base");
-            statusColor = PixelUi.GREEN;
-        } else if (node.done(mask)) {
-            status = lang("screen.wrights.lab_state_done");
-            statusColor = PixelUi.GREEN;
-        } else if (!node.available(mask)) {
-            status = Component.translatable("screen.wrights.lab_needs", needs(node, mask)).getString();
-            statusColor = PixelUi.RED;
-        } else {
-            status = Component.translatable("screen.wrights.lab_samples", menu.points(node), Research.cost(node)).getString();
-            statusColor = node == target ? PixelUi.CYAN : PixelUi.AMBER;
-        }
-        PixelUi.text(graphics, x, 72, PixelUi.clip(status, max), statusColor, PixelUi.SHADOW);
-    }
-
-    private static boolean isPart(Group group) {
-        return group == Group.CHASSIS || group == Group.ROTOR || group == Group.FABRICATOR || group == Group.CORE;
-    }
-
-    private String baseName(Chip chip) {
-        return switch (chip.group()) {
-            case PORT_MODULE -> chip.icon().equals("flame") ? lang("item.wrights.fuel_module") : lang("screen.wrights.lab_base_slots_name");
-            case PORTS -> lang("screen.wrights.lab_base_wrightport");
-            default -> lang(com.wrights.drone.PartSlot.valueOf(chip.group().name()).fittedKey(WrightTier.SCOUT));
-        };
-    }
-
-    private void drawSamples(GuiGraphics graphics, ResearchNode target) {
-        int x = 350;
-        boolean loaded = menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).hasItem();
-        String line;
-        int color;
-        if (target == null) {
-            line = lang(menu.mine() ? "screen.wrights.lab_idle" : "screen.wrights.lab_idle_other");
-            color = PixelUi.TEXT_D;
-        } else if (!loaded) {
-            line = Component.translatable("screen.wrights.lab_no_samples", Component.translatable(target.nameKey())).getString();
-            color = PixelUi.AMBER;
-        } else {
-            line = Component.translatable("screen.wrights.lab_busy", Math.min(Research.cost(target), menu.points(target) + 1), Research.cost(target)).getString();
-            color = PixelUi.TEXT;
-        }
-        PixelUi.text(graphics, x, 85, PixelUi.clip(line, 146), color, PixelUi.SHADOW);
-        if (target == null) {
-            return;
-        }
-        float progress = progressOf(target);
-        int fill = (int) (144 * progress);
-        if (fill > 0) {
-            graphics.fill(351, 93, 351 + fill, 98, PixelUi.CYAN_D);
-            graphics.fill(351, 93, 351 + fill, 94, PixelUi.CYAN);
-        }
-        PixelUi.text(graphics, x, 101, Math.round(progress * 100) + "%", PixelUi.CYAN, PixelUi.SHADOW);
-        if (loaded) {
-            String next = Component.translatable("screen.wrights.lab_next", WrightsHud.clock(menu.secondsLeft())).getString();
-            PixelUi.text(graphics, 496 - PixelUi.width(next.toUpperCase()), 101, next, PixelUi.TEXT, PixelUi.SHADOW);
-        }
-    }
-
-    private void drawQueue(GuiGraphics graphics, ResearchNode target, List<ResearchNode> queue, int mx, int my) {
-        String hint = lang("screen.wrights.lab_queue_hint");
-        PixelUi.text(graphics, 494 - PixelUi.width(hint.toUpperCase()), 109, hint, PixelUi.TEXT_D, PixelUi.SHADOW);
-        if (target == null && queue.isEmpty()) {
-            PixelUi.text(graphics, QUEUE_X + 4, QUEUE_Y + 4, PixelUi.clip(lang("screen.wrights.lab_queue_empty"), 160), PixelUi.TEXT_D, PixelUi.SHADOW);
-            return;
-        }
-        int row = 0;
-        if (target != null) {
-            drawQueueRow(graphics, row++, target, true, 0, mx, my);
-        }
-        for (int k = 0; k < queue.size(); k++) {
-            drawQueueRow(graphics, row++, queue.get(k), false, k + 1, mx, my);
-        }
-    }
-
-    private void drawQueueRow(GuiGraphics graphics, int row, ResearchNode node, boolean active, int place, int mx, int my) {
-        int x = QUEUE_X;
-        int y = QUEUE_Y + row * QUEUE_ROW;
-        graphics.fill(x, y, x + QUEUE_W, y + QUEUE_ROW - 1, active ? PixelUi.rgb(20, 44, 56) : PixelUi.rgb(18, 24, 30));
-        if (active) {
-            graphics.fill(x, y, x + 1, y + QUEUE_ROW - 1, PixelUi.CYAN);
-            int fill = (int) ((QUEUE_W - 2) * progressOf(node));
-            graphics.fill(x + 1, y + QUEUE_ROW - 2, x + 1 + fill, y + QUEUE_ROW - 1, PixelUi.CYAN);
-        } else {
-            graphics.fill(x + 3, y + 3, x + 8, y + 10, PixelUi.ORANGE);
-            PixelUi.text(graphics, x + 4, y + 4, String.valueOf(place), PixelUi.rgb(30, 16, 4));
-        }
-        Chip chip = chipOf(node);
-        int icol = chip != null && isPart(chip.group()) ? PixelUi.tier(node.tier()) : active ? PixelUi.CYAN : PixelUi.rgb(240, 190, 120);
-        if (chip != null) {
-            PixelUi.icon(graphics, chip.icon(), x + 16, y + 6, icol);
-        }
-        int nameMax = active ? QUEUE_W - 30 : QUEUE_W - 56;
-        PixelUi.text(graphics, x + 24, y + 4, PixelUi.clip(lang(node.nameKey()), nameMax), active ? PixelUi.WHITE : PixelUi.TEXT, PixelUi.SHADOW);
-        if (!active && menu.mine()) {
-            int bx = x + QUEUE_W - 27;
-            PixelUi.tinyButton(graphics, bx, y + 3, "up", PixelUi.TEXT, PixelUi.in(mx, my, bx, y + 3, 7, 7));
-            PixelUi.tinyButton(graphics, bx + 8, y + 3, "down", PixelUi.TEXT, PixelUi.in(mx, my, bx + 8, y + 3, 7, 7));
-            PixelUi.tinyButton(graphics, bx + 16, y + 3, "x", PixelUi.RED, PixelUi.in(mx, my, bx + 16, y + 3, 7, 7));
-        }
-    }
-
-    private void drawControls(GuiGraphics graphics, ResearchNode target, int mx, int my) {
-        boolean loaded = menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).hasItem();
-        int lit = target == null ? 0 : loaded ? 2 : 1;
-        PixelUi.lamp(graphics, 336, 198, PixelUi.RED, lit == 0);
-        PixelUi.lamp(graphics, 344, 198, PixelUi.AMBER, lit == 1);
-        PixelUi.lamp(graphics, 352, 198, PixelUi.GREEN, lit == 2);
-        boolean can = target != null && menu.mine();
-        PixelUi.button(graphics, STOP_X, STOP_Y, STOP_W, STOP_H, lang("screen.wrights.lab_stop_button"), PixelUi.RED,
-                can && PixelUi.in(mx, my, STOP_X, STOP_Y, STOP_W, STOP_H), can);
-    }
-
-    // ------------------------------------------------------------------ lookup, help, tips
-
-    private Chip chipAt(int mx, int my) {
-        for (Chip chip : chips) {
-            if (chip.category() == open && PixelUi.in(mx, my, chip.x() - CHIP / 2 - 1, chip.y() - CHIP / 2 - 1, CHIP + 2, CHIP + 2)) {
-                return chip;
-            }
-        }
-        return null;
-    }
-
-    private Category cardAt(int mx, int my) {
-        if (open == null) {
-            for (Category category : CATEGORIES) {
-                if (PixelUi.in(mx, my, category.cardX(), category.cardY(), CARD_W, CARD_H)) {
-                    return category;
-                }
-            }
-        }
-        return null;
-    }
-
-    private Category tabAt(int mx, int my) {
-        if (open != null) {
-            for (Category category : CATEGORIES) {
-                if (PixelUi.in(mx, my, category.tabX(), TAB_Y, TAB_W, TAB_H)) {
-                    return category;
-                }
-            }
-        }
-        return null;
-    }
-
-    private boolean backAt(int mx, int my) {
-        return open != null && PixelUi.in(mx, my, BACK_X, TAB_Y, BACK_W, TAB_H);
-    }
-
-    private Chip chipOf(ResearchNode node) {
-        for (Chip chip : chips) {
-            if (chip.node() == node) {
-                return chip;
-            }
-        }
-        return null;
-    }
-
-    /** The queue row under the mouse: [row, button] with button 0 none, 1 up, 2 down, 3 remove; null when none. */
-    private int[] queueAt(int mx, int my) {
-        if (!PixelUi.in(mx, my, QUEUE_X, QUEUE_Y, QUEUE_W, QUEUE_ROW * (ResearchLabBlockEntity.QUEUE_MAX + 1))) {
+    @Nullable
+    private ResearchNode nodeAt(double mouseX, double mouseY) {
+        if (agesOpen || !layout.map().has(mouseX, mouseY) || covered(mouseX, mouseY)) {
             return null;
         }
-        int row = (my - QUEUE_Y) / QUEUE_ROW;
-        int y = QUEUE_Y + row * QUEUE_ROW + 3;
-        int bx = QUEUE_X + QUEUE_W - 27;
-        int button = 0;
-        for (int b = 0; b < 3; b++) {
-            if (PixelUi.in(mx, my, bx + b * 8, y, 7, 7)) {
-                button = b + 1;
+        ResearchNode best = null;
+        double nearest = Double.MAX_VALUE;
+        for (ResearchNode node : NODES) {
+            double dx = (mouseX - sx(node)) / view.zoom();
+            double dy = (mouseY - sy(node)) / view.zoom();
+            // The platform, and the picture that stands on it.
+            boolean on = Math.abs(dx) <= R + 3 && dy >= -30 && dy <= 13;
+            double away = Math.hypot(dx, dy);
+            if (on && away < nearest) {
+                best = node;
+                nearest = away;
             }
         }
-        return new int[] {row, button};
+        return best;
     }
 
-    /** The project in a queue row: row 0 is the one the lab is on, when it is on one. */
-    private ResearchNode queueNode(int row) {
-        ResearchNode target = menu.target();
-        List<ResearchNode> queue = menu.queue();
-        int at = target != null ? row - 1 : row;
-        if (target != null && row == 0) {
-            return target;
+    /** The queued project the mouse is on, or on the buttons of. */
+    private int queuePlace(double mouseX, double mouseY) {
+        int size = rules.queue().size();
+        if (moving >= 0 && moving < size && rules.mine() && layout.queueButtons(moving).stream().anyMatch(at -> at.has(mouseX, mouseY))) {
+            return moving;
         }
-        return at >= 0 && at < queue.size() ? queue.get(at) : null;
-    }
-
-    @Override
-    protected Component helpAt(int mx, int my) {
-        Chip chip = chipAt(mx, my);
-        if (chip != null) {
-            if (chip.base()) {
-                return Component.translatable("screen.wrights.lab_state_base");
+        for (int i = 0; i < size && rules.mine(); i++) {
+            if (layout.queue().get(i).has(mouseX, mouseY)) {
+                return i;
             }
-            long mask = menu.doneMask();
-            ResearchNode node = chip.node();
-            if (node.done(mask)) {
-                return Component.translatable("screen.wrights.lab_state_done");
-            }
-            if (!menu.mine()) {
-                return Component.translatable("screen.wrights.lab_not_yours", menu.ownerName());
-            }
-            if (node == menu.target()) {
-                return Component.translatable("screen.wrights.lab_help_stop");
-            }
-            if (node.available(mask) && !com.wrights.research.ResearchQueue.canPick(node, mask, menu.target(), menu.queue())) {
-                return Component.translatable("screen.wrights.lab_queue_full");
-            }
-            return Component.translatable(node.available(mask) ? "screen.wrights.lab_help_open" : "screen.wrights.lab_help_locked");
         }
-        Category category = open == null ? cardAt(mx, my) : tabAt(mx, my);
-        if (category != null) {
-            return Component.translatable("screen.wrights.lab_cat_help", Component.translatable(category.nameKey()));
-        }
-        if (backAt(mx, my)) {
-            return Component.translatable("screen.wrights.lab_cat_back");
-        }
-        int[] q = queueAt(mx, my);
-        if (q != null && queueNode(q[0]) != null) {
-            // The row the lab is on has no buttons; neither has any row in someone else's lab.
-            boolean buttons = menu.mine() && queueNode(q[0]) != menu.target();
-            return Component.translatable(switch (buttons ? q[1] : 0) {
-                case 1 -> "screen.wrights.lab_help_up";
-                case 2 -> "screen.wrights.lab_help_down";
-                case 3 -> "screen.wrights.lab_help_remove";
-                default -> "screen.wrights.lab_help_queue";
-            });
-        }
-        if (PixelUi.in(mx, my, STOP_X, STOP_Y, STOP_W, STOP_H)) {
-            return Component.translatable("screen.wrights.lab_help_stop");
-        }
-        if (hoveredSlot != null && hoveredSlot.index == ResearchLabMenu.SAMPLE_SLOT) {
-            return Component.translatable("screen.wrights.lab_sample_slot");
-        }
-        return Component.translatable(open == null ? "screen.wrights.lab_cat_pick" : "screen.wrights.lab_help");
+        return -1;
     }
 
     @Override
     protected void renderTips(GuiGraphics graphics, int mouseX, int mouseY) {
-        Chip chip = chipAt(mouseX - leftPos, mouseY - topPos);
-        if (chip != null && chip.node() != null && menu.getCarried().isEmpty()) {
-            graphics.renderTooltip(font, tip(chip.node()), mouseX, mouseY);
+        if (!menu.getCarried().isEmpty() || agesOpen) {
+            renderTooltip(graphics, mouseX, mouseY);
             return;
         }
-        renderTooltip(graphics, mouseX, mouseY);
-    }
-
-    private MutableComponent needs(ResearchNode node, long mask) {
-        MutableComponent needs = Component.empty();
-        boolean first = true;
-        for (ResearchNode need : node.needs()) {
-            if (need.done(mask)) {
-                continue;
-            }
-            if (!first) {
-                needs.append(", ");
-            }
-            needs.append(Component.translatable(need.nameKey()));
-            first = false;
+        List<Component> tip = tip(mouseX, mouseY);
+        if (tip.isEmpty()) {
+            renderTooltip(graphics, mouseX, mouseY);
+            return;
         }
-        return needs;
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        for (Component line : tip) {
+            lines.addAll(font.split(line, TIP_W));
+        }
+        graphics.renderTooltip(font, lines, mouseX, mouseY);
     }
 
-    private List<FormattedCharSequence> tip(ResearchNode node) {
-        long mask = menu.doneMask();
+    private List<Component> tip(int mouseX, int mouseY) {
+        ResearchNode node = nodeAt(mouseX, mouseY);
+        // The open card already tells about its project.
+        if (node != null && (node != selected || samplesOpen)) {
+            return tip(node);
+        }
+        for (Branch branch : BRANCHES) {
+            if (layout.branches().get(branch.ordinal()).has(mouseX, mouseY)) {
+                int found = 0;
+                int all = 0;
+                for (ResearchNode each : NODES) {
+                    if (each.branch() == branch) {
+                        all++;
+                        found += each.done(rules.mask()) ? 1 : 0;
+                    }
+                }
+                return List.of(Component.translatable(branch.nameKey()), text("branch_tip", found, all).withStyle(ChatFormatting.GRAY));
+            }
+        }
+        List<ResearchNode> queue = rules.queue();
+        if (moving >= 0 && moving < queue.size()) {
+            List<Area> buttons = layout.queueButtons(moving);
+            String[] keys = {moving == 0 ? "help_now" : "help_up", "help_down", "help_remove"};
+            for (int i = 0; i < 3; i++) {
+                if (buttons.get(i).has(mouseX, mouseY)) {
+                    return List.of(text(keys[i]));
+                }
+            }
+        }
+        for (int i = 0; i < layout.queue().size(); i++) {
+            if (layout.queue().get(i).has(mouseX, mouseY)) {
+                return i < queue.size() ? List.of(name(queue.get(i)), text("queue_place", i + 1).withStyle(ChatFormatting.GRAY)) : List.of(text("queue_empty"));
+            }
+        }
+        ResearchNode target = rules.target();
+        if (target != null && layout.running().has(mouseX, mouseY)) {
+            int cost = Research.cost(target);
+            return List.of(name(target), (rules.waits() == Wait.NOTHING ? text("next_sample", menu.points(target), cost, WrightsHud.clock(menu.secondsLeft()))
+                    : waiting().copy()).withStyle(ChatFormatting.GRAY));
+        }
+        if (layout.samples().has(mouseX, mouseY)) {
+            return List.of(text("samples_tip"));
+        }
+        if (layout.title().has(mouseX, mouseY)) {
+            return List.of(text("home_tip"));
+        }
+        return List.of();
+    }
+
+    private List<Component> tip(ResearchNode node) {
+        Look look = rules.look(node);
+        if (look == Look.UNKNOWN) {
+            return List.of(needsFirst(node), where(node).withStyle(ChatFormatting.GRAY));
+        }
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable(node.nameKey()));
+        lines.add(name(node));
+        lines.add(where(node).withStyle(style -> style.withColor(Ages.color(node.age()) & 0xFFFFFF)));
         lines.add(Component.translatable(node.textKey()).withStyle(ChatFormatting.GRAY));
-        if (node.done(mask)) {
-            lines.add(Component.translatable("screen.wrights.lab_state_done").withStyle(ChatFormatting.GREEN));
-        } else {
-            lines.add(Component.translatable("screen.wrights.lab_samples", menu.points(node), Research.cost(node)).withStyle(ChatFormatting.GOLD));
-            if (!node.available(mask)) {
-                lines.add(Component.translatable("screen.wrights.lab_needs", needs(node, mask)).withStyle(ChatFormatting.RED));
-            }
+        if (look != Look.FOUND) {
+            lines.add(text("samples_needed", menu.points(node), Research.cost(node), Component.translatable(WrightTier.nameKey(node.age())))
+                    .withStyle(ChatFormatting.GOLD));
         }
-        List<FormattedCharSequence> wrapped = new ArrayList<>();
-        for (Component line : lines) {
-            wrapped.addAll(font.split(line, TIP_W));
+        if (rules.act(node) == Act.NONE) {
+            lines.add(why(node).copy().withStyle(look == Look.FOUND ? ChatFormatting.GREEN : ChatFormatting.RED));
         }
-        return wrapped;
+        return lines;
     }
 
     // ------------------------------------------------------------------ clicks
 
     @Override
     protected boolean clicked(double mouseX, double mouseY, int button) {
-        if (button != 0) {
+        ownPress = false;
+        pressed = false;
+        boolean slots = samplesOpen && !agesOpen && layout.samplePanel().has(mouseX, mouseY);
+        if (!layout.window().has(mouseX, mouseY) || slots && hoveredSlot != null) {
             return false;
         }
-        int mx = (int) Math.floor(mouseX) - leftPos;
-        int my = (int) Math.floor(mouseY) - topPos;
-        Chip chip = chipAt(mx, my);
-        if (chip != null) {
-            if (chip.node() != null && menu.mine()) {
-                pickOrQueue(chip.node(), Screen.hasShiftDown());
+        ownPress = true;
+        if (button == 0) {
+            press(mouseX, mouseY);
+        }
+        return true;
+    }
+
+    private void press(double mouseX, double mouseY) {
+        if (agesOpen) {
+            pressAges(mouseX, mouseY);
+            return;
+        }
+        if (samplesOpen && layout.samplePanel().has(mouseX, mouseY)) {
+            Area panel = layout.samplePanel();
+            if (mouseX >= panel.x() + panel.w() - 18 && mouseY < panel.y() + 16) {
+                closeSamples();
             }
-            return true;
+            return;
         }
-        Category category = open == null ? cardAt(mx, my) : tabAt(mx, my);
-        if (category != null) {
-            show(category);
-            return true;
+        if (layout.samples().has(mouseX, mouseY)) {
+            if (samplesOpen) {
+                closeSamples();
+            } else {
+                showSamples(true);
+                click();
+            }
+            return;
         }
-        if (backAt(mx, my)) {
-            show(null);
-            return true;
+        for (Branch branch : BRANCHES) {
+            if (layout.branches().get(branch.ordinal()).has(mouseX, mouseY)) {
+                double[] middle = middle(branch);
+                view.flyTo(middle[0], middle[1], START_ZOOM);
+                click();
+                return;
+            }
         }
-        int[] q = queueAt(mx, my);
-        if (q != null) {
-            ResearchNode node = queueNode(q[0]);
-            boolean buttons = node != null && menu.mine() && node != menu.target();
-            if (node != null && (q[1] == 0 || !buttons)) {
-                show(Category.of(node));
-            } else if (buttons) {
-                switch (q[1]) {
-                    case 1 -> button(ResearchLabMenu.button(ResearchLabMenu.UP, node));
-                    case 2 -> button(ResearchLabMenu.button(ResearchLabMenu.DOWN, node));
-                    case 3 -> button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
-                    default -> {
-                    }
+        if (layout.title().has(mouseX, mouseY)) {
+            home();
+            return;
+        }
+        if (layout.zoomIn().has(mouseX, mouseY) || layout.zoomOut().has(mouseX, mouseY)) {
+            Area map = layout.map();
+            view.zoom(layout.zoomIn().has(mouseX, mouseY) ? 2 : -2, map.x() + map.w() / 2.0, map.y() + map.h() / 2.0);
+            click();
+            return;
+        }
+        if (layout.seeGoals().has(mouseX, mouseY)) {
+            showAges(true);
+            click();
+            return;
+        }
+        if (pressQueue(mouseX, mouseY)) {
+            return;
+        }
+        if (layout.running().has(mouseX, mouseY)) {
+            show(rules.target());
+            return;
+        }
+        if (!samplesOpen && selected != null && layout.card().has(mouseX, mouseY)) {
+            if (cardButton().has(mouseX, mouseY)) {
+                act(selected);
+            }
+            return;
+        }
+        if (layout.map().has(mouseX, mouseY)) {
+            pressed = true;
+            dragged = 0;
+        }
+    }
+
+    private void pressAges(double mouseX, double mouseY) {
+        ResearchLabLayout.AgePage at = layout.agePage();
+        if (at.back().has(mouseX, mouseY)) {
+            showAges(false);
+            click();
+        } else if (at.button().has(mouseX, mouseY)) {
+            AgePage.Label button = AgePage.button(status(), rules.mine());
+            if (button != null && button.on()) {
+                button(ResearchLabMenu.openAge(rules.age()));
+            }
+        }
+    }
+
+    private boolean pressQueue(double mouseX, double mouseY) {
+        List<ResearchNode> queue = rules.queue();
+        if (rules.mine() && moving >= 0 && moving < queue.size()) {
+            ResearchNode node = queue.get(moving);
+            List<Area> buttons = layout.queueButtons(moving);
+            if (buttons.get(0).has(mouseX, mouseY)) {
+                if (rules.canUp(node)) {
+                    button(ResearchLabMenu.button(moving == 0 ? ResearchLabMenu.PICK : ResearchLabMenu.UP, node));
                 }
+                return true;
             }
-            return true;
+            if (buttons.get(1).has(mouseX, mouseY)) {
+                if (rules.canDown(node)) {
+                    button(ResearchLabMenu.button(ResearchLabMenu.DOWN, node));
+                }
+                return true;
+            }
+            if (buttons.get(2).has(mouseX, mouseY)) {
+                button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+                return true;
+            }
         }
-        if (PixelUi.in(mx, my, STOP_X, STOP_Y, STOP_W, STOP_H)) {
-            ResearchNode target = menu.target();
-            if (target != null && menu.mine()) {
-                button(ResearchLabMenu.button(ResearchLabMenu.PICK, target));
+        for (int i = 0; i < queue.size(); i++) {
+            if (layout.queue().get(i).has(mouseX, mouseY)) {
+                show(queue.get(i));
+                return true;
             }
-            return true;
         }
         return false;
     }
 
-    /** Opens a category's tree, or the page with the category buttons for null. */
-    private void show(Category category) {
-        if (category != open) {
-            open = category;
+    private void closeSamples() {
+        // Not with something in the hand: there would be no slot left to put it in.
+        if (menu.getCarried().isEmpty()) {
+            showSamples(false);
             click();
         }
     }
 
-    private void pickOrQueue(ResearchNode node, boolean shift) {
-        long mask = menu.doneMask();
-        ResearchNode target = menu.target();
-        List<ResearchNode> queue = menu.queue();
-        if (shift) {
-            if (queue.contains(node) || com.wrights.research.ResearchQueue.canQueue(node, mask, target, queue)) {
-                button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+    /** Goes to a project and opens its card. */
+    private void show(@Nullable ResearchNode node) {
+        if (node == null || !menu.getCarried().isEmpty()) {
+            return;
+        }
+        selected = node;
+        showSamples(false);
+        // A little to the right of it, so it is not under the card.
+        view.flyTo(places.at(node).x() + layout.card().w() / 2.0 / START_ZOOM, places.at(node).y(), START_ZOOM);
+        click();
+    }
+
+    private void home() {
+        view.flyTo(0, 0, HOME_ZOOM);
+        click();
+    }
+
+    /** What the button on a project's card does. */
+    private void act(ResearchNode node) {
+        switch (rules.act(node)) {
+            case RESEARCH, STOP -> button(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
+            case QUEUE, REMOVE -> button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+            case NONE -> {
+            }
+        }
+    }
+
+    private void clickMap(double mouseX, double mouseY) {
+        ResearchNode node = nodeAt(mouseX, mouseY);
+        if (node != null) {
+            lastEmptyClick = 0;
+            if (Screen.hasShiftDown()) {
+                if (rules.act(node) == Act.REMOVE || rules.canQueue(node)) {
+                    button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+                }
+                return;
+            }
+            if (menu.getCarried().isEmpty()) {
+                showSamples(false);
+                selected = node;
+                click();
+                if (sx(node) > layout.card().x() - 30) {
+                    view.flyTo(places.at(node).x() + layout.card().w() / 2.0 / view.zoom(), places.at(node).y(), view.zoom());
+                }
             }
             return;
         }
-        if (com.wrights.research.ResearchQueue.canPick(node, mask, target, queue)) {
-            button(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
-        } else if (com.wrights.research.ResearchQueue.canQueue(node, mask, target, queue)) {
-            // Not open yet, but what it needs is on the way: queue it instead.
-            button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+        long now = Util.getMillis();
+        if (now - lastEmptyClick < DOUBLE_CLICK) {
+            lastEmptyClick = 0;
+            home();
+            return;
         }
+        lastEmptyClick = now;
+        if (samplesOpen) {
+            closeSamples();
+        } else {
+            selected = null;
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (!ownPress) {
+            return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
+        if (pressed) {
+            double x = WrightsGuiScale.localDelta(dragX);
+            double y = WrightsGuiScale.localDelta(dragY);
+            dragged += Math.hypot(x, y);
+            if (dragged > 3) {
+                view.pan(x, y);
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (!ownPress) {
+            return super.mouseReleased(mouseX, mouseY, button);
+        }
+        ownPress = false;
+        if (pressed && dragged <= 3) {
+            clickMap(WrightsGuiScale.localX(mouseX, this.width), WrightsGuiScale.localY(mouseY, this.height));
+        }
+        pressed = false;
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        double x = WrightsGuiScale.localX(mouseX, this.width);
+        double y = WrightsGuiScale.localY(mouseY, this.height);
+        if (!agesOpen && layout.map().has(x, y) && !(samplesOpen && layout.samplePanel().has(x, y))) {
+            view.zoom(scrollY, x, y);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int button) {
+        return !layout.window().has(mouseX, mouseY);
+    }
+
+    // ------------------------------------------------------------------ for development pictures
+
+    /** Opens the screen the way a picture of it needs (see {@link DevShotSteps}). */
+    void pose(@Nullable ResearchNode node, double zoom, boolean samples, boolean ages) {
+        selected = node;
+        askedFor = rules.target();
+        showSamples(samples);
+        showAges(ages);
+        var at = node == null ? new ResearchMapLayout.Spot(0, 0) : places.at(node);
+        view.jumpTo(at.x() + (node == null ? 0 : layout.card().w() / 2.0 / zoom), at.y(), zoom);
     }
 }

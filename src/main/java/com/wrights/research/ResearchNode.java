@@ -5,68 +5,71 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * One project in the research tree. A project can be started once everything it builds on is
- * done, and it is done once a lab has worked through its samples. No game classes here, so the
+ * One project in the research tree. A project can be started once its age is
+ * reached and everything it builds on is done, and it is done once a lab has worked through its samples. No game classes here, so the
  * tree rules can be tested on their own.
  * <p>
- * Known from the start, so not in this tree: the Research Lab, the Scout parts, the Wrightport
+ * Known from the start, so not in this tree: the Basic Research Lab, the Scout parts, the Wrightport
  * block, the module slots on a wrightport, the Fuel Generator module and Place on the controller.
  */
 public enum ResearchNode {
     /** The Shape tool. Place is the one Build tool that needs no research. */
-    SHAPE("shape", Group.BUILDING, 0, 4),
+    SHAPE("shape", Branch.CONTROLLER, 1, Group.BUILDING, 0, 4),
     /** Blueprint: capturing, editing and building templates. */
-    BLUEPRINTS("blueprints", Group.BUILDING, 0, 6),
-    EXCHANGE("exchange", Group.BUILDING, 0, 6, SHAPE),
+    BLUEPRINTS("blueprints", Branch.CONTROLLER, 1, Group.BUILDING, 0, 6),
+    EXCHANGE("exchange", Branch.CONTROLLER, 1, Group.BUILDING, 0, 6, SHAPE),
     /** Mirror, for blocks and for blueprints. */
-    MIRROR("mirror", Group.BUILDING, 0, 10, BLUEPRINTS),
+    MIRROR("mirror", Branch.CONTROLLER, 2, Group.BUILDING, 0, 10, BLUEPRINTS),
 
     /** Mining mode on the controller: Quarry and Dig with me. */
-    MINING("mining", Group.TOOLS, 0, 4),
+    MINING("mining", Branch.DIGGING, 1, Group.TOOLS, 0, 4),
     /** The module slots on the controller. */
-    MODULES("modules", Group.TOOLS, 0, 4),
+    MODULES("modules", Branch.DIGGING, 1, Group.TOOLS, 0, 4),
     /** The Scanning Module: the scan pulse and Find ores. */
-    SCANNING("scanning", Group.TOOLS, 0, 12, MINING, MODULES),
+    SCANNING("scanning", Branch.DIGGING, 2, Group.TOOLS, 0, 12, MINING, MODULES),
 
-    CHASSIS_RANGER("chassis_ranger", Group.CHASSIS, 2, 6),
-    CHASSIS_VECTOR("chassis_vector", Group.CHASSIS, 3, 10, CHASSIS_RANGER),
-    CHASSIS_TEMPEST("chassis_tempest", Group.CHASSIS, 4, 16, CHASSIS_VECTOR),
-    CHASSIS_APEX("chassis_apex", Group.CHASSIS, 5, 24, CHASSIS_TEMPEST),
+    CHASSIS_RANGER("chassis_ranger", Branch.WRIGHTS, 2, Group.CHASSIS, 2, 6),
+    CHASSIS_VECTOR("chassis_vector", Branch.WRIGHTS, 3, Group.CHASSIS, 3, 10, CHASSIS_RANGER),
+    CHASSIS_TEMPEST("chassis_tempest", Branch.WRIGHTS, 4, Group.CHASSIS, 4, 16, CHASSIS_VECTOR),
+    CHASSIS_APEX("chassis_apex", Branch.WRIGHTS, 5, Group.CHASSIS, 5, 24, CHASSIS_TEMPEST),
 
     /** How fast the Basic Assembler works. */
-    ASSEMBLER_FAST_1("assembler_fast_1", Group.TOOLS, 0, 6, CHASSIS_RANGER),
-    ASSEMBLER_FAST_2("assembler_fast_2", Group.TOOLS, 0, 10, ASSEMBLER_FAST_1, CHASSIS_VECTOR),
+    ASSEMBLER_FAST_1("assembler_fast_1", Branch.WRIGHTS, 2, Group.TOOLS, 0, 6, CHASSIS_RANGER),
+    ASSEMBLER_FAST_2("assembler_fast_2", Branch.WRIGHTS, 3, Group.TOOLS, 0, 10, ASSEMBLER_FAST_1, CHASSIS_VECTOR),
 
-    ROTOR_RANGER("rotor_ranger", Group.ROTOR, 2, 6),
-    ROTOR_VECTOR("rotor_vector", Group.ROTOR, 3, 10, ROTOR_RANGER),
-    ROTOR_TEMPEST("rotor_tempest", Group.ROTOR, 4, 16, ROTOR_VECTOR),
-    ROTOR_APEX("rotor_apex", Group.ROTOR, 5, 24, ROTOR_TEMPEST),
+    ROTOR_RANGER("rotor_ranger", Branch.WRIGHTS, 2, Group.ROTOR, 2, 6),
+    ROTOR_VECTOR("rotor_vector", Branch.WRIGHTS, 3, Group.ROTOR, 3, 10, ROTOR_RANGER),
+    ROTOR_TEMPEST("rotor_tempest", Branch.WRIGHTS, 4, Group.ROTOR, 4, 16, ROTOR_VECTOR),
+    ROTOR_APEX("rotor_apex", Branch.WRIGHTS, 5, Group.ROTOR, 5, 24, ROTOR_TEMPEST),
 
-    FABRICATOR_RANGER("fabricator_ranger", Group.FABRICATOR, 2, 6),
-    FABRICATOR_VECTOR("fabricator_vector", Group.FABRICATOR, 3, 10, FABRICATOR_RANGER),
-    FABRICATOR_TEMPEST("fabricator_tempest", Group.FABRICATOR, 4, 16, FABRICATOR_VECTOR),
-    FABRICATOR_APEX("fabricator_apex", Group.FABRICATOR, 5, 24, FABRICATOR_TEMPEST),
+    FABRICATOR_RANGER("fabricator_ranger", Branch.WRIGHTS, 2, Group.FABRICATOR, 2, 6),
+    FABRICATOR_VECTOR("fabricator_vector", Branch.WRIGHTS, 3, Group.FABRICATOR, 3, 10, FABRICATOR_RANGER),
+    FABRICATOR_TEMPEST("fabricator_tempest", Branch.WRIGHTS, 4, Group.FABRICATOR, 4, 16, FABRICATOR_VECTOR),
+    FABRICATOR_APEX("fabricator_apex", Branch.WRIGHTS, 5, Group.FABRICATOR, 5, 24, FABRICATOR_TEMPEST),
 
-    CORE_RANGER("core_ranger", Group.CORE, 2, 6),
-    CORE_VECTOR("core_vector", Group.CORE, 3, 10, CORE_RANGER),
-    CORE_TEMPEST("core_tempest", Group.CORE, 4, 16, CORE_VECTOR),
-    CORE_APEX("core_apex", Group.CORE, 5, 24, CORE_TEMPEST),
+    CORE_RANGER("core_ranger", Branch.WRIGHTS, 2, Group.CORE, 2, 6),
+    CORE_VECTOR("core_vector", Branch.WRIGHTS, 3, Group.CORE, 3, 10, CORE_RANGER),
+    CORE_TEMPEST("core_tempest", Branch.WRIGHTS, 4, Group.CORE, 4, 16, CORE_VECTOR),
+    CORE_APEX("core_apex", Branch.WRIGHTS, 5, Group.CORE, 5, 24, CORE_TEMPEST),
 
     /** The Personal Wrightport itself. Saved as "port_mk1" from when ports had tiers. */
-    PERSONAL_PORT("port_mk1", Group.PORTS, 0, 6),
+    PERSONAL_PORT("port_mk1", Branch.PORTS, 1, Group.PORTS, 0, 6),
 
-    SOLAR("solar", Group.PORT_MODULE, 0, 6),
-    KINETIC("kinetic", Group.PORT_MODULE, 0, 6),
+    SOLAR("solar", Branch.PORTS, 1, Group.PORT_MODULE, 0, 6),
+    KINETIC("kinetic", Branch.PORTS, 2, Group.PORT_MODULE, 0, 6),
 
     /** How many Energy Upgrades a wrightport takes: level 1 to 3 (see {@code PortUpgrades}). */
-    ENERGY_UPGRADE_1("energy_upgrade_1", Group.ENERGY_UPGRADE, 1, 6),
-    ENERGY_UPGRADE_2("energy_upgrade_2", Group.ENERGY_UPGRADE, 2, 12, ENERGY_UPGRADE_1),
-    ENERGY_UPGRADE_3("energy_upgrade_3", Group.ENERGY_UPGRADE, 3, 20, ENERGY_UPGRADE_2),
+    ENERGY_UPGRADE_1("energy_upgrade_1", Branch.PORTS, 2, Group.ENERGY_UPGRADE, 1, 6),
+    ENERGY_UPGRADE_2("energy_upgrade_2", Branch.PORTS, 3, Group.ENERGY_UPGRADE, 2, 12, ENERGY_UPGRADE_1),
+    ENERGY_UPGRADE_3("energy_upgrade_3", Branch.PORTS, 4, Group.ENERGY_UPGRADE, 3, 20, ENERGY_UPGRADE_2),
 
     /** How many Wright Bay Upgrades a wrightport takes: level 1 to 3. */
-    BAY_UPGRADE_1("bay_upgrade_1", Group.BAY_UPGRADE, 1, 6),
-    BAY_UPGRADE_2("bay_upgrade_2", Group.BAY_UPGRADE, 2, 12, BAY_UPGRADE_1),
-    BAY_UPGRADE_3("bay_upgrade_3", Group.BAY_UPGRADE, 3, 20, BAY_UPGRADE_2);
+    BAY_UPGRADE_1("bay_upgrade_1", Branch.PORTS, 2, Group.BAY_UPGRADE, 1, 6),
+    BAY_UPGRADE_2("bay_upgrade_2", Branch.PORTS, 3, Group.BAY_UPGRADE, 2, 12, BAY_UPGRADE_1),
+    BAY_UPGRADE_3("bay_upgrade_3", Branch.PORTS, 4, Group.BAY_UPGRADE, 3, 20, BAY_UPGRADE_2),
+
+    /** The Research Lab, which projects from the Vector age on are done in. Last, so the others keep their places in the done mask. */
+    RESEARCH_LAB("research_lab", Branch.WRIGHTS, 2, Group.TOOLS, 0, 12, FABRICATOR_RANGER, CORE_RANGER);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
@@ -88,16 +91,34 @@ public enum ResearchNode {
         }
     }
 
+    /** The four quarters of the research map. */
+    /** Whether a sample of that age is good enough: of this project's age or a later one. */
+    public boolean takes(int sampleAge) {
+        return sampleAge >= Ages.FIRST && sampleAge >= age();
+    }
+
+    public enum Branch {
+        CONTROLLER, WRIGHTS, DIGGING, PORTS;
+
+        public String nameKey() {
+            return "research.wrights.branch." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
     private static final ResearchNode[] VALUES = values();
 
     private final String id;
+    private final Branch branch;
+    private final int age;
     private final Group group;
     private final int tier;
     private final int samples;
     private final List<ResearchNode> needs;
 
-    ResearchNode(String id, Group group, int tier, int samples, ResearchNode... needs) {
+    ResearchNode(String id, Branch branch, int age, Group group, int tier, int samples, ResearchNode... needs) {
         this.id = id;
+        this.branch = branch;
+        this.age = age;
         this.group = group;
         this.tier = tier;
         this.samples = samples;
@@ -113,9 +134,23 @@ public enum ResearchNode {
         return group;
     }
 
+    public Branch branch() {
+        return branch;
+    }
+
+    /** The age it belongs to, 1 (Scout) to 5 (Apex). It can be researched once that age is reached. */
+    public int age() {
+        return age;
+    }
+
     /** The part tier it unlocks (2 = Ranger), the upgrade level (1 to 3), or 0 when it unlocks neither. */
     public int tier() {
         return tier;
+    }
+
+    /** Whether it unlocks a tier of a wright part. */
+    public boolean part() {
+        return group == Group.CHASSIS || group == Group.ROTOR || group == Group.FABRICATOR || group == Group.CORE;
     }
 
     /** Research Samples it costs before the server's cost setting is applied. */
@@ -126,6 +161,28 @@ public enum ResearchNode {
     /** The projects that have to be done first. */
     public List<ResearchNode> needs() {
         return needs;
+    }
+
+    /** The projects that need this one, in tree order. */
+    public List<ResearchNode> opens() {
+        List<ResearchNode> list = new ArrayList<>();
+        for (ResearchNode node : VALUES) {
+            if (node.needs.contains(this)) {
+                list.add(node);
+            }
+        }
+        return Collections.unmodifiableList(list);
+    }
+
+    /** The projects of an age, in tree order. */
+    public static List<ResearchNode> ofAge(int age) {
+        List<ResearchNode> list = new ArrayList<>();
+        for (ResearchNode node : VALUES) {
+            if (node.age == age) {
+                list.add(node);
+            }
+        }
+        return Collections.unmodifiableList(list);
     }
 
     public long bit() {
@@ -144,7 +201,12 @@ public enum ResearchNode {
         return (mask & bit()) != 0;
     }
 
-    /** True when it can be worked on: not done yet, and everything it builds on is. */
+    /** True when it can be worked on in that age: its age is reached, it is not done yet, and everything it builds on is. */
+    public boolean available(long mask, int age) {
+        return this.age <= age && available(mask);
+    }
+
+    /** True when it is not done yet and everything it builds on is, whatever its age. */
     public boolean available(long mask) {
         if (done(mask)) {
             return false;

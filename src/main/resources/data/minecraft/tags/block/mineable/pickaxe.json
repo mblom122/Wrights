@@ -3,6 +3,7 @@
   "values": [
     "wrights:wrightport",
     "wrights:research_lab",
+    "wrights:basic_research_lab",
     "wrights:basic_assembler"
   ]
 }

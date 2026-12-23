@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "wrights:research_sample_vector"
+    },
+    {
+      "item": "wrights:research_sample_vector"
+    },
+    {
+      "item": "minecraft:diamond"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "id": "wrights:research_sample_tempest",
+    "count": 2
+  }
+}

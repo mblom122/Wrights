@@ -60,6 +60,9 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
+        if (item == com.wrights.block.ModBlocks.RESEARCH_LAB_ITEM.get()) {
+            return ResearchNode.RESEARCH_LAB;
+        }
         if (item instanceof com.wrights.item.PortUpgradeItem upgrade) {
             return upgrade.kind().node(1);
         }

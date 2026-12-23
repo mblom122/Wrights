@@ -54,16 +54,7 @@ public final class PartItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
         double seconds = Util.getMillis() / 1000.0;
         DroneMesh.Pose p = mesh.pose();
-        if (part.slot() == PartSlot.FABRICATOR) {
-            if (mesh.bone("finger_L") >= 0) {
-                mesh.animate(p, "work", CLAW_OPEN_AT, 1.0F);
-            }
-            for (String effect : EFFECTS) {
-                p.hide(mesh.bone(effect));
-            }
-        } else if (part.slot() == PartSlot.ROTOR) {
-            p.rotate(mesh.bone("blades"), 0.0F, REST, 0.0F);
-        }
+        rest(mesh, p, part.slot());
         float[] box = this.bounds.computeIfAbsent(mesh, m -> m.bounds(p));
         if (box == null) {
             return;
@@ -83,5 +74,19 @@ public final class PartItemRenderer extends BlockEntityWithoutLevelRenderer {
         mesh.draw(draw, pose, p, light);
         pose.popPose();
         draw.flush(buffers);
+    }
+
+    /** A part lying still: the claw open and the effects of a head hidden, the blades of a rotor as a cross. */
+    static void rest(DroneMesh mesh, DroneMesh.Pose p, PartSlot slot) {
+        if (slot == PartSlot.FABRICATOR) {
+            if (mesh.bone("finger_L") >= 0) {
+                mesh.animate(p, "work", CLAW_OPEN_AT, 1.0F);
+            }
+            for (String effect : EFFECTS) {
+                p.hide(mesh.bone(effect));
+            }
+        } else if (slot == PartSlot.ROTOR) {
+            p.rotate(mesh.bone("blades"), 0.0F, REST, 0.0F);
+        }
     }
 }

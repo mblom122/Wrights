@@ -164,6 +164,119 @@ final class HoloDraw {
         graphics.flush();
     }
 
+    /** A bright button: the one thing to do on a page. */
+    void bright(float x, float y, float w, float h, boolean hover) {
+        glow(x, y, w, h, 3, HoloStyle.CYAN);
+        int fill = hover ? HoloStyle.LIGHT_CYAN : HoloStyle.CYAN;
+        framed(x, y, w, h, 3, fill, fill, HoloStyle.LIGHT_CYAN);
+        graphics.flush();
+    }
+
+    /** One line of text that is already split. */
+    void line(net.minecraft.util.FormattedCharSequence text, float x, float y, float scale, int color) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0F);
+        graphics.pose().scale(scale, scale, 1F);
+        graphics.drawString(font, text, 0, 0, color, false);
+        graphics.pose().popPose();
+    }
+
+    /** An item with its middle at {@code x, y}, {@code size} wide. It stays near the flat drawing around it, below windows on top. */
+    void item(net.minecraft.world.item.ItemStack stack, float x, float y, float size) {
+        float scale = size / 16F;
+        graphics.flush();
+        graphics.pose().pushPose();
+        // Items are drawn 150 up.
+        graphics.pose().translate(x - size / 2, y - size / 2, 30F - 150F * scale);
+        graphics.pose().scale(scale, scale, scale);
+        graphics.renderFakeItem(stack, 0, 0);
+        graphics.pose().popPose();
+    }
+
+    void line(float x1, float y1, float x2, float y2, float width, int color) {
+        float length = (float) Math.hypot(x2 - x1, y2 - y1);
+        if (length < 0.01F) {
+            return;
+        }
+        float nx = -(y2 - y1) / length * width / 2;
+        float ny = (x2 - x1) / length * width / 2;
+        quad(x1 + nx, y1 + ny, x1 - nx, y1 - ny, x2 - nx, y2 - ny, x2 + nx, y2 + ny, color, color, color, color);
+    }
+
+    /** A dashed line. {@code shift} moves the dashes along it. */
+    void dashes(float x1, float y1, float x2, float y2, float width, float dash, float shift, int color) {
+        float length = (float) Math.hypot(x2 - x1, y2 - y1);
+        if (length < 0.01F) {
+            return;
+        }
+        float dx = (x2 - x1) / length;
+        float dy = (y2 - y1) / length;
+        for (float at = shift % (dash * 2) - dash * 2; at < length; at += dash * 2) {
+            float from = Math.max(0, at);
+            float to = Math.min(length, at + dash);
+            if (to > from) {
+                line(x1 + dx * from, y1 + dy * from, x1 + dx * to, y1 + dy * to, width, color);
+            }
+        }
+    }
+
+    /** The edge of an ellipse, whole or dashed. */
+    void ellipse(float x, float y, float rx, float ry, float width, boolean dashed, int color) {
+        int parts = Math.clamp(Math.round(rx / 4F) * 2, 48, 240);
+        for (int i = 0; i < parts; i += dashed ? 2 : 1) {
+            double a = Math.PI * 2 * i / parts;
+            double b = Math.PI * 2 * (i + 1) / parts;
+            line(x + (float) Math.cos(a) * rx, y + (float) Math.sin(a) * ry, x + (float) Math.cos(b) * rx, y + (float) Math.sin(b) * ry, width, color);
+        }
+    }
+
+    /** The band between two ellipses with the same middle. */
+    void band(float x, float y, float rx, float ry, float innerX, float innerY, int color) {
+        int parts = 72;
+        for (int i = 0; i < parts; i++) {
+            double a = Math.PI * 2 * i / parts;
+            double b = Math.PI * 2 * (i + 1) / parts;
+            float ax = (float) Math.cos(a);
+            float ay = (float) Math.sin(a);
+            float bx = (float) Math.cos(b);
+            float by = (float) Math.sin(b);
+            quad(x + ax * rx, y + ay * ry, x + ax * innerX, y + ay * innerY, x + bx * innerX, y + by * innerY, x + bx * rx, y + by * ry,
+                    color, color, color, color);
+        }
+    }
+
+    /** Light around a platform, to point it out. */
+    void halo(float x, float y, float r, int color, float strength) {
+        ring(x, y + 1, r, r * HoldMenuLayout.SQUASH, 1F, 1.5F, alpha(color, strength), alpha(color, 0F));
+    }
+
+    /** The edge of a platform in another colour. */
+    void rim(float x, float y, float r, int color) {
+        ring(x, y, r, r * HoldMenuLayout.SQUASH, 0.84F - 1.2F / r, 0.84F, color);
+        ring(x, y, r, r * HoldMenuLayout.SQUASH, 1F - 1.2F / r, 1F, color);
+    }
+
+    /** A bar of separate parts, lit up to {@code value} (0 to 1). */
+    void bar(float x, float y, float w, float h, int segments, float value, int color) {
+        float step = (w + 1) / segments;
+        float gap = step > 3 ? 1 : 0;
+        float lit = Math.clamp(value, 0F, 1F) * segments;
+        for (int i = 0; i < segments; i++) {
+            float wide = step - gap;
+            rect(x + i * step, y, wide, h, HoloStyle.BAR_OFF);
+            float part = Math.clamp(lit - i, 0F, 1F);
+            if (part > 0) {
+                rect(x + i * step, y, wide * part, h, color);
+            }
+        }
+    }
+
+    /** A tick mark, 9 wide and 7 high. */
+    void tick(float x, float y, int color) {
+        line(x, y + 3.5F, x + 3.4F, y + 6.8F, 2F, color);
+        line(x + 2.7F, y + 6.8F, x + 9, y + 0.5F, 2F, color);
+    }
+
     void rect(float x, float y, float w, float h, int color) {
         quad(x, y, x, y + h, x + w, y + h, x + w, y, color, color, color, color);
     }

@@ -53,6 +53,13 @@ public final class ResearchLedger extends SavedData {
             for (String key : points.getAllKeys()) {
                 progress.restore(ResearchNode.byId(key), points.getInt(key));
             }
+            // A world from before there were ages: nothing is lost, and the player starts in the age of their best part.
+            progress.setAge(entry.contains("age") ? entry.getInt("age") : progress.impliedAge());
+            // The Research Lab was free before it was a project, and a later age is not reached without it.
+            if (progress.age() > Ages.BASIC_LAB || !entry.contains("age") && progress.mask() != 0) {
+                progress.finish(ResearchNode.RESEARCH_LAB);
+            }
+            progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
             ledger.players.put(entry.getUUID("id"), progress);
         }
         return ledger;
@@ -80,6 +87,9 @@ public final class ResearchLedger extends SavedData {
             }
             saved.put("done", done);
             saved.put("points", points);
+            saved.putInt("age", progress.age());
+            saved.putInt("built", progress.built());
+            saved.putBoolean("flown", progress.flown());
             list.add(saved);
         }
         tag.put("players", list);
@@ -108,12 +118,56 @@ public final class ResearchLedger extends SavedData {
             return false;
         }
         ResearchProgress progress = players.computeIfAbsent(player, id -> new ResearchProgress());
-        if (!node.available(progress.mask())) {
+        if (!node.available(progress.mask(), progress.age())) {
             return false;
         }
         boolean finished = progress.add(node, cost);
         setDirty();
         return finished;
+    }
+
+    /** The age this player has reached. */
+    public int age(UUID player) {
+        ResearchProgress progress = player == null ? null : players.get(player);
+        return progress == null ? Ages.FIRST : progress.age();
+    }
+
+    /** Blocks this player's wrights have placed in this age. */
+    public int built(UUID player) {
+        ResearchProgress progress = player == null ? null : players.get(player);
+        return progress == null ? 0 : progress.built();
+    }
+
+    /** Whether a full wright of this age has placed a block for this player. */
+    public boolean flown(UUID player) {
+        ResearchProgress progress = player == null ? null : players.get(player);
+        return progress != null && progress.flown();
+    }
+
+    /** Wrights placed blocks for this player; see {@link ResearchProgress#placed}. */
+    public void placed(UUID player, int count, int lowestPartTier) {
+        if (player == null || count <= 0) {
+            return;
+        }
+        players.computeIfAbsent(player, id -> new ResearchProgress()).placed(count, lowestPartTier);
+        setDirty();
+    }
+
+    public void setAge(UUID player, int age) {
+        if (player == null) {
+            return;
+        }
+        players.computeIfAbsent(player, id -> new ResearchProgress()).setAge(age);
+        setDirty();
+    }
+
+    /** This player goes on to the next age. False in the last one. */
+    public boolean advance(UUID player) {
+        if (player == null || !players.computeIfAbsent(player, id -> new ResearchProgress()).advance()) {
+            return false;
+        }
+        setDirty();
+        return true;
     }
 
     public boolean finish(UUID player, ResearchNode node) {

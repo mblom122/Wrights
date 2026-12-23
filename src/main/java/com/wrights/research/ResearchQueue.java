@@ -17,14 +17,14 @@ public final class ResearchQueue {
     }
 
     /** Switching puts the active project back in line. It must not evict the last waiting project. */
-    public static boolean canPick(ResearchNode node, long mask, ResearchNode target, List<ResearchNode> waiting) {
-        return node != null && (node == target || (node.available(mask)
+    public static boolean canPick(ResearchNode node, long mask, int age, ResearchNode target, List<ResearchNode> waiting) {
+        return node != null && (node == target || (node.available(mask, age)
                 && (target == null || waiting.size() < MAX || waiting.contains(node))));
     }
 
-    /** True when {@code node} may join the end of {@code waiting}: each project it needs is done, being worked on, or ahead of it. */
-    public static boolean canQueue(ResearchNode node, long mask, ResearchNode target, List<ResearchNode> waiting) {
-        if (node == null || node.done(mask) || node == target || waiting.contains(node) || waiting.size() >= MAX) {
+    /** True when {@code node} may join the end of {@code waiting}: its age is reached, and each project it needs is done, being worked on, or ahead of it. */
+    public static boolean canQueue(ResearchNode node, long mask, int age, ResearchNode target, List<ResearchNode> waiting) {
+        if (node == null || node.age() > age || node.done(mask) || node == target || waiting.contains(node) || waiting.size() >= MAX) {
             return false;
         }
         Set<ResearchNode> coming = new HashSet<>(waiting);
@@ -39,7 +39,20 @@ public final class ResearchQueue {
         return true;
     }
 
-    /** The queued projects that can still be reached in this order, the others dropped. */
+    /** The first queued project a free lab can start on, or null when none can. */
+    public static ResearchNode next(List<ResearchNode> waiting, long mask, int age) {
+        for (ResearchNode node : waiting) {
+            if (node != null && node.available(mask, age)) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The queued projects that can still be reached in this order, the others dropped. One of an age
+     * not reached stays: worlds from before there were ages have them queued, and they wait for their age.
+     */
     public static List<ResearchNode> kept(List<ResearchNode> waiting, long mask, ResearchNode target) {
         List<ResearchNode> keep = new ArrayList<>();
         Set<ResearchNode> coming = new HashSet<>();

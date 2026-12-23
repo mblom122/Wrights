@@ -416,6 +416,7 @@ public final class CellPlacement {
         }
         if (first) {
             job.placedOne();
+            com.wrights.research.ResearchLedger.get(level.getServer()).placed(job.owner(), 1, hand == null ? 0 : hand.parts().lowest());
         }
         return PlaceResult.DONE;
     }

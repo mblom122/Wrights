@@ -28,9 +28,7 @@ public final class PersonalPortItemRenderer extends BlockEntityWithoutLevelRende
             return;
         }
         DroneMesh.Pose p = mesh.pose();
-        for (String bone : WORN_ONLY) {
-            p.hide(mesh.bone(bone));
-        }
+        rest(mesh, p);
         PersonalWrightportRenderer.gauge(mesh, p, stack);
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
@@ -39,5 +37,12 @@ public final class PersonalPortItemRenderer extends BlockEntityWithoutLevelRende
         mesh.draw(draw, pose, p, light);
         pose.popPose();
         draw.flush(buffers);
+    }
+
+    /** Without what is only there on a player's back. */
+    static void rest(DroneMesh mesh, DroneMesh.Pose p) {
+        for (String bone : WORN_ONLY) {
+            p.hide(mesh.bone(bone));
+        }
     }
 }

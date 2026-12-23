@@ -26,6 +26,13 @@
   - An Upgrade Kit no longer takes the kit of the tier below.
   - The new items open together with the parts they are used in. Copper Plating is open from the start.
   - Parts, kits and wrights you already have work as before.
+- **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab. Drag and zoom, click a project for its card, and Shift+click to queue it. The bar below shows what is running, the queue and the way to the next age.
+  - Each age has its own sample. A sample also works for earlier ages. A lab with samples that are too weak waits and says so.
+  - The next age opens when your wrights have built enough blocks, you have flown a full wright of your age and you have found most of its projects. It costs a wright core, some metal and levels. Mirror, Scanning and the Kinetic Charger now belong to the Ranger age.
+  - Server config: `ageBlocks`, `ageLevels` and `ageResearchPercent` set the goals. Operators can use `/wrights research age <players> <1-5>`.
+  - Old worlds keep every finished project and start in the age of their best wright part.
+- **New block: Basic Research Lab.** It is the first lab, and does every project of the Scout and Ranger ages. A chalk board shows the project it works on. The Research Lab is now a project at the end of the Ranger age, is built from a basic one, and is needed from the Vector age on. Labs you already have keep working for every age.
+- **The Research Lab shows its project.** The hologram over it is what it is working on, and goes out when it rests. Its drawer shows one sample when one is left, and two when there are more.
 
 ### Fixes
 

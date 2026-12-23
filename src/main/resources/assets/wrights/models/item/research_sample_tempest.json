@@ -1,0 +1,9 @@
+{
+  "parent": "wrights:item/research_sample",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "body": "wrights:item/research_sample/body_tempest",
+    "glass": "wrights:item/research_sample/glass_tempest",
+    "particle": "wrights:item/research_sample/body_tempest"
+  }
+}

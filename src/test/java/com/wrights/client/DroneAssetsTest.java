@@ -30,7 +30,8 @@ class DroneAssetsTest {
             assertNotNull(mesh.bounds(mesh.pose()));
             for (var element : json.getAsJsonArray("textures")) {
                 var texture = element.getAsJsonObject();
-                String image = "/assets/wrights/textures/drone/" + texture.get("name").getAsString() + ".png";
+                String file = texture.get("name").getAsString();
+                String image = "/assets/wrights/textures/" + (file.contains("/") ? "" : "drone/") + file + ".png";
                 int frames = texture.get("frames").getAsInt();
                 try (var stream = getClass().getResourceAsStream(image)) {
                     assertNotNull(stream, image);

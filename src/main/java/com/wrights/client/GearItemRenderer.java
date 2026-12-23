@@ -33,15 +33,20 @@ public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
         double seconds = Util.getMillis() / 1000.0;
         DroneMesh.Pose p = mesh.pose();
-        p.rotate(mesh.bone(SPIN), 0.0F, (float) (seconds * SPIN_DEGREES_PER_SECOND % 360.0), 0.0F);
-        boolean filled = BlueprintItem.hasData(stack) || BlueprintFolderItem.hasData(stack);
-        p.hide(mesh.bone(filled ? EMPTY : FILLED));
-        p.hide(mesh.bone(BasicAssemblerRenderer.BONE + "lamp_lit"));
+        rest(mesh, p, BlueprintItem.hasData(stack) || BlueprintFolderItem.hasData(stack), seconds);
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         DroneDraw draw = new DroneDraw(seconds);
         mesh.draw(draw, pose, p, light);
         pose.popPose();
         draw.flush(buffers);
+    }
+
+    /** Its turning part where the clock says, and only the plans and lamps that belong to its state. */
+    static void rest(DroneMesh mesh, DroneMesh.Pose p, boolean filled, double seconds) {
+        p.rotate(mesh.bone(SPIN), 0.0F, (float) (seconds * SPIN_DEGREES_PER_SECOND % 360.0), 0.0F);
+        p.hide(mesh.bone(filled ? EMPTY : FILLED));
+        p.hide(mesh.bone(BasicAssemblerRenderer.BONE + "lamp_lit"));
+        BasicLabRenderer.lamp(mesh, p, false);
     }
 }

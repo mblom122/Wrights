@@ -27,6 +27,74 @@ final class DevShotSteps {
     static {
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
+        STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, 0.35, false, false)));
+        STEPS.put("lab_home", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, 0.7, false, false)));
+        STEPS.put("lab_card", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_VECTOR, 1.0, false, false)));
+        STEPS.put("lab_card_add", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SHAPE, 1.0, false, false)));
+        STEPS.put("lab_card_later", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_TEMPEST, 1.0, false, false)));
+        STEPS.put("lab_card_unknown", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SCANNING, 1.5, false, false)));
+        STEPS.put("lab_samples", new Step((player, pos) -> {
+            lab(player, pos);
+            if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+                lab.samples().extractItem(0, 64, false);
+            }
+            player.getInventory().setItem(3, new ItemStack(ModItems.sample(1), 7));
+            player.getInventory().setItem(12, new ItemStack(ModItems.sample(3), 5));
+            player.getInventory().setItem(13, new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 32));
+        }, DevShots::use, () -> {
+        }));
+        STEPS.put("lab_ages", new Step((player, pos) -> {
+            lab(player, pos);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setExperienceLevels(9);
+            ResearchLedger.get(player.getServer()).placed(player.getUUID(), 320, 3);
+            player.getInventory().setItem(4, new ItemStack(com.wrights.drone.PartSlot.CORE.item(3)));
+            player.getInventory().setItem(5, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+        }, DevShots::use, () -> labScreen(null, 0.7, false, true)));
+        STEPS.put("lab_ages_last", new Step((player, pos) -> {
+            lab(player, pos);
+            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 5);
+        }, DevShots::use, () -> labScreen(null, 0.7, false, true)));
+        STEPS.put("lab_fresh", new Step((player, pos) -> {
+            lab(player, pos);
+            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 1);
+        }, DevShots::use, () -> DevShots.server((player, pos) -> {
+            labScreen(null, 0.7, false, false);
+            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
+        })));
+        // A basic lab in the Vector age, with one of its projects open that this lab cannot do.
+        STEPS.put("lab_basic", new Step((player, pos) -> basicLab(player, pos, 3), DevShots::use, () -> labScreen(ResearchNode.CORE_VECTOR, 1.0, false, false)));
+        STEPS.put("lab_basic_project", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(ResearchNode.RESEARCH_LAB, 1.0, false, false)));
+        STEPS.put("lab_basic_ages", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(null, 0.7, false, true)));
+        for (net.minecraft.core.Direction facing : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            STEPS.put("desk_" + facing.getName(), new Step((player, pos) -> desk(player, facing, ResearchNode.ROTOR_RANGER, 5), () -> {
+        }, () -> {
+        }));
+        }
+        STEPS.put("desk_one", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, ResearchNode.RESEARCH_LAB, 1), () -> {
+        }, () -> {
+        }));
+        STEPS.put("desk_wait", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, ResearchNode.MIRROR, 0), () -> {
+        }, () -> {
+        }));
+        STEPS.put("desk_off", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, null, 0), () -> {
+        }, () -> {
+        }));
+        STEPS.put("lab_holo_lab", new Step((player, pos) -> holo(player, ResearchNode.RESEARCH_LAB, 2), () -> {
+        }, () -> {
+        }));
+        STEPS.put("lab_holo_part", new Step((player, pos) -> holo(player, ResearchNode.ROTOR_RANGER, 5), () -> {
+        }, () -> {
+        }));
+        STEPS.put("lab_holo_tool", new Step((player, pos) -> holo(player, ResearchNode.SHAPE, 1), () -> {
+        }, () -> {
+        }));
+        STEPS.put("lab_holo_kit", new Step((player, pos) -> holo(player, ResearchNode.CHASSIS_VECTOR, 2), () -> {
+        }, () -> {
+        }));
+        STEPS.put("lab_holo_off", new Step((player, pos) -> holo(player, null, 0), () -> {
+        }, () -> {
+        }));
         STEPS.put("lab_empty", new Step(DevShotSteps::labEmpty, DevShots::use, () -> {
         }));
         STEPS.put("menu", new Step((player, pos) -> {
@@ -422,12 +490,19 @@ final class DevShotSteps {
         if (lab == null) {
             return;
         }
-        lab.samples().insertItem(0, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), 12), false);
+        ledger.setAge(player.getUUID(), 3);
+        lab.samples().insertItem(0, new ItemStack(ModItems.sample(3), 12), false);
         lab.pick(ResearchNode.CHASSIS_VECTOR);
         lab.toggleQueue(ResearchNode.ROTOR_VECTOR);
         lab.toggleQueue(ResearchNode.FABRICATOR_RANGER);
         lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);
-        lab.toggleQueue(ResearchNode.CHASSIS_TEMPEST);
+        lab.toggleQueue(ResearchNode.BLUEPRINTS);
+    }
+
+    private static void labScreen(ResearchNode node, double zoom, boolean samples, boolean ages) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
+            screen.pose(node, zoom, samples, ages);
+        }
     }
 
     private static void labEmpty(ServerPlayer player, BlockPos pos) {
@@ -526,12 +601,12 @@ final class DevShotSteps {
                 .setValue(com.wrights.block.ResearchLabBlock.FACING, net.minecraft.core.Direction.SOUTH));
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
-            lab.samples().insertItem(0, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), samples), false);
+            lab.samples().insertItem(0, new ItemStack(ModItems.sample(1), samples), false);
             lab.pick(ResearchNode.CHASSIS_VECTOR);
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.getInventory().setItem(1, new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()));
-        player.getInventory().setItem(2, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), 12));
+        player.getInventory().setItem(2, new ItemStack(ModItems.sample(1), 12));
         player.teleportTo(level, at.getX() + 0.5D + dx, at.getY(), at.getZ() + 0.5D + dz, yaw, pitch);
     }
 
@@ -591,7 +666,68 @@ final class DevShotSteps {
 
     /** A Research Lab with one sample, at work, on a platform in the sky with its bay just below eye height. */
     private static void bay(ServerPlayer player) {
+        bay(player, ResearchNode.ROTOR_RANGER, 1);
+    }
+
+    private static void basicLab(ServerPlayer player, BlockPos pos, int age) {
+        lab(player, pos);
+        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ledger.setAge(player.getUUID(), age);
+        ledger.finish(player.getUUID(), ResearchNode.FABRICATOR_RANGER);
+        Research.sync(player);
+        player.serverLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        player.serverLevel().setBlockAndUpdate(pos, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState());
+        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.samples().insertItem(0, new ItemStack(ModItems.sample(2), 12), false);
+            lab.pick(ResearchNode.BLUEPRINTS);
+            lab.toggleQueue(ResearchNode.SHAPE);
+        }
+    }
+
+    /** A Basic Research Lab turned that way, seen from its front, with that project about two thirds done. */
+    private static void desk(ServerPlayer player, net.minecraft.core.Direction facing, ResearchNode node, int samples) {
+        bay(player, null, 0);
+        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        for (ResearchNode need : node == null ? java.util.List.<ResearchNode>of() : node.needs()) {
+            ledger.finish(player.getUUID(), need);
+        }
+        for (int i = 0; node != null && i < Research.cost(node) * 2 / 3; i++) {
+            ledger.add(player.getUUID(), node, Research.cost(node));
+        }
+        BlockPos at = bayLab(player);
+        player.serverLevel().setBlockAndUpdate(at, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState()
+                .setValue(com.wrights.block.ResearchLabBlock.FACING, facing));
+        if (player.serverLevel().getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
+            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            if (node != null) {
+                if (samples > 0) {
+                    lab.samples().insertItem(0, new ItemStack(ModItems.sample(2), samples), false);
+                }
+                lab.pick(node);
+            }
+        }
+        double x = at.getX() + 0.5D + facing.getStepX() * 1.9D + facing.getCounterClockWise().getStepX() * 0.5D;
+        double z = at.getZ() + 0.5D + facing.getStepZ() * 1.9D + facing.getCounterClockWise().getStepZ() * 0.5D;
+        player.getInventory().setItem(player.getInventory().selected, new ItemStack(ModBlocks.BASIC_RESEARCH_LAB.get()));
+        player.serverLevel().setBlockAndUpdate(BlockPos.containing(x, at.getY() - 0.5D, z), Blocks.SMOOTH_STONE.defaultBlockState());
+        player.teleportTo(player.serverLevel(), x, at.getY() + 0.05D, z, facing.getOpposite().toYRot() - 14.0F, 24.0F);
+    }
+
+    /** The whole lab seen from in front, for what floats over it. */
+    private static void holo(ServerPlayer player, ResearchNode node, int samples) {
+        bay(player, node, samples);
+        BlockPos at = bayLab(player);
+        player.teleportTo(player.serverLevel(), at.getX() + 0.6D, at.getY() - 0.4D, at.getZ() + 3.4D, 178.0F, 8.0F);
+    }
+
+    /** The same with a project of the player's choice, or none, and that many samples. */
+    private static void bay(ServerPlayer player, ResearchNode node, int samples) {
         research(player, true, ResearchNode.CHASSIS_RANGER);
+        ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
+        for (ResearchNode need : node == null ? java.util.List.<ResearchNode>of() : node.needs()) {
+            ResearchLedger.get(player.getServer()).finish(player.getUUID(), need);
+        }
         var level = player.serverLevel();
         BlockPos at = bayLab(player);
         for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, -2, 3))) {
@@ -603,8 +739,10 @@ final class DevShotSteps {
         level.setDayTime(6000L);
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
-            lab.samples().insertItem(0, new ItemStack(ModItems.RESEARCH_SAMPLE.get()), false);
-            lab.pick(ResearchNode.CHASSIS_VECTOR);
+            if (node != null) {
+                lab.samples().insertItem(0, new ItemStack(ModItems.sample(2), samples), false);
+                lab.pick(node);
+            }
         }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.teleportTo(level, at.getX() + 0.65D, at.getY() - 1.0D, at.getZ() + 1.75D, 180.0F, 24.0F);

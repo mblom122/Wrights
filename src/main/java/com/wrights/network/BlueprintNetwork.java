@@ -706,7 +706,7 @@ public final class BlueprintNetwork {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;
         }
-        context.enqueueWork(() -> com.wrights.research.Research.acceptClient(payload.mask()));
+        context.enqueueWork(() -> com.wrights.research.Research.acceptClient(payload.mask(), payload.age()));
     }
 
     private static void clientCredits(BlueprintPayloads.CreditSync payload, IPayloadContext context) {

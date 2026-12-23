@@ -4,6 +4,7 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.Swarm;
 import com.wrights.item.ModDataComponents;
 import com.wrights.item.ModItems;
+import com.wrights.research.Ages;
 import com.wrights.item.WrightportBlockItem;
 
 import net.minecraft.world.item.BlockItem;
@@ -23,9 +24,15 @@ public final class ModBlocks {
                     .component(ModDataComponents.SWARM.get(), Swarm.EMPTY)
                     .component(ModDataComponents.PORT_ENERGY.get(), 0)));
 
-    public static final DeferredBlock<ResearchLabBlock> RESEARCH_LAB = BLOCKS.register("research_lab", () -> new ResearchLabBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredBlock<ResearchLabBlock> RESEARCH_LAB = BLOCKS.register("research_lab", () -> new ResearchLabBlock(
+            BlockBehaviour.Properties.of(), Ages.LAST, LabLook.HOLO_FORGE, () -> ModBlockEntities.RESEARCH_LAB.get()));
     public static final DeferredItem<BlockItem> RESEARCH_LAB_ITEM = ModItems.ITEMS.register("research_lab",
             () -> new BlockItem(RESEARCH_LAB.get(), new Item.Properties()));
+    /** The lab a player starts with. It does projects of the first two ages. */
+    public static final DeferredBlock<ResearchLabBlock> BASIC_RESEARCH_LAB = BLOCKS.register("basic_research_lab", () -> new ResearchLabBlock(
+            BlockBehaviour.Properties.of(), Ages.BASIC_LAB, LabLook.BASIC, () -> ModBlockEntities.BASIC_RESEARCH_LAB.get()));
+    public static final DeferredItem<BlockItem> BASIC_RESEARCH_LAB_ITEM = ModItems.ITEMS.register("basic_research_lab",
+            () -> new BlockItem(BASIC_RESEARCH_LAB.get(), new Item.Properties()));
 
     public static final DeferredBlock<BasicAssemblerBlock> BASIC_ASSEMBLER = BLOCKS.register("basic_assembler", () -> new BasicAssemblerBlock(BlockBehaviour.Properties.of()));
     public static final DeferredItem<BlockItem> BASIC_ASSEMBLER_ITEM = ModItems.ITEMS.register("basic_assembler",

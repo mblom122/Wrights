@@ -6,6 +6,7 @@ import java.util.List;
 import com.wrights.WrightsMod;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
+import com.wrights.research.Ages;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -67,8 +68,23 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.KINETIC));
 
-    /** What a Research Lab works through, one at a time. */
-    public static final DeferredItem<Item> RESEARCH_SAMPLE = ITEMS.register("research_sample", () -> new ResearchSampleItem(new Item.Properties().stacksTo(64)));
+    /** What a Research Lab works through, one at a time: a kind for each age. The Scout sample keeps the name it had before there were ages. */
+    public static final List<DeferredItem<ResearchSampleItem>> SAMPLES = samples();
+
+    private static List<DeferredItem<ResearchSampleItem>> samples() {
+        List<DeferredItem<ResearchSampleItem>> samples = new ArrayList<>();
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            int of = age;
+            samples.add(ITEMS.register(age == Ages.FIRST ? "research_sample" : "research_sample_" + Ages.id(age),
+                    () -> new ResearchSampleItem(new Item.Properties().stacksTo(64), of)));
+        }
+        return List.copyOf(samples);
+    }
+
+    /** The Research Sample of that age. */
+    public static ResearchSampleItem sample(int age) {
+        return SAMPLES.get(Ages.clamp(age) - 1).get();
+    }
 
     public static final DeferredItem<BlueprintItem> BLUEPRINT = ITEMS.register("blueprint", () -> new BlueprintItem(new net.minecraft.world.item.Item.Properties().stacksTo(16)));
 
