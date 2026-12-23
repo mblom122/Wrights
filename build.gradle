@@ -82,6 +82,10 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // -PwrightsWorld=<save folder> opens that world at once.
+            if (providers.gradleProperty('wrightsWorld').isPresent()) {
+                programArguments.addAll '--quickPlaySingleplayer', providers.gradleProperty('wrightsWorld').get()
+            }
         }
 
         server {
@@ -270,7 +274,7 @@ tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configure
 // Keep developer tools, integration tests and the test structure out of the release.
 tasks.named('jar', Jar) {
     exclude 'com/wrights/client/DevShots*.class', 'com/wrights/client/DevShotSteps*.class'
-    exclude 'com/wrights/job/WrightsGameTests*.class', 'data/wrights*/structure/test_empty.nbt'
+    exclude 'com/wrights/job/WrightsGameTests*.class', 'data/wrights/structure/test_empty.nbt', 'data/wrights_measure/**'
 }
 
 tasks.withType(Test).configureEach {
