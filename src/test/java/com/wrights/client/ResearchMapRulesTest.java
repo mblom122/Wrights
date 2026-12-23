@@ -62,7 +62,7 @@ class ResearchMapRulesTest {
         assertEquals(List.of(SHAPE), lab(0, 1, null).missing(EXCHANGE));
         assertEquals(List.of(MODULES), lab(done(MINING), 2, null).missing(SCANNING));
         assertEquals(Why.LATER, lab(done(BLUEPRINTS), 1, null).why(MIRROR));
-        assertEquals(Why.FULL, lab(0, 1, SHAPE, MINING, MODULES, BLUEPRINTS, SOLAR).why(PERSONAL_PORT));
+        assertEquals(Act.QUEUE, lab(0, 1, SHAPE, MINING, MODULES, BLUEPRINTS, SOLAR).act(PERSONAL_PORT), "The queue has no end");
         assertEquals(Why.NONE, lab(0, 1, null).why(SHAPE));
     }
 
@@ -110,6 +110,15 @@ class ResearchMapRulesTest {
         assertEquals(CORE_RANGER, lab(0, 2, CORE_RANGER).start());
         assertEquals(MINING, lab(done(SHAPE, BLUEPRINTS, EXCHANGE, PERSONAL_PORT, SOLAR), 1, null).start());
         assertNull(lab(ResearchNode.all(), 5, null).start());
+    }
+
+    @Test
+    void readyMeansItCanBeStartedInThisLabNow() {
+        assertTrue(lab(0, 1, null).ready(SHAPE));
+        assertFalse(lab(0, 1, SHAPE).ready(SHAPE), "It is running");
+        assertFalse(lab(0, 1, SHAPE).ready(EXCHANGE), "Shape is not done yet");
+        assertFalse(basic(done(CHASSIS_RANGER), 3, null).ready(CHASSIS_VECTOR), "Not in a basic lab");
+        assertEquals(3, lab(done(SHAPE), 1, null).ready(ResearchNode.Branch.PORTS) + 1);
     }
 
     private static ResearchMapRules basic(long mask, int age, ResearchNode target, ResearchNode... queue) {

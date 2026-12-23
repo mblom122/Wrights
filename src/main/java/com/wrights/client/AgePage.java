@@ -61,6 +61,34 @@ final class AgePage {
         };
     }
 
+    /** For each goal of the player's age whether it is met. None in the last age. */
+    static java.util.List<Boolean> goalsMet(Status status) {
+        java.util.List<Boolean> met = new java.util.ArrayList<>();
+        if (status.age() < Ages.LAST) {
+            Ages.Goals goals = status.goals();
+            met.add(goals.blocks() >= goals.blocksGoal());
+            met.add(goals.flown());
+            met.add(goals.found() >= goals.foundGoal());
+            if (Ages.key(status.age()) != null) {
+                met.add(goals.key());
+            }
+        }
+        return met;
+    }
+
+    /** Whether every goal is met, so only the price is left. */
+    static boolean ready(Status status) {
+        return status.age() < Ages.LAST && status.goals().met();
+    }
+
+    /** The line over the bar on the map: what age comes next. */
+    static Component bar(Status status) {
+        if (status.age() >= Ages.LAST) {
+            return age(Ages.LAST);
+        }
+        return Component.translatable("screen.wrights.lab_" + (ready(status) ? "age_ready" : "next_age"), age(status.age() + 1));
+    }
+
     /** What happens to the player's levels. */
     static Label levels(Status status) {
         if (status.free()) {
@@ -150,7 +178,7 @@ final class AgePage {
         goal(draw, at, y, step, null, "house", text("goal_blocks", goals.blocksGoal()), goals.blocks(), goals.blocksGoal(), 20);
         goal(draw, at, y + step, step, WrightItem.tierStack(status.age()), null,
                 text("goal_wright", Component.translatable(WrightTier.nameKey(status.age()))), goals.flown() ? 1 : 0, 1, 1);
-        goal(draw, at, y + step * 2, step, null, "sphere", text("goal_projects", goals.foundGoal(), ResearchNode.ofAge(status.age()).size()),
+        goal(draw, at, y + step * 2, step, null, "sphere", text("goal_projects", goals.foundGoal()),
                 goals.found(), goals.foundGoal(), Math.max(1, goals.foundGoal()));
         if (key != null) {
             goal(draw, at, y + step * 3, step, ResearchPicture.of(key).stack(), null, text("goal_lab", Research.name(key)), goals.key() ? 1 : 0, 1, 1);
@@ -172,7 +200,11 @@ final class AgePage {
         Component count = Component.literal(Math.min(have, want) + " / " + want);
         float wide = Math.min(room * 0.45F, draw.font.width(count) * 0.85F);
         draw.bar(x, mid + 1, room - wide - 6, 6, segments, want == 0 ? 1F : (float) have / want, done ? GOOD : HoloStyle.CYAN);
-        draw.text(count, x + room - wide, mid + 1, wide, 0.85F, done ? GOOD : HoloStyle.TEXT);
+        if (done) {
+            draw.tick(x + room - 10, mid, GOOD);
+        } else {
+            draw.text(count, x + room - wide, mid + 1, wide, 0.85F, HoloStyle.TEXT);
+        }
     }
 
     private static void price(HoloDraw draw, ResearchLabLayout.AgePage at, Status status, boolean mine, int mouseX, int mouseY) {

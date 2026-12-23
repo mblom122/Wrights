@@ -3,9 +3,12 @@ package com.wrights.client;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.wrights.research.Ages;
 import com.wrights.research.ResearchNode;
@@ -13,23 +16,34 @@ import com.wrights.research.ResearchNode.Branch;
 
 /**
  * Where every project goes on the research map. The lab is at 0, 0 with one ring around it for each
- * age and a quarter for each branch. A project sits as near as it can in the direction of what it
- * needs, and the rings grow with what is in them, so a new project finds its own place.
+ * age and a slice of a quarter for each category. In its slice a project belongs to a lane, a direction
+ * out from the lab, and each age is one step further out. What builds on a project follows it in its
+ * lane, and the lanes are put in the order where lines cross least. The rings grow until every
+ * platform and name has room, so a new project finds its own place.
  */
 final class ResearchMapLayout {
     /** Height of a ring as a part of its width. */
     static final double FLAT = 0.62;
-    /** Along a row, between two projects. A little more than the 84 they have to be apart, as a row bends. */
-    private static final double GAP = 92;
-    /** From the end of a quarter's row to its first project, so it keeps clear of the next quarter. */
-    private static final double END = 52;
-    /** Between two rows, measured along the wide way. */
-    private static final double ROW = 138;
-    /** From a row to the edge of its ring. */
-    private static final double EDGE = ROW / 2;
-    /** Around the outermost ring. */
-    private static final double MARGIN = 40;
-    private static final int STEPS = 256;
+    /** A platform at zoom 1, and the longest name under it. */
+    static final double R = 21;
+    private static final double NAME_W = 86;
+    private static final double NAME_TOP = 14;
+    /** With the bar of the project the lab is on. */
+    private static final double NAME_BOTTOM = 31;
+    private static final double PICTURE_TOP = 30;
+    private static final double PICTURE_BOTTOM = 13;
+    /** The lab in the middle, with its name. */
+    static final Box LAB = new Box(-46, -32, 92, 60);
+    /** Between a project and the sides of its slice. The names of the ages stand along them. */
+    private static final double CLEAR = 3;
+    private static final double AGE_NAME = 15;
+    private static final double AGE_COLUMN = 68;
+    /** From the middle to the first projects beside the names of the ages. */
+    static final double AGE_COLUMN_HALF = NAME_W / 2 + CLEAR + AGE_COLUMN;
+    /** The least from one ring's projects to the next. */
+    private static final double STEP = 80;
+    /** From the last projects to the edge of the map. */
+    private static final double EDGE = 58;
 
     /** What the map has to know of a project. */
     record Project(String id, Branch branch, int age, List<String> needs) {
@@ -38,7 +52,40 @@ final class ResearchMapLayout {
         }
     }
 
+    record Box(double left, double top, double w, double h) {
+        double right() {
+            return left + w;
+        }
+
+        double bottom() {
+            return top + h;
+        }
+
+        boolean meets(Box other) {
+            return left < other.right() && other.left < right() && top < other.bottom() && other.top < bottom();
+        }
+
+        Box with(Box other) {
+            double x = Math.min(left, other.left);
+            double y = Math.min(top, other.top);
+            return new Box(x, y, Math.max(right(), other.right()) - x, Math.max(bottom(), other.bottom()) - y);
+        }
+    }
+
     record Spot(double x, double y) {
+        /** The platform and the picture on it. */
+        Box picture() {
+            return new Box(x - R, y - PICTURE_TOP, 2 * R, PICTURE_TOP + PICTURE_BOTTOM);
+        }
+
+        /** The room of the name under it. */
+        Box name() {
+            return new Box(x - NAME_W / 2, y + NAME_TOP, NAME_W, NAME_BOTTOM - NAME_TOP);
+        }
+
+        private boolean meets(Spot other) {
+            return picture().meets(other.picture()) || name().meets(other.name()) || name().meets(other.picture()) || picture().meets(other.name());
+        }
     }
 
     /** The outer edge of an age. */
@@ -54,10 +101,26 @@ final class ResearchMapLayout {
         }
     }
 
+    /** From what is needed to what needs it. Both are in the same slice. */
+    record Line(String from, String to) {
+    }
+
     private final Map<String, Spot> spots = new HashMap<>();
+    private final Map<String, Integer> lanes = new HashMap<>();
     private final List<Ring> rings = new ArrayList<>();
+    /** How far out the projects of each age are. */
+    private final double[] rows = new double[Ages.LAST + 1];
+    private final List<Line> lines = new ArrayList<>();
 
     private ResearchMapLayout() {
+    }
+
+    static boolean left(Branch branch) {
+        return branch == Branch.CONTROLLER || branch == Branch.PORTS;
+    }
+
+    static boolean up(Branch branch) {
+        return branch == Branch.CONTROLLER || branch == Branch.WRIGHTS;
     }
 
     static ResearchMapLayout build(Collection<ResearchNode> nodes) {
@@ -66,163 +129,287 @@ final class ResearchMapLayout {
 
     static ResearchMapLayout place(List<Project> projects) {
         ResearchMapLayout map = new ResearchMapLayout();
-        // How far round its quarter each project is, 0 at the side to 1 at the top or bottom.
-        Map<String, Double> turned = new HashMap<>();
-        double inner = 0;
-        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
-            Map<Branch, List<Project>> here = new java.util.EnumMap<>(Branch.class);
-            int most = 0;
-            for (Branch branch : Branch.values()) {
-                List<Project> list = new ArrayList<>();
-                for (Project project : projects) {
-                    if (project.branch() == branch && project.age() == age) {
-                        list.add(project);
-                    }
+        Map<Branch, Slice> slices = new EnumMap<>(Branch.class);
+        for (Branch branch : Branch.values()) {
+            Slice slice = new Slice(branch, projects.stream().filter(project -> project.branch() == branch).toList());
+            slices.put(branch, slice);
+            for (Line line : slice.lines()) {
+                map.lines.add(line);
+            }
+            for (int lane = 0; lane < slice.lanes.size(); lane++) {
+                for (Project project : slice.lanes.get(lane)) {
+                    map.lanes.put(project.id(), lane);
                 }
-                here.put(branch, list);
-                most = Math.max(most, list.size());
             }
-            double[] rows = rows(inner, most);
-            for (Branch branch : Branch.values()) {
-                map.fill(branch, here.get(branch), rows, turned);
+        }
+        double row = 40;
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            row += STEP;
+            while (!map.fits(slices.values(), age, row)) {
+                row += 2;
             }
-            inner = rows[rows.length - 1] + EDGE;
-            map.rings.add(new Ring(inner, inner * FLAT));
+            map.rows[age] = row;
+            for (Slice slice : slices.values()) {
+                slice.at(age, row).forEach(map.spots::put);
+            }
+        }
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            double edge = age == Ages.LAST ? map.rows[age] + EDGE : (map.rows[age] + map.rows[age + 1]) / 2;
+            map.rings.add(new Ring(edge, edge * FLAT));
         }
         return map;
     }
 
-    /** How far out the rows of a ring are, so the fullest quarter has room: either further out or more of them, whichever keeps the ring small. */
-    private static double[] rows(double inner, int most) {
-        // The lab itself is in the middle of the first ring.
-        double first = inner == 0 ? ROW : inner + EDGE;
-        double[] best = null;
-        for (int count = 1; count <= Math.max(1, most); count++) {
-            double from = first;
-            while (room(from, count) < most) {
-                from += 2;
+    private boolean fits(Collection<Slice> slices, int age, double row) {
+        for (Slice slice : slices) {
+            if (!slice.wideEnough(row)) {
+                return false;
             }
-            if (best == null || from + (count - 1) * ROW < best[best.length - 1]) {
-                best = new double[count];
-                for (int row = 0; row < count; row++) {
-                    best[row] = from + row * ROW;
+            Map<String, Spot> here = slice.at(age, row);
+            List<Spot> before = new ArrayList<>();
+            for (Project project : slice.projects) {
+                if (project.age() < age) {
+                    before.add(spots.get(project.id()));
                 }
             }
+            for (Spot spot : here.values()) {
+                if (LAB.meets(spot.picture()) || LAB.meets(spot.name()) || before.stream().anyMatch(spot::meets)) {
+                    return false;
+                }
+                before.add(spot);
+            }
         }
-        return best;
+        return true;
     }
 
-    private static int room(double from, int rows) {
-        int room = 0;
-        for (int row = 0; row < rows; row++) {
-            room += room(from + row * ROW);
-        }
-        return room;
-    }
+    /** The projects of a category, in lanes. */
+    private static final class Slice {
+        private final Branch branch;
+        private final List<Project> projects;
+        private List<List<Project>> lanes = new ArrayList<>();
+        /** Where each lane is in the slice, 0 at its level side to 1 at the upright one. */
+        private double[] turns;
 
-    /** Projects one quarter of a row takes. */
-    private static int room(double radius) {
-        return (int) Math.floor((arc(radius) - 2 * END) / GAP + 1e-6) + 1;
-    }
-
-    /** Length of a quarter of the ellipse with that half width. */
-    private static double arc(double radius) {
-        return ARC[STEPS] * radius;
-    }
-
-    private void fill(Branch branch, List<Project> projects, double[] rows, Map<String, Double> turned) {
-        List<Project> order = new ArrayList<>(projects);
-        for (int i = 0; i < projects.size(); i++) {
-            turned.put(projects.get(i).id(), (i + 0.5) / projects.size());
-        }
-        // Twice, as what a project needs may be in this ring too, and stand after it in the list.
-        for (int pass = 0; pass < 2; pass++) {
-            for (Project project : projects) {
-                double sum = 0;
-                int count = 0;
-                for (String need : project.needs()) {
-                    if (turned.containsKey(need)) {
-                        sum += turned.get(need);
-                        count++;
+        private Slice(Branch branch, List<Project> projects) {
+            this.branch = branch;
+            this.projects = projects;
+            List<Project> order = new ArrayList<>(projects);
+            order.sort(Comparator.comparingInt(Project::age));
+            for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+                List<Project> here = new ArrayList<>();
+                for (Project project : order) {
+                    if (project.age() == age) {
+                        here.add(project);
                     }
                 }
-                if (count > 0) {
-                    turned.put(project.id(), sum / count);
+                // What builds on something follows it before anything new takes the lane.
+                here.removeIf(this::follow);
+                for (Project project : here) {
+                    start(project);
+                }
+            }
+            untangle();
+            turns = turns();
+        }
+
+        private boolean follow(Project project) {
+            for (String need : project.needs()) {
+                for (List<Project> lane : lanes) {
+                    Project last = lane.get(lane.size() - 1);
+                    if (last.id().equals(need) && last.age() < project.age()) {
+                        lane.add(project);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** In a lane where nothing more comes, or else a new one. */
+        private void start(Project project) {
+            if (project.needs().isEmpty()) {
+                for (List<Project> lane : lanes) {
+                    Project last = lane.get(lane.size() - 1);
+                    if (last.age() < project.age() && projects.stream().noneMatch(other -> other.needs().contains(last.id()))) {
+                        lane.add(project);
+                        return;
+                    }
+                }
+            }
+            lanes.add(new ArrayList<>(List.of(project)));
+        }
+
+        private List<Line> lines() {
+            Set<String> mine = new HashSet<>();
+            projects.forEach(project -> mine.add(project.id()));
+            List<Line> lines = new ArrayList<>();
+            for (Project project : projects) {
+                for (String need : project.needs()) {
+                    // What is needed from another slice is told on the project's card only.
+                    if (mine.contains(need)) {
+                        lines.add(new Line(need, project.id()));
+                    }
+                }
+            }
+            return lines;
+        }
+
+        /** Moves one lane at a time to where the lines are clearest, until no move helps. */
+        private void untangle() {
+            List<Line> lines = lines();
+            int best = tangle(lanes, lines);
+            boolean better = best > 0;
+            while (better) {
+                better = false;
+                List<List<Project>> found = lanes;
+                for (int from = 0; from < lanes.size(); from++) {
+                    for (int to = 0; to < lanes.size(); to++) {
+                        List<List<Project>> moved = new ArrayList<>(lanes);
+                        moved.add(to, moved.remove(from));
+                        int tangle = tangle(moved, lines);
+                        if (tangle < best) {
+                            best = tangle;
+                            found = moved;
+                            better = true;
+                        }
+                    }
+                }
+                lanes = found;
+            }
+        }
+
+        private static int tangle(List<List<Project>> lanes, List<Line> lines) {
+            Map<String, int[]> at = new HashMap<>();
+            Set<Long> taken = new HashSet<>();
+            for (int lane = 0; lane < lanes.size(); lane++) {
+                for (Project project : lanes.get(lane)) {
+                    at.put(project.id(), new int[] {lane, project.age()});
+                    taken.add(lane * 100L + project.age());
+                }
+            }
+            int tangle = 0;
+            for (int i = 0; i < lines.size(); i++) {
+                int[] a = at.get(lines.get(i).from());
+                int[] b = at.get(lines.get(i).to());
+                tangle += 20 * Math.abs(a[0] - b[0]);
+                if (a[1] == b[1]) {
+                    for (int lane = Math.min(a[0], b[0]) + 1; lane < Math.max(a[0], b[0]); lane++) {
+                        tangle += taken.contains(lane * 100L + a[1]) ? 5000 : 0;
+                    }
+                }
+                for (int j = 0; j < i; j++) {
+                    tangle += cross(a, b, at.get(lines.get(j).from()), at.get(lines.get(j).to())) ? 5000 : 0;
+                }
+            }
+            // Neighbours take more room the nearer the lab they are.
+            for (int lane = 1; lane < lanes.size(); lane++) {
+                for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+                    tangle += taken.contains(lane * 100L + age) && taken.contains((lane - 1) * 100L + age) ? Ages.LAST + 1 - age : 0;
+                }
+            }
+            return tangle;
+        }
+
+        private static boolean cross(int[] a, int[] b, int[] c, int[] d) {
+            return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+        }
+
+        private static int side(int[] a, int[] b, int[] point) {
+            return Integer.signum((b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]));
+        }
+
+        /** Packs the fullest ring as near the lab as it goes, and puts the lanes there. */
+        private double[] turns() {
+            int count = lanes.size();
+            double[] turns = new double[count];
+            for (int lane = 0; lane < count; lane++) {
+                turns[lane] = count == 1 ? 0.5 : count == 2 ? 0.2 + 0.6 * lane : (double) lane / (count - 1);
+            }
+            List<Integer> fullest = List.of();
+            for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+                List<Integer> here = new ArrayList<>();
+                for (int lane = 0; lane < count; lane++) {
+                    int of = age;
+                    if (lanes.get(lane).stream().anyMatch(project -> project.age() == of)) {
+                        here.add(lane);
+                    }
+                }
+                fullest = here.size() > fullest.size() ? here : fullest;
+            }
+            if (fullest.size() < 4 || fullest.size() < count) {
+                return turns;
+            }
+            for (double row = 80;; row += 4) {
+                if (!wideEnough(row)) {
+                    continue;
+                }
+                double[] angles = pack(row, count);
+                if (angles != null) {
+                    for (int lane = 0; lane < count; lane++) {
+                        turns[lane] = (angles[lane] - angles[0]) / (angles[count - 1] - angles[0]);
+                    }
+                    return turns;
                 }
             }
         }
-        // Sorting keeps the order of equals, so the same projects always give the same map.
-        order.sort(Comparator.comparingDouble(project -> turned.get(project.id())));
 
-        // Deal them out over the rows, so neighbours stay near each other whatever row they get.
-        List<List<Project>> dealt = new ArrayList<>();
-        for (int row = 0; row < rows.length; row++) {
-            dealt.add(new ArrayList<>());
-        }
-        int row = 0;
-        for (Project project : order) {
-            while (dealt.get(row).size() >= room(rows[row])) {
-                row = (row + 1) % rows.length;
+        private double[] pack(double row, int count) {
+            double[] angles = new double[count];
+            List<Spot> spots = new ArrayList<>();
+            double angle = low(row);
+            for (int lane = 0; lane < count; lane++) {
+                Spot spot = spot(row, angle);
+                while (spots.stream().anyMatch(spot::meets)) {
+                    angle += 0.004;
+                    spot = spot(row, angle);
+                }
+                if (angle > high(row)) {
+                    return null;
+                }
+                angles[lane] = angle;
+                spots.add(spot);
             }
-            dealt.get(row).add(project);
-            row = (row + 1) % rows.length;
+            return angles;
         }
-        for (int i = 0; i < rows.length; i++) {
-            line(branch, dealt.get(i), rows[i], turned);
-        }
-    }
 
-    /** Puts projects along one row: each where it wants to be, then pushed apart. */
-    private void line(Branch branch, List<Project> projects, double radius, Map<String, Double> turned) {
-        double length = arc(radius);
-        double[] at = new double[projects.size()];
-        for (int i = 0; i < at.length; i++) {
-            at[i] = turned.get(projects.get(i).id()) * length;
+        private Spot spot(double row, double angle) {
+            double x = Math.cos(angle) * row;
+            double y = Math.sin(angle) * row * FLAT;
+            return new Spot(left(branch) ? -x : x, up(branch) ? -y : y);
         }
-        for (int round = 0; round < 200; round++) {
-            for (int i = 1; i < at.length; i++) {
-                double push = (GAP - (at[i] - at[i - 1])) / 2;
-                if (push > 0) {
-                    at[i] += push;
-                    at[i - 1] -= push;
+
+        /** How far from the lab's column and row a project keeps, so all of it is in the slice. */
+        private double besideColumn() {
+            return up(branch) ? NAME_W / 2 + CLEAR : AGE_COLUMN_HALF;
+        }
+
+        private double besideRow() {
+            return AGE_NAME + CLEAR + (up(branch) ? NAME_BOTTOM : PICTURE_TOP);
+        }
+
+        private boolean wideEnough(double row) {
+            return row > besideColumn() && row * FLAT > besideRow() && low(row) <= high(row);
+        }
+
+        private double low(double row) {
+            return Math.asin(besideRow() / (row * FLAT));
+        }
+
+        private double high(double row) {
+            return Math.acos(besideColumn() / row);
+        }
+
+        private Map<String, Spot> at(int age, double row) {
+            Map<String, Spot> spots = new HashMap<>();
+            for (int lane = 0; lane < lanes.size(); lane++) {
+                for (Project project : lanes.get(lane)) {
+                    if (project.age() == age) {
+                        spots.put(project.id(), spot(row, low(row) + (high(row) - low(row)) * turns[lane]));
+                    }
                 }
             }
+            return spots;
         }
-        for (int i = 0; i < at.length; i++) {
-            at[i] = Math.max(at[i], i == 0 ? END : at[i - 1] + GAP);
-        }
-        for (int i = at.length - 1; i >= 0; i--) {
-            at[i] = Math.min(at[i], i == at.length - 1 ? length - END : at[i + 1] - GAP);
-        }
-        boolean left = branch == Branch.CONTROLLER || branch == Branch.PORTS;
-        boolean up = branch == Branch.CONTROLLER || branch == Branch.WRIGHTS;
-        for (int i = 0; i < at.length; i++) {
-            double angle = angle(at[i] / radius);
-            double x = Math.cos(angle) * radius;
-            double y = Math.sin(angle) * radius * FLAT;
-            spots.put(projects.get(i).id(), new Spot(left ? -x : x, up ? -y : y));
-            turned.put(projects.get(i).id(), at[i] / length);
-        }
-    }
-
-    /** Length along a quarter ellipse of half width 1, from the side up to each of {@link #STEPS} equal angles. */
-    private static final double[] ARC = new double[STEPS + 1];
-
-    static {
-        for (int i = 1; i <= STEPS; i++) {
-            double a = Math.PI / 2 * (i - 1) / STEPS;
-            double b = Math.PI / 2 * i / STEPS;
-            ARC[i] = ARC[i - 1] + Math.hypot(Math.cos(b) - Math.cos(a), (Math.sin(b) - Math.sin(a)) * FLAT);
-        }
-    }
-
-    private static double angle(double length) {
-        for (int i = 1; i <= STEPS; i++) {
-            if (ARC[i] >= length) {
-                return Math.PI / 2 * (i - 1 + (length - ARC[i - 1]) / (ARC[i] - ARC[i - 1])) / STEPS;
-            }
-        }
-        return Math.PI / 2;
     }
 
     Spot at(ResearchNode node) {
@@ -233,12 +420,32 @@ final class ResearchMapLayout {
         return spots.get(id);
     }
 
+    /** The direction it lies in, counted from the side of its slice. */
+    int lane(String id) {
+        return lanes.get(id);
+    }
+
+    List<Line> lines() {
+        return lines;
+    }
+
     Ring ring(int age) {
         return rings.get(Ages.clamp(age) - 1);
     }
 
+    /** How far out along the wide way the projects of an age are. */
+    double row(int age) {
+        return rows[Ages.clamp(age)];
+    }
+
     Bounds bounds() {
         Ring last = rings.get(rings.size() - 1);
-        return new Bounds(-last.rx() - MARGIN, -last.ry() - MARGIN, last.rx() + MARGIN, last.ry() + MARGIN);
+        return new Bounds(-last.rx(), -last.ry(), last.rx(), last.ry());
+    }
+
+    /** The part of the map a slice is in. */
+    Bounds slice(Branch branch) {
+        Bounds all = bounds();
+        return new Bounds(left(branch) ? all.left() : 0, up(branch) ? all.top() : 0, left(branch) ? 0 : all.right(), up(branch) ? 0 : all.bottom());
     }
 }

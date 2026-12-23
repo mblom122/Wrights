@@ -1,32 +1,32 @@
 package com.wrights.client;
 
-/** Which part of a map shows in a window, and how big. The middle of the window never leaves the map. */
+/**
+ * Which part of a map shows in a window, and how big. Close up there are a few fixed sizes, so what is
+ * shown never depends on where the map is dragged. The map always lies on whole pixels.
+ */
 final class MapView {
-    static final double MIN_ZOOM = 0.35;
-    static final double MAX_ZOOM = 1.5;
-    /** One step of the mouse wheel. */
-    private static final double STEP = 1.18;
+    /** The sizes a slice can be seen in. */
+    static final double[] STEPS = {1.0, 1.25, 1.5};
+    /** Around the whole map in the window. */
+    private static final double RIM = 4;
     /** How fast a flight closes in, per second. */
     private static final double SPEED = 7;
 
-    private final ResearchMapLayout.Bounds bounds;
     private double left;
     private double top;
     private double width;
     private double height;
+    private double pixel = 1;
+    private ResearchMapLayout.Bounds bounds = new ResearchMapLayout.Bounds(0, 0, 0, 0);
     /** The point of the map in the middle of the window. */
     private double x;
     private double y;
-    private double zoom = 0.8;
+    private double zoom = 1;
 
     private boolean flying;
     private double toX;
     private double toY;
     private double toZoom;
-
-    MapView(ResearchMapLayout.Bounds bounds) {
-        this.bounds = bounds;
-    }
 
     /** Where the window is on the screen. The middle of the map part shown stays in the middle. */
     void place(double left, double top, double width, double height) {
@@ -36,28 +36,62 @@ final class MapView {
         this.height = height;
     }
 
+    /** The size of one real pixel, in the units of the screen. */
+    void pixel(double pixel) {
+        this.pixel = pixel;
+    }
+
+    /** The part of the map the middle of the window stays in. */
+    void keepIn(ResearchMapLayout.Bounds bounds) {
+        this.bounds = bounds;
+    }
+
+    /** The size where all of that shows. */
+    double fit(ResearchMapLayout.Bounds all) {
+        return Math.min((width - 2 * RIM) / (all.right() - all.left()), (height - 2 * RIM) / (all.bottom() - all.top()));
+    }
+
     double zoom() {
         return zoom;
+    }
+
+    /** The next fixed size in that direction, or the last one there is. */
+    static double step(double zoom, boolean closer) {
+        double next = zoom;
+        for (double step : STEPS) {
+            if (closer && step > zoom + 1e-6) {
+                return step;
+            }
+            if (!closer && step < zoom - 1e-6) {
+                next = step;
+            }
+        }
+        return next;
     }
 
     boolean flying() {
         return flying;
     }
 
+    private double onPixel(double at) {
+        return Math.rint(at / pixel) * pixel;
+    }
+
+    /** The lab is put on a whole pixel and everything else is counted from it, so it all moves as one. */
     double toScreenX(double mapX) {
-        return left + width / 2 + (mapX - x) * zoom;
+        return onPixel(left + width / 2 - x * zoom) + mapX * zoom;
     }
 
     double toScreenY(double mapY) {
-        return top + height / 2 + (mapY - y) * zoom;
+        return onPixel(top + height / 2 - y * zoom) + mapY * zoom;
     }
 
     double toMapX(double screenX) {
-        return x + (screenX - left - width / 2) / zoom;
+        return (screenX - toScreenX(0)) / zoom;
     }
 
     double toMapY(double screenY) {
-        return y + (screenY - top - height / 2) / zoom;
+        return (screenY - toScreenY(0)) / zoom;
     }
 
     /** Drags the map this far across the screen. */
@@ -68,21 +102,21 @@ final class MapView {
         keepOnMap();
     }
 
-    /** Closer for positive steps. The point under the mouse stays there. */
-    void zoom(double steps, double mouseX, double mouseY) {
+    /** Another size. The point under the mouse stays there. */
+    void zoom(double zoom, double mouseX, double mouseY) {
         flying = false;
         double holdX = toMapX(mouseX);
         double holdY = toMapY(mouseY);
-        zoom = Math.clamp(zoom * Math.pow(STEP, steps), MIN_ZOOM, MAX_ZOOM);
+        this.zoom = zoom;
         x += holdX - toMapX(mouseX);
         y += holdY - toMapY(mouseY);
         keepOnMap();
     }
 
     void flyTo(double mapX, double mapY, double zoom) {
-        toX = mapX;
-        toY = mapY;
-        toZoom = Math.clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+        toX = Math.clamp(mapX, bounds.left(), bounds.right());
+        toY = Math.clamp(mapY, bounds.top(), bounds.bottom());
+        toZoom = zoom;
         flying = true;
     }
 
@@ -110,16 +144,10 @@ final class MapView {
         y = toY;
         zoom = toZoom;
         flying = false;
-        keepOnMap();
     }
 
     private void keepOnMap() {
-        double midX = (bounds.left() + bounds.right()) / 2;
-        double midY = (bounds.top() + bounds.bottom()) / 2;
-        double out = Math.hypot((x - midX) / (bounds.right() - midX), (y - midY) / (bounds.bottom() - midY));
-        if (out > 1) {
-            x = midX + (x - midX) / out;
-            y = midY + (y - midY) / out;
-        }
+        x = Math.clamp(x, bounds.left(), bounds.right());
+        y = Math.clamp(y, bounds.top(), bounds.bottom());
     }
 }

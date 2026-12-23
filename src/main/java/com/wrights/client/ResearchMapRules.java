@@ -32,7 +32,7 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
 
     /** Why a project has no button. */
     enum Why {
-        NONE, FOUND, NOT_YOURS, LAB, LATER, NEEDS, FULL
+        NONE, FOUND, NOT_YOURS, LAB, LATER, NEEDS
     }
 
     /** What a lab with a project stands still for. */
@@ -58,6 +58,19 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
         return node.age() > age ? Look.LATER : Look.OPEN;
     }
 
+    /** Whether it can be started in this lab at once. */
+    boolean ready(ResearchNode node) {
+        return node != target && node.available(mask, reach());
+    }
+
+    int ready(ResearchNode.Branch branch) {
+        int ready = 0;
+        for (ResearchNode node : ResearchNode.values()) {
+            ready += node.branch() == branch && ready(node) ? 1 : 0;
+        }
+        return ready;
+    }
+
     /** What it needs that is neither found nor on its way in this lab. */
     List<ResearchNode> missing(ResearchNode node) {
         List<ResearchNode> missing = new ArrayList<>();
@@ -79,7 +92,7 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
         if (queue.contains(node)) {
             return Act.REMOVE;
         }
-        if (target == null && ResearchQueue.canPick(node, mask, reach(), null, queue)) {
+        if (target == null && ResearchQueue.canPick(node, mask, reach(), null)) {
             return Act.RESEARCH;
         }
         return canQueue(node) ? Act.QUEUE : Act.NONE;
@@ -101,7 +114,7 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
         if (!missing(node).isEmpty()) {
             return Why.NEEDS;
         }
-        return node.age() > age ? Why.LATER : Why.FULL;
+        return Why.LATER;
     }
 
     boolean canQueue(ResearchNode node) {
@@ -113,7 +126,7 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
         if (!mine) {
             return false;
         }
-        return queue.indexOf(node) == 0 ? ResearchQueue.canPick(node, mask, reach(), target, queue)
+        return queue.indexOf(node) == 0 ? ResearchQueue.canPick(node, mask, reach(), target)
                 : ResearchQueue.moved(queue, node, true, mask, target) != null;
     }
 

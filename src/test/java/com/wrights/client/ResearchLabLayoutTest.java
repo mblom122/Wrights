@@ -44,6 +44,7 @@ class ResearchLabLayoutTest {
         assertEquals(new Area(420, 204, 18, 18), layout.zoomOut());
         assertEquals(new Area(442, 204, 18, 18), layout.zoomIn());
         assertEquals(140, layout.queue().get(0).x());
+        assertEquals(140 + 3 * 26, layout.more().x());
         assertEquals(26, layout.queue().get(1).x() - layout.queue().get(0).x());
         assertEquals(252, layout.goals().x());
         assertEquals(164, layout.card().w());
@@ -58,13 +59,24 @@ class ResearchLabLayoutTest {
             assertTrue(inside(layout.window(), new Area(0, 0, size[0], size[1])), where);
             List<Area> all = new ArrayList<>(layout.branches());
             all.addAll(layout.queue());
-            all.addAll(List.of(layout.title(), layout.samples(), layout.map(), layout.running(), layout.seeGoals()));
+            all.addAll(List.of(layout.more(), layout.title(), layout.samples(), layout.map(), layout.running(), layout.seeGoals()));
             if (layout.goals() != null) {
                 all.add(layout.goals());
             }
             apart(where, all, layout.window());
             apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.card()), layout.map());
             apart(where, List.of(layout.samplePanel()), layout.map());
+            apart(where, layout.plates(), layout.map());
+            apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.back(), layout.plates().get(1)), layout.map());
+            var list = layout.queueList();
+            apart(where, List.of(list.panel()), layout.map());
+            assertTrue(list.rows() >= 4, where + list.rows());
+            for (int i = 0; i < list.rows(); i++) {
+                List<Area> row = new ArrayList<>(list.buttons(i));
+                assertTrue(inside(list.row(i), list.panel()), where);
+                apart(where, row, list.row(i));
+                assertTrue(i == 0 || !overlap(list.row(i), list.row(i - 1)));
+            }
             for (int i = 0; i < layout.queue().size(); i++) {
                 apart(where, layout.queueButtons(i), layout.window());
                 Area last = layout.queueButtons(i).get(2);
@@ -113,6 +125,6 @@ class ResearchLabLayoutTest {
     @Test
     void aNarrowScreenDropsOnlyTheGoalBar() {
         assertNotNull(ResearchLabLayout.of(480, 270).goals());
-        assertEquals(4, ResearchLabLayout.of(320, 240).queue().size());
+        assertEquals(3, ResearchLabLayout.of(320, 240).queue().size());
     }
 }

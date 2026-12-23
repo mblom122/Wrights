@@ -10,15 +10,28 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ResearchQueueTest {
+    /** Every project there is can wait, each once. */
     @Test
-    void switchingAtCapacityMustLeaveRoomForTheActiveProject() {
-        var full = List.of(ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.MODULES, ResearchNode.MINING);
-        var target = ResearchNode.BLUEPRINTS;
-        assertFalse(ResearchQueue.canPick(ResearchNode.SOLAR, 0, 5, target, full));
-        assertTrue(ResearchQueue.canPick(ResearchNode.SHAPE, 0, 5, target, full));
-        assertFalse(ResearchQueue.canPick(ResearchNode.EXCHANGE, 0, 5, target, full));
-        assertTrue(ResearchQueue.canPick(target, 0, 5, target, full));
-        assertTrue(ResearchQueue.canPick(ResearchNode.SOLAR, 0, 5, target, full.subList(0, 3)));
+    void theQueueTakesEveryProject() {
+        List<ResearchNode> queue = new java.util.ArrayList<>();
+        ResearchNode target = ResearchNode.SHAPE;
+        for (int pass = 0; pass < 5; pass++) {
+            for (ResearchNode node : ResearchNode.values()) {
+                if (ResearchQueue.canQueue(node, 0L, 5, target, queue)) {
+                    queue.add(node);
+                }
+            }
+        }
+        assertEquals(ResearchNode.count() - 1, queue.size());
+        assertEquals(queue, ResearchQueue.kept(queue, 0L, target));
+        assertTrue(ResearchQueue.canPick(ResearchNode.SOLAR, 0L, 5, target), "Switching always works, the project it was on waits instead");
+    }
+
+    @Test
+    void takingOutTheFirstOfAChainTakesTheWholeChain() {
+        var queue = new java.util.ArrayList<>(List.of(ResearchNode.CORE_RANGER, ResearchNode.MINING, ResearchNode.CORE_VECTOR, ResearchNode.CORE_TEMPEST));
+        queue.remove(ResearchNode.CORE_RANGER);
+        assertEquals(List.of(ResearchNode.MINING), ResearchQueue.kept(queue, 0L, null));
     }
 
     @Test
@@ -30,13 +43,11 @@ class ResearchQueueTest {
     }
 
     @Test
-    void doneQueuedFullOrBusyIsRefused() {
+    void doneQueuedOrBusyIsRefused() {
         long ranger = ResearchNode.CHASSIS_RANGER.bit();
         assertFalse(ResearchQueue.canQueue(ResearchNode.CHASSIS_RANGER, ranger, 5, null, List.of()));
         assertFalse(ResearchQueue.canQueue(ResearchNode.MINING, 0L, 5, ResearchNode.MINING, List.of()));
         assertFalse(ResearchQueue.canQueue(ResearchNode.MINING, 0L, 5, null, List.of(ResearchNode.MINING)));
-        List<ResearchNode> full = List.of(ResearchNode.ROTOR_RANGER, ResearchNode.CORE_RANGER, ResearchNode.SOLAR, ResearchNode.KINETIC);
-        assertFalse(ResearchQueue.canQueue(ResearchNode.MINING, 0L, 5, null, full));
     }
 
     @Test
@@ -58,15 +69,15 @@ class ResearchQueueTest {
 
     @Test
     void aProjectOfALaterAgeCanBeNeitherPickedNorQueued() {
-        assertFalse(ResearchQueue.canPick(ResearchNode.CORE_RANGER, 0L, 1, null, List.of()));
-        assertTrue(ResearchQueue.canPick(ResearchNode.CORE_RANGER, 0L, 2, null, List.of()));
+        assertFalse(ResearchQueue.canPick(ResearchNode.CORE_RANGER, 0L, 1, null));
+        assertTrue(ResearchQueue.canPick(ResearchNode.CORE_RANGER, 0L, 2, null));
         assertFalse(ResearchQueue.canQueue(ResearchNode.CORE_RANGER, 0L, 1, ResearchNode.MINING, List.of()));
         assertTrue(ResearchQueue.canQueue(ResearchNode.CORE_RANGER, 0L, 2, ResearchNode.MINING, List.of()));
     }
 
     @Test
     void theProjectALabIsOnCanAlwaysBeStopped() {
-        assertTrue(ResearchQueue.canPick(ResearchNode.CORE_RANGER, 0L, 1, ResearchNode.CORE_RANGER, List.of()));
+        assertTrue(ResearchQueue.canPick(ResearchNode.CORE_RANGER, 0L, 1, ResearchNode.CORE_RANGER));
     }
 
     @Test

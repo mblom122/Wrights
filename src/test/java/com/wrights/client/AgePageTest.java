@@ -58,4 +58,23 @@ class AgePageTest {
         assertEquals(java.util.List.of(6), java.util.List.of(((TranslatableContents) few.text().getContents()).getArgs()));
         assertEquals("screen.wrights.age_free", ((TranslatableContents) AgePage.levels(status(2, 0, false, 0, 0, 0, 0, true)).text().getContents()).getKey());
     }
+
+    @Test
+    void theBarCountsGoalsAndNeverMoreThanThereAre() {
+        assertEquals(java.util.List.of(true, false, true), AgePage.goalsMet(status(1, 700, false, 14, 0, 0, 0, false)));
+        assertEquals(java.util.List.of(true, true, true, false),
+                AgePage.goalsMet(new Status(2, new Ages.Goals(500, 500, true, 12, 12, false), 1, 8, 8, 15, 15, false)), "The Ranger age asks for the lab too");
+        assertTrue(AgePage.goalsMet(status(5, 0, false, 0, 0, 0, 0, false)).isEmpty(), "Nothing comes after the last age");
+    }
+
+    @Test
+    void theBarNamesTheNextAge() {
+        assertEquals("screen.wrights.lab_next_age", key(AgePage.bar(status(1, 0, false, 0, 0, 0, 0, false))));
+        assertEquals("screen.wrights.lab_age_ready", key(AgePage.bar(status(1, 500, true, 12, 0, 0, 0, false))));
+        assertEquals("research.wrights.age.apex", key(AgePage.bar(status(5, 0, false, 0, 0, 0, 0, false))));
+    }
+
+    private static String key(net.minecraft.network.chat.Component text) {
+        return ((TranslatableContents) text.getContents()).getKey();
+    }
 }

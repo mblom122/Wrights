@@ -283,6 +283,29 @@ public final class WrightsGameTestsCrystal {
         helper.succeed();
     }
 
+    /** The queue has no limit, and a long one and a crystal come back together. */
+    @GameTest(template = "test_empty")
+    public static void aCrystalAndALongQueueAreSavedTogether(GameTestHelper helper) {
+        var lab = lab(helper);
+        ResearchLedger.get(lab.getLevel().getServer()).setAge(lab.owner(), 5);
+        fill(lab, 2);
+        work(lab, total() / 2);
+        lab.pick(ResearchNode.MINING);
+        for (int pass = 0; pass < 5; pass++) {
+            for (var node : ResearchNode.values()) {
+                if (!lab.queue().contains(node)) {
+                    lab.toggleQueue(node);
+                }
+            }
+        }
+        helper.assertTrue(lab.queue().size() > 10, "Only " + lab.queue().size() + " in the queue");
+        var back = reloaded(lab);
+        helper.assertTrue(back.queue().equals(lab.queue()) && back.target() == ResearchNode.MINING, "The queue came back as " + back.queue());
+        holds(helper, back, slots(lab), "After loading");
+        helper.assertTrue(progress(back) == progress(lab) && progress(back) > 0, "The crystal came back at " + progress(back));
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty")
     public static void aLabFromBeforeCrystalsLoads(GameTestHelper helper) {
         var lab = lab(helper);

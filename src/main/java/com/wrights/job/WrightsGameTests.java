@@ -383,14 +383,58 @@ public final class WrightsGameTests {
         lab.pick(ResearchNode.BLUEPRINTS);
         var queued = List.of(ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.MINING, ResearchNode.MODULES);
         queued.forEach(lab::toggleQueue);
-        lab.pick(ResearchNode.SOLAR);
-        helper.assertTrue(lab.target() == ResearchNode.BLUEPRINTS && queued.equals(lab.queue()), "Full queue was displaced");
+        helper.assertTrue(lab.target() == ResearchNode.BLUEPRINTS && queued.equals(lab.queue()), "The queue is not in order");
         lab.pick(ResearchNode.MINING);
         var restored = new ResearchLabBlockEntity(pos, state);
         restored.loadWithComponents(lab.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
         helper.assertTrue(restored.target() == ResearchNode.MINING, "Active research was not saved");
         helper.assertTrue(restored.queue().equals(List.of(ResearchNode.BLUEPRINTS, ResearchNode.SHAPE,
                 ResearchNode.EXCHANGE, ResearchNode.MODULES)), "Research queue changed during reload");
+        helper.succeed();
+    }
+
+    /** Every project can wait, each once, and the open screen is told of all of them. */
+    @GameTest(template = "test_empty")
+    public static void theResearchQueueHasNoLimit(GameTestHelper helper) {
+        var player = benchPlayer(helper);
+        var registries = helper.getLevel().registryAccess();
+        ResearchLedger.get(helper.getLevel().getServer()).setAge(player.getUUID(), 5);
+        var lab = lab(helper, player);
+        var menu = new com.wrights.menu.ResearchLabMenu(1, player.getInventory(), lab);
+        lab.pick(ResearchNode.SHAPE);
+        for (int pass = 0; pass < 5; pass++) {
+            for (var node : ResearchNode.values()) {
+                if (!lab.queue().contains(node)) {
+                    menu.clickMenuButton(player, com.wrights.menu.ResearchLabMenu.button(com.wrights.menu.ResearchLabMenu.QUEUE, node));
+                }
+            }
+        }
+        helper.assertTrue(lab.queue().size() == ResearchNode.count() - 1 && menu.queue().equals(lab.queue()), "Queued " + lab.queue().size() + ", shown " + menu.queue().size());
+        var restored = new ResearchLabBlockEntity(lab.getBlockPos(), lab.getBlockState());
+        restored.loadWithComponents(lab.saveWithoutMetadata(registries), registries);
+        helper.assertTrue(restored.queue().equals(lab.queue()), "The queue was not saved whole");
+        lab.toggleQueue(ResearchNode.CORE_RANGER);
+        helper.assertTrue(lab.queue().stream().noneMatch(node -> node.group() == ResearchNode.Group.CORE || node == ResearchNode.RESEARCH_LAB)
+                && lab.queue().contains(ResearchNode.ROTOR_APEX), "What needs the Ranger core did not go with it: " + lab.queue());
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aLabWithoutSamplesGoesOnByItself(GameTestHelper helper) {
+        var player = benchPlayer(helper);
+        var lab = lab(helper, player);
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        int cost = com.wrights.research.Research.cost(ResearchNode.SHAPE);
+        lab.pick(ResearchNode.SHAPE);
+        lab.toggleQueue(ResearchNode.EXCHANGE);
+        lab.samples().insertItem(0, samples(1, cost - 1), false);
+        work(lab, cost + 3);
+        helper.assertTrue(lab.target() == ResearchNode.SHAPE && lab.queue().equals(List.of(ResearchNode.EXCHANGE)) && !ledger.has(player.getUUID(), ResearchNode.SHAPE),
+                "It did not wait for samples");
+        lab.samples().insertItem(0, samples(1, 2), false);
+        work(lab, 2);
+        helper.assertTrue(ledger.has(player.getUUID(), ResearchNode.SHAPE) && lab.target() == ResearchNode.EXCHANGE && lab.queue().isEmpty()
+                && ledger.points(player.getUUID(), ResearchNode.EXCHANGE, 6) == 1, "It did not go on with the queue");
         helper.succeed();
     }
 

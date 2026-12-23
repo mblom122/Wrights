@@ -10,15 +10,17 @@ import com.wrights.menu.ResearchLabMenu;
 
 /**
  * Where everything on the Research Lab's screen goes. Drawn for 480 x 270; a smaller screen gets a
- * smaller map, branch buttons without names, and no goal bar.
+ * smaller map, category buttons without names, and no goal bar.
  *
+ * @param plates the name of each category, in the corners of the map
+ * @param more   opens the whole queue
  * @param goals the bar towards the next age, or null when there is no room for it
  */
 record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samples, Area map, Area zoomOut, Area zoomIn,
-        Area running, List<Area> queue, @Nullable Area goals, Area seeGoals, Area card, Area samplePanel, AgePage agePage) {
+        List<Area> plates, Area back, Area running, List<Area> queue, Area more, QueueList queueList, @Nullable Area goals, Area seeGoals, Area card, Area samplePanel, AgePage agePage) {
     private static final int MARGIN = 4;
     private static final int BRANCHES = 4;
-    private static final int QUEUE = 4;
+    private static final int QUEUE = 3;
     private static final int ZOOM = 18;
     private static final int CARD_W = 164;
     private static final int CARD_H = 154;
@@ -29,6 +31,35 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     private static final int MOVE_H = 12;
     /** Narrower branch buttons show their picture only. */
     static final int NAMED_BRANCH = 60;
+
+    /** The whole queue, one row for each project. {@code rows} fit at a time. */
+    record QueueList(Area panel, int rows) {
+        static final int ROW = 19;
+        private static final int TOP = 20;
+
+        /** A row in the window, counted from the first one shown. */
+        Area row(int place) {
+            return new Area(panel.x() + 5, panel.y() + TOP + place * ROW, panel.w() - 15, ROW - 1);
+        }
+
+        /** Sooner, later, and out of the queue. */
+        List<Area> buttons(int place) {
+            Area at = row(place);
+            List<Area> buttons = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                buttons.add(new Area(at.x() + at.w() - 47 + i * 16, at.y() + 2, 14, 14));
+            }
+            return buttons;
+        }
+
+        Area close() {
+            return new Area(panel.x() + panel.w() - 18, panel.y() + 3, 14, 14);
+        }
+
+        Area track() {
+            return new Area(panel.x() + panel.w() - 8, panel.y() + TOP, 4, rows * ROW - 1);
+        }
+    }
 
     /** The page about the ages, in the same window. */
     record AgePage(Area back, Area title, Area where, List<Area> platforms, Area goals, Area price, Area button) {
@@ -61,9 +92,26 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
         int cardY = y + 36;
         Area card = new Area(x + w - 10 - CARD_W, cardY, CARD_W, Math.min(CARD_H, zoomOut.y() - 4 - cardY));
         return new ResearchLabLayout(window, new Area(x + 12, y + 7, 64, 20), List.copyOf(branches), samples, map, zoomOut, zoomIn,
-                new Area(x + 6, bar + 1, 122, 27), List.copyOf(queue), wide ? new Area(x + 244, bar + 2, 122, 24) : null,
+                plates(map), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
+                new Area(x + 6, bar + 1, 122, 27), List.copyOf(queue), new Area(x + 132 + QUEUE * 26, bar + 3, 22, 22), queueList(map), wide ? new Area(x + 244, bar + 2, 122, 24) : null,
                 new Area(see, bar + 4, x + w - 8 - see, 20), card,
                 new Area(x + w - 6 - PANEL_W, y + 33, PANEL_W, PANEL_H), agePage(window));
+    }
+
+    /** Upper left, upper right, lower right, lower left: as the slices lie. */
+    private static List<Area> plates(Area map) {
+        int w = map.w() >= 440 ? 84 : 62;
+        int h = 24;
+        int right = map.x() + map.w() - 4 - w;
+        int low = map.y() + map.h() - 4 - h;
+        return List.of(new Area(map.x() + 4, map.y() + 4, w, h), new Area(right, map.y() + 4, w, h), new Area(right, low, w, h),
+                new Area(map.x() + 4, low, w, h));
+    }
+
+    private static QueueList queueList(Area map) {
+        int rows = (map.h() - 10 - QueueList.TOP - 4) / QueueList.ROW;
+        int h = QueueList.TOP + rows * QueueList.ROW + 4;
+        return new QueueList(new Area(map.x() + Math.min(100, map.w() - 206), map.y() + map.h() - 4 - h, 202, h), rows);
     }
 
     private static AgePage agePage(Area window) {

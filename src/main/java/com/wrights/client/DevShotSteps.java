@@ -27,12 +27,18 @@ final class DevShotSteps {
     static {
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
-        STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, 0.35, false, false)));
-        STEPS.put("lab_home", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, 0.7, false, false)));
-        STEPS.put("lab_card", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_VECTOR, 1.0, false, false)));
-        STEPS.put("lab_card_add", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SHAPE, 1.0, false, false)));
-        STEPS.put("lab_card_later", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_TEMPEST, 1.0, false, false)));
-        STEPS.put("lab_card_unknown", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SCANNING, 1.5, false, false)));
+        STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
+        STEPS.put("lab_home", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
+        STEPS.put("lab_slice_controller", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, ResearchNode.Branch.CONTROLLER, false, false, false)));
+        STEPS.put("lab_slice_wrights", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, ResearchNode.Branch.WRIGHTS, false, false, false)));
+        STEPS.put("lab_slice_digging", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, ResearchNode.Branch.DIGGING, false, false, false)));
+        STEPS.put("lab_slice_ports", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, ResearchNode.Branch.PORTS, false, false, false)));
+        STEPS.put("lab_card_done", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_RANGER, null, false, false, false)));
+        STEPS.put("lab_queue", new Step(DevShotSteps::labQueue, DevShots::use, () -> labScreen(null, null, false, false, true)));
+        STEPS.put("lab_card", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_VECTOR, null, false, false, false)));
+        STEPS.put("lab_card_add", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SHAPE, null, false, false, false)));
+        STEPS.put("lab_card_later", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_TEMPEST, null, false, false, false)));
+        STEPS.put("lab_card_unknown", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(ResearchNode.SCANNING, null, false, false, false)));
         STEPS.put("lab_samples", new Step((player, pos) -> {
             lab(player, pos);
             if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
@@ -43,6 +49,22 @@ final class DevShotSteps {
             player.getInventory().setItem(13, new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 32));
         }, DevShots::use, () -> {
         }));
+        // The Crystal tab, half grown, over the map.
+        STEPS.put("lab_crystal", new Step((player, pos) -> {
+            lab(player, pos);
+            ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.CORE_TEMPEST);
+            if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab && lab.crystal() != null) {
+                for (int i = 0; i < com.wrights.block.CrystalGrowth.INGREDIENTS.size(); i++) {
+                    var part = com.wrights.block.CrystalGrowth.INGREDIENTS.get(i);
+                    lab.crystal().items().setStackInSlot(i, new ItemStack(part.item().get(), part.count() * 2));
+                }
+            }
+        }, DevShots::use, () -> {
+            labScreen(null, null, true, false, false);
+            if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
+                screen.getMenu().showCrystal(true);
+            }
+        }));
         STEPS.put("lab_ages", new Step((player, pos) -> {
             lab(player, pos);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -50,22 +72,22 @@ final class DevShotSteps {
             ResearchLedger.get(player.getServer()).placed(player.getUUID(), 320, 3);
             player.getInventory().setItem(4, new ItemStack(com.wrights.drone.PartSlot.CORE.item(3)));
             player.getInventory().setItem(5, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
-        }, DevShots::use, () -> labScreen(null, 0.7, false, true)));
+        }, DevShots::use, () -> labScreen(null, null, false, true, false)));
         STEPS.put("lab_ages_last", new Step((player, pos) -> {
             lab(player, pos);
             ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 5);
-        }, DevShots::use, () -> labScreen(null, 0.7, false, true)));
+        }, DevShots::use, () -> labScreen(null, null, false, true, false)));
         STEPS.put("lab_fresh", new Step((player, pos) -> {
             lab(player, pos);
             ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 1);
         }, DevShots::use, () -> DevShots.server((player, pos) -> {
-            labScreen(null, 0.7, false, false);
+            labScreen(null, null, false, false, false);
             ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
         })));
         // A basic lab in the Vector age, with one of its projects open that this lab cannot do.
-        STEPS.put("lab_basic", new Step((player, pos) -> basicLab(player, pos, 3), DevShots::use, () -> labScreen(ResearchNode.CORE_VECTOR, 1.0, false, false)));
-        STEPS.put("lab_basic_project", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(ResearchNode.RESEARCH_LAB, 1.0, false, false)));
-        STEPS.put("lab_basic_ages", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(null, 0.7, false, true)));
+        STEPS.put("lab_basic", new Step((player, pos) -> basicLab(player, pos, 3), DevShots::use, () -> labScreen(ResearchNode.CORE_VECTOR, null, false, false, false)));
+        STEPS.put("lab_basic_project", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(ResearchNode.RESEARCH_LAB, null, false, false, false)));
+        STEPS.put("lab_basic_ages", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(null, null, false, true, false)));
         for (net.minecraft.core.Direction facing : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             STEPS.put("desk_" + facing.getName(), new Step((player, pos) -> desk(player, facing, ResearchNode.ROTOR_RANGER, 5), () -> {
         }, () -> {
@@ -499,9 +521,20 @@ final class DevShotSteps {
         lab.toggleQueue(ResearchNode.BLUEPRINTS);
     }
 
-    private static void labScreen(ResearchNode node, double zoom, boolean samples, boolean ages) {
+    private static void labQueue(ServerPlayer player, BlockPos pos) {
+        lab(player, pos);
+        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+            for (ResearchNode node : ResearchNode.values()) {
+                if (!lab.queue().contains(node)) {
+                    lab.toggleQueue(node);
+                }
+            }
+        }
+    }
+
+    private static void labScreen(ResearchNode node, ResearchNode.Branch slice, boolean samples, boolean ages, boolean queue) {
         if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
-            screen.pose(node, zoom, samples, ages);
+            screen.pose(node, slice, samples, ages, queue);
         }
     }
 

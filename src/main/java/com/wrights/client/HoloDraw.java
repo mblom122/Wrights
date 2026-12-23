@@ -245,6 +245,37 @@ final class HoloDraw {
         }
     }
 
+    /** A quarter of the band between two ellipses. The signs of the half widths tell which quarter. */
+    void quarterBand(float x, float y, float rx, float ry, float innerX, float innerY, int color) {
+        int parts = 24;
+        for (int i = 0; i < parts; i++) {
+            double a = Math.PI / 2 * i / parts;
+            double b = Math.PI / 2 * (i + 1) / parts;
+            float ax = (float) Math.cos(a);
+            float ay = (float) Math.sin(a);
+            float bx = (float) Math.cos(b);
+            float by = (float) Math.sin(b);
+            quad(x + ax * rx, y + ay * ry, x + ax * innerX, y + ay * innerY, x + bx * innerX, y + by * innerY, x + bx * rx, y + by * ry,
+                    color, color, color, color);
+        }
+    }
+
+    /** The outer edge of such a quarter, whole or dashed. */
+    void quarterArc(float x, float y, float rx, float ry, float width, boolean dashed, int color) {
+        int parts = Math.clamp(Math.round(Math.abs(rx) / 8F) * 2, 20, 90);
+        for (int i = 0; i < parts; i += dashed ? 2 : 1) {
+            double a = Math.PI / 2 * i / parts;
+            double b = Math.PI / 2 * (i + 1) / parts;
+            line(x + (float) Math.cos(a) * rx, y + (float) Math.sin(a) * ry, x + (float) Math.cos(b) * rx, y + (float) Math.sin(b) * ry, width, color);
+        }
+    }
+
+    /** A small hexagon seen from straight above. */
+    void hexagon(float x, float y, float r, int color, int edge) {
+        hex(x, y, r, r * 0.87F, edge);
+        hex(x, y, r - 1F, (r - 1F) * 0.87F, color);
+    }
+
     /** Light around a platform, to point it out. */
     void halo(float x, float y, float r, int color, float strength) {
         ring(x, y + 1, r, r * HoldMenuLayout.SQUASH, 1F, 1.5F, alpha(color, strength), alpha(color, 0F));

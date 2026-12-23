@@ -43,8 +43,8 @@ import com.wrights.research.ResearchQueue;
 /**
  * A Research Lab or a Basic Research Lab, which differ only in the last age they can do projects of. It works for the player who placed it: it takes one Research Sample at a
  * time from its slot, spends a while on it, and counts it towards the project its owner picked.
- * Several labs can work at once, on the same project or on different ones. Up to
- * {@link #QUEUE_MAX} more projects can wait in its queue; when one is done the next one starts.
+ * Several labs can work at once, on the same project or on different ones.
+ * Every other project can wait in its queue; when one is done the next one starts.
  */
 public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider {
     /**
@@ -62,7 +62,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static final int DONE_BITS = 15;
     public static final int DONE_WORDS = (ResearchNode.count() + DONE_BITS - 1) / DONE_BITS;
     /** Projects waiting in the lab's queue: index plus one each, 0 for a free place. */
-    public static final int QUEUE_MAX = ResearchQueue.MAX;
+    public static final int QUEUE_MAX = ResearchNode.count();
     public static final int DATA_QUEUE = DATA_DONE + DONE_WORDS;
     /** First of one number per project: the samples already worked into it. */
     public static final int DATA_POINTS = DATA_QUEUE + QUEUE_MAX;
@@ -235,7 +235,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
      */
     public void pick(ResearchNode node) {
         long mask = mask();
-        if (mask < 0 || !ResearchQueue.canPick(node, mask, reach(), target, queue)) {
+        if (mask < 0 || !ResearchQueue.canPick(node, mask, reach(), target)) {
             return;
         }
         if (node == target) {

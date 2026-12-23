@@ -7,24 +7,20 @@ import java.util.Set;
 
 /**
  * The rules of a lab's queue: which project may join it, and which ones still can be reached in
- * the order they wait. No game classes, so they can be tested on their own.
+ * the order they wait. Every project can wait, each once, so the queue has no other end. No game classes, so they can be tested on their own.
  */
 public final class ResearchQueue {
-    /** Projects that can wait after the one a lab is on. */
-    public static final int MAX = 4;
-
     private ResearchQueue() {
     }
 
-    /** Switching puts the active project back in line. It must not evict the last waiting project. */
-    public static boolean canPick(ResearchNode node, long mask, int age, ResearchNode target, List<ResearchNode> waiting) {
-        return node != null && (node == target || (node.available(mask, age)
-                && (target == null || waiting.size() < MAX || waiting.contains(node))));
+    /** The project a lab is on can always be stopped. Switching puts it back in line, first. */
+    public static boolean canPick(ResearchNode node, long mask, int age, ResearchNode target) {
+        return node != null && (node == target || node.available(mask, age));
     }
 
     /** True when {@code node} may join the end of {@code waiting}: its age is reached, and each project it needs is done, being worked on, or ahead of it. */
     public static boolean canQueue(ResearchNode node, long mask, int age, ResearchNode target, List<ResearchNode> waiting) {
-        if (node == null || node.age() > age || node.done(mask) || node == target || waiting.contains(node) || waiting.size() >= MAX) {
+        if (node == null || node.age() > age || node.done(mask) || node == target || waiting.contains(node)) {
             return false;
         }
         Set<ResearchNode> coming = new HashSet<>(waiting);
@@ -70,7 +66,7 @@ public final class ResearchQueue {
                     break;
                 }
             }
-            if (reachable && keep.size() < MAX) {
+            if (reachable) {
                 keep.add(node);
                 coming.add(node);
             }

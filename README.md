@@ -19,9 +19,9 @@ The five tiers are Scout, Ranger, Vector, Tempest and Apex. Only a Scout is buil
 
 ## Research and upgrades
 
-Place a **Basic Research Lab**, put in **samples** and pick a project on the map. By default the lab uses one sample every 15 seconds while its chunk is loaded. It can work on one project and queue four more. Each player has their own research.
+Place a **Basic Research Lab**, put in **samples** and pick a project on the map. By default the lab uses one sample every 15 seconds while its chunk is loaded. It works on one project at a time, and the rest can wait in its queue. Each player has their own research.
 
-Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has its own sample, and a sample also works for earlier ages. To reach the next age, let your wrights build blocks, fly a full wright of your age and find most of its projects. Then pay a wright core, some metal and levels. The Basic Research Lab does the first two ages. Research the **Research Lab** in the Ranger age to go further.
+Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has its own sample, and a sample also works for earlier ages. To reach the next age, let your wrights build blocks, fly a full wright of your age and research most of its projects. Then pay a wright core, some metal and levels. The Basic Research Lab does the first two ages. Research the **Research Lab** in the Ranger age to go further.
 
 The Research Lab also grows **Resonance Crystals** for Tempest and Apex cores. Open its Crystal tab and put in 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread. A crystal takes 5 minutes by default (`crystalGrowSeconds`), also while the lab does research.
 
