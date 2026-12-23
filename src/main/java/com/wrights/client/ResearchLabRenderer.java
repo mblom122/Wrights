@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
@@ -27,7 +28,7 @@ import com.wrights.research.ResearchNode;
 /**
  * What moves in a lab, each where the block's {@link LabLook} has it. On the Research Lab's Holo-Forge: over the projector a see-through hologram of what is being researched right now, with
  * the light cone and scan ring under it. They are off while the lab is not working. Then the three small hologram blocks floating in the side window, and the sample canisters in the Analysis Bay,
- * which roll and get scanned while the lab works. The lab itself is the block model.
+ * which roll and get scanned while the lab works. A Resonance Crystal grows in front in the bay; the samples then keep to the back holder. The lab itself is the block model.
  */
 public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlockEntity> {
     /** How high the label is, in blocks: over the hologram. */
@@ -47,6 +48,9 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
     private static final int RING_SIDES = 16;
     /** How far the side window's hologram blocks rise and fall, in model pixels. */
     private static final float CELL_BOB = 0.14F;
+
+    /** The lowest point of the crystal's item model. */
+    private static final float CRYSTAL_FOOT = 0.65F;
 
     private static final int HOLO = 0x6AE4FF;
     private static final int SCAN = 0xB4F4FF;
@@ -92,8 +96,12 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
             hologram(lab.hologram().project(), projector, pose, buffers, seconds, lab.hologram().strength(now), flicker, toEyes);
         }
         int holders = Math.min(ResearchLabBlockEntity.BAY_HOLDERS, look.samples().size());
+        float place = lab.crystal() == null ? 0.0F : lab.crystal().shownPlace(now);
         for (int holder = 0; holder < holders; holder++) {
-            canister(lab, look.samples().get(holder), pose, buffers, light, holder, partialTick);
+            canister(lab, look.samples().get(holder), pose, buffers, light, holder, shown(lab, holder, place, partialTick), partialTick);
+        }
+        if (lab.crystal() != null && look.crystal() != null) {
+            crystal(lab, look.crystal(), lab.crystal().shownSize(now), pose, buffers, light);
         }
         if (lab.shownScan(partialTick) > 0.0F) {
             // The tubes have to be on screen before the light that shines over them, or it cuts them away.
@@ -101,7 +109,7 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
                 source.endBatch(Sheets.translucentCullBlockSheet());
             }
             for (int holder = 0; holder < holders; holder++) {
-                scanRing(lab, look.samples().get(holder), pose, buffers, holder, partialTick);
+                scanRing(lab, look.samples().get(holder), pose, buffers, holder, shown(lab, holder, place, partialTick), partialTick);
             }
         }
         pose.popPose();
@@ -134,22 +142,47 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
         pose.popPose();
     }
 
+    /** How much of a sample shows in a holder. {@code place} is how far a crystal has pushed the front one out, 0 to 1. */
+    private static float shown(ResearchLabBlockEntity lab, int holder, float place, float partialTick) {
+        float own = lab.shownSample(holder, partialTick);
+        return holder == 0 ? own * (1.0F - place) : Math.max(own, lab.shownSample(0, partialTick) * place);
+    }
+
+    /** The Resonance Crystal on the bay's tray, {@code size} of full size. The bigger it is, the more it shines by itself. */
+    private static void crystal(ResearchLabBlockEntity lab, LabLook.Spot spot, float size, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (size <= 0.0F) {
+            return;
+        }
+        float scale = LabLook.CRYSTAL_SCALE * size;
+        int shine = Math.round(Mth.lerp(size * size, LightTexture.block(light), 15.0F));
+        pose.pushPose();
+        pose.translate(spot.x() / 16.0F, spot.y() / 16.0F, spot.z() / 16.0F);
+        pose.scale(scale, scale, scale);
+        // The item renderer puts the model's centre at the origin; this puts its foot there.
+        pose.translate(0.0F, (8.0F - CRYSTAL_FOOT) / 16.0F, 0.0F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ModItems.RESONANCE_CRYSTAL.get()), ItemDisplayContext.NONE,
+                LightTexture.pack(shine, LightTexture.sky(light)), OverlayTexture.NO_OVERLAY, pose, buffers, lab.getLevel(), 0);
+        pose.popPose();
+    }
+
     /**
      * A Research Sample across its holder, its length along the bay. While the lab works it rolls, the
      * two of them opposite ways.
      */
-    private static void canister(ResearchLabBlockEntity lab, LabLook.Spot spot, PoseStack pose, MultiBufferSource buffers, int light, int holder, float partialTick) {
-        float shown = lab.shownSample(holder, partialTick);
+    private static void canister(ResearchLabBlockEntity lab, LabLook.Spot spot, PoseStack pose, MultiBufferSource buffers, int light, int holder, float shown,
+            float partialTick) {
         if (shown <= 0.0F) {
             return;
         }
+        // One sample alone moves to the back holder when a crystal takes its place.
+        int from = lab.shownSample(holder, partialTick) > 0.0F ? holder : 0;
         float way = holder == 0 ? 1.0F : -1.0F;
         pose.pushPose();
         toHolder(pose, spot, shown);
         pose.mulPose(Axis.YP.rotationDegrees(way * lab.shownTurning(partialTick) * CANISTER_DEGREES_PER_SECOND % 360.0F));
         // The item renderer puts the model's centre at the origin; the canister's own middle is a little lower.
         pose.translate(0.0F, (8.0F - CANISTER_MIDDLE) / 16.0F, 0.0F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ModItems.sample(lab.shownSampleAge(holder))), ItemDisplayContext.NONE,
+        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(ModItems.sample(lab.shownSampleAge(from))), ItemDisplayContext.NONE,
                 light, OverlayTexture.NO_OVERLAY, pose, buffers, lab.getLevel(), holder);
         pose.popPose();
     }
@@ -163,8 +196,8 @@ public class ResearchLabRenderer implements BlockEntityRenderer<ResearchLabBlock
     }
 
     /** A bright band round a canister, sweeping back and forth over the glass and trailing light behind it. */
-    private static void scanRing(ResearchLabBlockEntity lab, LabLook.Spot spot, PoseStack pose, MultiBufferSource buffers, int holder, float partialTick) {
-        float shown = lab.shownSample(holder, partialTick);
+    private static void scanRing(ResearchLabBlockEntity lab, LabLook.Spot spot, PoseStack pose, MultiBufferSource buffers, int holder, float shown,
+            float partialTick) {
         if (shown <= 0.0F) {
             return;
         }

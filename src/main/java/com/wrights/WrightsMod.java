@@ -69,15 +69,15 @@ public class WrightsMod {
                     return entity instanceof WrightportBlockEntity port ? port.energyStorage() : null;
                 },
                 ModBlocks.WRIGHTPORT.get());
-        // Hoppers and pipes can feed Research Samples into a lab from any side.
+        // Hoppers and pipes can feed a lab from any side, and take finished crystals out of one that grows them.
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.RESEARCH_LAB.get(),
-                (lab, side) -> lab.samples());
+                (lab, side) -> lab.pipes());
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.BASIC_RESEARCH_LAB.get(),
-                (lab, side) -> lab.samples());
+                (lab, side) -> lab.pipes());
         event.registerItem(
                 Capabilities.EnergyStorage.ITEM,
                 (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),

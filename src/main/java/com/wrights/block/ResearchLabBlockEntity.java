@@ -28,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import com.wrights.WrightsConfig;
@@ -82,6 +83,12 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
             setChanged();
         }
     };
+
+    /** The crystal it grows, or null in a lab that grows none. */
+    @Nullable
+    private final CrystalGrowth crystal;
+    /** What hoppers and pipes reach. */
+    private final IItemHandler pipes;
 
     @Nullable
     private UUID owner;
@@ -153,6 +160,8 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
 
     public ResearchLabBlockEntity(BlockPos pos, BlockState state) {
         super(((ResearchLabBlock) state.getBlock()).entityType(), pos, state);
+        crystal = ((ResearchLabBlock) state.getBlock()).growsCrystals() ? new CrystalGrowth(this) : null;
+        pipes = crystal == null ? samples : crystal.pipes(samples);
     }
 
     /** The last age this lab can do projects of. */
@@ -167,6 +176,15 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
 
     public ItemStackHandler samples() {
         return samples;
+    }
+
+    @Nullable
+    public CrystalGrowth crystal() {
+        return crystal;
+    }
+
+    public IItemHandler pipes() {
+        return pipes;
     }
 
     public ContainerData data() {
@@ -299,8 +317,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ResearchLabBlockEntity lab) {
         if (level instanceof ServerLevel server) {
             lab.work(server);
+            boolean crystalChanged = lab.crystal != null && lab.crystal.tick();
             int display = lab.display().pack();
-            if (display != lab.sentDisplay) {
+            if (display != lab.sentDisplay || crystalChanged) {
                 lab.sentDisplay = display;
                 server.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
             }
@@ -413,6 +432,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Display", display().pack());
+        if (crystal != null) {
+            crystal.saveShown(tag);
+        }
         return tag;
     }
 
@@ -425,6 +447,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         if (tag.contains("Display")) {
             show(LabDisplay.unpack(tag.getInt("Display")));
+        }
+        if (crystal != null) {
+            crystal.show(tag, gameTime());
         }
     }
 
@@ -497,6 +522,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("Samples", samples.serializeNBT(registries));
+        if (crystal != null) {
+            crystal.save(tag, registries);
+        }
         if (owner != null) {
             tag.putUUID("Owner", owner);
         }
@@ -517,6 +545,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         super.loadAdditional(tag, registries);
         if (tag.contains("Samples")) {
             samples.deserializeNBT(registries, tag.getCompound("Samples"));
+        }
+        if (crystal != null) {
+            crystal.load(tag, registries);
         }
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         ownerName = tag.getString("OwnerName");

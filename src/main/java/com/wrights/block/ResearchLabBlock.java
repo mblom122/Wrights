@@ -73,6 +73,11 @@ public class ResearchLabBlock extends BaseEntityBlock {
         return look;
     }
 
+    /** Whether it grows Resonance Crystals. A lab that does not has none of the slots for it. */
+    public boolean growsCrystals() {
+        return look.crystal() != null;
+    }
+
     BlockEntityType<ResearchLabBlockEntity> entityType() {
         return entity.get();
     }
@@ -168,6 +173,7 @@ public class ResearchLabBlock extends BaseEntityBlock {
                 buffer.writeBoolean(mine);
                 buffer.writeUtf(ownerName, 64);
                 buffer.writeVarInt(highestAge);
+                buffer.writeBoolean(growsCrystals());
             });
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -177,6 +183,11 @@ public class ResearchLabBlock extends BaseEntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), lab.samples().getStackInSlot(0));
+            if (lab.crystal() != null) {
+                for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
+                    Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), lab.crystal().items().getStackInSlot(slot));
+                }
+            }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

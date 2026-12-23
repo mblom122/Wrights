@@ -74,6 +74,7 @@ public final class HelpTopics {
                     line("H", "help.wrights.research.h1"),
                     line("P", "help.wrights.research.p1"),
                     line("P", "help.wrights.research.p2"),
+                    line("P", "help.wrights.research.p_crystal"),
                     line("H", "help.wrights.research.h2"),
                     line("P", "help.wrights.research.p_map"),
                     line("P", "help.wrights.research.p_queue"),

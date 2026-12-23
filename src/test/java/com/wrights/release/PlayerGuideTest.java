@@ -111,6 +111,17 @@ class PlayerGuideTest {
     }
 
     @Test
+    void theGuideSaysWhatACrystalTakes() {
+        String paragraph = text("help.wrights.research.p_crystal");
+        String[] names = {"Amethyst Shards", "Diamond", "Swarm Thread"};
+        for (int i = 0; i < names.length; i++) {
+            assertTrue(paragraph.contains(com.wrights.block.CrystalGrowth.INGREDIENTS.get(i).count() + " " + names[i]), names[i]);
+        }
+        assertTrue(paragraph.contains(com.wrights.WrightsConfig.crystalGrowTicks() / 1200 + " minutes"));
+        assertTrue(paragraph.contains(text("research.wrights.core_tempest")));
+    }
+
+    @Test
     void defaultCostsInGuideAgreeWithGameplay() {
         String paragraph = text("help.wrights.energy.p4");
         for (int tier : new int[] {WrightTier.SCOUT, WrightTier.APEX}) {

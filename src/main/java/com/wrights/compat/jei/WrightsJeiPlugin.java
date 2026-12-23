@@ -3,7 +3,9 @@ package com.wrights.compat.jei;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
+import com.wrights.block.ModBlocks;
 import com.wrights.client.BlockPickerScreen;
 import com.wrights.client.BlueprintEditScreen;
 import com.wrights.client.BlueprintMapScreen;
@@ -21,6 +23,8 @@ import com.wrights.item.WrightItem;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
@@ -60,9 +64,20 @@ public class WrightsJeiPlugin implements IModPlugin {
         });
     }
 
+    @Override
+    public void registerCategories(IRecipeCategoryRegistration registration) {
+        registration.addRecipeCategories(new CrystalCategory(registration.getJeiHelpers().getGuiHelper()));
+    }
+
+    @Override
+    public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()), CrystalCategory.TYPE);
+    }
+
     /** Only a Scout has a recipe. The tiers above it that the Basic Assembler builds have a text that says how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
+        registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing(WrightsConfig.crystalGrowTicks())));
         for (int tier = WrightTier.RANGER; tier <= AssemblyPlan.BASIC_TOP; tier++) {
             Component text = Component.translatable("jei.wrights.upgrade", Component.translatable(WrightTier.nameKey(tier)),
                     Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));

@@ -37,6 +37,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.BasicAssemblerBlockEntity;
+import com.wrights.block.CrystalGrowth;
 import com.wrights.block.ModBlocks;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
@@ -116,7 +117,10 @@ public final class WrightsGameTestsParts {
         makes(helper, "netherite_plating", 4, "TMT", 'M', Items.NETHERITE_INGOT, 'T', thread);
         makes(helper, "lift_coil", 1, "CRC/I I/CRC", 'C', copper, 'R', redstone, 'I', Items.IRON_INGOT);
         makes(helper, "swarm_thread", 2, "CSR/RSC", 'C', copper, 'S', Items.STRING, 'R', redstone);
-        makes(helper, "resonance_crystal", 1, " D /ATA/ATA", 'D', diamond, 'A', shard, 'T', thread);
+        Item none = Items.AIR;
+        helper.assertTrue(craft(helper, 3, List.of(none, diamond, none, shard, thread, shard, shard, thread, shard)).isEmpty()
+                && helper.getLevel().getRecipeManager().getRecipes().stream().noneMatch(found ->
+                        found.value().getResultItem(helper.getLevel().registryAccess()).is(crystal)), "A Resonance Crystal can still be crafted");
 
         makes(helper, "chassis_mk1", 1, "PRP/ A /PRP", 'P', item("copper_plating"), 'R', redstone, 'A', shard);
         makes(helper, "rotor_mk1", 1, "GPG/R R/GGG", 'G', pane, 'P', item("copper_plating"), 'R', redstone);
@@ -159,6 +163,21 @@ public final class WrightsGameTestsParts {
                 .filter(found -> found.value() instanceof CraftingRecipe).map(found -> (CraftingRecipe) found.value()).orElse(null);
     }
 
+    /** One way to make something: what goes in, and how many come out. */
+    private record Making(List<Item> uses, int gives) {
+    }
+
+    /** How one of our own items is made: grown in the Research Lab or crafted. Null for anything else. */
+    private static Making making(GameTestHelper helper, Item item) {
+        if (item == ModItems.RESONANCE_CRYSTAL.get()) {
+            List<Item> uses = new ArrayList<>();
+            CrystalGrowth.INGREDIENTS.forEach(part -> uses.addAll(java.util.Collections.nCopies(part.count(), part.item().get())));
+            return new Making(uses, 1);
+        }
+        CraftingRecipe recipe = recipe(helper, item);
+        return recipe == null ? null : new Making(ingredients(recipe), recipe.getResultItem(helper.getLevel().registryAccess()).getCount());
+    }
+
     private static List<Item> ingredients(CraftingRecipe recipe) {
         List<Item> items = new ArrayList<>();
         for (Ingredient ingredient : recipe.getIngredients()) {
@@ -189,9 +208,9 @@ public final class WrightsGameTestsParts {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         helper.assertTrue(path.add(item), "Loop through " + id);
         if (!id.getNamespace().equals("minecraft")) {
-            CraftingRecipe recipe = recipe(helper, item);
-            helper.assertTrue(recipe != null, "No way to make " + id);
-            for (Item part : ingredients(recipe)) {
+            Making making = making(helper, item);
+            helper.assertTrue(making != null, "No way to make " + id);
+            for (Item part : making.uses()) {
                 helper.assertTrue(tier(part) <= tier(item), id + " needs the later " + part);
                 walk(helper, part, path, done);
             }
@@ -227,17 +246,16 @@ public final class WrightsGameTestsParts {
         Set<Item> order = new LinkedHashSet<>();
         need.keySet().forEach(item -> walk(helper, item, new LinkedHashSet<>(), order));
         for (Item item : new ArrayList<>(order).reversed()) {
-            CraftingRecipe recipe = recipe(helper, item);
-            if (recipe == null) {
+            Making making = making(helper, item);
+            if (making == null) {
                 continue;
             }
-            int gives = recipe.getResultItem(helper.getLevel().registryAccess()).getCount();
-            int crafts = Math.ceilDiv(need.getOrDefault(item, 0), gives);
-            ingredients(recipe).forEach(part -> need.merge(part, crafts, Integer::sum));
+            int crafts = Math.ceilDiv(need.getOrDefault(item, 0), making.gives());
+            making.uses().forEach(part -> need.merge(part, crafts, Integer::sum));
         }
         Map<String, Integer> raw = new java.util.TreeMap<>();
         need.forEach((item, count) -> {
-            if (recipe(helper, item) == null) {
+            if (making(helper, item) == null) {
                 raw.put(BuiltInRegistries.ITEM.getKey(item).getPath(), count);
             }
         });

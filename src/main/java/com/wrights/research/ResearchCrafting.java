@@ -119,7 +119,22 @@ public final class ResearchCrafting {
      * with a use for it opens it, so a part that is researched can always be made.
      */
     private static ResearchNode materialLock(net.minecraft.world.entity.player.Player player, Item item) {
-        // The first project is the one to name while none of them is done.
+        java.util.List<ResearchNode> any = materialNodes(item);
+        return any.isEmpty() || any.stream().anyMatch(node -> Research.has(player, node)) ? null : any.getFirst();
+    }
+
+    /** The same for a machine that works for its owner, who may be away. Creative counts while they are here. */
+    public static boolean mayMake(net.minecraft.server.MinecraftServer server, java.util.UUID owner, Item item) {
+        ServerPlayer player = server.getPlayerList().getPlayer(owner);
+        if (player != null) {
+            return materialLock(player, item) == null;
+        }
+        java.util.List<ResearchNode> any = materialNodes(item);
+        return any.isEmpty() || any.stream().anyMatch(node -> Research.has(server, owner, node));
+    }
+
+    /** The projects that open a part material, the one to name while none of them is done first. Empty when it is always open. */
+    public static java.util.List<ResearchNode> materialNodes(Item item) {
         java.util.List<ResearchNode> any = new java.util.ArrayList<>();
         for (int tier = com.wrights.drone.WrightTier.RANGER; tier <= com.wrights.drone.WrightTier.APEX; tier++) {
             for (com.wrights.drone.PartSlot slot : com.wrights.drone.PartSlot.UPGRADE_ORDER) {
@@ -133,7 +148,7 @@ public final class ResearchCrafting {
                 }
             }
         }
-        return any.isEmpty() || any.stream().anyMatch(node -> Research.has(player, node)) ? null : any.getFirst();
+        return any;
     }
 
     private static Set<ControllerModuleItem.Kind> kinds(ItemStack controller) {

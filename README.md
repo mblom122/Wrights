@@ -23,6 +23,8 @@ Place a **Basic Research Lab**, put in **samples** and pick a project on the map
 
 Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has its own sample, and a sample also works for earlier ages. To reach the next age, let your wrights build blocks, fly a full wright of your age and find most of its projects. Then pay a wright core, some metal and levels. The Basic Research Lab does the first two ages. Research the **Research Lab** in the Ranger age to go further.
 
+The Research Lab also grows **Resonance Crystals** for Tempest and Apex cores. Open its Crystal tab and put in 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread. A crystal takes 5 minutes by default (`crystalGrowSeconds`), also while the lab does research.
+
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
 - **Mining** unlocks Quarry, Tunnel and Stairs. Research Mining and Controller Modules before Scanning to find and mine ores with a Scanning Module.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
