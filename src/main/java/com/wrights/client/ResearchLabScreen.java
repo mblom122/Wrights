@@ -191,6 +191,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         controllerChip(ResearchNode.MINING, 0, 182, null);
         controllerChip(ResearchNode.MODULES, 0, 227, null);
         controllerChip(ResearchNode.SCANNING, 1, 204, null);
+        controllerChip(ResearchNode.ASSEMBLER_FAST_1, 2, 227, null);
+        controllerChip(ResearchNode.ASSEMBLER_FAST_2, 3, 227, null);
     }
 
     private void controllerChip(ResearchNode node, int column, int y, Chip from) {
@@ -282,6 +284,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             case MINING -> "pickaxe";
             case MODULES -> "chip";
             case SCANNING -> "radar";
+            case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> "chassis";
             case SOLAR -> "sun";
             case KINETIC -> "kinetic";
             default -> "chip";

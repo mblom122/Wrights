@@ -11,12 +11,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import com.wrights.WrightsConfig;
+import com.wrights.drone.AssemblyText;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
 
 /**
- * One drone part, or a chassis. Fitted into its {@link PartSlot} on a wright, from Manage or by right-clicking it
+ * One drone part, or a chassis. A chassis above Scout is an upgrade kit: it needs a finished wright of the tier below. Fitted into its {@link PartSlot} on a wright, from Manage or by right-clicking it
  * onto a wright item (four at a time for rotors). A wright is first built from a chassis and all its parts.
  */
 public class WrightPartItem extends Item {
@@ -46,6 +47,9 @@ public class WrightPartItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         for (Component line : stats(slot, tier)) {
             tooltip.add(line.copy().withStyle(ChatFormatting.GRAY));
+        }
+        if (slot == PartSlot.CHASSIS && tier > WrightTier.SCOUT) {
+            tooltip.add(Component.translatable(AssemblyText.NEED_WRIGHT, Component.translatable(WrightTier.nameKey(tier - 1))).withStyle(ChatFormatting.GOLD));
         }
         tooltip.add(Component.translatable("item.wrights.part.hint").withStyle(ChatFormatting.DARK_GRAY));
     }

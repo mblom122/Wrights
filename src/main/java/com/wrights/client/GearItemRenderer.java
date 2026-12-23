@@ -36,6 +36,7 @@ public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
         p.rotate(mesh.bone(SPIN), 0.0F, (float) (seconds * SPIN_DEGREES_PER_SECOND % 360.0), 0.0F);
         boolean filled = BlueprintItem.hasData(stack) || BlueprintFolderItem.hasData(stack);
         p.hide(mesh.bone(filled ? EMPTY : FILLED));
+        p.hide(mesh.bone(BasicAssemblerRenderer.BONE + "lamp_lit"));
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
         DroneDraw draw = new DroneDraw(seconds);

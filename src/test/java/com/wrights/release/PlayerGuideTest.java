@@ -69,7 +69,7 @@ class PlayerGuideTest {
     }
 
     @Test
-    void assemblyUsesAllTiersAndFourRotorPositions() throws IOException {
+    void onlyScoutIsCraftedAndEveryPartHasARecipe() throws IOException {
         var recipe = resource("/data/wrights/recipe/wright.json");
         assertEquals("wrights:wright_assembly", recipe.get("type").getAsString());
         assertEquals("wrights:wright", recipe.getAsJsonObject("result").get("id").getAsString());
@@ -89,13 +89,25 @@ class PlayerGuideTest {
                 String key = slot.fittedKey(tier);
                 text(key);
                 String id = key.substring("item.wrights.".length());
-                assertTrue(options.remove("wrights:" + id), id);
+                text(slot.onWrightKey(tier));
+                assertEquals(tier == WrightTier.SCOUT, options.remove("wrights:" + id), id);
                 assertEquals("wrights:" + id, resource("/data/wrights/recipe/" + id + ".json")
                         .getAsJsonObject("result").get("id").getAsString());
                 resource("/assets/wrights/models/item/" + id + ".json");
             }
             assertTrue(options.isEmpty(), options::toString);
         }
+    }
+
+    @Test
+    void chassisAboveScoutAreCalledUpgradeKits() {
+        assertEquals("Scout Chassis", text(PartSlot.CHASSIS.fittedKey(WrightTier.SCOUT)));
+        for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
+            String name = text(WrightTier.nameKey(tier));
+            assertEquals(name + " Upgrade Kit", text(PartSlot.CHASSIS.fittedKey(tier)));
+            assertEquals(name + " Chassis", text(PartSlot.CHASSIS.onWrightKey(tier)));
+        }
+        assertEquals("Needs a finished %s", text(com.wrights.drone.AssemblyText.NEED_WRIGHT));
     }
 
     @Test

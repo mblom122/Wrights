@@ -390,7 +390,7 @@ final class WrightManagePanel {
             lines.add(Component.translatable("screen.wrights.part_empty", Component.translatable(slot.nameKey())).withColor(0xFFAAAAAA));
             lines.add(Component.translatable("screen.wrights.part_empty_hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
         } else {
-            lines.add(Component.translatable(slot.fittedKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF));
+            lines.add(Component.translatable(slot.onWrightKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF));
             lines.addAll(WrightPartItem.stats(slot, tier));
             if (slot == PartSlot.ROTOR) {
                 lines.add(Component.translatable("item.wrights.wright.rotors", parts.rotors(), Loadout.ROTORS)

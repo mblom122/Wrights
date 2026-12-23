@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 
 /**
@@ -105,59 +106,144 @@ public final class WrightModel {
             body.draw(draw, pose, body.pose(), light);
         }
 
-        DroneMesh core = parts.has(com.wrights.drone.PartSlot.CORE) ? DroneMeshes.get(parts.core(), DroneMeshes.CORE) : null;
-        if (core != null) {
-            pose.pushPose();
-            pose.translate(8.0F, TOP_PLATE, 8.0F);
-            pose.scale(CORE_SCALE, CORE_SCALE, CORE_SCALE);
-            pose.translate(-8.0F, 0.0F, -8.0F);
-            DroneMesh.Pose p = core.pose();
-            core.animate(p, "pulse", state.seconds(), 1.0F);
-            core.draw(draw, pose, p, light);
-            pose.popPose();
+        if (parts.has(PartSlot.CORE)) {
+            core(draw, pose, parts.core(), state.seconds(), light);
+        }
+        // Only the rotors that are on: a wright is put together one rotor at a time.
+        for (int i = 0; i < Math.min(PODS.length, parts.rotors()); i++) {
+            rotor(draw, pose, parts.rotor(), i, state.spin(), light);
         }
 
-        DroneMesh rotor = parts.has(com.wrights.drone.PartSlot.ROTOR) ? DroneMeshes.get(parts.rotor(), DroneMeshes.ROTOR) : null;
-        if (rotor != null) {
-            int blades = rotor.bone("blades");
-            // Only the rotors that are on: a wright is put together one rotor at a time.
-            for (int i = 0; i < Math.min(PODS.length, parts.rotors()); i++) {
-                pose.pushPose();
-                pose.translate(PODS[i][0], PLATE_TOP, PODS[i][1]);
-                pose.scale(ROTOR_SCALE, ROTOR_SCALE, ROTOR_SCALE);
-                pose.translate(-8.0F, -ROTOR_BASE, -8.0F);
-                DroneMesh.Pose p = rotor.pose();
-                p.rotate(blades, 0.0F, i == 0 || i == 3 ? state.spin() : -state.spin(), 0.0F);
-                rotor.draw(draw, pose, p, light);
-                pose.popPose();
-            }
-        }
-
-        if (parts.has(com.wrights.drone.PartSlot.FABRICATOR)) {
+        if (parts.has(PartSlot.FABRICATOR)) {
             fabricator(draw, pose, buffers, parts.fabricator(), state, light);
         }
         pose.popPose();
         draw.flush(buffers);
     }
 
-    private static void fabricator(DroneDraw draw, PoseStack pose, MultiBufferSource buffers, int tier, State state, int light) {
-        DroneMesh head = DroneMeshes.get(tier, DroneMeshes.FABRICATOR);
-        if (head == null) {
+    /**
+     * Draws one part where it sits on a wright, in chassis pixels, queued in {@code draw}.
+     *
+     * @param rotor which rotor, 0 to 3; not used for the other parts
+     */
+    static void part(DroneDraw draw, PoseStack pose, PartSlot slot, int tier, int rotor, double seconds, int light) {
+        switch (slot) {
+            case ROTOR -> rotor(draw, pose, tier, rotor, 0.0F, light);
+            case FABRICATOR -> {
+                pose.pushPose();
+                underBelly(pose);
+                head(draw, pose, tier, 0.0F, seconds, light);
+                pose.popPose();
+            }
+            case CORE -> core(draw, pose, tier, seconds, light);
+            case CHASSIS -> {
+            }
+        }
+    }
+
+    /** The box round a part where it sits on a wright, in chassis pixels: {minX, minY, minZ, maxX, maxY, maxZ}. Null until resources load. */
+    @Nullable
+    static float[] partBounds(PartSlot slot, int tier, int rotor) {
+        DroneMesh mesh = DroneMeshes.get(tier, switch (slot) {
+            case ROTOR -> DroneMeshes.ROTOR;
+            case FABRICATOR -> DroneMeshes.FABRICATOR;
+            case CORE -> DroneMeshes.CORE;
+            case CHASSIS -> DroneMeshes.BODY;
+        });
+        if (mesh == null) {
+            return null;
+        }
+        DroneMesh.Pose p = mesh.pose();
+        if (slot == PartSlot.FABRICATOR) {
+            headPose(mesh, p, tier, 0.0F, 0.0);
+        }
+        float[] box = mesh.bounds(p);
+        if (box == null) {
+            return null;
+        }
+        return switch (slot) {
+            case ROTOR -> placed(box, ROTOR_SCALE, PODS[rotor][0], PLATE_TOP - ROTOR_BASE * ROTOR_SCALE, PODS[rotor][1]);
+            case CORE -> placed(box, CORE_SCALE, 8.0F, TOP_PLATE, 8.0F);
+            case FABRICATOR -> {
+                // Upside down under the belly.
+                float[] at = placed(box, FABRICATOR_SCALE, 8.0F, 0.0F, 8.0F);
+                yield new float[] {at[0], BELLY - at[4], 16.0F - at[5], at[3], BELLY - at[1], 16.0F - at[2]};
+            }
+            case CHASSIS -> box;
+        };
+    }
+
+    private static float[] placed(float[] box, float scale, float x, float y, float z) {
+        return new float[] {x + (box[0] - 8.0F) * scale, y + box[1] * scale, z + (box[2] - 8.0F) * scale,
+                x + (box[3] - 8.0F) * scale, y + box[4] * scale, z + (box[5] - 8.0F) * scale};
+    }
+
+    private static void core(DroneDraw draw, PoseStack pose, int tier, double seconds, int light) {
+        DroneMesh core = DroneMeshes.get(tier, DroneMeshes.CORE);
+        if (core == null) {
             return;
         }
-        Grip grip = GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT];
-        float hold = Math.max(0.0F, Math.min(1.0F, state.grip()));
         pose.pushPose();
+        pose.translate(8.0F, TOP_PLATE, 8.0F);
+        pose.scale(CORE_SCALE, CORE_SCALE, CORE_SCALE);
+        pose.translate(-8.0F, 0.0F, -8.0F);
+        DroneMesh.Pose p = core.pose();
+        core.animate(p, "pulse", seconds, 1.0F);
+        core.draw(draw, pose, p, light);
+        pose.popPose();
+    }
+
+    private static void rotor(DroneDraw draw, PoseStack pose, int tier, int i, float spin, int light) {
+        DroneMesh rotor = DroneMeshes.get(tier, DroneMeshes.ROTOR);
+        if (rotor == null) {
+            return;
+        }
+        pose.pushPose();
+        pose.translate(PODS[i][0], PLATE_TOP, PODS[i][1]);
+        pose.scale(ROTOR_SCALE, ROTOR_SCALE, ROTOR_SCALE);
+        pose.translate(-8.0F, -ROTOR_BASE, -8.0F);
+        DroneMesh.Pose p = rotor.pose();
+        p.rotate(rotor.bone("blades"), 0.0F, i == 0 || i == 3 ? spin : -spin, 0.0F);
+        rotor.draw(draw, pose, p, light);
+        pose.popPose();
+    }
+
+    private static void fabricator(DroneDraw draw, PoseStack pose, MultiBufferSource buffers, int tier, State state, int light) {
+        pose.pushPose();
+        underBelly(pose);
+        if (head(draw, pose, tier, Math.max(0.0F, Math.min(1.0F, state.grip())), state.seconds(), light) && !state.cargo().isEmpty()) {
+            cargo(pose, buffers, GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT], state, light);
+        }
+        pose.popPose();
+    }
+
+    private static void underBelly(PoseStack pose) {
         pose.translate(8.0F, BELLY, 8.0F);
         pose.mulPose(Axis.XP.rotationDegrees(180.0F));
         pose.scale(FABRICATOR_SCALE, FABRICATOR_SCALE, FABRICATOR_SCALE);
         pose.translate(-8.0F, 0.0F, -8.0F);
+    }
+
+    /** False until resources load. */
+    private static boolean head(DroneDraw draw, PoseStack pose, int tier, float hold, double seconds, int light) {
+        DroneMesh head = DroneMeshes.get(tier, DroneMeshes.FABRICATOR);
+        if (head == null) {
+            return false;
+        }
         DroneMesh.Pose p = head.pose();
+        headPose(head, p, tier, hold, seconds);
+        head.draw(draw, pose, p, light);
+        return true;
+    }
+
+    /** A Fabricator Head holding its cargo ({@code hold} 1) or open and idle (0). */
+    private static void headPose(DroneMesh head, DroneMesh.Pose p, int tier, float hold, double seconds) {
+        Grip grip = GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT];
         if (head.bone("finger_L") >= 0) {
             // A claw: wide open when idle, closed on the block it holds.
             head.animate(p, "work", CLAW_OPEN_AT, 1.0F - grip.close() * hold);
         } else if (hold > 0.01F) {
-            head.animate(p, "work", state.seconds(), 1.0F);
+            head.animate(p, "work", seconds, 1.0F);
             for (String effect : EFFECTS) {
                 p.scale(head.bone(effect), hold);
             }
@@ -166,11 +252,6 @@ public final class WrightModel {
                 p.hide(head.bone(effect));
             }
         }
-        head.draw(draw, pose, p, light);
-        if (!state.cargo().isEmpty()) {
-            cargo(pose, buffers, grip, state, light);
-        }
-        pose.popPose();
     }
 
     /** Draws the held block at the head's grip point, upright, {@code grip.size} head pixels across. */

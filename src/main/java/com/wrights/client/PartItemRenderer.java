@@ -13,10 +13,11 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.drone.PartSlot;
+import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightPartItem;
 
 /**
- * Draws a part item (chassis, rotor, Fabricator Head, Power Core) as its own drone mesh, fitted into the item's
+ * Draws a part item (chassis or upgrade kit, rotor, Fabricator Head, Power Core) as its own drone mesh, fitted into the item's
  * block-sized box. The head stands emitter up so the icon shows the claw or emitter, not the mounting plate; its
  * claw is open and its effects hidden.
  */
@@ -42,7 +43,7 @@ public final class PartItemRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
         String kind = switch (part.slot()) {
-            case CHASSIS -> DroneMeshes.BODY;
+            case CHASSIS -> part.tier() > WrightTier.SCOUT ? DroneMeshes.KIT : DroneMeshes.BODY;
             case ROTOR -> DroneMeshes.ROTOR;
             case FABRICATOR -> DroneMeshes.FABRICATOR;
             case CORE -> DroneMeshes.CORE;

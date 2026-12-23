@@ -317,6 +317,15 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue RESEARCH_COST_PERCENT = BUILDER
             .comment("Scales how many Research Samples every project needs. 100 is the normal cost, 50 is half, 200 is double.")
             .defineInRange("researchCostPercent", 100, 1, 10_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_TICKS = BUILDER
+            .comment("Ticks the Basic Assembler takes to build or upgrade a wright (20 ticks are one second).")
+            .defineInRange("assemblerTicks", 400, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_FAST_1_TICKS = BUILDER
+            .comment("The same for a player who has researched Faster Assembly I.")
+            .defineInRange("assemblerFast1Ticks", 240, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_FAST_2_TICKS = BUILDER
+            .comment("The same for a player who has researched Faster Assembly II.")
+            .defineInRange("assemblerFast2Ticks", 160, 20, 72_000);
     public static final ModConfigSpec.IntValue SCAN_RADIUS = BUILDER
             .comment("How far a scan pulse reaches from the player, in blocks.")
             .defineInRange("scanRadius", 24, 4, 48);
@@ -790,6 +799,18 @@ public final class WrightsConfig {
 
     public static int researchCostPercent() {
         return Math.max(1, read(RESEARCH_COST_PERCENT, 100));
+    }
+
+    public static int assemblerTicks() {
+        return Math.max(1, read(ASSEMBLER_TICKS, 400));
+    }
+
+    public static int assemblerFast1Ticks() {
+        return Math.max(1, read(ASSEMBLER_FAST_1_TICKS, 240));
+    }
+
+    public static int assemblerFast2Ticks() {
+        return Math.max(1, read(ASSEMBLER_FAST_2_TICKS, 160));
     }
 
     public static int scanRadius() {

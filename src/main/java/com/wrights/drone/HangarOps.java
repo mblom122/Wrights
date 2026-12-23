@@ -530,7 +530,7 @@ public final class HangarOps {
         }
         if (tier >= cap(fitted, slot)) {
             Messages.actionBar(player, TIP_WARN, "message.wrights.part_over_chassis",
-                    Component.translatable(PartSlot.CHASSIS.fittedKey(fitted.chassis())));
+                    Component.translatable(PartSlot.CHASSIS.onWrightKey(fitted.chassis())));
             return swarm;
         }
         if (tier >= cap(player, fitted, slot)) {
@@ -603,7 +603,7 @@ public final class HangarOps {
                     Component.translatable(slot.fittedKey(target)), Component.translatable(WrightTier.nameKey(parts.topPart())));
         } else {
             Messages.actionBar(player, TIP_WARN, "message.wrights.part_over_chassis",
-                    Component.translatable(PartSlot.CHASSIS.fittedKey(parts.chassis())));
+                    Component.translatable(PartSlot.CHASSIS.onWrightKey(parts.chassis())));
         }
         return false;
     }

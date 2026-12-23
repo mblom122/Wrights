@@ -27,6 +27,10 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> RESEARCH_LAB_ITEM = ModItems.ITEMS.register("research_lab",
             () -> new BlockItem(RESEARCH_LAB.get(), new Item.Properties()));
 
+    public static final DeferredBlock<BasicAssemblerBlock> BASIC_ASSEMBLER = BLOCKS.register("basic_assembler", () -> new BasicAssemblerBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> BASIC_ASSEMBLER_ITEM = ModItems.ITEMS.register("basic_assembler",
+            () -> new BlockItem(BASIC_ASSEMBLER.get(), new Item.Properties()));
+
     private ModBlocks() {
     }
 }

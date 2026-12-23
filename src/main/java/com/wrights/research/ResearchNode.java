@@ -33,6 +33,10 @@ public enum ResearchNode {
     CHASSIS_TEMPEST("chassis_tempest", Group.CHASSIS, 4, 16, CHASSIS_VECTOR),
     CHASSIS_APEX("chassis_apex", Group.CHASSIS, 5, 24, CHASSIS_TEMPEST),
 
+    /** How fast the Basic Assembler works. */
+    ASSEMBLER_FAST_1("assembler_fast_1", Group.TOOLS, 0, 6, CHASSIS_RANGER),
+    ASSEMBLER_FAST_2("assembler_fast_2", Group.TOOLS, 0, 10, ASSEMBLER_FAST_1, CHASSIS_VECTOR),
+
     ROTOR_RANGER("rotor_ranger", Group.ROTOR, 2, 6),
     ROTOR_VECTOR("rotor_vector", Group.ROTOR, 3, 10, ROTOR_RANGER),
     ROTOR_TEMPEST("rotor_tempest", Group.ROTOR, 4, 16, ROTOR_VECTOR),

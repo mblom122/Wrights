@@ -32,6 +32,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsMod;
+import com.wrights.block.BasicAssemblerBlockEntity;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.WrightportBlockEntity;
@@ -43,7 +44,9 @@ import com.wrights.item.ModItems;
 import com.wrights.item.PortUpgradeItem;
 import com.wrights.item.PortUpgrades;
 import com.wrights.item.WrightItem;
+import com.wrights.menu.BasicAssemblerMenu;
 import com.wrights.recipe.WrightAssemblyRecipe;
+import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -538,5 +541,416 @@ public final class WrightsGameTests {
         var resumed = BuildJob.load(job.save(level.registryAccess()), BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
         helper.assertTrue(WorkPicker.satisfied(level, resumed, entry), "Rescan tried to mine the protected cell again");
         helper.succeed();
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 480)
+    public static void basicAssemblerBuildsScoutAfterFourHundredTicks(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        helper.assertTrue(!bench.start(player), "Started with nothing in it");
+        fill(bench, 1);
+        helper.assertTrue(bench.start(player), "Did not start with every Scout part");
+        helper.runAfterDelay(380, () -> helper.assertTrue(bench.working() && partCount(bench, PartSlot.ROTOR) == 4,
+                "Finished early or used the parts too soon"));
+        helper.runAfterDelay(410, () -> {
+            var made = bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT);
+            helper.assertTrue(!bench.working() && made.getCount() == 1 && WrightItem.parts(made).equals(Loadout.SCOUT), "No Scout wright came out");
+            for (var slot : PartSlot.values()) {
+                helper.assertTrue(partCount(bench, slot) == 0, slot + " was not used");
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 480)
+    public static void basicAssemblerUpgradesAndReturnsOldParts(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.stack(Loadout.SCOUT, "Berta", 1));
+        fill(bench, 2);
+        helper.assertTrue(!bench.start(player), "Started without the research");
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        for (var node : List.of(ResearchNode.CHASSIS_RANGER, ResearchNode.ROTOR_RANGER, ResearchNode.FABRICATOR_RANGER,
+                ResearchNode.CORE_RANGER, ResearchNode.ASSEMBLER_FAST_1)) {
+            ledger.add(player.getUUID(), node, 1);
+        }
+        helper.assertTrue(bench.start(player), "Did not start with the research and the parts");
+        helper.runAfterDelay(260, () -> {
+            var made = bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT);
+            helper.assertTrue(WrightItem.parts(made).equals(new Loadout(2, 2, 2, 2)) && "Berta".equals(WrightItem.nameOf(made)),
+                    "The upgraded wright is wrong, or Faster Assembly I did not count");
+            helper.assertTrue(bench.items().getStackInSlot(BasicAssemblerBlockEntity.WRIGHT).isEmpty(), "The old wright is still there");
+            for (var slot : PartSlot.values()) {
+                int back = 0;
+                for (int i = BasicAssemblerBlockEntity.RETURNED; i < BasicAssemblerBlockEntity.SLOTS; i++) {
+                    var stack = bench.items().getStackInSlot(i);
+                    back += stack.is(slot.item(1)) ? stack.getCount() : 0;
+                }
+                helper.assertTrue(back == slot.perWright(), "Old " + slot + " returned: " + back);
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void basicAssemblerRefusesTempest(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.tierStack(3));
+        fill(bench, 4);
+        for (var node : ResearchNode.values()) {
+            ResearchLedger.get(helper.getLevel().getServer()).add(player.getUUID(), node, 1);
+        }
+        helper.assertTrue(!bench.start(player), "The Basic Assembler started on a Tempest wright");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void basicAssemblerStopsWhenAPartIsTaken(GameTestHelper helper) {
+        var bench = bench(helper);
+        fill(bench, 1);
+        helper.assertTrue(bench.start(benchPlayer(helper)), "Did not start");
+        helper.runAfterDelay(20, () -> {
+            bench.items().extractItem(BasicAssemblerBlockEntity.PARTS + PartSlot.ROTOR.ordinal(), 1, false);
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(!bench.working() && partCount(bench, PartSlot.ROTOR) == 3 && partCount(bench, PartSlot.CHASSIS) == 1
+                        && bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT).isEmpty(), "Taking a part did not stop it at no cost");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void breakingAssemblerDropsEverythingOnce(GameTestHelper helper) {
+        var bench = bench(helper);
+        fill(bench, 1);
+        bench.start(benchPlayer(helper));
+        helper.runAfterDelay(10, () -> {
+            helper.getLevel().destroyBlock(bench.getBlockPos(), true);
+            for (var slot : PartSlot.values()) {
+                helper.assertItemEntityCountIs(slot.item(1), new BlockPos(1, 1, 1), 3, slot.perWright());
+            }
+            helper.assertItemEntityCountIs(ModBlocks.BASIC_ASSEMBLER_ITEM.get(), new BlockPos(1, 1, 1), 3, 1);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void reloadKeepsProgressAndItems(GameTestHelper helper) {
+        var bench = bench(helper);
+        fill(bench, 1);
+        bench.start(benchPlayer(helper));
+        helper.runAfterDelay(40, () -> {
+            var registries = helper.getLevel().registryAccess();
+            var restored = new BasicAssemblerBlockEntity(bench.getBlockPos(), bench.getBlockState());
+            restored.loadWithComponents(bench.saveWithoutMetadata(registries), registries);
+            helper.assertTrue(restored.working() && restored.target() == 1 && restored.progress(0F) == bench.progress(0F)
+                    && restored.progress(0F) > 0.05F, "Progress was lost");
+            for (var slot : PartSlot.values()) {
+                helper.assertTrue(partCount(restored, slot) == slot.perWright(), slot + " was lost");
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerShiftClickSortsParts(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        var inventory = player.getInventory();
+        for (var slot : PartSlot.values()) {
+            inventory.setItem(9 + slot.ordinal(), new ItemStack(slot.item(1), 10));
+        }
+        inventory.setItem(13, WrightItem.stack(Loadout.SCOUT, "", 5));
+        var menu = new BasicAssemblerMenu(1, inventory, bench);
+        for (int i = 0; i < 5; i++) {
+            menu.quickMoveStack(player, BasicAssemblerBlockEntity.SLOTS + i);
+        }
+        for (var slot : PartSlot.values()) {
+            helper.assertTrue(partCount(bench, slot) == 10 && inventory.countItem(slot.item(1)) == 0, slot + " did not move to its slot");
+        }
+        helper.assertTrue(bench.items().getStackInSlot(BasicAssemblerBlockEntity.WRIGHT).getCount() == 5
+                && inventory.countItem(ModItems.WRIGHT.get()) == 0, "The wrights did not move to their slot");
+        menu.quickMoveStack(player, BasicAssemblerBlockEntity.PARTS);
+        helper.assertTrue(partCount(bench, PartSlot.ROTOR) == 0 && inventory.countItem(PartSlot.ROTOR.item(1)) == 10, "Rotors did not come back");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerBuildsFiveInOnePress(GameTestHelper helper) {
+        var bench = bench(helper);
+        load(bench, 1, 5);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.PARTS + PartSlot.CORE.ordinal(), new ItemStack(PartSlot.CORE.item(1), 9));
+        helper.assertTrue(bench.start(benchPlayer(helper)), "Did not start");
+        run(bench, 4 * 400 + 399);
+        helper.assertTrue(bench.getBlockState().getLightEmission(helper.getLevel(), bench.getBlockPos()) == 11, "The lamp is not bright while it works");
+        helper.assertTrue(result(bench).getCount() == 4 && bench.made() == 4 && partCount(bench, PartSlot.ROTOR) == 4, "Not four after four");
+        run(bench, 1);
+        helper.assertTrue(result(bench).getCount() == 5 && WrightItem.parts(result(bench)).equals(Loadout.SCOUT), "Five Scouts did not stack");
+        helper.assertTrue(bench.getBlockState().getLightEmission(helper.getLevel(), bench.getBlockPos()) == 0, "The lamp is not off at rest");
+        helper.assertTrue(!bench.running() && partCount(bench, PartSlot.ROTOR) == 0 && partCount(bench, PartSlot.CORE) == 4,
+                "Did not stop when the parts ran out");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerCountsPartsAddedDuringARun(GameTestHelper helper) {
+        var bench = bench(helper);
+        load(bench, 1, 1);
+        bench.start(benchPlayer(helper));
+        run(bench, 200);
+        load(bench, 1, 2);
+        run(bench, 600);
+        helper.assertTrue(result(bench).getCount() == 2 && !bench.running(), "Parts added on the way did not count");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerNeverMergesNamedWrights(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.stack(new Loadout(1, 1, 1, 1, 2), "Berta", 1));
+        load(bench, 1, 3);
+        bench.start(player);
+        run(bench, 400);
+        helper.assertTrue(!bench.running() && result(bench).getCount() == 1 && "Berta".equals(WrightItem.nameOf(result(bench))), "Berta was not made whole");
+        helper.assertTrue(!bench.start(player), "Started a wright that does not fit in the result slot");
+        helper.assertTrue("Berta".equals(WrightItem.nameOf(result(bench))) && partCount(bench, PartSlot.CORE) == 3, "Berta or the parts were lost");
+        bench.items().extractItem(BasicAssemblerBlockEntity.RESULT, 1, false);
+        helper.assertTrue(bench.start(player), "Did not start with room");
+        run(bench, 400);
+        helper.assertTrue(result(bench).getCount() == 1 && WrightItem.nameOf(result(bench)).isEmpty(), "The new wright took over a name");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerUpgradesAStack(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.stack(Loadout.SCOUT, "Trio", 3));
+        load(bench, 2, 4);
+        helper.assertTrue(bench.start(player), "Did not start");
+        run(bench, 160 * 3);
+        helper.assertTrue(!bench.running() && bench.items().getStackInSlot(BasicAssemblerBlockEntity.WRIGHT).isEmpty(), "Did not stop after the stack");
+        helper.assertTrue(result(bench).getCount() == 3 && WrightItem.parts(result(bench)).equals(new Loadout(2, 2, 2, 2))
+                && "Trio".equals(WrightItem.nameOf(result(bench))), "Three named Rangers did not come out");
+        for (var slot : PartSlot.values()) {
+            helper.assertTrue(returned(bench, slot.item(1)) == 3 * slot.perWright(), "Old " + slot + ": " + returned(bench, slot.item(1)));
+            helper.assertTrue(partCount(bench, slot) == slot.perWright(), "Used too many or too few " + slot);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerWaitsForRoom(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.RESULT, WrightItem.stack(Loadout.SCOUT, "", 63));
+        load(bench, 1, 3);
+        helper.assertTrue(bench.start(player), "Did not start with room for one");
+        run(bench, 500);
+        helper.assertTrue(bench.running() && !bench.working() && result(bench).getCount() == 64 && partCount(bench, PartSlot.ROTOR) == 8,
+                "Did not wait at a full result slot without using parts");
+        helper.assertTrue(bench.getBlockState().getLightEmission(helper.getLevel(), bench.getBlockPos()) == 0, "The lamp is lit while it waits");
+        bench.items().extractItem(BasicAssemblerBlockEntity.RESULT, 64, false);
+        run(bench, 330);
+        helper.assertTrue(!bench.running() && result(bench).getCount() == 2 && partCount(bench, PartSlot.ROTOR) == 0, "Did not go on when emptied");
+
+        // Old parts with nowhere to go: the four slots are taken by other things.
+        bench.items().extractItem(BasicAssemblerBlockEntity.RESULT, 64, false);
+        for (int i = BasicAssemblerBlockEntity.RETURNED; i < BasicAssemblerBlockEntity.SLOTS; i++) {
+            bench.items().setStackInSlot(i, new ItemStack(PartSlot.CORE.item(3), 1));
+        }
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.tierStack(1));
+        load(bench, 2, 1);
+        helper.assertTrue(!bench.start(player), "Started without room for the old parts");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void assemblerGoesOnAfterReloadInARun(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.stack(Loadout.SCOUT, "", 3));
+        load(bench, 2, 3);
+        bench.start(player);
+        run(bench, 160 + 80);
+        var level = helper.getLevel();
+        var saved = bench.saveWithoutMetadata(level.registryAccess());
+        // The block is gone and comes back from what was saved, as a chunk does.
+        level.removeBlockEntity(bench.getBlockPos());
+        var restored = (BasicAssemblerBlockEntity) level.getBlockEntity(bench.getBlockPos());
+        restored.loadWithComponents(saved, level.registryAccess());
+        helper.assertTrue(restored.working() && restored.made() == 1 && restored.progress(0F) == 0.5F, "The run was lost");
+        run(restored, 80 + 160);
+        helper.assertTrue(!restored.running() && result(restored).getCount() == 3 && returned(restored, PartSlot.ROTOR.item(1)) == 12,
+                "The run did not go on where it was");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void higherTiersNeedTheFinishedWrightBelow(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        for (int tier = 2; tier <= 5; tier++) {
+            load(bench, tier, 2);
+            bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, ItemStack.EMPTY);
+            helper.assertTrue(!bench.start(player), "Built tier " + tier + " straight from parts");
+            var reason = BasicAssemblerBlockEntity.reason(bench.items(), player);
+            helper.assertTrue(tier > 3 || reason.key().equals(com.wrights.drone.AssemblyText.NEED_WRIGHT) && reason.count() == tier - 1, "Wrong reason: " + reason);
+            for (int below = 1; below < tier - 1; below++) {
+                bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.tierStack(below));
+                helper.assertTrue(!bench.start(player), "Went from tier " + below + " to " + tier);
+                reason = BasicAssemblerBlockEntity.reason(bench.items(), player);
+                // Above Vector it says that this bench cannot do it, which no wright would change.
+                helper.assertTrue(tier > 3 ? reason.key().equals(com.wrights.drone.AssemblyText.ADVANCED)
+                        : reason.key().equals(com.wrights.drone.AssemblyText.NEED_WRIGHT) && reason.count() == tier - 1, "Wrong reason for a jump: " + reason);
+            }
+        }
+        // A run begun before this rule stops and costs nothing.
+        load(bench, 2, 1);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, ItemStack.EMPTY);
+        var registries = helper.getLevel().registryAccess();
+        var saved = bench.saveWithoutMetadata(registries);
+        saved.putInt("Target", 2);
+        saved.putInt("Ticks", 400);
+        saved.putInt("Progress", 200);
+        bench.loadWithComponents(saved, registries);
+        run(bench, 300);
+        helper.assertTrue(!bench.running() && result(bench).isEmpty() && partCount(bench, PartSlot.ROTOR) == 4, "An old run built a Ranger from parts");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void craftingGridBuildsOnlyScouts(GameTestHelper helper) {
+        for (int tier = 1; tier <= 5; tier++) {
+            var rotor = new ItemStack(PartSlot.ROTOR.item(tier));
+            var input = CraftingInput.of(3, 3, List.of(rotor, new ItemStack(PartSlot.CORE.item(tier)), rotor, ItemStack.EMPTY,
+                    new ItemStack(PartSlot.CHASSIS.item(tier)), ItemStack.EMPTY, rotor, new ItemStack(PartSlot.FABRICATOR.item(tier)), rotor));
+            var made = helper.getLevel().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel());
+            helper.assertTrue(made.isPresent() == (tier == 1), "Tier " + tier + " in the grid: " + made);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void upgradeKeepsAllTheWrightCarries(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        var wright = WrightItem.stack(Loadout.SCOUT, "Berta", 1);
+        var data = new net.minecraft.nbt.CompoundTag();
+        data.putInt("energy", 1234);
+        wright.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
+        for (int tier = 2; tier <= 3; tier++) {
+            bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, wright);
+            load(bench, tier, 1);
+            helper.assertTrue(bench.start(player), "Did not start on tier " + tier);
+            run(bench, 160);
+            wright = bench.items().extractItem(BasicAssemblerBlockEntity.RESULT, 1, false);
+            helper.assertTrue(WrightItem.parts(wright).equals(new Loadout(tier, tier, tier, tier)) && "Berta".equals(WrightItem.nameOf(wright)), "Not Berta of tier " + tier);
+            helper.assertTrue(wright.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().getInt("energy") == 1234, "What she carried was lost");
+            for (var slot : PartSlot.values()) {
+                helper.assertTrue(returned(bench, slot.item(tier - 1)) == slot.perWright(), "Old " + slot + " of tier " + (tier - 1) + " did not come back once");
+            }
+            for (int i = BasicAssemblerBlockEntity.RETURNED; i < BasicAssemblerBlockEntity.SLOTS; i++) {
+                bench.items().setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void oldChassisLoadsAsTheKit(GameTestHelper helper) {
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString("id", "wrights:chassis_mk2");
+        tag.putInt("count", 3);
+        var kits = ItemStack.parseOptional(helper.getLevel().registryAccess(), tag);
+        helper.assertTrue(kits.getCount() == 3 && kits.is(PartSlot.CHASSIS.item(2)), "An old Ranger Chassis did not load");
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        load(bench, 2, 1);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.PARTS + PartSlot.CHASSIS.ordinal(), kits);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.tierStack(1));
+        helper.assertTrue(bench.start(player), "The bench does not take it as a kit");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void breakingAnUpgradeDropsEverythingOnce(GameTestHelper helper) {
+        var bench = bench(helper);
+        var player = benchPlayer(helper);
+        research(helper, player);
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.tierStack(1));
+        load(bench, 2, 1);
+        helper.assertTrue(bench.start(player), "Did not start");
+        run(bench, 110);
+        helper.assertTrue(bench.upgrading() != null, "Not in the middle of an upgrade");
+        helper.runAfterDelay(1, () -> {
+            helper.getLevel().destroyBlock(bench.getBlockPos(), true);
+            for (var slot : PartSlot.values()) {
+                helper.assertItemEntityCountIs(slot.item(2), new BlockPos(1, 1, 1), 3, slot.perWright());
+                helper.assertItemEntityCountIs(slot.item(1), new BlockPos(1, 1, 1), 3, 0);
+            }
+            helper.assertItemEntityCountIs(ModItems.WRIGHT.get(), new BlockPos(1, 1, 1), 3, 1);
+            helper.succeed();
+        });
+    }
+
+    /** Lets the bench work that many ticks at once. */
+    private static void run(BasicAssemblerBlockEntity bench, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            BasicAssemblerBlockEntity.serverTick(bench.getLevel(), bench.getBlockPos(), bench.getBlockState(), bench);
+        }
+    }
+
+    private static void research(GameTestHelper helper, ServerPlayer player) {
+        for (var node : ResearchNode.values()) {
+            ResearchLedger.get(helper.getLevel().getServer()).add(player.getUUID(), node, 1);
+        }
+    }
+
+    private static ItemStack result(BasicAssemblerBlockEntity bench) {
+        return bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT);
+    }
+
+    private static int returned(BasicAssemblerBlockEntity bench, net.minecraft.world.item.Item part) {
+        int count = 0;
+        for (int i = BasicAssemblerBlockEntity.RETURNED; i < BasicAssemblerBlockEntity.SLOTS; i++) {
+            var stack = bench.items().getStackInSlot(i);
+            count += stack.is(part) ? stack.getCount() : 0;
+        }
+        return count;
+    }
+
+    private static BasicAssemblerBlockEntity bench(GameTestHelper helper) {
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlockAndUpdate(pos, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState());
+        return (BasicAssemblerBlockEntity) helper.getLevel().getBlockEntity(pos);
+    }
+
+    /** A player of its own, so research done in one test does not count in another. */
+    private static ServerPlayer benchPlayer(GameTestHelper helper) {
+        return FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Assembler"));
+    }
+
+    private static void fill(BasicAssemblerBlockEntity bench, int tier) {
+        load(bench, tier, 1);
+    }
+
+    /** The parts for that many wrights. */
+    private static void load(BasicAssemblerBlockEntity bench, int tier, int wrights) {
+        for (var slot : PartSlot.values()) {
+            bench.items().setStackInSlot(BasicAssemblerBlockEntity.PARTS + slot.ordinal(), new ItemStack(slot.item(tier), wrights * slot.perWright()));
+        }
+    }
+
+    private static int partCount(BasicAssemblerBlockEntity bench, PartSlot slot) {
+        return bench.items().getStackInSlot(BasicAssemblerBlockEntity.PARTS + slot.ordinal()).getCount();
     }
 }

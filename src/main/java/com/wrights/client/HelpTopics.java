@@ -238,6 +238,8 @@ public final class HelpTopics {
                     line("H", "help.wrights.parts.h2"),
                     line("P", "help.wrights.parts.p_tiers"),
                     line("K", "Basic|Scout|Ranger|Vector|Tempest|Apex"),
+                    line("H", "help.wrights.parts.h_bench"),
+                    line("P", "help.wrights.parts.p_bench"),
                     line("H", "help.wrights.parts.h3"),
                     line("P", "help.wrights.parts.p_item"),
                     line("T", "help.wrights.parts.tip")

@@ -131,7 +131,7 @@ public class WrightItem extends Item {
         Loadout parts = parts(stack);
         for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
             int tier = parts.tier(slot);
-            net.minecraft.network.chat.MutableComponent fitted = Component.translatable(slot.fittedKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF);
+            net.minecraft.network.chat.MutableComponent fitted = Component.translatable(slot.onWrightKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF);
             if (slot == PartSlot.ROTOR && parts.rotors() > 0 && parts.rotors() < Loadout.ROTORS) {
                 fitted.append(Component.translatable("item.wrights.wright.rotors", parts.rotors(), Loadout.ROTORS).withStyle(ChatFormatting.GOLD));
             }
@@ -206,7 +206,7 @@ public class WrightItem extends Item {
                         ? (partSlot == PartSlot.CHASSIS
                                 ? Component.translatable("message.wrights.chassis_under_parts", Component.translatable(partSlot.fittedKey(part.tier())),
                                         Component.translatable(WrightTier.nameKey(parts.topPart())))
-                                : Component.translatable("message.wrights.part_over_chassis", Component.translatable(PartSlot.CHASSIS.fittedKey(parts.chassis()))))
+                                : Component.translatable("message.wrights.part_over_chassis", Component.translatable(PartSlot.CHASSIS.onWrightKey(parts.chassis()))))
                         : Component.translatable("message.wrights.part_need_count", count, Component.translatable(partSlot.fittedKey(part.tier()))), true);
             }
             return true;

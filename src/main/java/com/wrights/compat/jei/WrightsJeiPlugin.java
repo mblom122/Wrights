@@ -13,31 +13,22 @@ import com.wrights.client.WrightportScreen;
 import com.wrights.client.WrightsMenuScreen;
 import com.wrights.item.ModItems;
 
-import java.util.Map;
-
+import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
-import com.wrights.recipe.WrightAssemblyRecipe;
 
 import mezz.jei.api.IModPlugin;
-import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.registration.IRecipeRegistration;
-import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.ShapedRecipe;
-import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -69,39 +60,14 @@ public class WrightsJeiPlugin implements IModPlugin {
         });
     }
 
-    /**
-     * The wright assembly recipe takes any tier, so JEI is shown one recipe per tier instead (all parts of that
-     * tier), each making the matching wright. The any-tier recipe itself is hidden in {@link #onRuntimeAvailable}.
-     */
+    /** Only a Scout has a recipe. The tiers above it that the Basic Assembler builds have a text that says how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        List<RecipeHolder<CraftingRecipe>> tiers = new ArrayList<>();
-        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
-            Map<Character, Ingredient> key = Map.of(
-                    'R', Ingredient.of(PartSlot.ROTOR.item(tier)),
-                    'K', Ingredient.of(PartSlot.CORE.item(tier)),
-                    'C', Ingredient.of(PartSlot.CHASSIS.item(tier)),
-                    'F', Ingredient.of(PartSlot.FABRICATOR.item(tier)));
-            ShapedRecipe recipe = new ShapedRecipe("wright", CraftingBookCategory.EQUIPMENT,
-                    ShapedRecipePattern.of(key, "RKR", " C ", "RFR"), WrightItem.tierStack(tier));
-            tiers.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "jei/wright_" + tier), recipe));
+        for (int tier = WrightTier.RANGER; tier <= AssemblyPlan.BASIC_TOP; tier++) {
+            Component text = Component.translatable("jei.wrights.upgrade", Component.translatable(WrightTier.nameKey(tier)),
+                    Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));
+            registration.addIngredientInfo(List.of(WrightItem.tierStack(tier), new ItemStack(PartSlot.CHASSIS.item(tier))), VanillaTypes.ITEM_STACK, text);
         }
-        registration.addRecipes(RecipeTypes.CRAFTING, tiers);
-    }
-
-    @Override
-    public void onRuntimeAvailable(IJeiRuntime runtime) {
-        var level = net.minecraft.client.Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        List<RecipeHolder<CraftingRecipe>> any = new ArrayList<>();
-        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
-            if (holder.value() instanceof WrightAssemblyRecipe) {
-                any.add(holder);
-            }
-        }
-        runtime.getRecipeManager().hideRecipes(RecipeTypes.CRAFTING, any);
     }
 
     @Override

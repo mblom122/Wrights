@@ -22,6 +22,10 @@ public final class ModMenus {
             "research_lab",
             () -> IMenuTypeExtension.create(ResearchLabMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<BasicAssemblerMenu>> BASIC_ASSEMBLER = MENUS.register(
+            "basic_assembler",
+            () -> IMenuTypeExtension.create((id, inventory, buffer) -> new BasicAssemblerMenu(id, inventory)));
+
     private ModMenus() {
     }
 }

@@ -139,6 +139,67 @@ final class DevShotSteps {
         STEPS.put("holoforge_one", new Step((player, pos) -> holoforge(player, 18000L, 0.2D, 1.7D, 180.0F, 38.0F, 1), () -> {
         }, () -> {
         }));
+        for (int tier = 1; tier <= 3; tier++) {
+            int built = tier;
+            STEPS.put("assembler_idle_" + tier, new Step((player, pos) -> assembler(player, built, false), () -> {
+            }, () -> {
+            }));
+            STEPS.put("assembler_run_" + tier, new Step((player, pos) -> assembler(player, built, false), () -> {
+            }, () -> {
+                DevShots.server((player, pos) -> assembler(player, built, true));
+                DevShots.burst(42, 4);
+            }));
+        }
+        for (long time : new long[] {6000L, 18000L}) {
+            STEPS.put(time < 12000L ? "assembler_weld" : "assembler_weld_night", new Step((player, pos) -> assembler(player, 1, false),
+                    () -> net.minecraft.client.Minecraft.getInstance().options.fov().set(30), () -> {
+                        DevShots.server((player, pos) -> {
+                            assembler(player, 1, true);
+                            player.serverLevel().setDayTime(time);
+                        });
+                        DevShots.burst(120, 1);
+                    }));
+        }
+        for (int tier = 2; tier <= 3; tier++) {
+            int built = tier;
+            STEPS.put("assembler_upgrade_" + tier, new Step((player, pos) -> upgrade(player, built, 1, false), () -> {
+            }, () -> {
+                DevShots.server((player, pos) -> upgrade(player, built, 1, true));
+                DevShots.burst(84, 2);
+            }));
+        }
+        STEPS.put("assembler_upgrade_row", new Step((player, pos) -> upgrade(player, 2, 3, false), () -> {
+        }, () -> {
+            DevShots.server((player, pos) -> upgrade(player, 2, 3, true));
+            DevShots.burst(52, 10);
+        }));
+        STEPS.put("assembler_upgrade_menu", new Step((player, pos) -> {
+            bench(player, pos, 2);
+            ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(pos)).items().setStackInSlot(
+                    com.wrights.block.BasicAssemblerBlockEntity.WRIGHT, ItemStack.EMPTY);
+        }, DevShots::use, () -> {
+        }));
+        STEPS.put("assembler_night", new Step((player, pos) -> assembler(player, 1, false), () -> DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L)), () -> {
+        }));
+        STEPS.put("assembler_night_run", new Step((player, pos) -> assembler(player, 3, true), () -> DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L)),
+                () -> DevShots.burst(16, 24)));
+        for (boolean build : new boolean[] {false, true}) {
+            STEPS.put(build ? "shift_menu_build" : "shift_menu", new Step((player, pos) -> {
+                research(player, true, ResearchNode.values());
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+            }, () -> net.minecraft.client.Minecraft.getInstance().options.keyShift.setDown(true), () -> {
+                if (build) {
+                    WrightsInput.HOLD_MENU.enter();
+                }
+            }));
+        }
+        STEPS.put("assembler_menu", new Step((player, pos) -> bench(player, pos), DevShots::use, () -> {
+        }));
+        STEPS.put("assembler_menu_run", new Step((player, pos) -> {
+            bench(player, pos, 1);
+            ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(pos)).start(player);
+        }, DevShots::use, () -> {
+        }));
         STEPS.put("bay_run", new Step((player, pos) -> bay(player), () -> {
         }, () -> DevShots.burst(16, 3)));
         STEPS.put("bay_start", new Step((player, pos) -> {
@@ -472,6 +533,60 @@ final class DevShotSteps {
         player.getInventory().setItem(1, new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()));
         player.getInventory().setItem(2, new ItemStack(ModItems.RESEARCH_SAMPLE.get(), 12));
         player.teleportTo(level, at.getX() + 0.5D + dx, at.getY(), at.getZ() + 0.5D + dz, yaw, pitch);
+    }
+
+    /** The same with finished wrights of the tier below, and parts and kits to take them up to that tier. */
+    private static void upgrade(ServerPlayer player, int tier, int count, boolean start) {
+        assembler(player, tier, false);
+        BlockPos at = player.serverLevel().getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        if (player.serverLevel().getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
+            for (var slot : com.wrights.drone.PartSlot.values()) {
+                bench.items().setStackInSlot(com.wrights.block.BasicAssemblerBlockEntity.PARTS + slot.ordinal(),
+                        new ItemStack(slot.item(tier), count * slot.perWright()));
+            }
+            bench.items().setStackInSlot(com.wrights.block.BasicAssemblerBlockEntity.WRIGHT, com.wrights.item.WrightItem.tierStack(tier - 1).copyWithCount(count));
+            if (start) {
+                bench.start(player);
+            }
+        }
+    }
+
+    /** A Basic Assembler in the sky with the parts of a wright of that tier. */
+    private static void assembler(ServerPlayer player, int tier, boolean start) {
+        var level = player.serverLevel();
+        BlockPos at = level.getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+        for (BlockPos floor : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 3))) {
+            level.setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+        }
+        research(player, true, ResearchNode.values());
+        bench(player, at, tier);
+        if (start && level.getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
+            bench.start(player);
+        }
+        level.setDayTime(6000L);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.teleportTo(level, at.getX() + 0.85D, at.getY(), at.getZ() + 1.6D, 168.0F, 40.0F);
+    }
+
+    private static void bench(ServerPlayer player, BlockPos at) {
+        bench(player, at, 2);
+        ((com.wrights.block.BasicAssemblerBlockEntity) player.serverLevel().getBlockEntity(at)).items().setStackInSlot(
+                com.wrights.block.BasicAssemblerBlockEntity.WRIGHT, com.wrights.item.WrightItem.tierStack(1));
+    }
+
+    private static void bench(ServerPlayer player, BlockPos at, int tier) {
+        var level = player.serverLevel();
+        level.removeBlockEntity(at);
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState()
+                .setValue(com.wrights.block.BasicAssemblerBlock.FACING, net.minecraft.core.Direction.SOUTH));
+        if (level.getBlockEntity(at) instanceof com.wrights.block.BasicAssemblerBlockEntity bench) {
+            for (var slot : com.wrights.drone.PartSlot.values()) {
+                bench.items().setStackInSlot(com.wrights.block.BasicAssemblerBlockEntity.PARTS + slot.ordinal(),
+                        new ItemStack(slot.item(tier), slot.perWright()));
+            }
+        }
+        player.getInventory().setItem(1, new ItemStack(ModBlocks.BASIC_ASSEMBLER_ITEM.get()));
     }
 
     /** A Research Lab with one sample, at work, on a platform in the sky with its bay just below eye height. */

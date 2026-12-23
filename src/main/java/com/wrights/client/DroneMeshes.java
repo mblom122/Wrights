@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.wrights.WrightsMod;
 import com.wrights.drone.WrightTier;
@@ -25,6 +26,11 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     public static final String ROTOR = "rotor";
     public static final String FABRICATOR = "fabricator";
     public static final String CORE = "core";
+    /** The body once more, cut into the pieces an assembler puts on ({@link WrightSkin}). */
+    static final String SKIN = "skin";
+    /** The upgrade kit, Ranger to Apex, and what is under a wright's skin (art/tools/upgrade_kit.py). */
+    static final String KIT = "kit";
+    private static final String FRAME = "wright_frame";
     private static final String[] PARTS = {BODY, ROTOR, FABRICATOR, CORE};
     /** The worn personal wrightport, and its teleport effects (art/tools/export_personal_port.py). */
     private static final String PORT = "personal_port";
@@ -32,6 +38,8 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     /** The controller, and the creative one in purple (art/tools/export_controller.py). */
     private static final String CONTROLLER = "controller";
     private static final String CONTROLLER_CREATIVE = "controller_creative";
+    /** The Basic Assembler block and item (art/tools/export_assembler.py). */
+    static final String ASSEMBLER_BASIC = "assembler_basic";
     /** Items with a mesh of their own, named by item id (art/tools/export_items.py). */
     private static final List<String> GEAR = List.of("fuel_module", "solar_module", "kinetic_module", "scanning_module",
             "energy_upgrade", "bay_upgrade", "blueprint", "blueprint_folder");
@@ -64,17 +72,43 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
         return meshes.get(creative ? CONTROLLER_CREATIVE : CONTROLLER);
     }
 
+    /** The Basic Assembler. Null until resources load. */
+    public static DroneMesh basicAssembler() {
+        return meshes.get(ASSEMBLER_BASIC);
+    }
+
     /** The mesh of a module, the blueprint or the blueprint folder by item id. Null until resources load. */
     public static DroneMesh gear(String id) {
-        return meshes.get(id);
+        return meshes.get("basic_assembler".equals(id) ? ASSEMBLER_BASIC : id);
+    }
+
+    /** The inner frame of every wright. Null until resources load. */
+    static DroneMesh frame() {
+        return meshes.get(FRAME);
+    }
+
+    /** Adds a mesh as it was read, and the cut skin with a body. */
+    static void add(Map<String, DroneMesh> loaded, String name, JsonObject json) {
+        loaded.put(name, DroneMesh.parse(json));
+        if (name.endsWith("_" + BODY)) {
+            loaded.put(name.substring(0, name.length() - BODY.length()) + SKIN, DroneMesh.parse(WrightSkin.cut(json)));
+        }
+    }
+
+    /** For tests, which have no resource manager. */
+    static void use(Map<String, DroneMesh> loaded) {
+        meshes = Map.copyOf(loaded);
     }
 
     static List<String> names() {
-        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER, CONTROLLER_CREATIVE));
+        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER, CONTROLLER_CREATIVE, ASSEMBLER_BASIC, FRAME));
         names.addAll(GEAR);
         for (String tier : TIERS) {
             for (String part : PARTS) {
                 names.add(tier + "_" + part);
+            }
+            if (!tier.equals(TIERS[0])) {
+                names.add(tier + "_" + KIT);
             }
         }
         return names;
@@ -91,7 +125,7 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
                 continue;
             }
             try (Reader reader = resource.get().openAsReader()) {
-                loaded.put(name, DroneMesh.parse(JsonParser.parseReader(reader).getAsJsonObject()));
+                add(loaded, name, JsonParser.parseReader(reader).getAsJsonObject());
             } catch (Exception e) {
                 WrightsMod.LOGGER.error("Could not load drone mesh {}", id, e);
             }

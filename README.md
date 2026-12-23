@@ -15,7 +15,7 @@ A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Ma
 | | Chassis | |
 | Rotor | Fabricator Head | Rotor |
 
-The five tiers are Scout, Ranger, Vector, Tempest and Apex. The chassis sets the highest tier you can fit. Rotors control flight speed, the head controls work rate and reach, and the core reduces energy use. You can fit parts one by one in the hangar. A wright needs all four matching rotors, a head and a core to fly.
+The five tiers are Scout, Ranger, Vector, Tempest and Apex. Only a Scout is built from parts. Each tier above it takes a finished wright of the tier below, an Upgrade Kit and the new parts. The chassis sets the highest tier you can fit. Rotors control flight speed, the head controls work rate and reach, and the core reduces energy use. You can fit parts one by one in the hangar, or let a **Basic Assembler** build or upgrade a whole wright up to Vector. A wright needs all four matching rotors, a head and a core to fly.
 
 ## Research and upgrades
 

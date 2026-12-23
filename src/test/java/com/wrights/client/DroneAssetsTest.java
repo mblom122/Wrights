@@ -61,6 +61,18 @@ class DroneAssetsTest {
     }
 
     @Test
+    void basicAssemblerHasItsArmAndStaysInsideTheBlock() throws IOException {
+        DroneMesh mesh = DroneMesh.parse(read(DroneMeshes.ASSEMBLER_BASIC));
+        for (String bone : new String[] {"arm", "arm_upper", "arm_fore", "arm_hand", "crank", "lamp", "lamp_lit", "lamp_unlit"}) {
+            assertTrue(mesh.bone(BasicAssemblerRenderer.BONE + bone) >= 0, bone);
+        }
+        assertEquals(-1, mesh.bone(BasicAssemblerRenderer.BONE + "drone"), "The stand-in wright was exported");
+        assertTrue(mesh.hasAnimation("work"));
+        float[] box = mesh.bounds(mesh.pose());
+        assertTrue(box[0] >= -0.7F && box[2] >= -0.7F && box[3] <= 16.7F && box[5] <= 16.7F, java.util.Arrays.toString(box));
+    }
+
+    @Test
     void parentsMayFollowTheirChildrenButCannotFormCycles() throws IOException {
         JsonObject json = read("apex_rotor");
         var bones = json.getAsJsonArray("bones");

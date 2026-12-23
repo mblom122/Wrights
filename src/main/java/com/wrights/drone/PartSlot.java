@@ -63,6 +63,11 @@ public enum PartSlot implements StringRepresentable {
         return "part.wrights." + id;
     }
 
+    /** Name of the part while it sits on a wright: an upgrade kit has become the wright's chassis. */
+    public String onWrightKey(int tier) {
+        return this == CHASSIS && tier > WrightTier.SCOUT ? "part.wrights.chassis_mk" + Math.min(tier, WrightTier.APEX) : fittedKey(tier);
+    }
+
     /** "Scout Rotor Assembly" for {@code tier}; "Empty" below Scout. */
     public String fittedKey(int tier) {
         if (tier < WrightTier.SCOUT) {

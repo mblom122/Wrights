@@ -10,6 +10,8 @@
   - Scrolling goes round within a row instead of on into the next main mode. Ctrl+Shift+scroll still changes main mode, now in the order Build, Jobs, Info, Link / Bind, Mining.
 - **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
 
+- **New block: Basic Assembler.** Put in the parts of a new wright, or a wright and the parts of its next tier, and press Assemble. The arm fetches one part at a time and solders it on, and turns the wright over to put its Fabricator Head on last. A desk lamp lights the bench while it works. One press builds one wright after another until the parts run out. It builds up to Vector, keeps the wright's name and hands back the old parts. Faster Assembly I and II in the Research Lab speed it up.
+
 ### Fixes
 
 - Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.
