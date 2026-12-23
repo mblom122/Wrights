@@ -102,8 +102,22 @@ public final class JobSupply {
 
         @Override
         public void close() {
+            // Even if a modded snapshot or inventory fails, still return the remaining
+            // withdrawals and energy. Preserve the first failure for the job error log.
+            RuntimeException failure = null;
             while (!refunds.isEmpty()) {
-                refunds.removeLast().run();
+                try {
+                    refunds.removeLast().run();
+                } catch (RuntimeException ex) {
+                    if (failure == null) {
+                        failure = ex;
+                    } else if (failure != ex) {
+                        failure.addSuppressed(ex);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
             }
         }
     }

@@ -82,14 +82,14 @@ public final class ItemSource {
 
     /** Non-player stock: bound chest plus digital network. */
     public static long supplyCount(ServerPlayer player, Item item) {
-        return chestCount(player, item) + digitalCount(player, item);
+        return DigitalNetworks.addStock(digitalCount(player, item), chestCount(player, item));
     }
 
     public static long available(ServerPlayer player, Item item) {
         if (player.getAbilities().instabuild) {
             return Long.MAX_VALUE / 4L;
         }
-        return playerCount(player, item) + supplyCount(player, item);
+        return DigitalNetworks.addStock(supplyCount(player, item), playerCount(player, item));
     }
 
     public static boolean canAfford(ServerPlayer player, Item item, int count) {
@@ -187,8 +187,7 @@ public final class ItemSource {
                 }
             }
         }
-        total += DigitalNetworks.count(level, link, item);
-        return total;
+        return DigitalNetworks.addStock(total, DigitalNetworks.count(level, link, item));
     }
 
     private static int shrinkPlayer(ServerPlayer player, Item item, int count) {

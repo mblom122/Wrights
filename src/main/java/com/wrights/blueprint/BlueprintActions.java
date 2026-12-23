@@ -452,11 +452,16 @@ public final class BlueprintActions {
             BlueprintNetwork.syncLibrary(player);
             return;
         }
+        Schematic fallback = null;
         if (saved && id != null) {
-            session.setEditingId(id);
             if (session.libraryGlobal()) {
-                keepGlobal(player, id);
+                fallback = SchematicLibrary.get(player.getServer()).moveCaptureToGlobal(id, GlobalBlueprintStore.get()).orElse(null);
+                if (fallback != null) {
+                    session.setLibraryGlobal(false);
+                    id = fallback.id();
+                }
             }
+            session.setEditingId(id);
         }
         session.setMode(BlueprintSessions.Mode.CAPTURE);
         BlueprintNetwork.syncLibrary(player);
@@ -464,6 +469,9 @@ public final class BlueprintActions {
         BlueprintNetwork.finished(player, saved && id != null ? id : net.minecraft.Util.NIL_UUID, saved, true);
         if (buildNext && saved && id != null) {
             beginBuild(player, id);
+        }
+        if (fallback != null) {
+            Messages.actionBar(player, "message.wrights.global_save_failed", fallback.name());
         }
     }
 
@@ -630,11 +638,10 @@ public final class BlueprintActions {
             UUID newId = UUID.randomUUID();
             String name = uniqueName(schematic.name(), globalBlueprintNames(store, null));
             Schematic copy = schematic.duplicate(newId, name);
-            store.putSchematic(copy);
-            Map<UUID, String> names = globalSchematicNames(store);
-            names.put(newId, name);
-            store.shelf().placeAfter(newId, false, null, null, names);
-            store.markShelfChanged();
+            if (!store.putIfSaved(copy)) {
+                Messages.actionBar(player, "message.wrights.global_save_failed", schematic.name());
+                return;
+            }
             library.detachJobs(id);
             library.removeSchematic(id);
             BlueprintSessions.get(player).setLibraryGlobal(true);
@@ -1560,25 +1567,6 @@ public final class BlueprintActions {
             return;
         }
         library.putSchematic(schematic);
-    }
-
-    /** A finished capture was written into the world library. Keep it in the global library instead. */
-    private static void keepGlobal(ServerPlayer player, UUID id) {
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        Schematic schematic = library.schematic(id).orElse(null);
-        if (schematic == null || schematic.ephemeral()) {
-            return;
-        }
-        GlobalBlueprintStore store = GlobalBlueprintStore.get();
-        boolean fresh = store.schematic(id).isEmpty();
-        store.putSchematic(schematic);
-        if (fresh) {
-            Map<UUID, String> names = globalSchematicNames(store);
-            names.put(id, schematic.name());
-            store.shelf().placeAfter(id, false, null, null, names);
-            store.markShelfChanged();
-        }
-        library.removeSchematic(id);
     }
 
     private static double rangeSqr() {

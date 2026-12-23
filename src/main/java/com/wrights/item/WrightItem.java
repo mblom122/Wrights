@@ -56,23 +56,18 @@ public class WrightItem extends Item {
 
     /** One unnamed wright of every allowed part combination, all Scout first. Used to match stored wrights. */
     public static List<ItemStack> variants() {
-        if (variants == null) {
-            List<ItemStack> all = new ArrayList<>();
-            for (int chassis = WrightTier.SCOUT; chassis <= WrightTier.APEX; chassis++) {
-                for (int rotor = WrightTier.SCOUT; rotor <= chassis; rotor++) {
-                    for (int fabricator = WrightTier.SCOUT; fabricator <= chassis; fabricator++) {
-                        for (int core = WrightTier.SCOUT; core <= chassis; core++) {
-                            all.add(stack(new Loadout(rotor, fabricator, core, chassis), "", 1));
-                        }
+        List<ItemStack> all = new ArrayList<>();
+        for (int chassis = WrightTier.SCOUT; chassis <= WrightTier.APEX; chassis++) {
+            for (int rotor = WrightTier.SCOUT; rotor <= chassis; rotor++) {
+                for (int fabricator = WrightTier.SCOUT; fabricator <= chassis; fabricator++) {
+                    for (int core = WrightTier.SCOUT; core <= chassis; core++) {
+                        all.add(stack(new Loadout(rotor, fabricator, core, chassis), "", 1));
                     }
                 }
             }
-            variants = List.copyOf(all);
         }
-        return variants.stream().map(ItemStack::copy).toList();
+        return List.copyOf(all);
     }
-
-    private static List<ItemStack> variants;
 
     /** A wright with every part at {@code tier}. */
     public static ItemStack tierStack(int tier) {

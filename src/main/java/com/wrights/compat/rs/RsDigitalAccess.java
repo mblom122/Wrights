@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ObjLongConsumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -38,6 +39,7 @@ import com.refinedmods.refinedstorage.common.api.support.network.item.NetworkIte
 import com.refinedmods.refinedstorage.common.controller.ControllerBlockEntity;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 
+import com.wrights.drone.CraftDeliveries;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.storage.DigitalAccess;
@@ -75,19 +77,17 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     @Override
-    public long count(ServerLevel level, GlobalPos pos, Item item) {
+    public void forEachStored(ServerLevel level, GlobalPos pos, ObjLongConsumer<Item> visitor) {
         Network network = network(level, pos);
         if (network == null) {
-            return 0L;
+            return;
         }
         StorageNetworkComponent storage = network.getComponent(StorageNetworkComponent.class);
-        long total = 0L;
         for (ResourceAmount amount : storage.getAll()) {
-            if (amount.resource() instanceof ItemResource resource && resource.item() == item) {
-                total += amount.amount();
+            if (amount.resource() instanceof ItemResource resource) {
+                visitor.accept(resource.item(), amount.amount());
             }
         }
-        return total;
     }
 
     @Override
@@ -115,6 +115,16 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public int extractExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count) {
+        Network network = network(level, pos);
+        if (network == null || count <= 0) {
+            return 0;
+        }
+        var storage = network.getComponent(StorageNetworkComponent.class);
+        return (int) storage.extract(ItemResource.ofItemStack(variant), count, Action.EXECUTE, new PlayerActor(player));
+    }
+
+    @Override
     public long insert(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack stack) {
         Network network = network(level, pos);
         if (network == null || stack.isEmpty()) {
@@ -130,21 +140,7 @@ public final class RsDigitalAccess implements DigitalAccess {
     @Override
     public boolean craftable(ServerLevel level, GlobalPos pos, Item item) {
         Network network = network(level, pos);
-        if (network == null) {
-            return false;
-        }
-        AutocraftingNetworkComponent crafting = network.getComponent(AutocraftingNetworkComponent.class);
-        if (matchesCraft(crafting, new ItemResource(item))) {
-            return true;
-        }
-        if (item == ModItems.WRIGHT.get()) {
-            for (ItemStack variant : WrightItem.variants()) {
-                if (matchesCraft(crafting, ItemResource.ofItemStack(variant))) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return network != null && craftKey(network.getComponent(AutocraftingNetworkComponent.class), item) != null;
     }
 
     @Override
@@ -154,7 +150,7 @@ public final class RsDigitalAccess implements DigitalAccess {
             return false;
         }
         AutocraftingNetworkComponent crafting = network.getComponent(AutocraftingNetworkComponent.class);
-        ResourceKey key = craftKey(crafting, item);
+        ItemResource key = craftKey(crafting, item);
         if (key == null) {
             return false;
         }
@@ -190,13 +186,15 @@ public final class RsDigitalAccess implements DigitalAccess {
             DigitalNetworks.explainCraftFailure(player, "message.wrights.digital_craft_failed");
             return false;
         }
-        if (result == AutocraftingNetworkComponent.EnsureResult.TASK_CREATED
-                || result == AutocraftingNetworkComponent.EnsureResult.TASK_ALREADY_RUNNING) {
-            com.wrights.drone.CraftDeliveries.accepted(player, item, amount, amount);
+        if (result == AutocraftingNetworkComponent.EnsureResult.TASK_ALREADY_RUNNING) {
+            return CraftDeliveries.alreadyRunning(player, item);
+        }
+        if (result == AutocraftingNetworkComponent.EnsureResult.TASK_CREATED) {
+            CraftDeliveries.accepted(player, new DigitalLink(kind(), pos), CraftDeliveries.active(),
+                    key.toItemStack(), amount, amount);
             return true;
         }
         quiet(level, craftKey);
-        com.wrights.drone.CraftDeliveries.cancel(player.getUUID());
         if (result == AutocraftingNetworkComponent.EnsureResult.MISSING_RESOURCES) {
             DigitalNetworks.explainCraftFailure(player, "message.wrights.digital_craft_materials", named.getHoverName());
         } else {
@@ -321,14 +319,18 @@ public final class RsDigitalAccess implements DigitalAccess {
         return !crafting.getPatternsByOutput(resource).isEmpty() || crafting.getOutputs().contains(resource);
     }
 
-    private static ResourceKey craftKey(AutocraftingNetworkComponent crafting, Item item) {
+    private static final class WrightKeys {
+        static final List<ItemResource> ALL = WrightItem.variants().stream()
+                .map(ItemResource::ofItemStack).distinct().toList();
+    }
+
+    private static ItemResource craftKey(AutocraftingNetworkComponent crafting, Item item) {
         ItemResource plain = new ItemResource(item);
         if (matchesCraft(crafting, plain)) {
             return plain;
         }
         if (item == ModItems.WRIGHT.get()) {
-            for (ItemStack variant : WrightItem.variants()) {
-                ItemResource keyed = ItemResource.ofItemStack(variant);
+            for (ItemResource keyed : WrightKeys.ALL) {
                 if (matchesCraft(crafting, keyed)) {
                     return keyed;
                 }

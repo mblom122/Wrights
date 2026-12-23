@@ -1127,8 +1127,10 @@ public final class BlueprintNetwork {
             var level = com.wrights.storage.DigitalNetworks.levelOf(player, link.pos());
             online = level != null && com.wrights.storage.DigitalNetworks.online(level, link);
             if (level != null && online) {
-                for (net.minecraft.world.item.Item item : com.wrights.storage.DigitalCatalog.items()) {
-                    long stock = com.wrights.storage.DigitalNetworks.count(level, link, item);
+                var items = com.wrights.storage.DigitalCatalog.items();
+                var counts = com.wrights.storage.DigitalNetworks.counts(level, link, items);
+                for (net.minecraft.world.item.Item item : items) {
+                    long stock = counts.get(item);
                     boolean craftable = com.wrights.storage.DigitalNetworks.craftable(level, link, item);
                     lines.add(new BlueprintPayloads.DigitalInfoLine(net.minecraft.world.item.Item.getId(item), stock, craftable));
                 }

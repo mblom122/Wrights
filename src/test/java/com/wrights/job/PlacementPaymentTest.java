@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlacementPaymentTest {
@@ -30,6 +32,23 @@ class PlacementPaymentTest {
         payment.close();
         payment.close();
         assertEquals(List.of("block"), returned);
+    }
+
+    @Test
+    void failedSnapshotRollbackStillReturnsItemsAndEnergy() {
+        var payment = new JobSupply.Payment();
+        List<String> returned = new ArrayList<>();
+        var snapshot = new IllegalStateException("snapshot failed");
+        var inventory = new IllegalStateException("inventory failed");
+        payment.reserve(() -> returned.add("energy"));
+        payment.reserve(() -> { throw inventory; });
+        payment.reserve(() -> returned.add("item"));
+        payment.reserve(() -> { throw snapshot; });
+        var failure = assertThrows(IllegalStateException.class, payment::close);
+        assertSame(snapshot, failure);
+        assertEquals(List.of(inventory), List.of(failure.getSuppressed()));
+        payment.close();
+        assertEquals(List.of("item", "energy"), returned);
     }
 
     @Test

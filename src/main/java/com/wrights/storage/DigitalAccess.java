@@ -1,6 +1,7 @@
 package com.wrights.storage;
 
 import java.util.List;
+import java.util.function.ObjLongConsumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -19,13 +20,17 @@ public interface DigitalAccess {
 
     boolean online(ServerLevel level, GlobalPos pos);
 
-    long count(ServerLevel level, GlobalPos pos, Item item);
+    /** Visits stored item variants once. Does not include fluids or craftable-only entries. */
+    void forEachStored(ServerLevel level, GlobalPos pos, ObjLongConsumer<Item> visitor);
 
     /** Removes up to {@code amount} from the network. Returns how many were taken. */
     long extract(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, long amount);
 
+    /** Withdraws only the requested variant, including its name and other components. */
+    int extractExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count);
+
     /** Inserts as many of {@code stack} as the network can hold. Returns how many were stored. */
-    default long insert(ServerPlayer player, ServerLevel level, GlobalPos pos, net.minecraft.world.item.ItemStack stack) {
+    default long insert(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack stack) {
         return 0L;
     }
 

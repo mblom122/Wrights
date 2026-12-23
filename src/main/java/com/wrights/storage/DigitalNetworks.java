@@ -1,7 +1,9 @@
 package com.wrights.storage;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -10,6 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 
@@ -93,17 +96,42 @@ public final class DigitalNetworks {
     }
 
     public static long count(ServerLevel level, DigitalLink link, Item item) {
-        if (link == null || !link.bound()) {
+        DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
+        if (access == null) {
             return 0L;
         }
-        DigitalAccess access = access(link.kind());
-        if (access == null || !access.online(level, link.pos())) {
-            return 0L;
-        }
-        return Math.max(0L, access.count(level, link.pos(), item));
+        long[] total = {0L};
+        access.forEachStored(level, link.pos(), (stored, amount) -> {
+            if (stored == item && amount > 0) {
+                total[0] = addStock(total[0], amount);
+            }
+        });
+        return total[0];
     }
 
-    public static long insert(ServerPlayer player, ServerLevel level, DigitalLink link, net.minecraft.world.item.ItemStack stack) {
+    /** One network inventory traversal for the whole Info page. Keep only the requested items. */
+    public static Map<Item, Long> counts(ServerLevel level, DigitalLink link, List<Item> items) {
+        Map<Item, Long> stock = new IdentityHashMap<>(items.size());
+        for (Item item : items) {
+            stock.put(item, 0L);
+        }
+        DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
+        if (access != null && !stock.isEmpty()) {
+            access.forEachStored(level, link.pos(), (item, amount) -> {
+                Long previous = stock.get(item);
+                if (previous != null && amount > 0) {
+                    stock.put(item, addStock(previous, amount));
+                }
+            });
+        }
+        return stock;
+    }
+
+    static long addStock(long total, long amount) {
+        return amount > Long.MAX_VALUE - total ? Long.MAX_VALUE : total + amount;
+    }
+
+    public static long insert(ServerPlayer player, ServerLevel level, DigitalLink link, ItemStack stack) {
         if (player == null || stack == null || stack.isEmpty() || link == null || !link.bound()) {
             return 0L;
         }
@@ -125,12 +153,20 @@ public final class DigitalNetworks {
         return Math.max(0L, access.extract(player, level, link.pos(), item, amount));
     }
 
+    public static int extractExact(ServerPlayer player, ServerLevel level, DigitalLink link, ItemStack variant, int count) {
+        if (count <= 0 || level == null || player == null || link == null || !link.bound() || variant == null || variant.isEmpty()) {
+            return 0;
+        }
+        DigitalAccess access = access(link.kind());
+        return access == null ? 0 : access.extractExact(player, level, link.pos(), variant, count);
+    }
+
     public static boolean craftable(ServerLevel level, DigitalLink link, Item item) {
         if (link == null || !link.bound()) {
             return false;
         }
         DigitalAccess access = access(link.kind());
-        return access != null && access.online(level, link.pos()) && access.craftable(level, link.pos(), item);
+        return level != null && access != null && access.craftable(level, link.pos(), item);
     }
 
     /** Clears the "a craft failure was already told to the player" flag for this action. */
@@ -183,11 +219,11 @@ public final class DigitalNetworks {
                 && access.requestCraft(player, level, link.pos(), item, amount);
     }
 
-    public static List<net.minecraft.world.item.ItemStack> extractWrights(ServerPlayer player, ServerLevel level, DigitalLink link, int count) {
+    public static List<ItemStack> extractWrights(ServerPlayer player, ServerLevel level, DigitalLink link, int count) {
         return extractStacks(player, level, link, com.wrights.item.ModItems.WRIGHT.get(), count);
     }
 
-    public static List<net.minecraft.world.item.ItemStack> extractStacks(ServerPlayer player, ServerLevel level,
+    public static List<ItemStack> extractStacks(ServerPlayer player, ServerLevel level,
             DigitalLink link, Item item, int count) {
         if (count <= 0 || level == null || link == null || !link.bound()) {
             return List.of();

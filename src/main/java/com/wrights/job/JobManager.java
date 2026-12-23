@@ -318,14 +318,11 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.build_overlap");
             return;
         }
-        if (!instant(player) && !job.hasCrew() && !CrewRoster.assignCrew(player, job, schematic)) {
+        if (!instant(player) && !CrewRoster.assignCrew(player, job, schematic, job.crewQuota())) {
             return;
         }
         job.restart();
         library.setDirty();
-        if (!instant(player) && !job.hasCrew() && player.level() instanceof ServerLevel level && level.dimension().equals(job.dimension())) {
-            DroneFleet.ensureDrone(level, player, job, job.min());
-        }
         BlueprintNetwork.showJobHologram(player, job, schematic);
         BlueprintNetwork.syncJobs(player);
         launched(player, job);
@@ -347,15 +344,15 @@ public final class JobManager {
                 return;
             }
         }
+        if (!instant(player) && !CrewRoster.assignUndoCrew(player, library, job)) {
+            return;
+        }
         if (!job.beginUndo()) {
             Messages.actionBar(player, "message.wrights.undo_none");
             BlueprintNetwork.syncJobs(player);
             return;
         }
         library.setDirty();
-        if (!instant(player) && !job.hasCrew() && player.level() instanceof ServerLevel level && level.dimension().equals(job.dimension())) {
-            DroneFleet.ensureDrone(level, player, job, job.lastRefundPos());
-        }
         BlueprintNetwork.clearJobHologram(player, job.id());
         BlueprintNetwork.syncJobs(player);
         Messages.actionBar(player, "message.wrights.undo_started");

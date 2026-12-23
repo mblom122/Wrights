@@ -24,7 +24,7 @@ Place a **Research Lab**, insert **Research Samples** and choose a project. By d
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
 - **Mining** unlocks Quarry, Tunnel and Stairs. Research Mining and Controller Modules before Scanning to find and mine ores with a Scanning Module.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
-- Each port starts with four bays and 250,000 FE by default. Research and fit Wright Bay Upgrades and Energy Upgrades to reach ten bays and 1,000,000 FE. See [Wrightport energy](ENERGY.md) for modules, block costs and server settings.
+- A new port starts empty. By default, it has four bays and can store 250,000 FE. Research and fit Wright Bay Upgrades and Energy Upgrades to reach ten bays and 1,000,000 FE. See [Wrightport energy](ENERGY.md) for modules, block costs and server settings.
 
 Creative mode and a Creative Wright Controller bypass research. The server can also disable research.
 
@@ -43,6 +43,12 @@ With the controller in hand, **Ctrl + Shift + scroll** switches between Build, M
 **Exchange** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
 
 When a job runs out of blocks or energy, its crew flies home. The job waits for supplies and resumes automatically.
+
+## Jobs and storage
+
+- The Jobs list keeps queue order across restarts. In Survival, Undo and Redo need free wrights within reach of the site. If the original crew has moved on, another crew can take over.
+- When a hangar orders wrights, keep its storage link until they dock. Changing the link stops delivery. Collect completed orders from the original network. Named wrights and other loadouts stay in storage when the hangar requests a stock wright.
+- **World** stores blueprints in the current world. **Global** shares a library on the computer running the server. If a transfer to Global fails, the blueprint stays in World. A modpack missing some of a design's blocks hides that design in Global until you open the library with those blocks installed.
 
 ## Requirements
 

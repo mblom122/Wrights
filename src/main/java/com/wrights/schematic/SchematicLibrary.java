@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,7 +37,8 @@ public final class SchematicLibrary extends SavedData {
 
     private final Map<UUID, Schematic> schematics = new HashMap<>();
     private final BlueprintShelf shelf = new BlueprintShelf();
-    private final Map<UUID, BuildJob> jobs = new HashMap<>();
+    // Save in submission order so loading can reconstruct each player's queue.
+    private final Map<UUID, BuildJob> jobs = new LinkedHashMap<>();
     private final Map<UUID, List<UUID>> jobsByPlayer = new HashMap<>();
     private final Map<UUID, GlobalPos> supplies = new HashMap<>();
     private final Map<UUID, DigitalLink> digitalLinks = new HashMap<>();
@@ -196,6 +198,28 @@ public final class SchematicLibrary extends SavedData {
             shelf.forget(id);
             setDirty();
         }
+    }
+
+    /**
+     * A finished capture starts in this world. Return the local fallback if the global write fails.
+     * Replacements borrow the original global id during capture. Two libraries must not keep that
+     * same id because world lookups would shadow the original when the player opens Global.
+     */
+    public Optional<Schematic> moveCaptureToGlobal(UUID id, GlobalBlueprintStore global) {
+        Schematic capture = schematics.get(id);
+        if (capture == null || capture.ephemeral()) {
+            return Optional.empty();
+        }
+        if (global.putIfSaved(capture)) {
+            removeSchematic(id);
+            return Optional.empty();
+        }
+        if (global.schematic(id).isPresent()) {
+            capture = capture.duplicate(UUID.randomUUID(), capture.name());
+            putSchematic(capture);
+            removeSchematic(id);
+        }
+        return Optional.of(capture);
     }
 
     public boolean isInUse(UUID schematicId) {

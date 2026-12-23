@@ -63,7 +63,9 @@ public final class WorkPicker {
     }
 
     static boolean satisfied(ServerLevel level, BuildJob job, Schematic.Entry entry) {
-        if (job.outsideClip(entry)) {
+        // A denied break is terminal too. A rescan must not mine a newly placed
+        // replacement or keep a protected tunnel cell open forever.
+        if (job.outsideClip(entry) || job.isSettled(entry.x(), entry.y(), entry.z())) {
             return true;
         }
         BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
@@ -77,10 +79,6 @@ public final class WorkPicker {
             return !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny());
         }
         if (CellPlacement.skippedContent(job, entry)) {
-            return true;
-        }
-        // Already placed or skipped once. Do not retry if the block later pops (cactus) or is broken.
-        if (job.isSettled(entry.x(), entry.y(), entry.z())) {
             return true;
         }
         return level.getBlockState(pos).equals(entry.state());

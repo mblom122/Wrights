@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +39,7 @@ import com.wrights.blueprint.ShapeSupply;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
+import com.wrights.item.ModItems;
 import com.wrights.item.PortUpgradeItem;
 import com.wrights.item.PortUpgrades;
 import com.wrights.item.WrightItem;
@@ -117,12 +119,37 @@ public final class WrightsGameTests {
                 kind + " rejected the deposit");
         helper.assertTrue(DigitalNetworks.extract(player, level, link, Items.STONE, 2) == 2, kind + " withdrawal failed");
         helper.assertTrue(DigitalNetworks.insert(player, level, link, named) == 3, kind + " rejected named items");
+
+        var scout = WrightItem.stack(Loadout.SCOUT, "", 2);
+        var custom = WrightItem.stack(new Loadout(2, 1, 3, 5), "", 1);
+        var reserved = WrightItem.stack(Loadout.SCOUT, "Reserved", 1);
+        helper.assertTrue(DigitalNetworks.insert(player, level, link, custom) == 1, kind + " rejected a mixed loadout");
+        helper.assertTrue(DigitalNetworks.insert(player, level, link, reserved) == 1, kind + " rejected a named wright");
+        helper.assertTrue(DigitalNetworks.insert(player, level, link, scout) == 2, kind + " rejected stock wrights");
     }
 
     private static void checkWithdrawal(GameTestHelper helper, ServerPlayer player, DigitalLink link) {
         var level = helper.getLevel();
+        helper.assertTrue(!DigitalNetworks.craftable(level, link, ModItems.WRIGHT.get()),
+                link.kind() + " advertised crafting without a pattern");
+        var counts = DigitalNetworks.counts(level, link, List.of(Items.STONE, Items.DIAMOND, ModItems.WRIGHT.get()));
+        helper.assertTrue(counts.size() == 3 && counts.get(Items.STONE) == 5 && counts.get(Items.DIAMOND) == 0
+                        && counts.get(ModItems.WRIGHT.get()) == 4 && !counts.containsKey(Items.GLASS),
+                link.kind() + " returned incorrect Info counts for mixed variants or absent items");
         helper.assertTrue(DigitalNetworks.count(level, link, Items.STONE) == 5,
                 link.kind() + " balance should be five after withdrawing two of seven");
+        var scout = WrightItem.stack(Loadout.SCOUT, "", 1);
+        var custom = WrightItem.stack(new Loadout(2, 1, 3, 5), "", 1);
+        var reserved = WrightItem.stack(Loadout.SCOUT, "Reserved", 1);
+        helper.assertTrue(DigitalNetworks.extractExact(player, level, link, scout, 4) == 2,
+                link.kind() + " substituted another wright for the missing Scouts");
+        helper.assertTrue(DigitalNetworks.extractExact(player, level, link, scout, 1) == 0,
+                link.kind() + " took a wright while the ordered variant was unavailable");
+        helper.assertTrue(DigitalNetworks.extractExact(player, level, link, reserved, 1) == 1,
+                link.kind() + " did not preserve the named Scout");
+        helper.assertTrue(DigitalNetworks.extractExact(player, level, link, custom, 1) == 1,
+                link.kind() + " did not preserve the mixed loadout");
+
         var stacks = DigitalNetworks.extractStacks(player, level, link, Items.GLASS, 4);
         helper.assertTrue(stacks.size() == 3 && stacks.stream().allMatch(stack -> stack.getCount() == 1
                 && "Marker".equals(stack.getHoverName().getString())), link.kind() + " lost named items");
@@ -383,6 +410,133 @@ public final class WrightsGameTests {
         grid.set(8, rotor.copy());
         grid.set(4, new ItemStack(PartSlot.CHASSIS.item(2)));
         helper.assertTrue(WrightAssemblyRecipe.loadout(CraftingInput.of(3, 3, grid)) == null, "Core exceeded chassis");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void queuedJobsRetainInsertionOrder(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        var owner = UUID.randomUUID();
+        var other = UUID.randomUUID();
+        var library = new SchematicLibrary();
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        // UUID hash buckets sort these in a different order than the player queued them.
+        for (int id : new int[] {7, 2, 5, 1}) {
+            var job = BuildJob.shape(id == 5 ? other : owner, UUID.randomUUID(), level.dimension(), pos, pos);
+            job.setQueued(true);
+            var saved = job.save(registries);
+            saved.putUUID("id", new UUID(0L, id));
+            library.addJob(BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), registries));
+        }
+        var restored = SchematicLibrary.load(library.save(new CompoundTag(), registries), registries);
+        var order = restored.jobsFor(owner).stream().map(job -> job.id().getLeastSignificantBits()).toList();
+        helper.assertTrue(order.equals(List.of(7L, 2L, 1L)), "Changed queue order on reload " + order);
+        helper.assertTrue(restored.jobsFor(other).size() == 1, "Mixed two players' queues");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void undoUsesAvailableCrewAfterReload(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var home = helper.absolutePos(new BlockPos(1, 1, 1));
+        var target = home.east();
+        level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        var port = (WrightportBlockEntity) level.getBlockEntity(home);
+        port.assignOwner(player.getUUID(), "Owner");
+        var available = Swarm.EMPTY.addUnit(Loadout.SCOUT, "Available");
+        port.setSwarm(available);
+        var job = BuildJob.shape(player.getUUID(), UUID.randomUUID(), level.dimension(), target, target);
+        job.setCrew(List.of(5), 1, 1, 1);
+        job.setCrewUnits(List.of(UUID.randomUUID()));
+        job.hands().getFirst().homePort = home;
+        job.recordPlaced((short) 0, (short) 0, (short) 0, Blocks.GLASS.defaultBlockState(), true);
+        job.markFinished(1, false);
+        helper.assertTrue(!job.hasCrew() && job.crewUnits().isEmpty() && job.crewSource() == 2,
+                "History kept a live crew or lost the port label");
+        var restored = BuildJob.load(job.save(level.registryAccess()), BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var library = new SchematicLibrary();
+        library.addJob(restored);
+        helper.assertTrue(CrewRoster.assignUndoCrew(player, library, restored), "Available crew did not join undo");
+        helper.assertTrue(restored.crewUnits().equals(List.of(available.units().getFirst().id()))
+                && home.equals(restored.hands().getFirst().homePort) && restored.hands().getFirst().rotor == 1,
+                "Undo reused an archived drone or its upgrades");
+        helper.assertTrue(restored.beginUndo() && WorkPicker.refundIndex(level, restored, restored.hands().getFirst()) == 0,
+                "Replacement crew could not reach the saved refund");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void resumedShapeCountsEachCellOnce(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var min = helper.absolutePos(new BlockPos(0, 1, 0));
+        var job = BuildJob.shape(UUID.randomUUID(), UUID.randomUUID(), level.dimension(), min, min.east(2));
+        job.setCrew(List.of(1, 1), 3, 1, 1);
+        job.resolveShapeIndex(2);
+        job.recordPlaced((short) 2, (short) 0, (short) 0, Blocks.GLASS.defaultBlockState(), true);
+        job.placedOne();
+        job.resolveShapeIndex(0);
+        job.skippedOne();
+        job.setWaitKind(BuildJob.WAIT_ITEMS);
+        job.setQueued(true);
+        var saved = job.save(level.registryAccess());
+        var resumed = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        helper.assertTrue(resumed.queued() && resumed.waitKind() == BuildJob.WAIT_ITEMS, "Lost the queued wait reason");
+        helper.assertTrue(resumed.cursor() == 2 && resumed.nextShapeIndex() == 1, "Lost an out-of-order shape cell");
+        helper.assertTrue(!resumed.resolveShapeIndex(2) && !resumed.resolveShapeIndex(0),
+                "Recounted finished cells");
+        helper.assertTrue(resumed.resolveShapeIndex(1) && resumed.cursor() == 3, "Lost the final cell");
+        saved.remove("shapeResolved");
+        var legacy = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        helper.assertTrue(legacy.cursor() == 1 && legacy.isShapeResolved(2) && !legacy.isShapeResolved(0),
+                "Legacy recovery must preserve known placements and rescan unknown skips");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void existingBarrelKeepsContentsWhenPasting(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var state = Blocks.BARREL.defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        var barrel = (Container) level.getBlockEntity(pos);
+        barrel.setItem(0, new ItemStack(Items.DIAMOND, 5));
+        var job = BuildJob.paste(player.getUUID(), UUID.randomUUID(), level.dimension(), pos, UUID.randomUUID(), 1);
+        var settings = new CompoundTag();
+        settings.putString("CustomName", "\"Blueprint\"");
+        var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, state, false, settings);
+        CellPlacement.placeOne(level, player, job, pos, entry, true);
+        helper.assertTrue(barrel.countItem(Items.DIAMOND) == 5, "Pasting over a matching barrel emptied it");
+        helper.assertTrue(!job.hasRefunds() && job.placed() == 0, "Matching barrel was charged as a new block");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void deniedMiningCellStaysClosed(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState());
+        var job = BuildJob.paste(player.getUUID(), UUID.randomUUID(), level.dimension(), pos, UUID.randomUUID(), 1);
+        job.setMining(true);
+        var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.DIRT.defaultBlockState(), false);
+        Consumer<BlockEvent.BreakEvent> cancel = event -> {
+            if (pos.equals(event.getPos())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, cancel);
+        try {
+            helper.assertTrue(!WorkPicker.satisfied(level, job, entry), "Valid mining target was initially skipped");
+            CellPlacement.actOne(level, player, job, pos, entry, true, null);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(cancel);
+        }
+        helper.assertTrue(level.getBlockState(pos).is(Blocks.DIRT) && job.skipped() == 1, "Denied break changed the block");
+        var resumed = BuildJob.load(job.save(level.registryAccess()), BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        helper.assertTrue(WorkPicker.satisfied(level, resumed, entry), "Rescan tried to mine the protected cell again");
         helper.succeed();
     }
 }

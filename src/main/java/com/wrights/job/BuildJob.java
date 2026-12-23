@@ -1,6 +1,7 @@
 package com.wrights.job;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,12 +51,8 @@ public final class BuildJob {
     private final List<Refund> refunds = new ArrayList<>();
     /** Local cells whose ghost is done. Placed cells also live in {@link #refunds}. */
     private final Set<Long> settledGhosts = new HashSet<>();
-    /**
-     * Shape AABB indexes already counted toward {@link #cursor} / skipped.
-     * Not saved — stops crew helpers and strip rewinds from counting the same cell twice.
-     * Grows with the highest resolved index (~1 bit per cell).
-     */
-    private java.util.BitSet shapeResolved;
+    /** The shape cursor counts cells, but a crew can finish them in any order. */
+    private ShapeProgress shapeProgress;
     /**
      * World positions where a falling block was hung without support this paste.
      * Not saved — used only to scrub fall ticks at job end. Packed with {@link BlockPos#asLong()}.
@@ -211,31 +208,80 @@ public final class BuildJob {
         cursor++;
     }
 
-    /** True when this shape scan index was already counted (place/skip/out). */
     public boolean isShapeResolved(int index) {
-        return index >= 0 && shapeResolved != null && shapeResolved.get(index);
+        return shapeProgress != null && shapeProgress.resolved(index);
     }
 
-    /**
-     * Marks a shape cell counted. Returns false when it was already marked so the caller
-     * must not advance progress again.
-     */
-    public boolean markShapeResolved(int index) {
-        if (index < 0) {
+    int nextShapeIndex() {
+        return shapeProgress == null ? 0 : shapeProgress.next;
+    }
+
+    boolean resolveShapeIndex(int index) {
+        if (shapeProgress == null) {
+            shapeProgress = new ShapeProgress(total);
+        }
+        if (!shapeProgress.resolve(index)) {
             return false;
         }
-        if (shapeResolved == null) {
-            shapeResolved = new java.util.BitSet(Math.max(64, total));
-        }
-        if (shapeResolved.get(index)) {
-            return false;
-        }
-        shapeResolved.set(index);
+        cursor++;
         return true;
     }
 
-    public void clearShapeResolved() {
-        shapeResolved = null;
+    /** Sequential scans need only a prefix. Keep a bit per cell once crew work leaves holes. */
+    static final class ShapeProgress {
+        private final int total;
+        private int next;
+        private BitSet cells;
+
+        ShapeProgress(int total) {
+            this.total = Math.max(0, total);
+        }
+
+        boolean resolved(int index) {
+            return index >= 0 && (index < next || (cells != null && cells.get(index)));
+        }
+
+        boolean resolve(int index) {
+            if (index < 0 || index >= total || resolved(index)) {
+                return false;
+            }
+            if (cells == null && index == next) {
+                next++;
+                return true;
+            }
+            if (cells == null) {
+                cells = new BitSet();
+                cells.set(0, next);
+            }
+            cells.set(index);
+            if (index == next) {
+                next = cells.nextClearBit(next);
+            }
+            return true;
+        }
+
+        int count() {
+            return cells == null ? next : cells.cardinality();
+        }
+
+        long[] save() {
+            return cells == null ? new long[0] : cells.toLongArray();
+        }
+
+        static ShapeProgress load(int total, int cursor, long[] words) {
+            ShapeProgress progress = new ShapeProgress(total);
+            if (words.length == 0) {
+                progress.next = Math.clamp(cursor, 0, progress.total);
+            } else {
+                BitSet cells = BitSet.valueOf(words);
+                if (cells.length() > progress.total) {
+                    cells.clear(progress.total, cells.length());
+                }
+                progress.cells = cells;
+                progress.next = cells.nextClearBit(0);
+            }
+            return progress;
+        }
     }
 
     public int placed() {
@@ -515,6 +561,10 @@ public final class BuildJob {
         for (Hand hand : hands) {
             hand.cursor = 0;
             hand.probe = 0;
+            hand.aim = -1;
+            hand.opStand = Integer.MIN_VALUE;
+            hand.awaitingItems = false;
+            hand.waitingOnOthers = false;
             hand.entityId = null;
             hand.lastPos = null;
             hand.rescan = false;
@@ -1206,6 +1256,17 @@ public final class BuildJob {
         returned++;
     }
 
+    /** A fresh pass must not inherit a queue or wait reason from a stopped build. */
+    private void clearWaiting() {
+        paused = false;
+        queued = false;
+        deferSupplies = false;
+        stallNoticed = false;
+        waitKind = WAIT_NONE;
+        heldHint = 0;
+        clearHold();
+    }
+
     public boolean beginUndo() {
         if (refunds.isEmpty() || (kind != Kind.PASTE && kind != Kind.SHAPE)) {
             return false;
@@ -1214,7 +1275,7 @@ public final class BuildJob {
         finished = false;
         stopped = false;
         undone = false;
-        paused = false;
+        clearWaiting();
         undoTotal = refunds.size();
         returned = 0;
         skipped = 0;
@@ -1227,8 +1288,18 @@ public final class BuildJob {
         return true;
     }
 
+    /** Job history keeps the size and source, never a claim to a drone that has flown home. */
+    private void releaseArchivedCrew() {
+        rememberCrewQuota(hands.size());
+        hands.clear();
+        crewUnits.clear();
+        awaitDrones = false;
+        droneId = null;
+    }
+
     public void markFinished(int order, boolean stopped) {
         refreshCrewSource();
+        releaseArchivedCrew();
         finished = true;
         this.stopped = stopped;
         if (stopped) {
@@ -1236,8 +1307,8 @@ public final class BuildJob {
         }
         undoing = false;
         historyOrder = order;
-        paused = false;
-        droneId = null;
+        shapeProgress = null;
+        clearWaiting();
     }
 
     public void markUndone() {
@@ -1250,15 +1321,20 @@ public final class BuildJob {
         stopped = false;
         undone = false;
         undoing = false;
-        paused = false;
+        clearWaiting();
         awaitDrones = false;
-        queued = false;
-        deferSupplies = false;
         cursor = 0;
+        creditMark = 0;
+        operations = 0;
+        undoTotal = 0;
+        returned = 0;
+        retired.clear();
+        firstDone = false;
+        firstCheckedTick = Long.MIN_VALUE;
         pasteProbe = 0;
         placed = 0;
         settledGhosts.clear();
-        clearShapeResolved();
+        shapeProgress = null;
         skipped = 0;
         skippedSpecial = 0;
         droneId = null;
@@ -1416,6 +1492,9 @@ public final class BuildJob {
             }
         }
         if (kind == Kind.SHAPE) {
+            if (!finished && !undoing && shapeProgress != null) {
+                tag.putLongArray("shapeResolved", shapeProgress.save());
+            }
             tag.putInt("shapeKind", shapeKind);
             tag.putInt("shapeSize", shapeSize);
             tag.putInt("shapeHeight", shapeHeight);
@@ -1466,6 +1545,7 @@ public final class BuildJob {
         tag.putInt("workedTicks", workedTicks);
         tag.putBoolean("paused", paused);
         tag.putInt("hold", hold);
+        tag.putInt("waitKind", waitKind);
         if (holdPort != null) {
             tag.put("holdPort", NbtUtils.writeBlockPos(holdPort));
         }
@@ -1675,6 +1755,10 @@ public final class BuildJob {
         job.workedTicks = tag.getInt("workedTicks");
         job.paused = tag.getBoolean("paused");
         job.hold = tag.getInt("hold");
+        int waitKind = tag.getInt("waitKind");
+        if (waitKind >= WAIT_NONE && waitKind <= WAIT_FULL) {
+            job.waitKind = waitKind;
+        }
         if (tag.contains("holdPort")) {
             job.holdPort = NbtUtils.readBlockPos(tag, "holdPort").orElse(null);
         }
@@ -1695,6 +1779,9 @@ public final class BuildJob {
         if (job.crewSource == 0) {
             job.refreshCrewSource();
         }
+        if (job.finished && !job.undoing) {
+            job.releaseArchivedCrew();
+        }
         job.historyOrder = tag.getInt("historyOrder");
         job.undoTotal = tag.getInt("undoTotal");
         job.returned = tag.getInt("returned");
@@ -1703,6 +1790,23 @@ public final class BuildJob {
             job.refunds.add(Refund.load(refundList.getCompound(i), blocks));
         }
         job.syncSettledFromRefunds();
+        if (job.kind == Kind.SHAPE && !job.finished && !job.undoing) {
+            if (tag.contains("shapeResolved", Tag.TAG_LONG_ARRAY) || (!job.hasCrew() && !job.awaitingDrones())) {
+                job.shapeProgress = ShapeProgress.load(job.total, job.cursor, tag.getLongArray("shapeResolved"));
+                job.cursor = job.shapeProgress.count();
+            } else if (job.cursor > 0) {
+                // Legacy crews saved only a count. Keep known placements and rescan unknown
+                // skips/outside cells rather than treating the count as a contiguous prefix.
+                job.cursor = 0;
+                for (long key : job.settledGhosts) {
+                    job.resolveShapeIndex(job.scanIndex(job.min.offset(BlockPos.of(key))));
+                }
+                job.skipped = Math.max(0, job.cursor - job.placed);
+                for (Hand hand : job.hands) {
+                    hand.cursor = 0;
+                }
+            }
+        }
         ListTag list = tag.getList("partial", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             job.partial.add(Schematic.Entry.load(list.getCompound(i), blocks));

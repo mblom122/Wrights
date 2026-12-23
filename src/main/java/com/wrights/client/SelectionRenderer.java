@@ -1,13 +1,16 @@
 package com.wrights.client;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+
+import it.unimi.dsi.fastutil.longs.LongSet;
 
 import com.wrights.WrightsMod;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.Mirror;
+import com.wrights.blueprint.ShapeMaterials;
+import com.wrights.blueprint.Shapes;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
@@ -53,15 +56,12 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
 public final class SelectionRenderer {
-    private static int previewBudget() {
-        return WrightsConfig.ghostBudget();
-    }
+    private static GhostBatch models = new GhostBatch();
 
-    /** Large previews should not pin their sort buffers or shape coordinates in the title screen. */
+    /** Large previews should not pin their buffers or shape coordinates in the title screen. */
     static void releasePreview() {
-        order = new int[0];
-        distanceSq = new double[0];
-        shapeLocalKey = Long.MIN_VALUE;
+        models = new GhostBatch();
+        shapeLocalKey = null;
         shapeLocal = List.of();
     }
 
@@ -69,19 +69,19 @@ public final class SelectionRenderer {
         double range = WrightsConfig.ghostRange();
         return range * range;
     }
-    private static int[] order = new int[0];
-    private static double[] distanceSq = new double[0];
+
     /** Look direction for this frame, so box edges can stop just in front of the camera. */
     private static Vec3 viewLook = new Vec3(0.0D, 0.0D, 1.0D);
     /** Keep line vertices this far in front of the camera. A vertex behind it makes the whole edge vanish. */
     private static final double EDGE_NEAR = 0.08D;
     /** Local (unpinned) shape cells — rebuilt only when shape settings change, not every look-frame. */
-    private static long shapeLocalKey = Long.MIN_VALUE;
+    private record ShapeKey(Shapes.Kind kind, int size, int height, int thickness, boolean hollow, int plane, int yaw, int cap) {
+    }
+
+    private static ShapeKey shapeLocalKey;
     private static List<BlockPos> shapeLocal = List.of();
     private static BlockPos shapeLocalMin = BlockPos.ZERO;
     private static BlockPos shapeLocalMax = BlockPos.ZERO;
-    /** True when the cell list was skipped and only the AABB wire should be drawn. */
-    private static boolean shapeBoundsOnly;
 
     private SelectionRenderer() {
     }
@@ -122,12 +122,14 @@ public final class SelectionRenderer {
         if (!ControllerItem.isHeld(player)) {
             return;
         }
+        float alpha = WrightsClientConfig.ghostAlpha();
+        models.begin(alpha <= 0.004F ? 0 : WrightsConfig.ghostBudget(), rangeSqr());
         if (!capture) {
             drawActiveBuilds(pose, buffers, camera, minecraft, !gui);
         }
         if ((adjust || !gui) && capture) {
             drawCapture(pose, buffers, camera);
-            drawCaptureGhosts(pose, buffers, camera, minecraft);
+            collectCaptureGhosts(camera, minecraft);
         } else if (guiOk && (WrightsClientState.shapeToolActive()
                 || WrightsClientState.exchangeToolActive()
                 || WrightsClientState.placeToolActive())) {
@@ -138,10 +140,16 @@ public final class SelectionRenderer {
                 && !mirrorBlocks()) {
             drawPreview(pose, buffers, camera);
         } else if (guiOk && mirrorBlocks()) {
-            drawMirrorBlockGhosts(pose, buffers, camera, minecraft);
+            collectMirrorBlockGhosts(camera, minecraft);
             drawMirrorMine(pose, buffers, camera, minecraft);
         } else if (guiOk && MineTool.active()) {
             drawMinePreview(pose, buffers, camera, player);
+        }
+        if (!models.isEmpty()) {
+            BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
+            MultiBufferSource output = ghostBuffers(buffers, alpha);
+            models.forEach((x, y, z, id) -> drawGhost(pose, output, renderer, camera, x, y, z, Block.stateById(id)));
+            buffers.endBatch();
         }
         if (guiOk && WrightsClientState.mode == WrightsClientState.Mode.BUILD
                 && (WrightsClientState.bindSupply || WrightsClientState.portChestAim() || WrightsClientState.supplyBound)) {
@@ -194,14 +202,14 @@ public final class SelectionRenderer {
                 return;
             }
         }
-        List<com.wrights.blueprint.ShapeMaterials.Entry> materials = WrightsClientConfig.shapeMaterials();
-        if (com.wrights.blueprint.ShapeMaterials.states(materials).isEmpty()) {
+        List<ShapeMaterials.Entry> materials = WrightsClientConfig.shapeMaterials();
+        if (materials.isEmpty()) {
             return;
         }
         boolean formPresets = exchange || place;
-        com.wrights.blueprint.Shapes.Kind kind = formPresets
+        Shapes.Kind kind = formPresets
                 ? WrightsClientConfig.exchangeKind()
-                : com.wrights.blueprint.Shapes.Kind.byId(WrightsClientConfig.SHAPE_KIND.get());
+                : Shapes.Kind.byId(WrightsClientConfig.SHAPE_KIND.get());
         if (formPresets) {
             WrightsClientConfig.enforceExchangeLineFootprint();
         }
@@ -233,36 +241,26 @@ public final class SelectionRenderer {
         int thickness = WrightsClientConfig.SHAPE_THICKNESS.get();
         boolean hollow = !place && WrightsClientConfig.SHAPE_HOLLOW.get() && WrightsConfig.allowShapeHollow();
         int plane = WrightsClientConfig.SHAPE_PLANE.get();
-        int yaw = com.wrights.blueprint.Shapes.clampYaw(WrightsClientConfig.SHAPE_YAW.get());
+        int yaw = Shapes.clampYaw(WrightsClientConfig.SHAPE_YAW.get());
         int pivot = formPresets
                 ? WrightsClientConfig.exchangePivot()
                 : WrightsClientConfig.SHAPE_PIVOT.get();
-        // Cache axis-only mesh; yaw orbits the pin in world space (same as placement).
-        ensureShapeLocal(kind, size, height, thickness, hollow, plane, 0);
-        BlockPos pinLocal = com.wrights.blueprint.Shapes.pivotBlock(shapeLocalMin, shapeLocalMax, pivot);
-        com.wrights.blueprint.Shapes.Bounds worldBox = com.wrights.blueprint.Shapes.pinnedBounds(
-                kind, target, size, height, thickness, hollow, plane, yaw, pivot);
-        // Bounds are O(1). Wire-box placement cue — always cheap even for huge volumes.
+        Shapes.Bounds worldBox = Shapes.pinnedBounds(kind, target, size, height, thickness, hollow, plane, yaw, pivot);
         drawShapeBounds(pose, buffers, camera, worldBox.min(), worldBox.max(), target);
-        if (shapeBoundsOnly || shapeLocal.isEmpty()) {
-            buffers.endBatch();
+        if (!models.enabled()) {
             return;
         }
-
-        boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
-        int budget = Math.max(1, previewBudget());
-        int total = shapeLocal.size();
-        // Rank among cells that will actually be built, in shape order, so the ghost is that cell's block.
-        int[] placeRank = exchange ? null : new int[total];
-        if (placeRank != null) {
-            Arrays.fill(placeRank, -1);
+        // Cache axis-only mesh; yaw orbits the pin in world space (same as placement).
+        ensureShapeLocal(kind, size, height, thickness, hollow, plane, 0);
+        if (shapeLocal.isEmpty()) {
+            return;
         }
-        int openCount = 0;
-        // Keep only the nearest `budget` cells with a bounded max-heap — never allocate
-        // order/distance arrays the size of a huge shape (that was crashing the menu open).
-        prepare(budget);
-        double limit = rangeSqr();
-        int filled = 0;
+        BlockPos pinLocal = Shapes.pivotBlock(shapeLocalMin, shapeLocalMax, pivot);
+        boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
+        ShapeMaterials.FillMode fill = WrightsClientConfig.shapeFillMode();
+        int batch = WrightsClientConfig.SHAPE_ORDER_BATCH.get();
+        // The server chooses the real Random seed at launch. Keep this preview stable until the pin moves.
+        long seed = target.asLong() ^ materials.hashCode();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int pinX = pinLocal.getX();
         int pinY = pinLocal.getY();
@@ -288,8 +286,10 @@ public final class SelectionRenderer {
                 }
             }
         }
-        for (int i = 0; i < total; i++) {
-            BlockPos local = shapeLocal.get(i);
+        if (exchange && exchangeMatch.needsLook() && matchItems == null) {
+            return;
+        }
+        for (BlockPos local : shapeLocal) {
             int rx = local.getX() - pinX;
             int ry = local.getY() - pinY;
             int rz = local.getZ() - pinZ;
@@ -302,88 +302,38 @@ public final class SelectionRenderer {
             int wx = tx + rx;
             int wy = ty + ry;
             int wz = tz + rz;
-            double dx = wx + 0.5D - camera.x;
-            double dy = wy + 0.5D - camera.y;
-            double dz = wz + 0.5D - camera.z;
-            double distance = dx * dx + dy * dy + dz * dz;
+            double distance = distanceSq(camera, wx, wy, wz);
+            if (!models.accepts(distance)) {
+                continue;
+            }
             BlockState world = minecraft.level.getBlockState(cursor.set(wx, wy, wz));
             if (exchange) {
-                // Ghosts mark solids Exchange will swap (Void only controls whether drops return).
-                if (!com.wrights.util.BlockFilters.canExchange(minecraft.level, cursor, world)) {
-                    continue;
-                }
-                if (matchItems != null) {
-                    if (!matchItems.contains(world.getBlock().asItem())) {
-                        continue;
-                    }
-                } else if (exchange && exchangeMatch.needsLook()) {
+                if (!com.wrights.util.BlockFilters.canExchange(minecraft.level, cursor, world)
+                        || matchItems != null && !matchItems.contains(world.getBlock().asItem())) {
                     continue;
                 }
             } else if (!receivesBlock(world, voidBlocks, false)) {
                 continue;
             }
-            if (placeRank != null) {
-                placeRank[i] = openCount++;
-            }
-            if (distance > limit) {
-                continue;
-            }
-            if (filled < budget) {
-                order[filled] = i;
-                distanceSq[filled] = distance;
-                filled++;
-                if (filled == budget) {
-                    buildFarthestHeap(filled);
-                }
-            } else if (distance < distanceSq[0]) {
-                order[0] = i;
-                distanceSq[0] = distance;
-                siftFarthestDown(0, filled);
+            int index = shapeIndex(worldBox, cursor);
+            BlockState state = ShapeMaterials.planAt(materials, fill, batch, seed, index);
+            if (state != null && ghostVisible(state) && !(exchange && world.equals(state))) {
+                models.offer(distance, wx, wy, wz, Block.getId(state));
             }
         }
-        if (filled <= 0) {
-            return;
-        }
-        int keep = filled;
-        java.util.Random previewRandom = new java.util.Random(target.asLong() ^ materials.hashCode());
-        int planCount = placeRank == null ? keep : openCount;
-        List<BlockState> planned = com.wrights.blueprint.ShapeMaterials.assign(
-                materials,
-                planCount,
-                WrightsClientConfig.shapeFillMode(),
-                WrightsClientConfig.SHAPE_ORDER_BATCH.get(),
-                previewRandom,
-                true,
-                item -> Long.MAX_VALUE / 4L,
-                true);
-        BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
-        for (int n = 0; n < keep; n++) {
-            BlockPos local = shapeLocal.get(order[n]);
-            int rx = local.getX() - pinX;
-            int ry = local.getY() - pinY;
-            int rz = local.getZ() - pinZ;
-            for (int t = 0; t < yaw; t++) {
-                int nextX = rz;
-                int nextZ = -rx;
-                rx = nextX;
-                rz = nextZ;
-            }
-            int wx = tx + rx;
-            int wy = ty + ry;
-            int wz = tz + rz;
-            int planIndex = placeRank == null ? n : placeRank[order[n]];
-            BlockState state = planIndex >= 0 && planIndex < planned.size() ? planned.get(planIndex) : null;
-            if (state == null || !ghostVisible(state)) {
-                continue;
-            }
-            drawGhost(pose, buffers, renderer, camera, wx, wy, wz, state);
-        }
-        buffers.endBatch();
+    }
+
+    /** Match BuildJob.scanIndex after rotation. Occupied cells and camera movement never shift an Order pattern. */
+    static int shapeIndex(Shapes.Bounds box, BlockPos pos) {
+        int x = pos.getX() - box.min().getX();
+        int y = pos.getY() - box.min().getY();
+        int z = pos.getZ() - box.min().getZ();
+        return x + (y + z * box.sizeY()) * box.sizeX();
     }
 
     /** Shared with the shape menu so opening B does not rebuild a million-block list. */
     static void ensureShapeCache(
-            com.wrights.blueprint.Shapes.Kind kind,
+            Shapes.Kind kind,
             int size,
             int height,
             int thickness,
@@ -407,74 +357,39 @@ public final class SelectionRenderer {
 
     /** Rebuild local shape cells only when kind/size/etc change — not when the look target moves. */
     private static void ensureShapeLocal(
-            com.wrights.blueprint.Shapes.Kind kind,
+            Shapes.Kind kind,
             int size,
             int height,
             int thickness,
             boolean hollow,
             int plane,
             int yaw) {
-        long key = (((long) kind.ordinal() & 0xF) << 56)
-                | (((long) size & 0x3FF) << 46)
-                | (((long) height & 0x3FF) << 36)
-                | (((long) thickness & 0x3FF) << 26)
-                | (((long) plane & 0x3) << 24)
-                | (((long) yaw & 0x3) << 22)
-                | (hollow ? 1L << 21 : 0L);
-        if (key == shapeLocalKey) {
+        int soft = WrightsConfig.shapePreviewListCap();
+        ShapeKey key = new ShapeKey(kind, Shapes.clampSize(size), Shapes.clampHeight(height),
+                Shapes.clampHeight(thickness), hollow, plane, yaw, soft);
+        if (key.equals(shapeLocalKey)) {
             return;
         }
         shapeLocalKey = key;
-        com.wrights.blueprint.Shapes.Bounds box = com.wrights.blueprint.Shapes.bounds(
+        Shapes.Bounds box = Shapes.bounds(
                 kind, BlockPos.ZERO, size, height, thickness, hollow, plane, yaw);
         shapeLocalMin = box.min();
         shapeLocalMax = box.max();
-        long scan = com.wrights.blueprint.Shapes.scanVolume(kind, size, height, thickness);
-        int soft = WrightsConfig.shapePreviewListCap();
+        long scan = Shapes.scanVolume(kind, size, height, thickness);
         // Huge shapes only show the wire box — never allocate millions of BlockPos.
         if (scan > soft) {
             shapeLocal = List.of();
-            shapeBoundsOnly = true;
             return;
         }
-        shapeBoundsOnly = false;
         try {
-            shapeLocal = com.wrights.blueprint.Shapes.blocks(
+            shapeLocal = Shapes.blocks(
                     kind, BlockPos.ZERO, size, height, thickness, hollow, plane, yaw, soft + 1);
             if (shapeLocal.size() > soft) {
                 shapeLocal = List.of();
-                shapeBoundsOnly = true;
             }
         } catch (OutOfMemoryError error) {
             shapeLocal = List.of();
-            shapeBoundsOnly = true;
             System.gc();
-        }
-    }
-
-    /** Max-heap on distance so the root is the farthest of the current nearest set. */
-    private static void buildFarthestHeap(int size) {
-        for (int i = (size >>> 1) - 1; i >= 0; i--) {
-            siftFarthestDown(i, size);
-        }
-    }
-
-    private static void siftFarthestDown(int root, int size) {
-        while (true) {
-            int largest = root;
-            int left = (root << 1) + 1;
-            int right = left + 1;
-            if (left < size && distanceSq[left] > distanceSq[largest]) {
-                largest = left;
-            }
-            if (right < size && distanceSq[right] > distanceSq[largest]) {
-                largest = right;
-            }
-            if (largest == root) {
-                return;
-            }
-            swap(root, largest);
-            root = largest;
         }
     }
 
@@ -484,7 +399,7 @@ public final class SelectionRenderer {
             MultiBufferSource.BufferSource buffers,
             Vec3 camera,
             Minecraft minecraft,
-            List<com.wrights.blueprint.ShapeMaterials.Entry> materials) {
+            List<ShapeMaterials.Entry> materials) {
         if (minecraft.player == null) {
             return;
         }
@@ -506,7 +421,7 @@ public final class SelectionRenderer {
             MultiBufferSource.BufferSource buffers,
             Vec3 camera,
             Minecraft minecraft,
-            List<com.wrights.blueprint.ShapeMaterials.Entry> materials) {
+            List<ShapeMaterials.Entry> materials) {
         if (minecraft.player == null) {
             return;
         }
@@ -515,7 +430,7 @@ public final class SelectionRenderer {
             return;
         }
         boolean voidBlocks = WrightsClientConfig.SHAPE_VOID.get() && WrightsConfig.allowShapeVoid();
-        BlockPos start = com.wrights.blueprint.Shapes.lookCorner(aim.getBlockPos(), aim.getDirection());
+        BlockPos start = Shapes.lookCorner(aim.getBlockPos(), aim.getDirection());
         drawPlaceCellGhosts(
                 pose,
                 buffers,
@@ -532,62 +447,38 @@ public final class SelectionRenderer {
             MultiBufferSource.BufferSource buffers,
             Vec3 camera,
             Minecraft minecraft,
-            List<com.wrights.blueprint.ShapeMaterials.Entry> materials,
+            List<ShapeMaterials.Entry> materials,
             List<BlockPos> cells,
             boolean replace,
             boolean bridge) {
         if (minecraft.level == null || cells.isEmpty()) {
             return;
         }
-        BlockPos min = cells.get(0);
-        BlockPos max = cells.get(0);
-        for (BlockPos cell : cells) {
-            min = new BlockPos(
-                    Math.min(min.getX(), cell.getX()),
-                    Math.min(min.getY(), cell.getY()),
-                    Math.min(min.getZ(), cell.getZ()));
-            max = new BlockPos(
-                    Math.max(max.getX(), cell.getX()),
-                    Math.max(max.getY(), cell.getY()),
-                    Math.max(max.getZ(), cell.getZ()));
-        }
-        drawShapeBounds(pose, buffers, camera, min, max, cells.get(cells.size() - 1));
-        if (shapeBoundsOnly) {
-            buffers.endBatch();
+        BlockPos min = Shapes.origin(cells);
+        BlockPos max = Shapes.extent(cells);
+        drawShapeBounds(pose, buffers, camera, min, max, cells.getLast());
+        if (!models.enabled()) {
             return;
         }
-        java.util.ArrayList<BlockPos> open = new java.util.ArrayList<>(cells.size());
+        ShapeMaterials.FillMode fill = WrightsClientConfig.shapeFillMode();
+        int batch = WrightsClientConfig.SHAPE_ORDER_BATCH.get();
+        long seed = cells.getFirst().asLong() ^ materials.hashCode();
+        int open = 0;
         for (BlockPos cell : cells) {
-            BlockState world = minecraft.level.getBlockState(cell);
-            if (!receivesBlock(world, replace, bridge)) {
+            if (!receivesBlock(minecraft.level.getBlockState(cell), replace, bridge)) {
                 continue;
             }
-            open.add(cell);
-        }
-        if (open.isEmpty()) {
-            buffers.endBatch();
-            return;
-        }
-        java.util.Random previewRandom = new java.util.Random(open.get(0).asLong() ^ materials.hashCode());
-        List<BlockState> planned = com.wrights.blueprint.ShapeMaterials.assign(
-                materials,
-                open.size(),
-                WrightsClientConfig.shapeFillMode(),
-                WrightsClientConfig.SHAPE_ORDER_BATCH.get(),
-                previewRandom,
-                true,
-                item -> Long.MAX_VALUE / 4L,
-                true);
-        BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
-        for (int n = 0; n < open.size(); n++) {
-            BlockPos cell = open.get(n);
-            BlockState state = n < planned.size() ? planned.get(n) : null;
-            if (state == null || !ghostVisible(state)) {
+            // Place paths use the server's filtered list order, unlike Shape jobs.
+            int rank = open++;
+            double distance = distanceSq(camera, cell.getX(), cell.getY(), cell.getZ());
+            if (!models.accepts(distance)) {
                 continue;
             }
-            drawGhost(pose, buffers, renderer, camera, cell.getX(), cell.getY(), cell.getZ(), state);
+            BlockState state = ShapeMaterials.planAt(materials, fill, batch, seed, rank);
+            if (state != null && ghostVisible(state)) {
+                models.offer(distance, cell.getX(), cell.getY(), cell.getZ(), Block.getId(state));
+            }
         }
-        buffers.endBatch();
     }
 
     /** Wire AABB around the full shape plus a see-through pivot marker at the pin cell. */
@@ -651,7 +542,10 @@ public final class SelectionRenderer {
         com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
     }
 
-    private static void drawMirrorBlockGhosts(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
+    private static void collectMirrorBlockGhosts(Vec3 camera, Minecraft minecraft) {
+        if (!models.enabled()) {
+            return;
+        }
         if (minecraft.player == null || minecraft.level == null || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }
@@ -672,14 +566,8 @@ public final class SelectionRenderer {
         }
         BlockPos at = place.getClickedPos();
         boolean replace = WrightsClientConfig.mirrorReplace();
-        double dx = at.getX() + 0.5D - camera.x;
-        double dy = at.getY() + 0.5D - camera.y;
-        double dz = at.getZ() + 0.5D - camera.z;
-        if (dx * dx + dy * dy + dz * dz > rangeSqr()) {
-            return;
-        }
-        BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
-        drawGhost(pose, buffers, renderer, camera, at.getX(), at.getY(), at.getZ(), state);
+        double distance = distanceSq(camera, at.getX(), at.getY(), at.getZ());
+        models.offer(distance, at.getX(), at.getY(), at.getZ(), Block.getId(state));
         String here = minecraft.level.dimension().location().toString();
         if (WrightsConfig.allowMirrorBlocks() && WrightsClientConfig.mirrorArmed(here)) {
             BlockPos anchor = WrightsClientConfig.mirrorAnchor();
@@ -691,19 +579,16 @@ public final class SelectionRenderer {
                 if (!replace && !minecraft.level.getBlockState(copy).isAir()) {
                     continue;
                 }
-                double cx = copy.getX() + 0.5D - camera.x;
-                double cy = copy.getY() + 0.5D - camera.y;
-                double cz = copy.getZ() + 0.5D - camera.z;
-                if (cx * cx + cy * cy + cz * cz > rangeSqr()) {
+                double copyDistance = distanceSq(camera, copy.getX(), copy.getY(), copy.getZ());
+                if (!models.accepts(copyDistance)) {
                     continue;
                 }
                 BlockState styled = Mirror.restyle(state, at, copy, anchor, face, pattern, shapes, axes);
                 if (ghostVisible(styled)) {
-                    drawGhost(pose, buffers, renderer, camera, copy.getX(), copy.getY(), copy.getZ(), styled);
+                    models.offer(copyDistance, copy.getX(), copy.getY(), copy.getZ(), Block.getId(styled));
                 }
             }
         }
-        buffers.endBatch();
     }
 
     /** Mining jobs up to this many blocks mark each block; bigger ones draw one box around the dig. */
@@ -1402,51 +1287,49 @@ public final class SelectionRenderer {
         buffers.endBatch(RenderType.lines());
     }
 
-    private static void drawCaptureGhosts(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
-        if (WrightsClientState.captureConcealed || minecraft.level == null) {
+    private static void collectCaptureGhosts(Vec3 camera, Minecraft minecraft) {
+        if (!models.enabled() || WrightsClientState.captureConcealed || minecraft.level == null) {
             return;
         }
-        var ghosts = WrightsClientState.captureGhosts;
         BlockPos first = WrightsClientState.cornerA;
         BlockPos second = WrightsClientState.cornerB;
-        if (ghosts.isEmpty() || first == null || second == null) {
+        if (first == null || second == null) {
             return;
         }
         BlockPos origin = com.wrights.blueprint.BoxEdits.min(first, second);
-        prepare(ghosts.size());
-        int count = 0;
-        for (int i = 0; i < ghosts.size(); i++) {
-            WrightsClientState.Ghost ghost = ghosts.get(i);
-            double x = origin.getX() + ghost.x();
-            double y = origin.getY() + ghost.y();
-            double z = origin.getZ() + ghost.z();
-            double dx = x + 0.5D - camera.x;
-            double dy = y + 0.5D - camera.y;
-            double dz = z + 0.5D - camera.z;
-            double distance = dx * dx + dy * dy + dz * dz;
-            if (distance > rangeSqr()) {
+        // Unlike a build, a capture shows blocks already in the world.
+        collectVolume(camera, origin, WrightsClientState.captureGhosts,
+                Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, null, null);
+    }
+
+    /** A null level leaves existing blocks visible. Only a placement preview masks cells covered by other jobs. */
+    private static void collectVolume(Vec3 camera, BlockPos origin, List<WrightsClientState.Ghost> ghosts,
+            int clipX, int clipY, int clipZ, Level level, LongSet active) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (WrightsClientState.Ghost ghost : ghosts) {
+            if (ghost.x() >= clipX || ghost.y() >= clipY || ghost.z() >= clipZ) {
+                continue;
+            }
+            int x = origin.getX() + ghost.x();
+            int y = origin.getY() + ghost.y();
+            int z = origin.getZ() + ghost.z();
+            double distance = distanceSq(camera, x, y, z);
+            if (!models.accepts(distance) || active != null && active.contains(BlockPos.asLong(x, y, z))) {
                 continue;
             }
             BlockState state = Block.stateById(ghost.stateId());
             if (!ghostVisible(state)) {
                 continue;
             }
-            order[count] = i;
-            distanceSq[count] = distance;
-            count++;
+            if (level != null && level.isLoaded(cursor.set(x, y, z)) && level.getBlockState(cursor).getBlock() == state.getBlock()) {
+                continue;
+            }
+            models.offer(distance, x, y, z, ghost.stateId());
         }
-        int keep = Math.min(count, previewBudget());
-        nearest(count, keep);
-        BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
-        boolean any = false;
-        for (int n = 0; n < keep; n++) {
-            WrightsClientState.Ghost ghost = ghosts.get(order[n]);
-            any = true;
-            drawGhost(pose, buffers, renderer, camera, origin.getX() + ghost.x(), origin.getY() + ghost.y(), origin.getZ() + ghost.z(), Block.stateById(ghost.stateId()));
-        }
-        if (any) {
-            buffers.endBatch();
-        }
+    }
+
+    private static double distanceSq(Vec3 camera, int x, int y, int z) {
+        return camera.distanceToSqr(x + 0.5D, y + 0.5D, z + 0.5D);
     }
 
     private static void drawPreview(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
@@ -1455,52 +1338,10 @@ public final class SelectionRenderer {
         if (anchor == null || level == null) {
             return;
         }
-        var active = WrightsClientState.activeCellsIn(level.dimension().location().toString());
-        double range = rangeSqr();
-        var ghosts = WrightsClientState.ghosts;
-        prepare(ghosts.size());
-        int count = 0;
-        for (int i = 0; i < ghosts.size(); i++) {
-            WrightsClientState.Ghost ghost = ghosts.get(i);
-            if (outsideView(ghost)) {
-                continue;
-            }
-            double x = anchor.getX() - WrightsClientState.pivotX + ghost.x();
-            double y = anchor.getY() - WrightsClientState.pivotY + ghost.y();
-            double z = anchor.getZ() - WrightsClientState.pivotZ + ghost.z();
-            double dx = x + 0.5D - camera.x;
-            double dy = y + 0.5D - camera.y;
-            double dz = z + 0.5D - camera.z;
-            double distance = dx * dx + dy * dy + dz * dz;
-            if (distance > range) {
-                continue;
-            }
-            BlockPos world = BlockPos.containing(x, y, z);
-            if (active.contains(world.asLong()) || alreadyBuilt(world, ghost.stateId())) {
-                continue;
-            }
-            BlockState state = Block.stateById(ghost.stateId());
-            if (!ghostVisible(state)) {
-                continue;
-            }
-            order[count] = i;
-            distanceSq[count] = distance;
-            count++;
-        }
-        int keep = Math.min(count, previewBudget());
-        nearest(count, keep);
-        BlockRenderDispatcher renderer = Minecraft.getInstance().getBlockRenderer();
-        boolean any = false;
-        for (int n = 0; n < keep; n++) {
-            WrightsClientState.Ghost ghost = ghosts.get(order[n]);
-            double x = anchor.getX() - WrightsClientState.pivotX + ghost.x();
-            double y = anchor.getY() - WrightsClientState.pivotY + ghost.y();
-            double z = anchor.getZ() - WrightsClientState.pivotZ + ghost.z();
-            any = true;
-            drawGhost(pose, buffers, renderer, camera, x, y, z, Block.stateById(ghost.stateId()));
-        }
-        if (any) {
-            buffers.endBatch();
+        if (models.enabled() && !WrightsClientState.ghosts.isEmpty()) {
+            BlockPos origin = anchor.offset(-WrightsClientState.pivotX, -WrightsClientState.pivotY, -WrightsClientState.pivotZ);
+            collectVolume(camera, origin, WrightsClientState.ghosts, WrightsClientState.viewX, WrightsClientState.viewY,
+                    WrightsClientState.viewZ, level, WrightsClientState.activeCellsIn(level.dimension().location().toString()));
         }
         float pulse = 0.65F + 0.35F * (float) Math.sin(System.currentTimeMillis() / 260.0D);
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
@@ -1521,57 +1362,17 @@ public final class SelectionRenderer {
         drawAnchorMarker(pose, buffers, camera, anchor, Math.max(8, span));
     }
 
-    private static void drawActiveBuilds(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft, boolean models) {
+    private static void drawActiveBuilds(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft, boolean showModels) {
         if (WrightsClientState.activeBuilds.isEmpty() || minecraft.level == null) {
             return;
         }
-        BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
-        boolean any = false;
         String here = minecraft.level.dimension().location().toString();
-        if (models) {
-            double range = rangeSqr();
+        if (showModels && models.enabled()) {
             for (WrightsClientState.ActiveBuild build : WrightsClientState.activeBuilds.values()) {
-                if (!build.dimension().isEmpty() && !build.dimension().equals(here)) {
-                    continue;
-                }
-                if (build.mine()) {
-                    continue;
-                }
-                var ghosts = build.ghosts();
-                prepare(ghosts.size());
-                int count = 0;
-                for (int i = 0; i < ghosts.size(); i++) {
-                    WrightsClientState.Ghost ghost = ghosts.get(i);
-                    if (ghost.x() >= build.clipX() || ghost.y() >= build.clipY() || ghost.z() >= build.clipZ()) {
-                        continue;
-                    }
-                    double x = build.origin().getX() + ghost.x() + 0.5D - camera.x;
-                    double y = build.origin().getY() + ghost.y() + 0.5D - camera.y;
-                    double z = build.origin().getZ() + ghost.z() + 0.5D - camera.z;
-                    double distance = x * x + y * y + z * z;
-                    if (distance > range || alreadyBuilt(build.origin().offset(ghost.x(), ghost.y(), ghost.z()), ghost.stateId())) {
-                        continue;
-                    }
-                    order[count] = i;
-                    distanceSq[count] = distance;
-                    count++;
-                }
-                int keep = Math.min(count, previewBudget());
-                nearest(count, keep);
-                for (int n = 0; n < keep; n++) {
-                    WrightsClientState.Ghost ghost = ghosts.get(order[n]);
-                    BlockState state = Block.stateById(ghost.stateId());
-                    if (!ghostVisible(state)) {
-                        continue;
-                    }
-                    BlockPos world = build.origin().offset(ghost.x(), ghost.y(), ghost.z());
-                    any = true;
-                    drawGhost(pose, buffers, renderer, camera, world.getX(), world.getY(), world.getZ(), state);
+                if (!build.mine() && build.visibleIn(here)) {
+                    collectVolume(camera, build.origin(), build.ghosts(), build.clipX(), build.clipY(), build.clipZ(), minecraft.level, null);
                 }
             }
-        }
-        if (any) {
-            buffers.endBatch();
         }
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         boolean boxed = false;
@@ -1645,18 +1446,6 @@ public final class SelectionRenderer {
             }
         }
         return false;
-    }
-
-    private static boolean alreadyBuilt(BlockPos pos, int stateId) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !minecraft.level.isLoaded(pos)) {
-            return false;
-        }
-        return minecraft.level.getBlockState(pos).getBlock() == Block.stateById(stateId).getBlock();
-    }
-
-    private static boolean outsideView(WrightsClientState.Ghost ghost) {
-        return ghost.x() >= WrightsClientState.viewX || ghost.y() >= WrightsClientState.viewY || ghost.z() >= WrightsClientState.viewZ;
     }
 
     private static void drawCorners(PoseStack pose, VertexConsumer fill, AABB box, Vec3 camera, float red, float green, float blue) {
@@ -1862,26 +1651,26 @@ public final class SelectionRenderer {
         lines.addVertex(last, x2, y2, z2).setColor(red, green, blue, alpha).setNormal(last, dx, dy, dz);
     }
 
-    private static void drawGhost(PoseStack pose, MultiBufferSource buffers, BlockRenderDispatcher renderer, Vec3 camera, double x, double y, double z, BlockState state) {
-        float alpha = com.wrights.WrightsClientConfig.ghostAlpha();
-        if (alpha <= 0.004F) {
-            return;
+    private static MultiBufferSource ghostBuffers(MultiBufferSource.BufferSource buffers, float alpha) {
+        if (alpha >= 0.996F) {
+            return buffers;
         }
+        int packed = Math.round(alpha * 255.0F);
+        return type -> new GhostConsumer(buffers.getBuffer(ghostLayer(type)), packed);
+    }
+
+    private static void drawGhost(PoseStack pose, MultiBufferSource output, BlockRenderDispatcher renderer,
+            Vec3 camera, double x, double y, double z, BlockState state) {
         pose.pushPose();
         // 90% of a block, sitting in the middle of the cell.
         float inset = 0.05F;
         pose.translate(x - camera.x + inset, y - camera.y + inset, z - camera.z + inset);
         pose.scale(0.9F, 0.9F, 0.9F);
-        MultiBufferSource output = buffers;
-        if (alpha < 0.996F && buffers instanceof MultiBufferSource.BufferSource source) {
-            int packed = Math.round(alpha * 255.0F);
-            output = type -> new GhostConsumer(source.getBuffer(ghostLayer(type)), packed);
-        }
         if (state.getBlock() instanceof LiquidBlock) {
             BlueprintModelView.renderFluid(pose, output, state);
         } else {
-        renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+            renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
         }
         pose.popPose();
     }
@@ -1912,61 +1701,6 @@ public final class SelectionRenderer {
             return true;
         }
         return state.getRenderShape() != RenderShape.INVISIBLE;
-    }
-
-    private static void prepare(int needed) {
-        if (order.length >= needed) {
-            return;
-        }
-        int size = Math.max(needed, 256);
-        order = new int[size];
-        distanceSq = new double[size];
-    }
-
-    private static void nearest(int count, int keep) {
-        if (keep <= 0 || keep >= count) {
-            return;
-        }
-        // Keep the `keep` nearest: quickselect around index keep-1.
-        selectNearest(0, count - 1, keep - 1);
-    }
-
-    private static void selectNearest(int left, int right, int keep) {
-        while (left < right) {
-            int mid = partition(left, right);
-            if (mid == keep) {
-                return;
-            }
-            if (mid > keep) {
-                right = mid - 1;
-            } else {
-                left = mid + 1;
-            }
-        }
-    }
-
-    private static int partition(int left, int right) {
-        int pivot = left + ((right - left) >>> 1);
-        swap(pivot, right);
-        double value = distanceSq[right];
-        int store = left;
-        for (int index = left; index < right; index++) {
-            if (distanceSq[index] < value) {
-                swap(store, index);
-                store++;
-            }
-        }
-        swap(store, right);
-        return store;
-    }
-
-    private static void swap(int first, int second) {
-        int index = order[first];
-        order[first] = order[second];
-        order[second] = index;
-        double distance = distanceSq[first];
-        distanceSq[first] = distanceSq[second];
-        distanceSq[second] = distance;
     }
 
     /**

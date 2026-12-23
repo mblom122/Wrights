@@ -2,7 +2,6 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -1510,7 +1509,7 @@ final class ShapeMenuPanel {
         }
         // Solid miniature: scale dims down to fit the bake budget instead of striding
         // (stride left growing gaps that looked worse the bigger the shape).
-        int budget = WrightsConfig.previewSampleBudget();
+        int budget = Math.min(soft, WrightsConfig.previewSampleBudget());
         List<BlockPos> mesh;
         BlockPos origin;
         if (scan <= budget) {
@@ -1538,7 +1537,7 @@ final class ShapeMenuPanel {
             }
             origin = mesh.isEmpty() ? BlockPos.ZERO : Shapes.origin(mesh);
         }
-        bakePreviewMesh(mesh, origin, materials, mode, batch, key);
+        bakePreviewMesh(mesh, origin, materials, mode, batch, key, false);
     }
 
     /** Menu miniature for Bridge / Stairs — same cells as the in-world path ghosts. */
@@ -1575,7 +1574,7 @@ final class ShapeMenuPanel {
         previewSizeY = extent.getY() - origin.getY() + 1;
         previewSizeZ = extent.getZ() - origin.getZ() + 1;
         previewBlocks = mesh.size();
-        bakePreviewMesh(mesh, origin, materials, mode, batch, key);
+        bakePreviewMesh(mesh, origin, materials, mode, batch, key, true);
     }
 
     private void bakePreviewMesh(
@@ -1584,7 +1583,8 @@ final class ShapeMenuPanel {
             List<ShapeMaterials.Entry> materials,
             ShapeMaterials.FillMode mode,
             int batch,
-            long key) {
+            long key,
+            boolean path) {
         if (mesh.isEmpty()) {
             previewGhosts = List.of();
             meshSizeX = meshSizeY = meshSizeZ = 1;
@@ -1594,22 +1594,8 @@ final class ShapeMenuPanel {
         meshSizeX = extent.getX() - origin.getX() + 1;
         meshSizeY = extent.getY() - origin.getY() + 1;
         meshSizeZ = extent.getZ() - origin.getZ() + 1;
-        List<BlockState> planned = ShapeMaterials.assign(
-                materials,
-                mesh.size(),
-                mode,
-                batch,
-                new Random(key),
-                true,
-                item -> Long.MAX_VALUE / 4L,
-                true);
+        Shapes.Bounds bounds = new Shapes.Bounds(origin, extent);
         BlockState fallback = Blocks.STONE.defaultBlockState();
-        if (planned.isEmpty()) {
-            planned = new ArrayList<>(mesh.size());
-            for (int i = 0; i < mesh.size(); i++) {
-                planned.add(fallback);
-            }
-        }
         List<WrightsClientState.Ghost> ghosts = new ArrayList<>(mesh.size());
         int gMinX = Integer.MAX_VALUE;
         int gMinY = Integer.MAX_VALUE;
@@ -1619,7 +1605,8 @@ final class ShapeMenuPanel {
         int gMaxZ = Integer.MIN_VALUE;
         for (int i = 0; i < mesh.size(); i++) {
             BlockPos pos = mesh.get(i);
-            BlockState state = i < planned.size() ? planned.get(i) : planned.get(planned.size() - 1);
+            int index = path ? i : SelectionRenderer.shapeIndex(bounds, pos);
+            BlockState state = materials.isEmpty() ? fallback : ShapeMaterials.planAt(materials, mode, batch, key, index);
             if (state == null || state.isAir()) {
                 state = fallback;
             }

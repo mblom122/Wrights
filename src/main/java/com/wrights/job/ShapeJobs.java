@@ -952,7 +952,8 @@ public final class ShapeJobs {
         BlockState statusState = null;
         int statusWait = DroneEntity.WAIT_NONE;
         while (job.cursor() < job.total() && scanned < scanBudget && placed < tickLimit) {
-            BlockPos pos = job.scanPos();
+            int index = job.nextShapeIndex();
+            BlockPos pos = job.scanPosAt(index);
             if (!com.wrights.blueprint.Shapes.containsWorld(
                     shapeKind,
                     pos,
@@ -964,12 +965,12 @@ public final class ShapeJobs {
                     job.shapeHollow(),
                     job.shapeAxis(),
                     job.shapeYaw())) {
-                job.advance();
+                job.resolveShapeIndex(index);
                 scanned++;
                 continue;
             }
             if (level.isOutsideBuildHeight(pos) || !com.wrights.blueprint.BoxEdits.inWorld(pos)) {
-                job.advance();
+                job.resolveShapeIndex(index);
                 job.skippedOne();
                 scanned++;
                 continue;
@@ -981,13 +982,13 @@ public final class ShapeJobs {
                     library.setDirty();
                     return;
                 }
-                job.advance();
+                job.resolveShapeIndex(index);
                 job.skippedOne();
                 scanned++;
                 continue;
             }
             if (!level.mayInteract(player, pos) || !CellPlacement.canBuild(player, level, pos)) {
-                job.advance();
+                job.resolveShapeIndex(index);
                 job.skippedOne();
                 scanned++;
                 continue;
@@ -995,27 +996,27 @@ public final class ShapeJobs {
             BlockState current = level.getBlockState(pos);
             if (job.exchangeJob()) {
                 if (!exchangeMatches(level, pos, current, job.exchangeFrom())) {
-                    job.advance();
+                    job.resolveShapeIndex(index);
                     job.skippedOne();
                     scanned++;
                     continue;
                 }
             } else if (!job.voidBlocks() && !current.isAir() && !current.canBeReplaced()) {
-                job.advance();
+                job.resolveShapeIndex(index);
                 job.skippedOne();
                 scanned++;
                 continue;
             }
-            BlockState state = placeState(player, level, job, null, job.cursor());
+            BlockState state = placeState(player, level, job, null, index);
             if (state == null) {
-                statusState = plannedState(job, usable, job.cursor());
+                statusState = plannedState(job, usable, index);
                 statusWait = DroneEntity.WAIT_ITEMS;
                 job.setWaitKind(BuildJob.WAIT_ITEMS);
                 break;
             }
             // Exchange already matching — count it without flying out first.
             if (job.exchangeJob() && current.equals(state)) {
-                job.advance();
+                job.resolveShapeIndex(index);
                 job.shapeOrderAdvance();
                 job.skippedOne();
                 scanned++;
@@ -1053,7 +1054,7 @@ public final class ShapeJobs {
             int dz = pos.getZ() - job.min().getZ();
             if (dx < Short.MIN_VALUE || dx > Short.MAX_VALUE || dy < Short.MIN_VALUE || dy > Short.MAX_VALUE
                     || dz < Short.MIN_VALUE || dz > Short.MAX_VALUE) {
-                job.advance();
+                job.resolveShapeIndex(index);
                 job.skippedOne();
                 scanned++;
                 continue;
@@ -1076,7 +1077,7 @@ public final class ShapeJobs {
                 DroneFleet.stallForEnergy(level, player, library, job);
                 return;
             }
-            job.advance();
+            job.resolveShapeIndex(index);
             job.shapeOrderAdvance();
             scanned++;
             placed++;
@@ -1382,9 +1383,7 @@ public final class ShapeJobs {
         if (index == hand.aim) {
             hand.aim = -1;
         }
-        boolean fresh = job.markShapeResolved(index);
-        if (fresh) {
-            job.advance();
+        if (job.resolveShapeIndex(index)) {
             if (skipped) {
                 job.skippedOne();
             }

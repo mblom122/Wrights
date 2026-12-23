@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -260,6 +261,71 @@ public final class BlueprintShelf {
             person.favorites.remove(schematicId);
             person.uses.remove(schematicId);
             person.lastUsed.remove(schematicId);
+        }
+    }
+
+    /** Replay only local edits over the newest global shelf. Unrelated changes from other packs survive. */
+    void applyChanges(CompoundTag previous, BlueprintShelf local) {
+        BlueprintShelf base = new BlueprintShelf();
+        base.load(previous);
+        for (UUID id : base.folders.keySet()) {
+            if (!local.isFolder(id)) {
+                removeFolder(id);
+            }
+        }
+        for (Folder edited : local.folders.values()) {
+            Folder original = base.folder(edited.id);
+            Folder current = folder(edited.id);
+            if (original == null) {
+                folders.put(edited.id, new Folder(edited.id, edited.name, edited.parent));
+            } else if (current != null) {
+                if (!original.name.equals(edited.name)) {
+                    current.name = edited.name;
+                }
+                if (!Objects.equals(original.parent, edited.parent)) {
+                    current.parent = edited.parent;
+                }
+            }
+        }
+        applyMapChanges(base.schematicParent, local.schematicParent, schematicParent);
+        applyMapChanges(base.order, local.order, order);
+        local.people.forEach((id, edited) -> {
+            Person original = base.person(id);
+            Person current = person(id);
+            applySetChanges(original.favorites, edited.favorites, current.favorites);
+            applySetChanges(original.open, edited.open, current.open);
+            // Two players using the same account in different instances can both increment the count.
+            edited.uses.forEach((item, count) -> {
+                int delta = count - original.uses.getOrDefault(item, 0);
+                if (delta > 0) {
+                    current.uses.merge(item, delta, Integer::sum);
+                    current.lastUsed.merge(item, edited.lastUsed.getOrDefault(item, 0L), Math::max);
+                }
+            });
+        });
+        // Concurrent moves can create a cycle or leave a parent pointing at a deleted folder.
+        load(save());
+    }
+
+    private static <T> void applyMapChanges(Map<UUID, T> base, Map<UUID, T> local, Map<UUID, T> current) {
+        for (UUID id : base.keySet()) {
+            if (!local.containsKey(id)) {
+                current.remove(id);
+            }
+        }
+        local.forEach((id, value) -> {
+            if (!Objects.equals(base.get(id), value)) {
+                current.put(id, value);
+            }
+        });
+    }
+
+    private static void applySetChanges(Set<UUID> base, Set<UUID> local, Set<UUID> current) {
+        current.removeIf(id -> base.contains(id) && !local.contains(id));
+        for (UUID id : local) {
+            if (!base.contains(id)) {
+                current.add(id);
+            }
         }
     }
 

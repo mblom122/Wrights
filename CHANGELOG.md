@@ -9,10 +9,16 @@
 - Cable transfers mark the port for saving. High-capacity gauges and large refunds use safe arithmetic.
 - Research labs keep the last project in a full queue when you switch tasks.
 - Hangar bulk upgrades count the actual rotors needed. Pending digital deliveries preserve names and can be cancelled without interrupting another player's delivery.
+- Hangar deliveries use the original storage link and the exact wright variant ordered. Changing the link stops delivery. A duplicate request shows a message and leaves the first order intact.
+- The Info page counts all listed items in a single pass through digital storage.
+- Job queues keep their order after a restart. Shape crews remember cells finished out of order. Older jobs recheck cells whose progress was never saved.
+- Undo and Redo use available crews. Pasting over a matching container leaves its contents intact, and mining skips previously denied blocks.
+- Moving or saving a blueprint to the global library keeps the copy in this world when the global file cannot be written.
 - A storage link goes offline if its dimension is missing. It can no longer connect to a different network at the same coordinates. Refined Storage deposits use the amount the network accepted, including items routed directly to a crafting task.
 - A cancelled placement restores the original block and returns reserved materials and energy. Survival Exchange undo now requires the original item if the old block was harvested. You can retry after restocking.
 - The global blueprint library protects the previous backup during recovery. It keeps pending changes in memory when the file is busy and retries on save, reload or server shutdown.
-- Holograms update individual cells without copying the whole list. Client session data is cleared when disconnecting.
+- Global preserves designs that use blocks missing from the current modpack. Independent edits from separate instances are merged when saving.
+- Holograms share a single display limit and favor nearby blocks. Large Shape previews no longer hide subsequent path previews. Client session data is cleared when disconnecting.
 
 
 ## 0.3.1

@@ -1,9 +1,8 @@
 package com.wrights.drone;
 
-import java.util.HashMap;
-import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.ListIterator;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
@@ -37,7 +36,7 @@ public final class CraftDeliveries {
     private static final int CANCELLED = -1;
     private static final long LIFE_TICKS = 20L * 60L * 10L;
     private static final ThreadLocal<Hangar> ACTIVE = new ThreadLocal<>();
-    private static final Map<UUID, Delivery> WAITING = new HashMap<>();
+    private static final List<Delivery> WAITING = new ArrayList<>();
 
     private CraftDeliveries() {
     }
@@ -62,21 +61,29 @@ public final class CraftDeliveries {
         return ACTIVE.get();
     }
 
-    /** Remember that this hangar is waiting for up to {@code amount} crafted wrights. */
-    public static void expect(ServerPlayer player, long amount) {
-        Hangar hangar = ACTIVE.get();
-        if (player == null || hangar == null || amount <= 0L) {
-            return;
+    /**
+     * The network is already making this item, so it took no new order. Parts can wait for that
+     * craft. Wrights cannot, because the finished ones belong to the hangar that ordered them.
+     * Returns whether the caller may treat the item as ordered.
+     */
+    public static boolean alreadyRunning(ServerPlayer player, Item item) {
+        if (item != ModItems.WRIGHT.get()) {
+            return true;
         }
-        long want = Math.min(Integer.MAX_VALUE, amount);
-        WAITING.put(player.getUUID(), new Delivery(player.getUUID(), hangar, want, false, player.server.overworld().getGameTime() + LIFE_TICKS));
+        DigitalNetworks.explainCraftFailure(player, "message.wrights.craft_pending");
+        return false;
     }
 
-    /** The network accepted a plan. {@code planned} may be less than {@code requested}. */
-    public static void accepted(ServerPlayer player, Item item, long planned, long requested) {
-        if (player == null || item == null || planned <= 0L) {
+    /**
+     * The network accepted a plan. {@code planned} may be less than {@code requested}. Finished
+     * wrights go to {@code hangar}, which is the one that was active when the order was placed.
+     */
+    public static void accepted(ServerPlayer player, DigitalLink link, @Nullable Hangar hangar, ItemStack variant,
+            long planned, long requested) {
+        if (player == null || variant.isEmpty() || planned <= 0L) {
             return;
         }
+        Item item = variant.getItem();
         ItemStack named = new ItemStack(item);
         if (planned < requested) {
             Messages.actionBar(player, "message.wrights.digital_craft_partial", planned, requested, named.getHoverName());
@@ -85,45 +92,36 @@ public final class CraftDeliveries {
         }
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.DigitalUse(List.of(
                 new BlueprintPayloads.DigitalUseLine(Item.getId(item), 0, (int) Math.min(Integer.MAX_VALUE, planned)))));
-        if (item != ModItems.WRIGHT.get()) {
+        if (item != ModItems.WRIGHT.get() || hangar == null) {
             return;
         }
-        Delivery prior = WAITING.get(player.getUUID());
-        if (prior == null) {
-            return;
-        }
-        long take = Math.min(prior.remaining, planned);
-        WAITING.put(player.getUUID(), new Delivery(prior.player, prior.hangar, take, true, prior.until));
-    }
-
-    public static void cancel(UUID player) {
-        if (player != null) {
-            WAITING.remove(player);
-        }
+        int take = (int) Math.min(Integer.MAX_VALUE, Math.min(requested, planned));
+        WAITING.add(new Delivery(player.getUUID(), hangar, link, variant.copyWithCount(1), take,
+                player.server.overworld().getGameTime() + LIFE_TICKS));
     }
 
     public static void tick(MinecraftServer server) {
-        if (WAITING.isEmpty()) {
+        // Poll twice a second. Each attempt checks the port, ownership cap and storage network.
+        if (WAITING.isEmpty() || server.getTickCount() % 10 != 0) {
             return;
         }
-        Iterator<Map.Entry<UUID, Delivery>> entries = WAITING.entrySet().iterator();
+        ListIterator<Delivery> entries = WAITING.listIterator();
         while (entries.hasNext()) {
-            Map.Entry<UUID, Delivery> entry = entries.next();
-            Delivery delivery = entry.getValue();
+            Delivery delivery = entries.next();
             if (server.overworld().getGameTime() > delivery.until) {
                 entries.remove();
                 continue;
             }
             ServerPlayer player = server.getPlayerList().getPlayer(delivery.player);
-            if (player == null || !delivery.confirmed) {
+            if (player == null) {
                 continue;
             }
-            int left = (int) Math.min(Integer.MAX_VALUE, delivery.remaining);
-            if (left <= 0) {
+            if (!delivery.link.equals(ItemSource.linkOf(player))) {
+                Messages.actionBar(player, "message.wrights.delivery_link_changed");
                 entries.remove();
                 continue;
             }
-            int added = deliver(player, delivery.hangar, left);
+            int added = deliver(player, delivery);
             if (added == CANCELLED) {
                 // Never mutate WAITING directly from a delivery while this iterator is live.
                 entries.remove();
@@ -132,23 +130,24 @@ public final class CraftDeliveries {
             if (added == 0) {
                 continue;
             }
-            long rest = delivery.remaining - added;
-            if (rest <= 0L) {
+            int rest = delivery.remaining - added;
+            if (rest <= 0) {
                 entries.remove();
             } else {
-                entry.setValue(new Delivery(delivery.player, delivery.hangar, rest, true, delivery.until));
+                entries.set(delivery.withRemaining(rest));
             }
         }
     }
 
-    private static int deliver(ServerPlayer player, Hangar hangar, int want) {
-        if (hangar.placed()) {
-            return deliverPlaced(player, hangar, want);
+    private static int deliver(ServerPlayer player, Delivery delivery) {
+        if (delivery.hangar.placed()) {
+            return deliverPlaced(player, delivery);
         }
-        return deliverPersonal(player, hangar, want);
+        return deliverPersonal(player, delivery);
     }
 
-    private static int deliverPersonal(ServerPlayer player, Hangar hangar, int want) {
+    private static int deliverPersonal(ServerPlayer player, Delivery delivery) {
+        Hangar hangar = delivery.hangar;
         ItemStack stack = WrightportPlaces.stack(player, hangar.kind, hangar.index);
         if (!(stack.getItem() instanceof PersonalWrightportItem)) {
             return CANCELLED;
@@ -159,7 +158,7 @@ public final class CraftDeliveries {
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return CANCELLED;
         }
-        List<ItemStack> delivered = pull(player, Math.min(room, want));
+        List<ItemStack> delivered = pull(player, delivery, Math.min(room, delivery.remaining));
         if (delivered.isEmpty()) {
             return 0;
         }
@@ -171,7 +170,8 @@ public final class CraftDeliveries {
         return delivered.size();
     }
 
-    private static int deliverPlaced(ServerPlayer player, Hangar hangar, int want) {
+    private static int deliverPlaced(ServerPlayer player, Delivery delivery) {
+        Hangar hangar = delivery.hangar;
         ServerLevel level = player.getServer().getLevel(hangar.dimension);
         if (level == null) {
             return CANCELLED;
@@ -189,7 +189,7 @@ public final class CraftDeliveries {
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
             return CANCELLED;
         }
-        List<ItemStack> delivered = pull(player, Math.min(room, want));
+        List<ItemStack> delivered = pull(player, delivery, Math.min(room, delivery.remaining));
         if (delivered.isEmpty()) {
             return 0;
         }
@@ -220,13 +220,12 @@ public final class CraftDeliveries {
         return swarm;
     }
 
-    private static List<ItemStack> pull(ServerPlayer player, int want) {
-        DigitalLink link = ItemSource.linkOf(player);
-        ServerLevel level = DigitalNetworks.levelOf(player, link == null ? null : link.pos());
-        if (level == null || want <= 0) {
-            return List.of();
-        }
-        return DigitalNetworks.extractWrights(player, level, link, want);
+    /** Takes only the variant that was ordered, so named and custom wrights stay in storage. */
+    private static List<ItemStack> pull(ServerPlayer player, Delivery delivery, int want) {
+        ServerLevel level = DigitalNetworks.levelOf(player, delivery.link.pos());
+        int taken = DigitalNetworks.extractExact(player, level, delivery.link, delivery.variant, want);
+        // Docking only reads the parts and name of each identical, single-item variant.
+        return java.util.Collections.nCopies(taken, delivery.variant);
     }
 
     public record Hangar(UUID owner, int kind, int index, ResourceKey<Level> dimension, BlockPos pos) {
@@ -243,6 +242,9 @@ public final class CraftDeliveries {
         }
     }
 
-    private record Delivery(UUID player, Hangar hangar, long remaining, boolean confirmed, long until) {
+    private record Delivery(UUID player, Hangar hangar, DigitalLink link, ItemStack variant, int remaining, long until) {
+        private Delivery withRemaining(int rest) {
+            return new Delivery(player, hangar, link, variant, rest, until);
+        }
     }
 }

@@ -12,11 +12,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -36,62 +35,72 @@ import com.wrights.WrightsMod;
 public final class GlobalBlueprintStore {
     private static GlobalBlueprintStore instance;
     private final Path target;
+    private final Function<CompoundTag, Schematic> decode;
+    /** Keep the original NBT when this pack lacks blocks. A compatible pack can load it normally. */
+    private final Map<UUID, CompoundTag> unavailable = new HashMap<>();
     private boolean pendingSave;
 
     private final Map<UUID, Schematic> schematics = new HashMap<>();
     private final BlueprintShelf shelf = new BlueprintShelf();
     /** True after a load that skipped something, so saves leave the last good backup alone. */
     private boolean protectBackup;
-    /**
-     * Blueprint ids that were in the file the last time this store read or wrote it. Anything in the
-     * file that is not in here was added by another Minecraft instance.
-     */
-    private final Set<UUID> onDisk = new HashSet<>();
+    /** Edits replace immutable schematic instances, so the baseline only needs references. */
+    private Map<UUID, Schematic> onDisk = Map.of();
+    private CompoundTag savedShelf;
     /** Identifies the file as this store last saw it, so an unchanged file is not read again. */
-    private record Stamp(FileTime modified, long bytes) {}
+    private record Stamp(FileTime modified, long bytes, Object fileKey) {}
     private Stamp diskStamp;
 
-    private GlobalBlueprintStore(Path target) {
+    private GlobalBlueprintStore(Path target, Function<CompoundTag, Schematic> decode) {
         this.target = target;
+        this.decode = decode;
     }
 
     private static Stamp stamp(Path path) {
         try {
             var attributes = Files.readAttributes(path, BasicFileAttributes.class);
-            return new Stamp(attributes.lastModifiedTime(), attributes.size());
+            return new Stamp(attributes.lastModifiedTime(), attributes.size(), attributes.fileKey());
         } catch (IOException ex) {
             return null;
         }
     }
 
-    private void noteOnDisk(Stamp stamp) {
-        onDisk.clear();
-        onDisk.addAll(schematics.keySet());
+    private void noteOnDisk(Stamp stamp, CompoundTag shelfTag) {
+        onDisk = Map.copyOf(schematics);
+        savedShelf = shelfTag;
         diskStamp = stamp;
     }
 
-    /**
-     * Another instance may have saved since this one loaded, and a plain save would overwrite its
-     * blueprints. Adds any the file has that this store has never seen. Blueprints deleted here stay
-     * deleted, and deletions made elsewhere are not copied, so the worst case is a blueprint that
-     * comes back rather than one that is lost.
-     */
-    private void mergeFromDisk() throws IOException {
+    /** Stage the merge separately so a failed write cannot apply local edits twice on retry. */
+    private GlobalBlueprintStore mergeFromDisk() throws IOException {
         if (Files.notExists(target) || (diskStamp != null && diskStamp.equals(stamp(target)))) {
-            return;
+            return this;
         }
-        Read other = read(target, target);
+        Read other = read(target, target, decode);
         if (other == null || !other.clean()) {
-            // A new, unreadable file may contain another instance's only copy of a design.
             throw new IOException("Blueprint library changed and could not be read cleanly");
         }
-        for (Schematic schematic : other.store().schematics.values()) {
-            UUID id = schematic.id();
-            if (!schematics.containsKey(id) && !onDisk.contains(id)) {
-                schematics.put(id, schematic);
-                WrightsMod.LOGGER.info("Kept blueprint {} that another Minecraft instance saved", id);
+        GlobalBlueprintStore latest = other.store();
+        latest.shelf.applyChanges(savedShelf, shelf);
+        for (UUID id : onDisk.keySet()) {
+            if (!schematics.containsKey(id)) {
+                latest.schematics.remove(id);
+                latest.shelf.forget(id);
+            } else if (!latest.schematics.containsKey(id) && !latest.unavailable.containsKey(id)
+                    && schematics.get(id) == onDisk.get(id)) {
+                latest.shelf.forget(id);
             }
         }
+        for (Schematic schematic : schematics.values()) {
+            UUID id = schematic.id();
+            if (onDisk.get(id) != schematic) {
+                if (latest.unavailable.containsKey(id)) {
+                    throw new IOException("Cannot overwrite a blueprint with unavailable blocks: " + id);
+                }
+                latest.schematics.put(id, schematic);
+            }
+        }
+        return latest;
     }
 
     public static synchronized GlobalBlueprintStore get() {
@@ -127,15 +136,19 @@ public final class GlobalBlueprintStore {
      * would replace it, so a copy is kept first, and the last good backup is used when it is better.
      */
     static GlobalBlueprintStore load(Path main) {
+        return load(main, tag -> Schematic.load(tag, BuiltInRegistries.BLOCK.asLookup()));
+    }
+
+    static GlobalBlueprintStore load(Path main, Function<CompoundTag, Schematic> decode) {
         Stamp before = stamp(main);
-        GlobalBlueprintStore store = choose(main);
-        store.noteOnDisk(before);
+        GlobalBlueprintStore store = choose(main, decode);
+        store.noteOnDisk(before, store.shelf.save());
         return store;
     }
 
-    private static GlobalBlueprintStore choose(Path main) {
+    private static GlobalBlueprintStore choose(Path main, Function<CompoundTag, Schematic> decode) {
         boolean present = Files.isRegularFile(main);
-        Read first = present ? read(main, main) : null;
+        Read first = present ? read(main, main, decode) : null;
         if (first != null && first.clean()) {
             return first.store();
         }
@@ -143,9 +156,9 @@ public final class GlobalBlueprintStore {
             keepCopy(main);
         }
         Path backup = backupFile(main);
-        Read second = Files.isRegularFile(backup) ? read(backup, main) : null;
+        Read second = Files.isRegularFile(backup) ? read(backup, main, decode) : null;
         if (second != null && second.clean()
-                && (first == null || second.store().schematics.size() > first.store().schematics.size())) {
+                && (first == null || second.store().totalCount() > first.store().totalCount())) {
             WrightsMod.LOGGER.warn("Using the Wrights blueprint backup {}", backup);
             // The main file on disk is the damaged one. The first save must not copy it over this backup.
             second.store().protectBackup = present;
@@ -154,14 +167,18 @@ public final class GlobalBlueprintStore {
         if (first != null) {
             return first.store();
         }
-        GlobalBlueprintStore recovered = second != null ? second.store() : new GlobalBlueprintStore(main);
+        GlobalBlueprintStore recovered = second != null ? second.store() : new GlobalBlueprintStore(main, decode);
         recovered.protectBackup = present || second != null;
         return recovered;
     }
 
+    private int totalCount() {
+        return schematics.size() + unavailable.size();
+    }
+
     /** Returns null when the file cannot be read at all. A bad entry is skipped and marks the read unclean. */
-    private static Read read(Path path, Path main) {
-        GlobalBlueprintStore store = new GlobalBlueprintStore(main);
+    private static Read read(Path path, Path main, Function<CompoundTag, Schematic> decode) {
+        GlobalBlueprintStore store = new GlobalBlueprintStore(main, decode);
         boolean clean = true;
         try {
             CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
@@ -174,10 +191,24 @@ public final class GlobalBlueprintStore {
             }
             for (int i = 0; i < schematics.size(); i++) {
                 try {
-                    Schematic schematic = Schematic.load(schematics.getCompound(i), BuiltInRegistries.BLOCK.asLookup());
-                    if (store.schematics.putIfAbsent(schematic.id(), schematic) != null) {
+                    CompoundTag raw = schematics.getCompound(i);
+                    UUID id = raw.getUUID("id");
+                    if (store.schematics.containsKey(id) || store.unavailable.containsKey(id)) {
                         clean = false;
-                        WrightsMod.LOGGER.warn("Duplicate blueprint {} in {}", schematic.id(), path);
+                        WrightsMod.LOGGER.warn("Duplicate blueprint {} in {}", id, path);
+                        continue;
+                    }
+                    if (!(raw.get("blocks") instanceof ListTag blocks)
+                            || (!blocks.isEmpty() && blocks.getElementType() != Tag.TAG_COMPOUND)) {
+                        throw new IllegalArgumentException("Missing or invalid block list");
+                    }
+                    Schematic schematic = decode.apply(raw);
+                    // Minecraft resolves unknown block ids to air, which Schematic.load filters out.
+                    if (schematic.blockCount() != blocks.size()) {
+                        store.unavailable.put(id, raw);
+                        WrightsMod.LOGGER.warn("Keeping blueprint {} hidden until its blocks are available", id);
+                    } else {
+                        store.schematics.put(id, schematic);
                     }
                 } catch (RuntimeException ex) {
                     clean = false;
@@ -215,8 +246,9 @@ public final class GlobalBlueprintStore {
     /**
      * Writes to a temporary file and swaps it in, so a crash mid-save leaves the old library
      * intact instead of a truncated one. The previous library is kept as {@code library.dat.bak}.
+     * Returns whether the library reached the disk.
      */
-    public synchronized void save() {
+    public synchronized boolean save() {
         pendingSave = true;
         try {
             Files.createDirectories(target.getParent());
@@ -227,21 +259,36 @@ public final class GlobalBlueprintStore {
                 if (lock == null) {
                     throw new IOException("Another instance is saving the blueprint library");
                 }
-                mergeFromDisk();
+                GlobalBlueprintStore merged = mergeFromDisk();
                 CompoundTag tag = new CompoundTag();
                 ListTag list = new ListTag();
-                for (Schematic schematic : schematics.values()) {
+                for (Schematic schematic : merged.schematics.values()) {
                     list.add(schematic.save());
                 }
+                list.addAll(merged.unavailable.values());
                 tag.put("schematics", list);
-                tag.put("shelf", shelf.save());
+                CompoundTag shelfTag = merged.shelf.save();
+                tag.put("shelf", shelfTag);
                 writeLibrary(tag);
+                if (merged != this) {
+                    schematics.clear();
+                    schematics.putAll(merged.schematics);
+                    unavailable.clear();
+                    unavailable.putAll(merged.unavailable);
+                    shelf.load(shelfTag);
+                }
                 protectBackup = false;
-                noteOnDisk(stamp(target));
+                noteOnDisk(stamp(target), shelfTag);
                 pendingSave = false;
             }
+            return true;
         } catch (IOException | OverlappingFileLockException ex) {
-            WrightsMod.LOGGER.warn("Could not save global Wrights blueprints to {}. Changes kept in memory for retry", target, ex);
+            if (!pendingSave) {
+                WrightsMod.LOGGER.warn("Saved {} but could not release the library lock cleanly", target, ex);
+                return true;
+            }
+            WrightsMod.LOGGER.warn("Could not save global Wrights blueprints to {}", target, ex);
+            return false;
         }
     }
 
@@ -284,12 +331,47 @@ public final class GlobalBlueprintStore {
         return shelf;
     }
 
-    public void putSchematic(Schematic schematic) {
+    public synchronized void putSchematic(Schematic schematic) {
+        if (unavailable.containsKey(schematic.id())) {
+            WrightsMod.LOGGER.warn("Cannot replace unavailable blueprint {}", schematic.id());
+            return;
+        }
         schematics.put(schematic.id(), schematic);
         save();
     }
 
-    public void removeSchematic(UUID id) {
+    /**
+     * Adds a blueprint only if it reaches the disk, for callers that delete the original afterwards.
+     * When the save fails the store goes back to what it held before.
+     */
+    public synchronized boolean putIfSaved(Schematic schematic) {
+        if (unavailable.containsKey(schematic.id())) {
+            return false;
+        }
+        boolean wasPending = pendingSave;
+        Schematic prior = schematics.put(schematic.id(), schematic);
+        CompoundTag previousShelf = null;
+        if (prior == null) {
+            // Commit the initial placement with the design. A second save would rotate the backup again.
+            previousShelf = shelf.save();
+            Map<UUID, String> names = new HashMap<>();
+            schematics.forEach((id, item) -> names.put(id, item.name()));
+            shelf.placeAfter(schematic.id(), false, null, null, names);
+        }
+        if (save()) {
+            return true;
+        }
+        if (prior == null) {
+            schematics.remove(schematic.id());
+            shelf.load(previousShelf);
+        } else {
+            schematics.put(prior.id(), prior);
+        }
+        pendingSave = wasPending;
+        return false;
+    }
+
+    public synchronized void removeSchematic(UUID id) {
         if (schematics.remove(id) != null) {
             shelf.forget(id);
             save();

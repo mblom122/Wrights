@@ -181,6 +181,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.jobs.p1"),
                     line("H", "help.wrights.jobs.h2"),
                     line("P", "help.wrights.jobs.p2"),
+                    line("P", "help.wrights.jobs.p_history"),
                     line("H", "help.wrights.jobs.h3"),
                     line("P", "help.wrights.jobs.p_running"),
                     line("P", "help.wrights.jobs.p_stalled"),
@@ -219,6 +220,7 @@ public final class HelpTopics {
                     line("H", "help.wrights.hangar.h1"),
                     line("P", "help.wrights.hangar.p1"),
                     line("P", "help.wrights.hangar.p2"),
+                    line("P", "help.wrights.hangar.p_orders"),
                     line("P", "help.wrights.hangar.p3"),
                     line("K", "Click|Corner click|Right-click|Shift+Click"),
                     line("H", "help.wrights.hangar.h2"),
@@ -281,6 +283,7 @@ public final class HelpTopics {
                     line("H", "help.wrights.library.h2"),
                     line("P", "help.wrights.library.p_world"),
                     line("P", "help.wrights.library.p_global"),
+                    line("P", "help.wrights.library.p_restore"),
                     line("P", "help.wrights.library.p_transfer"),
                     line("T", "help.wrights.library.tip")
             };

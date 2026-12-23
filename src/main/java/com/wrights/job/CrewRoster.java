@@ -1260,6 +1260,29 @@ public final class CrewRoster {
             }
             return false;
         }
+        startCrew(player, library, job, units, sizeX, sizeY, sizeZ);
+        HandSlices.evenOut(job, schematic);
+        return job.hasCrew();
+    }
+
+    /** Undo may outlive the source schematic. Split its refund positions among available wrights. */
+    static boolean assignUndoCrew(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        bindCrewIds(player, library);
+        if (refuseAtWorkingCap(player, library, job)) {
+            return false;
+        }
+        int wanted = Math.min(Math.max(1, job.crewQuota()), Math.min(job.refundCount(), WrightsConfig.maxWrightsPerJob(job)));
+        List<WrightHomes.FreeWright> units = freeUnits(player, library, job, wanted);
+        if (units.isEmpty()) {
+            tellNoCrew(player, job, false);
+            return false;
+        }
+        startCrew(player, library, job, units, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ());
+        return true;
+    }
+
+    private static void startCrew(ServerPlayer player, SchematicLibrary library, BuildJob job,
+            List<WrightHomes.FreeWright> units, int sizeX, int sizeY, int sizeZ) {
         List<Integer> rotors = new ArrayList<>();
         List<UUID> ids = new ArrayList<>();
         for (WrightHomes.FreeWright unit : units) {
@@ -1274,7 +1297,6 @@ public final class CrewRoster {
             job.hands().get(i).fit(units.get(i).unit().parts());
         }
         job.setCrewQuota(ids.size());
-        HandSlices.evenOut(job, schematic);
-        return job.hasCrew();
+        job.refreshCrewSource();
     }
 }

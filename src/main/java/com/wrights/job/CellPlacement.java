@@ -66,7 +66,7 @@ public final class CellPlacement {
                     continue;
                 }
                 Schematic.Entry entry = schematic.entry(i);
-                if (job.outsideClip(entry)) {
+                if (job.outsideClip(entry) || job.isSettled(entry.x(), entry.y(), entry.z())) {
                     done[i] = true;
                     progress = true;
                     continue;
@@ -291,7 +291,8 @@ public final class CellPlacement {
                 : java.util.List.of();
         BlockState existing = level.getBlockState(pos);
         if (existing.equals(state)) {
-            applyEntryNbt(level, player, job, pos, entry);
+            // This block was already here. Applying default components or a settings-only
+            // tag can empty a player's container even when replacing stored blocks is off.
             clearPlacedGhost(player, job, entry);
             return PlaceResult.DONE;
         }

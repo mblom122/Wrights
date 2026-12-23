@@ -6,6 +6,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.ObjLongConsumer;
 import java.util.concurrent.Future;
 
 import net.minecraft.core.BlockPos;
@@ -54,6 +55,7 @@ import com.wrights.item.WrightItem;
 import com.wrights.storage.DigitalAccess;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
+import com.wrights.storage.ItemSource;
 
 public final class Ae2DigitalAccess implements DigitalAccess {
     private static final ResourceLocation WAP = ResourceLocation.fromNamespaceAndPath("ae2", "wireless_access_point");
@@ -84,18 +86,16 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     @Override
-    public long count(ServerLevel level, GlobalPos pos, Item item) {
+    public void forEachStored(ServerLevel level, GlobalPos pos, ObjLongConsumer<Item> visitor) {
         IGrid grid = grid(level, pos);
         if (grid == null) {
-            return 0L;
+            return;
         }
-        long total = 0L;
         for (var entry : grid.getStorageService().getCachedInventory()) {
-            if (entry.getKey() instanceof AEItemKey itemKey && itemKey.getItem() == item) {
-                total += entry.getLongValue();
+            if (entry.getKey() instanceof AEItemKey itemKey) {
+                visitor.accept(itemKey.getItem(), entry.getLongValue());
             }
         }
-        return total;
     }
 
     @Override
@@ -129,6 +129,16 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public int extractExact(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack variant, int count) {
+        IGrid grid = grid(level, pos);
+        AEItemKey key = AEItemKey.of(variant);
+        if (grid == null || key == null || count <= 0) {
+            return 0;
+        }
+        return (int) grid.getStorageService().getInventory().extract(key, count, Actionable.MODULATE, IActionSource.ofPlayer(player));
+    }
+
+    @Override
     public long insert(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack stack) {
         IGrid grid = grid(level, pos);
         if (grid == null || stack.isEmpty()) {
@@ -144,23 +154,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     @Override
     public boolean craftable(ServerLevel level, GlobalPos pos, Item item) {
         IGrid grid = grid(level, pos);
-        if (grid == null) {
-            return false;
-        }
-        ICraftingService crafting = grid.getCraftingService();
-        AEItemKey plain = AEItemKey.of(item);
-        if (plain != null && crafting.isCraftable(plain)) {
-            return true;
-        }
-        if (item == ModItems.WRIGHT.get()) {
-            for (ItemStack variant : WrightItem.variants()) {
-                AEItemKey key = AEItemKey.of(variant);
-                if (key != null && crafting.isCraftable(key)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return grid != null && craftKey(grid, item) != null;
     }
 
     @Override
@@ -174,7 +168,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             return false;
         }
         if (grid.getCraftingService().isRequesting(key)) {
-            return true;
+            return CraftDeliveries.alreadyRunning(player, item);
         }
         CraftKey craftKey = new CraftKey(player.getUUID(), pos, item);
         long now = level.getServer().getTickCount();
@@ -185,7 +179,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         }
         Long accepted = ACCEPTED_UNTIL.get(craftKey);
         if ((accepted != null && now < accepted) || PENDING.containsKey(craftKey)) {
-            return true;
+            return CraftDeliveries.alreadyRunning(player, item);
         }
         // Patterns are only visited when the request names a machine on the network.
         // A player source has no machine, so the plan used to ignore the pattern provider.
@@ -194,14 +188,13 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         if (node == null) {
             return false;
         }
-        IActionSource src = IActionSource.ofPlayer(player);
         Future<ICraftingPlan> future = grid.getCraftingService().beginCraftingCalculation(
                 level,
                 new NetworkRequester(node),
                 key,
                 amount,
                 CalculationStrategy.CRAFT_LESS);
-        PENDING.put(craftKey, new PendingCraft(craftKey, future, src, amount));
+        PENDING.put(craftKey, new PendingCraft(craftKey, key, CraftDeliveries.active(), future, grid, amount));
         return true;
     }
 
@@ -236,7 +229,6 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             } catch (RuntimeException ex) {
                 WrightsMod.LOGGER.warn("AE2 craft request failed", ex);
                 ServerPlayer player = server.getPlayerList().getPlayer(craft.key.player);
-                CraftDeliveries.cancel(craft.key.player);
                 tell(server, player, craft, Component.translatable(
                         "message.wrights.digital_craft_failed_reason", Component.literal(shortReason(ex))));
             }
@@ -258,7 +250,6 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             }
             WrightsMod.LOGGER.warn("AE2 craft plan failed", ex);
             Throwable cause = ex.getCause() == null ? ex : ex.getCause();
-            CraftDeliveries.cancel(craft.key.player);
             tell(server, player, craft, Component.translatable(
                     "message.wrights.digital_craft_failed_reason", Component.literal(shortReason(cause))));
             return;
@@ -267,14 +258,18 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             return;
         }
         if (plan == null) {
-            CraftDeliveries.cancel(craft.key.player);
             tell(server, player, craft, Component.translatable("message.wrights.digital_craft_incomplete", new ItemStack(craft.key.item).getHoverName()));
             return;
         }
         ServerLevel level = server.getLevel(craft.key.pos.dimension());
         IGrid grid = level == null ? null : grid(level, craft.key.pos);
-        if (grid == null) {
-            CraftDeliveries.cancel(craft.key.player);
+        // A calculation may finish after the controller is rebound or its grid is replaced.
+        DigitalLink link = new DigitalLink(DigitalLink.Kind.AE2, craft.key.pos);
+        if (craft.hangar != null && !link.equals(ItemSource.linkOf(player))) {
+            tell(server, player, craft, "message.wrights.craft_link_changed");
+            return;
+        }
+        if (grid == null || grid != craft.originalGrid) {
             tell(server, player, craft, "message.wrights.digital_offline");
             return;
         }
@@ -283,14 +278,14 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         boolean noCpu = !cpuFree(grid.getCraftingService(), plan);
         ICraftingSubmitResult result = null;
         if (!plan.simulation()) {
-            result = grid.getCraftingService().submitJob(plan, null, null, false, craft.source);
+            result = grid.getCraftingService().submitJob(plan, null, null, false, IActionSource.ofPlayer(player));
             if (result.successful()) {
                 ACCEPTED_UNTIL.put(craft.key, server.getTickCount() + 40L);
                 long planned = plan.finalOutput() == null ? craft.amount : Math.max(0L, plan.finalOutput().amount());
                 if (planned <= 0L) {
                     planned = craft.amount;
                 }
-                CraftDeliveries.accepted(player, craft.key.item, planned, craft.amount);
+                CraftDeliveries.accepted(player, link, craft.hangar, craft.output.toStack(), planned, craft.amount);
                 return;
             }
             CraftingSubmitErrorCode code = result.errorCode();
@@ -314,7 +309,6 @@ public final class Ae2DigitalAccess implements DigitalAccess {
                 missingIds(plan),
                 result == null || result.errorCode() == null ? "-" : result.errorCode(),
                 result == null || result.errorDetail() == null ? "-" : result.errorDetail());
-        CraftDeliveries.cancel(craft.key.player);
         tell(server, player, craft, reason);
     }
 
@@ -535,6 +529,12 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         return stacks;
     }
 
+    // Cache immutable keys only. Pattern availability belongs to the live grid.
+    private static final class WrightKeys {
+        static final List<AEItemKey> ALL = WrightItem.variants().stream()
+                .map(AEItemKey::of).filter(java.util.Objects::nonNull).distinct().toList();
+    }
+
     private static AEItemKey craftKey(IGrid grid, Item item) {
         ICraftingService crafting = grid.getCraftingService();
         AEItemKey plain = AEItemKey.of(item);
@@ -542,9 +542,8 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             return plain;
         }
         if (item == ModItems.WRIGHT.get()) {
-            for (ItemStack variant : WrightItem.variants()) {
-                AEItemKey key = AEItemKey.of(variant);
-                if (key != null && crafting.isCraftable(key)) {
+            for (AEItemKey key : WrightKeys.ALL) {
+                if (crafting.isCraftable(key)) {
                     return key;
                 }
             }
@@ -590,7 +589,9 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     private record CraftKey(UUID player, GlobalPos pos, Item item) {
     }
 
-    private record PendingCraft(CraftKey key, Future<ICraftingPlan> future, IActionSource source, long amount) {
+    /** {@code hangar} is null when the order did not come from a hangar. */
+    private record PendingCraft(CraftKey key, AEItemKey output, CraftDeliveries.Hangar hangar, Future<ICraftingPlan> future,
+            IGrid originalGrid, long amount) {
     }
 
     /**

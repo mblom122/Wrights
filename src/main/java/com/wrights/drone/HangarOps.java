@@ -943,18 +943,10 @@ public final class HangarOps {
         }
         var link = ItemSource.linkOf(player);
         var level = DigitalNetworks.levelOf(player, link == null ? null : link.pos());
-        boolean wright = item == ModItems.WRIGHT.get();
-        if (wright) {
-            CraftDeliveries.expect(player, amount);
-        }
-        boolean ordered = level != null && DigitalNetworks.requestCraft(player, level, link, item, amount);
-        if (!ordered) {
-            if (wright) {
-                CraftDeliveries.cancel(player.getUUID());
-            }
+        if (level == null || !DigitalNetworks.requestCraft(player, level, link, item, amount)) {
             return false;
         }
-        if (!wright) {
+        if (item != ModItems.WRIGHT.get()) {
             noteUse(item, 0, (int) Math.min(Integer.MAX_VALUE, amount));
         }
         return true;
