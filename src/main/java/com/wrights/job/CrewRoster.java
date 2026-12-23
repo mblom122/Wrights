@@ -437,7 +437,9 @@ public final class CrewRoster {
             sizeY = Math.max(1, job.spanY());
             sizeZ = Math.max(1, job.spanZ());
         }
-        int useful = WrightsConfig.usefulCrewFor(blocks, sizeX, sizeY, sizeZ, WrightTier.APEX);
+        int useful = job.kind() == BuildJob.Kind.SHAPE
+                ? ShapeJobs.usefulCrew(job, blocks, WrightTier.APEX)
+                : WrightsConfig.usefulCrewFor(blocks, sizeX, sizeY, sizeZ, WrightTier.APEX);
         return Math.min(useful, WrightsConfig.maxWrightsPerJob(job));
     }
 
@@ -472,7 +474,9 @@ public final class CrewRoster {
             sizeY = Math.max(1, job.spanY());
             sizeZ = Math.max(1, job.spanZ());
         }
-        int useful = WrightsConfig.usefulCrewFor(blocks, sizeX, sizeY, sizeZ, fabricator);
+        int useful = job.kind() == BuildJob.Kind.SHAPE
+                ? ShapeJobs.usefulCrew(job, blocks, fabricator)
+                : WrightsConfig.usefulCrewFor(blocks, sizeX, sizeY, sizeZ, fabricator);
         return Math.min(useful, WrightsConfig.maxWrightsPerJob(job));
     }
 

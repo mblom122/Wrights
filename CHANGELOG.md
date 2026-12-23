@@ -13,6 +13,7 @@
 
 ### Changes
 
+- **Crews split Shape jobs better.** A tall, thin column now gets as many wrights as a line of the same length instead of one. Neighbours start at opposite ends and meet in the middle. Thin walls are always divided along their length. A shape that one wright can build from one spot still gets one wright.
 - **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. Scroll to pick one, click to see its modes, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
   - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.

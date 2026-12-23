@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.blueprint.BoxEdits;
+import com.wrights.blueprint.ShapeCrew;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightTier;
@@ -40,12 +41,6 @@ import com.wrights.util.Messages;
 public final class ShapeJobs {
     private ShapeJobs() {
     }
-
-    /**
-     * Shape/Exchange crew tiles. Wrights finish a local cube (cluster multi-place) before the next,
-     * instead of everyone chasing one shared scan line through a 200³ box.
-     */
-    static final int SHAPE_CUBE = 16;
 
     /** On only in the build measurement run. A false constant, so normal play does not pay for the counters. */
     private static final boolean MEASURE = Boolean.getBoolean("wrights.measure");
@@ -195,7 +190,7 @@ public final class ShapeJobs {
         }
         int workBlocks = exchangeWork != null ? Math.max(1, exchangeWork.blockCount()) : Math.max(1, job.total());
         int room = Math.min(
-                WrightsConfig.usefulCrewFor(workBlocks, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ(),
+                usefulCrew(job, workBlocks,
                         WrightHomes.bestFabricator(player, id -> !CrewRoster.claimedByOther(player, SchematicLibrary.get(player.getServer()), null, id))),
                 WrightsConfig.maxWrightsPerJob(job));
         int wanted = drones > 0 ? Math.min(drones, room) : room;
@@ -546,8 +541,7 @@ public final class ShapeJobs {
         }
         int fitted = stations > 0
                 ? stations
-                : WrightsConfig.usefulCrewFor(
-                        Math.max(1, job.total()), job.boxSizeX(), job.boxSizeY(), job.boxSizeZ(), bestFabricator);
+                : usefulCrew(job, Math.max(1, job.total()), bestFabricator);
         int room = Math.min(fitted, WrightsConfig.maxWrightsPerJob(job));
         int wanted = Math.max(1, Math.min(requested > 0 ? requested : room, room));
         ServerLevel level = player.getServer().getLevel(job.dimension());
@@ -1843,6 +1837,12 @@ public final class ShapeJobs {
         }
     }
 
+    /** {@link ShapeCrew#useful} for this job's box. */
+    static int usefulCrew(BuildJob job, int blocks, int fabricator) {
+        return ShapeCrew.useful(blocks, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ(), job.shapeHollow(), job.shapeKind(),
+                fabricator, WrightTier.operationReachSqr(fabricator));
+    }
+
     /** Predefined stand count for a small shape. {@code 0} leaves crew sizing alone. */
     private static int smallBoxCrew(BuildJob job, int fabricator) {
         if (job == null) {
@@ -2025,7 +2025,11 @@ public final class ShapeJobs {
         int[] candidates = compact ? new int[Math.min(total, scanCap)] : null;
         int candidateCount = 0;
         int from = Math.max(0, hand.cursor);
-        for (int i = from; i < total && examined < scanCap; i++) {
+        // On a line the first open cell is the end of the share, so scanning backwards starts at the far end.
+        boolean backwards = !compact && job.hands().size() > 1
+                && ShapeCrew.startsAtFarEnd(hand.lane, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ());
+        for (int step = 0; step < total - from && examined < scanCap; step++) {
+            int i = backwards ? total - 1 - step : from + step;
             BlockPos pos = job.scanPosAt(i);
             int lx = pos.getX() - job.min().getX();
             int ly = pos.getY() - job.min().getY();
@@ -2798,27 +2802,11 @@ public final class ShapeJobs {
         int sx = Math.max(1, job.boxSizeX());
         int sy = Math.max(1, job.boxSizeY());
         int sz = Math.max(1, job.boxSizeZ());
-        int cube = shapeCubeSize(sx, sy, sz);
-        int nx = Math.max(1, (sx + cube - 1) / cube);
-        int ny = Math.max(1, (sy + cube - 1) / cube);
-        int nz = Math.max(1, (sz + cube - 1) / cube);
-        boolean alongX = nx >= nz && nx >= ny;
-        boolean alongZ = !alongX && nz >= ny;
-        int spanCubes = alongX ? nx : (alongZ ? nz : ny);
-        return new ShapeStrip(sx, sy, sz, cube, nx, ny, nz, alongX, alongZ, spanCubes);
+        ShapeCrew.Axis axis = ShapeCrew.cutAxis(sx, sy, sz);
+        return new ShapeStrip(sx, sy, sz, axis == ShapeCrew.Axis.X, axis == ShapeCrew.Axis.Z);
     }
 
-    private record ShapeStrip(
-            int sx, int sy, int sz, int cube, int nx, int ny, int nz,
-            boolean alongX, boolean alongZ, int spanCubes) {
-    }
-
-    private static int shapeCubeSize(int sx, int sy, int sz) {
-        int maxSide = Math.max(sx, Math.max(sy, sz));
-        if (maxSide <= SHAPE_CUBE) {
-            return Math.max(1, maxSide);
-        }
-        return SHAPE_CUBE;
+    private record ShapeStrip(int sx, int sy, int sz, boolean alongX, boolean alongZ) {
     }
 
     /** Next Shape/Exchange cell that still needs a payment block, or null when nothing is left. */

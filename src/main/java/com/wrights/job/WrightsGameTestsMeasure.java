@@ -187,8 +187,13 @@ public final class WrightsGameTestsMeasure {
             if (run == null) {
                 return;
             }
-            run.sample(took);
-            if (!run.done()) {
+            if (!run.over) {
+                run.sample(took);
+                run.over = run.done();
+                return;
+            }
+            // Sand that was not hung would only start to fall after its scheduled tick.
+            if (run.rest-- > 0) {
                 return;
             }
             String row = run.row();
@@ -226,6 +231,8 @@ public final class WrightsGameTestsMeasure {
             private final Shapes.Bounds box;
             private final BlockPos center;
             private BuildJob job;
+            private boolean over;
+            private int rest = 10;
             private int ticks;
             private int lastPlacedAt;
             private int placed;
