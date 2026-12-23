@@ -47,6 +47,11 @@ public final class ShapeJobs {
      */
     static final int SHAPE_CUBE = 16;
 
+    /** On only in the build measurement run. A false constant, so normal play does not pay for the counters. */
+    private static final boolean MEASURE = Boolean.getBoolean("wrights.measure");
+    static long cellChecks;
+    static long stateChecks;
+
     /**
      * Start a streaming shape build: store formula params and place cells each tick.
      * Never materializes a full BlockPos / Schematic.Entry list.
@@ -2191,6 +2196,9 @@ public final class ShapeJobs {
             com.wrights.blueprint.Shapes.Kind shapeKind,
             BlockPos shapePinLocal,
             boolean onlyOwned) {
+        if (MEASURE) {
+            cellChecks++;
+        }
         if (index < 0 || index >= job.total()) {
             return ShapeCell.BLOCKED;
         }
@@ -2225,6 +2233,9 @@ public final class ShapeJobs {
         }
         if (!level.mayInteract(player, pos) || !CellPlacement.canBuild(player, level, pos)) {
             return ShapeCell.SKIP;
+        }
+        if (MEASURE) {
+            stateChecks++;
         }
         BlockState current = level.getBlockState(pos);
         if (job.exchangeJob()) {

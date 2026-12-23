@@ -19,7 +19,8 @@ group = mod_group_id
 
 // The project stays on Google Drive. Compiled output and the Minecraft world live on
 // the local disk, because a Drive hiccup while saving a chunk closes the game.
-def localDev = file("${System.getProperty('user.home')}/AppData/Local/Wrights")
+// -PwrightsLocalDev=<folder> gives a second work copy its own output and world.
+def localDev = file(providers.gradleProperty('wrightsLocalDev').getOrElse("${System.getProperty('user.home')}/AppData/Local/Wrights"))
 layout.buildDirectory.set(new File(localDev, "build"))
 
 sourceSets.main.resources {
@@ -96,6 +97,15 @@ neoForge {
             environment 'APPDATA', new File(gameTestDir, 'appdata').absolutePath
         }
 
+        // Measures how fast crews build Shape jobs. Slow, so it is not part of the normal test run.
+        buildMeasure {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'wrights_measure'
+            systemProperty 'wrights.measure', 'true'
+            systemProperty 'wrights.measure.out', new File(localDev, 'build/measure').absolutePath
+            environment 'APPDATA', new File(gameTestDir, 'appdata').absolutePath
+        }
+
         data {
             data()
             // example of overriding the workingDirectory set in configureEach above, uncomment if you want to use it
@@ -107,7 +117,7 @@ neoForge {
 
         // applies to all the run configs above
         configureEach {
-            gameDirectory = name == 'gameTestServer' ? gameTestDir : new File(localDev, 'run')
+            gameDirectory = name in ['gameTestServer', 'buildMeasure'] ? gameTestDir : new File(localDev, 'run')
 
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
@@ -240,7 +250,7 @@ tasks.withType(JavaCompile).configureEach {
 
 // A loader failure can exit successfully before the game test server even starts.
 // Require the current run's completion marker, including a positive test count.
-tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configureEach {
     def testDir = gameTestDir
     def report = new File(testDir, 'logs/latest.log')
     long previous = 0L
@@ -260,7 +270,7 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 // Keep developer tools, integration tests and the test structure out of the release.
 tasks.named('jar', Jar) {
     exclude 'com/wrights/client/DevShots*.class', 'com/wrights/client/DevShotSteps*.class'
-    exclude 'com/wrights/job/WrightsGameTests*.class', 'data/wrights/structure/test_empty.nbt'
+    exclude 'com/wrights/job/WrightsGameTests*.class', 'data/wrights*/structure/test_empty.nbt'
 }
 
 tasks.withType(Test).configureEach {
