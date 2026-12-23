@@ -16,6 +16,12 @@ public final class ResearchQueue {
     private ResearchQueue() {
     }
 
+    /** Switching puts the active project back in line. It must not evict the last waiting project. */
+    public static boolean canPick(ResearchNode node, long mask, ResearchNode target, List<ResearchNode> waiting) {
+        return node != null && (node == target || (node.available(mask)
+                && (target == null || waiting.size() < MAX || waiting.contains(node))));
+    }
+
     /** True when {@code node} may join the end of {@code waiting}: each project it needs is done, being worked on, or ahead of it. */
     public static boolean canQueue(ResearchNode node, long mask, ResearchNode target, List<ResearchNode> waiting) {
         if (node == null || node.done(mask) || node == target || waiting.contains(node) || waiting.size() >= MAX) {

@@ -1,5 +1,8 @@
 {
   "values": [
-    "mekanism:chargepad"
+    {
+      "id": "mekanism:chargepad",
+      "required": false
+    }
   ]
 }

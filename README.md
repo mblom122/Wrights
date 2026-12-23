@@ -2,32 +2,56 @@
 
 A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Mark a structure, save it as a blueprint, and send a wright to build it from your inventory, a bound chest, or a linked digital network. Mirror can repeat the block in your other hand, or a whole blueprint, around an anchor.
 
-Curios is required. The personal wrightport uses that slot.
+## Your first job in Survival
 
-## Playing
+1. Craft a **Wright Controller**, a **Wrightport** and a **Scout** wright. The crafting grid below uses four matching Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head.
+2. Place the two-block Wrightport and right-click either half to open the hangar. Put the wright in a free bay. Supply Forge Energy through either half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
+3. With the controller in hand, open the hangar, choose **Bind Chest** and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
+4. Hold the controller and press **B**. Start with **Place** inside the port's boundary. The Help page under Options covers the controls for each tool.
 
-Hold the **Wright Controller**. **Ctrl + Shift + scroll** changes mode: Build, Jobs, Info, and Link. Inside Build, **Shift + scroll** picks the tool: New template, Use template, Place, Mirror, Shape, Exchange, or Bind inventory. Press **B** to open the menu on the page for your current mode. The in-game Help page under Options covers every tool.
+| Left | Middle | Right |
+| --- | --- | --- |
+| Rotor | Power Core | Rotor |
+| | Chassis | |
+| Rotor | Fabricator Head | Rotor |
 
-**New** marks a blueprint. Two corners, a dragged box, or a box you slide into place. Chests and machines can be saved empty, with their settings, or, in Creative, as an exact copy.
+The five tiers are Scout, Ranger, Vector, Tempest and Apex. The chassis sets the highest tier you can fit. Rotors control flight speed, the head controls work rate and reach, and the core reduces energy use. You can fit parts one by one in the hangar. A wright needs all four matching rotors, a head and a core to fly.
 
-**Build** places a blueprint. A hologram follows where you look. The list shows every block and where it will come from. Survival spends those items. Creative builds for free. A job waits in the queue when no wright is free.
+## Research and upgrades
 
-**Mirror** uses an anchor. Ctrl-right-click a block face to set it, and Ctrl-right-click air to clear it. Blocks mode places the block in your other hand. Blueprints mode builds mirrored copies of the blueprint you are placing. A slider makes 1 to 32 copies around the anchored face, or the copy can mirror through the middle of the anchor on X, Y, and Z. Breaking a block can send wrights to mine the copies as one job.
+Place a **Research Lab**, insert **Research Samples** and choose a project. By default the lab uses one sample every 15 seconds while its chunk is loaded. It can work on one project and queue four more. Each player has their own research.
 
-**Shape**, **Exchange**, and **Place** build spheres, rings, floors, walls, beams, stairs, and more from a material palette, or swap the blocks inside a volume.
+- **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
+- **Mining** unlocks Quarry, Tunnel and Stairs. Research Mining and Controller Modules before Scanning to find and mine ores with a Scanning Module.
+- Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
+- Each port starts with four bays and 250,000 FE by default. Research and fit Wright Bay Upgrades and Energy Upgrades to reach ten bays and 1,000,000 FE. See [Wrightport energy](ENERGY.md) for modules, block costs and server settings.
 
-Wrights live in a **wrightport**: a personal one worn in the Curios slot, or a two-block tower placed in the world. Right-click either to open its hangar, where you add wrights and fit parts. Each wright has a Rotor Assembly (flight speed), a Fabricator Head (actions per tick and reach), and a Power Core (energy efficiency), in tiers from Scout to Apex.
+Creative mode and a Creative Wright Controller bypass research. The server can also disable research.
 
-Wrightports spend Forge Energy for every block. A placed wrightport takes FE from cables. A personal one draws from the batteries you carry. When a job runs out of blocks or energy, it stalls, the crew flies home, and the job resumes on its own once supply returns.
+## Controller
+
+With the controller in hand, **Ctrl + Shift + scroll** switches between Build, Mining, Jobs, Info and Link / Bind. **Shift + scroll** cycles through tools and continues to the next mode at the end of the list. **B** opens the menu.
+
+**New template** marks a blueprint. Select two corners or drag a box. Move lets you reposition the box before saving. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
+
+**Use template** places a blueprint. A hologram follows where you look. The list shows every block and where it will come from. Survival spends those items. Creative builds for free. A job waits in the queue when no wright is free.
+
+**Mirror** uses an anchor. Ctrl-right-click a block face to set it, and Ctrl-right-click air to clear it. Blocks mode places the block in your other hand. Blueprints mode builds mirrored copies of the blueprint you are placing. Choose up to 32 copies around the anchored face, or mirror across the X, Y and Z axes. Breaking a block can send wrights to mine the copies as one job.
+
+**Place** builds paths, bridges and stairs. **Shape** builds forms such as spheres, rings and walls from a material palette.
+
+**Exchange** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
+
+When a job runs out of blocks or energy, its crew flies home. The job waits for supplies and resumes automatically.
 
 ## Requirements
 
 - Minecraft 1.21.1
 - NeoForge 21.1 or newer
-- Curios API
+- Curios API 9.2 or newer for NeoForge 1.21.1
 - Java 21
 
-Jade, JEI, Applied Energistics 2, Refined Storage, and Mekanism are optional. AE2 links from a wireless access point. Refined Storage links from Link mode.
+Optional integrations include Jade, JEI, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+. AE2 links from a wireless access point. Refined Storage links from Link mode.
 
 Server limits live in the world's `serverconfig/wrights-server.toml`.
 
@@ -37,13 +61,28 @@ All Rights Reserved. You can read this source. Republishing the mod or the code 
 
 ## Development
 
+Use Java 21. On Windows run the Gradle wrapper with `.\gradlew.bat`. On Linux or macOS use `./gradlew`.
+
+| Task | What it checks |
+| --- | --- |
+| `build` | Compiles the mod, runs the JUnit tests and packages the release jar. |
+| `runGameTestServer -PwrightsMinimal` | Starts a dedicated NeoForge test server with Curios and runs the in-game regression tests. |
+| `runGameTestServer` | Repeats the tests with the optional development mods, including AE2. |
+| `runGameTestServer -PwrightsRefinedStorage` | Adds Refined Storage and tests both storage adapters together. |
+
+Each server run uses its own world and blueprint directory under the Gradle build directory and exits after the tests. Look for `logs/latest.log` under `gametest-minimal`, `gametest-integrations` or `gametest-storage`. Test fixtures and screenshot automation are excluded from the release jar.
+
 `gradlew runClient` opens the test instance. The first run needs a network connection so Gradle can download Minecraft, NeoForge, and a Java 21 toolchain.
 
-In a new world with cheats:
+In a new world with cheats, these commands give you a controller and a complete Scout crew for a quick test.
 
 ```
 /gamemode creative
 /give @s wrights:controller
+/give @s wrights:personal_wrightport
+/give @s wrights:wright
 ```
+
+Right-click the Personal Wrightport and put the wright into a free bay before starting a job.
 
 `gradlew isolatedPack` writes the jar to `modpack/mods`. That instance still needs Curios beside it. Install Jade too when you want the wright tooltip.

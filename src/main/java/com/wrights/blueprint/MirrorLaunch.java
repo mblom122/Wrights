@@ -420,7 +420,8 @@ public final class MirrorLaunch {
         if (stack.isEmpty()) {
             return;
         }
-        if (player.getInventory().add(stack) || stack.isEmpty()) {
+        player.getInventory().add(stack);
+        if (stack.isEmpty()) {
             return;
         }
         ServerLevel level = player.serverLevel();

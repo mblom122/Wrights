@@ -643,10 +643,12 @@ public final class JobManager {
                 && pos.getZ() >= min.getZ() && pos.getZ() <= maxZ;
     }
 
-    private static boolean openStand(ServerLevel level, BlockPos feet) {
-        BlockState legs = level.getBlockState(feet);
-        BlockState head = level.getBlockState(feet.above());
-        return !legs.blocksMotion() && !head.blocksMotion() && !level.isOutsideBuildHeight(feet);
+    static boolean openStand(ServerLevel level, BlockPos feet) {
+        BlockPos head = feet.above();
+        return !level.isOutsideBuildHeight(feet) && !level.isOutsideBuildHeight(head)
+                && level.getWorldBorder().isWithinBounds(feet)
+                && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                && level.getBlockState(head).getCollisionShape(level, head).isEmpty();
     }
 
     public static void startCopy(ServerPlayer player, ItemStack stack, ControllerData data) {
@@ -1665,12 +1667,13 @@ public final class JobManager {
         if (HoverWork.approachStand(drone, null, stand, job)) {
             return;
         }
-        if (HoverWork.burstRemove(level, player, library, job, null, drone, stand) == HoverWork.Result.CHUNK) {
-                    if (job.tickMessage()) {
-                        noteChunk(player, library, job);
-                    }
-                    return;
-                }
+        HoverWork.Result result = HoverWork.burstRemove(level, player, library, job, null, drone, stand);
+        if (result != HoverWork.Result.DONE) {
+            if (result == HoverWork.Result.CHUNK && job.tickMessage()) {
+                noteChunk(player, library, job);
+            }
+            return;
+        }
         if (!job.hungFalls().isEmpty()) {
             CellPlacement.scrubHangRegion(level, job);
         }
@@ -1681,34 +1684,55 @@ public final class JobManager {
         }
     }
 
-    static void removeOne(ServerLevel level, ServerPlayer player, BuildJob job, BlockPos pos, BuildJob.Refund refund, boolean quiet) {
+    /** False when undo stopped with this refund still pending, waiting for the original block. */
+    static boolean removeOne(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job,
+            BuildJob.Hand hand, BlockPos pos, BuildJob.Refund refund, boolean quiet) {
         BlockState current = level.getBlockState(pos);
-        if (current.getBlock() != refund.state().getBlock()) {
+        if (current.getBlock() != refund.state().getBlock() || !CellPlacement.canBuild(player, level, pos)
+                || !CellPlacement.allowBreak(player, level, pos, current)) {
             job.skippedOne();
-            return;
+            return true;
+        }
+        BlockState putBack = refund.restore() != null ? refund.restore() : Blocks.AIR.defaultBlockState();
+        try (JobSupply.Payment charge = new JobSupply.Payment()) {
+            // Non-void Exchange already paid out the original drops. Recreating the old
+            // block for free would let repeated exchange/undo manufacture ore and blocks.
+            if (refund.restore() != null && refund.paid() && !job.voidBlocks() && !CellPlacement.freePlace(player)) {
+                Item original = BlockFilters.payment(putBack);
+                if (original == null || !charge.take(level, player, job, hand, original, List.of())) {
+                    job.restoreRefund(refund);
+                    freeCrew(level.getServer(), player, library, job);
+                    archive(library, job, false);
+                    BlueprintNetwork.syncJobs(player);
+                    Messages.actionBar(player, "message.wrights.undo_needs_original", putBack.getBlock().getName());
+                    return false;
+                }
+            }
+            CellPlacement.writeUndo(level, job, pos, putBack);
+            if (!level.getBlockState(pos).is(putBack.getBlock())) {
+                job.skippedOne();
+                return true;
+            }
+            charge.commit();
         }
         if (!quiet) {
             level.levelEvent(2001, pos, Block.getId(current));
             level.playSound(null, pos, current.getSoundType(level, pos, player).getBreakSound(), SoundSource.BLOCKS, 1.0F, 1.0F);
         }
-        BlockState putBack = refund.restore() != null ? refund.restore() : Blocks.AIR.defaultBlockState();
-        // Same hang rules as paste: no neighbour shape updates, scrub fall ticks around the cell.
-        CellPlacement.writeUndo(level, job, pos, putBack);
         if (putBack.isAir()) {
-        FluidState fluid = current.getFluidState();
-        if (!fluid.isEmpty()) {
+            FluidState fluid = current.getFluidState();
+            if (!fluid.isEmpty()) {
                 FluidClearing.clearFluidSpread(level, pos, fluid.getType(), job);
-                // Fluid cleanup can re-schedule falls — scrub hung sand again.
+                // Fluid cleanup can re-schedule falls. Scrub hung sand again.
                 CellPlacement.scrubHangAround(level, pos);
+            }
         }
-        }
-        // Creative / unpaid placements skip returns; paid Survival placements get items back.
         if (refund.paid()) {
-        Item item = BlockFilters.payment(refund.state());
+            Item item = BlockFilters.payment(refund.state());
             if (item != null) {
                 JobSupply.giveBack(level, player, job, item);
-            job.returnedOne();
-        }
+                job.returnedOne();
+            }
             for (int extraId : refund.extras()) {
                 Item extra = Item.byId(extraId);
                 if (extra != null && extra != Items.AIR) {
@@ -1717,6 +1741,7 @@ public final class JobManager {
                 }
             }
         }
+        return true;
     }
 
     static void finishUndo(MinecraftServer server, SchematicLibrary library, ServerPlayer player, BuildJob job) {
@@ -1803,7 +1828,7 @@ public final class JobManager {
             return false;
         }
         var silk = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.SILK_TOUCH);
-        return silk.isPresent() && tool.getEnchantments().getLevel(silk.get()) > 0;
+        return silk.isPresent() && tool.getEnchantmentLevel(silk.get()) > 0;
     }
 
     /** Temporary silk-touch pick used when Exchange returns the replaced blocks. */
@@ -2353,16 +2378,17 @@ public final class JobManager {
             if (HoverWork.approachStand(drone, hand, stand)) {
                 continue;
             }
-            if (HoverWork.burstRemove(level, player, library, job, hand, drone, stand) == HoverWork.Result.CHUNK) {
-                        if (job.tickMessage()) {
-                            noteChunk(player, library, job);
-                        }
-                        return;
-                    }
+            HoverWork.Result result = HoverWork.burstRemove(level, player, library, job, hand, drone, stand);
+            if (result != HoverWork.Result.DONE) {
+                if (result == HoverWork.Result.CHUNK && job.tickMessage()) {
+                    noteChunk(player, library, job);
                 }
+                return;
+            }
+        }
         if (!job.hungFalls().isEmpty()) {
             CellPlacement.scrubHangRegion(level, job);
-            }
+        }
         HandSlices.shareUndo(job);
         if (!working) {
             for (BuildJob.Hand hand : job.hands()) {

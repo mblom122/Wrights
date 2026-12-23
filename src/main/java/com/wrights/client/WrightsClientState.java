@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongSet;
+
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -247,11 +250,28 @@ public final class WrightsClientState {
         }
     }
 
-    public record ActiveBuild(BlockPos origin, int clipX, int clipY, int clipZ, List<Ghost> ghosts, String dimension, boolean mine) {
+    record ActiveBuild(BlockPos origin, int clipX, int clipY, int clipZ, JobGhosts cells, String dimension, boolean mine) {
+        List<Ghost> ghosts() {
+            return cells.view();
+        }
+
+        boolean visibleIn(String here) {
+            return dimension.isEmpty() || dimension.equals(here);
+        }
+
+        boolean inBounds(int x, int y, int z) {
+            return x < clipX && y < clipY && z < clipZ;
+        }
+
+        long position(int x, int y, int z) {
+            return BlockPos.asLong(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
+        }
     }
 
-    public static final Map<UUID, ActiveBuild> activeBuilds = new LinkedHashMap<>();
-    public static final Set<Long> activeCells = new HashSet<>();
+    static final Map<UUID, ActiveBuild> activeBuilds = new LinkedHashMap<>();
+    // Build previews hide cells covered by one or more jobs in this dimension.
+    private static Long2IntOpenHashMap activeCells = new Long2IntOpenHashMap();
+    private static String activeDimension;
     public static final Set<UUID> markedJobs = new HashSet<>();
     /** Until when the player→job guide line is drawn after a job is highlighted (5s). */
     private static final Map<UUID, Long> markedJobGuideUntil = new HashMap<>();
@@ -277,39 +297,31 @@ public final class WrightsClientState {
         } else if (finishedJob(payload.jobId()) && !cellMarksJob(payload.jobId())) {
             activeBuilds.remove(payload.jobId());
         } else {
-            List<Ghost> ghosts = new ArrayList<>();
+            JobGhosts ghosts = new JobGhosts(payload.bits().size());
             for (BlueprintPayloads.Bit bit : payload.bits()) {
                 BlockState state = Block.stateById(bit.stateId());
                 if (state.isAir()) {
                     continue;
                 }
-                ghosts.add(new Ghost(Short.toUnsignedInt(bit.x()), Short.toUnsignedInt(bit.y()), Short.toUnsignedInt(bit.z()), 1.0F, 1.0F, 1.0F, bit.stateId()));
+                ghosts.put(new Ghost(Short.toUnsignedInt(bit.x()), Short.toUnsignedInt(bit.y()), Short.toUnsignedInt(bit.z()), 1.0F, 1.0F, 1.0F, bit.stateId()));
             }
             activeBuilds.put(payload.jobId(), new ActiveBuild(payload.origin(), payload.clipX(), payload.clipY(), payload.clipZ(), ghosts, payload.dimension(), payload.mine()));
         }
-        rebuildActiveCells();
+        activeDimension = null;
     }
 
     /** A placed cell is finished. Breaking that block later must not bring its ghost back. */
     public static void dropJobGhost(UUID jobId, int x, int y, int z) {
         ActiveBuild build = activeBuilds.get(jobId);
-        if (build == null) {
+        if (build == null || !build.cells().remove(x, y, z)) {
             return;
         }
-        List<Ghost> next = new ArrayList<>();
-        boolean hit = false;
-        for (Ghost ghost : build.ghosts()) {
-            if (ghost.x() == x && ghost.y() == y && ghost.z() == z) {
-                hit = true;
-                continue;
+        if (activeDimension != null && build.visibleIn(activeDimension) && build.inBounds(x, y, z)) {
+            long position = build.position(x, y, z);
+            if (activeCells.addTo(position, -1) <= 1) {
+                activeCells.remove(position);
             }
-            next.add(ghost);
         }
-        if (!hit) {
-            return;
-        }
-        activeBuilds.put(jobId, new ActiveBuild(build.origin(), build.clipX(), build.clipY(), build.clipZ(), next, build.dimension(), build.mine()));
-        rebuildActiveCells();
     }
 
     public static void applyHistory(BlueprintPayloads.HistorySync payload) {
@@ -334,7 +346,7 @@ public final class WrightsClientState {
         // A removed job never sends another clear, so drop outlines that no longer have a job.
         // Finished mirror jobs stay in the list and keep their block marks.
         if (activeBuilds.keySet().removeIf(id -> !seen.contains(id) || (finishedJob(id) && !cellMarksJob(id)))) {
-            rebuildActiveCells();
+            activeDimension = null;
         }
     }
 
@@ -356,16 +368,23 @@ public final class WrightsClientState {
         return false;
     }
 
-    private static void rebuildActiveCells() {
-        activeCells.clear();
-        for (ActiveBuild build : activeBuilds.values()) {
-            for (Ghost ghost : build.ghosts()) {
-                if (ghost.x() >= build.clipX() || ghost.y() >= build.clipY() || ghost.z() >= build.clipZ()) {
+    /** Only a second placement preview needs this index. Batch full updates until it is drawn. */
+    static LongSet activeCellsIn(String dimension) {
+        if (!dimension.equals(activeDimension)) {
+            activeCells.clear();
+            for (ActiveBuild build : activeBuilds.values()) {
+                if (!build.visibleIn(dimension)) {
                     continue;
                 }
-                activeCells.add(BlockPos.asLong(build.origin().getX() + ghost.x(), build.origin().getY() + ghost.y(), build.origin().getZ() + ghost.z()));
+                for (Ghost ghost : build.ghosts()) {
+                    if (build.inBounds(ghost.x(), ghost.y(), ghost.z())) {
+                        activeCells.addTo(build.position(ghost.x(), ghost.y(), ghost.z()), 1);
+                    }
+                }
             }
+            activeDimension = dimension;
         }
+        return activeCells.keySet();
     }
 
     public static String portMark(String dimension, BlockPos pos) {
@@ -847,39 +866,79 @@ public final class WrightsClientState {
     }
 
     public static void prepareJoin() {
-        Research.resetClient();
-        mode = Mode.NONE;
-        cornerA = null;
-        cornerB = null;
-        editingId = null;
-        buildId = null;
-        ghosts = List.of();
-        follow = false;
-        boxDragging = false;
-        moveGrabbed = false;
-        generation = -1;
-        seq = -1;
-        mirrorAim = false;
-        shapeAim = false;
-        exchangeAim = false;
-        placeAim = false;
-        bridgeActive = false;
-        bindSupply = false;
-        bindFromMenu = false;
-        int style = com.wrights.WrightsClientConfig.LAST_STYLE.get();
+        resetSession(Minecraft.getInstance());
+        int style = WrightsClientConfig.LAST_STYLE.get();
         CaptureStyle[] styles = CaptureStyle.values();
-        captureStyle = styles[Math.max(0, Math.min(styles.length - 1, style))];
-        rememberedMode = -1;
-        rememberedStyle = -1;
-        rememberedTool = -1;
-        rememberedBuild = "";
-        resumeSent = false;
-        restorePlacementPending = false;
-        bindPort = null;
-        portChestHighlightPos = null;
-        portChestHighlightUntil = 0L;
+        captureStyle = styles[Math.clamp(style, 0, styles.length - 1)];
+    }
+
+    /** Release server-owned data even when the player disconnects during a preview or dock fly-in. */
+    static void resetSession(Minecraft minecraft) {
+        endDockCamera(minecraft);
+        dockWaitRemaining = 0;
+        Research.resetClient();
+        MineTool.stop();
+        OreMap.clear();
+        clearLocal();
+        clearBuildAims();
+        clearPortChestAim();
         clearShapeLookSnap();
-        updateFlags();
+        generation = seq = clearedGeneration = -1;
+        captureDirty = false;
+        pendingShape = null;
+        solidA = solidB = moveOriginA = moveOriginB = null;
+        solidCount = boxSlot = moveSlot = -1;
+        styleHudTicks = bridgeCooldown = buildCooldown = pickCooldown = 0;
+        styleAnnounce = mainPicker = false;
+        rememberedMode = rememberedStyle = rememberedTool = -1;
+        rememberedBuildLeaf = 5;
+        rememberedBuild = "";
+        restorePlacementPending = false;
+
+        library = List.of();
+        folders = List.of();
+        openFolders = Set.of();
+        libraryKnown = libraryGlobal = false;
+        selected = editId = null;
+        editGhosts = List.of();
+        name = "Blueprint";
+        editName = buildName = blueprintCleanKey = "";
+        editX = editY = editZ = fullX = fullY = fullZ = viewX = viewY = viewZ = 1;
+        editBlocks = blockCount = 0;
+        editPivotX = editPivotY = editPivotZ = pivotX = pivotY = pivotZ = 0;
+        anchor = null;
+        storedSettings = storedAll = sampled = concealed = previewSampled = previewConcealed = false;
+
+        activeBuilds.clear();
+        activeCells = new Long2IntOpenHashMap();
+        activeDimension = null;
+        clearMarkedJobs();
+        paces.clear();
+        jobs = List.of();
+        history = List.of();
+        jobNotices.clear();
+        dockNotice = null;
+        busy = deployChosen = false;
+        deployCount = 1;
+        poolFree = poolStored = -1;
+        markedWrights.clear();
+        wrightSpots = Map.of();
+        placedPorts = List.of();
+        markedPorts.clear();
+        placedDim = "";
+        placedPos = BlockPos.ZERO;
+        placedSwarm = Swarm.EMPTY;
+        placedKnown = placedMissing = false;
+
+        supplyBound = digitalOnline = digitalBound = portGlowLine = false;
+        supplyPos = digitalPos = portChestHighlightPos = portGlowPos = portGlowAnchor = mirrorGlowPos = shapeGlowPos = null;
+        portGlowDim = mirrorGlowDim = shapeGlowDim = digitalDim = "";
+        supplyHighlightUntil = portChestHighlightUntil = portGlowUntil = mirrorGlowUntil = shapeGlowUntil = 0L;
+        digitalLines = List.of();
+        digitalUseTip = List.of();
+        digitalKind = noticeColor = 0;
+        digitalInfoAt = digitalUseUntil = noticeUntil = centerTipUntil = 0L;
+        notice = centerTip = Component.empty();
     }
 
     public static void releaseSelection() {

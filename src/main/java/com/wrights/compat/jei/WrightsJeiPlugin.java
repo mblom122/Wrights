@@ -33,7 +33,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
+import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
@@ -53,11 +53,20 @@ public class WrightsJeiPlugin implements IModPlugin {
     @Override
     public void registerItemSubtypes(ISubtypeRegistration registration) {
         // One JEI entry per fitted loadout, so each tier of wright shows with its own icon.
-        IIngredientSubtypeInterpreter<ItemStack> wrightParts = (stack, context) -> {
-            Loadout parts = WrightItem.parts(stack);
-            return parts.chassis() + ":" + parts.rotor() + ":" + parts.fabricator() + ":" + parts.core();
-        };
-        registration.registerSubtypeInterpreter(ModItems.WRIGHT.get(), wrightParts);
+        registration.registerSubtypeInterpreter(ModItems.WRIGHT.get(), new ISubtypeInterpreter<ItemStack>() {
+            @Override
+            public Loadout getSubtypeData(ItemStack stack, UidContext context) {
+                return WrightItem.parts(stack);
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
+                Loadout parts = getSubtypeData(stack, context);
+                String id = parts.chassis() + ":" + parts.rotor() + ":" + parts.fabricator() + ":" + parts.core();
+                return parts.rotors() == Loadout.ROTORS ? id : id + ":" + parts.rotors();
+            }
+        });
     }
 
     /**

@@ -299,7 +299,9 @@ public final class HoverWork {
                 job.skippedOne();
                 continue;
             }
-            JobManager.removeOne(level, player, job, pos, refund, false);
+            if (!JobManager.removeOne(level, player, library, job, hand, pos, refund, false)) {
+                return Result.MISSING_ORIGINAL;
+            }
             removed++;
         }
         if (removed > 0 && hand != null) {
@@ -312,6 +314,7 @@ public final class HoverWork {
 
     public enum Result {
         DONE,
-        CHUNK
+        CHUNK,
+        MISSING_ORIGINAL
     }
 }

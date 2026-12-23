@@ -838,7 +838,7 @@ public class DroneEntity extends Entity {
         if (tag.contains("Parts")) {
             com.wrights.drone.Loadout.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag.get("Parts")).result().ifPresent(this::setParts);
         } else if (tag.contains("Tier")) {
-            setParts(new com.wrights.drone.Loadout(tag.getInt("Tier"), tag.contains("Ops") ? tag.getInt("Ops") : tag.getInt("Tier"),
+            setParts(com.wrights.drone.Loadout.legacy(tag.getInt("Tier"), tag.contains("Ops") ? tag.getInt("Ops") : tag.getInt("Tier"),
                     com.wrights.drone.WrightTier.BASIC));
         }
         setReturning(tag.getBoolean("Returning"));

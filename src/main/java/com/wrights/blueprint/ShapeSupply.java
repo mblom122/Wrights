@@ -7,7 +7,9 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -16,11 +18,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.item.ControllerItem;
+import com.wrights.storage.DigitalLink;
+import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
 
 /**
  * Shared ordered material sources for Shape, blueprint place, Mirror, and Options.
- * Default order is main hand → offhand → hotbar → inventory → bound chest → digital storage.
+ * Hands come last in the default order so held tools stay put.
  * Main hand is only the selected slot; hotbar is the other eight hotbar slots.
  */
 public final class ShapeSupply {
@@ -54,17 +58,17 @@ public final class ShapeSupply {
                     continue;
                 }
                 try {
-                    int id = clamp(Integer.parseInt(part.trim()));
-                    seen.add(id);
+                    int id = Integer.parseInt(part.trim());
+                    if (id >= 0 && id < COUNT) {
+                        seen.add(id);
+                    }
                 } catch (NumberFormatException ignored) {
                     // A damaged id is skipped so the rest of the list still loads.
                 }
             }
         }
         if (seen.isEmpty()) {
-            for (int i = 0; i < COUNT; i++) {
-                seen.add(i);
-            }
+            return new ArrayList<>(List.of(ACTION_BAR, INVENTORY, BOUND_CHEST, DIGITAL, MAIN_HAND, OFFHAND));
         }
         return new ArrayList<>(seen);
     }
@@ -202,7 +206,7 @@ public final class ShapeSupply {
 
     /**
      * Only the player slots that {@code order} lists: main hand, offhand, hotbar, backpack. Armor never pays,
-     * and neither does a slot left out of the list, which is what {@link #takeOne} takes from.
+     * and neither does a slot left out of the list, which is what {@link #withdraw} takes from.
      */
     public static long playerAvailable(ServerPlayer player, Item item, List<Integer> order) {
         if (player == null || item == null) {
@@ -266,93 +270,90 @@ public final class ShapeSupply {
     }
 
     /**
-     * Takes one item using the shared priority list. Player slots are searched in order;
-     * chest and digital follow when listed.
-     * <p>
-     * Main hand is only the selected slot. Action bar is the other hotbar slots (never the
-     * selected one). Inventory is backpack only — never falls back into main/off/hotbar.
+     * Take a real item and return an action that puts it back if placement fails.
+     * Null means no source supplied it. A tower must never fall back to the personal chest.
      */
-    public static boolean takeOne(ServerPlayer player, Item item, List<Integer> order) {
-        return takeOne(player, item, order, null);
-    }
-
-    /** Like {@link #takeOne(ServerPlayer, Item, List)} but uses {@code chest} when bound-chest is listed. */
-    public static boolean takeOne(ServerPlayer player, Item item, List<Integer> order, net.minecraft.world.Container chest) {
-        if (player == null || item == null) {
-            return false;
-        }
-        if (com.wrights.item.FreeWork.of(player)) {
-            return true;
-        }
+    public static Runnable withdraw(ServerPlayer player, Item item, List<Integer> order, Container chest, boolean personal) {
         Inventory inv = player.getInventory();
-        for (int source : order == null ? parse(DEFAULT_ORDER) : order) {
-            switch (clamp(source)) {
-                case MAIN_HAND -> {
-                    if (shrinkSlot(inv, inv.selected, item)) {
-                        return true;
-                    }
-                }
-                case OFFHAND -> {
-                    if (shrinkSlot(inv, Inventory.SLOT_OFFHAND, item)) {
-                        return true;
-                    }
-                }
-                case ACTION_BAR -> {
-                    for (int slot = 0; slot < 9; slot++) {
-                        if (slot == inv.selected) {
-                            continue; // Selected is Main hand only.
-                        }
-                        if (shrinkSlot(inv, slot, item)) {
-                            return true;
-                        }
-                    }
-                }
-                case INVENTORY -> {
-                    for (int slot = 9; slot < inv.items.size(); slot++) {
-                        if (shrinkSlot(inv, slot, item)) {
-                            return true;
-                        }
-                    }
-                }
+        for (int source : sources(order)) {
+            Runnable refund = switch (source) {
+                case MAIN_HAND -> takeSlot(player, inv, inv.selected, item);
+                case OFFHAND -> takeSlot(player, inv, Inventory.SLOT_OFFHAND, item);
+                case ACTION_BAR -> takeRange(player, inv, 0, 9, inv.selected, item);
+                case INVENTORY -> takeRange(player, inv, 9, inv.items.size(), -1, item);
                 case BOUND_CHEST -> {
-                    if (takeChestOnly(player, item, chest)) {
-                        return true;
-                    }
+                    Container bound = chest == null && personal
+                            ? ItemSource.container(player, ItemSource.chestOf(player)) : chest;
+                    yield bound == null ? null : takeRange(player, bound, 0, bound.getContainerSize(), -1, item);
                 }
-                case DIGITAL -> {
-                    if (ItemSource.digitalCount(player, item) > 0L) {
-                        var link = ItemSource.linkOf(player);
-                        var level = com.wrights.storage.DigitalNetworks.levelOf(player, link == null ? null : link.pos());
-                        if (level != null && com.wrights.storage.DigitalNetworks.extract(player, level, link, item, 1L) > 0L) {
-                            return true;
-                        }
-                    }
-                }
-                default -> {
-                }
+                case DIGITAL -> takeDigital(player, item);
+                default -> null;
+            };
+            if (refund != null) {
+                return refund;
             }
         }
-        return false;
+        return null;
     }
 
-    private static boolean takeChestOnly(ServerPlayer player, Item item, net.minecraft.world.Container chest) {
-        var container = chest != null ? chest : ItemSource.container(player, ItemSource.chestOf(player));
-        if (container == null) {
-            return false;
+    private static Runnable takeDigital(ServerPlayer player, Item item) {
+        DigitalLink link = ItemSource.linkOf(player);
+        if (link == null || !link.bound()) {
+            return null;
         }
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            ItemStack stack = container.getItem(slot);
-            if (!stack.is(item)) {
-                continue;
-            }
-            stack.shrink(1);
-            if (stack.isEmpty()) {
-                container.setItem(slot, ItemStack.EMPTY);
-            }
-            container.setChanged();
-            return true;
+        ServerLevel level = DigitalNetworks.levelOf(player, link.pos());
+        if (level == null) {
+            return null;
         }
-        return false;
+        List<ItemStack> extracted = DigitalNetworks.extractStacks(player, level, link, item, 1);
+        if (extracted.isEmpty()) {
+            return null;
+        }
+        ItemStack stack = extracted.getFirst();
+        return () -> {
+            if (DigitalNetworks.insert(player, level, link, stack) == 0L) {
+                player.getInventory().placeItemBackInInventory(stack);
+            }
+        };
+    }
+
+    private static Runnable takeRange(ServerPlayer player, Container source, int start, int end, int skip, Item item) {
+        for (int slot = start; slot < end; slot++) {
+            if (slot != skip) {
+                Runnable refund = takeSlot(player, source, slot, item);
+                if (refund != null) {
+                    return refund;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Runnable takeSlot(ServerPlayer player, Container source, int slot, Item item) {
+        if (slot < 0 || slot >= source.getContainerSize() || !source.getItem(slot).is(item)
+                || item instanceof ControllerItem) {
+            return null;
+        }
+        ItemStack removed = source.removeItem(slot, 1);
+        if (removed.isEmpty()) {
+            return null;
+        }
+        source.setChanged();
+        return () -> {
+            ItemStack current = source.getItem(slot);
+            if (source instanceof net.minecraft.world.level.block.entity.BlockEntity block && block.isRemoved()) {
+                player.getInventory().placeItemBackInInventory(removed);
+            } else if (current.isEmpty()) {
+                source.setItem(slot, removed);
+                source.setChanged();
+            } else if (ItemStack.isSameItemSameComponents(current, removed)
+                    && current.getCount() < source.getMaxStackSize(current)) {
+                current.grow(removed.getCount());
+                source.setChanged();
+            } else {
+                player.getInventory().placeItemBackInInventory(removed);
+            }
+        };
     }
 
     private static long countContainer(net.minecraft.world.Container container, Item item) {
@@ -366,17 +367,6 @@ public final class ShapeSupply {
         return total;
     }
 
-    private static boolean shrinkSlot(Inventory inv, int slot, Item item) {
-        if (slot < 0 || slot >= inv.getContainerSize()) {
-            return false;
-        }
-        ItemStack stack = inv.getItem(slot);
-        if (!stack.is(item) || stack.getItem() instanceof ControllerItem) {
-            return false;
-        }
-        stack.shrink(1);
-        return true;
-    }
 
     private static void collect(Player player, int source, List<BlockState> out, int limit) {
         Inventory inv = player.getInventory();

@@ -15,7 +15,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
-import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightportOps;
 import com.wrights.hangar.HangarLayout;
 import com.wrights.item.WrightItem;
@@ -196,8 +195,11 @@ public class WrightportMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        Slot slot = this.slots.get(index);
-        if (slot == null || !slot.hasItem() || index < MODULE_START || index >= HOTBAR_END) {
+        if (index < MODULE_START || index >= HOTBAR_END || index >= slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();

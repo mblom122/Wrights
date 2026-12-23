@@ -89,12 +89,7 @@ public final class PortEnergy {
     }
 
     public static int itemBarWidth(ItemStack stack) {
-        int capacity = itemCapacity(stack);
-        int stored = itemStored(stack);
-        if (capacity <= 0 || stored <= 0) {
-            return 0;
-        }
-        return Math.max(1, Math.min(13, stored * 13 / capacity));
+        return EnergyBars.itemWidth(itemStored(stack), itemCapacity(stack));
     }
 
     public static int itemBarColor(ItemStack stack) {
@@ -103,10 +98,10 @@ public final class PortEnergy {
         if (capacity <= 0 || stored <= 0) {
             return 0xFF8C1A;
         }
-        if (stored * 4 < capacity) {
+        if (stored * 4L < capacity) {
             return 0xFFC45A2A;
         }
-        if (stored * 2 < capacity) {
+        if (stored * 2L < capacity) {
             return 0xFFE0B060;
         }
         return 0xFF3CFE9A;
@@ -217,6 +212,7 @@ public final class PortEnergy {
     public static final class Buffer extends EnergyStorage {
         /** Energy Upgrades fitted in the port: they set its size. */
         private int upgrades;
+        private final Runnable changed;
 
         /** Sets the Energy Upgrades the port has; charge over the new size is lost. */
         public void setUpgrades(int upgrades) {
@@ -224,10 +220,32 @@ public final class PortEnergy {
             refresh();
         }
 
-        public Buffer() {
+        public Buffer(Runnable changed) {
             super(1_000_000, 10_000, 10_000, 0);
+            this.changed = changed;
             refresh();
-            this.energy = 0;
+        }
+
+        // External cables bypass the block entity's consume/refund methods. Mark the chunk
+        // dirty even when the transfer does not change the lamp or the six-bar gauge.
+        @Override
+        public int receiveEnergy(int amount, boolean simulate) {
+            refresh();
+            int received = super.receiveEnergy(Math.max(0, amount), simulate);
+            if (!simulate && received > 0) {
+                changed.run();
+            }
+            return received;
+        }
+
+        @Override
+        public int extractEnergy(int amount, boolean simulate) {
+            refresh();
+            int extracted = super.extractEnergy(Math.max(0, amount), simulate);
+            if (!simulate && extracted > 0) {
+                changed.run();
+            }
+            return extracted;
         }
 
         public void load(CompoundTag tag) {
@@ -271,7 +289,7 @@ public final class PortEnergy {
             if (amount <= 0) {
                 return;
             }
-            this.energy = Math.min(this.capacity, this.energy + amount);
+            this.energy += Math.min(amount, this.capacity - this.energy);
         }
 
         public int stored() {
@@ -344,7 +362,11 @@ public final class PortEnergy {
         }
         for (BuildJob.Hand hand : job.hands()) {
             int cost = hand.energyCost(base);
-            if (hand.homePort != null && level != null && level.isLoaded(hand.homePort)) {
+            if (hand.homePort != null) {
+                // tryPay never falls back to carried batteries for a docked hand.
+                if (level == null || !level.isLoaded(hand.homePort)) {
+                    continue;
+                }
                 BlockEntity entity = level.getBlockEntity(hand.homePort);
                 if (entity instanceof WrightportBlockEntity port && port.energyStored() >= cost) {
                     return true;
@@ -418,7 +440,11 @@ public final class PortEnergy {
         int left = cost;
         left = pullInventory(player.getInventory(), left, false);
         if (left > 0) {
-            pullCurios(player, left, false);
+            left = pullCurios(player, left, false);
+        }
+        if (left > 0) {
+            giveToPlayer(player, cost - left);
+            return false;
         }
         return true;
     }

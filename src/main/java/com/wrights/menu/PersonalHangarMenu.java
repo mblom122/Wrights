@@ -104,8 +104,11 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        Slot slot = this.slots.get(index);
-        if (slot == null || !slot.hasItem() || index < PLAYER_INV_START || index >= HOTBAR_END) {
+        if (index < PLAYER_INV_START || index >= HOTBAR_END || index >= slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();

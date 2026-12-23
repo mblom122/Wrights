@@ -69,7 +69,7 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
         return meshes.get(id);
     }
 
-    private static List<String> names() {
+    static List<String> names() {
         List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER, CONTROLLER_CREATIVE));
         names.addAll(GEAR);
         for (String tier : TIERS) {

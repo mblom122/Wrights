@@ -27,7 +27,6 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -424,7 +423,8 @@ public final class BlueprintModelView {
                 if (state.getBlock() instanceof LiquidBlock) {
                     renderFluid(pose, output, state);
                 } else if (state.getRenderShape() != RenderShape.INVISIBLE) {
-                    renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                    renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
                 }
                 pose.popPose();
             }
@@ -525,7 +525,7 @@ public final class BlueprintModelView {
                 || type == Sheets.cutoutBlockSheet()
                 || type == Sheets.translucentCullBlockSheet()
                 || type == Sheets.translucentItemSheet()
-                || type == RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)) {
+                || type == RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS)) {
             return RenderType.translucent();
         }
         if (type == Sheets.chestSheet()) {

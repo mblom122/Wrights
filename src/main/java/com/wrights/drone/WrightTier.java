@@ -116,18 +116,6 @@ public final class WrightTier {
     }
 
     /**
-     * Flight speed change vs Basic, in percent of Basic blocks/s.
-     * Apex → {@code +1000}; Scout → {@code +100}; Basic → {@code 0}.
-     */
-    public static int flyBonusPercent(int tier) {
-        double basic = flyBlocksPerSecond(BASIC);
-        if (basic <= 0.0D) {
-            return 0;
-        }
-        return (int) Math.round(100.0D * (flyBlocksPerSecond(tier) / basic - 1.0D));
-    }
-
-    /**
      * Energy a rotor tier draws per block, in percent of Basic. A Power Core of a tier is rated for the rotor of
      * the same tier: it divides by the same figure, so a matched pair works at the Basic cost.
      */
@@ -164,14 +152,6 @@ public final class WrightTier {
      */
     public static int energyPercent(int rotor, int fabricator, int core) {
         return Math.round((float) rotorDraw(rotor) * fabricatorDraw(fabricator) / rotorDraw(core));
-    }
-
-    /**
-     * FE drain with a Basic rotor and fabricator as a percent of Basic cost.
-     * Basic → {@code 100}; Apex → {@code 50}; Scout → about {@code 87}.
-     */
-    public static int coreDrainPercent(int core) {
-        return energyPercent(BASIC, BASIC, core);
     }
 
     /** {@code base} Forge Energy scaled by {@link #energyPercent}, rounded up so a block never becomes free. */

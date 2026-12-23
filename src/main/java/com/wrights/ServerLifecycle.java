@@ -29,6 +29,7 @@ public final class ServerLifecycle {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        com.wrights.schematic.GlobalBlueprintStore.flushPending();
         resetCaches();
     }
 

@@ -13,7 +13,6 @@ import net.minecraft.world.item.crafting.RecipeType;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.research.Research;
-import com.wrights.research.ResearchNode;
 import com.wrights.util.Messages;
 
 /**
@@ -108,6 +107,10 @@ public final class PortItems {
                 : clickModule(player, menu, port, items, slot, shift);
         if (changed) {
             write(port, items);
+            if (upgrade == PortUpgrades.Kind.ENERGY && port.has(ModDataComponents.PORT_ENERGY.get())) {
+                // Lowering capacity must also clamp the component read by external chargers.
+                com.wrights.energy.PortEnergy.writeItem(port, com.wrights.energy.PortEnergy.itemStored(port));
+            }
             WrightportPlaces.touch(player, kind, index);
             menu.broadcastChanges();
         }
@@ -304,7 +307,8 @@ public final class PortItems {
             menu.setCarried(out);
             return;
         }
-        if (!player.getInventory().add(out) && !out.isEmpty()) {
+        player.getInventory().add(out);
+        if (!out.isEmpty()) {
             player.drop(out, false);
         }
     }

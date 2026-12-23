@@ -12,6 +12,14 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ResearchProgressTest {
+    @Test
+    void largeRestoredProgressFinishesWithoutWrapping() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.restore(ResearchNode.SHAPE, Integer.MAX_VALUE);
+        assertTrue(progress.add(ResearchNode.SHAPE, 4));
+        assertTrue(progress.has(ResearchNode.SHAPE));
+    }
+
     /** Works a project to the end the way a lab does, one sample at a time. */
     private static void research(ResearchProgress progress, ResearchNode node) {
         int cost = node.cost(100);

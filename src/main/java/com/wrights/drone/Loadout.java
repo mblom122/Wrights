@@ -73,6 +73,11 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
         this(rotor, fabricator, core, WrightTier.SCOUT);
     }
 
+    /** Upgrade a saved pre-chassis unit, where tier zero was a fitted Basic part. */
+    public static Loadout legacy(int rotor, int fabricator, int core) {
+        return new Loadout(rotor, fabricator, core, LEGACY);
+    }
+
     private static int part(int tier) {
         return tier < WrightTier.SCOUT ? EMPTY : Math.min(tier, WrightTier.APEX);
     }

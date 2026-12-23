@@ -34,8 +34,8 @@ public final class ResearchProgress {
         if (node == null || !node.available(done)) {
             return false;
         }
-        points[node.ordinal()]++;
-        if (points[node.ordinal()] < Math.max(1, cost)) {
+        if (points[node.ordinal()] < Math.max(1, cost) - 1) {
+            points[node.ordinal()]++;
             return false;
         }
         finish(node);

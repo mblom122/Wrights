@@ -187,7 +187,8 @@ public final class WrightModel {
         BlockState block = cargo.getItem() instanceof BlockItem item ? item.getBlock().defaultBlockState() : null;
         if (block != null && block.getRenderShape() != RenderShape.INVISIBLE) {
             pose.translate(-0.5F, -0.5F, -0.5F);
-            mc.getBlockRenderer().renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+            mc.getBlockRenderer().renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY,
+                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
         } else {
             mc.getItemRenderer().renderStatic(cargo, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers,
                     state.level(), state.seed());

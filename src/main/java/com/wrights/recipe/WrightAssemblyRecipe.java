@@ -69,6 +69,9 @@ public class WrightAssemblyRecipe extends ShapedRecipe {
             }
             tiers[at] = part.tier();
         }
+        if (rotors != Loadout.ROTORS) {
+            return null;
+        }
         for (int tier : tiers) {
             if (tier == 0) {
                 return null;

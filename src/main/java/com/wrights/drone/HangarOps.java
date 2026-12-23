@@ -583,7 +583,7 @@ public final class HangarOps {
         Messages.actionBar(player, TIP_ADD, "message.wrights.part_fitted", Component.translatable(slot.fittedKey(target)));
         if (!refund(player, slot, tier, backCount)) {
             // Space was checked first; restore the taken parts if the refund somehow failed.
-            player.getInventory().add(new ItemStack(need, count));
+            player.getInventory().placeItemBackInInventory(new ItemStack(need, count));
             Messages.actionBar(player, "message.wrights.inv_no_space");
             return swarm;
         }
@@ -644,6 +644,7 @@ public final class HangarOps {
             return swarm;
         }
         if (!refund(player, slot, tier, backCount)) {
+            player.getInventory().placeItemBackInInventory(new ItemStack(need, count));
             return swarm;
         }
         return swarm.withParts(index, parts.fit(slot, target));
@@ -667,7 +668,7 @@ public final class HangarOps {
         int missing = 0;
         int noSpace = 0;
         int blocked = 0;
-        int count = 1;
+        int partsNeeded = 0;
         for (int index : picked) {
             Loadout fitted = next.units().get(index).parts();
             int tier = fitted.tier(slot);
@@ -678,9 +679,10 @@ public final class HangarOps {
                 blocked++;
                 continue;
             }
-            count = fitted.needFor(slot, target);
+            int count = fitted.needFor(slot, target);
             Item back = slot.item(tier);
             if (!afford(player, part, count)) {
+                partsNeeded += count;
                 missing++;
                 continue;
             }
@@ -690,13 +692,15 @@ public final class HangarOps {
             }
             Swarm changed = swapPart(player, next, index, slot, target);
             if (changed == next) {
+                partsNeeded += count;
                 missing++;
                 continue;
             }
             next = changed;
             moved++;
         }
-        boolean crafting = missing > 0 && orderCraft(player, part, missing * count);
+        // A partial rotor set and a full one may need different quantities. Count remaining stock once.
+        boolean crafting = partsNeeded > 0 && orderShortfall(player, part, partsNeeded);
         if (moved == 0) {
             if (blocked > 0 && missing == 0 && noSpace == 0) {
                 Messages.actionBar(player, TIP_WARN, slot == PartSlot.CHASSIS ? "message.wrights.marked_chassis_low"
@@ -795,7 +799,7 @@ public final class HangarOps {
                 missing[want] += fitted.needFor(slot, want);
             }
             for (int step = WrightTier.SCOUT; step <= WrightTier.APEX; step++) {
-                if (missing[step] > 0 && orderCraft(player, slot.item(step), missing[step])) {
+                if (missing[step] > 0 && orderShortfall(player, slot.item(step), missing[step])) {
                     ordered = true;
                 }
             }
@@ -928,6 +932,11 @@ public final class HangarOps {
         return picked;
     }
 
+    private static boolean orderShortfall(ServerPlayer player, Item item, int required) {
+        long available = ItemSource.available(player, item);
+        return orderCraft(player, item, (long) required - carriedCount(player, item) - available);
+    }
+
     private static boolean orderCraft(ServerPlayer player, Item item, long amount) {
         if (item == null || amount <= 0L || !ItemSource.craftable(player, item)) {
             return false;
@@ -999,67 +1008,22 @@ public final class HangarOps {
         if (item == null || count <= 0) {
             return new ItemSource.Take(ItemSource.Result.OK, 0, 0);
         }
-        int fromCarried = shrinkCarried(player, item, count);
-        int left = count - fromCarried;
-        if (left <= 0) {
-            return new ItemSource.Take(ItemSource.Result.OK, 0, 0);
-        }
-        ItemSource.Take taken = ItemSource.takeDetailed(player, item, left, allowCraft);
+        int fromCarried = Math.min(count, carriedCount(player, item));
+        ItemSource.Take taken = ItemSource.takeDetailed(player, item, count - fromCarried, allowCraft);
         if (taken.result() == ItemSource.Result.OK) {
-            noteUse(item, taken.fromDigital(), 0);
-            return taken;
-        }
-        if (taken.result() == ItemSource.Result.CRAFTING) {
-            noteUse(item, 0, taken.crafted());
-            // Cursor already paid fromCarried — put those back; craft request covers the rest.
+            // Leave the actual stack (including components) untouched until the rest is paid.
             if (fromCarried > 0) {
-                restoreCarried(player, item, fromCarried);
+                ItemStack carried = player.containerMenu.getCarried();
+                carried.shrink(fromCarried);
+                player.containerMenu.setCarried(carried);
             }
-            return taken;
-        }
-        if (fromCarried > 0) {
-            restoreCarried(player, item, fromCarried);
+            noteUse(item, taken.fromDigital(), 0);
+        } else if (taken.result() == ItemSource.Result.CRAFTING) {
+            noteUse(item, 0, taken.crafted());
         }
         return taken;
     }
 
-    /** Shrinks the menu cursor stack when it matches {@code item}. */
-    private static int shrinkCarried(ServerPlayer player, Item item, int count) {
-        if (item == null || count <= 0 || player.containerMenu == null) {
-            return 0;
-        }
-        ItemStack carried = player.containerMenu.getCarried();
-        if (carried.isEmpty() || !carried.is(item)) {
-            return 0;
-        }
-        int used = Math.min(count, carried.getCount());
-        carried.shrink(used);
-        player.containerMenu.setCarried(carried);
-        return used;
-    }
-
-    /** Puts failed cursor takes back onto the cursor (or inventory if the cursor changed). */
-    private static void restoreCarried(ServerPlayer player, Item item, int count) {
-        if (item == null || count <= 0 || player.containerMenu == null) {
-            return;
-        }
-        ItemStack carried = player.containerMenu.getCarried();
-        if (carried.isEmpty()) {
-            player.containerMenu.setCarried(new ItemStack(item, count));
-            return;
-        }
-        if (carried.is(item)) {
-            carried.grow(count);
-            player.containerMenu.setCarried(carried);
-            return;
-        }
-        giveStack(player, new ItemStack(item, count));
-    }
-
-    /**
-     * Puts {@code stack} in the player inventory only. Returns false when it would not fully fit —
-     * never places on the cursor or drops on the ground.
-     */
     private static boolean giveStack(ServerPlayer player, ItemStack stack) {
         if (stack.isEmpty()) {
             return true;
@@ -1099,21 +1063,14 @@ public final class HangarOps {
         return canFitAll(player, List.of(stack));
     }
 
-    /**
-     * After optionally consuming one {@code need} from the player inventory (digital/chest takes
-     * free no inventory space), can the {@code refund} part fully fit?
-     */
-    private static boolean canSwapRefund(ServerPlayer player, Item need, Item refund, int count) {
-        return canSwapRefund(player, need, count, refund, count);
-    }
-
+    /** Only the portion paid from the inventory frees a slot for returned parts. */
     private static boolean canSwapRefund(ServerPlayer player, Item need, int needCount, Item refund, int backCount) {
         if (refund == null || backCount <= 0 || player.getAbilities().instabuild) {
             return true;
         }
         NonNullList<ItemStack> sim = copyPlayerItems(player);
         if (need != null && needCount > 0) {
-            removeFrom(sim, need, needCount);
+            removeFrom(sim, need, Math.max(0, needCount - carriedCount(player, need)));
         }
         ItemStack left = new ItemStack(refund, backCount);
         mergeInto(sim, left);

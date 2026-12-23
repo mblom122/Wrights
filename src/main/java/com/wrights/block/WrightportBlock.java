@@ -261,7 +261,8 @@ public class WrightportBlock extends BaseEntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target,
+            net.minecraft.world.level.LevelReader level, BlockPos pos, Player player) {
         ItemStack stack = new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get());
         if (level.getBlockEntity(base(state, pos)) instanceof WrightportBlockEntity port) {
             Swarm swarm = port.swarm();

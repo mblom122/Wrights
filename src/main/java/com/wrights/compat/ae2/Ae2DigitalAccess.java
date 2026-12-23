@@ -499,19 +499,26 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     @Override
-    public List<ItemStack> extractWrights(ServerPlayer player, ServerLevel level, GlobalPos pos, int count) {
-        List<ItemStack> tiers = new ArrayList<>();
+    public List<ItemStack> extractStacks(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, int count) {
+        List<ItemStack> stacks = new ArrayList<>();
         IGrid grid = grid(level, pos);
         if (grid == null || count <= 0) {
-            return tiers;
+            return stacks;
         }
         IActionSource src = IActionSource.ofPlayer(player);
         MEStorage inventory = grid.getStorageService().getInventory();
-        while (tiers.size() < count) {
+        AEItemKey plain = AEItemKey.of(item);
+        if (item != ModItems.WRIGHT.get() && plain != null) {
+            long taken = inventory.extract(plain, count, Actionable.MODULATE, src);
+            for (int i = 0; i < taken; i++) {
+                stacks.add(plain.toStack());
+            }
+        }
+        while (stacks.size() < count) {
             AEItemKey found = null;
             for (var entry : grid.getStorageService().getCachedInventory()) {
                 if (entry.getKey() instanceof AEItemKey itemKey
-                        && itemKey.getItem() == ModItems.WRIGHT.get()
+                        && itemKey.getItem() == item
                         && entry.getLongValue() > 0L) {
                     found = itemKey;
                     break;
@@ -523,9 +530,9 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             if (inventory.extract(found, 1L, Actionable.MODULATE, src) <= 0L) {
                 break;
             }
-            tiers.add(found.toStack());
+            stacks.add(found.toStack());
         }
-        return tiers;
+        return stacks;
     }
 
     private static AEItemKey craftKey(IGrid grid, Item item) {
@@ -552,12 +559,12 @@ public final class Ae2DigitalAccess implements DigitalAccess {
 
     /** The linked controller or access point. AE2 will not read patterns without this node. */
     private static IGridNode actionNode(ServerLevel level, GlobalPos pos) {
-        if (pos == null) {
+        if (level == null || pos == null) {
             return null;
         }
         ServerLevel stored = level.getServer().getLevel(pos.dimension());
         if (stored == null) {
-            stored = level;
+            return null;
         }
         BlockEntity be = stored.getBlockEntity(pos.pos());
         if (be == null) {

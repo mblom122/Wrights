@@ -4,10 +4,12 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 import com.wrights.block.ModBlockEntities;
 import com.wrights.block.ModBlocks;
@@ -48,7 +50,9 @@ public class WrightsMod {
         modBus.addListener(WrightsMod::commonSetup);
         modBus.addListener(WrightsMod::registerCapabilities);
         container.registerConfig(ModConfig.Type.SERVER, WrightsConfig.SPEC);
-        container.registerConfig(ModConfig.Type.CLIENT, WrightsClientConfig.SPEC);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            container.registerConfig(ModConfig.Type.CLIENT, WrightsClientConfig.SPEC);
+        }
         LOGGER.info("Wrights loaded");
     }
 

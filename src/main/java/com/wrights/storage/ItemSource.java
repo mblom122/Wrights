@@ -1,5 +1,7 @@
 package com.wrights.storage;
 
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
@@ -8,7 +10,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -144,101 +145,36 @@ public final class ItemSource {
             }
             return new Take(Result.MISSING, 0, 0);
         }
-        int left = count;
-        left -= shrinkPlayer(player, item, left);
-        if (left > 0) {
-            left -= shrinkChest(player, item, left);
-        }
-        int fromDigital = 0;
-        if (left > 0) {
+        // The network's cached count is not a guarantee. Reserve the deficit first so
+        // an offline/partial network never consumes the player's local parts.
+        Container chest = container(player, chestOf(player));
+        Inventory inventory = player.getInventory();
+        int needed = shortfall(count, inventory.countItem(item), chest == null ? 0 : chest.countItem(item));
+        if (needed > 0) {
             DigitalLink link = linkOf(player);
             ServerLevel level = DigitalNetworks.levelOf(player, link == null ? null : link.pos());
-            if (level != null) {
-                fromDigital = (int) Math.min(Integer.MAX_VALUE, DigitalNetworks.extract(player, level, link, item, left));
-                left -= fromDigital;
+            List<ItemStack> pulled = DigitalNetworks.extractStacks(player, level, link, item, needed);
+            // A linked chest can also be exposed through the digital network.
+            if (pulled.size() != needed || shortfall(count - needed, inventory.countItem(item),
+                    chest == null ? 0 : chest.countItem(item)) > 0) {
+                for (ItemStack stack : pulled) {
+                    if (DigitalNetworks.insert(player, level, link, stack) == 0) {
+                        inventory.placeItemBackInInventory(stack);
+                    }
+                }
+                return new Take(Result.MISSING, 0, 0);
             }
         }
-        return new Take(left <= 0 ? Result.OK : Result.MISSING, fromDigital, 0);
+        int local = count - needed;
+        int fromPlayer = shrinkPlayer(player, item, local);
+        if (fromPlayer < local) {
+            shrinkChest(chest, item, local - fromPlayer);
+        }
+        return new Take(Result.OK, needed, 0);
     }
 
-    /**
-     * Build-job path: player/chest order respects {@code playerFirst}, then digital.
-     * When only craftable, requests craft and returns false so the job retries later.
-     */
-    public static boolean hasForJob(ServerPlayer player, ServerLevel level, Item item, Container chest, boolean playerFirst, DigitalLink link) {
-        if (player.getAbilities().instabuild) {
-            return true;
-        }
-        if (holds(player.getInventory(), item)) {
-            return true;
-        }
-        if (chest != null && holds(chest, item)) {
-            return true;
-        }
-        if (DigitalNetworks.count(level, link, item) > 0L) {
-            return true;
-        }
-        if (DigitalNetworks.craftable(level, link, item)) {
-            DigitalNetworks.requestCraft(player, level, link, item, 1L);
-        }
-        return false;
-    }
-
-    public static void consumeForJob(ServerPlayer player, ServerLevel level, Item item, Container chest, boolean playerFirst, DigitalLink link) {
-        if (player.getAbilities().instabuild) {
-            if (holds(player.getInventory(), item)) {
-                shrinkPlayer(player, item, 1);
-            }
-            return;
-        }
-        if (playerFirst) {
-            if (shrinkPlayer(player, item, 1) > 0) {
-                return;
-            }
-            if (chest != null && takeOne(chest, item)) {
-                chest.setChanged();
-                return;
-            }
-        } else {
-            if (chest != null && takeOne(chest, item)) {
-                chest.setChanged();
-                return;
-            }
-            if (shrinkPlayer(player, item, 1) > 0) {
-                return;
-            }
-        }
-        DigitalNetworks.extract(player, level, link, item, 1L);
-    }
-
-    /**
-     * A placed wrightport never draws on a player inventory. Its chest, then the shared digital store.
-     */
-    public static boolean hasForPort(ServerPlayer player, ServerLevel level, Item item, Container chest, DigitalLink link) {
-        if (com.wrights.item.FreeWork.of(player)) {
-            return true;
-        }
-        if (chest != null && holds(chest, item)) {
-            return true;
-        }
-        if (DigitalNetworks.count(level, link, item) > 0L) {
-            return true;
-        }
-        if (DigitalNetworks.craftable(level, link, item)) {
-            DigitalNetworks.requestCraft(player, level, link, item, 1L);
-        }
-        return false;
-    }
-
-    public static void consumeForPort(ServerPlayer player, ServerLevel level, Item item, Container chest, DigitalLink link) {
-        if (com.wrights.item.FreeWork.of(player)) {
-            return;
-        }
-        if (chest != null && takeOne(chest, item)) {
-            chest.setChanged();
-            return;
-        }
-        DigitalNetworks.extract(player, level, link, item, 1L);
+    static int shortfall(int count, int inventory, int chest) {
+        return Math.max(0, Math.max(0, count - inventory) - chest);
     }
 
     public static long jobSupplyCount(ServerPlayer player, ServerLevel level, Container chest, DigitalLink link, Item item) {
@@ -273,8 +209,7 @@ public final class ItemSource {
         return taken;
     }
 
-    private static int shrinkChest(ServerPlayer player, Item item, int count) {
-        Container container = container(player, chestOf(player));
+    private static int shrinkChest(Container container, Item item, int count) {
         if (container == null || count <= 0) {
             return 0;
         }
@@ -295,30 +230,6 @@ public final class ItemSource {
             container.setChanged();
         }
         return taken;
-    }
-
-    private static boolean holds(Container container, Item item) {
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            if (container.getItem(slot).is(item)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean takeOne(Container container, Item item) {
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            ItemStack stack = container.getItem(slot);
-            if (!stack.is(item)) {
-                continue;
-            }
-            stack.shrink(1);
-            if (stack.isEmpty()) {
-                container.setItem(slot, ItemStack.EMPTY);
-            }
-            return true;
-        }
-        return false;
     }
 
     public static Container container(ServerPlayer player, GlobalPos chest) {

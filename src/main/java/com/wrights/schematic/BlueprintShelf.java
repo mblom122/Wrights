@@ -349,7 +349,7 @@ public final class BlueprintShelf {
             order.put(id, entry.getInt("order"));
         }
         for (Folder folder : folders.values()) {
-            if (folder.parent != null && !folders.containsKey(folder.parent)) {
+            if (folder.parent != null && (!folders.containsKey(folder.parent) || holds(folder.id(), folder.parent))) {
                 folder.parent = null;
             }
         }
@@ -395,7 +395,8 @@ public final class BlueprintShelf {
 
     private boolean holds(UUID ancestor, UUID node) {
         UUID cursor = node;
-        for (int guard = 0; cursor != null && guard < 64; guard++) {
+        // A valid path may be deeper than 64. Stop on damaged cycles even during load.
+        for (int remaining = folders.size(); cursor != null && remaining > 0; remaining--) {
             if (cursor.equals(ancestor)) {
                 return true;
             }

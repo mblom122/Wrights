@@ -55,21 +55,21 @@ public class WrightPartItem extends Item {
         List<Component> lines = new ArrayList<>(3);
         switch (slot) {
             case ROTOR -> {
-                int bonus = WrightTier.flyBonusPercent(tier);
-                String signed = bonus > 0 ? "+" + bonus : Integer.toString(bonus);
-                lines.add(Component.translatable("item.wrights.rotor.speed", WrightTier.flyRateLabel(tier), signed));
+                lines.add(Component.translatable("item.wrights.rotor.speed",
+                        WrightTier.flyRateLabel(tier), WrightTier.rotorDraw(tier)));
             }
             case FABRICATOR -> {
                 // Energy is paid once per cell action — Apex 19 actions/tick = up to 19 charges that tick.
-                // The figure is a place with this head on an otherwise Basic wright.
-                int base = WrightsConfig.ENERGY.get() ? WrightsConfig.ENERGY_PLACE.get() : 0;
+                // Matching rotors and core cancel each other, leaving just the head's draw.
+                int base = WrightsConfig.placementEnergy();
                 int perAction = WrightTier.energyCost(base, WrightTier.SCOUT, tier, WrightTier.SCOUT);
                 lines.add(Component.translatable("item.wrights.fabricator.actions", WrightTier.actionsPerTick(tier)));
                 lines.add(Component.translatable("item.wrights.fabricator.energy", PortEnergy.fe(perAction)));
                 lines.add(Component.translatable(reachKey(tier)));
             }
             case CORE -> {
-                lines.add(Component.translatable("item.wrights.core.efficiency", WrightTier.coreDrainPercent(tier)));
+                lines.add(Component.translatable("item.wrights.core.efficiency",
+                        WrightTier.rotorDraw(tier), Component.translatable(WrightTier.nameKey(tier))));
             }
             case CHASSIS -> {
                 lines.add(Component.translatable("item.wrights.chassis.cap", Component.translatable(WrightTier.nameKey(tier))

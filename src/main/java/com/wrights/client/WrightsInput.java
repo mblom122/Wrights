@@ -35,7 +35,6 @@ public final class WrightsInput {
             GLFW.GLFW_KEY_B,
             "key.categories.wrights");
 
-    private static boolean windowRaised;
     private static boolean wasHeld;
     private static int resumeDelay;
     private static boolean paceSent;
@@ -57,18 +56,13 @@ public final class WrightsInput {
         event.register(MENU);
     }
 
-    private static void raiseWindow(Minecraft minecraft) {
-        if (windowRaised) {
-            return;
-        }
-        long handle = minecraft.getWindow().getWindow();
-        if (handle == 0L) {
-            return;
-        }
-        windowRaised = true;
-        GLFW.glfwRestoreWindow(handle);
-        GLFW.glfwShowWindow(handle);
-        GLFW.glfwFocusWindow(handle);
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        WrightsClientState.resetSession(Minecraft.getInstance());
+        SelectionRenderer.releasePreview();
+        boundThisClick = swallowUse = mineSent = false;
+        mineWatch = null;
+        mineState = null;
     }
 
     @SubscribeEvent
@@ -82,7 +76,6 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        raiseWindow(minecraft);
         if (swallowUse && !minecraft.options.keyUse.isDown()) {
             swallowUse = false;
         }

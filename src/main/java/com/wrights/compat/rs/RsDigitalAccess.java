@@ -123,19 +123,8 @@ public final class RsDigitalAccess implements DigitalAccess {
         StorageNetworkComponent storage = network.getComponent(StorageNetworkComponent.class);
         ItemResource resource = ItemResource.ofItemStack(stack);
         Actor actor = new PlayerActor(player);
-        long before = stored(storage, resource);
-        storage.insert(resource, stack.getCount(), Action.EXECUTE, actor);
-        return Math.max(0L, stored(storage, resource) - before);
-    }
-
-    private static long stored(StorageNetworkComponent storage, ItemResource resource) {
-        long total = 0L;
-        for (ResourceAmount entry : storage.getAll()) {
-            if (resource.equals(entry.resource())) {
-                total += entry.amount();
-            }
-        }
-        return total;
+        // An insert can go straight to an autocrafting task without increasing the stored total.
+        return storage.insert(resource, stack.getCount(), Action.EXECUTE, actor);
     }
 
     @Override
@@ -292,19 +281,26 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     @Override
-    public List<ItemStack> extractWrights(ServerPlayer player, ServerLevel level, GlobalPos pos, int count) {
-        List<ItemStack> tiers = new ArrayList<>();
+    public List<ItemStack> extractStacks(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, int count) {
+        List<ItemStack> stacks = new ArrayList<>();
         Network network = network(level, pos);
         if (network == null || count <= 0) {
-            return tiers;
+            return stacks;
         }
         StorageNetworkComponent storage = network.getComponent(StorageNetworkComponent.class);
         Actor actor = new PlayerActor(player);
-        while (tiers.size() < count) {
+        if (item != ModItems.WRIGHT.get()) {
+            ItemResource plain = new ItemResource(item);
+            long taken = storage.extract(plain, count, Action.EXECUTE, actor);
+            for (int i = 0; i < taken; i++) {
+                stacks.add(plain.toItemStack());
+            }
+        }
+        while (stacks.size() < count) {
             ItemResource found = null;
             for (ResourceAmount entry : storage.getAll()) {
                 if (entry.resource() instanceof ItemResource resource
-                        && resource.item() == ModItems.WRIGHT.get()
+                        && resource.item() == item
                         && entry.amount() > 0L) {
                     found = resource;
                     break;
@@ -316,9 +312,9 @@ public final class RsDigitalAccess implements DigitalAccess {
             if (storage.extract(found, 1L, Action.EXECUTE, actor) <= 0L) {
                 break;
             }
-            tiers.add(found.toItemStack());
+            stacks.add(found.toItemStack());
         }
-        return tiers;
+        return stacks;
     }
 
     private static boolean matchesCraft(AutocraftingNetworkComponent crafting, ResourceKey resource) {
@@ -342,12 +338,12 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     private static Network network(ServerLevel level, GlobalPos pos) {
-        if (pos == null) {
+        if (level == null || pos == null) {
             return null;
         }
         ServerLevel stored = level.getServer().getLevel(pos.dimension());
         if (stored == null) {
-            stored = level;
+            return null;
         }
         BlockEntity be = stored.getBlockEntity(pos.pos());
         if (be instanceof NetworkItemTargetBlockEntity target) {

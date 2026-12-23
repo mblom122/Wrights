@@ -96,7 +96,7 @@ public final class ExchangeFamilies {
             return out;
         }
         out.add(seed);
-        Holder.Reference<Item> holder = seed.builtInRegistryHolder();
+        Holder<Item> holder = BuiltInRegistries.ITEM.wrapAsHolder(seed);
         for (TagKey<Item> tag : FAMILIES) {
             if (!holder.is(tag)) {
                 continue;

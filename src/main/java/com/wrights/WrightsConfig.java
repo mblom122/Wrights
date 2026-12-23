@@ -518,6 +518,11 @@ public final class WrightsConfig {
         return voided ? place + ENERGY_VOID.get() : place;
     }
 
+    /** The client can build a tooltip before a world's server config has arrived. */
+    public static int placementEnergy() {
+        return read(ENERGY, true) ? read(ENERGY_PLACE, 75) : 0;
+    }
+
     public static int portEnergyCapacity() {
         return read(PORT_ENERGY, 1_000_000);
     }

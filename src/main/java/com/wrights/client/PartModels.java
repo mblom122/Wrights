@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -117,7 +117,7 @@ public final class PartModels {
      */
     public static void renderGlow(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int argb) {
         BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
-        var type = RenderType.entityTranslucentEmissive(TextureAtlas.LOCATION_BLOCKS);
+        var type = RenderType.entityTranslucentEmissive(InventoryMenu.BLOCK_ATLAS);
         VertexConsumer out = buffers.getBuffer(type);
         float a = ((argb >>> 24) & 0xFF) / 255.0F;
         float r = ((argb >> 16) & 0xFF) / 255.0F;

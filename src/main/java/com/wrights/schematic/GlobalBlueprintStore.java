@@ -1,7 +1,12 @@
 package com.wrights.schematic;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -30,6 +35,8 @@ import com.wrights.WrightsMod;
  */
 public final class GlobalBlueprintStore {
     private static GlobalBlueprintStore instance;
+    private final Path target;
+    private boolean pendingSave;
 
     private final Map<UUID, Schematic> schematics = new HashMap<>();
     private final BlueprintShelf shelf = new BlueprintShelf();
@@ -41,23 +48,26 @@ public final class GlobalBlueprintStore {
      */
     private final Set<UUID> onDisk = new HashSet<>();
     /** Identifies the file as this store last saw it, so an unchanged file is not read again. */
-    private long diskStamp = -1L;
+    private record Stamp(FileTime modified, long bytes) {}
+    private Stamp diskStamp;
 
-    private GlobalBlueprintStore() {
+    private GlobalBlueprintStore(Path target) {
+        this.target = target;
     }
 
-    private static long stamp(Path path) {
+    private static Stamp stamp(Path path) {
         try {
-            return Files.getLastModifiedTime(path).toMillis() * 31L + Files.size(path);
+            var attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            return new Stamp(attributes.lastModifiedTime(), attributes.size());
         } catch (IOException ex) {
-            return -1L;
+            return null;
         }
     }
 
-    private void noteOnDisk() {
+    private void noteOnDisk(Stamp stamp) {
         onDisk.clear();
         onDisk.addAll(schematics.keySet());
-        diskStamp = stamp(file());
+        diskStamp = stamp;
     }
 
     /**
@@ -66,13 +76,14 @@ public final class GlobalBlueprintStore {
      * deleted, and deletions made elsewhere are not copied, so the worst case is a blueprint that
      * comes back rather than one that is lost.
      */
-    private void mergeFromDisk(Path target) {
-        if (stamp(target) == diskStamp || !Files.isRegularFile(target)) {
+    private void mergeFromDisk() throws IOException {
+        if (Files.notExists(target) || (diskStamp != null && diskStamp.equals(stamp(target)))) {
             return;
         }
-        Read other = read(target);
+        Read other = read(target, target);
         if (other == null || !other.clean()) {
-            return;
+            // A new, unreadable file may contain another instance's only copy of a design.
+            throw new IOException("Blueprint library changed and could not be read cleanly");
         }
         for (Schematic schematic : other.store().schematics.values()) {
             UUID id = schematic.id();
@@ -85,7 +96,7 @@ public final class GlobalBlueprintStore {
 
     public static synchronized GlobalBlueprintStore get() {
         if (instance == null) {
-            instance = load();
+            instance = load(file());
         }
         return instance;
     }
@@ -103,8 +114,8 @@ public final class GlobalBlueprintStore {
         return directory().resolve("library.dat");
     }
 
-    private static Path backupFile() {
-        return directory().resolve("library.dat.bak");
+    private static Path backupFile(Path main) {
+        return main.resolveSibling(main.getFileName() + ".bak");
     }
 
     /** What one file gave back. {@code clean} is false when anything in it had to be skipped. */
@@ -115,24 +126,24 @@ public final class GlobalBlueprintStore {
      * Loads the library. A file that cannot be read cleanly is never trusted blindly: the next save
      * would replace it, so a copy is kept first, and the last good backup is used when it is better.
      */
-    private static GlobalBlueprintStore load() {
-        GlobalBlueprintStore store = choose();
-        store.noteOnDisk();
+    static GlobalBlueprintStore load(Path main) {
+        Stamp before = stamp(main);
+        GlobalBlueprintStore store = choose(main);
+        store.noteOnDisk(before);
         return store;
     }
 
-    private static GlobalBlueprintStore choose() {
-        Path main = file();
+    private static GlobalBlueprintStore choose(Path main) {
         boolean present = Files.isRegularFile(main);
-        Read first = present ? read(main) : null;
+        Read first = present ? read(main, main) : null;
         if (first != null && first.clean()) {
             return first.store();
         }
         if (present) {
             keepCopy(main);
         }
-        Path backup = backupFile();
-        Read second = Files.isRegularFile(backup) ? read(backup) : null;
+        Path backup = backupFile(main);
+        Read second = Files.isRegularFile(backup) ? read(backup, main) : null;
         if (second != null && second.clean()
                 && (first == null || second.store().schematics.size() > first.store().schematics.size())) {
             WrightsMod.LOGGER.warn("Using the Wrights blueprint backup {}", backup);
@@ -143,21 +154,31 @@ public final class GlobalBlueprintStore {
         if (first != null) {
             return first.store();
         }
-        return second != null ? second.store() : new GlobalBlueprintStore();
+        GlobalBlueprintStore recovered = second != null ? second.store() : new GlobalBlueprintStore(main);
+        recovered.protectBackup = present || second != null;
+        return recovered;
     }
 
     /** Returns null when the file cannot be read at all. A bad entry is skipped and marks the read unclean. */
-    private static Read read(Path path) {
-        GlobalBlueprintStore store = new GlobalBlueprintStore();
+    private static Read read(Path path, Path main) {
+        GlobalBlueprintStore store = new GlobalBlueprintStore(main);
         boolean clean = true;
         try {
             CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-            var blocks = BuiltInRegistries.BLOCK.asLookup();
-            ListTag schematics = tag.getList("schematics", Tag.TAG_COMPOUND);
+            if (!(tag.get("schematics") instanceof ListTag schematics)
+                    || (!schematics.isEmpty() && schematics.getElementType() != Tag.TAG_COMPOUND)) {
+                throw new IOException("Missing or invalid blueprint list");
+            }
+            if (tag.contains("shelf") && !tag.contains("shelf", Tag.TAG_COMPOUND)) {
+                clean = false;
+            }
             for (int i = 0; i < schematics.size(); i++) {
                 try {
-                    Schematic schematic = Schematic.load(schematics.getCompound(i), blocks);
-                    store.schematics.put(schematic.id(), schematic);
+                    Schematic schematic = Schematic.load(schematics.getCompound(i), BuiltInRegistries.BLOCK.asLookup());
+                    if (store.schematics.putIfAbsent(schematic.id(), schematic) != null) {
+                        clean = false;
+                        WrightsMod.LOGGER.warn("Duplicate blueprint {} in {}", schematic.id(), path);
+                    }
                 } catch (RuntimeException ex) {
                     clean = false;
                     WrightsMod.LOGGER.warn("Skipped blueprint {} in {}", i, path, ex);
@@ -196,41 +217,58 @@ public final class GlobalBlueprintStore {
      * intact instead of a truncated one. The previous library is kept as {@code library.dat.bak}.
      */
     public synchronized void save() {
-        Path target = file();
-        Path temp = target.resolveSibling(target.getFileName() + ".tmp");
+        pendingSave = true;
         try {
-            Files.createDirectories(directory());
-            mergeFromDisk(target);
-            CompoundTag tag = new CompoundTag();
-            ListTag list = new ListTag();
-            for (Schematic schematic : schematics.values()) {
-                list.add(schematic.save());
+            Files.createDirectories(target.getParent());
+            Path lockPath = target.resolveSibling(target.getFileName() + ".lock");
+            // Keep the lock on a stable file: the library itself is replaced on every save.
+            try (FileChannel channel = FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                    var lock = channel.tryLock()) {
+                if (lock == null) {
+                    throw new IOException("Another instance is saving the blueprint library");
+                }
+                mergeFromDisk();
+                CompoundTag tag = new CompoundTag();
+                ListTag list = new ListTag();
+                for (Schematic schematic : schematics.values()) {
+                    list.add(schematic.save());
+                }
+                tag.put("schematics", list);
+                tag.put("shelf", shelf.save());
+                writeLibrary(tag);
+                protectBackup = false;
+                noteOnDisk(stamp(target));
+                pendingSave = false;
             }
-            tag.put("schematics", list);
-            tag.put("shelf", shelf.save());
+        } catch (IOException | OverlappingFileLockException ex) {
+            WrightsMod.LOGGER.warn("Could not save global Wrights blueprints to {}. Changes kept in memory for retry", target, ex);
+        }
+    }
+
+    private void writeLibrary(CompoundTag tag) throws IOException {
+        Path temp = Files.createTempFile(target.getParent(), "library-", ".tmp");
+        try {
             NbtIo.writeCompressed(tag, temp);
             if (!protectBackup && Files.isRegularFile(target)) {
+                Path backupTemp = Files.createTempFile(target.getParent(), "backup-", ".tmp");
                 try {
-                    Files.copy(target, backupFile(), StandardCopyOption.REPLACE_EXISTING);
-                } catch (IOException ex) {
-                    WrightsMod.LOGGER.warn("Could not refresh the blueprint backup", ex);
+                    Files.copy(target, backupTemp, StandardCopyOption.REPLACE_EXISTING);
+                    replace(backupTemp, backupFile(target));
+                } finally {
+                    Files.deleteIfExists(backupTemp);
                 }
             }
-            try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            // The file on disk is now one this store wrote itself, so it is safe to keep as the backup.
-            protectBackup = false;
-            noteOnDisk();
-        } catch (IOException ex) {
-            WrightsMod.LOGGER.warn("Could not save global Wrights blueprints to {}", target, ex);
-            try {
-                Files.deleteIfExists(temp);
-            } catch (IOException ignored) {
-                // A leftover temp file is overwritten by the next save.
-            }
+            replace(temp, target);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static void replace(Path source, Path destination) throws IOException {
+        try {
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -263,7 +301,16 @@ public final class GlobalBlueprintStore {
     }
 
     public static synchronized void reload() {
-        instance = load();
+        flushPending();
+        if (instance == null || !instance.pendingSave) {
+            instance = load(file());
+        }
+    }
+
+    public static synchronized void flushPending() {
+        if (instance != null && instance.pendingSave) {
+            instance.save();
+        }
     }
 
     public static void warm(MinecraftServer server) {

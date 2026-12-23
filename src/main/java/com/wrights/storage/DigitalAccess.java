@@ -1,6 +1,5 @@
 package com.wrights.storage;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
@@ -8,6 +7,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /** One digital-storage backend (AE2 or RS). Implementations live under compat packages. */
@@ -42,17 +42,6 @@ public interface DigitalAccess {
     default void reset() {
     }
 
-    /**
-     * Pulls wright item stacks of any tier. Returns the tier of each extracted wright.
-     * Default drains via {@link #extract} and treats them as stock wrights.
-     */
-    /** Takes up to {@code count} wright items out, each with its parts and name. */
-    default List<net.minecraft.world.item.ItemStack> extractWrights(ServerPlayer player, ServerLevel level, GlobalPos pos, int count) {
-        List<net.minecraft.world.item.ItemStack> wrights = new ArrayList<>();
-        long taken = extract(player, level, pos, com.wrights.item.ModItems.WRIGHT.get(), count);
-        for (int i = 0; i < taken; i++) {
-            wrights.add(new net.minecraft.world.item.ItemStack(com.wrights.item.ModItems.WRIGHT.get()));
-        }
-        return wrights;
-    }
+    /** One stack per extracted item, preserving components for deployment or rollback. */
+    List<ItemStack> extractStacks(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, int count);
 }

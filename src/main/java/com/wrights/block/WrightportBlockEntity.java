@@ -47,6 +47,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     /** Generator modules, fuel and upgrades, laid out like a personal wrightport's ({@link PortItems}). */
     private final SimpleContainer modules = new SimpleContainer(PortItems.SIZE);
     /** Energy and Wright Bay Upgrades in {@link #modules}, as last counted. */
+    private boolean loading;
     private int energyUpgrades;
     private int bayUpgrades;
     private int burnLeft;
@@ -59,7 +60,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     private boolean traffic;
     /** Corner lamps. Red until the server has looked at the crew. */
     private int lamp = WrightportLamp.RED;
-    private final PortEnergy.Buffer energy = new PortEnergy.Buffer();
+    private final PortEnergy.Buffer energy = new PortEnergy.Buffer(this::setChanged);
     /** Gauge the client last heard about. Server-only, not saved. */
     private int syncedBars = -1;
     /** Player who placed this port. Their stored wrights share one limit. */
@@ -72,10 +73,16 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
 
     public WrightportBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
-        items.addListener(ignored -> setChanged());
+        items.addListener(ignored -> {
+            if (!loading) {
+                setChanged();
+            }
+        });
         modules.addListener(ignored -> {
-            setChanged();
-            countUpgrades();
+            if (!loading) {
+                setChanged();
+                countUpgrades();
+            }
         });
         energy.setUpgrades(0);
     }
@@ -455,18 +462,21 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains("Wrights")) {
-            items.fromTag(tag.getList("Wrights", Tag.TAG_COMPOUND), registries);
+        // Both disk loads and full client updates replace the entire contents.
+        // A listener during the loop would publish a half-restored port.
+        loading = true;
+        try {
+            readContents(tag, registries);
+        } finally {
+            loading = false;
         }
-        if (tag.contains("Lamp")) {
-            lamp = tag.getInt("Lamp");
-        }
-        if (tag.hasUUID("Owner")) {
-            owner = tag.getUUID("Owner");
-        }
-        if (tag.contains("OwnerName")) {
-            ownerName = tag.getString("OwnerName");
-        }
+    }
+
+    private void readContents(CompoundTag tag, HolderLookup.Provider registries) {
+        items.fromTag(tag.getList("Wrights", Tag.TAG_COMPOUND), registries);
+        lamp = tag.contains("Lamp") ? tag.getInt("Lamp") : WrightportLamp.RED;
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        ownerName = owner == null ? "" : tag.getString("OwnerName");
         label = tag.contains("Label") ? cleanLabel(tag.getString("Label")) : "";
         supplyChest = tag.contains("SupplyChest") ? NbtUtils.readBlockPos(tag, "SupplyChest").orElse(null) : null;
         net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
@@ -490,8 +500,8 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         energyUpgrades = PortUpgrades.count(held, PortUpgrades.Kind.ENERGY);
         bayUpgrades = PortUpgrades.count(held, PortUpgrades.Kind.BAYS);
         energy.setUpgrades(energyUpgrades);
-        burnLeft = tag.getInt("BurnLeft");
-        burnTotal = tag.getInt("BurnTotal");
+        burnLeft = Math.max(0, tag.getInt("BurnLeft"));
+        burnTotal = Math.max(burnLeft, tag.getInt("BurnTotal"));
         energy.load(tag);
     }
 

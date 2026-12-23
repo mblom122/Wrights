@@ -110,7 +110,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
             Codec.INT.optionalFieldOf("power").forGetter(unit -> Optional.empty()),
             Codec.STRING.optionalFieldOf("name", "").forGetter(Unit::name)
     ).apply(instance, (id, parts, speed, power, name) -> new Unit(id,
-            parts.orElseGet(() -> new Loadout(speed.orElse(WrightTier.BASIC), power.orElse(WrightTier.BASIC), WrightTier.BASIC)), name)));
+            parts.orElseGet(() -> Loadout.legacy(speed.orElse(WrightTier.BASIC), power.orElse(WrightTier.BASIC), WrightTier.BASIC)), name)));
 
     public static final Codec<Swarm> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UNIT_CODEC.listOf().optionalFieldOf("units", List.of()).forGetter(Swarm::units),

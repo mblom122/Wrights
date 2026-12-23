@@ -11,6 +11,17 @@ import org.junit.jupiter.api.Test;
 
 class ResearchQueueTest {
     @Test
+    void switchingAtCapacityMustLeaveRoomForTheActiveProject() {
+        var full = List.of(ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.MODULES, ResearchNode.MINING);
+        var target = ResearchNode.BLUEPRINTS;
+        assertFalse(ResearchQueue.canPick(ResearchNode.SOLAR, 0, target, full));
+        assertTrue(ResearchQueue.canPick(ResearchNode.SHAPE, 0, target, full));
+        assertFalse(ResearchQueue.canPick(ResearchNode.EXCHANGE, 0, target, full));
+        assertTrue(ResearchQueue.canPick(target, 0, target, full));
+        assertTrue(ResearchQueue.canPick(ResearchNode.SOLAR, 0, target, full.subList(0, 3)));
+    }
+
+    @Test
     void aProjectMayWaitForOneAheadOfIt() {
         assertTrue(ResearchQueue.canQueue(ResearchNode.CHASSIS_VECTOR, 0L, ResearchNode.CHASSIS_RANGER, List.of()));
         assertTrue(ResearchQueue.canQueue(ResearchNode.CHASSIS_TEMPEST, 0L, null,

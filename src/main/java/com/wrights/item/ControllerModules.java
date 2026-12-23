@@ -128,7 +128,8 @@ public final class ControllerModules {
         if (out.isEmpty()) {
             return;
         }
-        if (!player.getInventory().add(out) && !out.isEmpty()) {
+        player.getInventory().add(out);
+        if (!out.isEmpty()) {
             player.drop(out, false);
         }
         player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);

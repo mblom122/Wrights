@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -123,6 +124,9 @@ public final class DroneMesh {
         int rootCount = 0;
         for (int i = 0; i < list.size(); i++) {
             int parent = list.get(i).getAsJsonObject().get("parent").getAsInt();
+            if (parent < -1 || parent >= list.size()) {
+                throw new IllegalArgumentException("Invalid parent " + parent + " for bone " + i);
+            }
             if (parent < 0) {
                 rootCount++;
             } else {
@@ -151,6 +155,18 @@ public final class DroneMesh {
             this.boneIndex.putIfAbsent(this.bones[i].name(), i);
         }
 
+        // Each bone has one parent at most. Only cycles and their descendants are unreachable.
+        int[] reachable = Arrays.copyOf(this.roots, list.size());
+        int count = this.roots.length;
+        for (int i = 0; i < count; i++) {
+            for (int child : children[reachable[i]]) {
+                reachable[count++] = child;
+            }
+        }
+        if (count != list.size()) {
+            throw new IllegalArgumentException("Cycle in drone bone hierarchy");
+        }
+
         JsonObject anims = json.getAsJsonObject("animations");
         for (Map.Entry<String, JsonElement> entry : anims.entrySet()) {
             JsonObject a = entry.getValue().getAsJsonObject();
@@ -159,6 +175,10 @@ public final class DroneMesh {
             for (int c = 0; c < chans.size(); c++) {
                 JsonObject ch = chans.get(c).getAsJsonObject();
                 JsonArray keys = ch.getAsJsonArray("keys");
+                int bone = ch.get("bone").getAsInt();
+                if (bone < 0 || bone >= bones.length || keys.isEmpty()) {
+                    throw new IllegalArgumentException("Invalid animation channel in " + entry.getKey() + " for bone " + bone);
+                }
                 float[] times = new float[keys.size()];
                 float[][] values = new float[keys.size()][];
                 byte[] interpolation = new byte[keys.size()];
@@ -177,7 +197,7 @@ public final class DroneMesh {
                     case "scale" -> SCALE;
                     default -> ROTATION;
                 };
-                channels[c] = new Channel(ch.get("bone").getAsInt(), type, times, values, interpolation);
+                channels[c] = new Channel(bone, type, times, values, interpolation);
             }
             this.animations.put(entry.getKey(), new Animation(a.get("length").getAsFloat(), a.get("loop").getAsBoolean(), channels));
         }
@@ -200,11 +220,15 @@ public final class DroneMesh {
     }
 
     /** Groups a bone's quads by texture and layer, so each group is one render type. */
-    private static Batch[] batches(JsonArray quads) {
+    private Batch[] batches(JsonArray quads) {
         Map<Long, List<float[]>> groups = new LinkedHashMap<>();
         for (JsonElement element : quads) {
             JsonArray q = element.getAsJsonArray();
-            long key = ((long) q.get(0).getAsInt() << 32) | q.get(1).getAsInt();
+            int texture = q.get(0).getAsInt();
+            if (texture < 0 || texture >= textures.length) {
+                throw new IllegalArgumentException("Missing drone texture at index " + texture);
+            }
+            long key = ((long) texture << 32) | q.get(1).getAsInt();
             float[] data = new float[QUAD];
             for (int i = 0; i < QUAD; i++) {
                 data[i] = q.get(i + 2).getAsFloat();

@@ -162,7 +162,7 @@ public class WrightItem extends Item {
      * actions/tick burst. Amount and FE stay white.
      */
     public static Component energyLine(Loadout parts) {
-        int base = WrightsConfig.ENERGY.get() ? WrightsConfig.ENERGY_PLACE.get() : 0;
+        int base = WrightsConfig.placementEnergy();
         int perAction = WrightTier.energyCost(base, parts.rotor(), parts.fabricator(), parts.core());
         int fullTick = perAction * WrightTier.actionsPerTick(parts.fabricator());
         return Component.translatable(
@@ -239,7 +239,8 @@ public class WrightItem extends Item {
     }
 
     private static void hand(Player player, ItemStack stack) {
-        if (!player.getInventory().add(stack) && !stack.isEmpty() && !player.level().isClientSide) {
+        player.getInventory().add(stack);
+        if (!stack.isEmpty() && !player.level().isClientSide) {
             player.drop(stack, false);
         }
     }

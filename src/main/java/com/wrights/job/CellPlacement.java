@@ -5,7 +5,6 @@ import com.wrights.job.WorkPicker.Falling;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,11 +14,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -121,7 +118,9 @@ public final class CellPlacement {
                 job.skippedOne();
                 continue;
             }
-            JobManager.removeOne(level, player, job, pos, refund, true);
+            if (!JobManager.removeOne(level, player, library, job, null, pos, refund, true)) {
+                return;
+            }
         }
         JobManager.finishUndo(server, library, player, job);
     }
@@ -148,7 +147,8 @@ public final class CellPlacement {
             clearPlacedGhost(player, job, entry);
             return PlaceResult.DONE;
         }
-        if (!level.mayInteract(player, pos) || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny())) {
+        if (!canBuild(player, level, pos)
+                || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny())) {
             job.skippedOne();
             clearPlacedGhost(player, job, entry);
             return PlaceResult.DONE;
@@ -157,6 +157,9 @@ public final class CellPlacement {
                 && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
             return PlaceResult.WAIT;
         }
+        if (!allowBreak(player, level, pos, level.getBlockState(pos))) {
+            return skipCell(player, job, entry);
+        }
         if (!freePlace(player)) {
             int cost = com.wrights.energy.PortEnergy.costFor(hand, WrightsConfig.energyCost(job, false, false));
             if (cost > 0 && !com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
@@ -164,7 +167,7 @@ public final class CellPlacement {
             }
         }
         java.util.List<ItemStack> drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, job.mineTool(), job.mineVoid());
-        if (!job.mineVoid() && !drops.isEmpty()) {
+        if (!job.mineVoid() && !player.getAbilities().instabuild && !drops.isEmpty()) {
             JobSupply.giveReturns(level, player, job, hand, drops);
         }
         showCarry(level, job, hand, drops, null);
@@ -332,92 +335,75 @@ public final class CellPlacement {
             }
             suspendFall = FallingBlock.isFree(level.getBlockState(below));
         }
-        int paidEnergy = 0;
-        if (!freePlace(player)) {
-            int cost = com.wrights.energy.PortEnergy.costFor(hand, WrightsConfig.energyCost(job, clearFirst, mirrorPlace(job)));
-            if (cost > 0 && !com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
-                return PlaceResult.ENERGY;
-            }
-            paidEnergy = cost;
+        if (clearFirst && job.exchangeJob() && !job.voidBlocks() && hand != null && hand.homePort != null
+                && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
+            return PlaceResult.WAIT;
         }
-        // Exchange undo needs the block that was swapped out (voided or harvested).
-        BlockState restore = job.exchangeJob() && clearFirst && !existing.isAir() && !existing.canBeReplaced()
-                ? existing
-                : null;
-        if (clearFirst) {
-            if (job.exchangeJob()) {
-                if (job.voidBlocks()) {
-                    // Void on: destroy with no returns to the player.
-                    voidCell(level, pos);
-                } else {
-                    // Void off: still swap, but harvest drops back (silk if enabled).
-                    if (hand != null && hand.homePort != null
-                            && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
-                        if (paidEnergy > 0) {
-                            com.wrights.energy.PortEnergy.refund(level, player, hand, paidEnergy);
-                        }
-                        return PlaceResult.WAIT;
+        boolean free = freePlace(player);
+        boolean paid = !entry.secondary() && !free && (payment != null || !extras.isEmpty());
+        BlockState after;
+        BlockState restore;
+        List<ItemStack> drops = List.of();
+        try (JobSupply.Payment charge = new JobSupply.Payment()) {
+            if (!free) {
+                int cost = com.wrights.energy.PortEnergy.costFor(hand, WrightsConfig.energyCost(job, clearFirst, mirrorPlace(job)));
+                if (cost > 0) {
+                    if (!com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
+                        return PlaceResult.ENERGY;
                     }
-                    BlockState removed = existing;
+                    charge.reserve(() -> com.wrights.energy.PortEnergy.refund(level, player, hand, cost));
+                }
+            }
+            // Availability can be stale, especially on digital networks. Require a real
+            // withdrawal before clearing or replacing anything in the world.
+            if (paid && !charge.take(level, player, job, hand, payment, extras)) {
+                return PlaceResult.WAIT;
+            }
+            if (clearFirst && !allowBreak(player, level, pos, existing)) {
+                return skipCell(player, job, entry);
+            }
+            // Capture before a clear, including block entity data. Keep the drops pending
+            // until placement succeeds so a cancelled swap cannot both restore and pay out.
+            BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+            charge.reserve(() -> restoreSnapshot(level, snapshot));
+            restore = job.exchangeJob() && clearFirst ? existing : null;
+            if (clearFirst) {
+                if (job.exchangeJob() && !job.voidBlocks()) {
                     ItemStack tool = job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY;
-                    java.util.List<ItemStack> drops =
-                            com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, tool, false);
-                    // If drop claim missed entities, still show the swapped-out block on the wright.
-                    if (drops.isEmpty()) {
-                        ItemStack visual = BlockFilters.icon(removed);
-                        if (!visual.isEmpty()) {
-                            drops = java.util.List.of(visual);
-                        }
-                    } else {
-                        JobSupply.giveReturns(level, player, job, hand, drops);
-                    }
-                    showCarry(level, job, hand, drops, actor);
-                }
-            } else {
-                voidCell(level, pos);
-            }
-            existing = level.getBlockState(pos);
-        }
-
-        BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, pos);
-        writePlaced(level, pos, state, suspendFall);
-        BlockState after = level.getBlockState(pos);
-        if (after.getBlock() != state.getBlock()) {
-            if (paidEnergy > 0) {
-                com.wrights.energy.PortEnergy.refund(level, player, hand, paidEnergy);
-            }
-            if (!after.equals(existing)) {
-                level.setBlock(pos, existing, Block.UPDATE_ALL);
-            }
-            return skipCell(player, job, entry);
-        }
-        BlockEvent.EntityPlaceEvent event = new BlockEvent.EntityPlaceEvent(snapshot, existing, player);
-        NeoForge.EVENT_BUS.post(event);
-        if (event.isCanceled()) {
-            if (paidEnergy > 0) {
-                com.wrights.energy.PortEnergy.refund(level, player, hand, paidEnergy);
-            }
-            level.setBlock(pos, existing, Block.UPDATE_ALL);
-            return skipCell(player, job, entry);
-        }
-        if (suspendFall) {
-            job.noteHungFall(pos.immutable());
-        }
-        boolean paid = !entry.secondary() && !freePlace(player) && (payment != null || !extras.isEmpty());
-        int[] extraIds = BuildJob.Refund.NO_EXTRAS;
-        if (paid) {
-            if (payment != null) {
-                JobSupply.consumeItem(player, level, job, hand, payment);
-            }
-            if (!extras.isEmpty()) {
-                extraIds = new int[extras.size()];
-                for (int i = 0; i < extras.size(); i++) {
-                    Item extra = extras.get(i);
-                    JobSupply.consumeItem(player, level, job, hand, extra);
-                    extraIds[i] = Item.getId(extra);
+                    drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, tool, false);
+                } else {
+                    voidCell(level, pos);
                 }
             }
+            writePlaced(level, pos, state, suspendFall);
+            after = level.getBlockState(pos);
+            if (after.getBlock() != state.getBlock()) {
+                return skipCell(player, job, entry);
+            }
+            BlockEvent.EntityPlaceEvent event = new BlockEvent.EntityPlaceEvent(snapshot, existing, player);
+            NeoForge.EVENT_BUS.post(event);
+            if (event.isCanceled()) {
+                return skipCell(player, job, entry);
+            }
+            if (suspendFall) {
+                job.noteHungFall(pos.immutable());
+            }
+            charge.commit();
         }
+        if (restore != null && !job.voidBlocks()) {
+            if (!drops.isEmpty() && !player.getAbilities().instabuild) {
+                JobSupply.giveReturns(level, player, job, hand, drops);
+            }
+            if (drops.isEmpty()) {
+                ItemStack visual = BlockFilters.icon(restore);
+                if (!visual.isEmpty()) {
+                    drops = List.of(visual);
+                }
+            }
+            showCarry(level, job, hand, drops, actor);
+        }
+        int[] extraIds = paid && !extras.isEmpty()
+                ? extras.stream().mapToInt(Item::getId).toArray() : BuildJob.Refund.NO_EXTRAS;
         boolean first = !job.isSettled(entry.x(), entry.y(), entry.z());
         applyEntryNbt(level, player, job, pos, entry);
         job.recordPlaced(entry.x(), entry.y(), entry.z(), after, paid, extraIds, restore);
@@ -481,13 +467,14 @@ public final class CellPlacement {
     private static void hangWrite(ServerLevel level, BlockPos pos, BlockState state, int flags) {
         BlockState old = level.getBlockState(pos);
         boolean capturing = level.captureBlockSnapshots;
+        int priorSnapshots = level.capturedBlockSnapshots.size();
         level.captureBlockSnapshots = true;
         try {
             level.setBlock(pos, state, flags);
         } finally {
             level.captureBlockSnapshots = capturing;
-            if (!level.capturedBlockSnapshots.isEmpty()) {
-                level.capturedBlockSnapshots.remove(level.capturedBlockSnapshots.size() - 1);
+            if (level.capturedBlockSnapshots.size() > priorSnapshots) {
+                level.capturedBlockSnapshots.remove(priorSnapshots);
             }
         }
         // Capture skips markAndNotify — push the new block to clients ourselves.
@@ -636,6 +623,22 @@ public final class CellPlacement {
             return true;
         }
         return job.voidBlocks();
+    }
+
+    static boolean allowBreak(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
+        var event = new BlockEvent.BreakEvent(level, pos, state, player);
+        NeoForge.EVENT_BUS.post(event);
+        return !event.isCanceled() && level.getBlockState(pos).equals(state);
+    }
+
+    private static void restoreSnapshot(ServerLevel level, BlockSnapshot snapshot) {
+        boolean restoring = level.restoringBlockSnapshots;
+        level.restoringBlockSnapshots = true;
+        try {
+            snapshot.restore(Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        } finally {
+            level.restoringBlockSnapshots = restoring;
+        }
     }
 
     private static void voidCell(ServerLevel level, BlockPos pos) {

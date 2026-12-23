@@ -905,6 +905,9 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             if (node == menu.target()) {
                 return Component.translatable("screen.wrights.lab_help_stop");
             }
+            if (node.available(mask) && !com.wrights.research.ResearchQueue.canPick(node, mask, menu.target(), menu.queue())) {
+                return Component.translatable("screen.wrights.lab_queue_full");
+            }
             return Component.translatable(node.available(mask) ? "screen.wrights.lab_help_open" : "screen.wrights.lab_help_locked");
         }
         Category category = open == null ? cardAt(mx, my) : tabAt(mx, my);
@@ -1050,7 +1053,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             }
             return;
         }
-        if (node == target || node.available(mask)) {
+        if (com.wrights.research.ResearchQueue.canPick(node, mask, target, queue)) {
             button(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
         } else if (com.wrights.research.ResearchQueue.canQueue(node, mask, target, queue)) {
             // Not open yet, but what it needs is on the way: queue it instead.

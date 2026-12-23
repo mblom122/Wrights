@@ -68,7 +68,7 @@ public final class BlueprintTips {
     /** Wrap long Wrights tooltip lines so hints stay readable. */
     private static void wrapWrightsLines(RenderTooltipEvent.GatherComponents event) {
         ItemStack stack = event.getItemStack();
-        if (stack.isEmpty() || !stack.getItem().builtInRegistryHolder().key().location().getNamespace().equals(WrightsMod.MOD_ID)) {
+        if (stack.isEmpty() || !net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(WrightsMod.MOD_ID)) {
             return;
         }
         Font font = Minecraft.getInstance().font;

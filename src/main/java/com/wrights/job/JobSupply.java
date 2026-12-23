@@ -8,18 +8,16 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import com.wrights.block.WrightportBlockEntity;
+import com.wrights.blueprint.ShapeSupply;
+import com.wrights.storage.ItemSource;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightHomes;
 import com.wrights.storage.DigitalLink;
@@ -51,36 +49,63 @@ public final class JobSupply {
         if (item == null || amount <= 0 || com.wrights.item.FreeWork.of(player)) {
             return true;
         }
-        com.wrights.storage.DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
+        DigitalLink link = ItemSource.linkOf(player);
         long have;
         if (hand != null && hand.homePort != null) {
-            have = com.wrights.storage.ItemSource.jobSupplyCount(player, level, portChest(level, hand.homePort), link, item);
+            have = ItemSource.jobSupplyCount(player, level, portChest(level, hand.homePort), link, item);
         } else {
             Container container = supply(level, player, job);
-            have = com.wrights.blueprint.ShapeSupply.available(player, item, com.wrights.blueprint.ShapeSupply.parse(job.supplyOrder()), container);
+            have = ShapeSupply.available(player, item, ShapeSupply.parse(job.supplyOrder()), container);
         }
         if (have >= amount) {
             return true;
         }
         long missing = amount - have;
-        if (com.wrights.storage.DigitalNetworks.craftable(level, link, item)) {
-            com.wrights.storage.DigitalNetworks.requestCraft(player, level, link, item, missing);
+        if (DigitalNetworks.craftable(level, link, item)) {
+            DigitalNetworks.requestCraft(player, level, link, item, missing);
         }
         return false;
     }
 
-    static void consumeItem(ServerPlayer player, ServerLevel level, BuildJob job, Item item) {
-        consumeItem(player, level, job, null, item);
-    }
+    private static final List<Integer> PORT_ORDER = List.of(ShapeSupply.BOUND_CHEST, ShapeSupply.DIGITAL);
 
-    static void consumeItem(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, Item item) {
-        com.wrights.storage.DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
-        if (hand != null && hand.homePort != null) {
-            com.wrights.storage.ItemSource.consumeForPort(player, level, item, portChest(level, hand.homePort), link);
-            return;
+    /** A placement can still fail after paying for the block, its camo or the energy. */
+    static final class Payment implements AutoCloseable {
+        private final List<Runnable> refunds = new ArrayList<>();
+
+        boolean reserve(Runnable refund) {
+            if (refund == null) {
+                return false;
+            }
+            refunds.add(refund);
+            return true;
         }
-        Container container = supply(level, player, job);
-        com.wrights.blueprint.ShapeSupply.takeOne(player, item, com.wrights.blueprint.ShapeSupply.parse(job.supplyOrder()), container);
+
+        boolean take(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, Item block, List<Item> extras) {
+            boolean personal = hand == null || hand.homePort == null;
+            List<Integer> order = personal ? ShapeSupply.parse(job.supplyOrder()) : PORT_ORDER;
+            Container chest = personal ? supply(level, player, job) : portChest(level, hand.homePort);
+            if (block != null && !reserve(ShapeSupply.withdraw(player, block, order, chest, personal))) {
+                return false;
+            }
+            for (Item extra : extras) {
+                if (!reserve(ShapeSupply.withdraw(player, extra, order, chest, personal))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        void commit() {
+            refunds.clear();
+        }
+
+        @Override
+        public void close() {
+            while (!refunds.isEmpty()) {
+                refunds.removeLast().run();
+            }
+        }
     }
 
     /**
@@ -94,7 +119,7 @@ public final class JobSupply {
         if (portChest(level, homePort) != null) {
             return true;
         }
-        DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
+        DigitalLink link = ItemSource.linkOf(player);
         return link != null && link.bound() && DigitalNetworks.online(level, link);
     }
 
@@ -110,7 +135,7 @@ public final class JobSupply {
         if (chestPos == null || !level.isLoaded(chestPos)) {
             return null;
         }
-        if (!com.wrights.drone.WrightHomes.portCovers(level.dimension(), portPos, level.dimension(), chestPos)) {
+        if (!WrightHomes.portCovers(level.dimension(), portPos, level.dimension(), chestPos)) {
             return null;
         }
         return containerAt(level, chestPos);
@@ -118,18 +143,17 @@ public final class JobSupply {
 
     /**
      * Deposit mine / exchange returns into the port chest then digital, else the player.
-     * Returns stacks that were actually stored somewhere (for haul icons).
      */
     public static void giveReturns(
             ServerLevel level,
             ServerPlayer player,
             BuildJob job,
             BuildJob.Hand hand,
-            java.util.List<ItemStack> stacks) {
+            List<ItemStack> stacks) {
         if (stacks == null || stacks.isEmpty()) {
             return;
         }
-        DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
+        DigitalLink link = ItemSource.linkOf(player);
         Container chest = hand != null && hand.homePort != null ? portChest(level, hand.homePort) : supply(level, player, job);
         for (ItemStack stack : stacks) {
             if (stack == null || stack.isEmpty()) {
@@ -147,9 +171,8 @@ public final class JobSupply {
                 }
             }
             if (!left.isEmpty()) {
-                if (!player.getInventory().add(left)) {
-                    player.drop(left, false);
-                }
+                // Inventory.add may report success after accepting only part of the stack.
+                player.getInventory().placeItemBackInInventory(left);
             }
         }
     }
@@ -176,7 +199,7 @@ public final class JobSupply {
                 return true;
             }
         }
-        DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
+        DigitalLink link = ItemSource.linkOf(player);
         return link != null && link.bound() && DigitalNetworks.online(level, link);
     }
 
@@ -192,41 +215,23 @@ public final class JobSupply {
         return false;
     }
 
-    private static boolean holds(Container container, Item item) {
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            if (container.getItem(slot).is(item)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean take(Container container, Item item) {
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            ItemStack stack = container.getItem(slot);
-            if (!stack.is(item)) {
-                continue;
-            }
-            stack.shrink(1);
-            if (stack.isEmpty()) {
-                container.setItem(slot, ItemStack.EMPTY);
-            }
-            return true;
-        }
-        return false;
-    }
 
     static void giveBack(ServerLevel level, ServerPlayer player, BuildJob job, Item item) {
         ItemStack stack = new ItemStack(item);
         BlockPos supplyPos = job.supplyPos();
         if (supplyPos != null) {
-            Container container = supply(level, player, job);
+            ServerLevel stored = supplyLevel(level, player, job);
+            Container container = stored == null ? null : supply(level, player, job);
             if (container != null) {
                 stack = insert(container, stack);
                 container.setChanged();
             }
             if (!stack.isEmpty()) {
-                dropStack(level, container == null ? player.blockPosition() : supplyPos, stack);
+                if (container == null) {
+                    player.getInventory().placeItemBackInInventory(stack);
+                } else {
+                    dropStack(stored, supplyPos, stack);
+                }
             }
             return;
         }
@@ -238,7 +243,7 @@ public final class JobSupply {
     private static Container supply(ServerLevel level, ServerPlayer player, BuildJob job) {
         BlockPos pos = job.supplyPos();
         ServerLevel stored = supplyLevel(level, player, job);
-        if (pos == null || !stored.mayInteract(player, pos)) {
+        if (pos == null || stored == null || !stored.mayInteract(player, pos)) {
             return null;
         }
         return containerAt(stored, pos);
@@ -250,11 +255,9 @@ public final class JobSupply {
             return fallback;
         }
         net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(raw);
-        if (id == null) {
-            return fallback;
-        }
-        ServerLevel stored = player.server.getLevel(ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id));
-        return stored == null ? fallback : stored;
+        // Only old jobs with no dimension use the current level. A missing modded
+        // dimension must never redirect a job into another chest at the same coordinates.
+        return id == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
     static Container containerAt(ServerLevel level, BlockPos pos) {
@@ -269,20 +272,21 @@ public final class JobSupply {
         return null;
     }
 
-    private static ItemStack insert(Container container, ItemStack stack) {
+    static ItemStack insert(Container container, ItemStack stack) {
+        int limit = container.getMaxStackSize(stack);
         for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
             ItemStack existing = container.getItem(slot);
-            if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, stack) && existing.getCount() < existing.getMaxStackSize()) {
-                int move = Math.min(stack.getCount(), existing.getMaxStackSize() - existing.getCount());
+            if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, stack)
+                    && existing.getCount() < limit && container.canPlaceItem(slot, stack)) {
+                int move = Math.min(stack.getCount(), limit - existing.getCount());
                 existing.grow(move);
                 stack.shrink(move);
                 container.setItem(slot, existing);
             }
         }
         for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
-            if (container.getItem(slot).isEmpty()) {
-                container.setItem(slot, stack);
-                return ItemStack.EMPTY;
+            if (container.getItem(slot).isEmpty() && container.canPlaceItem(slot, stack)) {
+                container.setItem(slot, stack.split(Math.min(limit, stack.getCount())));
             }
         }
         return stack;
@@ -303,7 +307,7 @@ public final class JobSupply {
     }
 
     static int overflow(ServerPlayer player, BuildJob job) {
-        java.util.List<Item> paid = new java.util.ArrayList<>();
+        List<Item> paid = new ArrayList<>();
         for (BuildJob.Refund refund : job.refunds()) {
             if (!refund.paid()) {
                 continue;

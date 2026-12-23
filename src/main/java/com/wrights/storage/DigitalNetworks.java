@@ -13,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 
+import com.wrights.WrightsMod;
 import com.wrights.util.Messages;
 
 
@@ -50,8 +51,8 @@ public final class DigitalNetworks {
             if (instance instanceof DigitalAccess access) {
                 ACCESS.add(access);
             }
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            // Optional mod present but API mismatch — leave that backend offline.
+        } catch (ReflectiveOperationException | LinkageError error) {
+            WrightsMod.LOGGER.warn("Could not load storage adapter {}. Its network will stay offline.", className, error);
         }
     }
 
@@ -183,21 +184,22 @@ public final class DigitalNetworks {
     }
 
     public static List<net.minecraft.world.item.ItemStack> extractWrights(ServerPlayer player, ServerLevel level, DigitalLink link, int count) {
-        if (count <= 0 || link == null || !link.bound()) {
+        return extractStacks(player, level, link, com.wrights.item.ModItems.WRIGHT.get(), count);
+    }
+
+    public static List<net.minecraft.world.item.ItemStack> extractStacks(ServerPlayer player, ServerLevel level,
+            DigitalLink link, Item item, int count) {
+        if (count <= 0 || level == null || link == null || !link.bound()) {
             return List.of();
         }
         DigitalAccess access = access(link.kind());
         if (access == null || !access.online(level, link.pos())) {
             return List.of();
         }
-        return access.extractWrights(player, level, link.pos(), count);
+        return access.extractStacks(player, level, link.pos(), item, count);
     }
 
     public static ServerLevel levelOf(ServerPlayer player, GlobalPos pos) {
-        if (pos == null) {
-            return player.level() instanceof ServerLevel server ? server : null;
-        }
-        ServerLevel level = player.server.getLevel(pos.dimension());
-        return level == null && player.level() instanceof ServerLevel current ? current : level;
+        return pos == null ? null : player.server.getLevel(pos.dimension());
     }
 }

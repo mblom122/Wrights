@@ -25,7 +25,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -55,6 +55,14 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class SelectionRenderer {
     private static int previewBudget() {
         return WrightsConfig.ghostBudget();
+    }
+
+    /** Large previews should not pin their sort buffers or shape coordinates in the title screen. */
+    static void releasePreview() {
+        order = new int[0];
+        distanceSq = new double[0];
+        shapeLocalKey = Long.MIN_VALUE;
+        shapeLocal = List.of();
     }
 
     private static double rangeSqr() {
@@ -770,7 +778,7 @@ public final class SelectionRenderer {
                 if (dx * dx + dy * dy + dz * dz > rangeSqr()) {
                     continue;
                 }
-                if (minecraft.level.hasChunkAt(world) && minecraft.level.getBlockState(world).isAir()) {
+                if (minecraft.level.isLoaded(world) && minecraft.level.getBlockState(world).isAir()) {
                     continue;
                 }
                 drawBox(pose, lines, new AABB(world).inflate(0.02D), camera, red, green, blue, alpha);
@@ -1443,9 +1451,12 @@ public final class SelectionRenderer {
 
     private static void drawPreview(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
         BlockPos anchor = WrightsClientState.anchor;
-        if (anchor == null) {
+        var level = Minecraft.getInstance().level;
+        if (anchor == null || level == null) {
             return;
         }
+        var active = WrightsClientState.activeCellsIn(level.dimension().location().toString());
+        double range = rangeSqr();
         var ghosts = WrightsClientState.ghosts;
         prepare(ghosts.size());
         int count = 0;
@@ -1461,11 +1472,11 @@ public final class SelectionRenderer {
             double dy = y + 0.5D - camera.y;
             double dz = z + 0.5D - camera.z;
             double distance = dx * dx + dy * dy + dz * dz;
-            if (distance > rangeSqr()) {
+            if (distance > range) {
                 continue;
             }
             BlockPos world = BlockPos.containing(x, y, z);
-            if (WrightsClientState.activeCells.contains(world.asLong()) || alreadyBuilt(world, ghost.stateId())) {
+            if (active.contains(world.asLong()) || alreadyBuilt(world, ghost.stateId())) {
                 continue;
             }
             BlockState state = Block.stateById(ghost.stateId());
@@ -1518,6 +1529,7 @@ public final class SelectionRenderer {
         boolean any = false;
         String here = minecraft.level.dimension().location().toString();
         if (models) {
+            double range = rangeSqr();
             for (WrightsClientState.ActiveBuild build : WrightsClientState.activeBuilds.values()) {
                 if (!build.dimension().isEmpty() && !build.dimension().equals(here)) {
                     continue;
@@ -1533,15 +1545,11 @@ public final class SelectionRenderer {
                     if (ghost.x() >= build.clipX() || ghost.y() >= build.clipY() || ghost.z() >= build.clipZ()) {
                         continue;
                     }
-                    BlockPos world = build.origin().offset(ghost.x(), ghost.y(), ghost.z());
-                    if (alreadyBuilt(world, ghost.stateId())) {
-                        continue;
-                    }
-                    double x = world.getX() + 0.5D - camera.x;
-                    double y = world.getY() + 0.5D - camera.y;
-                    double z = world.getZ() + 0.5D - camera.z;
+                    double x = build.origin().getX() + ghost.x() + 0.5D - camera.x;
+                    double y = build.origin().getY() + ghost.y() + 0.5D - camera.y;
+                    double z = build.origin().getZ() + ghost.z() + 0.5D - camera.z;
                     double distance = x * x + y * y + z * z;
-                    if (distance > rangeSqr()) {
+                    if (distance > range || alreadyBuilt(build.origin().offset(ghost.x(), ghost.y(), ghost.z()), ghost.stateId())) {
                         continue;
                     }
                     order[count] = i;
@@ -1641,7 +1649,7 @@ public final class SelectionRenderer {
 
     private static boolean alreadyBuilt(BlockPos pos, int stateId) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !minecraft.level.hasChunkAt(pos)) {
+        if (minecraft.level == null || !minecraft.level.isLoaded(pos)) {
             return false;
         }
         return minecraft.level.getBlockState(pos).getBlock() == Block.stateById(stateId).getBlock();
@@ -1872,7 +1880,8 @@ public final class SelectionRenderer {
         if (state.getBlock() instanceof LiquidBlock) {
             BlueprintModelView.renderFluid(pose, output, state);
         } else {
-        renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        renderer.renderSingleBlock(state, pose, output, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
         }
         pose.popPose();
     }
@@ -1999,7 +2008,7 @@ public final class SelectionRenderer {
                 || type == Sheets.cutoutBlockSheet()
                 || type == Sheets.translucentCullBlockSheet()
                 || type == Sheets.translucentItemSheet()
-                || type == RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
+                || type == RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
     }
 
     private static final class GhostConsumer implements VertexConsumer {

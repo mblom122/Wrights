@@ -128,11 +128,18 @@ public final class WrightFlights {
             return;
         }
         BlockPos pos = spot.pos();
-        if (pos != null && level.getBlockState(pos).blocksMotion() && !level.getBlockState(pos.above()).blocksMotion()) {
-            pos = pos.above();
-        }
         if (pos == null) {
             Messages.actionBar(player, "message.wrights.visit_wright_missing");
+            return;
+        }
+        // A dock can occupy two blocks. Check headroom too, including partial blocks.
+        int rise = 0;
+        while (rise < 3 && !JobManager.openStand(level, pos)) {
+            pos = pos.above();
+            rise++;
+        }
+        if (!JobManager.openStand(level, pos)) {
+            Messages.actionBar(player, "message.wrights.visit_wright_blocked");
             return;
         }
         player.teleportTo(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, player.getYRot(), player.getXRot());

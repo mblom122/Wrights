@@ -22,6 +22,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.item.PersonalWrightportItem;
+import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
@@ -33,6 +34,7 @@ import com.wrights.util.Messages;
  * pulls them into the hangar that asked for them.
  */
 public final class CraftDeliveries {
+    private static final int CANCELLED = -1;
     private static final long LIFE_TICKS = 20L * 60L * 10L;
     private static final ThreadLocal<Hangar> ACTIVE = new ThreadLocal<>();
     private static final Map<UUID, Delivery> WAITING = new HashMap<>();
@@ -43,6 +45,7 @@ public final class CraftDeliveries {
     /** Forgets waiting deliveries when the server stops, so they cannot fire in another world. */
     public static void reset() {
         WAITING.clear();
+        ACTIVE.remove();
     }
 
     public static void push(Hangar hangar) {
@@ -66,7 +69,7 @@ public final class CraftDeliveries {
             return;
         }
         long want = Math.min(Integer.MAX_VALUE, amount);
-        WAITING.put(player.getUUID(), new Delivery(player.getUUID(), hangar, want, want, false, player.level().getGameTime() + LIFE_TICKS));
+        WAITING.put(player.getUUID(), new Delivery(player.getUUID(), hangar, want, false, player.server.overworld().getGameTime() + LIFE_TICKS));
     }
 
     /** The network accepted a plan. {@code planned} may be less than {@code requested}. */
@@ -90,7 +93,7 @@ public final class CraftDeliveries {
             return;
         }
         long take = Math.min(prior.remaining, planned);
-        WAITING.put(player.getUUID(), new Delivery(prior.player, prior.hangar, take, take, true, prior.until));
+        WAITING.put(player.getUUID(), new Delivery(prior.player, prior.hangar, take, true, prior.until));
     }
 
     public static void cancel(UUID player) {
@@ -107,15 +110,12 @@ public final class CraftDeliveries {
         while (entries.hasNext()) {
             Map.Entry<UUID, Delivery> entry = entries.next();
             Delivery delivery = entry.getValue();
-            ServerPlayer player = server.getPlayerList().getPlayer(delivery.player);
-            if (player == null) {
-                continue;
-            }
-            if (player.level().getGameTime() > delivery.until) {
+            if (server.overworld().getGameTime() > delivery.until) {
                 entries.remove();
                 continue;
             }
-            if (!delivery.confirmed) {
+            ServerPlayer player = server.getPlayerList().getPlayer(delivery.player);
+            if (player == null || !delivery.confirmed) {
                 continue;
             }
             int left = (int) Math.min(Integer.MAX_VALUE, delivery.remaining);
@@ -124,14 +124,19 @@ public final class CraftDeliveries {
                 continue;
             }
             int added = deliver(player, delivery.hangar, left);
-            if (added <= 0) {
+            if (added == CANCELLED) {
+                // Never mutate WAITING directly from a delivery while this iterator is live.
+                entries.remove();
+                continue;
+            }
+            if (added == 0) {
                 continue;
             }
             long rest = delivery.remaining - added;
             if (rest <= 0L) {
                 entries.remove();
             } else {
-                entry.setValue(new Delivery(delivery.player, delivery.hangar, rest, rest, true, delivery.until));
+                entry.setValue(new Delivery(delivery.player, delivery.hangar, rest, true, delivery.until));
             }
         }
     }
@@ -146,57 +151,54 @@ public final class CraftDeliveries {
     private static int deliverPersonal(ServerPlayer player, Hangar hangar, int want) {
         ItemStack stack = WrightportPlaces.stack(player, hangar.kind, hangar.index);
         if (!(stack.getItem() instanceof PersonalWrightportItem)) {
-            cancel(player.getUUID());
-            return 0;
+            return CANCELLED;
         }
         Swarm swarm = Swarm.from(stack);
         int room = room(player, hangar.owner, swarm);
         if (room <= 0) {
-            cancel(player.getUUID());
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
+            return CANCELLED;
+        }
+        List<ItemStack> delivered = pull(player, Math.min(room, want));
+        if (delivered.isEmpty()) {
             return 0;
         }
-        List<Loadout> tiers = pull(player, Math.min(room, want));
-        if (tiers.isEmpty()) {
-            return 0;
-        }
-        Swarm next = swarm;
-        for (Loadout parts : tiers) {
-            next = next.addUnit(parts, "");
-        }
+        Swarm next = dock(swarm, delivered);
         WrightportPlaces.write(player, hangar.kind, hangar.index, next);
         ManageLock.hold(player, hangar.kind, hangar.index);
-        HangarDock.show(player, hangar, tiers);
-        Messages.actionBar(player, "message.wrights.wrights_added", tiers.size());
-        return tiers.size();
+        HangarDock.show(player, hangar, delivered.stream().map(WrightItem::parts).toList());
+        Messages.actionBar(player, "message.wrights.wrights_added", delivered.size());
+        return delivered.size();
     }
 
     private static int deliverPlaced(ServerPlayer player, Hangar hangar, int want) {
         ServerLevel level = player.getServer().getLevel(hangar.dimension);
-        if (level == null || !(level.getBlockEntity(hangar.pos) instanceof WrightportBlockEntity port)) {
-            cancel(player.getUUID());
+        if (level == null) {
+            return CANCELLED;
+        }
+        if (!level.isLoaded(hangar.pos)) {
             return 0;
+        }
+        if (!(level.getBlockEntity(hangar.pos) instanceof WrightportBlockEntity port)
+                || !java.util.Objects.equals(hangar.owner, port.owner())) {
+            return CANCELLED;
         }
         Swarm swarm = port.swarm();
         int room = room(player, hangar.owner, swarm);
         if (room <= 0) {
-            cancel(player.getUUID());
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
+            return CANCELLED;
+        }
+        List<ItemStack> delivered = pull(player, Math.min(room, want));
+        if (delivered.isEmpty()) {
             return 0;
         }
-        List<Loadout> tiers = pull(player, Math.min(room, want));
-        if (tiers.isEmpty()) {
-            return 0;
-        }
-        Swarm next = swarm;
-        for (Loadout parts : tiers) {
-            next = next.addUnit(parts, "");
-        }
+        Swarm next = dock(swarm, delivered);
         port.setSwarm(next);
         PlacedPortManage.swarm(player, hangar.dimension.location().toString(), hangar.pos);
-        HangarDock.show(player, hangar, tiers);
-        Messages.actionBar(player, "message.wrights.wrights_added", tiers.size());
-        return tiers.size();
+        HangarDock.show(player, hangar, delivered.stream().map(WrightItem::parts).toList());
+        Messages.actionBar(player, "message.wrights.wrights_added", delivered.size());
+        return delivered.size();
     }
 
     private static int room(ServerPlayer player, UUID owner, Swarm swarm) {
@@ -211,13 +213,20 @@ public final class CraftDeliveries {
         return Math.min(portRoom, capRoom);
     }
 
-    private static List<Loadout> pull(ServerPlayer player, int want) {
+    private static Swarm dock(Swarm swarm, List<ItemStack> stacks) {
+        for (ItemStack stack : stacks) {
+            swarm = swarm.addUnit(WrightItem.parts(stack), WrightItem.nameOf(stack));
+        }
+        return swarm;
+    }
+
+    private static List<ItemStack> pull(ServerPlayer player, int want) {
         DigitalLink link = ItemSource.linkOf(player);
         ServerLevel level = DigitalNetworks.levelOf(player, link == null ? null : link.pos());
         if (level == null || want <= 0) {
             return List.of();
         }
-        return DigitalNetworks.extractWrights(player, level, link, want).stream().map(com.wrights.item.WrightItem::parts).toList();
+        return DigitalNetworks.extractWrights(player, level, link, want);
     }
 
     public record Hangar(UUID owner, int kind, int index, ResourceKey<Level> dimension, BlockPos pos) {
@@ -234,6 +243,6 @@ public final class CraftDeliveries {
         }
     }
 
-    private record Delivery(UUID player, Hangar hangar, long remaining, long expected, boolean confirmed, long until) {
+    private record Delivery(UUID player, Hangar hangar, long remaining, boolean confirmed, long until) {
     }
 }

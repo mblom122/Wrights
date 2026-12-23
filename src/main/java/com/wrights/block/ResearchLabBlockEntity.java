@@ -191,20 +191,18 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
      */
     public void pick(ResearchNode node) {
         long mask = mask();
-        if (mask < 0 || node == null) {
+        if (mask < 0 || !ResearchQueue.canPick(node, mask, target, queue)) {
             return;
         }
         if (node == target) {
             target = null;
-        } else if (node.available(mask)) {
+        } else {
             queue.remove(node);
             if (target != null) {
                 // The project it was on waits at the front of the queue, with its samples kept.
                 queue.add(0, target);
             }
             target = node;
-        } else {
-            return;
         }
         // Work on a sample belongs to the project it was started for.
         cycle = 0;
@@ -468,7 +466,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         ownerName = tag.getString("OwnerName");
         target = ResearchNode.byId(tag.getString("Target"));
-        cycle = Math.max(0, tag.getInt("Cycle"));
+        cycle = Math.clamp(tag.getInt("Cycle"), 0, WrightsConfig.researchSampleTicks() - 1);
         queue.clear();
         ListTag waiting = tag.getList("Queue", Tag.TAG_STRING);
         for (int i = 0; i < waiting.size() && queue.size() < QUEUE_MAX; i++) {

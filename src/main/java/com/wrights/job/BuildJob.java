@@ -23,7 +23,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
-import com.wrights.drone.Swarm;
 import com.wrights.schematic.Schematic;
 
 public final class BuildJob {
@@ -1345,9 +1344,7 @@ public final class BuildJob {
                 CompoundTag handTag = new CompoundTag();
                 handTag.putInt("lane", hand.lane);
                 handTag.putInt("lanes", hand.lanes);
-                handTag.putInt("rotor", hand.rotor);
-                handTag.putInt("fabricator", hand.fabricator);
-                handTag.putInt("core", hand.core);
+                hand.saveParts(handTag);
                 handTag.putInt("placeCredit", hand.placeCredit);
                 handTag.putInt("cursor", hand.cursor);
                 handTag.putInt("shareFrom", hand.shareFrom);
@@ -1562,9 +1559,7 @@ public final class BuildJob {
                 Hand hand = new Hand();
                 hand.lane = handTag.getInt("lane");
                 hand.lanes = handTag.getInt("lanes");
-                hand.rotor = handTag.contains("rotor") ? handTag.getInt("rotor") : handTag.getInt("speed");
-                hand.fabricator = handTag.contains("fabricator") ? handTag.getInt("fabricator") : handTag.getInt("ops");
-                hand.core = handTag.getInt("core");
+                hand.loadParts(handTag);
                 hand.placeCredit = handTag.getInt("placeCredit");
                 hand.cursor = handTag.getInt("cursor");
                 hand.shareFrom = handTag.contains("shareFrom") ? handTag.getInt("shareFrom") : -1;
@@ -1741,14 +1736,34 @@ public final class BuildJob {
         /** Power Core tier; with the rotor, sets the energy each block costs. */
         public int core;
 
+        // The chassis can outrank every fitted part. Recovery needs the actual tier.
+        private int chassis;
+
         public com.wrights.drone.Loadout parts() {
-            return new com.wrights.drone.Loadout(rotor, fabricator, core);
+            return new com.wrights.drone.Loadout(rotor, fabricator, core, chassis);
         }
 
-        /** Copies a unit's fabricator and core; the rotor comes with the crew layout. */
+        /** Only complete units join a crew, so all four rotors are present. */
         public void fit(com.wrights.drone.Loadout parts) {
+            rotor = parts.rotor();
             fabricator = parts.fabricator();
             core = parts.core();
+            chassis = parts.chassis();
+        }
+
+        void saveParts(CompoundTag tag) {
+            tag.putInt("rotor", rotor);
+            tag.putInt("fabricator", fabricator);
+            tag.putInt("core", core);
+            tag.putInt("chassis", chassis);
+        }
+
+        void loadParts(CompoundTag tag) {
+            // Absent chassis is the legacy marker. Infer the minimum that fits these parts.
+            fit(new com.wrights.drone.Loadout(
+                    tag.contains("rotor") ? tag.getInt("rotor") : tag.getInt("speed"),
+                    tag.contains("fabricator") ? tag.getInt("fabricator") : tag.getInt("ops"),
+                    tag.getInt("core"), tag.getInt("chassis")));
         }
 
         /** {@code base} Forge Energy for one block, after this wright's rotor draw, fabricator draw and core. */

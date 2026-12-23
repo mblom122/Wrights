@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.
+- Flight and recovery keep a higher-tier chassis when its fitted parts are lower-tier. Older wrights with Basic parts migrate to Scout. Partially assembled new wrights stay docked.
+- Cable transfers mark the port for saving. High-capacity gauges and large refunds use safe arithmetic.
+- Research labs keep the last project in a full queue when you switch tasks.
+- Hangar bulk upgrades count the actual rotors needed. Pending digital deliveries preserve names and can be cancelled without interrupting another player's delivery.
+- A storage link goes offline if its dimension is missing. It can no longer connect to a different network at the same coordinates. Refined Storage deposits use the amount the network accepted, including items routed directly to a crafting task.
+- A cancelled placement restores the original block and returns reserved materials and energy. Survival Exchange undo now requires the original item if the old block was harvested. You can retry after restocking.
+- The global blueprint library protects the previous backup during recovery. It keeps pending changes in memory when the file is busy and retries on save, reload or server shutdown.
+- Holograms update individual cells without copying the whole list. Client session data is cleared when disconnecting.
+
+
 ## 0.3.1
 
 ### Changes
