@@ -159,4 +159,16 @@ class ResearchMapRulesTest {
         assertNull(basic(first, 3, null).start());
         assertTrue(lab(first, 3, null).start().age() == 3);
     }
+
+    /** Micke's words. Nobody finds a project, they finish it. */
+    @Test
+    void finishedResearchIsCalledComplete() throws Exception {
+        try (var in = new java.io.InputStreamReader(getClass().getResourceAsStream("/assets/wrights/lang/en_us.json"), java.nio.charset.StandardCharsets.UTF_8)) {
+            var texts = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+            assertEquals("Research complete", texts.get("screen.wrights.lab_found").getAsString());
+            assertEquals("Research complete: %s", texts.get("message.wrights.research_done").getAsString());
+            texts.entrySet().stream().filter(text -> text.getKey().contains("research") || text.getKey().contains("lab_") || text.getKey().contains("age_"))
+                    .forEach(text -> assertEquals(false, text.getValue().getAsString().toLowerCase(java.util.Locale.ROOT).contains("found"), text.toString()));
+        }
+    }
 }

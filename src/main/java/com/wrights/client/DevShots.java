@@ -41,6 +41,8 @@ public final class DevShots {
     private static int burst;
     private static int burstEvery = 1;
     private static int burstShot;
+    @org.jetbrains.annotations.Nullable
+    private static java.util.function.IntConsumer burstMove;
 
     private DevShots() {
     }
@@ -119,7 +121,10 @@ public final class DevShots {
                 Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), message -> {
                 });
                 if (--burst == 0) {
+                    burstMove = null;
                     current = null;
+                } else if (burstMove != null) {
+                    burstMove.accept(burstShot);
                 }
             }
         } else if (stepTick == 80) {
@@ -132,6 +137,12 @@ public final class DevShots {
 
     /** Makes the current step take {@code shots} screenshots, one every {@code every} ticks, as qa_step_00.png and on. */
     static void burst(int shots, int every) {
+        burst(shots, every, null);
+    }
+
+    /** @param move what happens before each picture but the first, told which one it is */
+    static void burst(int shots, int every, @org.jetbrains.annotations.Nullable java.util.function.IntConsumer move) {
+        burstMove = move;
         burst = shots;
         burstEvery = every;
         burstShot = 0;

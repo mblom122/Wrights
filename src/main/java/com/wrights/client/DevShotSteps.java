@@ -49,6 +49,21 @@ final class DevShotSteps {
             player.getInventory().setItem(13, new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 32));
         }, DevShots::use, () -> {
         }));
+        // The map dragged eight times at each of the three sizes, and then the flight into a slice: names must stay on their platforms.
+        STEPS.put("lab_pan", new Step(DevShotSteps::lab, DevShots::use, () -> {
+            labScreen(null, ResearchNode.Branch.WRIGHTS, false, false, false);
+            DevShots.burst(24, 3, shot -> dragMap(shot % 8 == 0, shot % 2 == 0 ? 31 : -17, shot % 4 < 2 ? 13 : -9));
+        }));
+        STEPS.put("lab_fly", new Step(DevShotSteps::lab, DevShots::use, () -> {
+            labScreen(null, null, false, false, false);
+            DevShots.burst(30, 1, shot -> {
+                if (shot == 2 && net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
+                    // The Wrights tab at GUI scale 3 in 1920x1080.
+                    screen.mouseClicked(280, 68, 0);
+                    screen.mouseReleased(280, 68, 0);
+                }
+            });
+        }));
         // The Crystal tab, half grown, over the map.
         STEPS.put("lab_crystal", new Step((player, pos) -> {
             lab(player, pos);
@@ -535,6 +550,21 @@ final class DevShotSteps {
     private static void labScreen(ResearchNode node, ResearchNode.Branch slice, boolean samples, boolean ages, boolean queue) {
         if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
             screen.pose(node, slice, samples, ages, queue);
+        }
+    }
+
+    /** Drags the map with the mouse, or zooms one step closer with the wheel. */
+    private static void dragMap(boolean closer, double x, double y) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
+            double midX = screen.width / 2.0;
+            double midY = screen.height / 2.0;
+            if (closer) {
+                screen.mouseScrolled(midX, midY, 0, 1);
+                return;
+            }
+            screen.mouseClicked(midX, midY, 0);
+            screen.mouseDragged(midX + x, midY + y, 0, x, y);
+            screen.mouseReleased(midX + x, midY + y, 0);
         }
     }
 
