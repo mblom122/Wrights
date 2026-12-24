@@ -35,9 +35,6 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     /** Space above the queue for the buttons of the project under the mouse. */
     private static final int MOVE_W = 12;
     private static final int MOVE_H = 12;
-    /** Narrower branch buttons show their picture only. */
-    static final int NAMED_BRANCH = 54;
-
     /** The whole queue, one row for each project. {@code rows} fit at a time. */
     record QueueList(Area panel, int rows) {
         static final int ROW = 19;
@@ -84,9 +81,10 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
 
         Area samples = new Area(x + w - 72, y + 7, 64, 20);
         int step = Math.min(77, (w - 72 - 78) / Math.max(1, slices.size()));
+        boolean tall = BranchTab.tall(step - 4);
         List<Area> branches = new ArrayList<>();
         for (int i = 0; i < slices.size(); i++) {
-            branches.add(new Area(x + 78 + i * step, y + 7, step - 4, 20));
+            branches.add(new Area(x + 78 + i * step, tall ? y + 4 : y + 7, step - 4, tall ? BranchTab.TALL : 20));
         }
         Area map = new Area(x + 4, y + 31, w - 8, h - 64);
         Area zoomOut = new Area(x + w - 52, y + h - 58, ZOOM, ZOOM);

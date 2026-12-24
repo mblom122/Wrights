@@ -217,15 +217,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         for (Branch branch : BRANCHES) {
             Area at = layout.branches().get(BRANCHES.indexOf(branch));
             draw.button(at.x(), at.y(), at.w(), at.h(), branch == map.slice(), at.has(mouseX, mouseY));
-            boolean named = at.w() >= ResearchLabLayout.NAMED_BRANCH;
-            // Many buttons are narrower, and leave less round the picture.
-            int side = at.w() >= 70 ? 23 : 17;
-            float x = named ? at.x() + (side == 23 ? 12 : 9) : at.x() + at.w() / 2F;
-            draw.rect(at.x() + 4, at.y() + at.h() - 3, at.w() - 8, 1.5F, ResearchMap.color(branch));
-            branchPicture(draw, branch, x, at.y() + at.h() / 2F - 1, 15);
-            if (named) {
-                draw.text(Component.translatable(branch.nameKey()), at.x() + side, at.y() + 5, at.w() - side - 3, 0.9F, HoloStyle.TEXT);
-            }
+            draw.rect(at.x() + 4, at.y() + at.h() - 2.5F, at.w() - 8, 1.5F, ResearchMap.color(branch));
+            BranchTab.draw(draw, art, branch, new Area(at.x(), at.y() - 1, at.w(), at.h()), 15, 0.9F, HoloStyle.TEXT);
         }
         Area at = layout.samples();
         ResearchNode target = rules.target();

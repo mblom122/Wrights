@@ -66,7 +66,13 @@ class ResearchLabLayoutTest {
         five.add(Branch.POWER);
         check(five);
         check(List.of(Branch.values()));
-        assertTrue(ResearchLabLayout.of(480, 270, five).branches().get(0).w() >= ResearchLabLayout.NAMED_BRANCH, "Five keep their names");
+        assertEquals(BranchTab.Look.BESIDE, BranchTab.look(ResearchLabLayout.of(480, 270, five).branches().get(0)));
+        for (Area tab : ResearchLabLayout.of(480, 270, List.of(Branch.values())).branches()) {
+            assertEquals(BranchTab.Look.UNDER, BranchTab.look(tab), "All six keep their names, under the pictures");
+        }
+        assertEquals(BranchTab.Look.UNDER, BranchTab.look(ResearchPage.tab(0, 6)));
+        assertEquals(BranchTab.Look.PICTURE, BranchTab.look(ResearchLabLayout.of(320, 240, List.of(Branch.values())).branches().get(0)));
+        assertEquals(new Area(12, 37, 456, 192), ResearchLabLayout.of(480, 270, List.of(Branch.values())).map(), "The map does not pay for it");
         for (List<Branch> slices : List.of(ResearchNode.slices(), five, List.of(Branch.values()))) {
             List<Area> plates = slices.stream().map(branch -> ResearchPage.plate(branch, slices)).toList();
             apart("B menu", plates, ResearchPage.MAP);
@@ -74,7 +80,7 @@ class ResearchLabLayoutTest {
             for (int i = 0; i < slices.size(); i++) {
                 tabs.add(ResearchPage.tab(i, slices.size()));
             }
-            apart("B menu", tabs, new Area(166, 13, 292, 17));
+            apart("B menu", tabs, new Area(166, 8, 292, 25));
         }
     }
 

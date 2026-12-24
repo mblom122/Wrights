@@ -52,14 +52,17 @@ class ResearchMapLayoutTest {
         return more;
     }
 
-    /** All that is planned: eight more for finding ores and ten for sorting chests. */
+    /** All that is planned: eight more for finding ores and seven for bigger chests. */
     static List<Project> withAll() {
         var more = withPower();
         for (int i = 0; i < 8; i++) {
             plan(more, new Project("ore_" + i, Branch.DIGGING, 1 + i % 5, i < 5 ? List.of() : List.of("ore_" + (i - 5))));
         }
-        for (int i = 0; i < 10; i++) {
-            plan(more, new Project("chest_" + i, Branch.STORAGE, 1 + i % 5, i < 5 ? List.of() : List.of("chest_" + (i - 5))));
+        for (int i = 1; i <= 3; i++) {
+            plan(more, new Project("chest_space_" + i, Branch.STORAGE, 2 + i, List.of(i == 1 ? "wrights_chests" : "chest_space_" + (i - 1))));
+        }
+        for (int i = 1; i <= 4; i++) {
+            plan(more, new Project("stack_upgrade_" + i, Branch.STORAGE, 1 + i, List.of(i == 1 ? "wrights_chests" : "stack_upgrade_" + (i - 1))));
         }
         return more;
     }

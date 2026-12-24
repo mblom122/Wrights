@@ -175,23 +175,27 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     /** In the top row, which they share. */
     static Area tab(int place, int count) {
         int step = Math.min(73, 292 / count);
-        return new Area(166 + place * step, 13, step - 2, 17);
+        boolean tall = BranchTab.tall(step - 2);
+        return new Area(166 + place * step, tall ? 8 : 13, step - 2, tall ? BranchTab.TALL : 17);
     }
 
     /** The name of a slice: in its corner of the whole map, and in the top row when one is open. */
     private void slice(MenuParts parts, ResearchMapRules rules, Branch branch) {
         boolean whole = map.whole();
         Area at = whole ? plate(branch, ResearchNode.slices()) : tab(ResearchNode.slices().indexOf(branch), ResearchNode.slices().size());
-        int side = whole || at.w() >= 70 ? 23 : 17;
         boolean two = at.h() >= PLATE_H;
         int color = ResearchMap.color(branch);
         parts.add("slice/" + branch, at, (draw, area, hover) -> over(draw, () -> {
             boolean on = branch == map.slice();
             draw.framed(area.x(), area.y(), area.w(), area.h(), 3, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, hover || on ? HoloStyle.TEXT : color);
             draw.graphics.flush();
-            art.branch(draw, branch, area.x() + (side == 23 ? 12 : 9), area.y() + area.h() / 2F, two ? 16 : 12);
-            draw.text(Component.translatable(branch.nameKey()), area.x() + side, area.y() + (two || at.h() < 17 ? 4 : 5), area.w() - side - 4, whole ? 1F : 0.85F, color);
-            if (area.h() >= PLATE_H) {
+            if (!whole) {
+                BranchTab.draw(draw, art, branch, area, 12, 0.85F, color);
+                return;
+            }
+            art.branch(draw, branch, area.x() + 12, area.y() + area.h() / 2F, two ? 16 : 12);
+            draw.text(Component.translatable(branch.nameKey()), area.x() + 23, area.y() + 4, area.w() - 27, 1F, color);
+            if (two) {
                 int ready = rules.ready(branch);
                 draw.text(text("ready", ready), area.x() + 23, area.y() + 14, area.w() - 27, 0.8F, ready > 0 ? HoloStyle.TEXT : HoloStyle.MUTED);
             }
