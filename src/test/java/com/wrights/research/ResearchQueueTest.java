@@ -22,7 +22,7 @@ class ResearchQueueTest {
                 }
             }
         }
-        assertEquals(ResearchNode.count() - 1, queue.size());
+        assertEquals(java.util.Arrays.stream(ResearchNode.values()).filter(ResearchNode::researchable).count() - 1, queue.size());
         assertEquals(queue, ResearchQueue.kept(queue, ResearchSet.EMPTY, target));
         assertTrue(ResearchQueue.canPick(ResearchNode.SOLAR, ResearchSet.EMPTY, 5, target), "Switching always works, the project it was on waits instead");
     }

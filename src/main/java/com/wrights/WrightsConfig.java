@@ -303,11 +303,11 @@ public final class WrightsConfig {
             .comment("Mining mode on the controller: Quarry and Dig with me. Mirror mining has its own switch.")
             .define("mining", true);
     public static final ModConfigSpec.BooleanValue ALLOW_SCAN = BUILDER
-            .comment("The Scanning module on the controller: the scan pulse and the Find ores mining style. Needs mining to be on.")
+            .comment("Scan and Mine ores in Mining mode. Needs mining to be on.")
             .define("scanning", true);
     public static final ModConfigSpec.BooleanValue RESEARCH = BUILDER
             .comment(
-                    "Research at the Research Lab. While on, Mining mode, controller modules, the Scanning Module,",
+                    "Research at the Research Lab. While on, Mining mode, Scanning,",
                     "the Personal Wrightport, wrightport upgrades and generator modules are locked for each player until",
                     "that player has researched them. Off unlocks everything for everyone.")
             .define("research", true);
@@ -414,7 +414,7 @@ public final class WrightsConfig {
             .defineInRange("energyVoid", 250, 0, 1_000_000);
     public static final ModConfigSpec.IntValue ENERGY_SCAN = BUILDER
             .comment(
-                    "Forge Energy for one scan pulse from the Scanning module. Paid at once from the energy the player carries:",
+                    "Forge Energy for one scan pulse. Paid at once from the energy the player carries:",
                     "a personal wrightport or any charged battery in the inventory or a Curios slot.")
             .defineInRange("energyScan", 20_000, 0, 100_000_000);
 
@@ -1006,7 +1006,7 @@ public final class WrightsConfig {
         return Math.max(1, read(MAX_MINE_BLOCKS, 32_768));
     }
 
-    /** The Scanning module may pulse, and Find ores may be used. */
+    /** Scan and Mine ores may be used. */
     public static boolean allowScan() {
         return allowMining() && read(ALLOW_SCAN, true);
     }

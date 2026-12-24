@@ -99,13 +99,25 @@ class AgesTest {
 
     @Test
     void threeQuartersAreRoundedUp() {
-        assertEquals(6, Ages.needed(1, 75));
+        assertEquals(5, Ages.needed(1, 75), "Of the six that can be researched");
         assertEquals(10, Ages.needed(2, 75));
         assertEquals(7, Ages.needed(3, 75));
         assertEquals(7, Ages.needed(4, 75));
-        assertEquals(7, Ages.needed(1, 100));
+        assertEquals(6, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));
-        assertEquals(7, Ages.needed(1, 400));
+        assertEquals(6, Ages.needed(1, 400));
+    }
+
+    /** Whoever had found enough with Controller Modules among them still has. */
+    @Test
+    void aProjectThatIsGoneIsNotCountedAndClosesNoAge() {
+        var six = EnumSet.of(SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR);
+        assertEquals(6, Ages.found(1, ResearchSet.of(six.toArray(ResearchNode[]::new)).with(MODULES)));
+        for (var without : six) {
+            var five = EnumSet.copyOf(six);
+            five.remove(without);
+            assertTrue(Ages.found(1, ResearchSet.of(five.toArray(ResearchNode[]::new)).with(MODULES)) >= Ages.needed(1, 75), "Without " + without);
+        }
     }
 
     @Test

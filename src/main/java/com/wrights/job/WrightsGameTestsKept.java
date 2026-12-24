@@ -68,9 +68,7 @@ public final class WrightsGameTestsKept {
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Keeper"));
             player.setGameMode(GameType.CREATIVE);
             player.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5);
-            ItemStack controller = new ItemStack(ModItems.CONTROLLER.get());
-            ControllerModules.fit(controller, new ItemStack(ModItems.SCANNING_MODULE.get()));
-            player.getInventory().items.set(player.getInventory().selected, controller);
+            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
             BlueprintSessions.get(player).setInstantJobs(true);
         }
 
@@ -229,6 +227,59 @@ public final class WrightsGameTestsKept {
             site.check(site.level.getBlockState(site.at.offset(3, y, 0)).is(Blocks.CHEST), "A chest is gone");
         }
         site.check(job.left() >= 4, "Left " + job.left());
+        helper.succeed();
+    }
+
+    /** A Scanning Module from an older world comes out of its controller, and gives back all it was made of, whatever is in the way. */
+    @GameTest(template = "test_empty")
+    public static void anOldScanningModuleGivesItsMaterialsBack(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.player.setGameMode(GameType.SURVIVAL);
+        var module = ModItems.SCANNING_MODULE.get();
+        var controller = new ItemStack(ModItems.CONTROLLER.get());
+        ControllerModules.fit(controller, new ItemStack(module));
+        var inventory = site.player.getInventory();
+        for (boolean full : new boolean[] {false, true}) {
+            for (int modules = 1; modules <= 2; modules++) {
+                for (int i = 0; i < inventory.items.size(); i++) {
+                    inventory.items.set(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
+                }
+                var stack = modules == 1 ? ControllerModules.takeLast(controller.copy()) : new ItemStack(module, modules);
+                site.check(stack.is(module), "The module did not come out");
+                inventory.items.set(inventory.selected, stack);
+                var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+                site.player.gameMode.useItem(site.player, site.level, site.player.getItemInHand(hand), hand);
+                var dropped = site.level.getEntitiesOfClass(ItemEntity.class, new AABB(site.player.blockPosition()).inflate(4));
+                site.check(inventory.countItem(module) == modules - 1, "Modules left: " + inventory.countItem(module));
+                for (ItemStack each : com.wrights.item.ControllerModuleItem.materials()) {
+                    int count = inventory.countItem(each.getItem())
+                            + dropped.stream().filter(item -> item.getItem().is(each.getItem())).mapToInt(item -> item.getItem().getCount()).sum();
+                    site.check(count == each.getCount(), each + ": got " + count + ", full " + full);
+                }
+                dropped.forEach(ItemEntity::discard);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** With research on, Scanning is all that a scan asks for. */
+    @GameTest(template = "test_empty")
+    public static void scanningAsksOnlyForItsResearch(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.player.setGameMode(GameType.SURVIVAL);
+        site.set(3, Blocks.DIAMOND_ORE);
+        var ledger = com.wrights.research.ResearchLedger.get(site.level.getServer());
+        ledger.finish(site.player.getUUID(), com.wrights.research.ResearchNode.MINING);
+        ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+        com.wrights.energy.PortEnergy.writeItem(port, com.wrights.energy.PortEnergy.itemCapacity(port));
+        site.player.getInventory().items.set(9, port);
+        int before = com.wrights.energy.PortEnergy.itemStored(port);
+        OreScan.scan(site.player);
+        site.check(OreScan.live(site.player, site.level).isEmpty() && com.wrights.energy.PortEnergy.itemStored(port) == before, "It scanned without the research");
+        ledger.finish(site.player.getUUID(), com.wrights.research.ResearchNode.SCANNING);
+        OreScan.scan(site.player);
+        site.check(OreScan.live(site.player, site.level).contains(site.at.east(3)), "The ore was not found");
+        site.check(before - com.wrights.energy.PortEnergy.itemStored(port) == com.wrights.WrightsConfig.scanEnergy(), "The scan did not cost what it should");
         helper.succeed();
     }
 

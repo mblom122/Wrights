@@ -25,7 +25,6 @@ final class ToolPage implements MenuPage {
     private static final Area SETTINGS = new Area(312, 103, 144, 90);
     private static final Area LINE = new Area(312, 195, 144, 9);
     private static final Area MORE = new Area(312, 205, 144, 17);
-    private static final Area MODULES = new Area(398, 34, MenuSetting.Modules.WIDTH, 18);
 
     /** "build" or "dig". */
     private final String group;
@@ -130,9 +129,6 @@ final class ToolPage implements MenuPage {
                     .lock(MenuSetting.text(pick.lockedKey())).tip(Component.translatable(pick.labelKey()));
         }
         preview.add(parts, PREVIEW, view);
-        if (group.equals("dig")) {
-            new MenuSetting.Modules().add(parts, MODULES.x(), MODULES.y(), MODULES.w());
-        }
         MenuSetting.add(parts, view.simple(), SETTINGS.x(), SETTINGS.y(), SETTINGS.w());
         line(parts, view);
         if (!view.more().isEmpty()) {

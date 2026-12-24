@@ -27,6 +27,9 @@
   - Undo takes back a chest or machine only if it is exactly as the job placed it.
   - Packs can add blocks to the block tag `wrights:never_dig`.
 - **Crews split Shape jobs better.** A tall, thin column now gets as many wrights as a line of the same length instead of one. Neighbours start at opposite ends and meet in the middle. Thin walls are always divided along their length. A shape that one wright can build from one spot still gets one wright.
+- **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
+  - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
+  - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.
 - **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. Scroll to pick one, click to see its modes, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
   - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.

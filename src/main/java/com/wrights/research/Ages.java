@@ -1,5 +1,7 @@
 package com.wrights.research;
 
+import java.util.List;
+
 import com.wrights.drone.WrightTier;
 
 /**
@@ -40,16 +42,21 @@ public final class Ages {
         return age == BASIC_LAB ? ResearchNode.RESEARCH_LAB : null;
     }
 
+    /** The projects of an age that count towards the next one: those that can be researched. */
+    private static List<ResearchNode> counted(int age) {
+        return ResearchNode.ofAge(age).stream().filter(ResearchNode::researchable).toList();
+    }
+
     /** How many of an age's projects have to be found before the next age opens, rounded up. */
     public static int needed(int age, int percent) {
-        int size = ResearchNode.ofAge(age).size();
+        int size = counted(age).size();
         return (size * Math.clamp(percent, 0, 100) + 99) / 100;
     }
 
     /** How many of an age's projects are found. */
     public static int found(int age, ResearchSet mask) {
         int found = 0;
-        for (ResearchNode node : ResearchNode.ofAge(age)) {
+        for (ResearchNode node : counted(age)) {
             found += node.done(mask) ? 1 : 0;
         }
         return found;

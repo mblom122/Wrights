@@ -60,7 +60,6 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
         registrar.playToServer(BlueprintPayloads.MineOres.TYPE, BlueprintPayloads.MineOres.STREAM_CODEC, BlueprintNetwork::mineOres);
         registrar.playToServer(BlueprintPayloads.MineOresStop.TYPE, BlueprintPayloads.MineOresStop.STREAM_CODEC, BlueprintNetwork::mineOresStop);
-        registrar.playToServer(BlueprintPayloads.ModuleEject.TYPE, BlueprintPayloads.ModuleEject.STREAM_CODEC, BlueprintNetwork::moduleEject);
         registrar.playToServer(BlueprintPayloads.ShapePlace.TYPE, BlueprintPayloads.ShapePlace.STREAM_CODEC, BlueprintNetwork::shapePlace);
         registrar.playToServer(BlueprintPayloads.PlaceCells.TYPE, BlueprintPayloads.PlaceCells.STREAM_CODEC, BlueprintNetwork::placeCells);
         registrar.playToServer(BlueprintPayloads.StopJob.TYPE, BlueprintPayloads.StopJob.STREAM_CODEC, BlueprintNetwork::stop);
@@ -412,11 +411,6 @@ public final class BlueprintNetwork {
     private static void mineOresStop(BlueprintPayloads.MineOresStop payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.stopOres(player));
-    }
-
-    private static void moduleEject(BlueprintPayloads.ModuleEject payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.item.ControllerModules.eject(player, payload.slot()));
     }
 
     private static void shapePlace(BlueprintPayloads.ShapePlace payload, IPayloadContext context) {

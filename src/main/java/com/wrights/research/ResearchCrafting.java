@@ -1,7 +1,5 @@
 package com.wrights.research;
 
-import java.util.HashSet;
-import java.util.Set;
 
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,9 +15,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 
 import com.wrights.WrightsMod;
-import com.wrights.item.ControllerItem;
-import com.wrights.item.ControllerModuleItem;
-import com.wrights.item.ControllerModules;
 import com.wrights.item.ModItems;
 import com.wrights.item.PersonalWrightportItem;
 
@@ -43,17 +38,14 @@ public final class ResearchCrafting {
     }
 
     /**
-     * Like {@link #nodeFor(ItemStack)}, and for the personal wrightport and module fitting also looks
-     * at the crafting grid, so a recipe that only hands back what was put in is never blocked.
+     * Like {@link #nodeFor(ItemStack)}, and for the personal wrightport also looks at
+     * the crafting grid, so a recipe that only hands back what was put in is never blocked.
      */
     public static ResearchNode nodeFor(ItemStack stack, AbstractContainerMenu menu) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
         Item item = stack.getItem();
-        if (item == ModItems.SCANNING_MODULE.get()) {
-            return ResearchNode.SCANNING;
-        }
         if (item == ModItems.SOLAR_MODULE.get()) {
             return ResearchNode.SOLAR;
         }
@@ -87,22 +79,6 @@ public final class ResearchCrafting {
         }
         if (item instanceof com.wrights.item.WrightPartItem part) {
             return Research.partNode(part.slot(), part.tier());
-        }
-        if (stack.getItem() instanceof ControllerItem) {
-            ItemStack input = findInCraft(menu, ControllerItem.class);
-            Set<ControllerModuleItem.Kind> before = kinds(input);
-            for (ItemStack module : ControllerModules.of(stack)) {
-                if (!(module.getItem() instanceof ControllerModuleItem fitted)) {
-                    continue;
-                }
-                if (before.contains(fitted.kind())) {
-                    continue;
-                }
-                ResearchNode node = nodeFor(module);
-                if (node != null) {
-                    return node;
-                }
-            }
         }
         return null;
     }
@@ -181,19 +157,6 @@ public final class ResearchCrafting {
             any.addFirst(ResearchNode.ADVANCED_ASSEMBLER);
         }
         return any;
-    }
-
-    private static Set<ControllerModuleItem.Kind> kinds(ItemStack controller) {
-        Set<ControllerModuleItem.Kind> kinds = new HashSet<>();
-        if (controller == null || controller.isEmpty()) {
-            return kinds;
-        }
-        for (ItemStack module : ControllerModules.of(controller)) {
-            if (module.getItem() instanceof ControllerModuleItem fitted) {
-                kinds.add(fitted.kind());
-            }
-        }
-        return kinds;
     }
 
     private static ItemStack findInCraft(AbstractContainerMenu menu, Class<?> itemClass) {

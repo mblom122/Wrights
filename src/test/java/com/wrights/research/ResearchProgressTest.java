@@ -32,7 +32,7 @@ class ResearchProgressTest {
     @Test
     void aProjectWithNothingAboveItCanStartAtOnce() {
         assertTrue(ResearchNode.MINING.available(ResearchSet.EMPTY));
-        assertTrue(ResearchNode.MODULES.available(ResearchSet.EMPTY));
+        assertFalse(ResearchNode.MODULES.available(ResearchSet.EMPTY), "It opens nothing now");
         assertTrue(ResearchNode.SOLAR.available(ResearchSet.EMPTY));
         assertTrue(ResearchNode.PERSONAL_PORT.available(ResearchSet.EMPTY));
         assertTrue(ResearchNode.ENERGY_UPGRADE_1.available(ResearchSet.EMPTY));
@@ -53,9 +53,9 @@ class ResearchProgressTest {
     @Test
     void aProjectWaitsForEverythingItBuildsOn() {
         assertFalse(ResearchNode.SCANNING.available(ResearchSet.EMPTY));
-        assertFalse(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING)));
+        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING)));
         assertFalse(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MODULES)));
-        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING, ResearchNode.MODULES)));
+        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING, ResearchNode.MODULES)), "Old worlds have both");
         assertFalse(ResearchNode.ENERGY_UPGRADE_3.available(ResearchSet.EMPTY));
         assertTrue(ResearchNode.ENERGY_UPGRADE_3.available(ResearchSet.of(ResearchNode.ENERGY_UPGRADE_2)));
         assertFalse(ResearchNode.ENERGY_UPGRADE_2.available(ResearchSet.EMPTY));
@@ -160,7 +160,6 @@ class ResearchProgressTest {
         assertFalse(progress.add(ResearchNode.SCANNING, cost));
         assertEquals(0, progress.points(ResearchNode.SCANNING, cost));
 
-        research(progress, ResearchNode.MODULES);
         progress.setAge(2);
         research(progress, ResearchNode.SCANNING);
         assertTrue(progress.has(ResearchNode.SCANNING));
@@ -197,9 +196,9 @@ class ResearchProgressTest {
         ResearchProgress progress = new ResearchProgress();
         progress.add(ResearchNode.MINING, 4);
         progress.add(ResearchNode.MINING, 4);
-        progress.add(ResearchNode.MODULES, 4);
+        progress.add(ResearchNode.SOLAR, 4);
         assertEquals(2, progress.points(ResearchNode.MINING, 4));
-        assertEquals(1, progress.points(ResearchNode.MODULES, 4));
+        assertEquals(1, progress.points(ResearchNode.SOLAR, 4));
     }
 
     @Test
@@ -251,8 +250,8 @@ class ResearchProgressTest {
     void savedSamplesComeBackAfterALoad() {
         ResearchProgress before = new ResearchProgress();
         research(before, ResearchNode.MINING);
-        before.add(ResearchNode.MODULES, 4);
-        before.add(ResearchNode.MODULES, 4);
+        before.add(ResearchNode.SOLAR, 4);
+        before.add(ResearchNode.SOLAR, 4);
 
         ResearchProgress after = new ResearchProgress();
         for (ResearchNode node : ResearchNode.values()) {
@@ -263,7 +262,7 @@ class ResearchProgressTest {
             }
         }
         assertEquals(before.mask(), after.mask());
-        assertEquals(2, after.points(ResearchNode.MODULES, 4));
+        assertEquals(2, after.points(ResearchNode.SOLAR, 4));
         assertEquals(0, after.saved(ResearchNode.MINING));
         assertNotNull(ResearchNode.byId(ResearchNode.MODULES.id()));
     }

@@ -19,7 +19,6 @@ import com.wrights.WrightsConfig;
 import com.wrights.blueprint.MineBoxes;
 import com.wrights.blueprint.MirrorLaunch;
 import com.wrights.item.ControllerItem;
-import com.wrights.item.ControllerModules;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -29,7 +28,7 @@ import com.wrights.research.ResearchNode;
  * <ul>
  * <li>Dig: Quarry digs a box into the face you aim at; Tunnel keeps a tunnel open in front of you while
  * it is switched on; Stairs down and Stairs up dig a staircase from your feet.</li>
- * <li>Ores (needs a Scanning module): Scan marks the ores around you; Mine ores sends wrights to what is marked.</li>
+ * <li>Ores (needs Scanning researched): Scan marks the ores around you; Mine ores sends wrights to what is marked.</li>
  * </ul>
  * Shift+right-click opens the quick settings for the mode you are in.
  */
@@ -66,14 +65,13 @@ public final class MineTool {
         return WrightsClientState.mode == WrightsClientState.Mode.MINE;
     }
 
-    /** True when the held controller can scan: a Scanning module is fitted, or it is the Creative Controller. */
+    /** True when the player can scan for ores. */
     public static boolean scannerReady() {
         Minecraft minecraft = Minecraft.getInstance();
-        return WrightsConfig.allowScan() && ControllerModules.scanner(minecraft.player)
-                && Research.has(minecraft.player, ResearchNode.SCANNING);
+        return WrightsConfig.allowScan() && Research.has(minecraft.player, ResearchNode.SCANNING);
     }
 
-    /** Why the Ores modes are out of reach, or null when the controller can scan. */
+    /** Why the Ores modes are out of reach, or null when the player can scan. */
     public static String oresLockedKey() {
         if (scannerReady()) {
             return null;
@@ -81,14 +79,10 @@ public final class MineTool {
         if (!WrightsConfig.allowScan()) {
             return "message.wrights.feature_off";
         }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (!Research.has(minecraft.player, ResearchNode.SCANNING)) {
-            return "hud.wrights.mine_ores_need_research";
-        }
-        return "hud.wrights.mine_ores_need_module";
+        return "hud.wrights.mine_ores_need_research";
     }
 
-    /** The mode in use. The Ores modes fall back to Quarry while the controller has no scanner. */
+    /** The mode in use. The Ores modes fall back to Quarry until Scanning is researched. */
     public static int style() {
         int style = WrightsClientConfig.mineStyle();
         return oreStyle(style) && !scannerReady() ? QUARRY : style;

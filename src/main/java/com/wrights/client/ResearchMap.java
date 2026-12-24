@@ -166,7 +166,7 @@ final class ResearchMap {
 
     /** What the player can do in a slice now, or else the first of what is left, or else all of it. */
     private static List<ResearchNode> now(Branch branch, ResearchMapRules rules) {
-        List<ResearchNode> here = Arrays.stream(NODES).filter(node -> node.branch() == branch).toList();
+        List<ResearchNode> here = Arrays.stream(NODES).filter(node -> node.branch() == branch && rules.shown(node)).toList();
         List<ResearchNode> now = here.stream().filter(node -> rules.ready(node) || node == rules.target()).toList();
         if (now.isEmpty()) {
             List<ResearchNode> left = here.stream().filter(node -> !node.done(rules.mask())).toList();
@@ -238,7 +238,7 @@ final class ResearchMap {
     /** What a slice is for and what there is to do in it. */
     static List<Component> tip(Branch branch, ResearchMapRules rules, boolean chosen) {
         int ready = rules.ready(branch);
-        boolean all = Arrays.stream(NODES).filter(node -> node.branch() == branch).allMatch(node -> node.done(rules.mask()));
+        boolean all = Arrays.stream(NODES).filter(node -> node.branch() == branch && rules.shown(node)).allMatch(node -> node.done(rules.mask()));
         return List.of(Component.translatable(branch.nameKey()).withColor(color(branch) & 0xFFFFFF),
                 Component.translatable("screen.wrights.lab_about_" + branch.name().toLowerCase(Locale.ROOT)),
                 (all ? Component.translatable("screen.wrights.lab_ready_all") : ready == 0 ? Component.translatable("screen.wrights.lab_ready_none")
@@ -332,6 +332,9 @@ final class ResearchMap {
         draw.fade = 1F;
         draw.item(lab, x, y - 9 * zoom * near, 30 * zoom);
         for (ResearchNode node : NODES) {
+            if (!rules.shown(node)) {
+                continue;
+            }
             float nx = sx(node);
             float ny = sy(node);
             float reach = 60 * zoom;
@@ -356,7 +359,7 @@ final class ResearchMap {
             draw.fade = names;
             label(draw, lab.getHoverName(), x, y + 15 * zoom, 84, 1F, HoloStyle.LIGHT_CYAN);
             for (ResearchNode node : NODES) {
-                if (rules.look(node) != Look.UNKNOWN) {
+                if (rules.shown(node) && rules.look(node) != Look.UNKNOWN) {
                     draw.fade = names * light(node.branch());
                     name(draw, screen, rules, node, zoom);
                 }

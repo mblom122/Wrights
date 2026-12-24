@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerPlayer;
 
 import com.wrights.WrightsConfig;
 import com.wrights.item.ControllerItem;
-import com.wrights.item.ControllerModules;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
 import com.wrights.network.BlueprintPayloads;
@@ -193,10 +192,6 @@ public final class MineLaunch {
         }
         if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowScan())
                 || Research.refuse(player, ResearchNode.SCANNING)) {
-            return;
-        }
-        if (!ControllerModules.scanner(player)) {
-            Messages.actionBar(player, "message.wrights.scan_no_module");
             return;
         }
         ServerLevel level = player.serverLevel();

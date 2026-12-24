@@ -57,15 +57,28 @@ class ResearchMapRulesTest {
         assertEquals(Why.FOUND, lab(done(SHAPE), 1, null).why(SHAPE));
         assertEquals(Why.NEEDS, lab(ResearchSet.EMPTY, 1, null).why(EXCHANGE));
         assertEquals(List.of(SHAPE), lab(ResearchSet.EMPTY, 1, null).missing(EXCHANGE));
-        assertEquals(List.of(MODULES), lab(done(MINING), 2, null).missing(SCANNING));
+        assertEquals(List.of(MINING), lab(done(SHAPE), 2, null).missing(SCANNING), "Mining is all that Scanning asks for");
         assertEquals(Why.LATER, lab(done(BLUEPRINTS), 1, null).why(MIRROR));
-        assertEquals(Act.QUEUE, lab(ResearchSet.EMPTY, 1, SHAPE, MINING, MODULES, BLUEPRINTS, SOLAR).act(PERSONAL_PORT), "The queue has no end");
+        assertEquals(Act.QUEUE, lab(ResearchSet.EMPTY, 1, SHAPE, MINING, BLUEPRINTS, SOLAR).act(PERSONAL_PORT), "The queue has no end");
         assertEquals(Why.NONE, lab(ResearchSet.EMPTY, 1, null).why(SHAPE));
+    }
+
+    /** Controller Modules opens nothing now. Those who have it keep it, and nobody else meets it. */
+    @Test
+    void aProjectNobodyCanStartIsOnlyShownToThoseWhoHaveIt() {
+        var lab = lab(ResearchSet.EMPTY, 5, null);
+        assertFalse(lab.shown(MODULES));
+        assertFalse(lab.ready(MODULES) || lab.canQueue(MODULES));
+        assertEquals(Act.NONE, lab.act(MODULES));
+        assertTrue(lab(done(MODULES), 1, null).shown(MODULES));
+        for (var node : ResearchNode.values()) {
+            assertEquals(node != MODULES, lab.shown(node), node.id());
+        }
     }
 
     @Test
     void someoneElsesLabCanOnlyBeRead() {
-        var lab = new ResearchMapRules(ResearchSet.EMPTY, 1, MINING, List.of(SHAPE, MODULES), false, Wait.NOTHING, 5);
+        var lab = new ResearchMapRules(ResearchSet.EMPTY, 1, MINING, List.of(SHAPE, BLUEPRINTS), false, Wait.NOTHING, 5);
         for (var node : ResearchNode.values()) {
             assertEquals(Act.NONE, lab.act(node), node.id());
             assertFalse(lab.canUp(node) || lab.canDown(node) || lab.canQueue(node), node.id());
@@ -75,12 +88,12 @@ class ResearchMapRulesTest {
 
     @Test
     void theFirstInLineMovesUpIntoTheLab() {
-        var lab = lab(ResearchSet.EMPTY, 1, MINING, SHAPE, EXCHANGE, MODULES);
+        var lab = lab(ResearchSet.EMPTY, 1, MINING, SHAPE, EXCHANGE, SOLAR);
         assertTrue(lab.canUp(SHAPE));
         assertFalse(lab.canUp(EXCHANGE), "It would come before Shape, which it needs");
-        assertTrue(lab.canUp(MODULES));
+        assertTrue(lab.canUp(SOLAR));
         assertTrue(lab.canDown(EXCHANGE));
-        assertFalse(lab.canDown(MODULES));
+        assertFalse(lab.canDown(SOLAR));
         assertFalse(lab(ResearchSet.EMPTY, 1, SHAPE, EXCHANGE).canUp(EXCHANGE), "It needs what the lab is on");
     }
 

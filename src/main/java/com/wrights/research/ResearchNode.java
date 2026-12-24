@@ -23,10 +23,10 @@ public enum ResearchNode {
 
     /** Mining mode on the controller: Quarry and Dig with me. */
     MINING("mining", Branch.DIGGING, 1, Group.TOOLS, 0, 4),
-    /** The module slots on the controller. */
+    /** The module slots the controller had for a Scanning Module. Opens nothing now, see {@link #researchable}. */
     MODULES("modules", Branch.DIGGING, 1, Group.TOOLS, 0, 4),
-    /** The Scanning Module: the scan pulse and Find ores. */
-    SCANNING("scanning", Branch.DIGGING, 2, Group.TOOLS, 0, 12, MINING, MODULES),
+    /** Scan and Mine ores. */
+    SCANNING("scanning", Branch.DIGGING, 2, Group.TOOLS, 0, 12, MINING),
 
     CHASSIS_RANGER("chassis_ranger", Branch.WRIGHTS, 2, Group.CHASSIS, 2, 6),
     CHASSIS_VECTOR("chassis_vector", Branch.WRIGHTS, 3, Group.CHASSIS, 3, 10, CHASSIS_RANGER),
@@ -232,6 +232,11 @@ public enum ResearchNode {
         return "research.wrights." + id + ".text";
     }
 
+    /** False for one that opens nothing in this version. Those who have it keep it, and it is not in the way of anything. */
+    public boolean researchable() {
+        return this != MODULES;
+    }
+
     public boolean done(ResearchSet mask) {
         return mask.has(this);
     }
@@ -241,9 +246,9 @@ public enum ResearchNode {
         return this.age <= age && available(mask);
     }
 
-    /** True when it is not done yet and everything it builds on is, whatever its age. */
+    /** True when it can be researched, is not done yet and everything it builds on is, whatever its age. */
     public boolean available(ResearchSet mask) {
-        if (done(mask)) {
+        if (!researchable() || done(mask)) {
             return false;
         }
         for (ResearchNode need : needs) {

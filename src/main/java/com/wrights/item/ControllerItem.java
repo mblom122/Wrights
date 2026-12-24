@@ -105,19 +105,19 @@ public class ControllerItem extends Item {
             return;
         }
         List<ItemStack> modules = ControllerModules.of(stack);
+        if (modules.isEmpty()) {
+            return;
+        }
         tooltip.add(Component.translatable("item.wrights.controller.modules", modules.size(), ControllerModules.SLOTS)
                 .withStyle(ChatFormatting.GRAY));
         for (ItemStack module : modules) {
             tooltip.add(Component.literal("  ").append(module.getHoverName()).withStyle(ChatFormatting.AQUA));
         }
-        tooltip.add(Component.translatable(modules.isEmpty()
-                ? "item.wrights.controller.modules_fit"
-                : "item.wrights.controller.modules_take").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.wrights.controller.modules_take").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     /**
-     * In the inventory: right-click a module onto the controller to fit it, or right-click the
-     * controller with an empty cursor to take the last module out, the way a bundle gives up an item.
+     * In the inventory: right-click the controller with an empty cursor to take out a module it still holds, the way a bundle gives up an item.
      */
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action, Player player, SlotAccess access) {
@@ -125,24 +125,10 @@ public class ControllerItem extends Item {
             return false;
         }
         if (other.getItem() instanceof ControllerModuleItem) {
-            if (!com.wrights.research.Research.has(player, com.wrights.research.ResearchNode.MODULES)) {
-                // The module slots are locked until they are researched. The click is still used up.
-                if (player.level().isClientSide) {
-                    player.displayClientMessage(com.wrights.research.Research.needs(com.wrights.research.ResearchNode.MODULES), true);
-                }
-                return true;
+            if (player.level().isClientSide) {
+                player.displayClientMessage(Component.translatable("item.wrights.scanning_module.use"), true);
             }
-            ControllerModules.Fit fit = ControllerModules.fit(stack, other);
-            if (fit == ControllerModules.Fit.FITTED) {
-                other.shrink(1);
-                slot.setChanged();
-                player.playSound(SoundEvents.ARMOR_EQUIP_IRON.value(), 0.8F, 1.4F);
-            } else if (player.level().isClientSide) {
-                player.displayClientMessage(Component.translatable(fit == ControllerModules.Fit.FULL
-                        ? "message.wrights.module_full"
-                        : "message.wrights.module_duplicate"), true);
-            }
-            // Either way the click is used up, so a refused module does not swap places with the controller.
+            // The click is used up, so the module does not swap places with the controller.
             return true;
         }
         if (other.isEmpty()) {

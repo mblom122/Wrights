@@ -42,6 +42,11 @@ record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target
         return Math.min(age, labAge);
     }
 
+    /** Whether it is on the map: one that nobody can start any more is only there for those who have it. */
+    boolean shown(ResearchNode node) {
+        return node.researchable() || node.done(mask);
+    }
+
     Look look(ResearchNode node) {
         if (node.done(mask)) {
             return Look.FOUND;

@@ -20,7 +20,7 @@ public final class ResearchQueue {
 
     /** True when {@code node} may join the end of {@code waiting}: its age is reached, and each project it needs is done, being worked on, or ahead of it. */
     public static boolean canQueue(ResearchNode node, ResearchSet mask, int age, ResearchNode target, List<ResearchNode> waiting) {
-        if (node == null || node.age() > age || node.done(mask) || node == target || waiting.contains(node)) {
+        if (node == null || !node.researchable() || node.age() > age || node.done(mask) || node == target || waiting.contains(node)) {
             return false;
         }
         Set<ResearchNode> coming = new HashSet<>(waiting);
@@ -56,7 +56,7 @@ public final class ResearchQueue {
             coming.add(target);
         }
         for (ResearchNode node : waiting) {
-            if (node == null || node.done(mask) || coming.contains(node)) {
+            if (node == null || !node.researchable() || node.done(mask) || coming.contains(node)) {
                 continue;
             }
             boolean reachable = true;

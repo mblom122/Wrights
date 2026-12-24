@@ -67,24 +67,38 @@ class ResearchLedgerTest {
         assertEquals(saved(ledger), saved(ResearchLedger.load(ledger.save(new CompoundTag(), null), null)));
     }
 
+    /** An old queue may hold Controller Modules, which nobody can start now: the lab goes on with the next, and its samples are still known. */
+    @Test
+    void aQueuedProjectThatIsGoneMakesRoomForTheNext() {
+        for (String target : new String[] {"modules", "shape"}) {
+            var ledger = ResearchLedger.load(world(names("mining"), target, names(target.equals("shape") ? "modules" : "shape", "scanning")), null);
+            var line = ledger.of(PLAYER).line();
+            line.settle(ledger.mask(PLAYER), 3);
+            assertEquals(ResearchNode.SHAPE, line.target());
+            assertEquals(List.of(ResearchNode.SCANNING), line.waiting());
+        }
+        var kept = ResearchLedger.load(world(names("mining", "modules"), "shape", names("scanning")), null);
+        assertTrue(kept.mask(PLAYER).has(ResearchNode.MODULES));
+    }
+
     /** Someone opens a world in an older version and goes back: nothing of the newer one is gone. */
     @Test
     void projectsOfANewerVersionAreKept() {
-        var tag = world(names("shape", "from_a_later_version_2", "research_lab"), "exchange", names("modules", "from_a_later_version_1", "mining", "from_a_later_version_3"));
+        var tag = world(names("shape", "from_a_later_version_2", "research_lab"), "exchange", names("solar", "from_a_later_version_1", "mining", "from_a_later_version_3"));
         tag.getList("players", Tag.TAG_COMPOUND).getCompound(0).getCompound("points").putInt("from_a_later_version_3", 7);
         var ledger = ResearchLedger.load(tag, null);
         assertEquals(ResearchSet.of(ResearchNode.SHAPE, ResearchNode.RESEARCH_LAB), ledger.mask(PLAYER));
-        assertEquals(List.of(ResearchNode.MODULES, ResearchNode.MINING), ledger.of(PLAYER).line().waiting());
+        assertEquals(List.of(ResearchNode.SOLAR, ResearchNode.MINING), ledger.of(PLAYER).line().waiting());
         var saved = saved(ledger);
         assertTrue(names(saved.getList("done", Tag.TAG_STRING)).contains("from_a_later_version_2"));
         assertEquals(7, saved.getCompound("points").getInt("from_a_later_version_3"));
-        assertEquals(List.of("modules", "from_a_later_version_1", "mining", "from_a_later_version_3"), names(saved.getList("queue", Tag.TAG_STRING)));
+        assertEquals(List.of("solar", "from_a_later_version_1", "mining", "from_a_later_version_3"), names(saved.getList("queue", Tag.TAG_STRING)));
         assertEquals(saved, saved(ResearchLedger.load(ledger.save(new CompoundTag(), null), null)));
 
         // Play goes on: what was first is done, and the unknown ones keep their turn.
         ledger.finish(PLAYER, ResearchNode.EXCHANGE);
         ledger.of(PLAYER).line().settle(ledger.mask(PLAYER), 3);
-        assertEquals(ResearchNode.MODULES, ledger.of(PLAYER).line().target());
+        assertEquals(ResearchNode.SOLAR, ledger.of(PLAYER).line().target());
         assertTrue(names(saved(ledger).getList("queue", Tag.TAG_STRING)).containsAll(List.of("from_a_later_version_1", "mining", "from_a_later_version_3")));
     }
 

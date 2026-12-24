@@ -183,14 +183,13 @@ public final class HelpTopics {
                     line("T", "help.wrights.mining.tip")
             };
             case "modules" -> new Line[] {
-                    line("H", "help.wrights.modules.h1"),
-                    line("P", "help.wrights.modules.p1"),
-                    line("K", "Right-click|Click"),
                     line("H", "help.wrights.modules.h2"),
                     line("P", "help.wrights.modules.p2"),
+                    line("H", "help.wrights.modules.h1"),
+                    line("P", "help.wrights.modules.p1"),
+                    line("K", "Right-click"),
                     line("H", "help.wrights.modules.h3"),
-                    line("P", "help.wrights.modules.p3"),
-                    line("T", "help.wrights.modules.tip")
+                    line("P", "help.wrights.modules.p3")
             };
             case "exchange" -> new Line[] {
                     line("H", "help.wrights.exchange.h1"),

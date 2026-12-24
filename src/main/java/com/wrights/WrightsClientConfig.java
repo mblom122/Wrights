@@ -125,7 +125,7 @@ public final class WrightsClientConfig {
             .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining.")
             .defineInRange("lastMode", 0, 0, 7);
     public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
-            .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up. Scan and Mine ores need a Scanning module on the controller.")
+            .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up. Scan and Mine ores need Scanning researched.")
             .defineInRange("mineStyle", 0, 0, 5);
     public static final ModConfigSpec.BooleanValue ORE_TUNNEL = BUILDER
             .comment("Find ores also digs a tunnel you can walk from where you stand to each vein. Off mines only the ore.")

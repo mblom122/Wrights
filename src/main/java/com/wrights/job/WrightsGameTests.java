@@ -381,14 +381,14 @@ public final class WrightsGameTests {
         lab.assignOwner(UUID.randomUUID(), "Researcher");
         ResearchLedger.get(level.getServer()).setAge(lab.owner(), 5);
         lab.pick(ResearchNode.BLUEPRINTS);
-        var queued = List.of(ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.MINING, ResearchNode.MODULES);
+        var queued = List.of(ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.MINING, ResearchNode.SOLAR);
         queued.forEach(lab::toggleQueue);
         helper.assertTrue(lab.target() == ResearchNode.BLUEPRINTS && queued.equals(lab.queue()), "The queue is not in order");
         lab.pick(ResearchNode.MINING);
         var restored = reloaded(level).of(lab.owner()).line();
         helper.assertTrue(restored.target() == ResearchNode.MINING, "Active research was not saved");
         helper.assertTrue(restored.waiting().equals(List.of(ResearchNode.BLUEPRINTS, ResearchNode.SHAPE,
-                ResearchNode.EXCHANGE, ResearchNode.MODULES)), "Research queue changed during reload");
+                ResearchNode.EXCHANGE, ResearchNode.SOLAR)), "Research queue changed during reload");
         helper.succeed();
     }
 
@@ -412,7 +412,7 @@ public final class WrightsGameTests {
                 }
             }
         }
-        helper.assertTrue(lab.queue().size() == ResearchNode.count() - 1 && menu.queue().equals(lab.queue()), "Queued " + lab.queue().size() + ", shown " + menu.queue().size());
+        helper.assertTrue(lab.queue().size() == java.util.Arrays.stream(ResearchNode.values()).filter(ResearchNode::researchable).count() - 1 && menu.queue().equals(lab.queue()), "Queued " + lab.queue().size() + ", shown " + menu.queue().size());
         helper.assertTrue(reloaded(helper.getLevel()).of(player.getUUID()).line().waiting().equals(lab.queue()), "The queue was not saved whole");
         lab.toggleQueue(ResearchNode.CORE_RANGER);
         helper.assertTrue(lab.queue().stream().noneMatch(node -> node.group() == ResearchNode.Group.CORE || node == ResearchNode.RESEARCH_LAB)
@@ -1334,7 +1334,7 @@ public final class WrightsGameTests {
         lab.pick(ResearchNode.SOLAR);
         tick(lab);
         helper.assertTrue(shown(lab).project() == null && shown(lab).waiting() == null && shown(lab).samples() == 2, "A stopped lab: " + shown(lab));
-        lab.pick(ResearchNode.MODULES);
+        lab.pick(ResearchNode.SHAPE);
         lab.samples().insertItem(0, samples(1, 5), false);
         work(lab, 4);
         helper.assertTrue(shown(lab).project() == null && shown(lab).waiting() == null, "Finished with an empty queue, and still showing something");

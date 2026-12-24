@@ -4,18 +4,21 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 
-import com.wrights.WrightsConfig;
-import com.wrights.energy.PortEnergy;
-
-/** A module that slots into the controller and adds one ability to it. */
+/** A module that slotted into the controller in older versions. It is only there for the ones that are left. */
 public class ControllerModuleItem extends Item {
     /** What a module does. A controller holds one of each kind at most. */
     public enum Kind {
-        /** Scan pulse that marks ores, and the Find ores mining style. */
+        /** Scanned for ores when Scanning still asked for a module. */
         SCANNER
     }
 
@@ -30,15 +33,29 @@ public class ControllerModuleItem extends Item {
         return kind;
     }
 
+    /** What one was made of. */
+    public static List<ItemStack> materials() {
+        return List.of(new ItemStack(Items.SPYGLASS), new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.REDSTONE, 2),
+                new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.COPPER_INGOT));
+    }
+
+    /** Scanning needs no module any more, so one that is left gives back what it was made of. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!level.isClientSide) {
+            stack.shrink(1);
+            for (ItemStack each : materials()) {
+                player.getInventory().placeItemBackInInventory(each);
+            }
+            player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
+        }
+        // What is in the hand now: the game empties the hand after the last one, and an item given back may lie there.
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        if (kind == Kind.SCANNER) {
-            tooltip.add(Component.translatable("item.wrights.scanning_module.use").withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.translatable(
-                    "item.wrights.scanning_module.cost",
-                    PortEnergy.fe(WrightsConfig.scanEnergy()),
-                    WrightsConfig.scanRadius()).withStyle(ChatFormatting.GRAY));
-        }
-        tooltip.add(Component.translatable("item.wrights.module.hint").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.wrights.scanning_module.use").withStyle(ChatFormatting.GRAY));
     }
 }

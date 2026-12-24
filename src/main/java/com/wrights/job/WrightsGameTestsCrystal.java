@@ -52,7 +52,7 @@ public final class WrightsGameTestsCrystal {
             + "me:\"Grower\",Queue:[],Samples:{Items:[],Size:1}}";
     private static final String EVERYTHING = "{Crystal:{Grown:3000,Items:{Items:[{Slot:0,count:8,id:\"minecraft:amethyst_shard\"},{Slot:1,count:2,id:\"min"
             + "ecraft:diamond\"},{Slot:2,count:4,id:\"wrights:swarm_thread\"},{Slot:3,count:1,id:\"wrights:resonance_crystal"
-            + "\"}],Size:4}},Cycle:0,OwnerName:\"Grower\",Queue:[\"modules\"],Samples:{Items:[{Slot:0,count:7,id:\"wrights:res"
+            + "\"}],Size:4}},Cycle:0,OwnerName:\"Grower\",Queue:[\"modules\",\"solar\"],Samples:{Items:[{Slot:0,count:7,id:\"wrights:res"
             + "earch_sample_vector\"}],Size:1},Target:\"mining\"}";
     private static final String EMPTY = "{Crystal:{Grown:0,Items:{Items:[],Size:4}},Cycle:0,OwnerName:\"Grower\",Queue:[],Samples:{Items:[],Size:1}}";
 
@@ -269,7 +269,7 @@ public final class WrightsGameTestsCrystal {
             ResearchLabBlockEntity.serverTick(helper.getLevel(), each.getBlockPos(), each.getBlockState(), each);
             helper.assertTrue(each.sampleCount() == 7 && each.samples().getStackInSlot(2).is(ModItems.sample(3)),
                     "The samples are " + each.samples().getStackInSlot(2));
-            helper.assertTrue(each.target() == ResearchNode.MINING && each.queue().equals(List.of(ResearchNode.MODULES)),
+            helper.assertTrue(each.target() == ResearchNode.MINING && each.queue().equals(List.of(ResearchNode.SOLAR)),
                     "It works on " + each.target() + " and then " + each.queue());
         }
         helper.succeed();
@@ -307,19 +307,19 @@ public final class WrightsGameTestsCrystal {
     public static void oldLabsJoinTheirQueues(GameTestHelper helper) {
         var owner = new Visitor(helper, false).getUUID();
         int whole = com.wrights.WrightsConfig.researchSampleTicks();
-        var one = oldLab(helper, AT, ModBlocks.RESEARCH_LAB.get(), owner, 1, 9, whole - 5, "mining", "modules");
-        var two = oldLab(helper, AT.above(), ModBlocks.BASIC_RESEARCH_LAB.get(), owner, 1, 3, 0, "solar", "modules", "mining");
+        var one = oldLab(helper, AT, ModBlocks.RESEARCH_LAB.get(), owner, 1, 9, whole - 5, "mining", "blueprints");
+        var two = oldLab(helper, AT.above(), ModBlocks.BASIC_RESEARCH_LAB.get(), owner, 1, 3, 0, "solar", "blueprints", "mining");
         // Saved again before it got to tick: still nothing lost.
         two.loadWithComponents(two.saveWithoutMetadata(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
         var ledger = com.wrights.research.ResearchLedger.get(helper.getLevel().getServer());
         tick(one, 5);
         tick(two, 1);
-        helper.assertTrue(one.target() == ResearchNode.MINING && one.queue().equals(List.of(ResearchNode.MODULES, ResearchNode.SOLAR)) && two.queue().equals(one.queue()),
+        helper.assertTrue(one.target() == ResearchNode.MINING && one.queue().equals(List.of(ResearchNode.BLUEPRINTS, ResearchNode.SOLAR)) && two.queue().equals(one.queue()),
                 "The queue is " + one.target() + one.queue());
         helper.assertTrue(ledger.points(owner, ResearchNode.MINING, 9) == 1 && one.sampleCount() == 8 && two.sampleCount() == 3, "The time in the sample was lost");
         two.toggleQueue(ResearchNode.SOLAR);
         tick(two, 1);
-        helper.assertTrue(!save(two).contains("Queue") && one.queue().equals(List.of(ResearchNode.MODULES)), "Its old queue came back");
+        helper.assertTrue(!save(two).contains("Queue") && one.queue().equals(List.of(ResearchNode.BLUEPRINTS)), "Its old queue came back");
         helper.succeed();
     }
 

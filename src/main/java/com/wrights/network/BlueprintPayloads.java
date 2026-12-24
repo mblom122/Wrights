@@ -2427,7 +2427,7 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** Scanning module: one pulse from where the player stands. The server answers with {@link OreMarks}. */
+    /** Scan: one pulse from where the player stands. The server answers with {@link OreMarks}. */
     public record ScanOres() implements CustomPacketPayload {
         public static final Type<ScanOres> TYPE = payloadType("scan_ores");
         public static final StreamCodec<RegistryFriendlyByteBuf, ScanOres> STREAM_CODEC = empty(new ScanOres());
@@ -2468,17 +2468,6 @@ public final class BlueprintPayloads {
     public record MineOresStop() implements CustomPacketPayload {
         public static final Type<MineOresStop> TYPE = payloadType("mine_ores_stop");
         public static final StreamCodec<RegistryFriendlyByteBuf, MineOresStop> STREAM_CODEC = empty(new MineOresStop());
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /** Take the module in that slot out of the held controller. */
-    public record ModuleEject(int slot) implements CustomPacketPayload {
-        public static final Type<ModuleEject> TYPE = payloadType("module_eject");
-        public static final StreamCodec<RegistryFriendlyByteBuf, ModuleEject> STREAM_CODEC = StreamCodec.of((buf, value) -> buf.writeVarInt(value.slot()), buf -> new ModuleEject(buf.readVarInt()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -22,7 +22,7 @@ A **Crystal Grower** grows **Resonance Crystals** for the Advanced Assembler and
 A **Coal Generator** burns furnace fuel and makes power for what touches it, and **Energy Cables** carry it further. Both can be crafted from the start. **Hotter Burn** research makes the generator, and the Fuel Generator Module of your ports, burn faster and get more from each coal. See [ENERGY.md](ENERGY.md).
 
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
-- **Mining** unlocks Quarry, Tunnel and Stairs. Research Mining and Controller Modules before Scanning to find and mine ores with a Scanning Module.
+- **Mining** unlocks Quarry, Tunnel and Stairs. Research Scanning after it to find and mine ores.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
 - A new port starts empty. By default, it has four bays and can store 250,000 FE. Research and fit Wright Bay Upgrades and Energy Upgrades to reach ten bays and 1,000,000 FE. See [Wrightport energy](ENERGY.md) for modules, block costs and server settings.
 

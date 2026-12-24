@@ -12,9 +12,6 @@ public final class ModRecipes {
     public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, WrightsMod.MOD_ID);
 
-    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ControllerModuleFitRecipe>> CONTROLLER_MODULE_FIT =
-            SERIALIZERS.register("controller_module_fit", ControllerModuleFitRecipe.Serializer::new);
-
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ControllerModuleExtractRecipe>> CONTROLLER_MODULE_EXTRACT =
             SERIALIZERS.register("controller_module_extract", ControllerModuleExtractRecipe.Serializer::new);
 

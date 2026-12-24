@@ -29,14 +29,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.energy.PortEnergy;
-import com.wrights.item.ControllerModules;
+import com.wrights.item.ControllerItem;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.sound.ModSounds;
 import com.wrights.util.Messages;
 
 /**
- * The Scanning module on the server. A pulse costs a lump of Forge Energy and marks every ore
+ * Scanning on the server. A pulse costs a lump of Forge Energy and marks every ore
  * in range. The marks are a temporary map: they last a few minutes, lose a block when it is
  * mined, and are forgotten when the player leaves. Find ores reads them from here.
  */
@@ -77,12 +77,8 @@ public final class OreScan {
     }
 
     public static void scan(ServerPlayer player) {
-        if (player == null || WrightsConfig.refuse(player, WrightsConfig.allowScan())
+        if (player == null || !ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowScan())
                 || com.wrights.research.Research.refuse(player, com.wrights.research.ResearchNode.SCANNING)) {
-            return;
-        }
-        if (!ControllerModules.scanner(player)) {
-            Messages.actionBar(player, "message.wrights.scan_no_module");
             return;
         }
         ServerLevel level = player.serverLevel();

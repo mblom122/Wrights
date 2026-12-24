@@ -21,7 +21,6 @@ public final class ModCreativeTabs {
             .displayItems((parameters, output) -> {
                 output.accept(ModItems.CONTROLLER.get());
                 output.accept(ModItems.CREATIVE_CONTROLLER.get());
-                output.accept(ModItems.SCANNING_MODULE.get());
                 output.accept(ModItems.BLUEPRINT.get());
                 output.accept(ModItems.BLUEPRINT_FOLDER.get());
                 for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {

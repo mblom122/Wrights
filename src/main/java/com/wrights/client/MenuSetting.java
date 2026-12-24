@@ -5,22 +5,14 @@ import java.util.function.IntConsumer;
 
 import org.jetbrains.annotations.Nullable;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.blueprint.ShapeSupply;
 import com.wrights.client.QuickEditLayout.Area;
-import com.wrights.item.ControllerModules;
-import com.wrights.item.CreativeControllerItem;
-import com.wrights.network.BlueprintPayloads;
-import com.wrights.research.Research;
-import com.wrights.research.ResearchNode;
 
 /** One setting on a page of the main menu. It knows its height and lists its own parts. */
 interface MenuSetting {
@@ -436,39 +428,6 @@ interface MenuSetting {
                 }
             }
             draw.graphics.flush();
-        }
-    }
-
-    /** The modules in the controller in your hand. A click takes one out. */
-    record Modules() implements MenuSetting {
-        static final int WIDTH = ControllerModules.SLOTS * (SLOT + 2) - 2;
-
-        @Override
-        public int height(int w) {
-            return SLOT;
-        }
-
-        @Override
-        public void add(MenuParts parts, int x, int y, int w) {
-            Player player = Minecraft.getInstance() == null ? null : Minecraft.getInstance().player;
-            if (player == null) {
-                return;
-            }
-            ItemStack controller = ControllerModules.held(player);
-            if (controller.getItem() instanceof CreativeControllerItem) {
-                parts.wrapped(new Area(x, y, w, SLOT), Component.translatable("menu.wrights.modules_all"), 0.8F, 0xFFD9A8FF);
-                return;
-            }
-            List<ItemStack> modules = ControllerModules.of(controller);
-            for (int i = 0; i < ControllerModules.SLOTS; i++) {
-                int slot = i;
-                ItemStack module = i < modules.size() ? modules.get(i) : ItemStack.EMPTY;
-                Component tip = controller.isEmpty() ? Component.translatable("menu.wrights.modules_no_controller")
-                        : !module.isEmpty() ? Component.translatable("menu.wrights.modules_take", module.getHoverName())
-                        : Research.has(player, ResearchNode.MODULES) ? Component.translatable("menu.wrights.modules_empty") : Research.needs(ResearchNode.MODULES);
-                parts.add("module/" + i, new Area(x + i * (SLOT + 2), y, SLOT, SLOT), (draw, at, hover) -> slot(draw, at, module, false, hover && !module.isEmpty(), null))
-                        .click(module.isEmpty() ? null : () -> PacketDistributor.sendToServer(new BlueprintPayloads.ModuleEject(slot))).tip(tip);
-            }
         }
     }
 }
