@@ -19,6 +19,7 @@ import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.research.Ages;
 import com.wrights.research.Breakthrough;
+import com.wrights.research.LabTeam;
 import com.wrights.research.ResearchNode;
 import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
@@ -29,15 +30,15 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     public static final int WIDTH = 464;
     public static final int HEIGHT = 256;
     public static final int SAMPLE_X = 289;
-    public static final int SAMPLE_Y = 53;
+    public static final int SAMPLE_Y = 51;
     public static final int INV_X = 289;
-    public static final int INV_Y = 80;
-    public static final int HOTBAR_Y = 138;
+    /** From one sample slot to the next: a Research Lab has five, as wide together as the inventory. */
+    public static final int SAMPLE_STEP = 36;
+    public static final int INV_Y = 97;
+    public static final int HOTBAR_Y = 154;
 
+    /** The first sample slot. The player's own slots come after the last. */
     public static final int SAMPLE_SLOT = 0;
-    public static final int PLAYER_INV_START = 1;
-    public static final int PLAYER_INV_END = PLAYER_INV_START + 27;
-    public static final int HOTBAR_END = PLAYER_INV_END + 9;
 
     private final ContainerLevelAccess access;
     private final ContainerData data;
@@ -54,16 +55,16 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     }
 
     private ResearchLabMenu(int id, Inventory inventory, BlockPos pos, boolean mine, String ownerName, int labAge) {
-        this(id, inventory, clientSamples(), new SimpleContainerData(ResearchLabBlockEntity.DATA_COUNT),
+        this(id, inventory, clientSamples(labAge), new SimpleContainerData(ResearchLabBlockEntity.DATA_COUNT),
                 ContainerLevelAccess.NULL, null, mine, ownerName, labAge);
     }
 
-    /** The client's stand-in for the lab's slot. It takes what the real one takes, so a click looks right at once. */
-    private static ItemStackHandler clientSamples() {
-        return new ItemStackHandler(1) {
+    /** The client's stand-in for the lab's slots. They take what the real ones take, so a click looks right at once. */
+    private static ItemStackHandler clientSamples(int labAge) {
+        return new ItemStackHandler(labAge) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return stack.getItem() instanceof ResearchSampleItem;
+                return ResearchLabBlockEntity.goesIn(slot, stack);
             }
         };
     }
@@ -84,12 +85,14 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         this.mine = mine;
         this.ownerName = ownerName == null ? "" : ownerName;
         this.labAge = labAge;
-        addSlot(new SlotItemHandler(samples, 0, SAMPLE_X, SAMPLE_Y) {
-            @Override
-            public boolean isActive() {
-                return slotsShown;
-            }
-        });
+        for (int slot = 0; slot < labAge; slot++) {
+            addSlot(new SlotItemHandler(samples, slot, SAMPLE_X + slot * SAMPLE_STEP, SAMPLE_Y) {
+                @Override
+                public boolean isActive() {
+                    return slotsShown;
+                }
+            });
+        }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(playerSlot(inventory, col + (row + 1) * 9, INV_X + col * 18, INV_Y + row * 18));
@@ -133,12 +136,52 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return labAge;
     }
 
-    /** How far the lab is through the sample it is working on, 0 to 1. */
+    /** What the owner's labs together have done of the samples they are on, 1 for a whole one. */
     public float progress() {
-        return Math.max(0, Math.min(1000, data.get(ResearchLabBlockEntity.DATA_PROGRESS))) / 1000.0F;
+        return Math.max(0, data.get(ResearchLabBlockEntity.DATA_PROGRESS)) / (float) ResearchLabBlockEntity.SAMPLE_PARTS;
     }
 
-    /** Seconds until that sample is done. */
+    /** How many of the owner's labs work now. */
+    public int labs() {
+        return Math.max(0, data.get(ResearchLabBlockEntity.DATA_LABS));
+    }
+
+    /** What all of them stand still for. */
+    public LabTeam.Wait waits() {
+        LabTeam.Wait[] all = LabTeam.Wait.values();
+        return all[Math.clamp(data.get(ResearchLabBlockEntity.DATA_WAIT), 0, all.length - 1)];
+    }
+
+    /** Where the player's own slots start: there is one sample slot for each age the lab can do. */
+    public int inventoryStart() {
+        return SAMPLE_SLOT + labAge;
+    }
+
+    /** Samples of that age in the lab. */
+    public int samples(int age) {
+        return age < 1 || age > labAge ? 0 : getSlot(SAMPLE_SLOT + age - 1).getItem().getCount();
+    }
+
+    /** Samples in the lab that work for that project; all of them without one. */
+    public int samplesFor(ResearchNode node) {
+        int count = 0;
+        for (int age = node == null ? 1 : node.age(); age <= labAge; age++) {
+            count += samples(age);
+        }
+        return count;
+    }
+
+    /** The age of the samples the lab takes for that project: its own first, then the nearest later. Its own too when there are none. */
+    public int sampleAge(ResearchNode node) {
+        for (int age = node.age(); age <= labAge; age++) {
+            if (samples(age) > 0) {
+                return age;
+            }
+        }
+        return node.age();
+    }
+
+    /** Seconds until the first of those samples is done. */
     public int secondsLeft() {
         return Math.max(0, data.get(ResearchLabBlockEntity.DATA_SECONDS));
     }
@@ -175,12 +218,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return data.get(ResearchLabBlockEntity.DATA_FLOWN) != 0;
     }
 
-    /** The age of the samples in the lab, or 0 when there are none. */
-    public int sampleAge() {
-        return ResearchSampleItem.ageOf(getSlot(SAMPLE_SLOT).getItem());
-    }
-
-    /** The projects waiting in the lab's queue, first first. */
+    /** The projects waiting in the owner's queue, first first. */
     public java.util.List<ResearchNode> queue() {
         java.util.List<ResearchNode> list = new java.util.ArrayList<>();
         for (int i = 0; i < ResearchLabBlockEntity.QUEUE_MAX; i++) {
@@ -265,19 +303,21 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
-        if (index == SAMPLE_SLOT) {
-            if (!moveItemStackTo(stack, PLAYER_INV_START, HOTBAR_END, true)) {
+        int bag = inventoryStart();
+        int hotbar = bag + 27;
+        if (index < bag) {
+            if (!moveItemStackTo(stack, bag, hotbar + 9, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (stack.getItem() instanceof ResearchSampleItem) {
-            if (!moveItemStackTo(stack, SAMPLE_SLOT, SAMPLE_SLOT + 1, false)) {
+            if (!moveItemStackTo(stack, SAMPLE_SLOT, bag, false)) {
                 return ItemStack.EMPTY;
             }
-        } else if (index < PLAYER_INV_END) {
-            if (!moveItemStackTo(stack, PLAYER_INV_END, HOTBAR_END, false)) {
+        } else if (index < hotbar) {
+            if (!moveItemStackTo(stack, hotbar, hotbar + 9, false)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, false)) {
+        } else if (!moveItemStackTo(stack, bag, hotbar, false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {

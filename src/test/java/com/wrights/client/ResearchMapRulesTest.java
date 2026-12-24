@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.wrights.client.ResearchMapRules.Act;
 import com.wrights.client.ResearchMapRules.Look;
-import com.wrights.client.ResearchMapRules.Wait;
+import com.wrights.research.LabTeam.Wait;
 import com.wrights.client.ResearchMapRules.Why;
 import com.wrights.research.ResearchNode;
 
@@ -26,7 +26,7 @@ class ResearchMapRulesTest {
     }
 
     private static ResearchMapRules lab(long mask, int age, ResearchNode target, ResearchNode... queue) {
-        return new ResearchMapRules(mask, age, target, List.of(queue), true, 5, 5);
+        return new ResearchMapRules(mask, age, target, List.of(queue), true, Wait.NOTHING, 5);
     }
 
     @Test
@@ -68,7 +68,7 @@ class ResearchMapRulesTest {
 
     @Test
     void someoneElsesLabCanOnlyBeRead() {
-        var lab = new ResearchMapRules(0, 1, MINING, List.of(SHAPE, MODULES), false, 5, 5);
+        var lab = new ResearchMapRules(0, 1, MINING, List.of(SHAPE, MODULES), false, Wait.NOTHING, 5);
         for (var node : ResearchNode.values()) {
             assertEquals(Act.NONE, lab.act(node), node.id());
             assertFalse(lab.canUp(node) || lab.canDown(node) || lab.canQueue(node), node.id());
@@ -91,9 +91,8 @@ class ResearchMapRulesTest {
     void theLabSaysWhatItWaitsFor() {
         assertEquals(Wait.NOTHING, lab(0, 2, CORE_RANGER).waits());
         assertEquals(Wait.NOTHING, lab(0, 2, null).waits());
-        assertEquals(Wait.SAMPLES, new ResearchMapRules(0, 2, CORE_RANGER, List.of(), true, 1, 5).waits());
-        assertEquals(Wait.SAMPLES, new ResearchMapRules(0, 2, CORE_RANGER, List.of(), true, 0, 5).waits());
-        assertEquals(Wait.AGE, lab(done(CORE_RANGER), 1, CORE_VECTOR).waits());
+        assertEquals(Wait.SAMPLES, new ResearchMapRules(0, 2, CORE_RANGER, List.of(), true, Wait.SAMPLES, 5).waits());
+        assertEquals(Wait.AGE, new ResearchMapRules(done(CORE_RANGER), 1, CORE_VECTOR, List.of(), true, Wait.AGE, 5).waits());
     }
 
     @Test
@@ -122,7 +121,7 @@ class ResearchMapRulesTest {
     }
 
     private static ResearchMapRules basic(long mask, int age, ResearchNode target, ResearchNode... queue) {
-        return new ResearchMapRules(mask, age, target, List.of(queue), true, 5, 2);
+        return new ResearchMapRules(mask, age, target, List.of(queue), true, Wait.NOTHING, 2);
     }
 
     @Test
@@ -143,7 +142,8 @@ class ResearchMapRulesTest {
     @Test
     void aProjectTooLateForABasicLabWaitsAndCanBeTakenOut() {
         long mask = done(CHASSIS_RANGER);
-        assertEquals(Wait.LAB, basic(mask, 3, CHASSIS_VECTOR).waits());
+        assertEquals(Wait.LAB, new ResearchMapRules(mask, 3, CHASSIS_VECTOR, List.of(), true, Wait.SAMPLES, 2).waits());
+        assertEquals(Wait.NOTHING, basic(mask, 3, CHASSIS_VECTOR).waits(), "A better lab is on it");
         assertEquals(Act.STOP, basic(mask, 3, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
         assertEquals(Act.REMOVE, basic(mask, 3, MINING, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
         assertFalse(basic(mask, 3, MINING, CHASSIS_VECTOR).canUp(CHASSIS_VECTOR));

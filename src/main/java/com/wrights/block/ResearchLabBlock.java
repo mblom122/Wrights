@@ -193,7 +193,9 @@ public class ResearchLabBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
-            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), lab.samples().getStackInSlot(0));
+            for (ItemStack stack : lab.takeSamples()) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+            }
             for (ItemStack stack : lab.takeOldCrystal()) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
             }

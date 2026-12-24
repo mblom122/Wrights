@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
 
+import com.wrights.research.LabTeam.Wait;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchQueue;
 
@@ -16,10 +17,10 @@ import com.wrights.research.ResearchQueue;
  * @param age       the age the owner has reached
  * @param target    the project the lab is on, or null
  * @param mine      whether the player looking is the owner
- * @param sampleAge age of the samples in the lab, 0 without any
+ * @param stopped   what all of the owner's labs stand still for
  * @param labAge    the last age the lab can do projects of
  */
-record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, int sampleAge, int labAge) {
+record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, Wait stopped, int labAge) {
     /** LATER: only its age is missing. UNKNOWN: something it needs is not found, so it stays a "?". */
     enum Look {
         FOUND, RUNNING, OPEN, LATER, UNKNOWN
@@ -33,11 +34,6 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
     /** Why a project has no button. */
     enum Why {
         NONE, FOUND, NOT_YOURS, LAB, LATER, NEEDS
-    }
-
-    /** What a lab with a project stands still for. */
-    enum Wait {
-        NOTHING, SAMPLES, AGE, LAB
     }
 
     /** The last age this lab can do projects of for its owner now. */
@@ -134,14 +130,12 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
         return mine && ResearchQueue.moved(queue, node, false, mask, target) != null;
     }
 
+    /** What to tell in this lab. One that cannot do the project itself says so, whatever the better ones miss. */
     Wait waits() {
-        if (target == null) {
+        if (target == null || stopped == Wait.NOTHING) {
             return Wait.NOTHING;
         }
-        if (target.age() > labAge) {
-            return Wait.LAB;
-        }
-        return target.age() > age ? Wait.AGE : sampleAge < target.age() ? Wait.SAMPLES : Wait.NOTHING;
+        return target.age() > labAge ? Wait.LAB : stopped;
     }
 
     /** The project to show first: the one being worked on, or else one that can be started. Null when there is none. */

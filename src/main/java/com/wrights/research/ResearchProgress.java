@@ -13,6 +13,27 @@ public final class ResearchProgress {
     private int built;
     private boolean flown;
     private final int[] points = new int[ResearchNode.count()];
+    private final ResearchLine line = new ResearchLine();
+    private final LabTeam labs = new LabTeam();
+
+    /** What the player's labs research, and what comes after it. */
+    public ResearchLine line() {
+        return line;
+    }
+
+    /** The player's labs that are running. Not saved. */
+    public LabTeam labs() {
+        return labs;
+    }
+
+    /** What the player's labs stand still for with a project, or NOTHING. */
+    public LabTeam.Wait waits() {
+        ResearchNode target = line.target();
+        if (target == null || labs.claimed(target) > 0) {
+            return LabTeam.Wait.NOTHING;
+        }
+        return target.age() > age ? LabTeam.Wait.AGE : labs.reaches(target.age()) ? LabTeam.Wait.SAMPLES : LabTeam.Wait.LAB;
+    }
 
     public long mask() {
         return done;
@@ -100,6 +121,7 @@ public final class ResearchProgress {
             return false;
         }
         finish(node);
+        line.settle(done, age);
         return true;
     }
 
@@ -136,7 +158,7 @@ public final class ResearchProgress {
     }
 
     public boolean empty() {
-        if (done != 0 || age != Ages.FIRST || built != 0 || flown) {
+        if (done != 0 || age != Ages.FIRST || built != 0 || flown || !line.empty()) {
             return false;
         }
         for (int value : points) {

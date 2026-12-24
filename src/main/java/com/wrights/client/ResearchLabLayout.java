@@ -25,7 +25,7 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     private static final int CARD_W = 164;
     private static final int CARD_H = 154;
     private static final int PANEL_W = 178;
-    private static final int PANEL_H = 126;
+    private static final int PANEL_H = 142;
     /** Space above the queue for the buttons of the project under the mouse. */
     private static final int MOVE_W = 12;
     private static final int MOVE_H = 12;

@@ -20,7 +20,6 @@ import com.wrights.block.ModBlocks;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapRules.Act;
 import com.wrights.client.ResearchMapRules.Look;
-import com.wrights.client.ResearchMapRules.Wait;
 import com.wrights.client.ResearchMapRules.Why;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.ModItems;
@@ -29,6 +28,8 @@ import com.wrights.menu.ResearchLabMenu;
 import com.wrights.research.Ages;
 import com.wrights.research.Breakthrough;
 import com.wrights.research.Research;
+import com.wrights.research.LabTeam;
+import com.wrights.research.LabTeam.Wait;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchNode.Branch;
 
@@ -111,7 +112,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     private ResearchMapRules read() {
-        return new ResearchMapRules(menu.doneMask(), menu.age(), menu.target(), menu.queue(), menu.mine(), menu.sampleAge(), menu.labAge());
+        return new ResearchMapRules(menu.doneMask(), menu.age(), menu.target(), menu.queue(), menu.mine(), menu.waits(), menu.labAge());
     }
 
     // ------------------------------------------------------------------ what changes by itself
@@ -161,11 +162,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         menu.showSlots(samplesOpen && !open);
     }
 
-    /** How far a project is, 0 to 1, counting the sample the lab is working on. */
+    /** How far a project is, 0 to 1, counting the samples the labs are working on. */
     @Override
     public float progressOf(ResearchNode node) {
         float points = menu.points(node);
-        if (node == rules.target() && rules.waits() == Wait.NOTHING) {
+        if (node == rules.target()) {
             points += menu.progress();
         }
         return Math.clamp(points / Math.max(1, Research.cost(node)), 0F, 1F);
@@ -225,11 +226,12 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             }
         }
         Area at = layout.samples();
-        ItemStack stack = menu.getSlot(ResearchLabMenu.SAMPLE_SLOT).getItem();
+        ResearchNode target = rules.target();
+        int age = target == null ? Ages.FIRST : Math.min(menu.sampleAge(target), Ages.LAST);
         boolean asks = rules.waits() == Wait.SAMPLES;
         draw.button(at.x(), at.y(), at.w(), at.h(), samplesOpen, at.has(mouseX, mouseY));
-        draw.item(stack.isEmpty() ? sampleFor(rules.target()) : stack, at.x() + 13, at.y() + at.h() / 2F, 16);
-        draw.text(Component.literal("x " + stack.getCount()), at.x() + 25, at.y() + 6, at.w() - 30, 1F, asks ? WARNING : HoloStyle.TEXT);
+        draw.item(new ItemStack(ModItems.sample(age)), at.x() + 13, at.y() + at.h() / 2F, 16);
+        draw.text(Component.literal("x " + menu.samplesFor(target)), at.x() + 25, at.y() + 6, at.w() - 30, 1F, asks ? WARNING : HoloStyle.TEXT);
     }
 
     private static ItemStack sampleFor(@Nullable ResearchNode node) {
@@ -279,7 +281,12 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         Area window = layout.map();
         if (map.whole()) {
             for (Branch branch : BRANCHES) {
-                plate(draw, branch, layout.plates().get(branch.ordinal()), branch == overSlice(mouseX, mouseY));
+                Area at = layout.plates().get(branch.ordinal());
+                Area panel = layout.samplePanel();
+                // The pictures on the plates lie so high that they would show through the open samples.
+                if (!samplesOpen || at.x() + at.w() <= panel.x() || at.y() >= panel.y() + panel.h()) {
+                    plate(draw, branch, at, branch == overSlice(mouseX, mouseY));
+                }
             }
         } else {
             // The card says what category its project is of.
@@ -373,10 +380,16 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             float x = run.x() + 30;
             float room = run.w() - 33;
             Wait waits = rules.waits();
-            draw.text(waits == Wait.NOTHING ? name(target) : waiting(), x, run.y() + 4, room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
+            // With more labs their speed gets a line of its own, so the others move closer together.
+            boolean team = menu.labs() > 1;
+            draw.text(waits == Wait.NOTHING ? name(target) : waiting(), x, run.y() + (team ? 2 : 4), room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
             int cost = Research.cost(target);
-            draw.bar(x, run.y() + 16, 62, 6, 10, progressOf(target), waits == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
-            draw.text(Component.literal(menu.points(target) + "/" + cost), x + 65, run.y() + 15, room - 65, 0.85F, HoloStyle.TEXT);
+            float bar = run.y() + (team ? 11 : 16);
+            draw.bar(x, bar, 62, team ? 5 : 6, 10, progressOf(target), waits == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
+            draw.text(Component.literal(menu.points(target) + "/" + cost), x + 65, bar - 1, room - 65, 0.85F, HoloStyle.TEXT);
+            if (team) {
+                draw.text(speed(), x, run.y() + 19, room, 0.8F, HoloStyle.LIGHT_CYAN);
+            }
         }
 
         List<ResearchNode> queue = rules.queue();
@@ -430,6 +443,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             case AGE -> text("waits_age", Component.translatable(Ages.nameKey(target.age())));
             default -> text("put_in", Component.translatable(WrightTier.nameKey(target.age())));
         };
+    }
+
+    /** How many labs work together, and how fast that makes them. */
+    private MutableComponent speed() {
+        return text("speed", menu.labs(), String.format(java.util.Locale.ROOT, "%.1f", LabTeam.total(menu.labs())));
     }
 
     private static Component needsLab() {
@@ -609,34 +627,70 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             if (!slot.isActive()) {
                 continue;
             }
-            boolean lab = slot.index == ResearchLabMenu.SAMPLE_SLOT;
-            draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
-                    lab ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
+            if (isSample(slot)) {
+                sampleSlot(draw, slot);
+            } else {
+                draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+            }
         }
         draw.graphics.flush();
         draw.text(text("samples_title"), panel.x() + 8, panel.y() + 6, panel.w() - 30, 1F, HoloStyle.TEXT);
         draw.centered(Component.literal("x"), panel.x() + panel.w() - 10, panel.y() + 5, 10, 1F, HoloStyle.MUTED);
-        float x = panel.x() + 30;
-        float y = panel.y() + 21;
-        float room = panel.w() - 38;
+        float x = panel.x() + 8;
+        float y = panel.y() + 46;
+        float room = panel.w() - 16;
         ResearchNode target = rules.target();
         if (target == null) {
-            draw.text(text("samples_any"), x, y + 4, room, 0.85F, HoloStyle.LIGHT_CYAN);
+            draw.text(text("samples_any"), x, y + 5, room, 0.85F, HoloStyle.LIGHT_CYAN);
         } else if (rules.waits() == Wait.NOTHING) {
             int left = Math.max(1, Research.cost(target) - menu.points(target));
             draw.text(name(target), x, y, room, 0.85F, HoloStyle.TEXT);
-            draw.text(text("samples_left", left), x, y + 10, room, 0.85F, HoloStyle.LIGHT_CYAN);
+            draw.text(text("samples_left", left), x, y + 9, menu.labs() > 1 ? 60 : room, 0.85F, HoloStyle.LIGHT_CYAN);
+            if (menu.labs() > 1) {
+                draw.text(speed(), x + 64, y + 9, room - 64, 0.8F, HoloStyle.LIGHT_CYAN);
+            }
         } else {
             draw.text(waiting(), x, y, room, 0.85F, WARNING);
-            draw.text(text(rules.sampleAge() > 0 && rules.waits() == Wait.SAMPLES ? "samples_weak" : "samples_for", name(target)),
-                    x, y + 10, room, 0.75F, HoloStyle.LIGHT_CYAN);
+            draw.text(text("samples_for", name(target)), x, y + 9, room, 0.75F, HoloStyle.LIGHT_CYAN);
         }
+    }
+
+    private boolean isSample(Slot slot) {
+        return slot.index < menu.inventoryStart();
+    }
+
+    /** One slot for each kind, with its name. The one the project takes from is lit, and orange while it is empty. */
+    private void sampleSlot(HoloDraw draw, Slot slot) {
+        int age = slot.index + 1;
+        ResearchNode target = rules.target();
+        boolean used = target != null && menu.sampleAge(target) == age;
+        boolean empty = !slot.hasItem();
+        int color = Ages.color(age);
+        float x = leftPos + slot.x;
+        float y = topPos + slot.y;
+        if (used) {
+            int light = empty ? WARNING : HoloStyle.TEXT;
+            draw.framed(x - 3, y - 3, 22, 22, 2, light, light, light);
+            draw.graphics.flush();
+        }
+        draw.framed(x - 1, y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, age > rules.age() ? HoloStyle.INNER_EDGE : color);
+        draw.graphics.flush();
+        draw.centered(Component.translatable(WrightTier.nameKey(age)), x + 8, y + 20, ResearchLabMenu.SAMPLE_STEP - 2, 0.75F,
+                age > rules.age() ? HoloStyle.MUTED : used && empty ? WARNING : color);
     }
 
     /** Samples stand out in the player's inventory; everything else there is faded, as the lab has no use for it. */
     @Override
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
-        if (slot.index < ResearchLabMenu.PLAYER_INV_START || !slot.hasItem()) {
+        if (isSample(slot) && !slot.hasItem()) {
+            // A faint picture of what goes here.
+            graphics.renderFakeItem(new ItemStack(ModItems.sample(slot.index + 1)), slot.x, slot.y);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0F, 0F, 320F);
+            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, slot.index + 1 > rules.age() ? 0xD80A0C14 : 0xA80A0C14);
+            graphics.pose().popPose();
+        }
+        if (isSample(slot) || !slot.hasItem()) {
             super.renderSlot(graphics, slot);
             return;
         }
@@ -745,11 +799,19 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         ResearchNode target = rules.target();
         if (target != null && layout.running().has(mouseX, mouseY)) {
             int cost = Research.cost(target);
-            return List.of(name(target), (rules.waits() == Wait.NOTHING ? text("next_sample", menu.points(target), cost, WrightsHud.clock(menu.secondsLeft()))
-                    : waiting().copy()).withStyle(ChatFormatting.GRAY));
+            List<Component> lines = new ArrayList<>(List.of(name(target), (rules.waits() == Wait.NOTHING ? text("next_sample", menu.points(target), cost, WrightsHud.clock(menu.secondsLeft()))
+                    : waiting().copy()).withStyle(ChatFormatting.GRAY)));
+            if (menu.labs() > 1) {
+                lines.add(speed().withStyle(ChatFormatting.AQUA));
+            }
+            lines.add(text("speed_tip").withStyle(ChatFormatting.GRAY));
+            return lines;
         }
         if (layout.samples().has(mouseX, mouseY)) {
             return List.of(text("samples_tip"));
+        }
+        if (samplesOpen && hoveredSlot != null && isSample(hoveredSlot) && !hoveredSlot.hasItem()) {
+            return List.of(new ItemStack(ModItems.sample(hoveredSlot.index + 1)).getHoverName());
         }
         if (layout.title().has(mouseX, mouseY)) {
             return List.of(text("home_tip"));

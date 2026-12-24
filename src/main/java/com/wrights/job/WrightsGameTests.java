@@ -385,19 +385,22 @@ public final class WrightsGameTests {
         queued.forEach(lab::toggleQueue);
         helper.assertTrue(lab.target() == ResearchNode.BLUEPRINTS && queued.equals(lab.queue()), "The queue is not in order");
         lab.pick(ResearchNode.MINING);
-        var restored = new ResearchLabBlockEntity(pos, state);
-        restored.loadWithComponents(lab.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
+        var restored = reloaded(level).of(lab.owner()).line();
         helper.assertTrue(restored.target() == ResearchNode.MINING, "Active research was not saved");
-        helper.assertTrue(restored.queue().equals(List.of(ResearchNode.BLUEPRINTS, ResearchNode.SHAPE,
+        helper.assertTrue(restored.waiting().equals(List.of(ResearchNode.BLUEPRINTS, ResearchNode.SHAPE,
                 ResearchNode.EXCHANGE, ResearchNode.MODULES)), "Research queue changed during reload");
         helper.succeed();
+    }
+
+    /** All research, as it comes back when the world is opened again. */
+    private static ResearchLedger reloaded(net.minecraft.server.level.ServerLevel level) {
+        return ResearchLedger.load(ResearchLedger.get(level.getServer()).save(new CompoundTag(), level.registryAccess()), level.registryAccess());
     }
 
     /** Every project can wait, each once, and the open screen is told of all of them. */
     @GameTest(template = "test_empty")
     public static void theResearchQueueHasNoLimit(GameTestHelper helper) {
         var player = benchPlayer(helper);
-        var registries = helper.getLevel().registryAccess();
         ResearchLedger.get(helper.getLevel().getServer()).setAge(player.getUUID(), 5);
         var lab = lab(helper, player);
         var menu = new com.wrights.menu.ResearchLabMenu(1, player.getInventory(), lab);
@@ -410,9 +413,7 @@ public final class WrightsGameTests {
             }
         }
         helper.assertTrue(lab.queue().size() == ResearchNode.count() - 1 && menu.queue().equals(lab.queue()), "Queued " + lab.queue().size() + ", shown " + menu.queue().size());
-        var restored = new ResearchLabBlockEntity(lab.getBlockPos(), lab.getBlockState());
-        restored.loadWithComponents(lab.saveWithoutMetadata(registries), registries);
-        helper.assertTrue(restored.queue().equals(lab.queue()), "The queue was not saved whole");
+        helper.assertTrue(reloaded(helper.getLevel()).of(player.getUUID()).line().waiting().equals(lab.queue()), "The queue was not saved whole");
         lab.toggleQueue(ResearchNode.CORE_RANGER);
         helper.assertTrue(lab.queue().stream().noneMatch(node -> node.group() == ResearchNode.Group.CORE || node == ResearchNode.RESEARCH_LAB)
                 && lab.queue().contains(ResearchNode.ROTOR_APEX), "What needs the Ranger core did not go with it: " + lab.queue());
@@ -1019,6 +1020,10 @@ public final class WrightsGameTests {
         }
     }
 
+    private static void tick(ResearchLabBlockEntity lab) {
+        ResearchLabBlockEntity.serverTick(lab.getLevel(), lab.getBlockPos(), lab.getBlockState(), lab);
+    }
+
     private static ItemStack samples(int age, int count) {
         return new ItemStack(ModItems.sample(age), count);
     }
@@ -1065,12 +1070,13 @@ public final class WrightsGameTests {
         lab.pick(ResearchNode.CORE_RANGER);
         lab.samples().insertItem(0, samples(1, 3), false);
         work(lab, 2);
-        helper.assertTrue(lab.samples().getStackInSlot(0).getCount() == 3 && lab.target() == ResearchNode.CORE_RANGER
+        helper.assertTrue(lab.sampleCount() == 3 && lab.target() == ResearchNode.CORE_RANGER
                 && ledger.points(player.getUUID(), ResearchNode.CORE_RANGER, 6) == 0, "A Scout sample was used on a Ranger project");
-        lab.samples().setStackInSlot(0, samples(2, 3));
+        lab.samples().setStackInSlot(1, samples(2, 3));
         work(lab, 1);
-        helper.assertTrue(lab.samples().getStackInSlot(0).getCount() == 2
+        helper.assertTrue(lab.sampleCount() == 3 + 2
                 && ledger.points(player.getUUID(), ResearchNode.CORE_RANGER, 6) == 1, "A Ranger sample did not work on a Ranger project");
+        lab.samples().setStackInSlot(0, ItemStack.EMPTY);
         lab.pick(ResearchNode.MINING);
         work(lab, 1);
         helper.assertTrue(ledger.points(player.getUUID(), ResearchNode.MINING, 4) == 1, "A Ranger sample did not work on a Scout project");
@@ -1085,13 +1091,13 @@ public final class WrightsGameTests {
         ledger.setAge(player.getUUID(), 2);
         lab.pick(ResearchNode.KINETIC);
         lab.toggleQueue(ResearchNode.CORE_RANGER);
-        lab.samples().insertItem(0, samples(5, 9), false);
+        lab.samples().insertItem(4, samples(5, 9), false);
         ledger.setAge(player.getUUID(), 1);
         var saved = lab.saveWithoutMetadata(helper.getLevel().registryAccess());
         lab.loadWithComponents(saved, helper.getLevel().registryAccess());
         work(lab, 1);
         helper.assertTrue(lab.target() == ResearchNode.KINETIC && lab.queue().equals(List.of(ResearchNode.CORE_RANGER))
-                && lab.samples().getStackInSlot(0).getCount() == 9, "The lab lost what it was saved with");
+                && lab.sampleCount() == 9, "The lab lost what it was saved with");
         lab.toggleQueue(ResearchNode.MINING);
         work(lab, 1);
         helper.assertTrue(lab.target() == ResearchNode.MINING && lab.queue().equals(List.of(ResearchNode.KINETIC, ResearchNode.CORE_RANGER)),
@@ -1109,16 +1115,20 @@ public final class WrightsGameTests {
         ledger.setAge(player.getUUID(), 3);
         ledger.finish(player.getUUID(), ResearchNode.CHASSIS_RANGER);
         var lab = lab(helper, player, ModBlocks.BASIC_RESEARCH_LAB.get());
-        lab.samples().insertItem(0, samples(3, 5), false);
+        helper.assertTrue(lab.samples().getSlots() == 2, "It has " + lab.samples().getSlots() + " slots");
+        for (int slot = 0; slot < 2; slot++) {
+            helper.assertTrue(lab.samples().insertItem(slot, samples(3, 5), false).getCount() == 5, "It took Vector samples");
+        }
+        lab.samples().insertItem(1, samples(2, 5), false);
         var menu = new com.wrights.menu.ResearchLabMenu(1, player.getInventory(), lab);
         helper.assertTrue(menu.labAge() == 2 && menu.stillValid(player) == new com.wrights.menu.ResearchLabMenu(2, player.getInventory(), lab).stillValid(player), "Wrong lab age");
         menu.clickMenuButton(player, com.wrights.menu.ResearchLabMenu.button(com.wrights.menu.ResearchLabMenu.PICK, ResearchNode.CHASSIS_VECTOR));
         menu.clickMenuButton(player, com.wrights.menu.ResearchLabMenu.button(com.wrights.menu.ResearchLabMenu.QUEUE, ResearchNode.CHASSIS_VECTOR));
         work(lab, 1);
-        helper.assertTrue(lab.target() == null && lab.queue().isEmpty() && lab.samples().getStackInSlot(0).getCount() == 5, "It took a Vector project");
+        helper.assertTrue(lab.target() == null && lab.queue().isEmpty() && lab.sampleCount() == 5, "It took a Vector project");
         lab.pick(ResearchNode.CORE_RANGER);
         work(lab, 1);
-        helper.assertTrue(ledger.points(player.getUUID(), ResearchNode.CORE_RANGER, 6) == 1 && lab.samples().getStackInSlot(0).getCount() == 4,
+        helper.assertTrue(ledger.points(player.getUUID(), ResearchNode.CORE_RANGER, 6) == 1 && lab.sampleCount() == 4,
                 "It did not work on a Ranger project");
         helper.succeed();
     }
@@ -1126,25 +1136,21 @@ public final class WrightsGameTests {
     @GameTest(template = "test_empty")
     public static void aLaterProjectWaitsInABasicLab(GameTestHelper helper) {
         var player = benchPlayer(helper);
-        var registries = helper.getLevel().registryAccess();
         var ledger = ResearchLedger.get(helper.getLevel().getServer());
         ledger.setAge(player.getUUID(), 3);
         ledger.finish(player.getUUID(), ResearchNode.CHASSIS_RANGER);
         ledger.finish(player.getUUID(), ResearchNode.CORE_RANGER);
         var better = lab(helper, player);
-        better.samples().insertItem(0, samples(3, 5), false);
         better.pick(ResearchNode.CHASSIS_VECTOR);
         better.toggleQueue(ResearchNode.CORE_VECTOR);
-        var saved = better.saveWithoutMetadata(registries);
         var lab = lab(helper, player, ModBlocks.BASIC_RESEARCH_LAB.get());
-        lab.loadWithComponents(saved, registries);
+        lab.samples().insertItem(1, samples(2, 5), false);
         work(lab, 2);
         helper.assertTrue(lab.target() == ResearchNode.CHASSIS_VECTOR && lab.queue().equals(List.of(ResearchNode.CORE_VECTOR))
-                && lab.samples().getStackInSlot(0).getCount() == 5 && shown(lab).project() == null, "It did not wait");
-        lab.toggleQueue(ResearchNode.MINING);
-        // The switch takes one tick, so the first sample is done early in the second round.
-        work(lab, 2);
-        helper.assertTrue(lab.target() == ResearchNode.MINING && lab.samples().getStackInSlot(0).getCount() == 4, "Mining did not go first");
+                && lab.sampleCount() == 5 && shown(lab).project() == null, "It did not wait");
+        lab.pick(ResearchNode.MINING);
+        work(lab, 1);
+        helper.assertTrue(lab.target() == ResearchNode.MINING && lab.sampleCount() == 4 && lab.queue().getFirst() == ResearchNode.CHASSIS_VECTOR, "Mining did not go first");
         helper.succeed();
     }
 
@@ -1157,12 +1163,13 @@ public final class WrightsGameTests {
             lab.samples().insertItem(0, samples(1, 7), false);
             lab.pick(ResearchNode.MINING);
             lab.toggleQueue(ResearchNode.SHAPE);
+            ResearchLabBlockEntity.serverTick(level, lab.getBlockPos(), lab.getBlockState(), lab);
+            helper.assertTrue(lab.samples().getStackInSlot(0).getCount() == 6, "No sample was started");
             var state = lab.getBlockState();
             var loaded = (ResearchLabBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(lab.getBlockPos(), state,
                     lab.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
             helper.assertTrue(loaded != null && loaded.getType() == lab.getType() && loaded.getType().isValid(state) && loaded.ownedBy(player)
-                    && loaded.target() == ResearchNode.MINING && loaded.queue().equals(List.of(ResearchNode.SHAPE))
-                    && loaded.samples().getStackInSlot(0).getCount() == 7, block + " was not saved whole");
+                    && loaded.sampleCount() == 7, block + " was not saved whole");
             level.destroyBlock(lab.getBlockPos(), true);
             var dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(lab.getBlockPos()).inflate(2));
             helper.assertTrue(dropped.stream().filter(e -> e.getItem().is(ModItems.sample(1))).mapToInt(e -> e.getItem().getCount()).sum() == 7, "Samples were lost");
@@ -1189,6 +1196,7 @@ public final class WrightsGameTests {
             var lab = lab(helper, benchPlayer(helper), block);
             lab.samples().insertItem(0, samples(1, 9), false);
             lab.pick(ResearchNode.MINING);
+            ResearchLabBlockEntity.serverTick(lab.getLevel(), lab.getBlockPos(), lab.getBlockState(), lab);
             helper.assertTrue(shown(lab).tenths() == 0, "It starts at " + shown(lab));
             work(lab, 2);
             helper.assertTrue(shown(lab).project() == ResearchNode.MINING && shown(lab).tenths() == 5, "Two samples of four: " + shown(lab));
@@ -1323,19 +1331,22 @@ public final class WrightsGameTests {
         helper.assertTrue(shown(lab).equals(new com.wrights.block.LabDisplay(null, 0, 0, 0)), "An empty lab shows something");
         lab.pick(ResearchNode.MINING);
         helper.assertTrue(shown(lab).project() == null && shown(lab).waiting() == ResearchNode.MINING, "A project without samples counts as running");
-        lab.samples().insertItem(0, samples(2, 1), false);
+        lab.samples().insertItem(1, samples(2, 1), false);
+        tick(lab);
         helper.assertTrue(shown(lab).equals(new com.wrights.block.LabDisplay(ResearchNode.MINING, 1, 2, 0)), "One sample: " + shown(lab));
-        lab.samples().insertItem(0, samples(2, 4), false);
+        lab.samples().insertItem(1, samples(2, 4), false);
         helper.assertTrue(shown(lab).equals(new com.wrights.block.LabDisplay(ResearchNode.MINING, 2, 2, 0)), "Five samples: " + shown(lab));
-        lab.samples().extractItem(0, 4, false);
+        lab.samples().extractItem(1, 4, false);
         work(lab, 1);
         helper.assertTrue(shown(lab).equals(new com.wrights.block.LabDisplay(null, 0, 0, 0, ResearchNode.MINING)), "The last sample is used up: " + shown(lab));
 
         lab.toggleQueue(ResearchNode.SOLAR);
         lab.samples().insertItem(0, samples(1, 5), false);
         work(lab, 3);
+        tick(lab);
         helper.assertTrue(shown(lab).project() == ResearchNode.SOLAR, "It did not move on to the next project");
         lab.pick(ResearchNode.SOLAR);
+        tick(lab);
         helper.assertTrue(shown(lab).project() == null && shown(lab).waiting() == null && shown(lab).samples() == 2, "A stopped lab: " + shown(lab));
         lab.pick(ResearchNode.MODULES);
         lab.samples().insertItem(0, samples(1, 5), false);
@@ -1343,6 +1354,7 @@ public final class WrightsGameTests {
         helper.assertTrue(shown(lab).project() == null && shown(lab).waiting() == null, "Finished with an empty queue, and still showing something");
         ResearchLedger.get(helper.getLevel().getServer()).setAge(player.getUUID(), 2);
         lab.pick(ResearchNode.KINETIC);
+        tick(lab);
         helper.assertTrue(shown(lab).project() == null && shown(lab).samples() == 2, "A sample too weak counts as running");
         helper.succeed();
     }

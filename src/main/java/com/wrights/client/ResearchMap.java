@@ -15,10 +15,10 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapLayout.Box;
 import com.wrights.client.ResearchMapRules.Look;
-import com.wrights.client.ResearchMapRules.Wait;
 import com.wrights.drone.WrightTier;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
+import com.wrights.research.LabTeam.Wait;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchNode.Branch;
 

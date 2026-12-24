@@ -44,13 +44,19 @@ final class DevShotSteps {
         STEPS.put("lab_samples", new Step((player, pos) -> {
             lab(player, pos);
             if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
-                lab.samples().extractItem(0, 64, false);
+                lab.samples().setStackInSlot(2, ItemStack.EMPTY);
+                lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), 9), false);
             }
             player.getInventory().setItem(3, new ItemStack(ModItems.sample(1), 7));
             player.getInventory().setItem(12, new ItemStack(ModItems.sample(3), 5));
             player.getInventory().setItem(13, new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 32));
         }, DevShots::use, () -> {
         }));
+        // Three labs on the same project, and what each slot looks like while they work.
+        STEPS.put("lab_team", new Step(DevShotSteps::labTeam, DevShots::use, () -> {
+        }));
+        STEPS.put("lab_team_samples", new Step(DevShotSteps::labTeam, DevShots::use, () -> labScreen(null, null, true, false, false)));
+        STEPS.put("lab_basic_samples", new Step((player, pos) -> basicLab(player, pos, 2), DevShots::use, () -> labScreen(null, null, true, false, false)));
         // The map dragged eight times at each of the three sizes, and then the flight into a slice: names must stay on their platforms.
         STEPS.put("lab_pan", new Step(DevShotSteps::lab, DevShots::use, () -> {
             labScreen(null, ResearchNode.Branch.WRIGHTS, false, false, false);
@@ -792,6 +798,18 @@ final class DevShotSteps {
         for (ResearchNode node : ResearchNode.values()) {
             ledger.forget(player.getUUID(), node);
         }
+        // Labs of earlier pictures would work along on this one.
+        var here = player.chunkPosition();
+        net.minecraft.world.level.ChunkPos.rangeClosed(here, 6).forEach(chunk -> List.copyOf(player.serverLevel().getChunk(chunk.x, chunk.z).getBlockEntities().values())
+                .forEach(block -> {
+                    if (block instanceof ResearchLabBlockEntity lab) {
+                        lab.takeSamples();
+                    }
+                }));
+        // The queue goes with the player and not the lab, so an earlier picture would leave its own.
+        var line = ledger.of(player.getUUID()).line();
+        line.waiting().forEach(node -> line.toggle(node, 0, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST));
+        line.pick(line.target(), 0, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST);
         if (on) {
             for (ResearchNode node : nodes) {
                 ledger.finish(player.getUUID(), node);
@@ -812,12 +830,23 @@ final class DevShotSteps {
             return;
         }
         ledger.setAge(player.getUUID(), 3);
-        lab.samples().insertItem(0, new ItemStack(ModItems.sample(3), 12), false);
+        lab.samples().insertItem(2, new ItemStack(ModItems.sample(3), 12), false);
         lab.pick(ResearchNode.CHASSIS_VECTOR);
         lab.toggleQueue(ResearchNode.ROTOR_VECTOR);
         lab.toggleQueue(ResearchNode.FABRICATOR_RANGER);
         lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);
         lab.toggleQueue(ResearchNode.BLUEPRINTS);
+    }
+
+    private static void labTeam(ServerPlayer player, BlockPos pos) {
+        lab(player, pos);
+        for (int i = 1; i < 3; i++) {
+            player.serverLevel().setBlockAndUpdate(pos.above(i), ModBlocks.RESEARCH_LAB.get().defaultBlockState());
+            if (player.serverLevel().getBlockEntity(pos.above(i)) instanceof ResearchLabBlockEntity more) {
+                more.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                more.samples().insertItem(2, new ItemStack(ModItems.sample(3), 5), false);
+            }
+        }
     }
 
     private static void labQueue(ServerPlayer player, BlockPos pos) {
@@ -937,7 +966,7 @@ final class DevShotSteps {
         }
         for (BlockPos clear : BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 3, 3))) {
             if (level.getBlockEntity(clear) instanceof ResearchLabBlockEntity old) {
-                old.samples().setStackInSlot(0, ItemStack.EMPTY);
+                old.takeSamples();
             }
             level.setBlockAndUpdate(clear, Blocks.AIR.defaultBlockState());
         }
@@ -1026,7 +1055,7 @@ final class DevShotSteps {
         player.serverLevel().setBlockAndUpdate(pos, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState());
         if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
-            lab.samples().insertItem(0, new ItemStack(ModItems.sample(2), 12), false);
+            lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), 12), false);
             lab.pick(ResearchNode.BLUEPRINTS);
             lab.toggleQueue(ResearchNode.SHAPE);
         }
@@ -1049,7 +1078,7 @@ final class DevShotSteps {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
             if (node != null) {
                 if (samples > 0) {
-                    lab.samples().insertItem(0, new ItemStack(ModItems.sample(2), samples), false);
+                    lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), samples), false);
                 }
                 lab.pick(node);
             }
@@ -1087,7 +1116,7 @@ final class DevShotSteps {
         if (level.getBlockEntity(at) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
             if (node != null) {
-                lab.samples().insertItem(0, new ItemStack(ModItems.sample(2), samples), false);
+                lab.samples().insertItem(1, new ItemStack(ModItems.sample(2), samples), false);
                 lab.pick(node);
             }
         }
@@ -1178,7 +1207,7 @@ final class DevShotSteps {
         level.setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
         if (level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
-            lab.samples().insertItem(0, new ItemStack(ModItems.sample(3), 32), false);
+            lab.samples().insertItem(2, new ItemStack(ModItems.sample(3), 32), false);
             lab.pick(ResearchNode.CHASSIS_VECTOR);
             lab.toggleQueue(ResearchNode.EXCHANGE);
             lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);

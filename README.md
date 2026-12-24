@@ -19,9 +19,9 @@ The five tiers are Scout, Ranger, Vector, Tempest and Apex. Only a Scout is buil
 
 ## Research and upgrades
 
-Place a **Basic Research Lab**, put in **samples** and pick a project on the map. By default the lab uses one sample every 15 seconds while its chunk is loaded. It works on one project at a time, and the rest can wait in its queue. Each player has their own research.
+Place a **Basic Research Lab**, put in **samples** and pick a project on the map. By default the lab uses one sample every 15 seconds while its chunk is loaded. You research one project at a time, and the rest wait in your queue. Each player has their own research. All your labs share the queue and work together: two labs are 1.8 times as fast as one, and each extra lab adds a little less. No lab starts a sample that the project does not need.
 
-Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has its own sample, and a sample also works for earlier ages. To reach the next age, let your wrights build blocks, fly a full wright of your age and research most of its projects. Then pay a wright core, some metal and levels. The Basic Research Lab does the first two ages. Research the **Research Lab** in the Ranger age to go further.
+Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has its own sample with its own slot in the lab, and a sample also works for earlier ages. To reach the next age, let your wrights build blocks, fly a full wright of your age and research most of its projects. Then pay a wright core, some metal and levels. The Basic Research Lab does the first two ages. Research the **Research Lab** in the Ranger age to go further.
 
 A **Crystal Grower** grows **Resonance Crystals** for the Advanced Assembler and the platings and cores it makes. Research the Advanced Assembler or a Tempest part to make one. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and give it power: place it right beside your own Wrightport, or connect a cable. It leaves half of the port's power for your wrights. By default a crystal takes 5 minutes and 6,000,000 FE, or 1,200,000 FE when no mod that makes power is installed (`crystalGrowSeconds`, `crystalGrowerFePerTick` and `crystalGrowerPrice`). Without power it waits and goes on later. Hoppers and pipes can fill it and take the crystals out.
 

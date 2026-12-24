@@ -17,6 +17,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapRules.Look;
 import com.wrights.research.Ages;
+import com.wrights.research.LabTeam;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchNode.Branch;
@@ -57,7 +58,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
         for (ResearchNode node : ResearchNode.values()) {
             mask |= Research.knownToClient(node) ? 1L << node.ordinal() : 0;
         }
-        return new ResearchMapRules(mask, WrightsConfig.research() ? Research.clientAge() : Ages.LAST, null, List.of(), true, 0, Ages.LAST);
+        return new ResearchMapRules(mask, WrightsConfig.research() ? Research.clientAge() : Ages.LAST, null, List.of(), true, LabTeam.Wait.NOTHING, Ages.LAST);
     }
 
     @Override

@@ -17,7 +17,7 @@ import static com.wrights.client.ToolPageTest.parts;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResearchPageTest {
-    private final ResearchPage page = new ResearchPage(() -> new ResearchMapRules(0, 1, null, List.of(), true, 0, Ages.LAST));
+    private final ResearchPage page = new ResearchPage(() -> new ResearchMapRules(0, 1, null, List.of(), true, com.wrights.research.LabTeam.Wait.NOTHING, Ages.LAST));
 
     @BeforeEach
     void fresh() {
@@ -109,7 +109,7 @@ class ResearchPageTest {
                 for (ResearchNode node : ResearchNode.values()) {
                     mask |= node.age() < age ? node.bit() : 0;
                 }
-                var rules = new ResearchMapRules(mask, age, null, List.of(), true, 0, Ages.LAST);
+                var rules = new ResearchMapRules(mask, age, null, List.of(), true, com.wrights.research.LabTeam.Wait.NOTHING, Ages.LAST);
                 parts(page);
                 page.map().open(branch, rules, true);
                 assertEquals(1F, page.map().names(), branch + " in age " + age);

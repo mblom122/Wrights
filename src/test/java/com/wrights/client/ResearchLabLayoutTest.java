@@ -98,7 +98,8 @@ class ResearchLabLayoutTest {
             int x = layout.slotsLeft();
             int y = layout.window().y();
             apart(size[0] + "x" + size[1], List.of(
-                    new Area(x + ResearchLabMenu.SAMPLE_X - 1, y + ResearchLabMenu.SAMPLE_Y - 1, 18, 18),
+                    // The five sample slots with their light and their names.
+                    new Area(x + ResearchLabMenu.SAMPLE_X - 3, y + ResearchLabMenu.SAMPLE_Y - 3, 4 * ResearchLabMenu.SAMPLE_STEP + 22, 32),
                     new Area(x + ResearchLabMenu.INV_X - 1, y + ResearchLabMenu.INV_Y - 1, 162, 54),
                     new Area(x + ResearchLabMenu.INV_X - 1, y + ResearchLabMenu.HOTBAR_Y - 1, 162, 18)), layout.samplePanel());
         }

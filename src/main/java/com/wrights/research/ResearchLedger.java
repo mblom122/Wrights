@@ -1,6 +1,8 @@
 package com.wrights.research;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -60,6 +62,11 @@ public final class ResearchLedger extends SavedData {
                 progress.finish(ResearchNode.RESEARCH_LAB);
             }
             progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
+            List<ResearchNode> waiting = new ArrayList<>();
+            for (Tag node : entry.getList("queue", Tag.TAG_STRING)) {
+                waiting.add(ResearchNode.byId(node.getAsString()));
+            }
+            progress.line().restore(ResearchNode.byId(entry.getString("target")), waiting);
             ledger.players.put(entry.getUUID("id"), progress);
         }
         return ledger;
@@ -90,10 +97,23 @@ public final class ResearchLedger extends SavedData {
             saved.putInt("age", progress.age());
             saved.putInt("built", progress.built());
             saved.putBoolean("flown", progress.flown());
+            if (progress.line().target() != null) {
+                saved.putString("target", progress.line().target().id());
+            }
+            ListTag waiting = new ListTag();
+            for (ResearchNode node : progress.line().waiting()) {
+                waiting.add(StringTag.valueOf(node.id()));
+            }
+            saved.put("queue", waiting);
             list.add(saved);
         }
         tag.put("players", list);
         return tag;
+    }
+
+    /** All of a player's research, for their labs. Whoever changes it calls {@link #setDirty}. */
+    public ResearchProgress of(UUID player) {
+        return players.computeIfAbsent(player, id -> new ResearchProgress());
     }
 
     /** The projects this player has finished, one bit each. */

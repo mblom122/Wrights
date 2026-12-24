@@ -198,7 +198,7 @@ public final class WrightsGameTestsCrystal {
             same(helper, has(other), NOTHING, "Another player opened lab " + i);
             helper.assertTrue(other.told.isEmpty(), "Another player was told " + other.told);
             var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), Direction.DOWN);
-            helper.assertTrue(pipe.getSlots() == 1, "Pipes see " + pipe.getSlots() + " slots");
+            helper.assertTrue(pipe.getSlots() == 5, "Pipes see " + pipe.getSlots() + " slots");
             open(helper, owner);
             same(helper, has(owner), HELD[i], "The owner came back to lab " + i);
         }
@@ -264,12 +264,133 @@ public final class WrightsGameTestsCrystal {
         helper.assertTrue(after.getCompound("Crystal").getCompound("Items").equals(before.getCompound("Crystal").getCompound("Items")),
                 "The crystal's things are saved as " + after.getCompound("Crystal"));
         open(helper, owner);
-        for (var each : new ResearchLabBlockEntity[] {lab, reloaded(helper, lab)}) {
-            helper.assertTrue(each.samples().getStackInSlot(0).is(ModItems.sample(3)) && each.samples().getStackInSlot(0).getCount() == 7,
-                    "The samples are " + each.samples().getStackInSlot(0));
+        for (int i = 0; i < 2; i++) {
+            var each = i == 0 ? lab : reloaded(helper, lab);
+            ResearchLabBlockEntity.serverTick(helper.getLevel(), each.getBlockPos(), each.getBlockState(), each);
+            helper.assertTrue(each.sampleCount() == 7 && each.samples().getStackInSlot(2).is(ModItems.sample(3)),
+                    "The samples are " + each.samples().getStackInSlot(2));
             helper.assertTrue(each.target() == ResearchNode.MINING && each.queue().equals(List.of(ResearchNode.MODULES)),
                     "It works on " + each.target() + " and then " + each.queue());
         }
+        helper.succeed();
+    }
+
+    /** An old lab in the world, with the project, queue, half-worked sample and samples it was saved with. */
+    private static ResearchLabBlockEntity oldLab(GameTestHelper helper, BlockPos at, net.minecraft.world.level.block.Block block, UUID owner,
+            int age, int count, int cycle, String target, String... queue) {
+        helper.setBlock(at, block);
+        ResearchLabBlockEntity lab = helper.getBlockEntity(at);
+        var tag = new CompoundTag();
+        var items = new net.neoforged.neoforge.items.ItemStackHandler(1);
+        items.setStackInSlot(0, new ItemStack(ModItems.sample(age), count));
+        tag.put("Samples", items.serializeNBT(helper.getLevel().registryAccess()));
+        tag.putUUID("Owner", owner);
+        tag.putString("Target", target);
+        tag.putInt("Cycle", cycle);
+        var waiting = new net.minecraft.nbt.ListTag();
+        for (String id : queue) {
+            waiting.add(net.minecraft.nbt.StringTag.valueOf(id));
+        }
+        tag.put("Queue", waiting);
+        lab.loadWithComponents(tag, helper.getLevel().registryAccess());
+        return lab;
+    }
+
+    private static void tick(ResearchLabBlockEntity lab, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            ResearchLabBlockEntity.serverTick(lab.getLevel(), lab.getBlockPos(), lab.getBlockState(), lab);
+        }
+    }
+
+    /** Two labs from before the queue was shared: one queue, and every sample and the time in it is kept. */
+    @GameTest(template = "test_empty")
+    public static void oldLabsJoinTheirQueues(GameTestHelper helper) {
+        var owner = new Visitor(helper, false).getUUID();
+        int whole = com.wrights.WrightsConfig.researchSampleTicks();
+        var one = oldLab(helper, AT, ModBlocks.RESEARCH_LAB.get(), owner, 1, 9, whole - 5, "mining", "modules");
+        var two = oldLab(helper, AT.above(), ModBlocks.BASIC_RESEARCH_LAB.get(), owner, 1, 3, 0, "solar", "modules", "mining");
+        // Saved again before it got to tick: still nothing lost.
+        two.loadWithComponents(two.saveWithoutMetadata(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        var ledger = com.wrights.research.ResearchLedger.get(helper.getLevel().getServer());
+        tick(one, 5);
+        tick(two, 1);
+        helper.assertTrue(one.target() == ResearchNode.MINING && one.queue().equals(List.of(ResearchNode.MODULES, ResearchNode.SOLAR)) && two.queue().equals(one.queue()),
+                "The queue is " + one.target() + one.queue());
+        helper.assertTrue(ledger.points(owner, ResearchNode.MINING, 9) == 1 && one.sampleCount() == 8 && two.sampleCount() == 3, "The time in the sample was lost");
+        two.toggleQueue(ResearchNode.SOLAR);
+        tick(two, 1);
+        helper.assertTrue(!save(two).contains("Queue") && one.queue().equals(List.of(ResearchNode.MODULES)), "Its old queue came back");
+        helper.succeed();
+    }
+
+    /** What an old basic lab has no slot for any more lies beside it. */
+    @GameTest(template = "test_empty")
+    public static void samplesWithoutASlotDropAtTheLab(GameTestHelper helper) {
+        var owner = new Visitor(helper, false).getUUID();
+        var lab = oldLab(helper, AT, ModBlocks.BASIC_RESEARCH_LAB.get(), owner, 4, 11, 0, "");
+        lab.loadWithComponents(save(lab), helper.getLevel().registryAccess());
+        tick(lab, 2);
+        helper.assertTrue(lab.sampleCount() == 0 && onTheGround(helper, ModItems.sample(4)) == 11, "On the ground: " + onTheGround(helper, ModItems.sample(4)));
+        helper.succeed();
+    }
+
+    /** By hand and by pipe, each kind has its own slot. */
+    @GameTest(template = "test_empty")
+    public static void eachSampleGoesToItsOwnSlot(GameTestHelper helper) {
+        for (var block : List.of(ModBlocks.RESEARCH_LAB.get(), ModBlocks.BASIC_RESEARCH_LAB.get())) {
+            helper.setBlock(AT, Blocks.AIR);
+            helper.setBlock(AT, block);
+            ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+            var owner = new Visitor(helper, false);
+            lab.assignOwner(owner.getUUID(), "Visitor");
+            var menu = new ResearchLabMenu(1, owner.getInventory(), lab);
+            for (int age = 1; age <= 5; age++) {
+                owner.getInventory().setItem(8 + age, new ItemStack(ModItems.sample(age), 3));
+                for (int slot = 0; slot < lab.highestAge(); slot++) {
+                    boolean own = slot == age - 1;
+                    helper.assertTrue(menu.getSlot(slot).mayPlace(new ItemStack(ModItems.sample(age))) == own
+                            && lab.pipes().insertItem(slot, new ItemStack(ModItems.sample(age)), true).isEmpty() == own, "Sample " + age + " in slot " + slot);
+                }
+                menu.quickMoveStack(owner, menu.inventoryStart() + age - 1);
+                helper.assertTrue(menu.samples(age) == (age <= lab.highestAge() ? 3 : 0), "Shift-click left " + menu.samples(age) + " of " + age);
+                net.neoforged.neoforge.items.ItemHandlerHelper.insertItem(lab.pipes(), new ItemStack(ModItems.sample(age), 2), false);
+                helper.assertTrue(menu.samples(age) == (age <= lab.highestAge() ? 5 : 0), "A pipe left " + menu.samples(age) + " of " + age);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Micke's question, in the world: one sample missing and ten labs with one each. */
+    @GameTest(template = "test_empty")
+    public static void tenLabsWasteNothing(GameTestHelper helper) {
+        var owner = new Visitor(helper, false).getUUID();
+        var ledger = com.wrights.research.ResearchLedger.get(helper.getLevel().getServer());
+        int cost = com.wrights.research.Research.cost(ResearchNode.MINING);
+        for (int i = 1; i < cost; i++) {
+            ledger.add(owner, ResearchNode.MINING, cost);
+        }
+        List<ResearchLabBlockEntity> labs = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            BlockPos at = new BlockPos(1 + i % 2, 1 + i / 4, 1 + i / 2 % 2);
+            helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
+            ResearchLabBlockEntity lab = helper.getBlockEntity(at);
+            lab.assignOwner(owner, "Visitor");
+            lab.samples().insertItem(0, new ItemStack(ModItems.sample(1)), false);
+            labs.add(lab);
+        }
+        labs.get(3).pick(ResearchNode.MINING);
+        var menus = List.of(new ResearchLabMenu(1, new Visitor(helper, false).getInventory(), labs.get(0)), new ResearchLabMenu(2, new Visitor(helper, false).getInventory(), labs.get(9)));
+        labs.forEach(lab -> tick(lab, 1));
+        helper.assertTrue(menus.stream().allMatch(menu -> menu.labs() == 1 && menu.target() == ResearchNode.MINING), "They all started");
+        // The one that works is broken: its sample drops, and another lab takes over.
+        var broken = labs.removeFirst();
+        helper.getLevel().destroyBlock(broken.getBlockPos(), false);
+        helper.assertTrue(onTheGround(helper, ModItems.sample(1)) == 1, "The started sample was lost");
+        for (int i = 0; i <= com.wrights.WrightsConfig.researchSampleTicks(); i++) {
+            labs.forEach(lab -> tick(lab, 1));
+        }
+        helper.assertTrue(ledger.has(owner, ResearchNode.MINING) && menus.get(1).target() == null && menus.get(1).labs() == 0, "It is not done");
+        helper.assertTrue(labs.stream().mapToInt(ResearchLabBlockEntity::sampleCount).sum() == 8, "Samples were wasted");
         helper.succeed();
     }
 
@@ -283,7 +404,7 @@ public final class WrightsGameTestsCrystal {
             lab.assignOwner(owner.getUUID(), "Visitor");
             for (Direction side : Direction.values()) {
                 var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
-                helper.assertTrue(pipe.getSlots() == 1, "Pipes see " + pipe.getSlots() + " slots");
+                helper.assertTrue(pipe.getSlots() == lab.highestAge(), "Pipes see " + pipe.getSlots() + " slots");
                 for (Item item : kinds()) {
                     helper.assertTrue(pipe.insertItem(0, new ItemStack(item), true).getCount() == 1, "A lab took " + item);
                 }
@@ -292,8 +413,8 @@ public final class WrightsGameTestsCrystal {
                 owner.getInventory().add(new ItemStack(item, 2));
             }
             var menu = new ResearchLabMenu(1, owner.getInventory(), lab);
-            helper.assertTrue(menu.slots.size() == ResearchLabMenu.HOTBAR_END, "It has " + menu.slots.size() + " slots");
-            for (int slot = ResearchLabMenu.PLAYER_INV_START; slot < ResearchLabMenu.HOTBAR_END; slot++) {
+            helper.assertTrue(menu.slots.size() == lab.highestAge() + 36, "It has " + menu.slots.size() + " slots");
+            for (int slot = menu.inventoryStart(); slot < menu.slots.size(); slot++) {
                 menu.quickMoveStack(owner, slot);
             }
             same(helper, has(owner), "2 2 2 2", "After Shift-click");
@@ -304,9 +425,8 @@ public final class WrightsGameTestsCrystal {
 
     /** A hopper put under a Research Lab for its crystals must not empty it of samples. */
     @GameTest(template = "test_empty")
-    public static void pipesPutSamplesInAndTakeThemOutOfABasicLabOnly(GameTestHelper helper) {
+    public static void pipesPutSamplesInAndTakeNoneOut(GameTestHelper helper) {
         for (var block : List.of(ModBlocks.RESEARCH_LAB.get(), ModBlocks.BASIC_RESEARCH_LAB.get())) {
-            boolean basic = block == ModBlocks.BASIC_RESEARCH_LAB.get();
             helper.setBlock(AT, Blocks.AIR);
             helper.setBlock(AT, block);
             ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
@@ -317,9 +437,9 @@ public final class WrightsGameTestsCrystal {
                         side + " did not take the samples");
                 for (boolean simulate : new boolean[] {true, false}) {
                     int out = pipe.extractItem(0, 2, simulate).getCount();
-                    helper.assertTrue(out == (basic ? 2 : 0), side + " gave " + out + " samples");
+                    helper.assertTrue(out == 0, side + " gave " + out + " samples");
                 }
-                helper.assertTrue(lab.samples().getStackInSlot(0).getCount() == (basic ? 3 : 5), "It has " + lab.samples().getStackInSlot(0));
+                helper.assertTrue(lab.samples().getStackInSlot(0).getCount() == 5, "It has " + lab.samples().getStackInSlot(0));
             }
         }
         helper.succeed();

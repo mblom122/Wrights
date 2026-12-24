@@ -1,0 +1,367 @@
+package com.wrights.research;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.Test;
+
+/** Many labs on one queue, without a world. */
+class LabWorkTest {
+    private static final int TICKS = 100;
+    private static final int COST = 6;
+
+    /** A lab with a pile of samples of each age. */
+    private static final class Lab implements LabWork.Samples {
+        final LabWork work = new LabWork();
+        final int highest;
+        final int[] held = new int[Ages.LAST + 1];
+        int room = 64;
+        boolean loaded = true;
+
+        Lab(int highest, int age, int count) {
+            this.highest = highest;
+            held[age] = count;
+        }
+
+        @Override
+        public int count(int age) {
+            return held[age];
+        }
+
+        @Override
+        public void take(int age) {
+            held[age]--;
+        }
+
+        @Override
+        public boolean giveBack(int age) {
+            if (held[age] >= room) {
+                return false;
+            }
+            held[age]++;
+            return true;
+        }
+
+        /** All its samples, the one it is working on too. */
+        int all() {
+            return IntStream.of(held).sum() + (work.started() > 0 ? 1 : 0);
+        }
+    }
+
+    private static final class World {
+        final ResearchProgress player = new ResearchProgress();
+        final List<Lab> labs = new ArrayList<>();
+        final List<ResearchNode> finished = new ArrayList<>();
+        int now;
+
+        Lab lab(int highest, int age, int count) {
+            Lab lab = new Lab(highest, age, count);
+            labs.add(lab);
+            return lab;
+        }
+
+        World labs(int count, int samples) {
+            for (int i = 0; i < count; i++) {
+                lab(Ages.LAST, 1, samples);
+            }
+            return this;
+        }
+
+        void run(int ticks) {
+            for (int i = 0; i < ticks; i++) {
+                now++;
+                for (Lab lab : labs) {
+                    ResearchNode done = lab.loaded ? lab.work.tick(player, lab, lab, lab.highest, node -> COST, TICKS, now) : null;
+                    if (done != null && player.has(done)) {
+                        finished.add(done);
+                    }
+                    for (ResearchNode node : ResearchNode.values()) {
+                        assertTrue(player.has(node) || player.points(node, COST) + player.labs().claimed(node) <= COST, "Too many samples in " + node);
+                    }
+                }
+            }
+        }
+
+        int samples() {
+            return labs.stream().mapToInt(Lab::all).sum();
+        }
+
+        int points(ResearchNode node) {
+            return player.points(node, COST);
+        }
+    }
+
+    private static World on(ResearchNode... queue) {
+        World world = new World();
+        for (ResearchNode node : queue) {
+            world.player.line().toggle(node, 0, Ages.LAST, Ages.LAST);
+        }
+        return world;
+    }
+
+    @Test
+    void eachExtraLabAddsALittleLess() {
+        assertEquals(0, LabTeam.total(0));
+        assertEquals(1.0, LabTeam.total(1), 1e-9);
+        assertEquals(1.8, LabTeam.total(2), 1e-9);
+        assertEquals(2.44, LabTeam.total(3), 1e-9);
+        assertEquals(2.952, LabTeam.total(4), 1e-9);
+        assertTrue(LabTeam.total(20) > 4.9 && LabTeam.total(2_000) <= 5);
+    }
+
+    /** The time the first round of samples takes is what the speed says it should be. */
+    @Test
+    void theLabsTogetherAreAsFastAsTheRuleSays() {
+        for (int labs : new int[] {1, 2, 4, 6}) {
+            World world = on(ResearchNode.MINING).labs(labs, 1);
+            int ticks = (int) Math.ceil(TICKS * labs / LabTeam.total(labs));
+            world.run(ticks - 3);
+            assertEquals(0, world.points(ResearchNode.MINING), labs + " labs were too fast");
+            world.run(6);
+            assertEquals(labs, world.player.has(ResearchNode.MINING) ? COST : world.points(ResearchNode.MINING), labs + " labs were too slow");
+        }
+    }
+
+    @Test
+    void aProjectUsesTheSameNumberOfSamplesHoweverManyLabsThereAre() {
+        for (int labs : new int[] {1, 3, 10, 20}) {
+            World world = on(ResearchNode.MINING).labs(labs, 10);
+            world.run(TICKS * (COST + 1) * 4);
+            assertTrue(world.player.has(ResearchNode.MINING));
+            assertEquals(List.of(ResearchNode.MINING), world.finished);
+            assertEquals(labs * 10 - COST, world.samples(), labs + " labs");
+            assertEquals(0, world.player.labs().working());
+        }
+    }
+
+    /** Micke's own example: 1 % left, and ten labs that each have one sample. */
+    @Test
+    void tenLabsWithOneSampleEachUseOnlyTheOneThatIsNeeded() {
+        World world = on(ResearchNode.MINING).labs(10, 1);
+        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.run(TICKS / 2);
+        assertEquals(1, world.player.labs().working());
+        assertEquals(9, world.labs.stream().filter(lab -> lab.held[1] == 1).count(), "A sample was started that is not needed");
+        world.run(TICKS);
+        assertEquals(List.of(ResearchNode.MINING), world.finished);
+        assertEquals(9, world.samples());
+    }
+
+    @Test
+    void theOtherNineGoStraightOnToTheNextProject() {
+        World world = on(ResearchNode.MINING, ResearchNode.SOLAR).labs(10, 1);
+        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.run(1);
+        assertEquals(1, world.player.labs().claimed(ResearchNode.MINING));
+        assertEquals(COST, world.player.labs().claimed(ResearchNode.SOLAR));
+        assertSame(ResearchNode.MINING, world.player.line().target(), "The first project stays the one that is shown");
+        world.run(TICKS * 10);
+        assertTrue(world.player.has(ResearchNode.MINING) && world.player.has(ResearchNode.SOLAR));
+        assertEquals(10 - 1 - COST, world.samples());
+    }
+
+    @Test
+    void twoLabsFinishingInTheSameTickFinishItOnce() {
+        World world = on(ResearchNode.MINING).labs(2, 5);
+        world.player.restore(ResearchNode.MINING, COST - 2);
+        world.run(TICKS * 3);
+        assertEquals(List.of(ResearchNode.MINING), world.finished);
+        assertEquals(8, world.samples());
+        assertNull(world.player.line().target());
+    }
+
+    @Test
+    void aLabThatRunsEmptyLowersTheSpeedAtOnce() {
+        World world = on(ResearchNode.MINING).labs(1, 5);
+        world.lab(Ages.LAST, 1, 1);
+        world.run(5);
+        assertEquals(2, world.player.labs().working());
+        world.run(TICKS * 2 - 5);
+        assertEquals(1, world.player.labs().working());
+    }
+
+    @Test
+    void aBasicLabRestsWhileTheProjectIsTooHardForIt() {
+        World world = new World();
+        world.player.setAge(3);
+        world.player.finish(ResearchNode.CORE_RANGER);
+        world.player.line().toggle(ResearchNode.CORE_VECTOR, world.player.mask(), 3, Ages.LAST);
+        world.player.line().toggle(ResearchNode.MINING, world.player.mask(), 3, Ages.LAST);
+        Lab basic = world.lab(Ages.BASIC_LAB, 3, 5);
+        world.run(TICKS * 2);
+        assertEquals(5, basic.held[3]);
+        assertEquals(LabTeam.Wait.LAB, world.player.waits());
+        Lab better = world.lab(Ages.LAST, 1, 5);
+        world.run(1);
+        assertEquals(LabTeam.Wait.SAMPLES, world.player.waits());
+        better.held[3] = 1;
+        world.run(1);
+        assertEquals(LabTeam.Wait.NOTHING, world.player.waits());
+        assertEquals(1, world.player.labs().working());
+    }
+
+    @Test
+    void twoPlayersDoNotAffectEachOther() {
+        World one = on(ResearchNode.MINING).labs(3, 5);
+        World two = on(ResearchNode.MINING).labs(1, 5);
+        one.run(TICKS);
+        two.run(TICKS);
+        assertEquals(1, two.points(ResearchNode.MINING));
+        assertEquals(1, two.player.labs().working());
+        assertEquals(3, one.player.labs().working());
+    }
+
+    @Test
+    void theProjectsOwnAgeIsUsedFirstThenTheNearestLater() {
+        World world = on(ResearchNode.MINING);
+        Lab lab = world.lab(Ages.LAST, 5, 1);
+        lab.held[1] = 1;
+        lab.held[3] = 1;
+        world.run(1);
+        assertEquals(1, lab.work.started());
+        world.run(TICKS);
+        assertEquals(3, lab.work.started());
+        world.run(TICKS);
+        assertEquals(5, lab.work.started());
+    }
+
+    @Test
+    void aSampleOfTooEarlyAnAgeIsNotTouched() {
+        World world = on(ResearchNode.CORE_RANGER);
+        world.player.setAge(2);
+        Lab lab = world.lab(Ages.LAST, 1, 4);
+        world.run(TICKS);
+        assertEquals(4, lab.held[1]);
+        assertEquals(LabTeam.Wait.SAMPLES, world.player.waits());
+    }
+
+    /** Stopping, switching and finishing by a command never use up a sample, nor the time put into it. */
+    @Test
+    void aStartedSampleGoesOnIntoTheNextProjectOrBack() {
+        World world = on(ResearchNode.MINING, ResearchNode.SOLAR).labs(1, 3);
+        Lab lab = world.labs.getFirst();
+        world.run(60);
+        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.run(41);
+        assertEquals(0, world.points(ResearchNode.MINING));
+        assertEquals(1, world.points(ResearchNode.SOLAR), "The sample did not go on into the next project");
+        world.player.finish(ResearchNode.SOLAR);
+        world.run(1);
+        assertEquals(2, lab.held[1], "The sample did not come back");
+        assertEquals(0, lab.work.started());
+        assertEquals(0, world.player.labs().working());
+    }
+
+    @Test
+    void theTimePutIntoAReturnedSampleCountsForTheNextOfItsAge() {
+        World world = on(ResearchNode.MINING).labs(1, 1);
+        world.run(80);
+        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.run(1);
+        assertEquals(1, world.labs.getFirst().held[1]);
+        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.run(20);
+        assertEquals(1, world.points(ResearchNode.MINING));
+        assertEquals(0, world.samples());
+    }
+
+    @Test
+    void aFullLabKeepsTheStartedSampleUntilThereIsRoom() {
+        World world = on(ResearchNode.MINING).labs(1, 5);
+        Lab lab = world.labs.getFirst();
+        world.run(1);
+        lab.room = 4;
+        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.run(5);
+        assertEquals(1, lab.work.started());
+        assertEquals(5, world.samples());
+        lab.held[1] = 0;
+        world.run(1);
+        assertEquals(0, lab.work.started());
+        assertEquals(1, lab.held[1]);
+    }
+
+    /** A lab out of reach with a claim must not hold the project up, and is not counted twice when it is back. */
+    @Test
+    void anUnloadedLabGivesItsClaimToTheOthers() {
+        World world = on(ResearchNode.MINING).labs(2, 5);
+        world.player.restore(ResearchNode.MINING, COST - 1);
+        Lab first = world.labs.getFirst();
+        world.run(5);
+        assertEquals(1, first.work.started());
+        first.loaded = false;
+        world.run(TICKS + LabTeam.SILENT + 2);
+        assertEquals(List.of(ResearchNode.MINING), world.finished);
+        first.loaded = true;
+        world.run(TICKS * 2);
+        assertEquals(List.of(ResearchNode.MINING), world.finished);
+        assertEquals(9, world.samples());
+    }
+
+    @Test
+    void aBrokenLabGivesItsClaimBackAtOnce() {
+        World world = on(ResearchNode.MINING).labs(2, 5);
+        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.run(5);
+        Lab first = world.labs.removeFirst();
+        world.player.labs().leave(first);
+        assertEquals(1, first.work.stop(), "The started sample drops whole");
+        world.run(TICKS + 1);
+        assertTrue(world.player.has(ResearchNode.MINING));
+        assertEquals(4, world.samples());
+    }
+
+    /** Emptied but still standing, a lab must not count as one that works. */
+    @Test
+    void anEmptiedLabIsNotCounted() {
+        World world = on(ResearchNode.MINING).labs(1, 1);
+        world.run(5);
+        world.labs.getFirst().work.stop();
+        world.run(1);
+        assertEquals(0, world.player.labs().working());
+        assertEquals(LabTeam.Wait.SAMPLES, world.player.waits());
+    }
+
+    /** What is saved: the started sample and the time in it. The claims are taken again. */
+    @Test
+    void labsSavedInTheMiddleGoOnWhereTheyWere() {
+        World world = on(ResearchNode.MINING).labs(3, 2);
+        world.run(TICKS);
+        World loaded = on(ResearchNode.MINING);
+        loaded.player.restore(ResearchNode.MINING, world.points(ResearchNode.MINING));
+        for (Lab lab : world.labs) {
+            Lab copy = loaded.lab(Ages.LAST, 1, lab.held[1]);
+            copy.work.restore(lab.work.started(), lab.work.spent());
+        }
+        world.run(TICKS * 2);
+        loaded.run(TICKS * 2);
+        assertEquals(world.samples(), loaded.samples());
+        assertEquals(world.finished, loaded.finished);
+        assertEquals(world.points(ResearchNode.MINING), loaded.points(ResearchNode.MINING));
+    }
+
+    /** Between two samples a lab stays at work, so its hologram does not blink and the others keep their pace. */
+    @Test
+    void aLabGoesStraightOnToItsNextSample() {
+        World world = on(ResearchNode.MINING).labs(2, 5);
+        for (int i = 0; i < TICKS * 2; i++) {
+            world.run(1);
+            assertEquals(2, world.player.labs().working(), "in tick " + i);
+        }
+    }
+
+    @Test
+    void theShownProgressCountsEveryLab() {
+        World world = on(ResearchNode.MINING).labs(2, 2);
+        world.run(TICKS / 2);
+        assertEquals(TICKS / 2 * 1.8 / TICKS, world.player.labs().started(ResearchNode.MINING), 0.02);
+        assertFalse(world.player.has(ResearchNode.MINING));
+    }
+}

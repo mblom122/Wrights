@@ -1,0 +1,131 @@
+package com.wrights.research;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * What a player's labs research together: one project now, and the ones that wait after it. Every lab of
+ * the player shows and changes the same one. No game classes, so it can be tested on its own.
+ */
+public final class ResearchLine {
+    private ResearchNode target;
+    private final List<ResearchNode> waiting = new ArrayList<>();
+
+    /** The project being researched, or null. */
+    public ResearchNode target() {
+        return target;
+    }
+
+    /** The projects after it, first first. */
+    public List<ResearchNode> waiting() {
+        return List.copyOf(waiting);
+    }
+
+    public boolean empty() {
+        return target == null && waiting.isEmpty();
+    }
+
+    boolean has(ResearchNode node) {
+        return node != null && (node == target || waiting.contains(node));
+    }
+
+    /**
+     * Research this now. The project it was on goes first in the queue. Picking the one it is on stops it, and
+     * the next in the queue starts. False when it cannot be picked.
+     *
+     * @param age    the player's age
+     * @param labAge the last age the lab it is picked in can do
+     */
+    public boolean pick(ResearchNode node, long mask, int age, int labAge) {
+        if (!ResearchQueue.canPick(node, mask, Math.min(age, labAge), target)) {
+            return false;
+        }
+        if (node == target) {
+            target = null;
+        } else {
+            waiting.remove(node);
+            if (target != null) {
+                waiting.addFirst(target);
+            }
+            target = node;
+        }
+        settle(mask, age);
+        return true;
+    }
+
+    /** Puts a project last in the queue, or takes it out. It may wait for one that is ahead of it. False when nothing changed. */
+    public boolean toggle(ResearchNode node, long mask, int age, int labAge) {
+        if (node == null || node == target) {
+            return false;
+        }
+        if (!waiting.remove(node)) {
+            if (!ResearchQueue.canQueue(node, mask, Math.min(age, labAge), target, waiting)) {
+                return false;
+            }
+            waiting.add(node);
+        }
+        settle(mask, age);
+        return true;
+    }
+
+    /** One place sooner or later. False when that would put it before a project it needs. */
+    public boolean move(ResearchNode node, boolean up, long mask) {
+        List<ResearchNode> moved = ResearchQueue.moved(waiting, node, up, mask, target);
+        if (moved == null) {
+            return false;
+        }
+        waiting.clear();
+        waiting.addAll(moved);
+        return true;
+    }
+
+    /** Adds projects at the end, each once and none that is done: the queue of a lab from before all labs shared one. */
+    public void merge(Collection<ResearchNode> old, long mask, int age) {
+        for (ResearchNode node : old) {
+            if (node != null && !node.done(mask) && !has(node)) {
+                waiting.add(node);
+            }
+        }
+        settle(mask, age);
+    }
+
+    /** Lets go of what is done or out of reach, and starts the next project when none is running. True when that changed anything. */
+    public boolean settle(long mask, int age) {
+        boolean changed = waiting.removeIf(node -> node.done(mask));
+        ResearchNode late = null;
+        if (target != null && !target.available(mask, age)) {
+            // Chosen before there were ages: it waits first in the queue, and one that can start goes before it.
+            late = target.available(mask) ? target : null;
+            if (late == null) {
+                target = null;
+                changed = true;
+            } else if (ResearchQueue.next(waiting, mask, age) != null) {
+                waiting.addFirst(late);
+                target = null;
+                changed = true;
+            }
+        }
+        List<ResearchNode> keep = ResearchQueue.kept(waiting, mask, target);
+        changed |= keep.size() != waiting.size();
+        waiting.clear();
+        waiting.addAll(keep);
+        if (target != null) {
+            return changed;
+        }
+        target = ResearchQueue.next(waiting, mask, age);
+        waiting.remove(target);
+        return changed || target != null;
+    }
+
+    /** For loading. */
+    void restore(ResearchNode now, Collection<ResearchNode> after) {
+        target = now;
+        waiting.clear();
+        for (ResearchNode node : after) {
+            if (node != null && !has(node)) {
+                waiting.add(node);
+            }
+        }
+    }
+}
