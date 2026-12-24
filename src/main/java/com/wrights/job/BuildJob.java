@@ -70,6 +70,9 @@ public final class BuildJob {
     private int operations;
     private int skipped;
     private int skippedSpecial;
+    private int left;
+    /** Those of them that were known before the job began, and so are not among its cells. */
+    private int leftOut;
     private UUID droneId;
     private final List<Hand> hands = new ArrayList<>();
     private final List<UUID> crewUnits = new ArrayList<>();
@@ -329,6 +332,25 @@ public final class BuildJob {
 
     public void skippedOne() {
         skipped++;
+    }
+
+    /** Blocks this job left standing because they hold something or can never be moved. */
+    public int left() {
+        return left;
+    }
+
+    public int leftOut() {
+        return leftOut;
+    }
+
+    public void leftStanding(int blocks) {
+        left += blocks;
+    }
+
+    /** Blocks that were left out of the job from the start. */
+    public void leaveOut(int blocks) {
+        left += blocks;
+        leftOut += blocks;
     }
 
     /** Placed + skipped, capped at the schematic size. Used for HUD progress (not the raw cursor). */
@@ -1169,11 +1191,11 @@ public final class BuildJob {
     }
 
     public void recordPlaced(short x, short y, short z, BlockState state, boolean paid) {
-        recordPlaced(x, y, z, state, paid, Refund.NO_EXTRAS, null);
+        recordPlaced(x, y, z, state, paid, Refund.NO_EXTRAS, null, null);
     }
 
     public void recordPlaced(short x, short y, short z, BlockState state, boolean paid, int[] extras) {
-        recordPlaced(x, y, z, state, paid, extras, null);
+        recordPlaced(x, y, z, state, paid, extras, null, null);
     }
 
     /**
@@ -1181,8 +1203,8 @@ public final class BuildJob {
      *                Null for normal place undos (remove to air).
      */
     public void recordPlaced(short x, short y, short z, BlockState state, boolean paid, int[] extras,
-            @Nullable BlockState restore) {
-        refunds.add(new Refund(x, y, z, state, paid, paid ? extras : Refund.NO_EXTRAS, restore));
+            @Nullable BlockState restore, @Nullable Integer data) {
+        refunds.add(new Refund(x, y, z, state, paid, paid ? extras : Refund.NO_EXTRAS, restore, data));
         settleGhost(x, y, z);
     }
 
@@ -1286,6 +1308,8 @@ public final class BuildJob {
         undoTotal = refunds.size();
         returned = 0;
         skipped = 0;
+        left = 0;
+        leftOut = 0;
         cursor = 0;
         // Fresh op count for the undo pass — do not keep the place job's bursts.
         operations = 0;
@@ -1409,6 +1433,8 @@ public final class BuildJob {
         tag.putInt("operations", operations);
         tag.putInt("skipped", skipped);
         tag.putInt("skippedSpecial", skippedSpecial);
+        tag.putInt("left", left);
+        tag.putInt("leftOut", leftOut);
         if (schematicId != null) {
             tag.putUUID("schematic", schematicId);
         }
@@ -1624,6 +1650,8 @@ public final class BuildJob {
         }
         job.skipped = tag.getInt("skipped");
         job.skippedSpecial = tag.getInt("skippedSpecial");
+        job.left = tag.getInt("left");
+        job.leftOut = tag.getInt("leftOut");
         if (tag.hasUUID("schematic")) {
             job.schematicId = tag.getUUID("schematic");
         }
@@ -1927,15 +1955,15 @@ public final class BuildJob {
     }
 
     public record Refund(short x, short y, short z, BlockState state, boolean paid, int[] extras,
-            @Nullable BlockState restore) {
+            @Nullable BlockState restore, @Nullable Integer data) {
         public static final int[] NO_EXTRAS = new int[0];
 
         public Refund(short x, short y, short z, BlockState state, boolean paid) {
-            this(x, y, z, state, paid, NO_EXTRAS, null);
+            this(x, y, z, state, paid, NO_EXTRAS, null, null);
         }
 
         public Refund(short x, short y, short z, BlockState state, boolean paid, int[] extras) {
-            this(x, y, z, state, paid, extras, null);
+            this(x, y, z, state, paid, extras, null, null);
         }
 
         public Refund {
@@ -1955,6 +1983,9 @@ public final class BuildJob {
             if (restore != null && !restore.isAir()) {
                 tag.put("restore", NbtUtils.writeBlockState(restore));
             }
+            if (data != null) {
+                tag.putInt("data", data);
+            }
             return tag;
         }
 
@@ -1964,7 +1995,8 @@ public final class BuildJob {
             BlockState restore = tag.contains("restore")
                     ? NbtUtils.readBlockState(blocks, tag.getCompound("restore"))
                     : null;
-            return new Refund(tag.getShort("x"), tag.getShort("y"), tag.getShort("z"), state, tag.getBoolean("paid"), extras, restore);
+            return new Refund(tag.getShort("x"), tag.getShort("y"), tag.getShort("z"), state, tag.getBoolean("paid"), extras, restore,
+                    tag.contains("data") ? tag.getInt("data") : null);
         }
     }
 }

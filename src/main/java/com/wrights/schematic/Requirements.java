@@ -68,7 +68,7 @@ public final class Requirements {
             if (!placeFluids && BlockFilters.isFluid(entry.state())) {
                 continue;
             }
-            if (!placeNbt && entry.state().hasBlockEntity()) {
+            if (!placeNbt && entry.state().hasBlockEntity() || com.wrights.util.KeptBlocks.special(entry.state())) {
                 continue;
             }
             Item item = BlockFilters.payment(entry.state());

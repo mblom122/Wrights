@@ -53,6 +53,7 @@ import com.wrights.sound.ModSounds;
 import com.wrights.sound.WrightSounds;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.util.BlockFilters;
+import com.wrights.util.KeptBlocks;
 import com.wrights.util.Messages;
 
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -925,14 +926,14 @@ public final class JobManager {
     }
 
     /** One wright job that breaks every mirrored copy. Drops follow the tool that started it. */
-    public static boolean startMirrorMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, boolean queue) {
+    public static boolean startMirrorMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, boolean queue, int left) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             if (player != null) {
                 Messages.actionBar(player, "message.wrights.mine_none");
             }
             return false;
         }
-        return startMine(player, schematic, anchor, any, voiding, tool, "Mirror - Mine", 0, queue);
+        return startMine(player, schematic, anchor, any, voiding, tool, "Mirror - Mine", 0, queue, 0, left);
     }
 
     /**
@@ -949,11 +950,11 @@ public final class JobManager {
     }
 
     public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue) {
-        return startMine(player, schematic, anchor, any, voiding, tool, title, drones, queue, 0);
+        return startMine(player, schematic, anchor, any, voiding, tool, title, drones, queue, 0, 0);
     }
 
     /** {@code first}: how many blocks at the start of the schematic are mined before the rest (a tunnel to a vein). */
-    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue, int first) {
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue, int first, int left) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             return false;
         }
@@ -975,6 +976,7 @@ public final class JobManager {
         job.setMineAny(any);
         job.setMineVoid(voiding);
         job.setMineFirst(first);
+        job.leaveOut(left);
         job.setMineTool(tool);
         job.setBlueprintName(title == null || title.isBlank() ? "Mirror - Mine" : title);
         job.setAnchor(anchor == null ? origin : anchor);
@@ -1695,11 +1697,32 @@ public final class JobManager {
     }
 
     /** False when undo stopped with this refund still pending, waiting for the original block. */
+    /**
+     * Whether a block is no longer just as the job placed it: something was put in, taken out, written or set.
+     * Undo data from older versions does not know how it was, so there a block that holds anything has changed.
+     */
+    private static boolean changed(ServerLevel level, BlockPos pos, BlockState current, BuildJob.Refund refund) {
+        if (!current.hasBlockEntity()) {
+            return false;
+        }
+        return refund.data() == null ? KeptBlocks.holdsData(level, pos, current) : !refund.data().equals(KeptBlocks.data(level, pos));
+    }
+
+    /** Adds how many blocks were left standing, when any were. */
+    private static Component withLeft(Component detail, BuildJob job) {
+        return job.left() <= 0 ? detail : Component.translatable("hud.wrights.done_left", detail, job.left());
+    }
+
     static boolean removeOne(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job,
             BuildJob.Hand hand, BlockPos pos, BuildJob.Refund refund, boolean quiet) {
         BlockState current = level.getBlockState(pos);
         if (current.getBlock() != refund.state().getBlock() || !CellPlacement.canBuild(player, level, pos)
                 || !CellPlacement.allowBreak(player, level, pos, current)) {
+            job.skippedOne();
+            return true;
+        }
+        if (KeptBlocks.special(current) || changed(level, pos, current, refund)) {
+            job.leftStanding(1);
             job.skippedOne();
             return true;
         }
@@ -1718,6 +1741,7 @@ public final class JobManager {
                     return false;
                 }
             }
+            KeptBlocks.forget(level, pos);
             CellPlacement.writeUndo(level, job, pos, putBack);
             if (!level.getBlockState(pos).is(putBack.getBlock())) {
                 job.skippedOne();
@@ -1768,11 +1792,13 @@ public final class JobManager {
         archive(library, job, false);
         BlueprintNetwork.clearJobHologram(player, job.id());
         BlueprintNetwork.syncJobs(player);
-        Component detail = removed <= 0
+        Component detail = removed <= 0 && job.left() > 0
+                ? Component.translatable("hud.wrights.done_undo", 0, returned)
+                : removed <= 0
                 ? Component.translatable("message.wrights.undo_none")
                 : Component.translatable("hud.wrights.done_undo", removed, returned);
         JobAnnouncements.announce(
-                player, library, job, "hud.wrights.task_undo", JobAnnouncements.withOperations(detail, job));
+                player, library, job, "hud.wrights.task_undo", JobAnnouncements.withOperations(withLeft(detail, job), job));
     }
 
     /**
@@ -1812,18 +1838,18 @@ public final class JobManager {
             BlueprintNetwork.syncJobs(player);
             boolean mineTool = com.wrights.blueprint.MineLaunch.mineTitle(job.blueprintName());
             if (placed == 0 && skipped > 0) {
-                detail = Component.translatable("hud.wrights.done_mined", placed, skipped);
+                detail = Component.translatable("hud.wrights.done_mined", placed, skipped + job.leftOut());
             } else if (placed == 0) {
                 detail = Component.translatable(mineTool ? "message.wrights.mine_nothing" : "message.wrights.mine_none");
             } else {
-                detail = Component.translatable("hud.wrights.done_mined", placed, skipped);
+                detail = Component.translatable("hud.wrights.done_mined", placed, skipped + job.leftOut());
             }
             if (com.wrights.blueprint.MineLaunch.digTitle(job.blueprintName())) {
                 // Dig with me finishes a stretch every few steps. History keeps each one; the toast would bury the screen.
-                JobAnnouncements.noteHistory(player, library, job, JobEventLog.COMPLETED, JobAnnouncements.withOperations(detail, job).getString());
+                JobAnnouncements.noteHistory(player, library, job, JobEventLog.COMPLETED, JobAnnouncements.withOperations(withLeft(detail, job), job).getString());
                 return;
             }
-            JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(detail, job));
+            JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(withLeft(detail, job), job));
             return;
         }
         library.schematic(job.schematicId())
@@ -1842,7 +1868,7 @@ public final class JobManager {
         } else {
             detail = Component.translatable("hud.wrights.done_placed", placed, skipped);
         }
-        JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(detail, job));
+        JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(withLeft(detail, job), job));
     }
 
     static boolean silkTouch(MinecraftServer server, ItemStack tool) {

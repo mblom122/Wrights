@@ -61,7 +61,7 @@ public final class BlockFilters {
      * (as empty blocks, or with settings NBT when the save job asked for that).
      */
     public static boolean canCopy(BlockGetter level, BlockPos pos, BlockState state, boolean fluids, boolean nbtBlocks) {
-        if (state.isAir()) {
+        if (state.isAir() || KeptBlocks.special(state)) {
             return false;
         }
         if (state.hasBlockEntity() && !nbtBlocks) {
@@ -177,7 +177,7 @@ public final class BlockFilters {
     }
 
     public static boolean canStore(BlockState state) {
-        if (state == null || state.isAir() || isNbtBlock(state)) {
+        if (state == null || state.isAir() || isNbtBlock(state) || KeptBlocks.special(state)) {
             return false;
         }
         var block = state.getBlock();
@@ -208,7 +208,7 @@ public final class BlockFilters {
         if (state == null || state.isAir() || state.canBeReplaced()) {
             return false;
         }
-        if (isNbtBlock(state) || state.getBlock() instanceof SpawnerBlock) {
+        if (isNbtBlock(state) || state.getBlock() instanceof SpawnerBlock || KeptBlocks.special(state)) {
             return false;
         }
         if (state.getDestroySpeed(level == null ? EmptyBlockGetter.INSTANCE : level, pos == null ? BlockPos.ZERO : pos) < 0.0F) {

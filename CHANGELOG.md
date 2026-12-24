@@ -15,6 +15,11 @@
 
 - **All your labs work together.** You have one research queue, and every lab of yours shows it and works on it. Two labs are 1.8 times as fast as one, and each extra lab adds a little less. Before a lab starts a sample it checks that the project still needs it, so none is wasted when many labs finish a project together. Queues of labs in older worlds are joined into one.
 - **Each kind of sample has its own slot.** A Research Lab has five slots and a Basic Research Lab two. A lab uses the project's own kind first, then the nearest later one. Hoppers and pipes fill the slots but no longer empty them. A lab you break gives back the sample it was working on.
+- **Wrights never remove a block that holds something.** Chests with items, machines with energy, tanks, written signs and other mods' blocks stay standing, whatever options are on. The job says how many it left.
+  - Digging leaves every block that can store something, also an empty one, and special blocks such as Budding Amethyst. This now holds for Mirror mining too. Special blocks are also never replaced, copied or placed.
+  - A build that may replace chests takes only new, empty ones.
+  - Undo takes back a chest or machine only if it is exactly as the job placed it.
+  - Packs can add blocks to the block tag `wrights:never_dig`.
 - **Crews split Shape jobs better.** A tall, thin column now gets as many wrights as a line of the same length instead of one. Neighbours start at opposite ends and meet in the middle. Thin walls are always divided along their length. A shape that one wright can build from one spot still gets one wright.
 - **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. Scroll to pick one, click to see its modes, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.

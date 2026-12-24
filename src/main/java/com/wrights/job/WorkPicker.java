@@ -904,7 +904,7 @@ public final class WorkPicker {
         if (existing.equals(entry.state())) {
             return false;
         }
-        if (CellPlacement.keptStored(job, existing, entry.state())) {
+        if (CellPlacement.keptStored(level, pos, job, existing, entry.state())) {
             return false;
         }
         if (!CellPlacement.shouldVoid(job, existing, entry.state()) && !existing.isAir() && !existing.canBeReplaced()) {

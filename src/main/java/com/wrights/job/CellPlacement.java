@@ -9,7 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +31,7 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockFilters;
+import com.wrights.util.KeptBlocks;
 
 /** Places, mines and voids a single cell: gating, item costs, block entity data, hang/fall scrubbing and skip bookkeeping. */
 public final class CellPlacement {
@@ -149,6 +149,9 @@ public final class CellPlacement {
         }
         if (!canBuild(player, level, pos)
                 || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny())) {
+            if (KeptBlocks.fromDigging(level.getBlockState(pos))) {
+                job.leftStanding(1);
+            }
             job.skippedOne();
             clearPlacedGhost(player, job, entry);
             return PlaceResult.DONE;
@@ -309,7 +312,10 @@ public final class CellPlacement {
         if (skippedContent(job, entry)) {
             return skipCell(player, job, entry);
         }
-        if (keptStored(job, existing, state)) {
+        if (keptStored(level, pos, job, existing, state)) {
+            if (job.voidBlocks() || job.exchangeJob()) {
+                job.leftStanding(1);
+            }
             return skipCell(player, job, entry);
         }
         boolean clearFirst = shouldVoid(job, existing, state);
@@ -417,7 +423,7 @@ public final class CellPlacement {
                 ? extras.stream().mapToInt(Item::getId).toArray() : BuildJob.Refund.NO_EXTRAS;
         boolean first = !job.isSettled(entry.x(), entry.y(), entry.z());
         applyEntryNbt(level, player, job, pos, entry);
-        job.recordPlaced(entry.x(), entry.y(), entry.z(), after, paid, extraIds, restore);
+        job.recordPlaced(entry.x(), entry.y(), entry.z(), after, paid, extraIds, restore, KeptBlocks.data(level, pos));
         clearPlacedGhost(player, job, entry);
         if (!quiet) {
             level.gameEvent(player, GameEvent.BLOCK_PLACE, pos);
@@ -569,7 +575,7 @@ public final class CellPlacement {
         if (!job.placeFluids() && BlockFilters.isFluid(state)) {
             return true;
         }
-        return !job.placeNbtBlocks() && state.hasBlockEntity();
+        return !job.placeNbtBlocks() && state.hasBlockEntity() || KeptBlocks.special(state);
     }
 
     /**
@@ -615,9 +621,12 @@ public final class CellPlacement {
         return player.getAbilities().instabuild && !player.isSpectator();
     }
 
-    /** A chest or other stored block stays unless voiding those was turned on. */
-    static boolean keptStored(BuildJob job, BlockState existing, BlockState target) {
-        return existing.hasBlockEntity() && !existing.equals(target) && !job.voidNbt();
+    /** A special block always stays. A chest or machine stays unless replacing those is on and it holds nothing. */
+    static boolean keptStored(ServerLevel level, BlockPos pos, BuildJob job, BlockState existing, BlockState target) {
+        if (existing.equals(target)) {
+            return false;
+        }
+        return KeptBlocks.special(existing) || existing.hasBlockEntity() && (!job.voidNbt() || KeptBlocks.holdsData(level, pos, existing));
     }
 
     /** Remove a solid block or a fluid that does not match, when that void option is on. */
@@ -655,10 +664,7 @@ public final class CellPlacement {
     }
 
     private static void voidCell(ServerLevel level, BlockPos pos) {
-        BlockEntity entity = level.getBlockEntity(pos);
-        if (entity instanceof Container container) {
-            container.clearContent();
-        }
+        KeptBlocks.forget(level, pos);
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
     }
 

@@ -37,6 +37,7 @@ import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.BlockEntityNbt;
 import com.wrights.util.BlockFilters;
+import com.wrights.util.KeptBlocks;
 import com.wrights.util.Messages;
 
 /** Starts one wright job for each reflected copy. */
@@ -293,8 +294,14 @@ public final class MirrorLaunch {
         int maxX = Integer.MIN_VALUE;
         int maxY = Integer.MIN_VALUE;
         int maxZ = Integer.MIN_VALUE;
+        int left = 0;
         for (BlockPos copy : Mirror.copiesOf(origin, payload.anchor(), face, pattern, axes)) {
-            if (!level.isLoaded(copy) || !level.mayInteract(player, copy) || !accepts(level, copy, mined.getBlock(), payload.any())) {
+            if (!level.isLoaded(copy) || !level.mayInteract(player, copy)) {
+                continue;
+            }
+            if (!accepts(level, copy, mined.getBlock(), payload.any())) {
+                BlockState there = level.getBlockState(copy);
+                left += KeptBlocks.fromDigging(there) && (payload.any() || there.is(mined.getBlock())) ? 1 : 0;
                 continue;
             }
             copies.add(copy.immutable());
@@ -306,7 +313,7 @@ public final class MirrorLaunch {
             maxZ = Math.max(maxZ, copy.getZ());
         }
         if (copies.isEmpty()) {
-            com.wrights.util.Messages.actionBar(player, "message.wrights.mine_none");
+            com.wrights.util.Messages.actionBar(player, left > 0 ? "message.wrights.mine_only_kept" : "message.wrights.mine_none");
             return;
         }
         int sizeX = maxX - minX + 1;
@@ -329,7 +336,7 @@ public final class MirrorLaunch {
         BlockPos max = new BlockPos(maxX, maxY, maxZ);
         Schematic schematic = new Schematic(UUID.randomUUID(), "Mirror - Mine", sizeX, sizeY, sizeZ, entries, min, max, level.dimension().location().toString(), 0, 0, 0, true);
         boolean voiding = payload.voidBlocks() && WrightsConfig.allowVoidBlocks();
-        JobManager.startMirrorMine(player, schematic, origin, payload.any(), voiding, miningTool(player), payload.queue());
+        JobManager.startMirrorMine(player, schematic, origin, payload.any(), voiding, miningTool(player), payload.queue(), left);
     }
 
     /**
@@ -338,10 +345,6 @@ public final class MirrorLaunch {
      */
     public static List<ItemStack> harvest(ServerPlayer player, ServerLevel level, BlockPos pos, ItemStack tool, boolean voiding) {
         if (voiding) {
-            BlockEntity stored = level.getBlockEntity(pos);
-            if (stored instanceof net.minecraft.world.Container container) {
-                container.clearContent();
-            }
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS);
             return List.of();
         }
@@ -431,15 +434,12 @@ public final class MirrorLaunch {
         level.addFreshEntity(dropped);
     }
 
-    /** Same block, or any block that does not store data. */
+    /** Same block, or any block. Never one that can store something or can't be moved. */
     public static boolean accepts(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.level.block.Block mined, boolean any) {
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || state.getDestroySpeed(level, pos) < 0.0F || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
             return false;
         }
-        if (any) {
-            return !(state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock);
-        }
-        return state.getBlock() == mined;
+        return !KeptBlocks.fromDigging(state) && (any || state.getBlock() == mined);
     }
 }

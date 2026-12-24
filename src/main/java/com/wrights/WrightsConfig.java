@@ -240,7 +240,7 @@ public final class WrightsConfig {
             .comment("Removing water or lava that does not match the blueprint before placing.")
             .define("voidFluids", true);
     public static final ModConfigSpec.BooleanValue ALLOW_VOID_NBT = BUILDER
-            .comment("Voiding may also remove chests and other blocks that store contents.")
+            .comment("Voiding may also remove chests and machines that are new and empty. One that holds anything always stays.")
             .define("voidNbt", true);
     public static final ModConfigSpec.BooleanValue ALLOW_MIRROR = BUILDER
             .comment("Mirroring. Off hides the mirror page and refuses mirrored copies.")
