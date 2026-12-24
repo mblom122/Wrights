@@ -43,10 +43,6 @@
   - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
   - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.
   - Servers can change `crystalGrowerFePerTick` (0 means no power), `crystalGrowerCapacity` and `crystalGrowerMaxInput`.
-- **Resonance Crystals grow in the Research Lab.** Open the Crystal tab in the lab and put in 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread. After 5 minutes the crystal is ready, and the next one starts by itself. You can watch it grow in the lab's window. It goes on while the lab does research.
-  - Research the Tempest Power Core first.
-  - The ingredients are used up when the crystal is finished. Take one out too early and it starts over, but you lose nothing.
-  - Hoppers and pipes can fill the lab and take finished crystals out. They can no longer take samples out of the Research Lab. The Basic Research Lab works as before.
   - Resonance Crystals can no longer be crafted. The ones you have still work. JEI shows how to grow them, and servers can change the time with `crystalGrowSeconds`.
 - **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging and Ports are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.
   - Turn the wheel to zoom freely, from the whole map to a close look. Hold the mouse over a slice to see what it is for and how much is ready.
@@ -56,6 +52,7 @@
   - Old worlds keep every finished project and start in the age of their best wright part.
 - **New block: Basic Research Lab.** It is the first lab, and does every project of the Scout and Ranger ages. A chalk board shows the project it works on. The Research Lab is now a project at the end of the Ranger age, is built from a basic one, and is needed from the Vector age on. Labs you already have keep working for every age.
 - **The Research Lab shows its project.** The hologram over it is what it is working on, and goes out when it rests. Its drawer shows one sample when one is left, and two when there are more.
+  - Hoppers and pipes can put samples into the Research Lab, but can no longer take them out. The Basic Research Lab works as before.
 
 ### Fixes
 

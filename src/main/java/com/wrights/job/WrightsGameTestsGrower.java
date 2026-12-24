@@ -587,4 +587,56 @@ public final class WrightsGameTestsGrower {
         helper.assertTrue(state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE), "A pickaxe is no help");
         helper.succeed();
     }
+
+    @GameTest(template = "test_empty")
+    public static void theNextCrystalStartsByItself(GameTestHelper helper) {
+        var grower = grower(helper);
+        fill(grower, 2);
+        work(grower, total() * 2 - 1);
+        holds(helper, grower, "4 1 2 1", "During the second");
+        work(grower, 1);
+        holds(helper, grower, "0 0 0 2", "After two");
+        work(grower, total());
+        holds(helper, grower, "0 0 0 2", "With nothing left");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void takingAnIngredientOutStartsOverAndUsesNothing(GameTestHelper helper) {
+        for (int slot = 0; slot < CrystalGrowth.RESULT; slot++) {
+            var grower = grower(helper);
+            fill(grower, 1);
+            work(grower, total() / 2);
+            helper.assertTrue(grown(grower) == total() / 2, "Half way it is at " + grown(grower));
+            // Out and in again between two ticks counts too.
+            var taken = grower.crystal().items().extractItem(slot, 1, false);
+            helper.assertTrue(grown(grower) == 0, "Slot " + slot + " did not start it over");
+            grower.crystal().items().insertItem(slot, taken, false);
+            work(grower, total() - 1);
+            holds(helper, grower, "4 1 2 0", "It went on from the middle");
+            work(grower, 1);
+            holds(helper, grower, "0 0 0 1", "After a full time");
+        }
+        var plenty = grower(helper);
+        fill(plenty, 2);
+        work(plenty, total() / 2);
+        plenty.crystal().items().extractItem(0, 4, false);
+        helper.assertTrue(grown(plenty) == total() / 2, "It started over with enough left");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aFullOutputSlotPausesIt(GameTestHelper helper) {
+        var grower = grower(helper);
+        fill(grower, 1);
+        work(grower, total() / 2);
+        grower.crystal().items().setStackInSlot(CrystalGrowth.RESULT, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 64));
+        work(grower, total());
+        holds(helper, grower, "4 1 2 64", "While it is full");
+        helper.assertTrue(grown(grower) == total() / 2, "A pause lost progress");
+        grower.crystal().items().extractItem(CrystalGrowth.RESULT, 1, false);
+        work(grower, total() - total() / 2);
+        holds(helper, grower, "0 0 0 64", "After one was taken out");
+        helper.succeed();
+    }
 }

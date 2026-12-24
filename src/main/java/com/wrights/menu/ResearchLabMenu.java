@@ -15,7 +15,6 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
-import com.wrights.block.CrystalGrowth;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.research.Ages;
@@ -34,12 +33,6 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     public static final int INV_X = 289;
     public static final int INV_Y = 80;
     public static final int HOTBAR_Y = 138;
-    /** The first of the crystal's slots; the others are placed from it. */
-    public static final int CRYSTAL_X = 289;
-    public static final int CRYSTAL_Y = 53;
-    private static final int CRYSTAL_STEP = 22;
-    /** From the first ingredient to the slot the crystal comes out of. */
-    private static final int CRYSTAL_RESULT = 144;
 
     public static final int SAMPLE_SLOT = 0;
     public static final int PLAYER_INV_START = 1;
@@ -54,21 +47,15 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     private final int labAge;
     /** Client side: whether the sample panel is open. Its slots are out of reach while it is closed. */
     private boolean slotsShown = true;
-    /** Client side: whether the panel shows the crystal's slots and not the sample's. */
-    private boolean crystalShown;
-    /** The crystal's numbers and the index of its first slot; null and -1 in a lab that grows none. */
-    private final ContainerData crystal;
-    private int crystalStart = -1;
 
     /** Client side: the lab is known only by what the server sends. */
     public ResearchLabMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
-        this(id, inventory, buf.readBlockPos(), buf.readBoolean(), buf.readUtf(64), buf.readVarInt(), buf.readBoolean());
+        this(id, inventory, buf.readBlockPos(), buf.readBoolean(), buf.readUtf(64), buf.readVarInt());
     }
 
-    private ResearchLabMenu(int id, Inventory inventory, BlockPos pos, boolean mine, String ownerName, int labAge, boolean crystals) {
+    private ResearchLabMenu(int id, Inventory inventory, BlockPos pos, boolean mine, String ownerName, int labAge) {
         this(id, inventory, clientSamples(), new SimpleContainerData(ResearchLabBlockEntity.DATA_COUNT),
-                ContainerLevelAccess.NULL, null, mine, ownerName, labAge,
-                crystals ? new CrystalGrowth.Slots() : null, crystals ? new SimpleContainerData(CrystalGrowth.DATA_COUNT) : null);
+                ContainerLevelAccess.NULL, null, mine, ownerName, labAge);
     }
 
     /** The client's stand-in for the lab's slot. It takes what the real one takes, so a click looks right at once. */
@@ -85,13 +72,11 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     public ResearchLabMenu(int id, Inventory inventory, ResearchLabBlockEntity lab) {
         this(id, inventory, lab.samples(), lab.data(),
                 ContainerLevelAccess.create(lab.getLevel(), lab.getBlockPos()), lab,
-                lab.ownedBy(inventory.player), lab.ownerName(), lab.highestAge(),
-                lab.crystal() == null ? null : lab.crystal().items(), lab.crystal() == null ? null : lab.crystal().data());
+                lab.ownedBy(inventory.player), lab.ownerName(), lab.highestAge());
     }
 
     private ResearchLabMenu(int id, Inventory inventory, IItemHandler samples, ContainerData data,
-            ContainerLevelAccess access, ResearchLabBlockEntity lab, boolean mine, String ownerName, int labAge,
-            IItemHandler crystalItems, ContainerData crystal) {
+            ContainerLevelAccess access, ResearchLabBlockEntity lab, boolean mine, String ownerName, int labAge) {
         super(ModMenus.RESEARCH_LAB.get(), id);
         this.access = access;
         this.data = data;
@@ -99,11 +84,10 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         this.mine = mine;
         this.ownerName = ownerName == null ? "" : ownerName;
         this.labAge = labAge;
-        this.crystal = crystal;
         addSlot(new SlotItemHandler(samples, 0, SAMPLE_X, SAMPLE_Y) {
             @Override
             public boolean isActive() {
-                return slotsShown && !crystalShown;
+                return slotsShown;
             }
         });
         for (int row = 0; row < 3; row++) {
@@ -115,66 +99,6 @@ public class ResearchLabMenu extends AbstractContainerMenu {
             addSlot(playerSlot(inventory, col, INV_X + col * 18, HOTBAR_Y));
         }
         addDataSlots(data);
-        if (crystal != null) {
-            addCrystal(crystalItems);
-        }
-    }
-
-    /** Where a crystal slot is, counted as the other slots' places are. */
-    public static int crystalX(int slot) {
-        return CRYSTAL_X + (slot == CrystalGrowth.RESULT ? CRYSTAL_RESULT : slot * CRYSTAL_STEP);
-    }
-
-    /** Last of all, so nothing else changes place with it. */
-    private void addCrystal(IItemHandler items) {
-        crystalStart = slots.size();
-        for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
-            addSlot(new SlotItemHandler(items, slot, crystalX(slot), CRYSTAL_Y) {
-                @Override
-                public boolean isActive() {
-                    return slotsShown && crystalShown;
-                }
-            });
-        }
-        addDataSlots(crystal);
-    }
-
-    /** Whether this lab grows crystals. */
-    public boolean growsCrystals() {
-        return crystal != null;
-    }
-
-    /** One of the crystal's slots, by its number in {@link CrystalGrowth}. */
-    public Slot crystalSlot(int slot) {
-        return slots.get(crystalStart + slot);
-    }
-
-    public boolean isCrystalSlot(Slot slot) {
-        return crystalStart >= 0 && slot.index >= crystalStart && slot.index < crystalStart + CrystalGrowth.SLOTS;
-    }
-
-    public CrystalGrowth.State crystalState() {
-        CrystalGrowth.State[] states = CrystalGrowth.State.values();
-        return states[Math.clamp(crystal.get(CrystalGrowth.DATA_STATE), 0, states.length - 1)];
-    }
-
-    /** How far the crystal has grown, 0 to 1. */
-    public float crystalProgress() {
-        return Math.clamp(crystal.get(CrystalGrowth.DATA_PROGRESS), 0, 1000) / 1000.0F;
-    }
-
-    /** Seconds the crystal still needs. */
-    public int crystalSeconds() {
-        return Math.max(0, crystal.get(CrystalGrowth.DATA_SECONDS));
-    }
-
-    /** Client side: shows the crystal's slots in the open panel, or the sample's. */
-    public void showCrystal(boolean shown) {
-        crystalShown = shown && growsCrystals();
-    }
-
-    public boolean crystalShown() {
-        return crystalShown;
     }
 
     private Slot playerSlot(Inventory inventory, int index, int x, int y) {
@@ -341,17 +265,12 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
-        int ingredient = growsCrystals() ? CrystalGrowth.slotFor(stack) : -1;
-        if (index == SAMPLE_SLOT || isCrystalSlot(slot)) {
+        if (index == SAMPLE_SLOT) {
             if (!moveItemStackTo(stack, PLAYER_INV_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (stack.getItem() instanceof ResearchSampleItem) {
             if (!moveItemStackTo(stack, SAMPLE_SLOT, SAMPLE_SLOT + 1, false)) {
-                return ItemStack.EMPTY;
-            }
-        } else if (ingredient >= 0) {
-            if (!moveItemStackTo(stack, crystalStart + ingredient, crystalStart + ingredient + 1, false)) {
                 return ItemStack.EMPTY;
             }
         } else if (index < PLAYER_INV_END) {

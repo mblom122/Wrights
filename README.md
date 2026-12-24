@@ -25,8 +25,6 @@ Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has it
 
 A **Crystal Grower** grows **Resonance Crystals** for Tempest and Apex cores and the Advanced Assembler. Research the Tempest Power Core or the Advanced Assembler to make one. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and give it power: place it right beside your own Wrightport, or connect a cable. It leaves half of the port's power for your wrights. By default a crystal takes 5 minutes and 6,000,000 FE (`crystalGrowSeconds` and `crystalGrowerFePerTick`). Without power it waits and goes on later. Hoppers and pipes can fill it and take the crystals out.
 
-The Research Lab also grows **Resonance Crystals** for Tempest and Apex cores and the Advanced Assembler. Open its Crystal tab and put in 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread. A crystal takes 5 minutes by default (`crystalGrowSeconds`), also while the lab does research.
-
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
 - **Mining** unlocks Quarry, Tunnel and Stairs. Research Mining and Controller Modules before Scanning to find and mine ores with a Scanning Module.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.

@@ -4,15 +4,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +25,7 @@ import com.wrights.item.ModItems;
 import com.wrights.research.ResearchCrafting;
 
 /**
- * Grows Resonance Crystals in a block, one after another: in a Crystal Grower, or in a Research Lab beside its research. The
+ * Grows Resonance Crystals in a Crystal Grower, one after another. The
  * ingredients stay in their slots until the crystal is finished; taking one out starts it over.
  */
 public final class CrystalGrowth {
@@ -58,8 +55,6 @@ public final class CrystalGrowth {
 
     private final BlockEntity block;
     private final Supplier<UUID> owner;
-    /** Null for a block that grows without power. */
-    @Nullable
     private final GrowerPower power;
     /** Ticks it has waited for power. A weak supply that pays now and then still counts as growing. */
     private int dry = DRY;
@@ -84,10 +79,9 @@ public final class CrystalGrowth {
     private record Sent(State state, boolean finished, int round, int total, int missing) {
     }
 
-    /** Client side: what was last sent, and the game times it came and a crystal last appeared or went. */
+    /** Client side: what was last sent, and the game time it came. */
     private CrystalDisplay shown = CrystalDisplay.NONE;
     private long shownAt;
-    private long placedAt = LONG_AGO;
     private boolean received;
     /** Client side: the stage last seen, or {@link #UNSEEN}. */
     private int seenStage = UNSEEN;
@@ -100,8 +94,6 @@ public final class CrystalGrowth {
     /** Ticks its lights take to come and go. */
     private static final float FADE_TICKS = 10.0F;
     private static final float FLASH_TICKS = 12.0F;
-    /** Ticks the samples take to make way for a crystal. */
-    private static final float PLACE_TICKS = 14.0F;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -125,12 +117,8 @@ public final class CrystalGrowth {
         }
     };
 
-    CrystalGrowth(ResearchLabBlockEntity lab) {
-        this(lab, lab::owner, null);
-    }
-
     /** @param owner whose research it works with; null while the block has none */
-    CrystalGrowth(BlockEntity block, Supplier<UUID> owner, @Nullable GrowerPower power) {
+    CrystalGrowth(BlockEntity block, Supplier<UUID> owner, GrowerPower power) {
         this.block = block;
         this.owner = owner;
         this.power = power;
@@ -206,7 +194,7 @@ public final class CrystalGrowth {
         return new ItemStack(ModItems.RESONANCE_CRYSTAL.get());
     }
 
-    /** What it is doing now. A lab nobody owns yet does nothing, as with research. */
+    /** What it is doing now. One that nobody owns yet does nothing, as with research. */
     public State state() {
         if (owner.get() == null || !(block.getLevel() instanceof ServerLevel server)
                 || !ResearchCrafting.mayMake(server.getServer(), owner.get(), ModItems.RESONANCE_CRYSTAL.get())) {
@@ -223,7 +211,7 @@ public final class CrystalGrowth {
     }
 
     private boolean powered() {
-        return power == null || power.pay(true);
+        return power.pay(true);
     }
 
     /** One tick of growing. True when clients have to be told. */
@@ -236,9 +224,7 @@ public final class CrystalGrowth {
             dry = Math.min(DRY, dry + 1);
         } else if (before == State.GROWING) {
             dry = 0;
-            if (power != null) {
-                power.pay(false);
-            }
+            power.pay(false);
             grown++;
             if (grown >= WrightsConfig.crystalGrowTicks()) {
                 finish();
@@ -286,7 +272,6 @@ public final class CrystalGrowth {
         tag.put(TAG, own);
     }
 
-    /** A lab from before crystals has none of this, and keeps its empty slots. */
     void load(CompoundTag tag, HolderLookup.Provider registries) {
         if (!tag.contains(TAG)) {
             return;
@@ -317,7 +302,6 @@ public final class CrystalGrowth {
         State[] states = State.values();
         CrystalDisplay next = new CrystalDisplay(states[Math.clamp(own.getInt("State"), 0, states.length - 1)], own.getBoolean("Finished"),
                 own.getInt("Grown"), own.getInt("Total"), own.getInt("Missing"));
-        boolean before = shown.size(0) > 0.0F;
         if (received && working(shown) != working(next)) {
             workedAt = now;
         }
@@ -326,9 +310,6 @@ public final class CrystalGrowth {
         }
         shown = next;
         shownAt = now;
-        if (received && before != next.size(0) > 0.0F) {
-            placedAt = now;
-        }
         received = true;
     }
 
@@ -372,7 +353,7 @@ public final class CrystalGrowth {
         return (float) Math.clamp(1.0D - (now - stageAt) / FLASH_TICKS, 0.0D, 1.0D);
     }
 
-    /** Client side: a chime and a few sparks when the crystal reaches a new stage. {@code at} is where it stands. */
+    /** Client side: a few sparks when the crystal reaches a new stage. {@code at} is where it stands. */
     void clientTick(Level level, Vec3 at) {
         if (working(shown)) {
             splinters(level, at);
@@ -385,11 +366,6 @@ public final class CrystalGrowth {
             level.addParticle(SPARK, at.x + (level.random.nextDouble() - 0.5) * 0.35, at.y + level.random.nextDouble() * 0.5,
                     at.z + (level.random.nextDouble() - 0.5) * 0.35, 0.0, 0.02, 0.0);
         }
-        if (power != null) {
-            // The sounds of a Crystal Grower are played by what listens to it.
-            return;
-        }
-        level.playLocalSound(at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.4F, 1.0F, false);
     }
 
     /** A few splinters a second come loose from the crystal's sides. The game leaves them out far away and when the player wants few particles. */
@@ -415,64 +391,39 @@ public final class CrystalGrowth {
         return before != UNSEEN && seenStage > before;
     }
 
-    /** Client side: how big the crystal in the window is, 0 (none) to 1. */
-    public float shownSize(double now) {
-        return shown.size(now - shownAt);
-    }
-
-    /** Client side: how far the samples have made way for a crystal, 0 to 1. */
-    public float shownPlace(double now) {
-        float t = (float) Math.clamp((now - placedAt) / PLACE_TICKS, 0.0D, 1.0D);
-        t = t * t * (3.0F - 2.0F * t);
-        return shown.size(0) > 0.0F ? t : 1.0F - t;
-    }
-
     // ------------------------------------------------------------------ hoppers and pipes
 
     /** The slots as hoppers and pipes see them: ingredients go in, only finished crystals come out. */
     IItemHandler pipes() {
-        return pipes(new ItemStackHandler(0));
-    }
-
-    /** The whole lab as hoppers and pipes see it, from every side: samples and ingredients go in, only finished crystals come out. */
-    IItemHandler pipes(ItemStackHandler samples) {
         return new IItemHandler() {
             @Override
             public int getSlots() {
-                return samples.getSlots() + SLOTS;
-            }
-
-            private ItemStackHandler at(int slot) {
-                return slot < samples.getSlots() ? samples : items;
-            }
-
-            private int within(int slot) {
-                return slot < samples.getSlots() ? slot : slot - samples.getSlots();
+                return SLOTS;
             }
 
             @Override
             public ItemStack getStackInSlot(int slot) {
-                return at(slot).getStackInSlot(within(slot));
+                return items.getStackInSlot(slot);
             }
 
             @Override
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return at(slot).insertItem(within(slot), stack, simulate);
+                return items.insertItem(slot, stack, simulate);
             }
 
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return at(slot) == items && within(slot) == RESULT ? items.extractItem(RESULT, amount, simulate) : ItemStack.EMPTY;
+                return slot == RESULT ? items.extractItem(RESULT, amount, simulate) : ItemStack.EMPTY;
             }
 
             @Override
             public int getSlotLimit(int slot) {
-                return at(slot).getSlotLimit(within(slot));
+                return items.getSlotLimit(slot);
             }
 
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return at(slot).isItemValid(within(slot), stack);
+                return items.isItemValid(slot, stack);
             }
         };
     }

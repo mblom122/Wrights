@@ -77,22 +77,6 @@ final class DevShotSteps {
                 }
             });
         }));
-        // The Crystal tab, half grown, over the map.
-        STEPS.put("lab_crystal", new Step((player, pos) -> {
-            lab(player, pos);
-            ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.CORE_TEMPEST);
-            if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab && lab.crystal() != null) {
-                for (int i = 0; i < com.wrights.block.CrystalGrowth.INGREDIENTS.size(); i++) {
-                    var part = com.wrights.block.CrystalGrowth.INGREDIENTS.get(i);
-                    lab.crystal().items().setStackInSlot(i, new ItemStack(part.item().get(), part.count() * 2));
-                }
-            }
-        }, DevShots::use, () -> {
-            labScreen(null, null, true, false, false);
-            if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
-                screen.getMenu().showCrystal(true);
-            }
-        }));
         STEPS.put("lab_ages", new Step((player, pos) -> {
             lab(player, pos);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

@@ -51,7 +51,6 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     private final ResearchMap map = new ResearchMap();
     private final ResearchArt art = new ResearchArt();
     private final ItemStack labItem;
-    private final CrystalPanel crystal;
     private ResearchLabLayout layout;
     private ResearchMapRules rules;
 
@@ -87,7 +86,6 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
 
     public ResearchLabScreen(ResearchLabMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        crystal = new CrystalPanel(menu);
         labItem = new ItemStack(menu.labAge() < Ages.LAST ? ModBlocks.BASIC_RESEARCH_LAB.get() : ModBlocks.RESEARCH_LAB.get());
         this.imageWidth = ResearchLabMenu.WIDTH;
         this.imageHeight = ResearchLabMenu.HEIGHT;
@@ -145,7 +143,6 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (rules.mine() && rules.waits() == Wait.SAMPLES) {
             if (askedFor != rules.target() && !agesOpen) {
                 askedFor = rules.target();
-                crystal.show(false);
                 showSamples(true);
             }
         } else {
@@ -612,19 +609,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             if (!slot.isActive()) {
                 continue;
             }
-            boolean lab = slot.index == ResearchLabMenu.SAMPLE_SLOT || menu.isCrystalSlot(slot);
+            boolean lab = slot.index == ResearchLabMenu.SAMPLE_SLOT;
             draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
                     lab ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
         }
         draw.graphics.flush();
-        if (!crystal.drawTabs(draw, panel, text("samples_title"))) {
-            draw.text(text("samples_title"), panel.x() + 8, panel.y() + 6, panel.w() - 30, 1F, HoloStyle.TEXT);
-        }
+        draw.text(text("samples_title"), panel.x() + 8, panel.y() + 6, panel.w() - 30, 1F, HoloStyle.TEXT);
         draw.centered(Component.literal("x"), panel.x() + panel.w() - 10, panel.y() + 5, 10, 1F, HoloStyle.MUTED);
-        if (crystal.shown()) {
-            crystal.draw(draw, panel, leftPos, topPos);
-            return;
-        }
         float x = panel.x() + 30;
         float y = panel.y() + 21;
         float room = panel.w() - 38;
@@ -645,19 +636,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     /** Samples stand out in the player's inventory; everything else there is faded, as the lab has no use for it. */
     @Override
     protected void renderSlot(GuiGraphics graphics, Slot slot) {
-        if (slot.index < ResearchLabMenu.PLAYER_INV_START || menu.isCrystalSlot(slot) || !slot.hasItem()) {
+        if (slot.index < ResearchLabMenu.PLAYER_INV_START || !slot.hasItem()) {
             super.renderSlot(graphics, slot);
             return;
         }
         int x = slot.x;
         int y = slot.y;
-        Boolean forCrystal = crystal.uses(slot.getItem());
-        if (Boolean.TRUE.equals(forCrystal)) {
-            graphics.fill(x, y, x + 16, y + 16, 0x5022E0F2);
-            super.renderSlot(graphics, slot);
-            return;
-        }
-        if (forCrystal == null && slot.getItem().getItem() instanceof ResearchSampleItem) {
+        if (slot.getItem().getItem() instanceof ResearchSampleItem) {
             ResearchNode target = rules.target();
             boolean works = target == null || ResearchSampleItem.ageOf(slot.getItem()) >= target.age();
             graphics.fill(x, y, x + 16, y + 16, works ? 0x5022E0F2 : 0x50FFA62B);
@@ -725,10 +710,6 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     private List<Component> tip(int mouseX, int mouseY) {
-        List<Component> slot = crystal.tip(hoveredSlot);
-        if (!slot.isEmpty()) {
-            return slot;
-        }
         ResearchNode node = nodeAt(mouseX, mouseY);
         // The open card already tells about its project.
         if (node != null && (node != selected || samplesOpen)) {
@@ -820,10 +801,6 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         }
         if (samplesOpen && layout.samplePanel().has(mouseX, mouseY)) {
             Area panel = layout.samplePanel();
-            if (crystal.press(mouseX, mouseY, panel)) {
-                click();
-                return;
-            }
             if (mouseX >= panel.x() + panel.w() - 18 && mouseY < panel.y() + 16) {
                 closeSamples();
             }

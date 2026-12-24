@@ -1,5 +1,6 @@
 package com.wrights.block;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
@@ -8,6 +9,7 @@ import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
@@ -35,6 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 /**
  * A lab: the Basic Research Lab for projects of the first ages, or the Research Lab (the Holo-Forge) for all of them.
@@ -71,11 +74,6 @@ public class ResearchLabBlock extends BaseEntityBlock {
 
     public LabLook look() {
         return look;
-    }
-
-    /** Whether it grows Resonance Crystals. A lab that does not has none of the slots for it. */
-    public boolean growsCrystals() {
-        return look.crystal() != null;
     }
 
     BlockEntityType<ResearchLabBlockEntity> entityType() {
@@ -168,25 +166,36 @@ public class ResearchLabBlock extends BaseEntityBlock {
             }
             boolean mine = lab.ownedBy(server);
             String ownerName = lab.ownerName();
-            server.openMenu(lab, buffer -> {
+            var opened = server.openMenu(lab, buffer -> {
                 buffer.writeBlockPos(pos);
                 buffer.writeBoolean(mine);
                 buffer.writeUtf(ownerName, 64);
                 buffer.writeVarInt(highestAge);
-                buffer.writeBoolean(growsCrystals());
             });
+            // Not for a machine that clicks: it opens no screen.
+            if (mine && opened.isPresent()) {
+                giveOldCrystal(lab, server);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** Labs grew crystals once. The owner gets back what was in this one; what they have no room for lands at their feet. */
+    private static void giveOldCrystal(ResearchLabBlockEntity lab, ServerPlayer owner) {
+        List<ItemStack> things = lab.takeOldCrystal();
+        if (things.isEmpty()) {
+            return;
+        }
+        things.forEach(stack -> ItemHandlerHelper.giveItemToPlayer(owner, stack));
+        owner.sendSystemMessage(Component.translatable("message.wrights.lab_crystal_moved"));
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
             Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), lab.samples().getStackInSlot(0));
-            if (lab.crystal() != null) {
-                for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
-                    Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), lab.crystal().items().getStackInSlot(slot));
-                }
+            for (ItemStack stack : lab.takeOldCrystal()) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);

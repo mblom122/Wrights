@@ -112,7 +112,7 @@ class PlayerGuideTest {
 
     @Test
     void theGuideSaysWhatACrystalTakes() {
-        String paragraph = text("help.wrights.research.p_crystal");
+        String paragraph = text("help.wrights.research.p_grower");
         String[] names = {"Amethyst Shards", "Diamond", "Swarm Thread"};
         for (int i = 0; i < names.length; i++) {
             assertTrue(paragraph.contains(com.wrights.block.CrystalGrowth.INGREDIENTS.get(i).count() + " " + names[i]), names[i]);

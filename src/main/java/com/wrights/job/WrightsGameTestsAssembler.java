@@ -418,9 +418,9 @@ public final class WrightsGameTestsAssembler {
             ResearchNode left = ResearchCrafting.lockedFor(player, new ItemStack(each), null);
             helper.assertTrue(left == null, each + " still needs " + left);
         }
-        // The crystal has no recipe: a Research Lab grows it, and asks for its owner, who may be away.
+        // The crystal has no recipe: a Crystal Grower grows it, and asks for its owner, who may be away.
         helper.assertTrue(ResearchCrafting.mayMake(helper.getLevel().getServer(), player.getUUID(), item("wrights:resonance_crystal")),
-                "Their Research Lab does not grow the crystal");
+                "Their Crystal Grower does not grow the crystal");
         helper.succeed();
     }
 

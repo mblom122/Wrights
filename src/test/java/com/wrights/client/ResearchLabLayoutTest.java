@@ -105,24 +105,6 @@ class ResearchLabLayoutTest {
     }
 
     @Test
-    void theCrystalTabFitsInTheSamplePanel() {
-        for (int[] size : SIZES) {
-            var layout = ResearchLabLayout.of(size[0], size[1]);
-            Area panel = layout.samplePanel();
-            int x = layout.slotsLeft();
-            int y = layout.window().y();
-            Area close = new Area(panel.x() + panel.w() - 18, panel.y(), 18, 16);
-            List<Area> all = new ArrayList<>(CrystalPanel.tabs(panel));
-            all.add(close);
-            for (int slot = 0; slot < com.wrights.block.CrystalGrowth.SLOTS; slot++) {
-                all.add(new Area(x + ResearchLabMenu.crystalX(slot) - 1, y + ResearchLabMenu.CRYSTAL_Y - 1, 18, 18));
-            }
-            all.add(new Area(x + ResearchLabMenu.INV_X - 1, y + ResearchLabMenu.INV_Y - 1, 162, 54));
-            apart(size[0] + "x" + size[1] + ": ", all, panel);
-        }
-    }
-
-    @Test
     void aNarrowScreenDropsOnlyTheGoalBar() {
         assertNotNull(ResearchLabLayout.of(480, 270).goals());
         assertEquals(3, ResearchLabLayout.of(320, 240).queue().size());

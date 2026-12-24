@@ -77,7 +77,6 @@ public class WrightsJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYSTAL_GROWER_ITEM.get()), CrystalCategory.TYPE);
-        registration.addRecipeCatalyst(new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()), CrystalCategory.TYPE);
     }
 
     /** Only a Scout has a recipe. The tiers above it have a text that says which assembler makes them, and how. */
