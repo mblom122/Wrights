@@ -78,6 +78,9 @@ public final class ResearchCommand {
                 ledger.forget(player, node);
             }
         }
+        if (one == null && !grant) {
+            ledger.forgetUnknown(player);
+        }
         if (one == null) {
             ledger.setAge(player, grant ? Ages.LAST : Ages.FIRST);
         }

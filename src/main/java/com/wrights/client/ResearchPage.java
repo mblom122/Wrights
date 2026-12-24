@@ -30,6 +30,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     private static final float OVER_MAP = 140;
     private static final int PLATE_W = 96;
     private static final int PLATE_H = 24;
+    private static final int SMALL_PLATE_H = 15;
 
     private final ResearchMap map = new ResearchMap();
     private final Supplier<ResearchMapRules> known;
@@ -54,10 +55,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
 
     /** What this player has found, as the server last told. With research off everything is found. */
     static ResearchMapRules found() {
-        long mask = 0;
-        for (ResearchNode node : ResearchNode.values()) {
-            mask |= Research.knownToClient(node) ? 1L << node.ordinal() : 0;
-        }
+        var mask = com.wrights.research.ResearchSet.of(java.util.Arrays.stream(ResearchNode.values()).filter(Research::knownToClient).toArray(ResearchNode[]::new));
         return new ResearchMapRules(mask, WrightsConfig.research() ? Research.clientAge() : Ages.LAST, null, List.of(), true, LabTeam.Wait.NOTHING, Ages.LAST);
     }
 
@@ -139,7 +137,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
         } else if (slice != null && slice != map.slice() && !(pressed && dragged > 3)) {
             shown.tip(tip(slice, rules));
         }
-        for (Branch branch : Branch.values()) {
+        for (Branch branch : ResearchNode.slices()) {
             slice(parts, rules, branch);
         }
         if (!map.whole()) {
@@ -157,21 +155,36 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
         }
     }
 
+    /** In the corner its slice lies in. Slices that share a corner have their names over each other. */
+    static Area plate(Branch branch, List<Branch> slices) {
+        long before = slices.subList(0, slices.indexOf(branch)).stream().filter(other -> other.left() == branch.left() && other.up() == branch.up()).count();
+        boolean shares = slices.stream().anyMatch(other -> other != branch && other.left() == branch.left() && other.up() == branch.up());
+        // Two over each other would cover the map, so they have room for the name only.
+        int h = shares ? SMALL_PLATE_H : PLATE_H;
+        int in = 6 + (int) before * (h + 2);
+        return new Area(branch.left() ? MAP.x() + 6 : MAP.x() + MAP.w() - PLATE_W - 6, branch.up() ? MAP.y() + in : MAP.y() + MAP.h() - h - in, PLATE_W, h);
+    }
+
+    /** In the top row, which they share. */
+    static Area tab(int place, int count) {
+        int step = Math.min(73, 292 / count);
+        return new Area(166 + place * step, 13, step - 2, 17);
+    }
+
     /** The name of a slice: in its corner of the whole map, and in the top row when one is open. */
     private void slice(MenuParts parts, ResearchMapRules rules, Branch branch) {
         boolean whole = map.whole();
-        int left = MAP.x() + 6;
-        int right = MAP.x() + MAP.w() - PLATE_W - 6;
-        Area at = whole ? new Area(ResearchMapLayout.left(branch) ? left : right, ResearchMapLayout.up(branch) ? MAP.y() + 6 : MAP.y() + MAP.h() - PLATE_H - 6, PLATE_W, PLATE_H)
-                : new Area(166 + branch.ordinal() * 73, 13, 71, 17);
+        Area at = whole ? plate(branch, ResearchNode.slices()) : tab(ResearchNode.slices().indexOf(branch), ResearchNode.slices().size());
+        int side = whole || at.w() >= 70 ? 23 : 17;
+        boolean two = at.h() >= PLATE_H;
         int color = ResearchMap.color(branch);
         parts.add("slice/" + branch, at, (draw, area, hover) -> over(draw, () -> {
             boolean on = branch == map.slice();
             draw.framed(area.x(), area.y(), area.w(), area.h(), 3, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, hover || on ? HoloStyle.TEXT : color);
             draw.graphics.flush();
-            art.branch(draw, branch, area.x() + 12, area.y() + area.h() / 2F, whole ? 16 : 12);
-            draw.text(Component.translatable(branch.nameKey()), area.x() + 23, area.y() + (whole ? 4 : 5), area.w() - 27, whole ? 1F : 0.85F, color);
-            if (whole) {
+            art.branch(draw, branch, area.x() + (side == 23 ? 12 : 9), area.y() + area.h() / 2F, two ? 16 : 12);
+            draw.text(Component.translatable(branch.nameKey()), area.x() + side, area.y() + (two || at.h() < 17 ? 4 : 5), area.w() - side - 4, whole ? 1F : 0.85F, color);
+            if (area.h() >= PLATE_H) {
                 int ready = rules.ready(branch);
                 draw.text(text("ready", ready), area.x() + 23, area.y() + 14, area.w() - 27, 0.8F, ready > 0 ? HoloStyle.TEXT : HoloStyle.MUTED);
             }
@@ -292,7 +305,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
             show(node);
         } else {
             selected = null;
-            if (map.on(x, y) && map.sliceAt(x, y) != map.slice()) {
+            if (map.on(x, y) && map.sliceAt(x, y) != null && map.sliceAt(x, y) != map.slice()) {
                 sound();
                 map.open(map.sliceAt(x, y), known.get(), false);
             }

@@ -26,7 +26,7 @@ import com.wrights.util.Messages;
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class Research {
     /** What the server last said this client's player has finished. Only read on the client. */
-    private static volatile long clientMask;
+    private static volatile ResearchSet clientMask = ResearchSet.EMPTY;
     /** The age the server last said this client's player has reached. Only read on the client. */
     private static volatile int clientAge = Ages.FIRST;
     /** False from joining a world until the server has said what is finished. Only read on the client. */
@@ -122,7 +122,7 @@ public final class Research {
         return clientAge;
     }
 
-    public static void acceptClient(long mask, int age) {
+    public static void acceptClient(ResearchSet mask, int age) {
         clientMask = mask;
         clientAge = Ages.clamp(age);
         clientReady = true;
@@ -130,7 +130,7 @@ public final class Research {
 
     /** A new world is being joined: what the last one said no longer counts. */
     public static void resetClient() {
-        clientMask = 0L;
+        clientMask = ResearchSet.EMPTY;
         clientAge = Ages.FIRST;
         clientReady = false;
     }

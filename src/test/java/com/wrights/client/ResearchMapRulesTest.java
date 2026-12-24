@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.research.ResearchSet;
 import static com.wrights.research.ResearchNode.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,15 +18,11 @@ import com.wrights.client.ResearchMapRules.Why;
 import com.wrights.research.ResearchNode;
 
 class ResearchMapRulesTest {
-    private static long done(ResearchNode... nodes) {
-        long mask = 0;
-        for (var node : nodes) {
-            mask |= node.bit();
-        }
-        return mask;
+    private static ResearchSet done(ResearchNode... nodes) {
+        return ResearchSet.of(nodes);
     }
 
-    private static ResearchMapRules lab(long mask, int age, ResearchNode target, ResearchNode... queue) {
+    private static ResearchMapRules lab(ResearchSet mask, int age, ResearchNode target, ResearchNode... queue) {
         return new ResearchMapRules(mask, age, target, List.of(queue), true, Wait.NOTHING, 5);
     }
 
@@ -37,38 +34,38 @@ class ResearchMapRulesTest {
         assertEquals(Look.LATER, lab.look(MIRROR));
         assertEquals(Look.UNKNOWN, lab.look(EXCHANGE));
         assertEquals(Look.UNKNOWN, lab.look(CHASSIS_APEX));
-        assertEquals(Look.RUNNING, lab(0, 1, SHAPE).look(SHAPE));
+        assertEquals(Look.RUNNING, lab(ResearchSet.EMPTY, 1, SHAPE).look(SHAPE));
         // What it needs is on its way, so it can be queued already.
-        assertEquals(Look.OPEN, lab(0, 1, SHAPE).look(EXCHANGE));
-        assertEquals(Look.OPEN, lab(0, 1, MINING, SHAPE).look(EXCHANGE));
+        assertEquals(Look.OPEN, lab(ResearchSet.EMPTY, 1, SHAPE).look(EXCHANGE));
+        assertEquals(Look.OPEN, lab(ResearchSet.EMPTY, 1, MINING, SHAPE).look(EXCHANGE));
         // Found before there were ages, and later than the player's age now.
         assertEquals(Look.FOUND, lab(done(CHASSIS_APEX), 1, null).look(CHASSIS_APEX));
     }
 
     @Test
     void theButtonDoesOneThing() {
-        assertEquals(Act.RESEARCH, lab(0, 1, null).act(SHAPE));
-        assertEquals(Act.QUEUE, lab(0, 1, MINING).act(SHAPE));
-        assertEquals(Act.QUEUE, lab(0, 1, SHAPE).act(EXCHANGE));
-        assertEquals(Act.STOP, lab(0, 1, SHAPE).act(SHAPE));
-        assertEquals(Act.REMOVE, lab(0, 1, MINING, SHAPE).act(SHAPE));
+        assertEquals(Act.RESEARCH, lab(ResearchSet.EMPTY, 1, null).act(SHAPE));
+        assertEquals(Act.QUEUE, lab(ResearchSet.EMPTY, 1, MINING).act(SHAPE));
+        assertEquals(Act.QUEUE, lab(ResearchSet.EMPTY, 1, SHAPE).act(EXCHANGE));
+        assertEquals(Act.STOP, lab(ResearchSet.EMPTY, 1, SHAPE).act(SHAPE));
+        assertEquals(Act.REMOVE, lab(ResearchSet.EMPTY, 1, MINING, SHAPE).act(SHAPE));
         assertEquals(Act.NONE, lab(done(SHAPE), 1, null).act(SHAPE));
     }
 
     @Test
     void aGreyButtonSaysWhy() {
         assertEquals(Why.FOUND, lab(done(SHAPE), 1, null).why(SHAPE));
-        assertEquals(Why.NEEDS, lab(0, 1, null).why(EXCHANGE));
-        assertEquals(List.of(SHAPE), lab(0, 1, null).missing(EXCHANGE));
+        assertEquals(Why.NEEDS, lab(ResearchSet.EMPTY, 1, null).why(EXCHANGE));
+        assertEquals(List.of(SHAPE), lab(ResearchSet.EMPTY, 1, null).missing(EXCHANGE));
         assertEquals(List.of(MODULES), lab(done(MINING), 2, null).missing(SCANNING));
         assertEquals(Why.LATER, lab(done(BLUEPRINTS), 1, null).why(MIRROR));
-        assertEquals(Act.QUEUE, lab(0, 1, SHAPE, MINING, MODULES, BLUEPRINTS, SOLAR).act(PERSONAL_PORT), "The queue has no end");
-        assertEquals(Why.NONE, lab(0, 1, null).why(SHAPE));
+        assertEquals(Act.QUEUE, lab(ResearchSet.EMPTY, 1, SHAPE, MINING, MODULES, BLUEPRINTS, SOLAR).act(PERSONAL_PORT), "The queue has no end");
+        assertEquals(Why.NONE, lab(ResearchSet.EMPTY, 1, null).why(SHAPE));
     }
 
     @Test
     void someoneElsesLabCanOnlyBeRead() {
-        var lab = new ResearchMapRules(0, 1, MINING, List.of(SHAPE, MODULES), false, Wait.NOTHING, 5);
+        var lab = new ResearchMapRules(ResearchSet.EMPTY, 1, MINING, List.of(SHAPE, MODULES), false, Wait.NOTHING, 5);
         for (var node : ResearchNode.values()) {
             assertEquals(Act.NONE, lab.act(node), node.id());
             assertFalse(lab.canUp(node) || lab.canDown(node) || lab.canQueue(node), node.id());
@@ -78,61 +75,61 @@ class ResearchMapRulesTest {
 
     @Test
     void theFirstInLineMovesUpIntoTheLab() {
-        var lab = lab(0, 1, MINING, SHAPE, EXCHANGE, MODULES);
+        var lab = lab(ResearchSet.EMPTY, 1, MINING, SHAPE, EXCHANGE, MODULES);
         assertTrue(lab.canUp(SHAPE));
         assertFalse(lab.canUp(EXCHANGE), "It would come before Shape, which it needs");
         assertTrue(lab.canUp(MODULES));
         assertTrue(lab.canDown(EXCHANGE));
         assertFalse(lab.canDown(MODULES));
-        assertFalse(lab(0, 1, SHAPE, EXCHANGE).canUp(EXCHANGE), "It needs what the lab is on");
+        assertFalse(lab(ResearchSet.EMPTY, 1, SHAPE, EXCHANGE).canUp(EXCHANGE), "It needs what the lab is on");
     }
 
     @Test
     void theLabSaysWhatItWaitsFor() {
-        assertEquals(Wait.NOTHING, lab(0, 2, CORE_RANGER).waits());
-        assertEquals(Wait.NOTHING, lab(0, 2, null).waits());
-        assertEquals(Wait.SAMPLES, new ResearchMapRules(0, 2, CORE_RANGER, List.of(), true, Wait.SAMPLES, 5).waits());
+        assertEquals(Wait.NOTHING, lab(ResearchSet.EMPTY, 2, CORE_RANGER).waits());
+        assertEquals(Wait.NOTHING, lab(ResearchSet.EMPTY, 2, null).waits());
+        assertEquals(Wait.SAMPLES, new ResearchMapRules(ResearchSet.EMPTY, 2, CORE_RANGER, List.of(), true, Wait.SAMPLES, 5).waits());
         assertEquals(Wait.AGE, new ResearchMapRules(done(CORE_RANGER), 1, CORE_VECTOR, List.of(), true, Wait.AGE, 5).waits());
     }
 
     @Test
     void newThingsAreCountedOnce() {
-        assertEquals(List.of(EXCHANGE), ResearchMapRules.fresh(0, 1, done(SHAPE), 1));
-        assertEquals(List.of(), ResearchMapRules.fresh(0, 1, done(BLUEPRINTS), 1), "Mirror is of a later age");
+        assertEquals(List.of(EXCHANGE), ResearchMapRules.fresh(ResearchSet.EMPTY, 1, done(SHAPE), 1));
+        assertEquals(List.of(), ResearchMapRules.fresh(ResearchSet.EMPTY, 1, done(BLUEPRINTS), 1), "Mirror is of a later age");
         assertTrue(ResearchMapRules.fresh(done(BLUEPRINTS), 1, done(BLUEPRINTS), 2).contains(MIRROR));
         assertEquals(List.of(), ResearchMapRules.fresh(done(SHAPE), 1, done(SHAPE), 1));
-        assertEquals(List.of(), ResearchMapRules.fresh(done(SHAPE), 1, 0, 1), "Taken away by a command");
+        assertEquals(List.of(), ResearchMapRules.fresh(done(SHAPE), 1, ResearchSet.EMPTY, 1), "Taken away by a command");
     }
 
     @Test
     void itOpensWhereThereIsSomethingToDo() {
-        assertEquals(CORE_RANGER, lab(0, 2, CORE_RANGER).start());
+        assertEquals(CORE_RANGER, lab(ResearchSet.EMPTY, 2, CORE_RANGER).start());
         assertEquals(MINING, lab(done(SHAPE, BLUEPRINTS, EXCHANGE, PERSONAL_PORT, SOLAR), 1, null).start());
-        assertNull(lab(ResearchNode.all(), 5, null).start());
+        assertNull(lab(ResearchSet.all(), 5, null).start());
     }
 
     @Test
     void readyMeansItCanBeStartedInThisLabNow() {
-        assertTrue(lab(0, 1, null).ready(SHAPE));
-        assertFalse(lab(0, 1, SHAPE).ready(SHAPE), "It is running");
-        assertFalse(lab(0, 1, SHAPE).ready(EXCHANGE), "Shape is not done yet");
+        assertTrue(lab(ResearchSet.EMPTY, 1, null).ready(SHAPE));
+        assertFalse(lab(ResearchSet.EMPTY, 1, SHAPE).ready(SHAPE), "It is running");
+        assertFalse(lab(ResearchSet.EMPTY, 1, SHAPE).ready(EXCHANGE), "Shape is not done yet");
         assertFalse(basic(done(CHASSIS_RANGER), 3, null).ready(CHASSIS_VECTOR), "Not in a basic lab");
         assertEquals(3, lab(done(SHAPE), 1, null).ready(ResearchNode.Branch.PORTS) + 1);
     }
 
-    private static ResearchMapRules basic(long mask, int age, ResearchNode target, ResearchNode... queue) {
+    private static ResearchMapRules basic(ResearchSet mask, int age, ResearchNode target, ResearchNode... queue) {
         return new ResearchMapRules(mask, age, target, List.of(queue), true, Wait.NOTHING, 2);
     }
 
     @Test
     void aBasicLabShowsLaterProjectsButCannotDoThem() {
-        long mask = done(CHASSIS_RANGER);
+        ResearchSet mask = done(CHASSIS_RANGER);
         var lab = basic(mask, 3, null);
         assertEquals(Look.OPEN, lab.look(CHASSIS_VECTOR), "It looks as it does in any lab");
         assertEquals(Act.NONE, lab.act(CHASSIS_VECTOR));
         assertEquals(Why.LAB, lab.why(CHASSIS_VECTOR));
         assertFalse(lab.canQueue(CHASSIS_VECTOR));
-        assertEquals(Why.LAB, basic(0, 1, null).why(CORE_APEX));
+        assertEquals(Why.LAB, basic(ResearchSet.EMPTY, 1, null).why(CORE_APEX));
         assertEquals(Act.RESEARCH, lab.act(CORE_RANGER));
         assertEquals(Act.QUEUE, basic(mask, 3, CORE_RANGER).act(ROTOR_RANGER));
         assertEquals(Why.FOUND, basic(done(CHASSIS_VECTOR), 3, null).why(CHASSIS_VECTOR));
@@ -141,7 +138,7 @@ class ResearchMapRulesTest {
 
     @Test
     void aProjectTooLateForABasicLabWaitsAndCanBeTakenOut() {
-        long mask = done(CHASSIS_RANGER);
+        ResearchSet mask = done(CHASSIS_RANGER);
         assertEquals(Wait.LAB, new ResearchMapRules(mask, 3, CHASSIS_VECTOR, List.of(), true, Wait.SAMPLES, 2).waits());
         assertEquals(Wait.NOTHING, basic(mask, 3, CHASSIS_VECTOR).waits(), "A better lab is on it");
         assertEquals(Act.STOP, basic(mask, 3, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
@@ -152,10 +149,7 @@ class ResearchMapRulesTest {
 
     @Test
     void aBasicLabStartsOnSomethingItCanDo() {
-        long first = 0;
-        for (var node : ResearchNode.values()) {
-            first |= node.age() <= 2 ? node.bit() : 0;
-        }
+        var first = done(java.util.Arrays.stream(ResearchNode.values()).filter(node -> node.age() <= 2).toArray(ResearchNode[]::new));
         assertNull(basic(first, 3, null).start());
         assertTrue(lab(first, 3, null).start().age() == 3);
     }

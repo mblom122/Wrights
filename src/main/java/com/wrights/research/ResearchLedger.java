@@ -1,8 +1,6 @@
 package com.wrights.research;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,31 +40,32 @@ public final class ResearchLedger extends SavedData {
             ResearchProgress progress = new ResearchProgress();
             ListTag done = entry.getList("done", Tag.TAG_STRING);
             for (int n = 0; n < done.size(); n++) {
-                // A project this version does not know is skipped, not an error. A retired one counts as what replaced it.
+                // A retired one counts as what replaced it. One this version does not know is kept for the version that does.
                 String id = done.getString(n);
                 ResearchNode node = ResearchNode.byId(id);
                 if (node != null) {
                     progress.finish(node);
+                } else if (ResearchNode.retired(id).isEmpty()) {
+                    progress.keepDone(id);
                 } else {
                     ResearchNode.retired(id).forEach(progress::finish);
                 }
             }
             CompoundTag points = entry.getCompound("points");
             for (String key : points.getAllKeys()) {
+                if (ResearchNode.byId(key) == null && ResearchNode.retired(key).isEmpty()) {
+                    progress.keepPoints(key, points.getInt(key));
+                }
                 progress.restore(ResearchNode.byId(key), points.getInt(key));
             }
             // A world from before there were ages: nothing is lost, and the player starts in the age of their best part.
             progress.setAge(entry.contains("age") ? entry.getInt("age") : progress.impliedAge());
             // The Research Lab was free before it was a project, and a later age is not reached without it.
-            if (progress.age() > Ages.BASIC_LAB || !entry.contains("age") && progress.mask() != 0) {
+            if (progress.age() > Ages.BASIC_LAB || !entry.contains("age") && !progress.mask().isEmpty()) {
                 progress.finish(ResearchNode.RESEARCH_LAB);
             }
             progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
-            List<ResearchNode> waiting = new ArrayList<>();
-            for (Tag node : entry.getList("queue", Tag.TAG_STRING)) {
-                waiting.add(ResearchNode.byId(node.getAsString()));
-            }
-            progress.line().restore(ResearchNode.byId(entry.getString("target")), waiting);
+            progress.line().restore(entry.getString("target"), entry.getList("queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList());
             ledger.players.put(entry.getUUID("id"), progress);
         }
         return ledger;
@@ -92,6 +91,8 @@ public final class ResearchLedger extends SavedData {
                     points.putInt(node.id(), progress.saved(node));
                 }
             }
+            progress.unknownDone().forEach(id -> done.add(StringTag.valueOf(id)));
+            progress.unknownPoints().forEach(points::putInt);
             saved.put("done", done);
             saved.put("points", points);
             saved.putInt("age", progress.age());
@@ -101,9 +102,7 @@ public final class ResearchLedger extends SavedData {
                 saved.putString("target", progress.line().target().id());
             }
             ListTag waiting = new ListTag();
-            for (ResearchNode node : progress.line().waiting()) {
-                waiting.add(StringTag.valueOf(node.id()));
-            }
+            progress.line().saved().forEach(id -> waiting.add(StringTag.valueOf(id)));
             saved.put("queue", waiting);
             list.add(saved);
         }
@@ -116,10 +115,10 @@ public final class ResearchLedger extends SavedData {
         return players.computeIfAbsent(player, id -> new ResearchProgress());
     }
 
-    /** The projects this player has finished, one bit each. */
-    public long mask(UUID player) {
+    /** The projects this player has finished. */
+    public ResearchSet mask(UUID player) {
         ResearchProgress progress = player == null ? null : players.get(player);
-        return progress == null ? 0 : progress.mask();
+        return progress == null ? ResearchSet.EMPTY : progress.mask();
     }
 
     public boolean has(UUID player, ResearchNode node) {
@@ -199,6 +198,15 @@ public final class ResearchLedger extends SavedData {
             setDirty();
         }
         return changed;
+    }
+
+    /** Lets go of the projects of a newer version too. */
+    void forgetUnknown(UUID player) {
+        ResearchProgress progress = player == null ? null : players.get(player);
+        if (progress != null) {
+            progress.forgetUnknown();
+            setDirty();
+        }
     }
 
     public boolean forget(UUID player, ResearchNode node) {

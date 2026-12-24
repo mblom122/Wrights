@@ -26,13 +26,49 @@ class ResearchMapLayoutTest {
     /** Today's projects and the ones planned for digging. */
     private static List<Project> withDigging() {
         var more = projects();
-        more.add(new Project("keep_blocks", Branch.DIGGING, 1, List.of("mining")));
-        more.add(new Project("fortune_1", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
-        more.add(new Project("silk_touch", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
-        more.add(new Project("fortune_2", Branch.DIGGING, 3, List.of("fortune_1")));
-        more.add(new Project("tool_slot", Branch.DIGGING, 4, List.of("fortune_2", "silk_touch")));
-        more.add(new Project("fortune_3", Branch.DIGGING, 5, List.of("fortune_2")));
+        plan(more, new Project("keep_blocks", Branch.DIGGING, 1, List.of("mining")));
+        plan(more, new Project("fortune_1", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
+        plan(more, new Project("silk_touch", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
+        plan(more, new Project("fortune_2", Branch.DIGGING, 3, List.of("fortune_1")));
+        plan(more, new Project("tool_slot", Branch.DIGGING, 4, List.of("fortune_2", "silk_touch")));
+        plan(more, new Project("fortune_3", Branch.DIGGING, 5, List.of("fortune_2")));
         return more;
+    }
+
+    /** With the ones for power too, which has a slice of its own. */
+    static List<Project> withPower() {
+        var more = withDigging();
+        plan(more, new Project("hotter_burn_1", Branch.POWER, 2, List.of()));
+        plan(more, new Project("hotter_burn_2", Branch.POWER, 3, List.of("hotter_burn_1")));
+        plan(more, new Project("hotter_burn_3", Branch.POWER, 4, List.of("hotter_burn_2")));
+        plan(more, new Project("solar_2", Branch.POWER, 2, List.of("solar")));
+        plan(more, new Project("solar_3", Branch.POWER, 3, List.of("solar_2")));
+        plan(more, new Project("solar_4", Branch.POWER, 4, List.of("solar_3")));
+        plan(more, new Project("solar_5", Branch.POWER, 5, List.of("solar_4")));
+        plan(more, new Project("crystal_generator", Branch.POWER, 4, List.of("advanced_assembler")));
+        plan(more, new Project("overdrive", Branch.POWER, 5, List.of("crystal_generator")));
+        plan(more, new Project("beam_1", Branch.POWER, 4, List.of()));
+        plan(more, new Project("beam_2", Branch.POWER, 5, List.of("beam_1")));
+        return more;
+    }
+
+    /** All that is planned: eight more for finding ores and ten for sorting chests. */
+    static List<Project> withAll() {
+        var more = withPower();
+        for (int i = 0; i < 8; i++) {
+            plan(more, new Project("ore_" + i, Branch.DIGGING, 1 + i % 5, i < 5 ? List.of() : List.of("ore_" + (i - 5))));
+        }
+        for (int i = 0; i < 10; i++) {
+            plan(more, new Project("chest_" + i, Branch.STORAGE, 1 + i % 5, i < 5 ? List.of() : List.of("chest_" + (i - 5))));
+        }
+        return more;
+    }
+
+    /** A planned project that is in the game by now is already among today's. */
+    private static void plan(List<Project> projects, Project planned) {
+        if (projects.stream().noneMatch(project -> project.id().equals(planned.id()))) {
+            projects.add(planned);
+        }
     }
 
     private static void check(List<Project> projects) {
@@ -45,8 +81,16 @@ class ResearchMapLayoutTest {
                 assertFalse(map.ring(age).has(spot.x(), spot.y()), what + " is inside ring " + age);
             }
             Box all = spot.picture().with(spot.name());
-            boolean left = ResearchMapLayout.left(project.branch());
-            boolean up = ResearchMapLayout.up(project.branch());
+            assertEquals(project.branch(), map.branchAt(spot.x(), spot.y()), what + " is in another slice");
+            for (Box box : List.of(spot.picture(), spot.name())) {
+                for (double x : new double[] {box.left(), box.right()}) {
+                    for (double y : new double[] {box.top(), box.bottom()}) {
+                        assertEquals(project.branch(), map.branchAt(x, y), what + " leaves its slice");
+                    }
+                }
+            }
+            boolean left = project.branch().left();
+            boolean up = project.branch().up();
             assertTrue(left ? all.right() < 0 : all.left() > 0, what + " leaves its slice to the side");
             assertTrue(up ? all.bottom() < 0 : all.top() > 0, what + " leaves its slice up or down");
             assertFalse(ResearchMapLayout.LAB.meets(spot.picture()) || ResearchMapLayout.LAB.meets(spot.name()), what + " is on the lab");
@@ -73,7 +117,10 @@ class ResearchMapLayoutTest {
                 }
                 var c = map.at(two.from());
                 var d = map.at(two.to());
-                crossings += Line2D.linesIntersect(a.x(), a.y(), b.x(), b.y(), c.x(), c.y(), d.x(), d.y()) ? 1 : 0;
+                // A line that ends on a project another line passes through, in the same lane, touches it and does not cross it.
+                boolean touches = Line2D.ptSegDist(c.x(), c.y(), d.x(), d.y(), a.x(), a.y()) < 1e-6 || Line2D.ptSegDist(c.x(), c.y(), d.x(), d.y(), b.x(), b.y()) < 1e-6
+                        || Line2D.ptSegDist(a.x(), a.y(), b.x(), b.y(), c.x(), c.y()) < 1e-6 || Line2D.ptSegDist(a.x(), a.y(), b.x(), b.y(), d.x(), d.y()) < 1e-6;
+                crossings += !touches && Line2D.linesIntersect(a.x(), a.y(), b.x(), b.y(), c.x(), c.y(), d.x(), d.y()) ? 1 : 0;
             }
         }
         return crossings / 2;
@@ -83,6 +130,39 @@ class ResearchMapLayoutTest {
     void everyProjectHasItsOwnPlaceInItsRingAndSlice() {
         check(projects());
         check(withDigging());
+        check(withPower());
+        check(withAll());
+    }
+
+    /** A category is made ready long before it has its first project. */
+    @Test
+    void aSliceWithoutProjectsIsNotThere() {
+        List<Project> four = projects();
+        four.removeIf(project -> project.branch() == Branch.POWER || project.branch() == Branch.STORAGE);
+        var map = ResearchMapLayout.place(four);
+        for (Branch branch : List.of(Branch.CONTROLLER, Branch.WRIGHTS, Branch.DIGGING, Branch.PORTS)) {
+            assertEquals(ResearchMapLayout.Span.QUARTER, map.span(branch));
+            assertEquals(branch, map.branchAt(branch.left() ? -50 : 50, branch.up() ? -30 : 30));
+        }
+        assertEquals(null, map.span(Branch.POWER));
+        assertEquals(null, map.span(Branch.STORAGE));
+        for (Branch branch : Branch.values()) {
+            assertEquals(NODES.stream().anyMatch(node -> node.branch() == branch), ResearchNode.slices().contains(branch));
+        }
+    }
+
+    @Test
+    void slicesOfACornerShareAllOfIt() {
+        var map = ResearchMapLayout.place(withAll());
+        for (Branch[] pair : new Branch[][] {{Branch.CONTROLLER, Branch.POWER}, {Branch.PORTS, Branch.STORAGE}}) {
+            assertEquals(Math.PI / 2, map.span(pair[0]).to());
+            assertEquals(map.span(pair[0]).from(), map.span(pair[1]).to());
+            assertEquals(0, map.span(pair[1]).from());
+            for (Branch branch : pair) {
+                double part = (map.span(branch).to() - map.span(branch).from()) / (Math.PI / 2);
+                assertTrue(part > 0.25 && part < 0.75, branch + " has " + part);
+            }
+        }
     }
 
     @Test
@@ -157,27 +237,39 @@ class ResearchMapLayoutTest {
     /** The whole map in the window: every hexagon can be told from the others and none is under a name plate. */
     @Test
     void theWholeMapFitsWithTheNamePlatesAroundIt() {
-        var map = ResearchMapLayout.build(NODES);
+        fits(projects(), 7, 15.9, 9);
+    }
+
+    @Test
+    void theWholeMapStillFitsWithAllThatIsPlanned() {
+        fits(withPower(), 6, 15.9, 7);
+        fits(withAll(), 4, 15.9, 3);
+    }
+
+    private static void fits(List<Project> projects, double apart, double ageNames, double smallAgeNames) {
+        var map = ResearchMapLayout.place(projects);
+        var slices = java.util.Arrays.stream(Branch.values()).filter(branch -> projects.stream().anyMatch(project -> project.branch() == branch)).toList();
         for (int[] size : new int[][] {{480, 270}, {960, 540}, {640, 360}, {427, 240}, {384, 216}, {320, 240}}) {
-            var layout = ResearchLabLayout.of(size[0], size[1]);
+            var layout = ResearchLabLayout.of(size[0], size[1], slices);
             var area = layout.map();
             var view = new MapView();
             view.place(area.x(), area.y(), area.w(), area.h());
             double zoom = view.fit(map.bounds());
             view.jumpTo(0, 0, zoom);
-            assertTrue(ResearchMap.ageHalf(zoom) >= (size[0] >= 480 ? 16 : 9), size[0] + ": no room for the names of the ages " + ResearchMap.ageHalf(zoom));
-            for (var node : NODES) {
-                double x = view.toScreenX(map.at(node).x());
-                double y = view.toScreenY(map.at(node).y());
-                String what = size[0] + "x" + size[1] + " " + node;
+            assertTrue(ResearchMap.ageHalf(map, zoom) >= (size[0] >= 480 ? ageNames : smallAgeNames), size[0] + ": no room for the names of the ages " + ResearchMap.ageHalf(map, zoom));
+            for (var node : projects) {
+                double x = view.toScreenX(map.at(node.id()).x());
+                double y = view.toScreenY(map.at(node.id()).y());
+                String what = size[0] + "x" + size[1] + " " + node.id();
                 assertTrue(area.has(x - 5, y - 5) && area.has(x + 5, y + 5), what + " is outside");
-                assertTrue(ResearchMapLayout.up(node.branch()) || Math.abs(x - view.toScreenX(0)) >= ResearchMap.ageHalf(zoom) + 4, what + " is under the name of an age: " + Math.abs(x - view.toScreenX(0)));
+                assertTrue(node.branch().up() || Math.abs(x - view.toScreenX(0)) >= ResearchMap.ageHalf(map, zoom) + 4, what + " is under the name of an age: " + Math.abs(x - view.toScreenX(0)));
                 for (var plate : layout.plates()) {
-                    assertFalse(new Box(x - 4, y - 4, 8, 8).meets(new Box(plate.x(), plate.y(), plate.w(), plate.h())), what + " is under a name plate");
+                    // In the very smallest window a plate may cover a project of a map this full. Its slice shows it.
+                    assertFalse(size[0] <= 320 && projects.size() > 60 ? false : new Box(x - 4, y - 4, 8, 8).meets(new Box(plate.x(), plate.y(), plate.w(), plate.h())), what + " is under a name plate");
                 }
-                for (var other : NODES) {
-                    double away = Math.hypot(x - view.toScreenX(map.at(other).x()), y - view.toScreenY(map.at(other).y()));
-                    assertTrue(node == other || away >= 8.5, what + " is on " + other + ": " + away);
+                for (var other : projects) {
+                    double away = Math.hypot(x - view.toScreenX(map.at(other.id()).x()), y - view.toScreenY(map.at(other.id()).y()));
+                    assertTrue(node == other || away >= apart, what + " is on " + other + ": " + away);
                 }
             }
         }

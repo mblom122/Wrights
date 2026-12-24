@@ -14,14 +14,14 @@ class ResearchLineTest {
     @Test
     void theFirstProjectInTheQueueStartsAtOnce() {
         ResearchLine line = new ResearchLine();
-        line.toggle(ResearchNode.MINING, 0, 5, 5);
-        line.toggle(ResearchNode.SOLAR, 0, 5, 5);
+        line.toggle(ResearchNode.MINING, ResearchSet.EMPTY, 5, 5);
+        line.toggle(ResearchNode.SOLAR, ResearchSet.EMPTY, 5, 5);
         assertSame(ResearchNode.MINING, line.target());
         assertEquals(List.of(ResearchNode.SOLAR), line.waiting());
-        line.pick(ResearchNode.SOLAR, 0, 5, 5);
+        line.pick(ResearchNode.SOLAR, ResearchSet.EMPTY, 5, 5);
         assertSame(ResearchNode.SOLAR, line.target());
         assertEquals(List.of(ResearchNode.MINING), line.waiting());
-        line.pick(ResearchNode.SOLAR, 0, 5, 5);
+        line.pick(ResearchNode.SOLAR, ResearchSet.EMPTY, 5, 5);
         assertSame(ResearchNode.MINING, line.target());
         assertTrue(line.waiting().isEmpty());
     }
@@ -30,8 +30,8 @@ class ResearchLineTest {
     @Test
     void oldQueuesAreAddedAtTheEnd() {
         ResearchLine line = new ResearchLine();
-        line.merge(List.of(ResearchNode.MINING, ResearchNode.SOLAR), ResearchNode.KINETIC.bit(), 5);
-        line.merge(List.of(ResearchNode.SOLAR, ResearchNode.KINETIC, ResearchNode.CHASSIS_RANGER, ResearchNode.CHASSIS_VECTOR), ResearchNode.KINETIC.bit(), 5);
+        line.merge(List.of(ResearchNode.MINING, ResearchNode.SOLAR), ResearchSet.of(ResearchNode.KINETIC), 5);
+        line.merge(List.of(ResearchNode.SOLAR, ResearchNode.KINETIC, ResearchNode.CHASSIS_RANGER, ResearchNode.CHASSIS_VECTOR), ResearchSet.of(ResearchNode.KINETIC), 5);
         assertSame(ResearchNode.MINING, line.target());
         assertEquals(List.of(ResearchNode.SOLAR, ResearchNode.CHASSIS_RANGER, ResearchNode.CHASSIS_VECTOR), line.waiting());
     }
@@ -39,31 +39,31 @@ class ResearchLineTest {
     @Test
     void aProjectOfALaterAgeWaitsAndLetsAnotherGoFirst() {
         ResearchLine line = new ResearchLine();
-        line.merge(List.of(ResearchNode.CORE_RANGER, ResearchNode.MINING), 0, 1);
+        line.merge(List.of(ResearchNode.CORE_RANGER, ResearchNode.MINING), ResearchSet.EMPTY, 1);
         assertSame(ResearchNode.MINING, line.target());
         assertEquals(List.of(ResearchNode.CORE_RANGER), line.waiting());
-        line.settle(ResearchNode.MINING.bit(), 1);
+        line.settle(ResearchSet.of(ResearchNode.MINING), 1);
         assertNull(line.target());
         assertEquals(List.of(ResearchNode.CORE_RANGER), line.waiting());
-        line.settle(ResearchNode.MINING.bit(), 2);
+        line.settle(ResearchSet.of(ResearchNode.MINING), 2);
         assertSame(ResearchNode.CORE_RANGER, line.target());
     }
 
     @Test
     void aFinishedProjectLeavesTheQueueWhereverItIs() {
         ResearchLine line = new ResearchLine();
-        line.merge(List.of(ResearchNode.MINING, ResearchNode.SOLAR, ResearchNode.KINETIC), 0, 5);
-        assertTrue(line.settle(ResearchNode.SOLAR.bit(), 5));
+        line.merge(List.of(ResearchNode.MINING, ResearchNode.SOLAR, ResearchNode.KINETIC), ResearchSet.EMPTY, 5);
+        assertTrue(line.settle(ResearchSet.of(ResearchNode.SOLAR), 5));
         assertSame(ResearchNode.MINING, line.target());
         assertEquals(List.of(ResearchNode.KINETIC), line.waiting());
-        assertFalse(line.settle(ResearchNode.SOLAR.bit(), 5), "Nothing more to change");
+        assertFalse(line.settle(ResearchSet.of(ResearchNode.SOLAR), 5), "Nothing more to change");
     }
 
     @Test
     void aProjectBeyondTheLabCannotBeAddedThere() {
         ResearchLine line = new ResearchLine();
-        assertFalse(line.toggle(ResearchNode.CORE_RANGER, 0, 1, 5));
-        assertFalse(line.pick(ResearchNode.CORE_RANGER, 0, 1, 5));
+        assertFalse(line.toggle(ResearchNode.CORE_RANGER, ResearchSet.EMPTY, 1, 5));
+        assertFalse(line.pick(ResearchNode.CORE_RANGER, ResearchSet.EMPTY, 1, 5));
         assertTrue(line.empty());
     }
 
@@ -71,9 +71,9 @@ class ResearchLineTest {
     @Test
     void aBasicLabChangesTheSameQueue() {
         ResearchLine line = new ResearchLine();
-        long mask = ResearchNode.CORE_RANGER.bit();
+        ResearchSet mask = ResearchSet.of(ResearchNode.CORE_RANGER);
         assertTrue(line.toggle(ResearchNode.CORE_VECTOR, mask, 3, 5));
-        assertFalse(line.toggle(ResearchNode.CHASSIS_VECTOR, mask | ResearchNode.CHASSIS_RANGER.bit(), 3, 2));
+        assertFalse(line.toggle(ResearchNode.CHASSIS_VECTOR, mask.with(ResearchNode.CHASSIS_RANGER), 3, 2));
         assertTrue(line.toggle(ResearchNode.MINING, mask, 3, 2));
         assertSame(ResearchNode.CORE_VECTOR, line.target());
         assertTrue(line.pick(ResearchNode.CORE_VECTOR, mask, 3, 2), "It cannot stop it");
@@ -83,8 +83,8 @@ class ResearchLineTest {
     @Test
     void whatNeedsAProjectGoesOutWithIt() {
         ResearchLine line = new ResearchLine();
-        line.merge(List.of(ResearchNode.MINING, ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.SOLAR), 0, 5);
-        line.toggle(ResearchNode.SHAPE, 0, 5, 5);
+        line.merge(List.of(ResearchNode.MINING, ResearchNode.SHAPE, ResearchNode.EXCHANGE, ResearchNode.SOLAR), ResearchSet.EMPTY, 5);
+        line.toggle(ResearchNode.SHAPE, ResearchSet.EMPTY, 5, 5);
         assertSame(ResearchNode.MINING, line.target());
         assertEquals(List.of(ResearchNode.SOLAR), line.waiting());
     }

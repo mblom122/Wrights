@@ -47,7 +47,7 @@ public final class Ages {
     }
 
     /** How many of an age's projects are found. */
-    public static int found(int age, long mask) {
+    public static int found(int age, ResearchSet mask) {
         int found = 0;
         for (ResearchNode node : ResearchNode.ofAge(age)) {
             found += node.done(mask) ? 1 : 0;

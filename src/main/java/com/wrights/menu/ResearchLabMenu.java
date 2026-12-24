@@ -191,14 +191,9 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return ResearchNode.at(data.get(ResearchLabBlockEntity.DATA_TARGET) - 1);
     }
 
-    /** The owner's finished projects, one bit each. */
-    public long doneMask() {
-        long mask = 0L;
-        for (int word = 0; word < ResearchLabBlockEntity.DONE_WORDS; word++) {
-            long part = data.get(ResearchLabBlockEntity.DATA_DONE + word) & ((1 << ResearchLabBlockEntity.DONE_BITS) - 1);
-            mask |= part << (word * ResearchLabBlockEntity.DONE_BITS);
-        }
-        return mask;
+    /** The owner's finished projects. */
+    public com.wrights.research.ResearchSet doneMask() {
+        return com.wrights.research.ResearchSet.ofParts(ResearchLabBlockEntity.DONE_WORDS, word -> data.get(ResearchLabBlockEntity.DATA_DONE + word));
     }
 
     /** The age the owner has reached. */
@@ -231,7 +226,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     }
 
     /** Button ids: action times {@link #ACTIONS} plus the project's index. */
-    public static final int ACTIONS = 64;
+    public static final int ACTIONS = 10_000;
     public static final int PICK = 0;
     public static final int QUEUE = 1;
     public static final int UP = 2;

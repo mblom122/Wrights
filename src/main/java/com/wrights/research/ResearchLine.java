@@ -11,6 +11,7 @@ import java.util.List;
 public final class ResearchLine {
     private ResearchNode target;
     private final List<ResearchNode> waiting = new ArrayList<>();
+    private final List<Unknown> unknown = new ArrayList<>();
 
     /** The project being researched, or null. */
     public ResearchNode target() {
@@ -23,7 +24,7 @@ public final class ResearchLine {
     }
 
     public boolean empty() {
-        return target == null && waiting.isEmpty();
+        return target == null && waiting.isEmpty() && unknown.isEmpty();
     }
 
     boolean has(ResearchNode node) {
@@ -37,7 +38,7 @@ public final class ResearchLine {
      * @param age    the player's age
      * @param labAge the last age the lab it is picked in can do
      */
-    public boolean pick(ResearchNode node, long mask, int age, int labAge) {
+    public boolean pick(ResearchNode node, ResearchSet mask, int age, int labAge) {
         if (!ResearchQueue.canPick(node, mask, Math.min(age, labAge), target)) {
             return false;
         }
@@ -55,7 +56,7 @@ public final class ResearchLine {
     }
 
     /** Puts a project last in the queue, or takes it out. It may wait for one that is ahead of it. False when nothing changed. */
-    public boolean toggle(ResearchNode node, long mask, int age, int labAge) {
+    public boolean toggle(ResearchNode node, ResearchSet mask, int age, int labAge) {
         if (node == null || node == target) {
             return false;
         }
@@ -70,7 +71,7 @@ public final class ResearchLine {
     }
 
     /** One place sooner or later. False when that would put it before a project it needs. */
-    public boolean move(ResearchNode node, boolean up, long mask) {
+    public boolean move(ResearchNode node, boolean up, ResearchSet mask) {
         List<ResearchNode> moved = ResearchQueue.moved(waiting, node, up, mask, target);
         if (moved == null) {
             return false;
@@ -81,7 +82,7 @@ public final class ResearchLine {
     }
 
     /** Adds projects at the end, each once and none that is done: the queue of a lab from before all labs shared one. */
-    public void merge(Collection<ResearchNode> old, long mask, int age) {
+    public void merge(Collection<ResearchNode> old, ResearchSet mask, int age) {
         for (ResearchNode node : old) {
             if (node != null && !node.done(mask) && !has(node)) {
                 waiting.add(node);
@@ -91,7 +92,7 @@ public final class ResearchLine {
     }
 
     /** Lets go of what is done or out of reach, and starts the next project when none is running. True when that changed anything. */
-    public boolean settle(long mask, int age) {
+    public boolean settle(ResearchSet mask, int age) {
         boolean changed = waiting.removeIf(node -> node.done(mask));
         ResearchNode late = null;
         if (target != null && !target.available(mask, age)) {
@@ -118,14 +119,39 @@ public final class ResearchLine {
         return changed || target != null;
     }
 
-    /** For loading. */
-    void restore(ResearchNode now, Collection<ResearchNode> after) {
-        target = now;
+    /** For loading, by the names they were saved under. One this version does not know is kept with its place in the queue. */
+    void restore(String now, Collection<String> after) {
+        target = ResearchNode.byId(now);
         waiting.clear();
-        for (ResearchNode node : after) {
-            if (node != null && !has(node)) {
+        unknown.clear();
+        int place = 0;
+        if (target == null && !now.isEmpty() && ResearchNode.retired(now).isEmpty()) {
+            unknown.add(new Unknown(now, place++));
+        }
+        for (String id : after) {
+            ResearchNode node = ResearchNode.byId(id);
+            if (node == null && ResearchNode.retired(id).isEmpty()) {
+                unknown.add(new Unknown(id, place++));
+            } else if (node != null && !has(node)) {
                 waiting.add(node);
+                place++;
             }
         }
+    }
+
+    /** For saving: the names of what waits, with the unknown ones where they were. */
+    List<String> saved() {
+        List<String> ids = new ArrayList<>();
+        waiting.forEach(node -> ids.add(node.id()));
+        unknown.forEach(project -> ids.add(Math.min(project.place(), ids.size()), project.id()));
+        return ids;
+    }
+
+    void forgetUnknown() {
+        unknown.clear();
+    }
+
+    /** A project of a newer version, and its place in the queue. */
+    private record Unknown(String id, int place) {
     }
 }

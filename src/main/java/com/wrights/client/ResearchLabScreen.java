@@ -47,7 +47,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     private static final int DOUBLE_CLICK = 300;
     private static final int TIP_W = 200;
 
-    private static final Branch[] BRANCHES = Branch.values();
+    private static final List<Branch> BRANCHES = ResearchNode.slices();
 
     private final ResearchMap map = new ResearchMap();
     private final ResearchArt art = new ResearchArt();
@@ -73,7 +73,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     private static ResearchNode asked;
 
     private boolean started;
-    private long knownMask;
+    private com.wrights.research.ResearchSet knownMask = com.wrights.research.ResearchSet.EMPTY;
     private int knownAge;
     private List<ResearchNode> fresh = List.of();
     private long freshUntil;
@@ -215,14 +215,16 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         Area title = layout.title();
         draw.text(text("title"), title.x(), title.y() + 6, title.w(), 1.1F, HoloStyle.TEXT);
         for (Branch branch : BRANCHES) {
-            Area at = layout.branches().get(branch.ordinal());
+            Area at = layout.branches().get(BRANCHES.indexOf(branch));
             draw.button(at.x(), at.y(), at.w(), at.h(), branch == map.slice(), at.has(mouseX, mouseY));
             boolean named = at.w() >= ResearchLabLayout.NAMED_BRANCH;
-            float x = named ? at.x() + 12 : at.x() + at.w() / 2F;
+            // Many buttons are narrower, and leave less round the picture.
+            int side = at.w() >= 70 ? 23 : 17;
+            float x = named ? at.x() + (side == 23 ? 12 : 9) : at.x() + at.w() / 2F;
             draw.rect(at.x() + 4, at.y() + at.h() - 3, at.w() - 8, 1.5F, ResearchMap.color(branch));
             branchPicture(draw, branch, x, at.y() + at.h() / 2F - 1, 15);
             if (named) {
-                draw.text(Component.translatable(branch.nameKey()), at.x() + 23, at.y() + 5, at.w() - 27, 0.9F, HoloStyle.TEXT);
+                draw.text(Component.translatable(branch.nameKey()), at.x() + side, at.y() + 5, at.w() - side - 3, 0.9F, HoloStyle.TEXT);
             }
         }
         Area at = layout.samples();
@@ -259,7 +261,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     @Nullable
     private Branch overSlice(double mouseX, double mouseY) {
         for (Branch branch : BRANCHES) {
-            if (layout.branches().get(branch.ordinal()).has(mouseX, mouseY) || map.whole() && !queueOpen && layout.plates().get(branch.ordinal()).has(mouseX, mouseY)) {
+            if (layout.branches().get(BRANCHES.indexOf(branch)).has(mouseX, mouseY) || map.whole() && !queueOpen && layout.plates().get(BRANCHES.indexOf(branch)).has(mouseX, mouseY)) {
                 return branch;
             }
         }
@@ -281,7 +283,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         Area window = layout.map();
         if (map.whole()) {
             for (Branch branch : BRANCHES) {
-                Area at = layout.plates().get(branch.ordinal());
+                Area at = layout.plates().get(BRANCHES.indexOf(branch));
                 Area panel = layout.samplePanel();
                 // The pictures on the plates lie so high that they would show through the open samples.
                 if (!samplesOpen || at.x() + at.w() <= panel.x() || at.y() >= panel.y() + panel.h()) {
@@ -291,7 +293,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         } else {
             // The card says what category its project is of.
             if (map.slice() != null && selected == null && !samplesOpen) {
-                plate(draw, map.slice(), layout.plates().get(1), false);
+                plate(draw, map.slice(), layout.open(), false);
             }
             Area out = layout.zoomOut();
             Area in = layout.zoomIn();
@@ -320,8 +322,12 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         int color = ResearchMap.color(branch);
         draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, hover ? HoloStyle.TEXT : color);
         draw.graphics.flush();
-        branchPicture(draw, branch, at.x() + 13, at.y() + at.h() / 2F, 16);
-        draw.text(Component.translatable(branch.nameKey()), at.x() + 25, at.y() + 4, at.w() - 29, 1F, color);
+        boolean small = at.h() < ResearchLabLayout.PLATE_H;
+        branchPicture(draw, branch, at.x() + (small ? 9 : 13), at.y() + at.h() / 2F, small ? 11 : 16);
+        draw.text(Component.translatable(branch.nameKey()), at.x() + (small ? 17 : 25), at.y() + (small ? 3 : 4), at.w() - (small ? 20 : 29), 1F, color);
+        if (small) {
+            return;
+        }
         int ready = rules.ready(branch);
         draw.text(text("ready", ready), at.x() + 25, at.y() + 14, at.w() - 29, 0.8F, ready > 0 ? HoloStyle.TEXT : HoloStyle.MUTED);
     }
@@ -777,7 +783,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             return List.of(text("queue_more"));
         }
         for (Branch branch : BRANCHES) {
-            if (layout.branches().get(branch.ordinal()).has(mouseX, mouseY) || map.whole() && !queueOpen && layout.plates().get(branch.ordinal()).has(mouseX, mouseY)) {
+            if (layout.branches().get(BRANCHES.indexOf(branch)).has(mouseX, mouseY) || map.whole() && !queueOpen && layout.plates().get(BRANCHES.indexOf(branch)).has(mouseX, mouseY)) {
                 return ResearchMap.tip(branch, rules, branch == map.slice());
             }
         }
@@ -890,7 +896,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             return;
         }
         for (Branch branch : BRANCHES) {
-            if (layout.branches().get(branch.ordinal()).has(mouseX, mouseY)) {
+            if (layout.branches().get(BRANCHES.indexOf(branch)).has(mouseX, mouseY)) {
                 if (map.slice() == branch) {
                     home();
                 } else {
@@ -898,7 +904,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 }
                 return;
             }
-            if (map.whole() && layout.plates().get(branch.ordinal()).has(mouseX, mouseY)) {
+            if (map.whole() && layout.plates().get(BRANCHES.indexOf(branch)).has(mouseX, mouseY)) {
                 openSlice(branch);
                 return;
             }
@@ -1102,7 +1108,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             }
             return;
         }
-        if (map.on(mouseX, mouseY) && map.sliceAt(mouseX, mouseY) != map.slice()) {
+        if (map.on(mouseX, mouseY) && map.sliceAt(mouseX, mouseY) != null && map.sliceAt(mouseX, mouseY) != map.slice()) {
             openSlice(map.sliceAt(mouseX, mouseY));
             return;
         }

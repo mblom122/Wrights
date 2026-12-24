@@ -10,6 +10,8 @@ import com.wrights.research.ResearchNode;
  */
 public record LabDisplay(ResearchNode project, int samples, int sampleAge, int tenths, ResearchNode waiting) {
     public static final int MOST = 2;
+    /** Projects it can tell apart. */
+    static final int PROJECTS = 0x7FF;
     public static final LabDisplay OFF = new LabDisplay(null, 0, 0, 0);
 
     public LabDisplay(ResearchNode project, int samples, int sampleAge, int tenths) {
@@ -29,12 +31,12 @@ public record LabDisplay(ResearchNode project, int samples, int sampleAge, int t
     }
 
     public int pack() {
-        return (project == null ? 0 : project.ordinal() + 1) | samples << 8 | sampleAge << 10 | tenths << 13
-                | (waiting == null ? 0 : waiting.ordinal() + 1) << 17;
+        return (project == null ? 0 : project.ordinal() + 1) | (waiting == null ? 0 : waiting.ordinal() + 1) << 11
+                | samples << 22 | sampleAge << 24 | tenths << 27;
     }
 
     public static LabDisplay unpack(int packed) {
-        return new LabDisplay(ResearchNode.at((packed & 0xFF) - 1), packed >> 8 & 0x3, packed >> 10 & 0x7, packed >> 13 & 0xF,
-                ResearchNode.at((packed >> 17 & 0xFF) - 1));
+        return new LabDisplay(ResearchNode.at((packed & PROJECTS) - 1), packed >> 22 & 0x3, packed >> 24 & 0x7, packed >> 27 & 0xF,
+                ResearchNode.at((packed >> 11 & PROJECTS) - 1));
     }
 }

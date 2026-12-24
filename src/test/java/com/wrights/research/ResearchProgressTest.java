@@ -31,55 +31,55 @@ class ResearchProgressTest {
 
     @Test
     void aProjectWithNothingAboveItCanStartAtOnce() {
-        assertTrue(ResearchNode.MINING.available(0));
-        assertTrue(ResearchNode.MODULES.available(0));
-        assertTrue(ResearchNode.SOLAR.available(0));
-        assertTrue(ResearchNode.PERSONAL_PORT.available(0));
-        assertTrue(ResearchNode.ENERGY_UPGRADE_1.available(0));
-        assertTrue(ResearchNode.BAY_UPGRADE_1.available(0));
-        assertTrue(ResearchNode.CHASSIS_RANGER.available(0));
+        assertTrue(ResearchNode.MINING.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.MODULES.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.SOLAR.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.PERSONAL_PORT.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.ENERGY_UPGRADE_1.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.BAY_UPGRADE_1.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.CHASSIS_RANGER.available(ResearchSet.EMPTY));
     }
 
     @Test
     void buildToolsUnlockInTwoSteps() {
-        assertTrue(ResearchNode.SHAPE.available(0));
-        assertTrue(ResearchNode.BLUEPRINTS.available(0));
-        assertFalse(ResearchNode.EXCHANGE.available(ResearchNode.BLUEPRINTS.bit()));
-        assertTrue(ResearchNode.EXCHANGE.available(ResearchNode.SHAPE.bit()));
-        assertFalse(ResearchNode.MIRROR.available(ResearchNode.SHAPE.bit()));
-        assertTrue(ResearchNode.MIRROR.available(ResearchNode.BLUEPRINTS.bit()));
+        assertTrue(ResearchNode.SHAPE.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.BLUEPRINTS.available(ResearchSet.EMPTY));
+        assertFalse(ResearchNode.EXCHANGE.available(ResearchSet.of(ResearchNode.BLUEPRINTS)));
+        assertTrue(ResearchNode.EXCHANGE.available(ResearchSet.of(ResearchNode.SHAPE)));
+        assertFalse(ResearchNode.MIRROR.available(ResearchSet.of(ResearchNode.SHAPE)));
+        assertTrue(ResearchNode.MIRROR.available(ResearchSet.of(ResearchNode.BLUEPRINTS)));
     }
 
     @Test
     void aProjectWaitsForEverythingItBuildsOn() {
-        assertFalse(ResearchNode.SCANNING.available(0));
-        assertFalse(ResearchNode.SCANNING.available(ResearchNode.MINING.bit()));
-        assertFalse(ResearchNode.SCANNING.available(ResearchNode.MODULES.bit()));
-        assertTrue(ResearchNode.SCANNING.available(ResearchNode.MINING.bit() | ResearchNode.MODULES.bit()));
-        assertFalse(ResearchNode.ENERGY_UPGRADE_3.available(0));
-        assertTrue(ResearchNode.ENERGY_UPGRADE_3.available(ResearchNode.ENERGY_UPGRADE_2.bit()));
-        assertFalse(ResearchNode.ENERGY_UPGRADE_2.available(0));
-        assertTrue(ResearchNode.ENERGY_UPGRADE_2.available(ResearchNode.ENERGY_UPGRADE_1.bit()));
-        assertFalse(ResearchNode.BAY_UPGRADE_2.available(ResearchNode.ENERGY_UPGRADE_1.bit()));
-        assertTrue(ResearchNode.BAY_UPGRADE_2.available(ResearchNode.BAY_UPGRADE_1.bit()));
-        assertFalse(ResearchNode.ROTOR_VECTOR.available(0));
-        assertTrue(ResearchNode.ROTOR_VECTOR.available(ResearchNode.ROTOR_RANGER.bit()));
+        assertFalse(ResearchNode.SCANNING.available(ResearchSet.EMPTY));
+        assertFalse(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING)));
+        assertFalse(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MODULES)));
+        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING, ResearchNode.MODULES)));
+        assertFalse(ResearchNode.ENERGY_UPGRADE_3.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.ENERGY_UPGRADE_3.available(ResearchSet.of(ResearchNode.ENERGY_UPGRADE_2)));
+        assertFalse(ResearchNode.ENERGY_UPGRADE_2.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.ENERGY_UPGRADE_2.available(ResearchSet.of(ResearchNode.ENERGY_UPGRADE_1)));
+        assertFalse(ResearchNode.BAY_UPGRADE_2.available(ResearchSet.of(ResearchNode.ENERGY_UPGRADE_1)));
+        assertTrue(ResearchNode.BAY_UPGRADE_2.available(ResearchSet.of(ResearchNode.BAY_UPGRADE_1)));
+        assertFalse(ResearchNode.ROTOR_VECTOR.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.ROTOR_VECTOR.available(ResearchSet.of(ResearchNode.ROTOR_RANGER)));
     }
 
     @Test
     void theAdvancedAssemblerComesAfterVectorAndHyperSpeedAfterApex() {
-        long below = ResearchNode.CHASSIS_RANGER.bit();
+        ResearchSet below = ResearchSet.of(ResearchNode.CHASSIS_RANGER);
         assertFalse(ResearchNode.ADVANCED_ASSEMBLER.available(below));
-        assertTrue(ResearchNode.ADVANCED_ASSEMBLER.available(below | ResearchNode.CHASSIS_VECTOR.bit()));
-        assertFalse(ResearchNode.ASSEMBLER_HYPER.available(ResearchNode.ADVANCED_ASSEMBLER.bit()));
-        assertFalse(ResearchNode.ASSEMBLER_HYPER.available(ResearchNode.CHASSIS_APEX.bit()));
-        assertTrue(ResearchNode.ASSEMBLER_HYPER.available(ResearchNode.ADVANCED_ASSEMBLER.bit() | ResearchNode.CHASSIS_APEX.bit()));
+        assertTrue(ResearchNode.ADVANCED_ASSEMBLER.available(below.with(ResearchNode.CHASSIS_VECTOR)));
+        assertFalse(ResearchNode.ASSEMBLER_HYPER.available(ResearchSet.of(ResearchNode.ADVANCED_ASSEMBLER)));
+        assertFalse(ResearchNode.ASSEMBLER_HYPER.available(ResearchSet.of(ResearchNode.CHASSIS_APEX)));
+        assertTrue(ResearchNode.ASSEMBLER_HYPER.available(ResearchSet.of(ResearchNode.ADVANCED_ASSEMBLER, ResearchNode.CHASSIS_APEX)));
     }
 
     @Test
     void aFinishedProjectIsNoLongerOnOffer() {
-        assertFalse(ResearchNode.MINING.available(ResearchNode.MINING.bit()));
-        assertFalse(ResearchNode.MINING.available(ResearchNode.all()));
+        assertFalse(ResearchNode.MINING.available(ResearchSet.of(ResearchNode.MINING)));
+        assertFalse(ResearchNode.MINING.available(ResearchSet.all()));
     }
 
     @Test
@@ -103,12 +103,6 @@ class ResearchProgressTest {
         assertNull(ResearchNode.byId("no_such_project"));
         assertNull(ResearchNode.at(-1));
         assertNull(ResearchNode.at(ResearchNode.count()));
-    }
-
-    @Test
-    void theWholeTreeFitsInTheMask() {
-        assertTrue(ResearchNode.count() < 64);
-        assertEquals(ResearchNode.count(), Long.bitCount(ResearchNode.all()));
     }
 
     @Test

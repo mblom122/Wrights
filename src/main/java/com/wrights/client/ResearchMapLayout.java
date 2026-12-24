@@ -10,13 +10,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.wrights.research.Ages;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchNode.Branch;
 
 /**
  * Where every project goes on the research map. The lab is at 0, 0 with one ring around it for each
- * age and a slice of a quarter for each category. In its slice a project belongs to a lane, a direction
+ * age and a slice for each category that has projects: a quarter, or a part of one it shares. In its slice a project belongs to a lane, a direction
  * out from the lab, and each age is one step further out. What builds on a project follows it in its
  * lane, and the lanes are put in the order where lines cross least. The rings grow until every
  * platform and name has room, so a new project finds its own place.
@@ -39,8 +41,11 @@ final class ResearchMapLayout {
     private static final double CLEAR = 3;
     private static final double AGE_NAME = 15;
     private static final double AGE_COLUMN = 68;
-    /** From the middle to the first projects beside the names of the ages. */
-    static final double AGE_COLUMN_HALF = NAME_W / 2 + CLEAR + AGE_COLUMN;
+    /** Half the width of an age's name when the whole map is shown, and the room beside it, in pixels. */
+    static final double AGE_HALF = 16;
+    static final double AGE_ASIDE = 5;
+    /** The height of the map in a normal window, without the little space around it. */
+    private static final double WHOLE_H = 184;
     /** The least from one ring's projects to the next. */
     private static final double STEP = 80;
     /** From the last projects to the edge of the map. */
@@ -118,27 +123,50 @@ final class ResearchMapLayout {
     /** How far out the projects of each age are. */
     private final double[] rows = new double[Ages.LAST + 1];
     private final List<Line> lines = new ArrayList<>();
+    private final Map<String, Branch> branches = new HashMap<>();
+    private final Map<Branch, Span> spans = new EnumMap<>(Branch.class);
 
-    private ResearchMapLayout() {
+    /** What a slice has of its quarter, in turns from the level side to the upright one, 0 to a quarter of a circle. */
+    record Span(double from, double to) {
+        static final Span QUARTER = new Span(0, Math.PI / 2);
     }
 
-    static boolean left(Branch branch) {
-        return branch == Branch.CONTROLLER || branch == Branch.PORTS;
+    /** From the middle to the first projects beside the names of the ages. */
+    private final double column;
+
+    private ResearchMapLayout(double column) {
+        this.column = column;
     }
 
-    static boolean up(Branch branch) {
-        return branch == Branch.CONTROLLER || branch == Branch.WRIGHTS;
+    double column() {
+        return column;
     }
 
     static ResearchMapLayout build(Collection<ResearchNode> nodes) {
         return place(nodes.stream().map(Project::of).toList());
     }
 
+    /** The more projects, the smaller the whole map is shown. So the names of the ages get a wider column, and stay as easy to read. */
     static ResearchMapLayout place(List<Project> projects) {
-        ResearchMapLayout map = new ResearchMapLayout();
+        double column = AGE_COLUMN;
+        ResearchMapLayout map = place(projects, column);
+        for (int tries = 0; tries < 8; tries++) {
+            double needed = (AGE_HALF + AGE_ASIDE) * 2 * map.bounds().bottom() / WHOLE_H;
+            if (map.column >= needed) {
+                break;
+            }
+            column += needed - map.column + 0.5;
+            map = place(projects, column);
+        }
+        return map;
+    }
+
+    private static ResearchMapLayout place(List<Project> projects, double column) {
+        ResearchMapLayout map = new ResearchMapLayout(NAME_W / 2 + CLEAR + column);
         Map<Branch, Slice> slices = new EnumMap<>(Branch.class);
-        for (Branch branch : Branch.values()) {
-            Slice slice = new Slice(branch, projects.stream().filter(project -> project.branch() == branch).toList());
+        map.share(projects);
+        for (Branch branch : map.spans.keySet()) {
+            Slice slice = new Slice(branch, map.spans.get(branch), map.column, projects.stream().filter(project -> project.branch() == branch).toList());
             slices.put(branch, slice);
             for (Line line : slice.lines()) {
                 map.lines.add(line);
@@ -146,6 +174,7 @@ final class ResearchMapLayout {
             for (int lane = 0; lane < slice.lanes.size(); lane++) {
                 for (Project project : slice.lanes.get(lane)) {
                     map.lanes.put(project.id(), lane);
+                    map.branches.put(project.id(), branch);
                 }
             }
         }
@@ -165,6 +194,41 @@ final class ResearchMapLayout {
             map.rings.add(new Ring(edge, edge * FLAT));
         }
         return map;
+    }
+
+    /** Gives every slice with projects its quarter. Those that share one get more of it the more room their fullest ring needs. */
+    private void share(List<Project> projects) {
+        for (int corner = 0; corner < 4; corner++) {
+            boolean left = corner % 2 == 0;
+            boolean up = corner < 2;
+            Map<Branch, Double> needs = new EnumMap<>(Branch.class);
+            double all = 0;
+            for (Branch branch : Branch.values()) {
+                double need = branch.left() == left && branch.up() == up ? need(projects, branch) : 0;
+                if (need > 0) {
+                    needs.put(branch, need);
+                    all += need;
+                }
+            }
+            double to = Math.PI / 2;
+            int rest = needs.size();
+            for (var need : needs.entrySet()) {
+                double from = --rest == 0 ? 0 : to - Math.PI / 2 * need.getValue() / all;
+                spans.put(need.getKey(), new Span(from, to));
+                to = from;
+            }
+        }
+    }
+
+    /** The room a slice needs: its most projects in one ring, where one near the lab takes more than one far out. */
+    private static double need(List<Project> projects, Branch branch) {
+        double most = 0;
+        for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+            int of = age;
+            long here = projects.stream().filter(project -> project.branch() == branch && project.age() == of).count();
+            most = Math.max(most, here == 0 ? 0 : (here + 0.5) / (age + 1));
+        }
+        return most;
     }
 
     private boolean fits(Collection<Slice> slices, int age, double row) {
@@ -192,13 +256,17 @@ final class ResearchMapLayout {
     /** The projects of a category, in lanes. */
     private static final class Slice {
         private final Branch branch;
+        private final Span span;
+        private final double column;
         private final List<Project> projects;
         private List<List<Project>> lanes = new ArrayList<>();
         /** Where each lane is in the slice, 0 at its level side to 1 at the upright one. */
         private double[] turns;
 
-        private Slice(Branch branch, List<Project> projects) {
+        private Slice(Branch branch, Span span, double column, List<Project> projects) {
             this.branch = branch;
+            this.span = span;
+            this.column = column;
             this.projects = projects;
             List<Project> order = new ArrayList<>(projects);
             order.sort(Comparator.comparingInt(Project::age));
@@ -390,16 +458,16 @@ final class ResearchMapLayout {
         private Spot spot(double row, double angle) {
             double x = Math.cos(angle) * row;
             double y = Math.sin(angle) * row * FLAT;
-            return new Spot(left(branch) ? -x : x, up(branch) ? -y : y);
+            return new Spot(branch.left() ? -x : x, branch.up() ? -y : y);
         }
 
         /** How far from the lab's column and row a project keeps, so all of it is in the slice. */
         private double besideColumn() {
-            return up(branch) ? NAME_W / 2 + CLEAR : AGE_COLUMN_HALF;
+            return branch.up() ? NAME_W / 2 + CLEAR : column;
         }
 
         private double besideRow() {
-            return AGE_NAME + CLEAR + (up(branch) ? NAME_BOTTOM : OVER);
+            return AGE_NAME + CLEAR + (branch.up() ? NAME_BOTTOM : OVER);
         }
 
         private boolean wideEnough(double row) {
@@ -407,11 +475,45 @@ final class ResearchMapLayout {
         }
 
         private double low(double row) {
-            return Math.asin(besideRow() / (row * FLAT));
+            double low = Math.asin(besideRow() / (row * FLAT));
+            if (span.from() > 0) {
+                low = Math.max(low, span.from());
+                while (low < span.to() && !beside(spot(row, low), span.from(), 1)) {
+                    low += 0.004;
+                }
+            }
+            return low;
         }
 
         private double high(double row) {
-            return Math.acos(besideColumn() / row);
+            double high = Math.acos(besideColumn() / row);
+            if (span.to() < Math.PI / 2) {
+                high = Math.min(high, span.to());
+                while (high > span.from() && !beside(spot(row, high), span.to(), -1)) {
+                    high -= 0.004;
+                }
+            }
+            return high;
+        }
+
+        /** Whether all of a project is on that side of the line between two slices, 1 for the upright side. */
+        private static boolean beside(Spot spot, double line, int side) {
+            double alongX = Math.cos(line);
+            double alongY = Math.sin(line) * FLAT;
+            double length = Math.hypot(alongX, alongY);
+            for (Box box : List.of(spot.picture(), spot.name())) {
+                // The box as it lies in the lower right quarter.
+                double nearX = Math.min(Math.abs(box.left()), Math.abs(box.right()));
+                double farX = Math.max(Math.abs(box.left()), Math.abs(box.right()));
+                double nearY = Math.min(Math.abs(box.top()), Math.abs(box.bottom()));
+                double farY = Math.max(Math.abs(box.top()), Math.abs(box.bottom()));
+                double x = side > 0 ? farX : nearX;
+                double y = side > 0 ? nearY : farY;
+                if (side * (alongX * y - alongY * x) / length < CLEAR) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private Map<String, Spot> at(int age, double row) {
@@ -484,8 +586,9 @@ final class ResearchMapLayout {
     /** Around everything in a slice, or all of the slice when it is empty. */
     Bounds projects(Branch branch) {
         Box all = null;
-        for (Spot spot : spots.values()) {
-            if (left(branch) == spot.x() < 0 && up(branch) == spot.y() < 0) {
+        for (var entry : spots.entrySet()) {
+            if (branches.get(entry.getKey()) == branch) {
+                Spot spot = entry.getValue();
                 Box here = spot.picture().with(spot.name());
                 all = all == null ? here : all.with(here);
             }
@@ -505,8 +608,8 @@ final class ResearchMapLayout {
             for (ResearchNode second : wanted) {
                 Box a = at(first).picture().with(at(first).name());
                 Box b = at(second).picture().with(at(second).name());
-                double x = left(branch) ? a.right() - w : a.left();
-                double y = up(branch) ? b.bottom() - h : b.top();
+                double x = branch.left() ? a.right() - w : a.left();
+                double y = branch.up() ? b.bottom() - h : b.top();
                 Bounds here = new Bounds(x, y, x + w, y + h);
                 int count = (int) wanted.stream().filter(node -> here.has(at(node))).count();
                 double away = Math.hypot(x + w / 2, y + h / 2);
@@ -525,9 +628,28 @@ final class ResearchMapLayout {
         return new Bounds(-last.rx(), -last.ry(), last.rx(), last.ry());
     }
 
-    /** The part of the map a slice is in. */
+    /** What a slice has of its quarter. Only for one with projects. */
+    Span span(Branch branch) {
+        return spans.get(branch);
+    }
+
+    /** The slice at a place, or null when nothing is there. */
+    @Nullable
+    Branch branchAt(double x, double y) {
+        double turn = Math.atan2(Math.abs(y) / FLAT, Math.abs(x));
+        for (var entry : spans.entrySet()) {
+            Branch branch = entry.getKey();
+            Span span = entry.getValue();
+            if (branch.left() == x < 0 && branch.up() == y < 0 && turn >= span.from() && turn <= span.to()) {
+                return branch;
+            }
+        }
+        return null;
+    }
+
+    /** The quarter of the map a slice is in. */
     Bounds slice(Branch branch) {
         Bounds all = bounds();
-        return new Bounds(left(branch) ? all.left() : 0, up(branch) ? all.top() : 0, left(branch) ? 0 : all.right(), up(branch) ? 0 : all.bottom());
+        return new Bounds(branch.left() ? all.left() : 0, branch.up() ? all.top() : 0, branch.left() ? 0 : all.right(), branch.up() ? 0 : all.bottom());
     }
 }

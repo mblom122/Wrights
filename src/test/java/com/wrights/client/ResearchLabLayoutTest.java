@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.research.ResearchNode;
+import com.wrights.research.ResearchNode.Branch;
 
 class ResearchLabLayoutTest {
     private static final int[][] SIZES = {{480, 270}, {320, 240}, {960, 540}, {427, 240}, {640, 360}, {384, 216}};
@@ -34,9 +36,11 @@ class ResearchLabLayoutTest {
         }
     }
 
+    private static final List<Branch> FOUR = List.of(Branch.CONTROLLER, Branch.WRIGHTS, Branch.DIGGING, Branch.PORTS);
+
     @Test
     void theDrawingIsFollowedAtTheNormalSize() {
-        var layout = ResearchLabLayout.of(480, 270);
+        var layout = ResearchLabLayout.of(480, 270, FOUR);
         assertEquals(new Area(8, 6, 464, 256), layout.window());
         assertEquals(new Area(12, 37, 456, 192), layout.map());
         assertEquals(new Area(86, 13, 73, 20), layout.branches().get(0));
@@ -53,8 +57,30 @@ class ResearchLabLayoutTest {
 
     @Test
     void nothingOverlapsOrLeavesTheScreen() {
+        check(ResearchNode.slices());
+    }
+
+    @Test
+    void thereIsRoomForMoreCategories() {
+        List<Branch> five = new ArrayList<>(FOUR);
+        five.add(Branch.POWER);
+        check(five);
+        check(List.of(Branch.values()));
+        assertTrue(ResearchLabLayout.of(480, 270, five).branches().get(0).w() >= ResearchLabLayout.NAMED_BRANCH, "Five keep their names");
+        for (List<Branch> slices : List.of(ResearchNode.slices(), five, List.of(Branch.values()))) {
+            List<Area> plates = slices.stream().map(branch -> ResearchPage.plate(branch, slices)).toList();
+            apart("B menu", plates, ResearchPage.MAP);
+            List<Area> tabs = new ArrayList<>();
+            for (int i = 0; i < slices.size(); i++) {
+                tabs.add(ResearchPage.tab(i, slices.size()));
+            }
+            apart("B menu", tabs, new Area(166, 13, 292, 17));
+        }
+    }
+
+    private static void check(List<Branch> slices) {
         for (int[] size : SIZES) {
-            var layout = ResearchLabLayout.of(size[0], size[1]);
+            var layout = ResearchLabLayout.of(size[0], size[1], slices);
             String where = size[0] + "x" + size[1] + ": ";
             assertTrue(inside(layout.window(), new Area(0, 0, size[0], size[1])), where);
             List<Area> all = new ArrayList<>(layout.branches());
@@ -67,7 +93,7 @@ class ResearchLabLayoutTest {
             apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.card()), layout.map());
             apart(where, List.of(layout.samplePanel()), layout.map());
             apart(where, layout.plates(), layout.map());
-            apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.back(), layout.plates().get(1)), layout.map());
+            apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.back(), layout.open()), layout.map());
             var list = layout.queueList();
             apart(where, List.of(list.panel()), layout.map());
             assertTrue(list.rows() >= 4, where + list.rows());

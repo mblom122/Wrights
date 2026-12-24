@@ -45,6 +45,7 @@ import com.wrights.research.Research;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchProgress;
+import com.wrights.research.ResearchSet;
 
 /**
  * A Research Lab or a Basic Research Lab, which differ only in the last age they can do projects of. It works for the player who placed it: it takes one Research Sample at a
@@ -61,10 +62,11 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static final int DATA_SECONDS = 1;
     /** The project's index plus one; 0 when the lab is idle. */
     public static final int DATA_TARGET = 2;
-    /** First of the owner's finished projects, {@link #DONE_BITS} per number so each fits in a short. */
+    /** First of the owner's finished projects, as the parts of a {@link ResearchSet}. */
     public static final int DATA_DONE = 3;
+    /** What fits of a bigger number in one that travels as a short. */
     public static final int DONE_BITS = 15;
-    public static final int DONE_WORDS = (ResearchNode.count() + DONE_BITS - 1) / DONE_BITS;
+    public static final int DONE_WORDS = ResearchSet.parts(ResearchNode.count());
     /** Projects waiting in the owner's queue: index plus one each, 0 for a free place. */
     public static final int QUEUE_MAX = ResearchNode.count();
     public static final int DATA_QUEUE = DATA_DONE + DONE_WORDS;
@@ -174,13 +176,13 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
                 return research.waits().ordinal();
             }
             if (index >= DATA_DONE && index < DATA_DONE + DONE_WORDS) {
-                return doneWord(ledger.mask(owner), index - DATA_DONE);
+                return ledger.mask(owner).part(index - DATA_DONE);
             }
             if (index == DATA_AGE) {
                 return ledger.age(owner);
             }
             if (index == DATA_BUILT || index == DATA_BUILT + 1) {
-                return doneWord(ledger.built(owner), index - DATA_BUILT);
+                return ledger.built(owner) >>> (index - DATA_BUILT) * DONE_BITS & (1 << DONE_BITS) - 1;
             }
             if (index == DATA_FLOWN) {
                 return ledger.flown(owner) ? 1 : 0;
@@ -239,11 +241,6 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
 
     public ContainerData data() {
         return data;
-    }
-
-    /** One short-sized part of a done mask, as the lab sends it. */
-    public static int doneWord(long mask, int word) {
-        return (int) ((mask >>> (word * DONE_BITS)) & ((1 << DONE_BITS) - 1));
     }
 
     /** The owner's research, or null off the server or with no owner. */

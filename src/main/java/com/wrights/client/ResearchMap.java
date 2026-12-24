@@ -69,14 +69,19 @@ final class ResearchMap {
     /** How fast slices light up and go dim, per second. */
     private static final double LIGHT_SPEED = 9;
 
-    private static final Branch[] BRANCHES = Branch.values();
+    private static final List<Branch> BRANCHES = ResearchNode.slices();
     private static final ResearchNode[] NODES = ResearchNode.values();
 
     private final ResearchMapLayout places = ResearchMapLayout.build(List.of(NODES));
     private final double namesFrom = places.namesFrom();
     private final MapView view = new MapView();
-    private final float[] lights = {1F, 1F, 1F, 1F};
+    private final float[] lights = new float[Branch.values().length];
     private Area area = new Area(0, 0, 1, 1);
+
+    ResearchMap() {
+        Arrays.fill(lights, 1F);
+    }
+
     /** The slice that was chosen with a click, or null when all of them are lit. */
     @Nullable
     private Branch slice;
@@ -90,6 +95,8 @@ final class ResearchMap {
             case WRIGHTS -> 0xFF22E0F2;
             case DIGGING -> 0xFF7BE08A;
             case PORTS -> 0xFFFF8FC0;
+            case POWER -> 0xFFFFC24A;
+            case STORAGE -> 0xFFB79BFF;
         };
     }
 
@@ -239,15 +246,10 @@ final class ResearchMap {
                 Component.translatable(chosen ? "screen.wrights.lab_click_all" : "screen.wrights.lab_click_open").withStyle(ChatFormatting.GRAY));
     }
 
+    /** The slice there, or null outside all of them. */
+    @Nullable
     Branch sliceAt(double mouseX, double mouseY) {
-        boolean left = view.toMapX(mouseX) < 0;
-        boolean up = view.toMapY(mouseY) < 0;
-        for (Branch branch : BRANCHES) {
-            if (ResearchMapLayout.left(branch) == left && ResearchMapLayout.up(branch) == up) {
-                return branch;
-            }
-        }
-        return Branch.CONTROLLER;
+        return places.branchAt(view.toMapX(mouseX), view.toMapY(mouseY));
     }
 
     /** Whether the mouse is on the map itself and not in the dark around it. */
@@ -380,28 +382,34 @@ final class ResearchMap {
     }
 
     private void slice(HoloDraw draw, Branch branch, float x, float y, float zoom, int age, float near, boolean hover) {
-        float sideX = ResearchMapLayout.left(branch) ? -1 : 1;
-        float sideY = ResearchMapLayout.up(branch) ? -1 : 1;
+        float sideX = branch.left() ? -1 : 1;
+        float sideY = branch.up() ? -1 : 1;
         float gap = 1.5F + 2.5F * near;
-        float cx = x + sideX * gap;
-        float cy = y + sideY * gap;
+        // Its point is moved away from the lab, so there is a gap along both sides.
+        var span = places.span(branch);
+        double low = Math.atan2(Math.sin(span.from()) * ResearchMapLayout.FLAT, Math.cos(span.from()));
+        double high = Math.atan2(Math.sin(span.to()) * ResearchMapLayout.FLAT, Math.cos(span.to()));
+        double away = gap / Math.sin((high - low) / 2);
+        float cx = x + sideX * (float) (away * Math.cos((low + high) / 2));
+        float cy = y + sideY * (float) (away * Math.sin((low + high) / 2));
         int color = color(branch);
         float innerX = 0;
         float innerY = 0;
         for (int i = Ages.FIRST; i <= Ages.LAST; i++) {
-            float rx = (float) places.ring(i).rx() * zoom - gap;
-            float ry = (float) places.ring(i).ry() * zoom - gap;
+            float rx = (float) places.ring(i).rx() * zoom - Math.abs(cx - x);
+            float ry = (float) places.ring(i).ry() * zoom - Math.abs(cy - y);
             boolean reached = i <= age;
             float strength = (reached ? REACHED : TO_COME)[i - 1] * (hover ? 1.4F : 1F);
-            draw.quarterBand(cx, cy, sideX * rx, sideY * ry, sideX * innerX, sideY * innerY, HoloDraw.alpha(color, strength));
+            draw.band(cx, cy, sideX * rx, sideY * ry, sideX * innerX, sideY * innerY, span.from(), span.to(), HoloDraw.alpha(color, strength));
             boolean edge = i == Ages.LAST;
-            draw.quarterArc(cx, cy, sideX * rx, sideY * ry, edge ? 1.5F : 1F, !reached && !edge, HoloDraw.alpha(color, edge ? hover ? 1F : 0.8F : reached ? 0.6F : 0.35F));
+            draw.arc(cx, cy, sideX * rx, sideY * ry, edge ? 1.5F : 1F, !reached && !edge, span.from(), span.to(), HoloDraw.alpha(color, edge ? hover ? 1F : 0.8F : reached ? 0.6F : 0.35F));
             innerX = rx;
             innerY = ry;
         }
         int side = HoloDraw.alpha(color, hover ? 1F : 0.8F);
-        draw.line(cx, cy, cx + sideX * innerX, cy, 1.5F, side);
-        draw.line(cx, cy, cx, cy + sideY * innerY, 1.5F, side);
+        for (double turn : new double[] {span.from(), span.to()}) {
+            draw.line(cx, cy, cx + sideX * innerX * (float) Math.cos(turn), cy + sideY * innerY * (float) Math.sin(turn), 1.5F, side);
+        }
     }
 
     /** Thin and calm, but for the lines of the project the player looks at. */
@@ -514,12 +522,12 @@ final class ResearchMap {
             int color = HoloDraw.alpha(Ages.color(age), age <= rules.age() ? 1F : 0.65F);
             float row = (float) places.row(age) * zoom;
             draw.fade = 1F;
-            label(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(zoom) - 6, 0.6F, color);
+            label(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(places, zoom) - 6, 0.6F, color);
             if (near > 0F) {
                 draw.fade = near;
-                boolean up = slice == null || ResearchMapLayout.up(slice);
+                boolean up = slice == null || slice.up();
                 for (int side = -1; side <= 1; side += 2) {
-                    if (slice == null || ResearchMapLayout.left(slice) == side < 0) {
+                    if (slice == null || slice.left() == side < 0) {
                         label(draw, Component.translatable(Ages.nameKey(age)), x + side * row, y + (up ? -10.5F : 5.5F), 60 * zoom, 0.75F, color);
                     }
                 }
@@ -529,8 +537,8 @@ final class ResearchMap {
     }
 
     /** Half the width of an age's name down the middle of the whole map. In a small window the names are smaller. */
-    static float ageHalf(double zoom) {
-        return (float) Math.min(16, ResearchMapLayout.AGE_COLUMN_HALF * zoom - 5);
+    static float ageHalf(ResearchMapLayout places, double zoom) {
+        return (float) Math.min(ResearchMapLayout.AGE_HALF, places.column() * zoom - ResearchMapLayout.AGE_ASIDE);
     }
 
     /** Text on a dark strip, with its middle at x. */

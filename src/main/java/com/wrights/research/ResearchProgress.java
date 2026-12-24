@@ -1,5 +1,10 @@
 package com.wrights.research;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
 /**
  * One player's research: which projects are done, how many samples have gone into each of the
  * others, the age they have reached, and what they have built in it. No game classes, so it can be tested on its own.
@@ -8,7 +13,10 @@ public final class ResearchProgress {
     /** Enough for any goal, and it still fits where the lab's screen is told of it. */
     public static final int MOST_BUILT = 999_999_999;
 
-    private long done;
+    private ResearchSet done = ResearchSet.EMPTY;
+    /** What a newer version saved and this one does not know: finished projects, and samples in others. Kept as they are. */
+    private final Set<String> unknownDone = new LinkedHashSet<>();
+    private final Map<String, Integer> unknownPoints = new LinkedHashMap<>();
     private int age = Ages.FIRST;
     private int built;
     private boolean flown;
@@ -35,7 +43,7 @@ public final class ResearchProgress {
         return target.age() > age ? LabTeam.Wait.AGE : labs.reaches(target.age()) ? LabTeam.Wait.SAMPLES : LabTeam.Wait.LAB;
     }
 
-    public long mask() {
+    public ResearchSet mask() {
         return done;
     }
 
@@ -95,7 +103,7 @@ public final class ResearchProgress {
     }
 
     public boolean has(ResearchNode node) {
-        return node != null && node.done(done);
+        return done.has(node);
     }
 
     /** Samples already worked into this project. A finished one reads as its full cost. */
@@ -130,7 +138,7 @@ public final class ResearchProgress {
         if (node == null || has(node)) {
             return false;
         }
-        done |= node.bit();
+        done = done.with(node);
         points[node.ordinal()] = 0;
         return true;
     }
@@ -140,7 +148,7 @@ public final class ResearchProgress {
         if (node == null || (!has(node) && points[node.ordinal()] == 0)) {
             return false;
         }
-        done &= ~node.bit();
+        done = done.without(node);
         points[node.ordinal()] = 0;
         return true;
     }
@@ -152,13 +160,38 @@ public final class ResearchProgress {
         }
     }
 
+    /** For loading: a finished project this version does not know. */
+    void keepDone(String id) {
+        unknownDone.add(id);
+    }
+
+    /** For loading: the samples in a project this version does not know. */
+    void keepPoints(String id, int saved) {
+        unknownPoints.put(id, saved);
+    }
+
+    Set<String> unknownDone() {
+        return unknownDone;
+    }
+
+    Map<String, Integer> unknownPoints() {
+        return unknownPoints;
+    }
+
+    /** Lets go of everything this version does not know. */
+    void forgetUnknown() {
+        unknownDone.clear();
+        unknownPoints.clear();
+        line.forgetUnknown();
+    }
+
     /** For saving: the samples in a project that is not finished. */
     public int saved(ResearchNode node) {
         return node == null || has(node) ? 0 : points[node.ordinal()];
     }
 
     public boolean empty() {
-        if (done != 0 || age != Ages.FIRST || built != 0 || flown || !line.empty()) {
+        if (!done.isEmpty() || !unknownDone.isEmpty() || !unknownPoints.isEmpty() || age != Ages.FIRST || built != 0 || flown || !line.empty()) {
             return false;
         }
         for (int value : points) {

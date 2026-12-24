@@ -181,6 +181,12 @@ class MapViewTest {
         }
     }
 
+    @Test
+    void namesKeepTheirPlaceWithAllThatIsPlanned() {
+        namesAreFree(ResearchMapLayoutTest.withPower());
+        namesAreFree(ResearchMapLayoutTest.withAll());
+    }
+
     private static void namesAreFree(List<Project> projects) {
         var map = ResearchMapLayout.place(projects);
         double names = map.namesFrom();

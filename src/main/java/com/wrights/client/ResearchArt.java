@@ -27,6 +27,8 @@ final class ResearchArt {
         branches.put(Branch.CONTROLLER, new ItemStack(ModItems.CONTROLLER.get()));
         branches.put(Branch.WRIGHTS, WrightItem.tierStack(WrightTier.APEX));
         branches.put(Branch.PORTS, new ItemStack(ModBlocks.WRIGHTPORT_ITEM.get()));
+        branches.put(Branch.POWER, new ItemStack(ModItems.SOLAR_MODULE.get()));
+        branches.put(Branch.STORAGE, new ItemStack(net.minecraft.world.item.Items.CHEST));
     }
 
     /** What a project unlocks, with its middle at x, y. */

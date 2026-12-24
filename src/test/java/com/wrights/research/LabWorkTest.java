@@ -101,7 +101,7 @@ class LabWorkTest {
     private static World on(ResearchNode... queue) {
         World world = new World();
         for (ResearchNode node : queue) {
-            world.player.line().toggle(node, 0, Ages.LAST, Ages.LAST);
+            world.player.line().toggle(node, ResearchSet.EMPTY, Ages.LAST, Ages.LAST);
         }
         return world;
     }
@@ -248,7 +248,7 @@ class LabWorkTest {
         World world = on(ResearchNode.MINING, ResearchNode.SOLAR).labs(1, 3);
         Lab lab = world.labs.getFirst();
         world.run(60);
-        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.player.line().pick(ResearchNode.MINING, ResearchSet.EMPTY, Ages.LAST, Ages.LAST);
         world.run(41);
         assertEquals(0, world.points(ResearchNode.MINING));
         assertEquals(1, world.points(ResearchNode.SOLAR), "The sample did not go on into the next project");
@@ -263,10 +263,10 @@ class LabWorkTest {
     void theTimePutIntoAReturnedSampleCountsForTheNextOfItsAge() {
         World world = on(ResearchNode.MINING).labs(1, 1);
         world.run(80);
-        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.player.line().pick(ResearchNode.MINING, ResearchSet.EMPTY, Ages.LAST, Ages.LAST);
         world.run(1);
         assertEquals(1, world.labs.getFirst().held[1]);
-        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.player.line().pick(ResearchNode.MINING, ResearchSet.EMPTY, Ages.LAST, Ages.LAST);
         world.run(20);
         assertEquals(1, world.points(ResearchNode.MINING));
         assertEquals(0, world.samples());
@@ -278,7 +278,7 @@ class LabWorkTest {
         Lab lab = world.labs.getFirst();
         world.run(1);
         lab.room = 4;
-        world.player.line().pick(ResearchNode.MINING, 0, Ages.LAST, Ages.LAST);
+        world.player.line().pick(ResearchNode.MINING, ResearchSet.EMPTY, Ages.LAST, Ages.LAST);
         world.run(5);
         assertEquals(1, lab.work.started());
         assertEquals(5, world.samples());

@@ -62,13 +62,13 @@ class BreakthroughTest {
         assertEquals(1, ledger.age(player));
         ResearchCommand.change(ledger, player, null, true);
         assertEquals(5, ledger.age(player));
-        assertEquals(ResearchNode.all(), ledger.mask(player));
+        assertEquals(ResearchSet.all(), ledger.mask(player));
         ResearchCommand.change(ledger, player, ResearchNode.MINING, false);
         assertEquals(5, ledger.age(player));
         assertFalse(ledger.has(player, ResearchNode.MINING));
         ResearchCommand.change(ledger, player, null, false);
         assertEquals(1, ledger.age(player));
-        assertEquals(0L, ledger.mask(player));
+        assertEquals(ResearchSet.EMPTY, ledger.mask(player));
     }
 
     @Test

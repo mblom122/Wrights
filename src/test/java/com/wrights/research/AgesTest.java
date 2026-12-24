@@ -64,29 +64,22 @@ class AgesTest {
 
     @Test
     void aLaterAgeKeepsAProjectClosed() {
-        assertTrue(MIRROR.available(BLUEPRINTS.bit()));
-        assertFalse(MIRROR.available(BLUEPRINTS.bit(), 1));
-        assertTrue(MIRROR.available(BLUEPRINTS.bit(), 2));
-        assertFalse(MIRROR.available(0L, 5));
+        assertTrue(MIRROR.available(ResearchSet.of(BLUEPRINTS)));
+        assertFalse(MIRROR.available(ResearchSet.of(BLUEPRINTS), 1));
+        assertTrue(MIRROR.available(ResearchSet.of(BLUEPRINTS), 2));
+        assertFalse(MIRROR.available(ResearchSet.EMPTY, 5));
     }
 
+    /** Worlds hold these names. The order of the list and new names are free, but none of these may change or go without {@code retired}. */
     @Test
-    void theSavedMaskHasRoomForMore() {
-        assertTrue(count() <= 60, "The done mask is a long: more than 60 projects need a new way to save and send it");
-    }
-
-    /** Worlds and packets from before the project was added hold the others at these places. */
-    @Test
-    void newProjectsComeAfterAllTheOthers() {
-        assertEquals(34, RESEARCH_LAB.ordinal());
-        assertEquals(35, ADVANCED_ASSEMBLER.ordinal());
-        assertEquals(36, ASSEMBLER_HYPER.ordinal());
-        assertEquals(37, FUSION_CORE.ordinal());
-        assertEquals(count() - 1, FUSION_CORE.ordinal());
-        assertEquals(0, SHAPE.ordinal());
-        assertEquals(7, CHASSIS_RANGER.ordinal());
-        assertEquals(25, PERSONAL_PORT.ordinal());
-        assertEquals(33, BAY_UPGRADE_3.ordinal());
+    void everyNameThatWasEverSavedIsStillKnown() {
+        for (String id : ("shape blueprints exchange mirror mining modules scanning chassis_ranger chassis_vector chassis_tempest chassis_apex"
+                + " assembler_fast_1 assembler_fast_2 rotor_ranger rotor_vector rotor_tempest rotor_apex fabricator_ranger fabricator_vector fabricator_tempest"
+                + " fabricator_apex core_ranger core_vector core_tempest core_apex port_mk1 solar kinetic energy_upgrade_1 energy_upgrade_2 energy_upgrade_3"
+                + " bay_upgrade_1 bay_upgrade_2 bay_upgrade_3 research_lab advanced_assembler assembler_hyper fusion_core").split(" ")) {
+            assertTrue(byId(id) != null || !retired(id).isEmpty(), id);
+        }
+        assertEquals(count(), java.util.Arrays.stream(values()).map(ResearchNode::id).distinct().count());
     }
 
     @Test
@@ -113,8 +106,8 @@ class AgesTest {
 
     @Test
     void foundCountsOnlyThatAge() {
-        assertEquals(2, Ages.found(1, SHAPE.bit() | MINING.bit() | CORE_RANGER.bit()));
-        assertEquals(1, Ages.found(2, SHAPE.bit() | MINING.bit() | CORE_RANGER.bit()));
+        assertEquals(2, Ages.found(1, ResearchSet.of(SHAPE, MINING, CORE_RANGER)));
+        assertEquals(1, Ages.found(2, ResearchSet.of(SHAPE, MINING, CORE_RANGER)));
     }
 
     @Test

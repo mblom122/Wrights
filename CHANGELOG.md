@@ -15,6 +15,7 @@
 
 - **All your labs work together.** You have one research queue, and every lab of yours shows it and works on it. Two labs are 1.8 times as fast as one, and each extra lab adds a little less. Before a lab starts a sample it checks that the project still needs it, so none is wasted when many labs finish a project together. Queues of labs in older worlds are joined into one.
 - **Each kind of sample has its own slot.** A Research Lab has five slots and a Basic Research Lab two. A lab uses the project's own kind first, then the nearest later one. Hoppers and pipes fill the slots but no longer empty them. A lab you break gives back the sample it was working on.
+- **Research has no limit on projects.** Worlds save research by the name of each project, and old worlds keep all they have. Research from a newer version or an add-on is kept even when the game does not know it. Server and players need the same version of Wrights.
 - **Wrights never remove a block that holds something.** Chests with items, machines with energy, tanks, written signs and other mods' blocks stay standing, whatever options are on. The job says how many it left.
   - Digging leaves every block that can store something, also an empty one, and special blocks such as Budding Amethyst. This now holds for Mirror mining too. Special blocks are also never replaced, copied or placed.
   - A build that may replace chests takes only new, empty ones.

@@ -1,5 +1,6 @@
 package com.wrights.drone;
 
+import com.wrights.research.ResearchSet;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Map;
@@ -207,10 +208,10 @@ class AssemblyPlanTest {
 
     @Test
     void speedResearchFollowsTheChassis() {
-        assertFalse(ResearchNode.ASSEMBLER_FAST_1.available(0));
-        assertTrue(ResearchNode.ASSEMBLER_FAST_1.available(ResearchNode.CHASSIS_RANGER.bit()));
-        long ranger = ResearchNode.CHASSIS_RANGER.bit() | ResearchNode.ASSEMBLER_FAST_1.bit();
+        assertFalse(ResearchNode.ASSEMBLER_FAST_1.available(ResearchSet.EMPTY));
+        assertTrue(ResearchNode.ASSEMBLER_FAST_1.available(ResearchSet.of(ResearchNode.CHASSIS_RANGER)));
+        ResearchSet ranger = ResearchSet.of(ResearchNode.CHASSIS_RANGER, ResearchNode.ASSEMBLER_FAST_1);
         assertFalse(ResearchNode.ASSEMBLER_FAST_2.available(ranger));
-        assertTrue(ResearchNode.ASSEMBLER_FAST_2.available(ranger | ResearchNode.CHASSIS_VECTOR.bit()));
+        assertTrue(ResearchNode.ASSEMBLER_FAST_2.available(ranger.with(ResearchNode.CHASSIS_VECTOR)));
     }
 }

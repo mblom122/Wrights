@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import com.wrights.research.LabTeam.Wait;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.ResearchQueue;
+import com.wrights.research.ResearchSet;
 
 /**
  * What the research map shows of each project and what the player can do with it, from what the server
@@ -20,7 +21,7 @@ import com.wrights.research.ResearchQueue;
  * @param stopped   what all of the owner's labs stand still for
  * @param labAge    the last age the lab can do projects of
  */
-record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, Wait stopped, int labAge) {
+record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, Wait stopped, int labAge) {
     /** LATER: only its age is missing. UNKNOWN: something it needs is not found, so it stays a "?". */
     enum Look {
         FOUND, RUNNING, OPEN, LATER, UNKNOWN
@@ -153,9 +154,9 @@ record ResearchMapRules(long mask, int age, @Nullable ResearchNode target, List<
     }
 
     /** What can be researched now and could not before something was found or an age was opened. */
-    static List<ResearchNode> fresh(long oldMask, int oldAge, long mask, int age) {
+    static List<ResearchNode> fresh(ResearchSet oldMask, int oldAge, ResearchSet mask, int age) {
         List<ResearchNode> fresh = new ArrayList<>();
-        if ((mask & ~oldMask) == 0 && age <= oldAge) {
+        if (!mask.addsTo(oldMask) && age <= oldAge) {
             return fresh;
         }
         for (ResearchNode node : ResearchNode.values()) {

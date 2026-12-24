@@ -7,19 +7,25 @@ import org.jetbrains.annotations.Nullable;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.menu.ResearchLabMenu;
+import com.wrights.research.ResearchNode;
+import com.wrights.research.ResearchNode.Branch;
 
 /**
  * Where everything on the Research Lab's screen goes. Drawn for 480 x 270; a smaller screen gets a
  * smaller map, category buttons without names, and no goal bar.
  *
- * @param plates the name of each category, in the corners of the map
+ * @param branches the button of each category that has projects, in the order of {@link ResearchNode#slices}
+ * @param plates the name of each, in the corners of the map
+ * @param open   the name of the slice that is open
  * @param more   opens the whole queue
  * @param goals the bar towards the next age, or null when there is no room for it
  */
 record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samples, Area map, Area zoomOut, Area zoomIn,
-        List<Area> plates, Area back, Area running, List<Area> queue, Area more, QueueList queueList, @Nullable Area goals, Area seeGoals, Area card, Area samplePanel, AgePage agePage) {
+        List<Area> plates, Area open, Area back, Area running, List<Area> queue, Area more, QueueList queueList, @Nullable Area goals, Area seeGoals, Area card, Area samplePanel, AgePage agePage) {
     private static final int MARGIN = 4;
-    private static final int BRANCHES = 4;
+    static final int PLATE_H = 24;
+    /** Has room for the name only. */
+    private static final int SMALL_PLATE_H = 14;
     private static final int QUEUE = 3;
     private static final int ZOOM = 18;
     private static final int CARD_W = 164;
@@ -30,7 +36,7 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     private static final int MOVE_W = 12;
     private static final int MOVE_H = 12;
     /** Narrower branch buttons show their picture only. */
-    static final int NAMED_BRANCH = 60;
+    static final int NAMED_BRANCH = 54;
 
     /** The whole queue, one row for each project. {@code rows} fit at a time. */
     record QueueList(Area panel, int rows) {
@@ -66,6 +72,10 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     }
 
     static ResearchLabLayout of(int guiW, int guiH) {
+        return of(guiW, guiH, ResearchNode.slices());
+    }
+
+    static ResearchLabLayout of(int guiW, int guiH, List<Branch> slices) {
         int w = Math.min(ResearchLabMenu.WIDTH, guiW - MARGIN * 2);
         int h = Math.min(ResearchLabMenu.HEIGHT, guiH - MARGIN * 2);
         int x = (guiW - w) / 2;
@@ -73,9 +83,9 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
         Area window = new Area(x, y, w, h);
 
         Area samples = new Area(x + w - 72, y + 7, 64, 20);
-        int step = Math.min(77, (w - 72 - 78) / BRANCHES);
+        int step = Math.min(77, (w - 72 - 78) / Math.max(1, slices.size()));
         List<Area> branches = new ArrayList<>();
-        for (int i = 0; i < BRANCHES; i++) {
+        for (int i = 0; i < slices.size(); i++) {
             branches.add(new Area(x + 78 + i * step, y + 7, step - 4, 20));
         }
         Area map = new Area(x + 4, y + 31, w - 8, h - 64);
@@ -92,20 +102,30 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
         int cardY = y + 36;
         Area card = new Area(x + w - 10 - CARD_W, cardY, CARD_W, Math.min(CARD_H, zoomOut.y() - 4 - cardY));
         return new ResearchLabLayout(window, new Area(x + 12, y + 7, 64, 20), List.copyOf(branches), samples, map, zoomOut, zoomIn,
-                plates(map), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
+                plates(map, slices), new Area(map.x() + map.w() - 4 - plateW(map), map.y() + 4, plateW(map), PLATE_H), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
                 new Area(x + 6, bar + 1, 122, 27), List.copyOf(queue), new Area(x + 132 + QUEUE * 26, bar + 3, 22, 22), queueList(map), wide ? new Area(x + 244, bar + 2, 122, 24) : null,
                 new Area(see, bar + 4, x + w - 8 - see, 20), card,
                 new Area(x + w - 6 - PANEL_W, y + 33, PANEL_W, PANEL_H), agePage(window));
     }
 
-    /** Upper left, upper right, lower right, lower left: as the slices lie. */
-    private static List<Area> plates(Area map) {
-        int w = map.w() >= 440 ? 84 : 62;
-        int h = 24;
-        int right = map.x() + map.w() - 4 - w;
-        int low = map.y() + map.h() - 4 - h;
-        return List.of(new Area(map.x() + 4, map.y() + 4, w, h), new Area(right, map.y() + 4, w, h), new Area(right, low, w, h),
-                new Area(map.x() + 4, low, w, h));
+    private static int plateW(Area map) {
+        return map.w() >= 440 ? 84 : 62;
+    }
+
+    /** Each in the corner its slice lies in. Slices that share a corner have their names over each other, as they lie. */
+    private static List<Area> plates(Area map, List<Branch> slices) {
+        int w = plateW(map);
+        List<Area> plates = new ArrayList<>();
+        for (int i = 0; i < slices.size(); i++) {
+            Branch branch = slices.get(i);
+            long before = slices.subList(0, i).stream().filter(other -> other.left() == branch.left() && other.up() == branch.up()).count();
+            boolean shares = slices.stream().anyMatch(other -> other != branch && other.left() == branch.left() && other.up() == branch.up());
+            // Two over each other in a small window would cover the map.
+            int h = shares && map.w() < 440 ? SMALL_PLATE_H : PLATE_H;
+            int in = 4 + (int) before * (h + 2);
+            plates.add(new Area(branch.left() ? map.x() + 4 : map.x() + map.w() - 4 - w, branch.up() ? map.y() + in : map.y() + map.h() - in - h, w, h));
+        }
+        return List.copyOf(plates);
     }
 
     private static QueueList queueList(Area map) {

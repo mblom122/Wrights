@@ -809,8 +809,8 @@ final class DevShotSteps {
                 }));
         // The queue goes with the player and not the lab, so an earlier picture would leave its own.
         var line = ledger.of(player.getUUID()).line();
-        line.waiting().forEach(node -> line.toggle(node, 0, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST));
-        line.pick(line.target(), 0, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST);
+        line.waiting().forEach(node -> line.toggle(node, com.wrights.research.ResearchSet.EMPTY, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST));
+        line.pick(line.target(), com.wrights.research.ResearchSet.EMPTY, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST);
         if (on) {
             for (ResearchNode node : nodes) {
                 ledger.finish(player.getUUID(), node);

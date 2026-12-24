@@ -75,7 +75,7 @@ public final class Breakthrough {
     }
 
     /** How far a player is with that research behind them. The lab's screen asks too, with what the server has told it. */
-    public static Status status(Player player, int age, int built, boolean flown, long mask) {
+    public static Status status(Player player, int age, int built, boolean flown, ResearchSet mask) {
         Price price = price(age);
         ResearchNode key = Ages.key(age);
         Ages.Goals goals = new Ages.Goals(built, WrightsConfig.ageBlocks(age), flown, Ages.found(age, mask),

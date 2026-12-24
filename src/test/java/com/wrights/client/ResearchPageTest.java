@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import com.wrights.research.ResearchSet;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +18,7 @@ import static com.wrights.client.ToolPageTest.parts;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResearchPageTest {
-    private final ResearchPage page = new ResearchPage(() -> new ResearchMapRules(0, 1, null, List.of(), true, com.wrights.research.LabTeam.Wait.NOTHING, Ages.LAST));
+    private final ResearchPage page = new ResearchPage(() -> new ResearchMapRules(ResearchSet.EMPTY, 1, null, List.of(), true, com.wrights.research.LabTeam.Wait.NOTHING, Ages.LAST));
 
     @BeforeEach
     void fresh() {
@@ -43,7 +44,7 @@ class ResearchPageTest {
 
     @Test
     void aSliceOpensAndClosesFromItsName() {
-        for (Branch branch : Branch.values()) {
+        for (Branch branch : ResearchNode.slices()) {
             part(parts(page), "slice/" + branch).click().run();
             assertEquals(branch, page.map().slice());
             part(parts(page), "slice/" + branch).click().run();
@@ -83,12 +84,12 @@ class ResearchPageTest {
     @Test
     void whatTheServerToldIsShown() {
         try {
-            Research.acceptClient(1L << ResearchNode.MINING.ordinal(), 2);
+            Research.acceptClient(ResearchSet.of(ResearchNode.MINING), 2);
             ResearchMapRules rules = ResearchPage.found();
-            assertEquals(1L << ResearchNode.MINING.ordinal(), rules.mask());
+            assertEquals(ResearchSet.of(ResearchNode.MINING), rules.mask());
             assertEquals(2, rules.age());
         } finally {
-            Research.acceptClient(0, 1);
+            Research.acceptClient(ResearchSet.EMPTY, 1);
         }
     }
 
@@ -103,12 +104,10 @@ class ResearchPageTest {
 
     @Test
     void aSliceOpensWhereNamesCanBeRead() {
-        for (Branch branch : Branch.values()) {
+        for (Branch branch : ResearchNode.slices()) {
             for (int age = 1; age <= Ages.LAST; age++) {
-                long mask = 0;
-                for (ResearchNode node : ResearchNode.values()) {
-                    mask |= node.age() < age ? node.bit() : 0;
-                }
+                int now = age;
+                var mask = ResearchSet.of(java.util.Arrays.stream(ResearchNode.values()).filter(node -> node.age() < now).toArray(ResearchNode[]::new));
                 var rules = new ResearchMapRules(mask, age, null, List.of(), true, com.wrights.research.LabTeam.Wait.NOTHING, Ages.LAST);
                 parts(page);
                 page.map().open(branch, rules, true);
@@ -133,7 +132,7 @@ class ResearchPageTest {
     @Test
     void theHintToDragGoesWhenTheMapIsMoved() {
         parts(page);
-        page.map().open(Branch.DIGGING, ResearchPage.found(), true);
+        page.map().showAll(true);
         page.map().drag(5, 5);
         assertFalse(com.wrights.WrightsClientConfig.mapMoved(), "all of it was seen");
         page.map().open(Branch.WRIGHTS, ResearchPage.found(), true);

@@ -68,7 +68,7 @@ public enum ResearchNode {
     BAY_UPGRADE_2("bay_upgrade_2", Branch.PORTS, 3, Group.BAY_UPGRADE, 2, 12, BAY_UPGRADE_1),
     BAY_UPGRADE_3("bay_upgrade_3", Branch.PORTS, 4, Group.BAY_UPGRADE, 3, 20, BAY_UPGRADE_2),
 
-    /** The Research Lab, which projects from the Vector age on are done in. Last, so the others keep their places in the done mask. */
+    /** The Research Lab, which projects from the Vector age on are done in. */
     RESEARCH_LAB("research_lab", Branch.WRIGHTS, 2, Group.TOOLS, 0, 12, FABRICATOR_RANGER, CORE_RANGER),
 
     /** The Advanced Assembler, and how fast it works. */
@@ -98,14 +98,33 @@ public enum ResearchNode {
         }
     }
 
-    /** The four quarters of the research map. */
     /** Whether a sample of that age is good enough: of this project's age or a later one. */
     public boolean takes(int sampleAge) {
         return sampleAge >= Ages.FIRST && sampleAge >= age();
     }
 
+    /**
+     * The slices of the research map. Each lies in a corner, and slices of the same corner share it, the first of them
+     * nearest the upright line. One with no projects is not shown anywhere.
+     */
     public enum Branch {
-        CONTROLLER, WRIGHTS, DIGGING, PORTS;
+        CONTROLLER(true, true), WRIGHTS(false, true), DIGGING(false, false), PORTS(true, false), POWER(true, true), STORAGE(true, false);
+
+        private final boolean left;
+        private final boolean up;
+
+        Branch(boolean left, boolean up) {
+            this.left = left;
+            this.up = up;
+        }
+
+        public boolean left() {
+            return left;
+        }
+
+        public boolean up() {
+            return up;
+        }
 
         public String nameKey() {
             return "research.wrights.branch." + name().toLowerCase(java.util.Locale.ROOT);
@@ -113,6 +132,8 @@ public enum ResearchNode {
     }
 
     private static final ResearchNode[] VALUES = values();
+    private static final List<Branch> SLICES = java.util.Arrays.stream(Branch.values())
+            .filter(branch -> java.util.Arrays.stream(VALUES).anyMatch(node -> node.branch == branch)).toList();
 
     private final String id;
     private final Branch branch;
@@ -192,10 +213,6 @@ public enum ResearchNode {
         return Collections.unmodifiableList(list);
     }
 
-    public long bit() {
-        return 1L << ordinal();
-    }
-
     public String nameKey() {
         return "research.wrights." + id;
     }
@@ -204,17 +221,17 @@ public enum ResearchNode {
         return "research.wrights." + id + ".text";
     }
 
-    public boolean done(long mask) {
-        return (mask & bit()) != 0;
+    public boolean done(ResearchSet mask) {
+        return mask.has(this);
     }
 
     /** True when it can be worked on in that age: its age is reached, it is not done yet, and everything it builds on is. */
-    public boolean available(long mask, int age) {
+    public boolean available(ResearchSet mask, int age) {
         return this.age <= age && available(mask);
     }
 
     /** True when it is not done yet and everything it builds on is, whatever its age. */
-    public boolean available(long mask) {
+    public boolean available(ResearchSet mask) {
         if (done(mask)) {
             return false;
         }
@@ -248,6 +265,11 @@ public enum ResearchNode {
         return null;
     }
 
+    /** The slices that have projects. */
+    public static List<Branch> slices() {
+        return SLICES;
+    }
+
     public static int count() {
         return VALUES.length;
     }
@@ -277,8 +299,4 @@ public enum ResearchNode {
         };
     }
 
-    /** Every project done. */
-    public static long all() {
-        return VALUES.length >= 64 ? -1L : (1L << VALUES.length) - 1;
-    }
 }

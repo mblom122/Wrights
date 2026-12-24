@@ -14,12 +14,12 @@ public final class ResearchQueue {
     }
 
     /** The project a lab is on can always be stopped. Switching puts it back in line, first. */
-    public static boolean canPick(ResearchNode node, long mask, int age, ResearchNode target) {
+    public static boolean canPick(ResearchNode node, ResearchSet mask, int age, ResearchNode target) {
         return node != null && (node == target || node.available(mask, age));
     }
 
     /** True when {@code node} may join the end of {@code waiting}: its age is reached, and each project it needs is done, being worked on, or ahead of it. */
-    public static boolean canQueue(ResearchNode node, long mask, int age, ResearchNode target, List<ResearchNode> waiting) {
+    public static boolean canQueue(ResearchNode node, ResearchSet mask, int age, ResearchNode target, List<ResearchNode> waiting) {
         if (node == null || node.age() > age || node.done(mask) || node == target || waiting.contains(node)) {
             return false;
         }
@@ -36,7 +36,7 @@ public final class ResearchQueue {
     }
 
     /** The first queued project a free lab can start on, or null when none can. */
-    public static ResearchNode next(List<ResearchNode> waiting, long mask, int age) {
+    public static ResearchNode next(List<ResearchNode> waiting, ResearchSet mask, int age) {
         for (ResearchNode node : waiting) {
             if (node != null && node.available(mask, age)) {
                 return node;
@@ -49,7 +49,7 @@ public final class ResearchQueue {
      * The queued projects that can still be reached in this order, the others dropped. One of an age
      * not reached stays: worlds from before there were ages have them queued, and they wait for their age.
      */
-    public static List<ResearchNode> kept(List<ResearchNode> waiting, long mask, ResearchNode target) {
+    public static List<ResearchNode> kept(List<ResearchNode> waiting, ResearchSet mask, ResearchNode target) {
         List<ResearchNode> keep = new ArrayList<>();
         Set<ResearchNode> coming = new HashSet<>();
         if (target != null) {
@@ -75,7 +75,7 @@ public final class ResearchQueue {
     }
 
     /** {@code waiting} with {@code node} moved one place up or down; null when it cannot move or the move would put it before something it needs. */
-    public static List<ResearchNode> moved(List<ResearchNode> waiting, ResearchNode node, boolean up, long mask, ResearchNode target) {
+    public static List<ResearchNode> moved(List<ResearchNode> waiting, ResearchNode node, boolean up, ResearchSet mask, ResearchNode target) {
         int at = waiting.indexOf(node);
         int to = up ? at - 1 : at + 1;
         if (at < 0 || to < 0 || to >= waiting.size()) {

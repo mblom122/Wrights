@@ -251,12 +251,12 @@ final class HoloDraw {
         }
     }
 
-    /** A quarter of the band between two ellipses. The signs of the half widths tell which quarter. */
-    void quarterBand(float x, float y, float rx, float ry, float innerX, float innerY, int color) {
-        int parts = 24;
+    /** A part of the band between two ellipses. The signs of the half widths tell which quarter, and the turns how much of it. */
+    void band(float x, float y, float rx, float ry, float innerX, float innerY, double from, double to, int color) {
+        int parts = Math.max(4, (int) Math.round(24 * (to - from) / (Math.PI / 2)));
         for (int i = 0; i < parts; i++) {
-            double a = Math.PI / 2 * i / parts;
-            double b = Math.PI / 2 * (i + 1) / parts;
+            double a = from + (to - from) * i / parts;
+            double b = from + (to - from) * (i + 1) / parts;
             float ax = (float) Math.cos(a);
             float ay = (float) Math.sin(a);
             float bx = (float) Math.cos(b);
@@ -266,12 +266,12 @@ final class HoloDraw {
         }
     }
 
-    /** The outer edge of such a quarter, whole or dashed. */
-    void quarterArc(float x, float y, float rx, float ry, float width, boolean dashed, int color) {
-        int parts = Math.clamp(Math.round(Math.abs(rx) / 8F) * 2, 20, 90);
+    /** The outer edge of such a part, whole or dashed. */
+    void arc(float x, float y, float rx, float ry, float width, boolean dashed, double from, double to, int color) {
+        int parts = Math.max(4, (int) Math.round(Math.clamp(Math.round(Math.abs(rx) / 8F) * 2, 20, 90) * (to - from) / (Math.PI / 2)));
         for (int i = 0; i < parts; i += dashed ? 2 : 1) {
-            double a = Math.PI / 2 * i / parts;
-            double b = Math.PI / 2 * (i + 1) / parts;
+            double a = from + (to - from) * i / parts;
+            double b = from + (to - from) * (i + 1) / parts;
             line(x + (float) Math.cos(a) * rx, y + (float) Math.sin(a) * ry, x + (float) Math.cos(b) * rx, y + (float) Math.sin(b) * ry, width, color);
         }
     }
