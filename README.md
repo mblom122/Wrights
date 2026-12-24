@@ -23,6 +23,8 @@ Place a **Basic Research Lab**, put in **samples** and pick a project on the map
 
 Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has its own sample, and a sample also works for earlier ages. To reach the next age, let your wrights build blocks, fly a full wright of your age and research most of its projects. Then pay a wright core, some metal and levels. The Basic Research Lab does the first two ages. Research the **Research Lab** in the Ranger age to go further.
 
+A **Crystal Grower** grows **Resonance Crystals** for Tempest and Apex cores. Research the Tempest Power Core to make one. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and give it power: place it right beside your own Wrightport, or connect a cable. It leaves half of the port's power for your wrights. By default a crystal takes 5 minutes and 6,000,000 FE (`crystalGrowSeconds` and `crystalGrowerFePerTick`). Without power it waits and goes on later. Hoppers and pipes can fill it and take the crystals out.
+
 The Research Lab also grows **Resonance Crystals** for Tempest and Apex cores. Open its Crystal tab and put in 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread. A crystal takes 5 minutes by default (`crystalGrowSeconds`), also while the lab does research.
 
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.

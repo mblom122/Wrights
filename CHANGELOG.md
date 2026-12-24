@@ -27,6 +27,12 @@
   - An Upgrade Kit no longer takes the kit of the tier below.
   - The new items open together with the parts they are used in. Copper Plating is open from the start.
   - Parts, kits and wrights you already have work as before.
+- **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it. When the strips turn violet it is ready: right-click with an empty hand to take it.
+  - Research the Tempest Power Core to make it.
+  - It takes power from your own Wrightport when it stands right beside it, but always leaves half for your wrights. A cable works too.
+  - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
+  - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.
+  - Servers can change `crystalGrowerFePerTick` (0 means no power), `crystalGrowerCapacity` and `crystalGrowerMaxInput`.
 - **Resonance Crystals grow in the Research Lab.** Open the Crystal tab in the lab and put in 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread. After 5 minutes the crystal is ready, and the next one starts by itself. You can watch it grow in the lab's window. It goes on while the lab does research.
   - Research the Tempest Power Core first.
   - The ingredients are used up when the crystal is finished. Take one out too early and it starts over, but you lose nothing.

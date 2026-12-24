@@ -1,0 +1,64 @@
+{
+ "variants": {
+  "facing=south,glow=0": {
+   "model": "wrights:block/crystal_grower"
+  },
+  "facing=south,glow=1": {
+   "model": "wrights:block/crystal_grower"
+  },
+  "facing=south,glow=2": {
+   "model": "wrights:block/crystal_grower_done"
+  },
+  "facing=south,glow=3": {
+   "model": "wrights:block/crystal_grower_dark"
+  },
+  "facing=west,glow=0": {
+   "model": "wrights:block/crystal_grower",
+   "y": 90
+  },
+  "facing=west,glow=1": {
+   "model": "wrights:block/crystal_grower",
+   "y": 90
+  },
+  "facing=west,glow=2": {
+   "model": "wrights:block/crystal_grower_done",
+   "y": 90
+  },
+  "facing=west,glow=3": {
+   "model": "wrights:block/crystal_grower_dark",
+   "y": 90
+  },
+  "facing=north,glow=0": {
+   "model": "wrights:block/crystal_grower",
+   "y": 180
+  },
+  "facing=north,glow=1": {
+   "model": "wrights:block/crystal_grower",
+   "y": 180
+  },
+  "facing=north,glow=2": {
+   "model": "wrights:block/crystal_grower_done",
+   "y": 180
+  },
+  "facing=north,glow=3": {
+   "model": "wrights:block/crystal_grower_dark",
+   "y": 180
+  },
+  "facing=east,glow=0": {
+   "model": "wrights:block/crystal_grower",
+   "y": 270
+  },
+  "facing=east,glow=1": {
+   "model": "wrights:block/crystal_grower",
+   "y": 270
+  },
+  "facing=east,glow=2": {
+   "model": "wrights:block/crystal_grower_done",
+   "y": 270
+  },
+  "facing=east,glow=3": {
+   "model": "wrights:block/crystal_grower_dark",
+   "y": 270
+  }
+ }
+}

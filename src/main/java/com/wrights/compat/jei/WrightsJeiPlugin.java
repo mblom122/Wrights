@@ -1,6 +1,7 @@
 package com.wrights.compat.jei;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import com.wrights.WrightsConfig;
@@ -9,6 +10,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.client.BlockPickerScreen;
 import com.wrights.client.BlueprintEditScreen;
 import com.wrights.client.BlueprintMapScreen;
+import com.wrights.client.CrystalGrowerScreen;
 import com.wrights.client.PersonalHangarScreen;
 import com.wrights.client.PlacementScreen;
 import com.wrights.client.WrightportScreen;
@@ -23,6 +25,8 @@ import com.wrights.item.WrightItem;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
@@ -71,13 +75,14 @@ public class WrightsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYSTAL_GROWER_ITEM.get()), CrystalCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()), CrystalCategory.TYPE);
     }
 
     /** Only a Scout has a recipe. The tiers above it that the Basic Assembler builds have a text that says how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing(WrightsConfig.crystalGrowTicks())));
+        registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing(WrightsConfig.crystalGrowTicks(), WrightsConfig.crystalGrowerFePerTick())));
         for (int tier = WrightTier.RANGER; tier <= AssemblyPlan.BASIC_TOP; tier++) {
             Component text = Component.translatable("jei.wrights.upgrade", Component.translatable(WrightTier.nameKey(tier)),
                     Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));
@@ -97,6 +102,13 @@ public class WrightsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGuiContainerHandler(CrystalGrowerScreen.class, new IGuiContainerHandler<CrystalGrowerScreen>() {
+            @Override
+            public Collection<IGuiClickableArea> getGuiClickableAreas(CrystalGrowerScreen screen, double mouseX, double mouseY) {
+                var at = screen.recipeArea();
+                return List.of(IGuiClickableArea.createBasic(at.getX() - screen.getGuiLeft(), at.getY() - screen.getGuiTop(), at.getWidth(), at.getHeight(), CrystalCategory.TYPE));
+            }
+        });
         registration.addGuiScreenHandler(BlueprintEditScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(PlacementScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(BlueprintMapScreen.class, WrightsJeiScreens::area);

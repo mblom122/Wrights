@@ -127,6 +127,7 @@ public class WrightsClient {
         event.registerBlockEntityRenderer(ModBlockEntities.RESEARCH_LAB.get(), ResearchLabRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_RESEARCH_LAB.get(), BasicLabRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_ASSEMBLER.get(), BasicAssemblerRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.CRYSTAL_GROWER.get(), CrystalGrowerRenderer::new);
         // Curios copies this map at the end of AddLayers. Registering there is too late, so the back model never draws.
         CuriosRendererRegistry.register(ModItems.PERSONAL_WRIGHTPORT.get(), PersonalWrightportRenderer::new);
     }
@@ -136,6 +137,11 @@ public class WrightsClient {
         ResourceLocation energy = ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "energy");
         event.enqueueWork(() -> ItemProperties.register(ModBlocks.WRIGHTPORT_ITEM.get(), energy,
                 (stack, level, entity, seed) -> com.wrights.energy.PortEnergy.itemBars(stack) / (float) com.wrights.energy.EnergyBars.BARS));
+    }
+
+    @SubscribeEvent
+    public static void registerParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(com.wrights.block.ModParticles.CRYSTAL_SPLINTER.get(), SplinterParticle.Provider::new);
     }
 
     @SubscribeEvent
@@ -149,6 +155,7 @@ public class WrightsClient {
         event.register(ModMenus.PERSONAL_HANGAR.get(), PersonalHangarScreen::new);
         event.register(ModMenus.RESEARCH_LAB.get(), ResearchLabScreen::new);
         event.register(ModMenus.BASIC_ASSEMBLER.get(), BasicAssemblerScreen::new);
+        event.register(ModMenus.CRYSTAL_GROWER.get(), CrystalGrowerScreen::new);
     }
 
     @SubscribeEvent

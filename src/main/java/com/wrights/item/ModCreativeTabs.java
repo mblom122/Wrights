@@ -45,6 +45,7 @@ public final class ModCreativeTabs {
                 output.accept(ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
                 output.accept(ModBlocks.RESEARCH_LAB_ITEM.get());
                 output.accept(ModBlocks.BASIC_ASSEMBLER_ITEM.get());
+                output.accept(ModBlocks.CRYSTAL_GROWER_ITEM.get());
                 ModItems.SAMPLES.forEach(sample -> output.accept(sample.get()));
             })
             .build());

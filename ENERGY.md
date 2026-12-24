@@ -45,6 +45,12 @@ Placed ports generate every eight game ticks. Carried or worn personal ports gen
 
 Put furnace fuel in the Fuel slot. The generator pauses when the buffer fills or you remove the module. With a lava bucket, the empty bucket stays in the slot.
 
+## Crystal Grower
+
+A Crystal Grower uses 1,000 FE per tick while a crystal grows (`crystalGrowerFePerTick`), 6,000,000 FE for one crystal by default. It stores 1,000,000 FE (`crystalGrowerCapacity`) and takes in up to 10,000 FE per tick (`crystalGrowerMaxInput`). Cables fill it from every side.
+
+It also takes power from a placed Wrightport that touches it and has the same owner. It takes only what the port holds above half. With both generators in the port, 50 FE per tick, one crystal takes 100 minutes.
+
 ## Cost per action
 
 The configured values are base costs. Parts scale the cost of each block.

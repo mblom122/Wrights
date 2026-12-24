@@ -4,6 +4,7 @@
     "wrights:wrightport",
     "wrights:research_lab",
     "wrights:basic_research_lab",
-    "wrights:basic_assembler"
+    "wrights:basic_assembler",
+    "wrights:crystal_grower"
   ]
 }

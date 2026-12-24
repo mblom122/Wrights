@@ -110,6 +110,10 @@ public final class ResearchCrafting {
         if (stack != null && stack.getItem() instanceof com.wrights.item.PartMaterialItem) {
             return materialLock(player, stack.getItem());
         }
+        if (stack != null && stack.is(com.wrights.block.ModBlocks.CRYSTAL_GROWER_ITEM.get())) {
+            // It opens with what it makes.
+            return materialLock(player, ModItems.RESONANCE_CRYSTAL.get());
+        }
         ResearchNode node = nodeFor(stack, menu);
         return Research.has(player, node) ? null : node;
     }

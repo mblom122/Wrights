@@ -22,6 +22,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.BasicAssemblerBlockEntity;
+import com.wrights.block.CrystalDisplay;
+import com.wrights.block.CrystalGrowerBlockEntity;
+import com.wrights.block.CrystalGrowth;
 import com.wrights.block.LabDisplay;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
@@ -82,8 +85,12 @@ public final class WorkSounds {
         abstract void listen();
 
         final void play(SoundEvent event, float volume) {
+            play(event, volume, 1.0F);
+        }
+
+        final void play(SoundEvent event, float volume, float pitch) {
             BlockPos pos = block.getBlockPos();
-            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, event, SoundSource.BLOCKS, volume, 1.0F, false);
+            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, event, SoundSource.BLOCKS, volume, pitch, false);
         }
     }
 
@@ -158,8 +165,54 @@ public final class WorkSounds {
         }
     }
 
+    private static final class GrowerEar extends Ear {
+        /** How the crystal rings at 25, 50 and 75 percent. */
+        private static final float[] PITCH = {0.9F, 1.0F, 1.12F};
+        private final CrystalGrowth crystal;
+        /** The highest stage heard of this crystal. */
+        private int stage;
+        private int missing;
+
+        GrowerEar(CrystalGrowerBlockEntity grower) {
+            super(grower, ModSounds.CRYSTAL_GROWER_LOOP.get(), 0.2F, () -> grower.crystal().shown().growing() && !grower.crystal().shown().finished());
+            crystal = grower.crystal();
+            stage = crystal.shownStage(level.getGameTime());
+            missing = missing();
+        }
+
+        /** How many things one crystal still needs. */
+        private int missing() {
+            int count = 0;
+            for (int slot = 0; slot < CrystalGrowth.INGREDIENTS.size(); slot++) {
+                count += crystal.shown().missing(slot);
+            }
+            return count;
+        }
+
+        @Override
+        void listen() {
+            int now = crystal.shownStage(level.getGameTime());
+            if (CrystalDisplay.newStage(stage, now)) {
+                if (now == CrystalDisplay.FINISHED) {
+                    play(ModSounds.CRYSTAL_GROWER_DONE.get(), 0.6F);
+                } else {
+                    play(ModSounds.CRYSTAL_GROWER_GROW.get(), 0.5F, PITCH[now - 1]);
+                }
+            }
+            stage = CrystalDisplay.highest(stage, now, crystal.shown().grown());
+            int needs = missing();
+            if (needs < missing) {
+                play(ModSounds.CRYSTAL_GROWER_INSERT.get(), 0.5F);
+            }
+            missing = needs;
+        }
+    }
+
     @Nullable
     private static Ear ear(BlockEntity block) {
+        if (block instanceof CrystalGrowerBlockEntity grower) {
+            return new GrowerEar(grower);
+        }
         if (block instanceof BasicAssemblerBlockEntity bench) {
             return new BenchEar(bench);
         }

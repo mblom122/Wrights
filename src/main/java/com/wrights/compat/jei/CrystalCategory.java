@@ -18,8 +18,8 @@ import com.wrights.item.ModItems;
 
 /** JEI's page for the Resonance Crystal: three ingredients, the time it takes, and the crystal. */
 final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> {
-    /** The one thing on the page. {@code ticks} is what this server is set to. */
-    record Growing(int ticks) {
+    /** The one thing on the page: what this server is set to. */
+    record Growing(int ticks, int fePerTick) {
     }
 
     static final RecipeType<Growing> TYPE = RecipeType.create(WrightsMod.MOD_ID, "crystal", Growing.class);
@@ -30,7 +30,7 @@ final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> 
     private final IDrawable icon;
 
     CrystalCategory(IGuiHelper gui) {
-        icon = gui.createDrawableItemStack(new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()));
+        icon = gui.createDrawableItemStack(new ItemStack(ModBlocks.CRYSTAL_GROWER_ITEM.get()));
     }
 
     @Override
@@ -55,7 +55,7 @@ final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> 
 
     @Override
     public int getHeight() {
-        return 40;
+        return 52;
     }
 
     @Override
@@ -79,5 +79,9 @@ final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> 
         Component time = seconds % 60 == 0 ? Component.translatable("jei.wrights.crystal_minutes", seconds / 60)
                 : Component.translatable("jei.wrights.crystal_seconds", seconds);
         builder.addText(time, getWidth(), 10).setPosition(0, 30).setColor(0xFF404040);
+        if (recipe.fePerTick() > 0) {
+            builder.addText(Component.translatable("jei.wrights.crystal_power", String.format(java.util.Locale.ROOT, "%,d", (long) recipe.ticks() * recipe.fePerTick())), getWidth(), 10)
+                    .setPosition(0, 41).setColor(0xFF404040);
+        }
     }
 }

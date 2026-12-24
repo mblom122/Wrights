@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "G G",
+    "IAI",
+    "IRI"
+  ],
+  "key": {
+    "G": {
+      "item": "wrights:gold_plating"
+    },
+    "I": {
+      "item": "wrights:iron_plating"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "id": "wrights:crystal_grower",
+    "count": 1
+  }
+}

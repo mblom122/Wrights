@@ -42,6 +42,7 @@ public class WrightsMod {
         ModBlocks.BLOCKS.register(modBus);
         ModBlockEntities.TYPES.register(modBus);
         ModMenus.MENUS.register(modBus);
+        com.wrights.block.ModParticles.TYPES.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
@@ -78,6 +79,14 @@ public class WrightsMod {
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.BASIC_RESEARCH_LAB.get(),
                 (lab, side) -> lab.pipes());
+        event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK,
+                ModBlockEntities.CRYSTAL_GROWER.get(),
+                (grower, side) -> grower.pipes());
+        event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK,
+                ModBlockEntities.CRYSTAL_GROWER.get(),
+                (grower, side) -> grower.power());
         event.registerItem(
                 Capabilities.EnergyStorage.ITEM,
                 (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),

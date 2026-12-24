@@ -1,0 +1,1091 @@
+{
+ "textures": {
+  "crystal": "wrights:item/part/resonance_crystal",
+  "particle": "wrights:item/part/resonance_crystal"
+ },
+ "elements": [
+  {
+   "name": "crystal_grower_stage_50_main_crystal_1",
+   "from": [
+    6.9902,
+    5.28,
+    6.9902
+   ],
+   "to": [
+    9.0098,
+    6.3412,
+    9.0098
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     5.8106,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      8.875,
+      4.5,
+      10.625,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      8.875,
+      4.5,
+      10.625,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      8.875,
+      4.5,
+      10.625,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      8.875,
+      4.5,
+      10.625,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      0.125,
+      4.5,
+      1.875,
+      6.25
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      0.125,
+      4.5,
+      1.875,
+      6.25
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_main_crystal_2",
+   "from": [
+    6.7097,
+    6.3005,
+    6.7097
+   ],
+   "to": [
+    9.2903,
+    8.5861,
+    9.2903
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     7.4432,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      2.125,
+      0.125,
+      4.375,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      2.125,
+      0.125,
+      4.375,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      2.125,
+      0.125,
+      4.375,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      2.125,
+      0.125,
+      4.375,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      6.875,
+      0.125,
+      9.125,
+      2.375
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      6.875,
+      0.125,
+      9.125,
+      2.375
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_main_crystal_3",
+   "from": [
+    6.878,
+    6.3208,
+    6.878
+   ],
+   "to": [
+    9.122,
+    8.5658,
+    9.122
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4.625,
+      0.125,
+      6.625,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      4.625,
+      0.125,
+      6.625,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      4.625,
+      0.125,
+      6.625,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      4.625,
+      0.125,
+      6.625,
+      2.875
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      9.375,
+      0.125,
+      11.375,
+      2.125
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      9.375,
+      0.125,
+      11.375,
+      2.125
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_main_crystal_4",
+   "from": [
+    7.0743,
+    8.5453,
+    7.0743
+   ],
+   "to": [
+    8.9256,
+    9.3616,
+    8.9256
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     8.9534,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0.125,
+      6.5,
+      1.75,
+      7.5
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      0.125,
+      6.5,
+      1.75,
+      7.5
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      0.125,
+      6.5,
+      1.75,
+      7.5
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      0.125,
+      6.5,
+      1.75,
+      7.5
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      4.25,
+      4.5,
+      5.875,
+      6.125
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      4.25,
+      4.5,
+      5.875,
+      6.125
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_main_crystal_5",
+   "from": [
+    7.4109,
+    9.3209,
+    7.4109
+   ],
+   "to": [
+    8.589,
+    9.9739,
+    8.5891
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     9.6473,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      13.125,
+      6.5,
+      14.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      13.125,
+      6.5,
+      14.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      13.125,
+      6.5,
+      14.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      13.125,
+      6.5,
+      14.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      2,
+      6.5,
+      3,
+      7.5
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      2,
+      6.5,
+      3,
+      7.5
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_main_crystal_6",
+   "from": [
+    7.7195,
+    9.933,
+    7.7195
+   ],
+   "to": [
+    8.2805,
+    10.4229,
+    8.2805
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     10.1779,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      6.875,
+      7.75,
+      7.375,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      6.875,
+      7.75,
+      7.375,
+      8.25
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_l_1",
+   "from": [
+    6.7828,
+    5.28,
+    7.6946
+   ],
+   "to": [
+    7.654,
+    5.7243,
+    8.5658
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "z",
+    "origin": [
+     7.2184,
+     5.28,
+     8.1302
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      2.25,
+      7.75,
+      3.125,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      2.25,
+      7.75,
+      3.125,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      2.25,
+      7.75,
+      3.125,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      2.25,
+      7.75,
+      3.125,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      5.625,
+      6.5,
+      6.5,
+      7.375
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      5.625,
+      6.5,
+      6.5,
+      7.375
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_l_2",
+   "from": [
+    6.6739,
+    5.7243,
+    7.5857
+   ],
+   "to": [
+    7.7629,
+    6.9093,
+    8.6747
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "z",
+    "origin": [
+     7.2184,
+     5.28,
+     8.1302
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      6.125,
+      4.5,
+      7.25,
+      6
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      6.125,
+      4.5,
+      7.25,
+      6
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      6.125,
+      4.5,
+      7.25,
+      6
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      6.125,
+      4.5,
+      7.25,
+      6
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      13.5,
+      4.5,
+      14.625,
+      5.625
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      13.5,
+      4.5,
+      14.625,
+      5.625
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_l_3",
+   "from": [
+    6.8264,
+    6.9093,
+    7.7381
+   ],
+   "to": [
+    7.6104,
+    7.3042,
+    8.5222
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "z",
+    "origin": [
+     7.2184,
+     5.28,
+     8.1302
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      14.375,
+      6.5,
+      15.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      14.375,
+      6.5,
+      15.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_l_4",
+   "from": [
+    7.0006,
+    7.3042,
+    7.9124
+   ],
+   "to": [
+    7.4362,
+    7.7486,
+    8.348
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "z",
+    "origin": [
+     7.2184,
+     5.28,
+     8.1302
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      3.375,
+      7.75,
+      3.875,
+      8.375
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      6.875,
+      7.75,
+      7.375,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      6.875,
+      7.75,
+      7.375,
+      8.25
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_front_1",
+   "from": [
+    7.6985,
+    5.28,
+    8.4254
+   ],
+   "to": [
+    8.5169,
+    5.6799,
+    9.2438
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "x",
+    "origin": [
+     8.1077,
+     5.28,
+     8.8346
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      4.875,
+      7.75,
+      5.625,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      14.375,
+      6.5,
+      15.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      14.375,
+      6.5,
+      15.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_front_2",
+   "from": [
+    7.5962,
+    5.6799,
+    8.3231
+   ],
+   "to": [
+    8.6192,
+    6.7464,
+    9.3461
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "x",
+    "origin": [
+     8.1077,
+     5.28,
+     8.8346
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      10.875,
+      4.5,
+      11.875,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      10.875,
+      4.5,
+      11.875,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      10.875,
+      4.5,
+      11.875,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      10.875,
+      4.5,
+      11.875,
+      5.75
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      3.25,
+      6.5,
+      4.25,
+      7.5
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      3.25,
+      6.5,
+      4.25,
+      7.5
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_front_3",
+   "from": [
+    7.7395,
+    6.7464,
+    8.4663
+   ],
+   "to": [
+    8.476,
+    7.1019,
+    9.2028
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "x",
+    "origin": [
+     8.1077,
+     5.28,
+     8.8346
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      11.25,
+      7.75,
+      12,
+      8.125
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      11.25,
+      7.75,
+      12,
+      8.125
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      11.25,
+      7.75,
+      12,
+      8.125
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      11.25,
+      7.75,
+      12,
+      8.125
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      14.375,
+      6.5,
+      15.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      14.375,
+      6.5,
+      15.125,
+      7.25
+     ],
+     "texture": "#crystal"
+    }
+   }
+  },
+  {
+   "name": "crystal_grower_stage_50_shard_front_4",
+   "from": [
+    7.9031,
+    7.1019,
+    8.63
+   ],
+   "to": [
+    8.3123,
+    7.5017,
+    9.0392
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "x",
+    "origin": [
+     8.1077,
+     5.28,
+     8.8346
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      10.625,
+      7.75,
+      11,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "east": {
+     "uv": [
+      10.625,
+      7.75,
+      11,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "south": {
+     "uv": [
+      10.625,
+      7.75,
+      11,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "west": {
+     "uv": [
+      10.625,
+      7.75,
+      11,
+      8.25
+     ],
+     "texture": "#crystal"
+    },
+    "up": {
+     "uv": [
+      12.25,
+      7.75,
+      12.625,
+      8.125
+     ],
+     "texture": "#crystal"
+    },
+    "down": {
+     "uv": [
+      12.25,
+      7.75,
+      12.625,
+      8.125
+     ],
+     "texture": "#crystal"
+    }
+   }
+  }
+ ]
+}

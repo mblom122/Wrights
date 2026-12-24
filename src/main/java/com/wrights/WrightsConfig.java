@@ -356,6 +356,16 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue PORT_ENERGY_TRANSFER = BUILDER
             .comment("Forge Energy a wrightport item or placed port can accept or emit per transfer, for cables, batteries, and wireless item chargers.")
             .defineInRange("portEnergyTransfer", 10_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue GROWER_FE_PER_TICK = BUILDER
+            .comment("Forge Energy a Crystal Grower uses each tick while a crystal grows. 0 turns the power need off.",
+                    "With the standard 1,000 and 300 seconds a crystal costs 6,000,000.")
+            .defineInRange("crystalGrowerFePerTick", 1_000, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue GROWER_CAPACITY = BUILDER
+            .comment("Forge Energy a Crystal Grower can store.")
+            .defineInRange("crystalGrowerCapacity", 1_000_000, 1_000, 1_000_000_000);
+    public static final ModConfigSpec.IntValue GROWER_MAX_INPUT = BUILDER
+            .comment("Forge Energy a Crystal Grower can take in each tick.")
+            .defineInRange("crystalGrowerMaxInput", 10_000, 1, 1_000_000_000);
     public static final ModConfigSpec.IntValue PERSONAL_ENERGY_RATE = BUILDER
             .comment("Forge Energy one personal-port block may pull from inventory energy items.")
             .defineInRange("personalEnergyRate", 10_000, 1, 1_000_000_000);
@@ -563,6 +573,20 @@ public final class WrightsConfig {
 
     public static int kineticEnergy() {
         return read(ENERGY, true) ? read(KINETIC_ENERGY, 25) : 0;
+    }
+
+    /** 0 when it needs none, as when energy is switched off for the whole mod. */
+    public static int crystalGrowerFePerTick() {
+        return read(ENERGY, true) ? read(GROWER_FE_PER_TICK, 1_000) : 0;
+    }
+
+    /** Never less than one tick needs, or it could not grow at all. */
+    public static int crystalGrowerCapacity() {
+        return Math.max(read(GROWER_CAPACITY, 1_000_000), crystalGrowerFePerTick());
+    }
+
+    public static int crystalGrowerMaxInput() {
+        return read(GROWER_MAX_INPUT, 10_000);
     }
 
     public static int personalEnergyRate() {

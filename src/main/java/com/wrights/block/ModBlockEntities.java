@@ -21,6 +21,9 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BasicAssemblerBlockEntity>> BASIC_ASSEMBLER = TYPES.register("basic_assembler",
             () -> BlockEntityType.Builder.of(BasicAssemblerBlockEntity::new, ModBlocks.BASIC_ASSEMBLER.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrystalGrowerBlockEntity>> CRYSTAL_GROWER = TYPES.register("crystal_grower",
+            () -> BlockEntityType.Builder.of(CrystalGrowerBlockEntity::new, ModBlocks.CRYSTAL_GROWER.get()).build(null));
+
     private ModBlockEntities() {
     }
 }

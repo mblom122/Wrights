@@ -121,6 +121,7 @@ final class CrystalPanel {
         return switch (state) {
             case GROWING -> text("growing");
             case FULL -> text("full");
+            case NO_POWER -> text("no_power");
             case LOCKED -> text("locked", Research.name(ResearchCrafting.materialNodes(ModItems.RESONANCE_CRYSTAL.get()).getFirst()));
             case MISSING -> {
                 MutableComponent list = Component.empty();

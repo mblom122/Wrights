@@ -1,0 +1,6 @@
+{
+ "parent": "wrights:block/crystal_grower",
+ "textures": {
+  "body": "wrights:block/crystal_grower/done"
+ }
+}

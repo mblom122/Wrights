@@ -45,6 +45,11 @@ public final class PartModels {
     /** The three small hologram blocks in the Research Lab's side window, front to back. */
     public static final List<ModelResourceLocation> LAB_CELLS = frames("research_lab_cell_", 3);
 
+    /** The Resonance Crystal on a Crystal Grower, one model for each stage, where it stands on the block. */
+    public static final List<ModelResourceLocation> GROWER_CRYSTAL = frames("crystal_grower_stage_", com.wrights.block.CrystalDisplay.STAGES);
+    /** The four lit lamps on its front, from left to right. */
+    public static final List<ModelResourceLocation> GROWER_LAMPS = frames("crystal_grower_lamp_", com.wrights.block.CrystalDisplay.FINISHED);
+
     public static final List<ModelResourceLocation> ALL = all();
 
     /** Full bright, for lamps and glowing parts drawn outside the chunk mesh. */
@@ -92,6 +97,8 @@ public final class PartModels {
         ids.addAll(PORT_BARS);
         ids.addAll(PORT_IRIS);
         ids.addAll(LAB_CELLS);
+        ids.addAll(GROWER_CRYSTAL);
+        ids.addAll(GROWER_LAMPS);
         return List.copyOf(ids);
     }
 
