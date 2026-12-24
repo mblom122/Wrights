@@ -71,18 +71,20 @@ public class WrightsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        registration.addRecipeCategories(new CrystalCategory(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(new CrystalCategory(registration.getJeiHelpers().getGuiHelper()), new ComponentCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYSTAL_GROWER_ITEM.get()), CrystalCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()), ComponentCategory.TYPE);
     }
 
     /** Only a Scout has a recipe. The tiers above it have a text that says which assembler makes them, and how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing(WrightsConfig.crystalGrowTicks(), WrightsConfig.crystalGrowerFePerTick())));
+        registration.addRecipes(ComponentCategory.TYPE, com.wrights.recipe.AssemblerRecipe.all(net.minecraft.client.Minecraft.getInstance().level));
         for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
             Component text = Component.translatable(tier <= AssemblyPlan.BASIC_TOP ? "jei.wrights.upgrade" : "jei.wrights.upgrade_advanced", Component.translatable(WrightTier.nameKey(tier)),
                     Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));

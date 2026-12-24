@@ -2,25 +2,51 @@ package com.wrights.drone;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** What an Advanced Assembler has been asked to build, oldest first. Knows nothing of the world. */
+import com.wrights.item.WrightItem;
+import com.wrights.recipe.AssemblerRecipe;
+
+/** What an Advanced Assembler has been asked to make, oldest first. Knows nothing of the world. */
 public final class AssemblyQueue {
     public static final int MAX = 16;
 
     /**
-     * One wright to build or take up a tier. While it is here, the wright is nowhere else.
+     * One wright to build or take up a tier, or one batch of a component. While it is here, the wright is nowhere else.
      *
      * @param wright the wright to work on, or null for a new one
      * @param home the port it was sent from and goes back to, or null when it was put in by hand
+     * @param target the tier of the finished wright, or 0 for a component
+     * @param component what is made instead of a wright, or null
      */
-    public record Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target) {
+    public record Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component) {
+        public Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target) {
+            this(id, wright, home, target, null);
+        }
+
+        /** The items it takes. */
+        public Map<Item, Integer> wants() {
+            if (component != null) {
+                return component.needs();
+            }
+            Map<Item, Integer> out = new LinkedHashMap<>();
+            int[] needs = AssemblyPlan.needs(wright == null ? null : WrightItem.parts(wright), target);
+            for (PartSlot part : PartSlot.UPGRADE_ORDER) {
+                if (needs[part.ordinal()] > 0) {
+                    out.put(part.item(target), needs[part.ordinal()]);
+                }
+            }
+            return out;
+        }
     }
 
     private final List<Order> orders = new ArrayList<>();

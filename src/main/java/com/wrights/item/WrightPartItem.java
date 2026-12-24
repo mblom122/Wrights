@@ -51,6 +51,7 @@ public class WrightPartItem extends Item {
         if (slot == PartSlot.CHASSIS && tier > WrightTier.SCOUT) {
             tooltip.add(Component.translatable(AssemblyText.NEED_WRIGHT, Component.translatable(WrightTier.nameKey(tier - 1))).withStyle(ChatFormatting.GOLD));
         }
+        com.wrights.recipe.AssemblerRecipe.hint(this, context.level(), tooltip);
         tooltip.add(Component.translatable("item.wrights.part.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 

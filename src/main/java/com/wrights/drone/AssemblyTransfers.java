@@ -120,7 +120,7 @@ public final class AssemblyTransfers {
                 if (assembler != null) {
                     have += assembler.stock().getStackInSlot(AdvancedAssemblerBlockEntity.slot(part, target)).getCount();
                     for (AssemblyQueue.Order order : assembler.orders()) {
-                        have -= order.target() == target ? AssemblyPlan.needs(AdvancedAssemblerBlockEntity.parts(order), target)[i] : 0;
+                        have -= order.wants().getOrDefault(part.item(target), 0);
                     }
                 }
                 int lacks = (int) Math.clamp(needs[i] - have, 0L, needs[i]);

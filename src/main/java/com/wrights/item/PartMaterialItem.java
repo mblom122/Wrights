@@ -17,5 +17,6 @@ public class PartMaterialItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable(getDescriptionId() + ".use").withStyle(ChatFormatting.GRAY));
+        com.wrights.recipe.AssemblerRecipe.hint(this, context.level(), tooltip);
     }
 }

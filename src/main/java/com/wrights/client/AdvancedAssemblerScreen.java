@@ -12,12 +12,14 @@ import com.wrights.block.AdvancedAssemblerBlockEntity.Mode;
 import com.wrights.client.AdvancedAssemblerLayout.Area;
 import com.wrights.drone.AssemblyQueue;
 import com.wrights.drone.AssemblyQueue.Order;
+import com.wrights.drone.ComponentPlan;
 import com.wrights.drone.CraftDeliveries.Hangar;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 import com.wrights.storage.DigitalLink;
@@ -44,13 +46,19 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     private static final int DARK = 0xFF10131E;
     private static final int SEGMENTS = 14;
     private static final PartSlot[] TILES = {PartSlot.ROTOR, PartSlot.CHASSIS, PartSlot.CORE, PartSlot.FABRICATOR};
-    private static final String[] HEADINGS = {"rotor", "kits", "cores", "heads"};
     private static final int LAB_TICKS = 20;
+
+    /** The tabs, from the left. */
+    private enum Page {
+        BUILD, PARTS, COMPONENTS
+    }
 
     private AdvancedAssemblerLayout at;
     private int tier = WrightTier.SCOUT;
     private int count = 1;
-    private boolean parts;
+    private Page page = Page.BUILD;
+    /** Which of {@link #recipes}. */
+    private int component;
     private int scroll;
     private boolean lab;
     private int looked;
@@ -114,8 +122,35 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         return AdvancedAssemblerBlockEntity.bodies(menu.wrights(), tier);
     }
 
+    private List<AssemblerRecipe> recipes() {
+        List<AssemblerRecipe> all = AssemblerRecipe.all(minecraft.level);
+        return all.subList(0, Math.min(all.size(), AssemblerRecipe.SHOWN));
+    }
+
+    /** The chosen component, or null while the screen is about wrights. */
+    @Nullable
+    private AssemblerRecipe making() {
+        List<AssemblerRecipe> all = page == Page.COMPONENTS ? recipes() : List.of();
+        return component < all.size() ? all.get(component) : null;
+    }
+
+    private ComponentPlan plan(AssemblerRecipe making, int count) {
+        AdvancedAssemblerBlockEntity assembler = assembler();
+        return ComponentPlan.of(making, count, AssemblerRecipe.all(minecraft.level),
+                item -> ComponentPlan.free(item, menu.have(item), menu.networkOnline() && menu.craftable(item), assembler == null ? null : assembler.job(), orders()));
+    }
+
     /** The most that can be ordered now. */
     private int most() {
+        AssemblerRecipe making = making();
+        if (making != null) {
+            int room = AssemblyQueue.MAX - orders().size();
+            int most = 0;
+            while (most < room && plan(making, most + 1).orders().size() <= room) {
+                most++;
+            }
+            return most;
+        }
         return Math.min(bodies(), AssemblyQueue.MAX - orders().size());
     }
 
@@ -136,6 +171,10 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private boolean ready() {
+        AssemblerRecipe making = making();
+        if (making != null) {
+            return menu.mine() && menu.missingComponent(component) == null && most() > 0 && plan(making, count).lacks().isEmpty();
+        }
         return menu.mine() && menu.missingResearch(tier) == null && most() > 0 && lacks(true) == null;
     }
 
@@ -153,13 +192,23 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         draw.framed(p.x(), p.y(), p.w(), p.h(), 8, CYAN, CYAN, OUTLINE);
         draw.box(p.x() + 2, p.y() + 2, p.w() - 4, p.h() - 4, 7, PANEL, PANEL);
         header(draw);
-        for (int i = WrightTier.SCOUT; i <= WrightTier.APEX; i++) {
-            tier(draw, i, at.tier(i).has(mouseX, mouseY));
+        if (page == Page.COMPONENTS) {
+            List<AssemblerRecipe> all = recipes();
+            for (int i = 0; i < all.size(); i++) {
+                listed(draw, i, all.get(i), at.tier(i + 1).has(mouseX, mouseY));
+            }
+        } else {
+            for (int i = WrightTier.SCOUT; i <= WrightTier.APEX; i++) {
+                tier(draw, i, at.tier(i).has(mouseX, mouseY));
+            }
         }
-        tab(draw, 0, "build", !parts, mouseX, mouseY);
-        tab(draw, 1, "parts", parts, mouseX, mouseY);
-        if (parts) {
+        for (Page each : Page.values()) {
+            tab(draw, each.ordinal(), each.name().toLowerCase(java.util.Locale.ROOT), each == page, mouseX, mouseY);
+        }
+        if (page == Page.PARTS) {
             stock(draw);
+        } else if (page == Page.COMPONENTS) {
+            component(draw, mouseX, mouseY);
         } else {
             build(draw, mouseX, mouseY);
         }
@@ -187,7 +236,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         draw.line(end, y, end + 8, y - 7, 1F, CYAN);
         draw.line(end + 8, y - 7, p.right() - 12, y - 7, 1F, CYAN);
         draw.rect(p.right() - 13, y - 8.5F, 3, 3, CYAN);
-        draw.text(text("tier"), at.tiers().x() + 1, at.tiers().y() - 11, at.tiers().w(), 1F, HoloStyle.MUTED);
+        draw.text(text(page == Page.COMPONENTS ? "component" : "tier"), at.tiers().x() + 1, at.tiers().y() - 11, at.tiers().w(), 1F, HoloStyle.MUTED);
         draw.graphics.flush();
     }
 
@@ -195,22 +244,38 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         Area a = at.tier(i);
         boolean chosen = i == tier;
         boolean locked = menu.missingResearch(i) != null;
+        float size = Math.min(26, a.w() * 0.34F);
+        frame(draw, a, chosen, hover);
+        AgePage.wright(draw.graphics, i, a.x() + 4 + size / 2, a.y() + a.h() / 2F, size, locked ? 0x500050 : LightTexture.FULL_BRIGHT, 215F);
+        label(draw, a, size, name(i), i, chosen, locked);
+    }
+
+    private void listed(HoloDraw draw, int i, AssemblerRecipe recipe, boolean hover) {
+        Area a = at.tier(i + 1);
+        float size = Math.min(22, a.w() * 0.3F);
+        frame(draw, a, i == component, hover);
+        draw.item(recipe.makes(), a.x() + 4 + size / 2, a.y() + a.h() / 2F, size);
+        label(draw, a, size, recipe.makes().getHoverName().plainCopy(), recipe.tier(), i == component, menu.missingComponent(i) != null);
+    }
+
+    private static void frame(HoloDraw draw, Area a, boolean chosen, boolean hover) {
         draw.framed(a.x(), a.y(), a.w(), a.h(), 3, chosen ? TEAL : DARK, chosen ? TEAL : PANEL, chosen ? CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
         if (chosen) {
             draw.framed(a.x() + 2, a.y() + 2, a.w() - 4, a.h() - 4, 2, TEAL, TEAL, CYAN);
         }
         draw.graphics.flush();
-        float size = Math.min(26, a.w() * 0.34F);
-        AgePage.wright(draw.graphics, i, a.x() + 4 + size / 2, a.y() + a.h() / 2F, size, locked ? 0x500050 : LightTexture.FULL_BRIGHT, 215F);
+    }
+
+    private static void label(HoloDraw draw, Area a, float size, Component name, int tier, boolean chosen, boolean locked) {
         float x = a.x() + size + 9;
         float room = a.right() - 4 - x;
         float y = a.y() + a.h() / 2F - 10;
-        draw.text(name(i), x, y, room, 1F, locked ? HoloStyle.MUTED : HoloStyle.TEXT);
+        draw.text(name, x, y, room, 1F, locked ? HoloStyle.MUTED : HoloStyle.TEXT);
         if (locked) {
             draw.lock(x, y + 11);
             draw.text(text("locked"), x + 10, y + 11, room - 10, 1F, HoloStyle.MUTED);
         } else {
-            draw.text(text("tier_n", i), x, y + 11, room, 1F, chosen ? CYAN : HoloStyle.MUTED);
+            draw.text(text("tier_n", tier), x, y + 11, room, 1F, chosen ? CYAN : HoloStyle.MUTED);
         }
     }
 
@@ -220,14 +285,42 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         draw.centered(text(key), a.x() + a.w() / 2F, a.y() + 5, a.w() - 8, 1F, on ? HoloStyle.TEXT : HoloStyle.MUTED);
     }
 
-    private void build(HoloDraw draw, int mouseX, int mouseY) {
+    private void component(HoloDraw draw, int mouseX, int mouseY) {
+        AssemblerRecipe making = making();
+        if (making == null) {
+            return;
+        }
+        Area v = at.view(making.takes().size());
+        float x = v.x() + v.w() / 2F;
+        halo(draw, x, v.y() + v.h() / 2F);
+        draw.item(making.makes(), x, v.y() + v.h() / 2F, Math.min(64, v.h() * 0.8F));
+        if (making.makes().getCount() > 1) {
+            draw.text(Component.literal("x" + making.makes().getCount()), x + Math.min(64, v.h() * 0.8F) / 2 + 4, v.y() + v.h() / 2F + 8, 30, 1F, HoloStyle.LIGHT_CYAN);
+        }
+        Map<Item, Integer> lacks = plan(making, count).lacks();
+        for (int i = 0; i < making.takes().size(); i++) {
+            ItemStack each = making.takes().get(i);
+            int need = each.getCount() * count;
+            int have = menu.have(each.getItem());
+            // Blue when there is too little, but the assembler or the network makes the rest.
+            tile(draw, at.tile(i, making.takes().size()), each, each.getHoverName().plainCopy(), have, need, have < need && !lacks.containsKey(each.getItem()));
+        }
+        status(draw, mouseX, mouseY);
+    }
+
+    private void halo(HoloDraw draw, float x, float y) {
         Area v = at.view();
-        float x = v.x() + v.w() / 2F + (tier > WrightTier.SCOUT ? 14 : 0);
-        float y = v.y() + v.h() / 2F;
         for (int i = 6; i > 0; i--) {
             draw.band(x, y + 6, 11F * i, v.h() * 0.075F * i, 0F, 0F, HoloDraw.alpha(CYAN, 0.035F));
         }
         draw.graphics.flush();
+    }
+
+    private void build(HoloDraw draw, int mouseX, int mouseY) {
+        Area v = at.view();
+        float x = v.x() + v.w() / 2F + (tier > WrightTier.SCOUT ? 14 : 0);
+        float y = v.y() + v.h() / 2F;
+        halo(draw, x, y);
         AgePage.wright(draw.graphics, tier, x, y, Math.min(118, v.h() * 1.35F), LightTexture.FULL_BRIGHT, null);
         int[] needs = needs();
         if (tier > WrightTier.SCOUT) {
@@ -241,13 +334,25 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private void tile(HoloDraw draw, Area a, ItemStack icon, Component name, int have, int need) {
+        tile(draw, a, icon, name, have, need, false);
+    }
+
+    /** @param comes too little now, but the rest comes by itself */
+    private void tile(HoloDraw draw, Area a, ItemStack icon, Component name, int have, int need, boolean comes) {
         boolean enough = have >= need;
-        draw.framed(a.x(), a.y(), a.w(), a.h(), 3, enough ? TEAL : LACK_FILL, enough ? TEAL : LACK_FILL, enough ? CYAN : LACK);
+        int fill = comes ? DARK : enough ? TEAL : LACK_FILL;
+        draw.framed(a.x(), a.y(), a.w(), a.h(), 3, fill, fill, comes ? HoloStyle.LIGHT_CYAN : enough ? CYAN : LACK);
         float middle = a.x() + a.w() / 2F;
+        if (a.h() < AdvancedAssemblerLayout.TILE_H) {
+            // Two rows of them: the name is in the tooltip.
+            draw.item(icon, middle, a.y() + 10, 16);
+            draw.centered(Component.literal(short_(have) + "/" + need), middle, a.bottom() - 10, a.w() - 4, 1F, comes ? HoloStyle.LIGHT_CYAN : enough ? READY : LACK);
+            return;
+        }
         int icons = a.h() - 23;
         draw.item(icon, middle, a.y() + 2 + icons / 2F, Math.min(24, icons));
         draw.centered(name, middle, a.bottom() - 20, a.w() - 4, 1F, HoloStyle.TEXT);
-        draw.centered(Component.literal(short_(have) + "/" + need), middle, a.bottom() - 10, a.w() - 4, 1F, enough ? READY : LACK);
+        draw.centered(Component.literal(short_(have) + "/" + need), middle, a.bottom() - 10, a.w() - 4, 1F, comes ? HoloStyle.LIGHT_CYAN : enough ? READY : LACK);
     }
 
     private static String short_(int count) {
@@ -261,6 +366,10 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     private Status now() {
         if (!menu.mine()) {
             return new Status(WARNING, false, text("not_yours"), text("not_yours_hint"), Component.empty(), false);
+        }
+        AssemblerRecipe making = making();
+        if (making != null) {
+            return now(making);
         }
         PartSlot lacks = lacks(false);
         boolean hard = lacks(true) != null;
@@ -276,8 +385,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             return new Status(LACK, true, Component.translatable(com.wrights.drone.AssemblyText.NEED_WRIGHT, name(tier - 1)), text("put_wright"), text("or_send"), false);
         }
         if (lacks != null && hard) {
-            return new Status(LACK, true, missing, text("put_in"), menu.networkOnline() ? text("or_add", network())
-                    : menu.network() == DigitalLink.Kind.NONE ? text("or_link") : text("or_" + offline(), network()), false);
+            return new Status(LACK, true, missing, text("put_in"), elsewhere(), false);
         }
         if (orders().size() >= AssemblyQueue.MAX) {
             return new Status(WARNING, false, text("full"), Component.empty(), Component.empty(), false);
@@ -287,13 +395,62 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         }
         int energy = WrightsConfig.assemblerEnergy(tier);
         if (menu.energy() < energy) {
-            return new Status(WARNING, false, text("no_energy", String.format(java.util.Locale.ROOT, "%,d", energy)), text("no_energy_hint"), Component.empty(), false);
+            return noEnergy(energy);
         }
         if (lacks != null) {
             return new Status(HoloStyle.LIGHT_CYAN, false, missing, text("ordering", network()), Component.empty(), false);
         }
         return menu.networkOnline() ? new Status(READY, false, text("ready"), text(fromStock() ? "from_stock" : "from_network", network()), text("orders"), false)
                 : new Status(READY, false, text("ready"), text("from_stock"), Component.empty(), false);
+    }
+
+    private static Status noEnergy(int energy) {
+        return new Status(WARNING, false, text("no_energy", String.format(java.util.Locale.ROOT, "%,d", energy)), text("no_energy_hint"), Component.empty(), false);
+    }
+
+    private Component elsewhere() {
+        return menu.networkOnline() ? text("or_add", network()) : menu.network() == DigitalLink.Kind.NONE ? text("or_link") : text("or_" + offline(), network());
+    }
+
+    private Status now(AssemblerRecipe making) {
+        ComponentPlan plan = plan(making, count);
+        Component missing = null;
+        boolean own = true;
+        if (!plan.lacks().isEmpty()) {
+            Map.Entry<Item, Integer> first = plan.lacks().entrySet().iterator().next();
+            missing = text("missing_item", first.getValue(), first.getKey().getDescription());
+            own = making.needs().containsKey(first.getKey());
+        }
+        if (menu.missingComponent(component) != null) {
+            return new Status(WARNING, false, text("locked_title"), missing == null ? text("ready") : missing, text(lab ? "open_research" : "no_lab"), lab);
+        }
+        if (most() == 0) {
+            return new Status(WARNING, false, text(orders().size() >= AssemblyQueue.MAX ? "full" : "full_first"), Component.empty(), Component.empty(), false);
+        }
+        List<ItemStack> before = plan.first(making);
+        if (missing != null) {
+            Item lacking = plan.lacks().keySet().iterator().next();
+            Component where = own ? text("put_in") : before.stream().filter(each -> AssemblerRecipe.making(recipes(), each.getItem()).needs().containsKey(lacking))
+                    .findFirst().map(each -> text("for_first", each.getHoverName().plainCopy())).orElse(text("put_in"));
+            return new Status(LACK, true, missing, where, elsewhere(), false);
+        }
+        if (before.isEmpty() && !AdvancedAssemblerBlockEntity.fits(menu.stock(), menu.wrights(), making.makes())) {
+            return new Status(WARNING, false, text("room"), Component.empty(), Component.empty(), false);
+        }
+        int energy = AdvancedAssemblerBlockEntity.energy(making);
+        if (menu.energy() < energy) {
+            return noEnergy(energy);
+        }
+        boolean made = making.takes().stream().anyMatch(each -> menu.networkOnline() && menu.craftable(each.getItem()) && menu.have(each.getItem()) < each.getCount() * count);
+        boolean here = making.takes().stream().allMatch(each -> menu.inStock(each.getItem()) >= each.getCount() * count);
+        Component from = made ? text("ordering", network()) : !menu.networkOnline() || here ? text("from_stock") : text("from_network", network());
+        if (before.isEmpty()) {
+            return new Status(made ? HoloStyle.LIGHT_CYAN : READY, false, made ? from : text("ready"), made ? Component.empty() : from, Component.empty(), false);
+        }
+        net.minecraft.network.chat.MutableComponent names = before.getFirst().getHoverName().plainCopy();
+        before.stream().skip(1).forEach(each -> names.append(", ").append(each.getHoverName().plainCopy()));
+        return new Status(HoloStyle.LIGHT_CYAN, false, before.size() == 1 ? text("made_first", names) : text("made_first_all"), before.size() == 1 ? from : names,
+                before.size() == 1 ? Component.empty() : from, false);
     }
 
     /** Whether the stock has all of it. That is used before anything is fetched. */
@@ -308,14 +465,14 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     /** Where the parts of a tile are: in the stock, in the network, or still to be made. */
-    private List<Component> where(PartSlot part) {
-        int stock = menu.inStock(part, tier);
+    private List<Component> where(Item item) {
+        int stock = menu.inStock(item);
         List<Component> out = new ArrayList<>();
-        out.add(new ItemStack(part.item(tier)).getHoverName());
+        out.add(new ItemStack(item).getHoverName());
         out.add(text("tip_stock", stock).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         if (menu.networkOnline()) {
-            out.add(text("tip_network", network(), menu.have(part, tier) - stock).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
-            out.add(text(menu.craftable(part, tier) ? "tip_makes" : "tip_no_pattern").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+            out.add(text("tip_network", network(), menu.have(item) - stock).copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+            out.add(text(menu.craftable(item) ? "tip_makes" : "tip_no_pattern").copy().withStyle(net.minecraft.ChatFormatting.GRAY));
         }
         return out;
     }
@@ -344,18 +501,18 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private void stock(HoloDraw draw) {
-        for (int i = 0; i < TILES.length; i++) {
-            int slot = AdvancedAssemblerBlockEntity.slot(TILES[i], 1);
-            draw.text(text(HEADINGS[i]), leftPos + AdvancedAssemblerMenu.stockX(slot), topPos + AdvancedAssemblerMenu.stockY(slot) - 11, 90, 1F, HoloStyle.MUTED);
-        }
-        draw.text(text("finished"), leftPos + AdvancedAssemblerMenu.WRIGHT_X + 20, topPos + AdvancedAssemblerMenu.WRIGHT_Y + 4, 66, 1F, HoloStyle.MUTED);
-        draw.text(text("out"), leftPos + AdvancedAssemblerMenu.OUT_X, topPos + AdvancedAssemblerMenu.WRIGHT_Y - 10, 88, 1F, HoloStyle.MUTED);
-        draw.text(text("inventory"), leftPos + AdvancedAssemblerMenu.INV_X, topPos + AdvancedAssemblerMenu.INV_Y - 11, 60, 1F, HoloStyle.MUTED);
-        draw.text(text("pipes"), leftPos + AdvancedAssemblerMenu.INV_X + 62, topPos + AdvancedAssemblerMenu.INV_Y - 11, 112, 0.75F, HoloStyle.MUTED);
+        draw.text(text("materials"), leftPos + AdvancedAssemblerMenu.SUPPLY_X, topPos + AdvancedAssemblerMenu.SUPPLY_Y - 10, 56, 1F, HoloStyle.MUTED);
+        draw.text(text("finished"), leftPos + AdvancedAssemblerMenu.WRIGHT_X + 20, topPos + AdvancedAssemblerMenu.WRIGHT_Y - 1, 66, 1F, HoloStyle.MUTED);
+        float done = Math.min(60, font.width(text("out")));
+        draw.text(text("out"), leftPos + AdvancedAssemblerMenu.OUT_X - 4 - done, topPos + AdvancedAssemblerMenu.WRIGHT_Y + 9, done, 1F, CYAN);
+        draw.text(text("pipes"), leftPos + AdvancedAssemblerMenu.INV_X + 62, topPos + AdvancedAssemblerMenu.SUPPLY_Y - 9, 100, 0.75F, HoloStyle.MUTED);
         for (Slot slot : menu.slots) {
-            boolean ours = slot.index < AdvancedAssemblerBlockEntity.STOCK + AdvancedAssemblerBlockEntity.WRIGHT_SLOTS;
+            if (!slot.isActive()) {
+                continue;
+            }
+            boolean ours = slot.index < AdvancedAssemblerBlockEntity.FETCHED + AdvancedAssemblerBlockEntity.WRIGHT_SLOTS;
             draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID,
-                    slot.index > AdvancedAssemblerBlockEntity.STOCK && ours ? CYAN : ours ? HoloStyle.EDGE : HoloStyle.INNER_EDGE);
+                    slot.index > AdvancedAssemblerBlockEntity.FETCHED && ours ? CYAN : ours ? HoloStyle.EDGE : HoloStyle.INNER_EDGE);
         }
         draw.graphics.flush();
         for (Slot slot : menu.slots) {
@@ -377,16 +534,28 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             Item item = part.item(slot.index % AdvancedAssemblerBlockEntity.TIERS + 1);
             return item == null ? ItemStack.EMPTY : new ItemStack(item);
         }
-        return slot.index == AdvancedAssemblerBlockEntity.STOCK ? WrightItem.tierStack(Math.max(1, tier - 1)) : ItemStack.EMPTY;
+        if (slot.index < AdvancedAssemblerBlockEntity.FETCHED) {
+            Item item = menu.supplies().belongs(slot.index - AdvancedAssemblerBlockEntity.STOCK);
+            return item == null ? ItemStack.EMPTY : new ItemStack(item);
+        }
+        return slot.index == AdvancedAssemblerBlockEntity.FETCHED ? WrightItem.tierStack(Math.max(1, tier - 1)) : ItemStack.EMPTY;
     }
 
     // ------------------------------------------------------------------ the queue
 
-    /** One card: a wright being worked on, one that waits, or a finished one that cannot get home. */
-    private record Card(int button, @Nullable ItemStack from, int target, Component source, Component state, float progress) {
+    /** One card: a wright or component being worked on, one that waits, or a finished wright that cannot get home. */
+    private record Card(int button, @Nullable ItemStack from, ItemStack to, Component source, Component state, float progress) {
         int height() {
             return progress >= 0 ? AdvancedAssemblerLayout.RUNNING_H : AdvancedAssemblerLayout.WAITING_H;
         }
+    }
+
+    private static ItemStack makes(Order order) {
+        return order.component() != null ? order.component().makes() : WrightItem.tierStack(order.target());
+    }
+
+    private static Component source(Order order) {
+        return order.component() != null ? order.component().makes().getHoverName().plainCopy() : source(order.wright(), order.home());
     }
 
     private static Component source(@Nullable ItemStack wright, @Nullable Hangar home) {
@@ -403,7 +572,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (job != null) {
             Mode mode = assembler.mode();
             float progress = mode == Mode.WORKING ? assembler.progress(partialTick) : mode == Mode.LEAVING ? 1F : 0F;
-            out.add(new Card(AdvancedAssemblerMenu.cancelJob(), job.wright(), job.target(), source(job.wright(), job.home()), Component.empty(), progress));
+            out.add(new Card(AdvancedAssemblerMenu.cancelJob(), job.wright(), makes(job), source(job), Component.empty(), progress));
         }
         boolean first = true;
         List<Order> orders = assembler.orders();
@@ -411,14 +580,15 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             Order order = orders.get(i);
             Component state = waits(order);
             if (state == null) {
-                state = first ? text("next", name(order.target())) : name(order.target());
+                Component name = order.component() != null ? text("makes", order.component().makes().getCount()) : name(order.target());
+                state = first ? text("next", name) : name;
                 first = false;
             }
-            out.add(new Card(AdvancedAssemblerMenu.cancel(i), order.wright(), order.target(), source(order.wright(), order.home()), state, -1F));
+            out.add(new Card(AdvancedAssemblerMenu.cancel(i), order.wright(), makes(order), source(order), state, -1F));
         }
         for (int i = 0; i < assembler.homeward().size(); i++) {
             var each = assembler.homeward().get(i);
-            out.add(new Card(AdvancedAssemblerMenu.take(i), each.wright(), 0, source(each.wright(), each.home()), text("waits_port"), -1F));
+            out.add(new Card(AdvancedAssemblerMenu.take(i), each.wright(), each.wright(), source(each.wright(), each.home()), text("waits_port"), -1F));
         }
         return out;
     }
@@ -426,11 +596,15 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     /** What an order waits for, or null. */
     @Nullable
     private Component waits(Order order) {
-        Map<Item, Integer> missing = AdvancedAssemblerBlockEntity.missing(menu.stock(), order);
+        Map<Item, Integer> missing = AdvancedAssemblerBlockEntity.missing(menu.stock(), menu.supplies(), order);
+        if (!missing.isEmpty() && order.component() != null) {
+            return text("waits", missing.keySet().iterator().next().getDescription());
+        }
         if (!missing.isEmpty() && missing.keySet().iterator().next() instanceof WrightPartItem part) {
             return text("waits", text(key(part.slot(), order.target())));
         }
-        return full() ? text("waits_room") : menu.energy() < WrightsConfig.assemblerEnergy(order.target()) ? text("waits_energy") : null;
+        boolean full = order.component() == null ? full() : !AdvancedAssemblerBlockEntity.fits(menu.stock(), menu.wrights(), order.component().makes());
+        return full ? text("waits_room") : menu.energy() < AdvancedAssemblerBlockEntity.energy(order) ? text("waits_energy") : null;
     }
 
     private void queue(HoloDraw draw, int mouseX, int mouseY, float partialTick) {
@@ -490,14 +664,14 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             if (card.from != null) {
                 draw.item(card.from, middle - 22, a.y() + 13, 18);
                 draw.centered(Component.literal(">"), middle, a.y() + 9, 10, 1F, HoloStyle.LIGHT_CYAN);
-                draw.item(WrightItem.tierStack(card.target), middle + 22, a.y() + 13, 18);
+                draw.item(card.to, middle + 22, a.y() + 13, 18);
             } else {
-                draw.item(WrightItem.tierStack(card.target), middle, a.y() + 13, 18);
+                draw.item(card.to, middle, a.y() + 13, 18);
             }
             draw.centered(card.source, middle, a.y() + 25, room, 1F, HoloStyle.TEXT);
             draw.bar(a.x() + 5, a.y() + 37, room, 5, SEGMENTS, card.progress, CYAN);
         } else {
-            draw.item(card.from != null ? card.from : WrightItem.tierStack(card.target), a.x() + 13, a.y() + a.h() / 2F, 18);
+            draw.item(card.from != null ? card.from : card.to, a.x() + 13, a.y() + a.h() / 2F, 18);
             float x = a.x() + 25;
             draw.text(card.source, x, a.y() + 8, a.right() - 4 - x - (hover ? 9 : 0), 1F, HoloStyle.TEXT);
             draw.text(card.state, x, a.y() + 21, a.right() - 4 - x, 1F, HoloStyle.MUTED);
@@ -518,7 +692,8 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         draw.button(more.x(), more.y(), more.w(), more.h(), false, more.has(mouseX, mouseY));
         draw.centered(Component.literal("-"), fewer.x() + fewer.w() / 2F, fewer.y() + 7, 10, 1F, count > 1 ? HoloStyle.TEXT : HoloStyle.MUTED);
         draw.centered(Component.literal("+"), more.x() + more.w() / 2F + 0.5F, more.y() + 7, 10, 1F, count < most() ? HoloStyle.TEXT : HoloStyle.MUTED);
-        draw.centered(count == 1 ? text("wright") : text("wrights", count), at.queue().x() + at.queue().w() / 2F, fewer.y() + 7,
+        AssemblerRecipe making = making();
+        draw.centered(making != null ? text("makes", count * making.makes().getCount()) : count == 1 ? text("wright") : text("wrights", count), at.queue().x() + at.queue().w() / 2F, fewer.y() + 7,
                 more.x() - fewer.right() - 4, 1F, HoloStyle.TEXT);
         Area b = at.build();
         boolean ready = ready();
@@ -527,16 +702,26 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         } else {
             draw.button(b.x(), b.y(), b.w(), b.h(), false, false);
         }
-        draw.centered(text(tier > WrightTier.SCOUT ? "do_upgrade" : "do_build", name(tier)), b.x() + b.w() / 2F, b.y() + 9, b.w() - 8, 1F,
+        draw.centered(making != null ? text("do_make", making.makes().getHoverName().plainCopy()) : text(tier > WrightTier.SCOUT ? "do_upgrade" : "do_build", name(tier)), b.x() + b.w() / 2F, b.y() + 9, b.w() - 8, 1F,
                 ready ? HoloStyle.DARK_TEXT : HoloStyle.MUTED);
     }
 
     @Override
     protected void renderTips(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderTips(graphics, mouseX, mouseY);
-        for (int i = 0; !parts && i < TILES.length; i++) {
-            if (at.tile(i).has(mouseX, mouseY)) {
-                graphics.renderComponentTooltip(font, where(TILES[i]), mouseX, mouseY);
+        AssemblerRecipe making = making();
+        int tiles = page == Page.PARTS ? 0 : page == Page.BUILD ? TILES.length : making == null ? 0 : making.takes().size();
+        for (int i = 0; i < tiles; i++) {
+            if (at.tile(i, tiles).has(mouseX, mouseY)) {
+                graphics.renderComponentTooltip(font, where(making == null ? TILES[i].item(tier) : making.takes().get(i).getItem()), mouseX, mouseY);
+            }
+        }
+        if (page == Page.COMPONENTS) {
+            List<AssemblerRecipe> all = recipes();
+            for (int i = 0; i < all.size(); i++) {
+                if (at.tier(i + 1).has(mouseX, mouseY)) {
+                    graphics.renderTooltip(font, all.get(i).makes().getHoverName(), mouseX, mouseY);
+                }
             }
         }
         if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
@@ -555,16 +740,20 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             return false;
         }
         for (int i = WrightTier.SCOUT; i <= WrightTier.APEX; i++) {
-            if (at.tier(i).has(mouseX, mouseY)) {
-                tier = i;
+            if (at.tier(i).has(mouseX, mouseY) && (page != Page.COMPONENTS || i <= recipes().size())) {
+                if (page == Page.COMPONENTS) {
+                    component = i - 1;
+                } else {
+                    tier = i;
+                }
                 count = 1;
                 click();
                 return true;
             }
         }
-        for (int i = 0; i < 2; i++) {
-            if (at.tab(i).has(mouseX, mouseY)) {
-                show(i == 1);
+        for (Page each : Page.values()) {
+            if (at.tab(each.ordinal()).has(mouseX, mouseY)) {
+                show(each);
                 click();
                 return true;
             }
@@ -576,12 +765,13 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         }
         if (at.build().has(mouseX, mouseY)) {
             if (ready()) {
-                button(AdvancedAssemblerMenu.order(tier, Math.min(count, most())));
+                int taken = Math.min(count, most());
+                button(page == Page.COMPONENTS ? AdvancedAssemblerMenu.component(component, taken) : AdvancedAssemblerMenu.order(tier, taken));
             }
             return true;
         }
-        if (!parts && link().has(mouseX, mouseY) && now().link) {
-            ResearchLabScreen.openAt(menu.missingResearch(tier));
+        if (page != Page.PARTS && link().has(mouseX, mouseY) && now().link) {
+            ResearchLabScreen.openAt(page == Page.COMPONENTS ? menu.missingComponent(component) : menu.missingResearch(tier));
             button(AdvancedAssemblerMenu.openResearch());
             return true;
         }
@@ -599,11 +789,14 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         return false;
     }
 
-    private void show(boolean parts) {
+    private void show(Page next) {
         // Not with something in the hand: there would be no slot left to put it in.
-        if (parts || menu.getCarried().isEmpty()) {
-            this.parts = parts;
-            menu.showSlots(parts);
+        if (next == Page.PARTS || menu.getCarried().isEmpty()) {
+            if ((next == Page.COMPONENTS) != (page == Page.COMPONENTS)) {
+                count = 1;
+            }
+            page = next;
+            menu.showSlots(next == Page.PARTS);
         }
     }
 
@@ -660,6 +853,12 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     /** Opens the screen the way a picture of it needs (see {@link DevShotSteps}). */
     void pose(int tier, boolean parts) {
         this.tier = tier;
-        show(parts);
+        show(parts ? Page.PARTS : Page.BUILD);
+    }
+
+    void poseComponent(int index, int count) {
+        show(Page.COMPONENTS);
+        this.component = index;
+        this.count = count;
     }
 }

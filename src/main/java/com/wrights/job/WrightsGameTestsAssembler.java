@@ -27,6 +27,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
@@ -47,6 +48,7 @@ import com.wrights.drone.WrightportPlaces;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
+import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
@@ -1032,6 +1034,340 @@ public final class WrightsGameTestsAssembler {
             run(assembler, 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 5);
             logout(player);
             helper.assertTrue(assembler.done().size() == 1 && WrightItem.parts(assembler.done().getFirst()).equals(new Loadout(2, 2, 2, 2)), "No Ranger by hand");
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ components
+
+    private static AssemblerRecipe component(GameTestHelper helper, Item item) {
+        return AssemblerRecipe.making(AssemblerRecipe.all(helper.getLevel()), item);
+    }
+
+    /** One whole job, and a little more. */
+    private static int whole() {
+        return 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 5;
+    }
+
+    private static int holds(AdvancedAssemblerBlockEntity assembler, Item item) {
+        return AdvancedAssemblerBlockEntity.count(assembler.stock(), item) + AdvancedAssemblerBlockEntity.count(assembler.supplies(), item)
+                + AdvancedAssemblerBlockEntity.count(assembler.wrights(), item);
+    }
+
+    private static void feed(GameTestHelper helper, AdvancedAssemblerBlockEntity assembler, Item item, int count) {
+        ItemStack left = ItemHandlerHelper.insertItem(assembler.stock(), new ItemStack(item, count), false);
+        helper.assertTrue(ItemHandlerHelper.insertItem(assembler.supplies(), left, false).isEmpty(), "No room for " + item);
+    }
+
+    /** What an Apex Core takes with nothing made beforehand: one batch of each plating, and both cores. */
+    private static Map<Item, Integer> raw() {
+        return Map.of(Items.OBSIDIAN, 8, Items.DIAMOND, 2, Items.GLOWSTONE_DUST, 2, Items.NETHERITE_INGOT, 1, ModItems.SWARM_THREAD.get(), 6, ModItems.LIFT_COIL.get(), 4,
+                ModItems.RESONANCE_CRYSTAL.get(), 4, PartSlot.CORE.item(3), 1);
+    }
+
+    /** Each of the four from what a player Shift-clicks in, ordered with the screen's own buttons. */
+    @GameTest(template = "test_empty")
+    public static void everyComponentIsMadeByHand(GameTestHelper helper) {
+        online(helper, player -> {
+            List<AssemblerRecipe> all = AssemblerRecipe.all(helper.getLevel());
+            helper.assertTrue(all.size() <= AssemblerRecipe.SHOWN && AssemblerRecipe.materials(helper.getLevel()).size() <= AdvancedAssemblerBlockEntity.SUPPLIES, "No room for all");
+            for (int i = 0; i < all.size(); i++) {
+                AssemblerRecipe recipe = all.get(i);
+                var assembler = assembler(helper, player);
+                charge(assembler, FULL);
+                var inventory = player.getInventory();
+                inventory.clearContent();
+                for (int j = 0; j < recipe.takes().size(); j++) {
+                    inventory.setItem(9 + j, recipe.takes().get(j).copy());
+                }
+                var menu = assembler.createMenu(1, inventory, player);
+                for (var slot : menu.slots) {
+                    if (slot.container == inventory && slot.hasItem()) {
+                        menu.quickMoveStack(player, slot.index);
+                    }
+                }
+                helper.assertTrue(inventory.isEmpty(), "Shift-click left some behind for " + recipe);
+                helper.assertTrue(menu.clickMenuButton(player, com.wrights.menu.AdvancedAssemblerMenu.component(i, 1)) && assembler.orders().size() == 1, "Not ordered: " + recipe);
+                run(assembler, whole());
+                Item made = recipe.makes().getItem();
+                boolean part = made instanceof WrightPartItem;
+                helper.assertTrue(AdvancedAssemblerBlockEntity.count(part ? assembler.stock() : assembler.wrights(), made) == recipe.makes().getCount(), "Not made: " + recipe);
+                recipe.needs().forEach((item, count) -> helper.assertTrue(holds(assembler, item) == 0, item + " is left over"));
+                helper.assertTrue(assembler.energy().getEnergyStored() == FULL - AdvancedAssemblerBlockEntity.energy(recipe), "Wrong energy for " + recipe);
+            }
+        });
+    }
+
+    /** One click on an Apex Core with nothing but raw things: all four are made, in order, even with a pipe that empties the output. */
+    @GameTest(template = "test_empty")
+    public static void whatAComponentNeedsIsMadeFirst(GameTestHelper helper) {
+        var assembler = assembler(helper, fake(helper));
+        charge(assembler, FULL);
+        raw().forEach((item, count) -> feed(helper, assembler, item, count));
+        AssemblerRecipe apex = component(helper, PartSlot.CORE.item(5));
+        helper.assertTrue(assembler.order(apex, 1) == 1, "Not ordered");
+        List<Item> order = assembler.orders().stream().map(each -> each.component().makes().getItem()).toList();
+        helper.assertTrue(order.equals(List.of(ModItems.PLATINGS.get(3).get(), PartSlot.CORE.item(4), ModItems.PLATINGS.get(4).get(), PartSlot.CORE.item(5))), "Order: " + order);
+        var below = assembler.pipes(Direction.DOWN);
+        Map<Item, Integer> piped = new HashMap<>();
+        for (int i = 0; i < 4 * whole(); i++) {
+            run(assembler, 1);
+            for (int slot = 0; slot < below.getSlots(); slot++) {
+                ItemStack out = below.extractItem(slot, 64, false);
+                piped.merge(out.getItem(), out.getCount(), Integer::sum);
+            }
+        }
+        helper.assertTrue(assembler.job() == null && assembler.orders().isEmpty() && stock(assembler, PartSlot.CORE, 5) == 1 && stock(assembler, PartSlot.CORE, 4) == 0,
+                "No Apex Core; in line: " + assembler.orders());
+        helper.assertTrue(piped.getOrDefault(ModItems.PLATINGS.get(3).get(), 0) == 3 && piped.getOrDefault(ModItems.PLATINGS.get(4).get(), 0) == 2, "Piped out " + piped);
+        raw().keySet().forEach(item -> helper.assertTrue(holds(assembler, item) == 0, item + " is left over"));
+        helper.succeed();
+    }
+
+    /**
+     * A recipe with eight ingredients and a module as its result, that exists only here. All is done before another test can
+     * see it. The Apex Core and the platings it needs are made first, the module lands in the output, and after the recipe is
+     * gone its ingredients still come out.
+     */
+    @GameTest(template = "test_empty")
+    public static void eightIngredientsMakeAModule(GameTestHelper helper) {
+        var recipes = helper.getLevel().getRecipeManager();
+        var before = List.copyOf(recipes.getRecipes());
+        Item module = ModItems.SCANNING_MODULE.get();
+        var eight = new AssemblerRecipe(5, List.of(new ItemStack(ModItems.SOLAR_MODULE.get()), new ItemStack(Items.CLOCK), new ItemStack(ModItems.KINETIC_MODULE.get()),
+                new ItemStack(PartSlot.CORE.item(5)), new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 4), new ItemStack(ModItems.LIFT_COIL.get(), 4),
+                new ItemStack(ModItems.PLATINGS.get(4).get(), 4), new ItemStack(Items.NETHER_STAR)), new ItemStack(module));
+        try {
+            var all = new java.util.ArrayList<>(before);
+            // First in its tier, so that every slot of a later material moves.
+            all.add(new net.minecraft.world.item.crafting.RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("wrights", "aaa_test"), eight));
+            var player = fake(helper);
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            raw().forEach((item, count) -> feed(helper, assembler, item, count));
+            recipes.replaceRecipes(all);
+            run(assembler, 25);
+            raw().forEach((item, count) -> helper.assertTrue(holds(assembler, item) == count, "Lost " + item + " when the recipes changed"));
+            eight.takes().forEach(each -> {
+                if (!(each.getItem() instanceof WrightPartItem) && !each.is(ModItems.PLATINGS.get(4).get())) {
+                    feed(helper, assembler, each.getItem(), each.getCount());
+                }
+            });
+            // One ingot gives four platings, of which the core takes two.
+            feed(helper, assembler, Items.NETHERITE_INGOT, 1);
+            feed(helper, assembler, ModItems.SWARM_THREAD.get(), 2);
+            feed(helper, assembler, ModItems.RESONANCE_CRYSTAL.get(), 1);
+            var menu = assembler.createMenu(1, player.getInventory(), player);
+            int index = AssemblerRecipe.all(helper.getLevel()).indexOf(eight);
+            helper.assertTrue(index >= 0 && menu.clickMenuButton(player, com.wrights.menu.AdvancedAssemblerMenu.component(index, 1)), "Not ordered");
+            List<Item> order = assembler.orders().stream().map(each -> each.component().makes().getItem()).toList();
+            helper.assertTrue(order.size() == 6 && order.get(5) == module && order.indexOf(PartSlot.CORE.item(5)) < 5, "Order: " + order);
+            run(assembler, 6 * whole());
+            helper.assertTrue(AdvancedAssemblerBlockEntity.count(assembler.wrights(), module) == 1, "No module; job " + assembler.job() + ", in line " + assembler.orders());
+            for (ItemStack each : eight.takes()) {
+                helper.assertTrue(holds(assembler, each.getItem()) == (each.is(ModItems.PLATINGS.get(4).get()) ? 2 : 0), each + " is left over");
+            }
+            var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+            new AssemblerRecipe.Serializer().streamCodec().encode(buffer, eight);
+            var sent = new AssemblerRecipe.Serializer().streamCodec().decode(buffer);
+            helper.assertTrue(sent.takes().size() == 8 && sent.needs().equals(eight.needs()) && ItemStack.matches(sent.makes(), eight.makes()), "Changed on the way to the player");
+            feed(helper, assembler, Items.NETHER_STAR, 1);
+            recipes.replaceRecipes(before);
+            run(assembler, 25);
+            helper.assertTrue(AdvancedAssemblerBlockEntity.count(assembler.wrights(), Items.NETHER_STAR) == 1, "A material of a recipe that is gone did not come out");
+        } finally {
+            recipes.replaceRecipes(before);
+        }
+        helper.succeed();
+    }
+
+    /** What an order in line will use is not counted again, what it will make is, and only what fits in the queue is taken. */
+    @GameTest(template = "test_empty")
+    public static void componentsInLineAreCounted(GameTestHelper helper) {
+        var assembler = assembler(helper, fake(helper));
+        AssemblerRecipe tempest = component(helper, PartSlot.CORE.item(4));
+        Item plating = ModItems.PLATINGS.get(3).get();
+        feed(helper, assembler, plating, 1);
+        helper.assertTrue(assembler.order(tempest, 1) == 1 && assembler.orders().size() == 1, "It has a plating for the first");
+        helper.assertTrue(assembler.order(tempest, 1) == 1 && assembler.orders().size() == 3 && assembler.orders().get(1).component().makes().is(plating), "The second needs platings");
+        helper.assertTrue(assembler.order(tempest, 1) == 1 && assembler.orders().size() == 4, "Three platings of that batch are to spare");
+        int taken = assembler.order(tempest, 16);
+        helper.assertTrue(taken == 10 && assembler.orders().size() == AssemblyQueue.MAX, "Took " + taken + ", in line " + assembler.orders().size());
+        helper.assertTrue(assembler.order(tempest, 1) == 0, "Took one more than there is room for");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void cancelledComponentGivesEverythingBack(GameTestHelper helper) {
+        var assembler = assembler(helper, fake(helper));
+        charge(assembler, FULL);
+        raw().forEach((item, count) -> feed(helper, assembler, item, count));
+        assembler.order(component(helper, PartSlot.CORE.item(5)), 1);
+        run(assembler, 50);
+        helper.assertTrue(assembler.job() != null && holds(assembler, Items.OBSIDIAN) == 0, "Did not begin");
+        while (!assembler.orders().isEmpty()) {
+            assembler.cancel(assembler.orders().getFirst().id());
+        }
+        helper.assertTrue(assembler.cancel(assembler.job().id()), "Could not cancel");
+        raw().forEach((item, count) -> helper.assertTrue(holds(assembler, item) == count, "Got back " + holds(assembler, item) + " " + item));
+        helper.assertTrue(assembler.energy().getEnergyStored() == FULL, "The energy did not come back");
+        helper.succeed();
+    }
+
+    /** Broken at every stage: either the ingredients or the platings drop, and never both. */
+    @GameTest(template = "test_empty")
+    public static void breakingDropsTheComponentOrItsIngredients(GameTestHelper helper) {
+        AssemblerRecipe recipe = component(helper, ModItems.PLATINGS.get(3).get());
+        for (int ticks : new int[] {0, 10, 60, AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 10, whole()}) {
+            var assembler = assembler(helper, fake(helper));
+            charge(assembler, FULL);
+            recipe.needs().forEach((item, count) -> feed(helper, assembler, item, 2 * count));
+            assembler.order(recipe, 1);
+            run(assembler, ticks);
+            boolean made = ticks > AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks();
+            Map<String, Integer> expected = new HashMap<>(Map.of("wrights:advanced_assembler", 1));
+            recipe.needs().forEach((item, count) -> expected.put(id(item), made ? count : 2 * count));
+            if (made) {
+                expected.put(id(recipe.makes().getItem()), 4);
+            }
+            helper.getLevel().destroyBlock(assembler.getBlockPos(), true);
+            Map<String, Integer> found = drops(helper, assembler.getBlockPos());
+            helper.assertTrue(found.equals(expected), "After " + ticks + " ticks it dropped " + found + ", not " + expected);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void reloadKeepsComponents(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var assembler = assembler(helper, fake(helper));
+        charge(assembler, FULL);
+        raw().forEach((item, count) -> feed(helper, assembler, item, count));
+        assembler.order(component(helper, PartSlot.CORE.item(5)), 1);
+        run(assembler, 70);
+        var tag = assembler.saveWithFullMetadata(level.registryAccess());
+        BlockPos pos = assembler.getBlockPos();
+        level.removeBlockEntity(pos);
+        level.setBlockEntity(BlockEntity.loadStatic(pos, level.getBlockState(pos), tag, level.registryAccess()));
+        var loaded = (AdvancedAssemblerBlockEntity) level.getBlockEntity(pos);
+        helper.assertTrue(loaded != assembler && loaded.mode() == Mode.WORKING && loaded.job().component() != null && loaded.orders().size() == 3
+                && holds(loaded, Items.GLOWSTONE_DUST) == 2, "The job, the queue or the materials were not saved");
+        run(loaded, 4 * whole());
+        helper.assertTrue(stock(loaded, PartSlot.CORE, 5) == 1, "Not finished after a reload");
+        helper.succeed();
+    }
+
+    /** Pipes and a hopper bring the ingredients from the side, and a hopper below gets the platings and no ingredients. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void pipesAndHoppersServeComponents(GameTestHelper helper) {
+        var player = login(helper);
+        var assembler = assembler(helper, player);
+        charge(assembler, FULL);
+        var level = helper.getLevel();
+        AssemblerRecipe recipe = component(helper, ModItems.PLATINGS.get(4).get());
+        var side = level.getCapability(Capabilities.ItemHandler.BLOCK, assembler.getBlockPos(), Direction.WEST);
+        helper.assertTrue(ItemHandlerHelper.insertItem(side, new ItemStack(Items.DIRT), true).getCount() == 1, "Takes dirt");
+        helper.assertTrue(ItemHandlerHelper.insertItem(side, new ItemStack(Items.NETHERITE_INGOT), false).isEmpty(), "No ingot by pipe");
+        helper.assertTrue(ItemHandlerHelper.insertItem(side, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()), false).isEmpty(), "No crystal by pipe");
+        BlockPos at = assembler.getBlockPos().east();
+        level.setBlockAndUpdate(at, Blocks.HOPPER.defaultBlockState().setValue(net.minecraft.world.level.block.HopperBlock.FACING, Direction.WEST));
+        ((net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(at)).setItem(0, new ItemStack(ModItems.SWARM_THREAD.get(), 2));
+        level.setBlockAndUpdate(assembler.getBlockPos().below(), Blocks.HOPPER.defaultBlockState());
+        assembler.order(recipe, 1);
+        helper.runAfterDelay(200, () -> {
+            var below = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(assembler.getBlockPos().below());
+            boolean out = below.countItem(recipe.makes().getItem()) == 4 && below.countItem(Items.NETHERITE_INGOT) == 0;
+            logout(player);
+            helper.assertTrue(out, "The hopper below did not get the four platings alone; job " + assembler.job());
+            helper.succeed();
+        });
+    }
+
+    /** A core needs its own project, a plating any part project of its tier, and what is made first needs its project too. */
+    @GameTest(template = "test_empty")
+    public static void componentsNeedTheirResearch(GameTestHelper helper) {
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        var player = fake(helper);
+        var assembler = assembler(helper, null);
+        assembler.own(player.getUUID());
+        AssemblerRecipe tempest = component(helper, PartSlot.CORE.item(4));
+        AssemblerRecipe obsidian = component(helper, ModItems.PLATINGS.get(3).get());
+        AssemblerRecipe apex = component(helper, PartSlot.CORE.item(5));
+        ledger.finish(player.getUUID(), ResearchNode.ADVANCED_ASSEMBLER);
+        for (AssemblerRecipe each : AssemblerRecipe.all(helper.getLevel())) {
+            helper.assertTrue(assembler.missingResearch(each) != null && assembler.order(each, 1) == 0, "Not locked: " + each);
+        }
+        ledger.finish(player.getUUID(), ResearchNode.ROTOR_TEMPEST);
+        helper.assertTrue(assembler.order(obsidian, 1) == 1 && assembler.order(tempest, 1) == 0, "A rotor project opens the plating and not the core");
+        ledger.finish(player.getUUID(), ResearchNode.CORE_APEX);
+        helper.assertTrue(assembler.order(apex, 1) == 0, "An Apex Core was taken though the Tempest Core before it is locked");
+        ledger.finish(player.getUUID(), ResearchNode.CORE_TEMPEST);
+        helper.assertTrue(assembler.order(apex, 1) == 1, "Still locked");
+        helper.succeed();
+    }
+
+    /** The port does not count a core that a component in line will use. */
+    @GameTest(template = "test_empty")
+    public static void thePortLeavesCoresForComponents(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            load(assembler, 4, 1);
+            Loadout vector = new Loadout(3, 3, 3, 3);
+            helper.assertTrue(lacks(AssemblyTransfers.check(player, vector).missing(), 0, 0, 0, 0), "Something is missing though all is there");
+            assembler.order(component(helper, PartSlot.CORE.item(5)), 1);
+            helper.assertTrue(lacks(AssemblyTransfers.check(player, vector).missing(), 0, 0, 1, 0), "The Tempest Core is counted twice");
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 500)
+    public static void ae2SuppliesComponents(GameTestHelper helper) {
+        if (!DigitalNetworks.ae2Loaded()) {
+            helper.succeed();
+            return;
+        }
+        supplied(helper, DigitalLink.Kind.AE2, pos -> WrightsGameTestsAe2Network.build(helper, pos, new ItemStack(Items.STONE), new ItemStack(ModItems.SWARM_THREAD.get())));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 500)
+    public static void refinedStorageSuppliesComponents(GameTestHelper helper) {
+        if (!DigitalNetworks.rsLoaded()) {
+            helper.succeed();
+            return;
+        }
+        supplied(helper, DigitalLink.Kind.RS, pos -> WrightsGameTestsRsNetwork.build(helper, pos, new ItemStack(Items.STONE), new ItemStack(ModItems.SWARM_THREAD.get())));
+    }
+
+    /** Obsidian Plating with the diamonds by hand, the rest in the network, and a pattern for the thread, which is asked for once. */
+    private static void supplied(GameTestHelper helper, DigitalLink.Kind kind, Consumer<BlockPos> network) {
+        var level = helper.getLevel();
+        var player = login(helper);
+        var assembler = assembler(helper, player);
+        BlockPos pos = helper.absolutePos(new BlockPos(5, 1, 5));
+        network.accept(pos);
+        var link = new DigitalLink(kind, GlobalPos.of(level.dimension(), pos));
+        SchematicLibrary.get(level.getServer()).setDigital(player.getUUID(), link);
+        charge(assembler, FULL);
+        AssemblerRecipe recipe = component(helper, ModItems.PLATINGS.get(3).get());
+        helper.runAfterDelay(60, () -> {
+            into(player, link, new ItemStack(Items.STONE, 64));
+            into(player, link, new ItemStack(Items.OBSIDIAN, 20));
+            into(player, link, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()));
+            feed(helper, assembler, Items.DIAMOND, 2);
+            int thread = AdvancedAssemblerBlockEntity.fetched(level).indexOf(ModItems.SWARM_THREAD.get());
+            helper.assertTrue(assembler.look().craftable()[thread], "The screen is not told of the pattern");
+            helper.assertTrue(assembler.order(recipe, 1) == 1, "Not ordered");
+        });
+        helper.runAfterDelay(260, () -> {
+            var chest = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.above(2), Direction.UP);
+            int stones = AdvancedAssemblerBlockEntity.count(chest, Items.STONE);
+            helper.assertTrue(stones == 4, kind + " was asked for " + stones + " threads, not 4");
+            helper.assertTrue(assembler.job() == null && holds(assembler, Items.OBSIDIAN) == 8, "It holds " + holds(assembler, Items.OBSIDIAN) + " obsidian");
+            into(player, link, new ItemStack(ModItems.SWARM_THREAD.get(), 4));
+        });
+        helper.runAfterDelay(420, () -> {
+            int made = holds(assembler, recipe.makes().getItem());
+            logout(player);
+            helper.assertTrue(made == 4, "Made " + made + " platings from " + kind);
             helper.succeed();
         });
     }

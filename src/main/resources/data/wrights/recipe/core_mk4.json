@@ -1,25 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "pattern": [
-    " P ",
-    "LKL",
-    " X "
-  ],
-  "key": {
-    "P": {
-      "item": "wrights:obsidian_plating"
+  "type": "wrights:advanced_assembler",
+  "tier": 4,
+  "ingredients": [
+    {
+      "id": "wrights:core_mk3",
+      "count": 1
     },
-    "L": {
-      "item": "minecraft:glowstone_dust"
+    {
+      "id": "wrights:obsidian_plating",
+      "count": 1
     },
-    "K": {
-      "item": "wrights:core_mk3"
+    {
+      "id": "minecraft:glowstone_dust",
+      "count": 2
     },
-    "X": {
-      "item": "wrights:resonance_crystal"
+    {
+      "id": "wrights:resonance_crystal",
+      "count": 1
     }
-  },
+  ],
   "result": {
     "id": "wrights:core_mk4",
     "count": 1

@@ -140,6 +140,15 @@ public final class ResearchCrafting {
         return any.isEmpty() || any.stream().anyMatch(node -> Research.has(server, owner, node));
     }
 
+    /** The project missing before a machine may make that part or material for its owner, or null. */
+    public static ResearchNode missing(Item item, java.util.function.Predicate<ResearchNode> done) {
+        java.util.List<ResearchNode> any = item instanceof com.wrights.item.WrightPartItem part ? java.util.Arrays.asList(Research.partNode(part.slot(), part.tier())) : materialNodes(item);
+        if (any.isEmpty()) {
+            any = java.util.Arrays.asList(nodeFor(new ItemStack(item)));
+        }
+        return any.stream().anyMatch(node -> node == null || done.test(node)) ? null : any.getFirst();
+    }
+
     /** The projects that open a part material, the one to name while none of them is done first. Empty when it is always open. */
     public static java.util.List<ResearchNode> materialNodes(Item item) {
         java.util.List<ResearchNode> any = new java.util.ArrayList<>();
@@ -150,14 +159,14 @@ public final class ResearchCrafting {
                         // The Apex Core is made with Lift Coils too, and its project needs no rotor project.
                         || item == ModItems.LIFT_COIL.get() && slot == com.wrights.drone.PartSlot.CORE && tier == com.wrights.drone.WrightTier.APEX
                         || item == ModItems.SWARM_THREAD.get() && tier >= com.wrights.drone.WrightTier.VECTOR
-                        || item == ModItems.RESONANCE_CRYSTAL.get() && slot == com.wrights.drone.PartSlot.CORE && tier >= com.wrights.drone.WrightTier.TEMPEST) {
+                        || item == ModItems.RESONANCE_CRYSTAL.get() && tier >= com.wrights.drone.WrightTier.TEMPEST) {
                     any.add(Research.partNode(slot, tier));
                 }
             }
         }
         if (item == ModItems.RESONANCE_CRYSTAL.get()) {
-            // The Advanced Assembler is made with one too, and its project needs no core project.
-            any.add(ResearchNode.ADVANCED_ASSEMBLER);
+            // The Advanced Assembler is made with one too, and its project needs none of the others. It is the one to name first.
+            any.addFirst(ResearchNode.ADVANCED_ASSEMBLER);
         }
         return any;
     }

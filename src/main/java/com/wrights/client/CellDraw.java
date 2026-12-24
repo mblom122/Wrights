@@ -62,6 +62,9 @@ final class CellDraw {
             case HEAD -> WrightModel.part(draw, pose, PartSlot.FABRICATOR, plan.tier, 0, seconds, light);
             case OLD_CORE -> WrightModel.part(draw, pose, PartSlot.CORE, plan.old, 0, seconds, light);
             case OLD_HEAD -> WrightModel.part(draw, pose, PartSlot.FABRICATOR, plan.old, 0, seconds, light);
+            case ITEM -> {
+                // An item is drawn by the game (see AdvancedAssemblerRenderer).
+            }
             case OLD_BODY -> BenchUpgrade.body(draw, pose, plan.old, seconds, light);
             case LEFT, RIGHT, HOOD -> {
                 DroneMesh skin = DroneMeshes.get(plan.tier, DroneMeshes.SKIN);

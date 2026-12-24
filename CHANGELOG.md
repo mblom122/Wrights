@@ -29,16 +29,20 @@
 
 - **New block: Basic Assembler.** Put in the parts of a new wright, or a wright and the parts of its next tier, and press Assemble. The arm fetches one part at a time and solders it on, and turns the wright over to put its Fabricator Head on last. A desk lamp lights the bench while it works. One press builds one wright after another until the parts run out. It builds up to Vector, keeps the wright's name and hands back the old parts. Faster Assembly I and II in the Research Lab speed it up.
 - **New block: Advanced Assembler.** Four arms work at once and build all five tiers. It keeps its own stock of parts and a queue of up to 16 wrights, runs on FE, and can be filled by hand, by pipes and hoppers, or from AE2 or Refined Storage, where it also orders what runs out. Research it in the Tempest age. Hyper Assembly in the Apex age makes it faster.
+- **Tempest and Apex cores, Obsidian Plating and Netherite Plating are made in the Advanced Assembler.** Open its Components tab, pick one and press Make. They can no longer be crafted by hand. Platings come four at a time, and each batch and each core takes a Resonance Crystal.
+  - If a component needs another one that is missing, that one is put in the queue first.
+  - Ingredients can be put in by hand, by pipes and hoppers, or come from AE2 or Refined Storage. Finished platings come out below, and finished cores go to the parts stock.
+  - Platings and cores you already have work as before.
 - **An AE2 access point that is on no network says so, and so does an AE2 or Refined Storage network without power.** They used to show as linked, though no parts could come from them.
 - **Send wrights from their ports to be upgraded.** Press Upgrade in a hangar or a personal port, and the selected wright goes to your Advanced Assembler for its next tier and comes back to its port with its name. The button shows which parts are missing before you send it.
 - **Wrights go up one tier at a time.** Only a Scout is built from parts. Ranger, Vector, Tempest and Apex Chassis are now Upgrade Kits: a finished wright of the tier below, its kit and the new parts make the next one. At the Basic Assembler the arm lifts the old body off, swaps the core, welds on the new panels, hood and rotors, and swaps the head. Wrights and chassis you already have still work. The crafting grid makes only Scouts.
-- **Wright parts are made of new things.** There is a plating for each tier: Copper, Iron, Gold, Obsidian and Netherite. Chassis and Upgrade Kits use the most, and rotors and cores use some. Rotors from Ranger and up need a Lift Coil. Plating and Fabricator Heads from Vector and up need Swarm Thread. Tempest and Apex cores need a Resonance Crystal.
+- **Wright parts are made of new things.** There is a plating for each tier: Copper, Iron, Gold, Obsidian and Netherite. Chassis and Upgrade Kits use the most, and rotors and cores use some. Rotors from Ranger and up need a Lift Coil. Plating and Fabricator Heads from Vector and up need Swarm Thread. Obsidian and Netherite Plating and the Tempest and Apex cores need a Resonance Crystal.
   - A first Apex takes 4 netherite ingots instead of 8, but more copper, iron and redstone.
   - An Upgrade Kit no longer takes the kit of the tier below.
   - The new items open together with the parts they are used in. Copper Plating is open from the start.
   - Parts, kits and wrights you already have work as before.
 - **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it. When the strips turn violet it is ready: right-click with an empty hand to take it.
-  - Research the Tempest Power Core to make it.
+  - Research the Advanced Assembler or a Tempest part to make it.
   - It takes power from your own Wrightport when it stands right beside it, but always leaves half for your wrights. A cable works too.
   - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
   - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.

@@ -1,23 +1,26 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "pattern": [
-    "OTO",
-    " D "
-  ],
-  "key": {
-    "O": {
-      "item": "minecraft:obsidian"
+  "type": "wrights:advanced_assembler",
+  "tier": 4,
+  "ingredients": [
+    {
+      "id": "minecraft:obsidian",
+      "count": 8
     },
-    "T": {
-      "item": "wrights:swarm_thread"
+    {
+      "id": "minecraft:diamond",
+      "count": 2
     },
-    "D": {
-      "item": "minecraft:diamond"
+    {
+      "id": "wrights:swarm_thread",
+      "count": 4
+    },
+    {
+      "id": "wrights:resonance_crystal",
+      "count": 1
     }
-  },
+  ],
   "result": {
     "id": "wrights:obsidian_plating",
-    "count": 1
+    "count": 4
   }
 }

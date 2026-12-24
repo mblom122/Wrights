@@ -1,17 +1,20 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "category": "equipment",
-  "pattern": [
-    "TMT"
-  ],
-  "key": {
-    "T": {
-      "item": "wrights:swarm_thread"
+  "type": "wrights:advanced_assembler",
+  "tier": 5,
+  "ingredients": [
+    {
+      "id": "minecraft:netherite_ingot",
+      "count": 1
     },
-    "M": {
-      "item": "minecraft:netherite_ingot"
+    {
+      "id": "wrights:swarm_thread",
+      "count": 2
+    },
+    {
+      "id": "wrights:resonance_crystal",
+      "count": 1
     }
-  },
+  ],
   "result": {
     "id": "wrights:netherite_plating",
     "count": 4

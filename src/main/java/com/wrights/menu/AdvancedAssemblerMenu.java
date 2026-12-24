@@ -1,5 +1,7 @@
 package com.wrights.menu;
 
+import java.util.List;
+
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
@@ -10,16 +12,21 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.wrights.block.AdvancedAssemblerBlockEntity;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Network;
+import com.wrights.block.AdvancedAssemblerBlockEntity.Supplies;
 import com.wrights.block.ModBlocks;
 import com.wrights.drone.AssemblyQueue;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
+import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.ResearchNode;
 import com.wrights.storage.DigitalAccess;
 import com.wrights.storage.DigitalLink;
@@ -33,11 +40,14 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     public static final int WIDTH = 196;
     public static final int HEIGHT = 250;
     public static final int STOCK_X = 5;
-    public static final int STOCK_Y = 57;
-    public static final int STOCK_ROW = 30;
+    public static final int STOCK_Y = 45;
+    public static final int STOCK_ROW = 19;
     /** Between the two part types in a row. */
     public static final int STOCK_GAP = 6;
-    public static final int WRIGHT_Y = 117;
+    /** The materials for components, in two rows. */
+    public static final int SUPPLY_X = 17;
+    public static final int SUPPLY_Y = 94;
+    public static final int WRIGHT_Y = 131;
     public static final int WRIGHT_X = 8;
     public static final int OUT_X = 98;
     public static final int INV_X = 17;
@@ -51,28 +61,32 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private static final int CANCEL = CANCEL_JOB + 1;
     private static final int RESEARCH = CANCEL + AssemblyQueue.MAX;
     private static final int TAKE = RESEARCH + 1;
+    private static final int COMPONENT = TAKE + AssemblyQueue.MAX;
 
+    /** Numbers are sent as 16 bits with a sign. */
+    private static final int BITS = 15;
     private static final int DATA_LOCKED = 0;
     private static final int DATA_ENERGY = DATA_LOCKED + WrightTier.APEX;
     private static final int DATA_PERCENT = DATA_ENERGY + 3;
     private static final int DATA_NETWORK = DATA_PERCENT + 1;
     private static final int DATA_ONLINE = DATA_NETWORK + 1;
     private static final int DATA_HELD = DATA_ONLINE + 1;
-    private static final int DATA_CRAFTABLE = DATA_HELD + AdvancedAssemblerBlockEntity.STOCK;
-    private static final int DATA_MINE = DATA_CRAFTABLE + 2;
-    private static final int DATA_COUNT = DATA_MINE + 1;
-    /** Numbers are sent as 16 bits with a sign. */
-    private static final int BITS = 15;
+    private static final int DATA_CRAFTABLE = DATA_HELD + AdvancedAssemblerBlockEntity.FETCHED;
+    private static final int DATA_MINE = DATA_CRAFTABLE + (AdvancedAssemblerBlockEntity.FETCHED + BITS - 1) / BITS;
+    private static final int DATA_COMPONENT = DATA_MINE + 1;
+    private static final int DATA_COUNT = DATA_COMPONENT + AssemblerRecipe.SHOWN;
     private static final int LOOK_TICKS = 20;
     private static final int LAB_REACH = 9;
 
-    private static final int WRIGHTS = AdvancedAssemblerBlockEntity.STOCK;
+    private static final int WRIGHTS = AdvancedAssemblerBlockEntity.FETCHED;
     private static final int INV_START = WRIGHTS + AdvancedAssemblerBlockEntity.WRIGHT_SLOTS;
     private static final int HOTBAR_START = INV_START + 27;
     private static final int END = HOTBAR_START + 9;
 
     private final ItemStackHandler stock;
+    private final Supplies supplies;
     private final ItemStackHandler wrights;
+    private final Level level;
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private final BlockPos pos;
@@ -85,20 +99,22 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
     /** Client side. */
     public AdvancedAssemblerMenu(int id, Inventory inventory, BlockPos pos) {
-        this(id, inventory, new AdvancedAssemblerBlockEntity.Stock(), new AdvancedAssemblerBlockEntity.Wrights(), pos, ContainerLevelAccess.NULL, null);
+        this(id, inventory, new AdvancedAssemblerBlockEntity.Stock(), new Supplies(() -> inventory.player.level()), new AdvancedAssemblerBlockEntity.Wrights(), pos, ContainerLevelAccess.NULL, null);
     }
 
     /** Server side. */
     public AdvancedAssemblerMenu(int id, Inventory inventory, AdvancedAssemblerBlockEntity assembler) {
-        this(id, inventory, assembler.stock(), assembler.wrights(), assembler.getBlockPos(),
+        this(id, inventory, assembler.stock(), assembler.supplies(), assembler.wrights(), assembler.getBlockPos(),
                 ContainerLevelAccess.create(assembler.getLevel(), assembler.getBlockPos()), assembler);
     }
 
-    private AdvancedAssemblerMenu(int id, Inventory inventory, ItemStackHandler stock, ItemStackHandler wrights, BlockPos pos, ContainerLevelAccess access,
+    private AdvancedAssemblerMenu(int id, Inventory inventory, ItemStackHandler stock, Supplies supplies, ItemStackHandler wrights, BlockPos pos, ContainerLevelAccess access,
             @Nullable AdvancedAssemblerBlockEntity assembler) {
         super(ModMenus.ADVANCED_ASSEMBLER.get(), id);
         this.stock = stock;
+        this.supplies = supplies;
         this.wrights = wrights;
+        this.level = inventory.player.level();
         this.pos = pos;
         this.access = access;
         this.assembler = assembler;
@@ -108,6 +124,15 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         }
         for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK; i++) {
             addSlot(new Paged(stock, i, stockX(i), stockY(i)));
+        }
+        for (int i = 0; i < AdvancedAssemblerBlockEntity.SUPPLIES; i++) {
+            int slot = i;
+            addSlot(new Paged(supplies, i, SUPPLY_X + i % 9 * 18, SUPPLY_Y + i / 9 * 18) {
+                @Override
+                public boolean isActive() {
+                    return super.isActive() && (hasItem() || supplies.belongs(slot) != null);
+                }
+            });
         }
         for (int i = 0; i < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; i++) {
             addSlot(new Paged(wrights, i, i == 0 ? WRIGHT_X : OUT_X + (i - 1) * 18, WRIGHT_Y));
@@ -125,7 +150,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
     private static int place(int slot) {
         PartSlot part = PartSlot.values()[slot / AdvancedAssemblerBlockEntity.TIERS];
-        return java.util.List.of(ORDER).indexOf(part);
+        return List.of(ORDER).indexOf(part);
     }
 
     public static int stockX(int slot) {
@@ -136,7 +161,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return STOCK_Y + place(slot) / 2 * STOCK_ROW;
     }
 
-    private final class Paged extends SlotItemHandler {
+    private class Paged extends SlotItemHandler {
         private Paged(ItemStackHandler items, int index, int x, int y) {
             super(items, index, x, y);
         }
@@ -188,10 +213,15 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
                 if (index == DATA_MINE) {
                     return assembler.mayUse(viewer) ? 1 : 0;
                 }
+                if (index >= DATA_COMPONENT) {
+                    List<AssemblerRecipe> all = AssemblerRecipe.all(level);
+                    ResearchNode node = index - DATA_COMPONENT < all.size() ? assembler.missingResearch(all.get(index - DATA_COMPONENT)) : null;
+                    return node == null ? 0 : node.ordinal() + 1;
+                }
                 int bits = 0;
-                int half = AdvancedAssemblerBlockEntity.STOCK / 2;
-                for (int i = 0; i < half; i++) {
-                    bits |= network.craftable()[(index - DATA_CRAFTABLE) * half + i] ? 1 << i : 0;
+                int first = (index - DATA_CRAFTABLE) * BITS;
+                for (int i = 0; i < BITS && first + i < network.craftable().length; i++) {
+                    bits |= network.craftable()[first + i] ? 1 << i : 0;
                 }
                 return bits;
             }
@@ -227,6 +257,16 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
     public ItemStackHandler wrights() {
         return wrights;
+    }
+
+    public Supplies supplies() {
+        return supplies;
+    }
+
+    /** The project missing before that component can be made, or null. */
+    @Nullable
+    public ResearchNode missingComponent(int index) {
+        return ResearchNode.at(data.get(DATA_COMPONENT + index) - 1);
     }
 
     /** The project missing before that tier can be made, or null. */
@@ -275,15 +315,40 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
     /** Whether the network can make that part. */
     public boolean craftable(PartSlot part, int tier) {
-        int slot = AdvancedAssemblerBlockEntity.slot(part, tier);
-        int half = AdvancedAssemblerBlockEntity.STOCK / 2;
-        return (data.get(DATA_CRAFTABLE + slot / half) >> slot % half & 1) != 0;
+        return craftable(AdvancedAssemblerBlockEntity.slot(part, tier));
+    }
+
+    private boolean craftable(int fetched) {
+        return fetched >= 0 && (data.get(DATA_CRAFTABLE + fetched / BITS) >> fetched % BITS & 1) != 0;
+    }
+
+    private int fetched(Item item) {
+        return AdvancedAssemblerBlockEntity.fetched(level).indexOf(item);
+    }
+
+    /** How many of a part or material the assembler itself holds. */
+    public int inStock(Item item) {
+        return AdvancedAssemblerBlockEntity.count(stock, item) + AdvancedAssemblerBlockEntity.count(supplies, item) + AdvancedAssemblerBlockEntity.finished(wrights, item);
+    }
+
+    /** With what the network holds. */
+    public int have(Item item) {
+        int at = fetched(item);
+        return inStock(item) + (at < 0 ? 0 : data.get(DATA_HELD + at));
+    }
+
+    public boolean craftable(Item item) {
+        return craftable(fetched(item));
     }
 
     // ------------------------------------------------------------------ buttons and clicks
 
     public static int order(int tier, int count) {
         return (tier - 1) * AssemblyQueue.MAX + count - 1;
+    }
+
+    public static int component(int index, int count) {
+        return COMPONENT + index * AssemblyQueue.MAX + count - 1;
     }
 
     public static int cancelJob() {
@@ -339,6 +404,11 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         if (id < TAKE) {
             return id - CANCEL < assembler.orders().size() && assembler.cancel(assembler.orders().get(id - CANCEL).id());
         }
+        if (id >= COMPONENT) {
+            List<AssemblerRecipe> all = AssemblerRecipe.all(level);
+            int index = (id - COMPONENT) / AssemblyQueue.MAX;
+            return index < Math.min(all.size(), AssemblerRecipe.SHOWN) && assembler.order(all.get(index), (id - COMPONENT) % AssemblyQueue.MAX + 1) > 0;
+        }
         return id - TAKE < assembler.homeward().size() && assembler.take(player, assembler.homeward().get(id - TAKE).id());
     }
 
@@ -362,6 +432,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK && !left.isEmpty(); i++) {
                 left = stock.insertItem(i, left, false);
             }
+            left = ItemHandlerHelper.insertItem(supplies, left, false);
             left = wrights.insertItem(0, left, false);
             if (left.getCount() == before.getCount()) {
                 boolean hotbar = index >= HOTBAR_START;

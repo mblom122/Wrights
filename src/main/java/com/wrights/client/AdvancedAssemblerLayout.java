@@ -13,6 +13,7 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
     private static final int LEAST_HEIGHT = 234;
     static final int TILE_W = 47;
     static final int TILE_H = 50;
+    static final int LOW_TILE_H = 32;
     static final int STATUS_H = 44;
     static final int TAB_W = 59;
     static final int TAB_H = 18;
@@ -68,6 +69,19 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
 
     Area tile(int index) {
         return new Area(middle + index * (AdvancedAssemblerMenu.WIDTH - TILE_W) / 3, tilesY, TILE_W, TILE_H);
+    }
+
+    /** One of {@code count} tiles. More than four stand in two rows of low ones, and take a little of the view. */
+    Area tile(int index, int count) {
+        if (count <= 4) {
+            return tile(index);
+        }
+        Area low = tile(index % 4);
+        return new Area(low.x, tilesY + TILE_H - (index < 4 ? 2 * LOW_TILE_H + 2 : LOW_TILE_H), TILE_W, LOW_TILE_H);
+    }
+
+    Area view(int tiles) {
+        return tiles <= 4 ? view : new Area(view.x, view.y, view.w, view.h - (2 * LOW_TILE_H + 2 - TILE_H));
     }
 
     /** The finished wright that an upgrade needs. */

@@ -44,10 +44,39 @@ class CellPlanTest {
         assertEquals("", out.toString());
     }
 
+    private static void everyComponent(BiConsumer<String, CellPlan> test) {
+        for (int i = 1; i <= 8; i++) {
+            test.accept("component of " + i, CellPlan.component(i));
+        }
+    }
+
+    /** Each ingredient comes from above in a hand, lies still, and is soldered before the component is there. */
+    @Test
+    void ingredientsAreFittedAndSoldered() {
+        everyComponent((name, plan) -> {
+            assertEquals(name, "component of " + plan.pieces.size());
+            assertEquals(0F, CellPlan.finished(0.5F).m11(), 0.001F, name);
+            assertEquals(1F, CellPlan.finished(1F).m11(), 0.001F, name);
+            for (CellPlan.Piece piece : plan.pieces) {
+                Matrix4f before = null;
+                for (int s = 0; s <= STEPS; s++) {
+                    float progress = (float) s / STEPS;
+                    Matrix4f now = plan.ingredient(piece, progress);
+                    if (before != null && before.m11() > 0.05F && now.m11() > 0.05F) {
+                        assertTrue(now.getTranslation(new Vector3f()).distance(before.getTranslation(new Vector3f())) < 0.25F, name + " " + piece + " jumps at " + progress);
+                    }
+                    before = now;
+                }
+                assertEquals(0F, before.m11(), 0.001F, name + " " + piece + " is left over");
+            }
+            assertTrue(plan.welds.stream().filter(w -> w.begins() > plan.pieces.getLast().third()).count() >= 4, name + " does not solder when all is there");
+        });
+    }
+
     @Test
     void armsReachEverythingAndNeverJump() {
         TreeMap<String, Float> wrong = new TreeMap<>();
-        every((name, plan) -> {
+        BiConsumer<String, CellPlan> reach = (name, plan) -> {
             for (int arm = 0; arm < 4; arm++) {
                 Vector3f before = null;
                 for (int s = 0; s <= STEPS; s++) {
@@ -65,7 +94,9 @@ class CellPlanTest {
                 }
                 assertTrue(before.distance(CellArm.point(CellArm.ARMS.get(arm).waiting())) < 0.05F, name + " ends where it began");
             }
-        });
+        };
+        every(reach);
+        everyComponent(reach);
         none(wrong);
     }
 

@@ -46,6 +46,33 @@ final class DevShotAssembler {
                 Minecraft.getInstance().resizeDisplay();
             }, NOTHING));
         }
+        for (int i = 0; i < 4; i++) {
+            int index = i;
+            steps.put("component_menu_" + index, componentMenu(index, (player, at) -> supply(at, 64)));
+            steps.put("component_run_" + index, new Step((player, pos) -> supply(build(player, at(player), 1, false, 6000L), 64), NOTHING, () -> {
+                DevShots.server((player, pos) -> {
+                    if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+                        bench.order(com.wrights.recipe.AssemblerRecipe.all(player.level()).get(index), 1);
+                    }
+                });
+                DevShots.burst(50, 3);
+            }));
+        }
+        steps.put("component_menu_first", componentMenu(2, (player, at) -> {
+            supply(at, 64);
+            at.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 4), ItemStack.EMPTY);
+            platings(at);
+        }));
+        steps.put("component_menu_lacks", componentMenu(0, (player, at) -> {
+        }));
+        steps.put("component_menu_queue", componentMenu(2, (player, at) -> {
+            supply(at, 64);
+            platings(at);
+            at.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 4), ItemStack.EMPTY);
+            at.order(com.wrights.recipe.AssemblerRecipe.all(player.level()).get(2), 1);
+        }));
+        steps.put("component_menu_locked", componentMenu(3, (player, at) -> DevShotSteps.research(player, true, ResearchNode.ADVANCED_ASSEMBLER)));
+        steps.put("component_menu_parts", menu(3, true, (player, at) -> supply(at, 12)));
         steps.put("advanced_idle", new Step((player, pos) -> build(player, at(player), 1, false, 6000L), NOTHING, () -> DevShots.burst(8, 12)));
         steps.put("advanced_menu_parts", menu(3, true, (player, at) -> at.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 2), ItemStack.EMPTY)));
         steps.put("advanced_menu_missing", menu(3, false, (player, at) -> at.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.ROTOR, 3),
@@ -214,6 +241,33 @@ final class DevShotAssembler {
             });
             DevShots.burst(shots, every);
         });
+    }
+
+    private static Step componentMenu(int index, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
+        Step menu = menu(3, false, change);
+        return new Step(menu.setup(), menu.open(), () -> {
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                screen.poseComponent(index, 1);
+            }
+        });
+    }
+
+    private static void supply(AdvancedAssemblerBlockEntity bench, int count) {
+        for (int slot = 0; slot < AdvancedAssemblerBlockEntity.SUPPLIES; slot++) {
+            var item = bench.supplies().belongs(slot);
+            if (item != null) {
+                bench.supplies().setStackInSlot(slot, new ItemStack(item, count));
+            }
+        }
+    }
+
+    /** Takes the platings out, so that they have to be made first. */
+    private static void platings(AdvancedAssemblerBlockEntity bench) {
+        for (int slot = 0; slot < AdvancedAssemblerBlockEntity.SUPPLIES; slot++) {
+            if (ModItems.PLATINGS.get(3).get() == bench.supplies().belongs(slot) || ModItems.PLATINGS.get(4).get() == bench.supplies().belongs(slot)) {
+                bench.supplies().setStackInSlot(slot, ItemStack.EMPTY);
+            }
+        }
     }
 
     private static Step menu(int tier, boolean parts, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {

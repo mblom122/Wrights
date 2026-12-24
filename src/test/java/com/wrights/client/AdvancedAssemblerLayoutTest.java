@@ -17,7 +17,7 @@ class AdvancedAssemblerLayoutTest {
             String on = size[0] + "x" + size[1];
             Area p = at.panel();
             assertTrue(p.x() >= 0 && p.y() >= 0 && p.right() <= size[0] && p.bottom() <= size[1], on + " " + p);
-            List<Area> build = new ArrayList<>(List.of(at.tab(0), at.tab(1), at.status(), at.queue(), at.fewer(), at.more(), at.build()));
+            List<Area> build = new ArrayList<>(List.of(at.tab(0), at.tab(1), at.tab(2), at.status(), at.queue(), at.fewer(), at.more(), at.build()));
             for (int i = 1; i <= 5; i++) {
                 build.add(at.tier(i));
             }
@@ -26,12 +26,22 @@ class AdvancedAssemblerLayoutTest {
             for (int i = 0; i < 4; i++) {
                 build.add(at.tile(i));
             }
+            List<Area> eight = new ArrayList<>(build.subList(0, build.size() - 4));
+            for (int i = 0; i < 8; i++) {
+                eight.add(at.tile(i, 8));
+            }
+            eight.add(at.view(8));
+            assertTrue(at.view(8).h() >= 40, on + " leaves no room for the component");
+            apart(on, p, eight);
             build.add(at.view());
             assertTrue(at.view().h() >= 40, on + " leaves no room for the wright");
             assertTrue(at.below().bottom() <= at.view().bottom() + 3, on);
             for (int slot = 0; slot < 20; slot++) {
                 parts.add(new Area(at.middle() + AdvancedAssemblerMenu.stockX(slot) - 1, p.y() + AdvancedAssemblerMenu.stockY(slot) - 1, 18, 18));
             }
+            parts.add(new Area(at.middle() + AdvancedAssemblerMenu.SUPPLY_X - 1, p.y() + AdvancedAssemblerMenu.SUPPLY_Y - 1, 162, 36));
+            parts.add(new Area(at.middle() + AdvancedAssemblerMenu.WRIGHT_X - 1, p.y() + AdvancedAssemblerMenu.WRIGHT_Y - 1, 18, 18));
+            parts.add(new Area(at.middle() + AdvancedAssemblerMenu.OUT_X - 1, p.y() + AdvancedAssemblerMenu.WRIGHT_Y - 1, 90, 18));
             parts.add(new Area(at.middle() + AdvancedAssemblerMenu.INV_X - 1, p.y() + AdvancedAssemblerMenu.INV_Y - 1, 162, 54));
             parts.add(new Area(at.middle() + AdvancedAssemblerMenu.INV_X - 1, p.y() + AdvancedAssemblerMenu.HOTBAR_Y - 1, 162, 18));
             apart(on, p, build);

@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -12,12 +13,16 @@ import com.wrights.block.AdvancedAssemblerBlockEntity.Mode;
 import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.AssemblyQueue.Order;
 import com.wrights.drone.Loadout;
+import com.wrights.recipe.AssemblerRecipe;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
@@ -37,6 +42,8 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
     private static final int WELD_LIGHT = 14;
     /** Share of the way in in which the arms get ready, and of the way out after which they rest. */
     private static final float READY = 0.35F;
+    /** Size of an item on the plate. */
+    private static final float ITEM = 5.0F;
     private static final float SPIN_DEGREES = 1400.0F;
 
     public AdvancedAssemblerRenderer(BlockEntityRendererProvider.Context context) {
@@ -83,7 +90,11 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         if (plan != null && job != null) {
             boolean welding = mode == Mode.WORKING && plan.welds.stream().anyMatch(w -> share >= w.begins() && share < w.ends());
             int lit = welding ? LightTexture.pack(Math.max(LightTexture.block(light), WELD_LIGHT), LightTexture.sky(light)) : light;
-            if (mode == Mode.WORKING) {
+            if (job.component() != null) {
+                draw.flush(buffers);
+                passing = mode == Mode.WORKING ? plan.teleporting(share) : mode == Mode.LEAVING ? (float) Math.sin(Math.PI * progress) : 0.0F;
+                component(assembler, job.component(), plan, mode, progress, pose, buffers, lit);
+            } else if (mode == Mode.WORKING) {
                 pose.pushPose();
                 pose.mulPose(CellPlan.matrix(plan.turn(share)));
                 CellDraw.onWright(draw, pose, plan, share, false, seconds, lit);
@@ -114,6 +125,9 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         if (job == null) {
             return null;
         }
+        if (job.component() != null) {
+            return CellPlan.component(job.component().takes().size());
+        }
         Loadout old = AdvancedAssemblerBlockEntity.parts(job);
         return CellPlan.of(old == null ? 0 : old.chassis(), job.target(), hyper);
     }
@@ -128,6 +142,35 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
             p.rotate(mesh.bone(bone + "_fore"), turns[2], 0.0F, 0.0F);
             p.rotate(mesh.bone(bone + "_hand"), turns[3], turns[4], turns[5]);
         }
+    }
+
+    /** The ingredients of a component on their way and on the plate, what they become, and how that leaves. */
+    private static void component(AdvancedAssemblerBlockEntity assembler, AssemblerRecipe recipe, CellPlan plan, Mode mode, float progress, PoseStack pose,
+            MultiBufferSource buffers, int light) {
+        if (mode == Mode.WORKING) {
+            for (CellPlan.Piece piece : plan.pieces) {
+                item(assembler, recipe.takes().get(piece.rotor()), plan.ingredient(piece, progress), pose, buffers, light);
+            }
+            item(assembler, recipe.makes(), CellPlan.finished(progress), pose, buffers, light);
+        } else if (mode == Mode.LEAVING) {
+            float up = ease(progress / (1.0F - READY));
+            Matrix4f at = CellPlan.finished(1.0F);
+            item(assembler, recipe.makes(), new Matrix4f().translate(0.0F, up * (CellPlan.TELEPORT - at.m31()), 0.0F).mul(at).scale(Math.min(1.0F, (1.0F - up) * 5.0F)),
+                    pose, buffers, light);
+        }
+    }
+
+    /** An item lying down with its middle there. */
+    private static void item(AdvancedAssemblerBlockEntity assembler, ItemStack stack, Matrix4f at, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (at.m11() < 0.02F) {
+            return;
+        }
+        pose.pushPose();
+        pose.mulPose(at);
+        pose.scale(ITEM, ITEM, ITEM);
+        pose.mulPose(Axis.XP.rotationDegrees(90.0F));
+        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers, assembler.getLevel(), 0);
+        pose.popPose();
     }
 
     /** The wright between the ring and where it is worked on. */

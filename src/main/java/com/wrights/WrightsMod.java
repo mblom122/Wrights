@@ -47,6 +47,7 @@ public class WrightsMod {
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         ModRecipes.SERIALIZERS.register(modBus);
+        ModRecipes.TYPES.register(modBus);
         modBus.addListener(BlueprintNetwork::register);
         modBus.addListener(WrightsMod::commonSetup);
         modBus.addListener(WrightsMod::registerCapabilities);

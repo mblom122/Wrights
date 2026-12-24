@@ -16,7 +16,7 @@ import com.wrights.drone.UpgradePlan;
 /**
  * Who does what, and when, while the Advanced Assembler builds a wright or takes one up a tier: the way of each of the four
  * arms, the parts they carry and the welds. All times are shares of the job, so the two speeds differ only in the order.
- * New parts come down out of the teleport over the wright, and old ones leave up through it. In the model's pixels.
+ * A component is put together from its ingredients in the same way, with nothing to turn over. New parts come down out of the teleport over the wright, and old ones leave up through it. In the model's pixels.
  */
 final class CellPlan {
     /** Size of a wright against its chassis model, and the point it is worked on and turned about: on the line from its tail to its nose. */
@@ -47,7 +47,7 @@ final class CellPlan {
     private static final float SWAY = 0.12F;
 
     enum Kind {
-        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD;
+        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD, ITEM;
 
         boolean old() {
             return this == OLD_BODY || this == OLD_CORE || this == OLD_HEAD;
@@ -85,6 +85,15 @@ final class CellPlan {
     }
 
     private static final Map<Key, CellPlan> PLANS = new HashMap<>();
+    private static final Map<Integer, CellPlan> COMPONENTS = new HashMap<>();
+    /** Where the ingredients of a component lie: this high, and this far from the middle towards the arm that brings them. */
+    private static final float LIES = 8.6F;
+    private static final float SPREAD = 2.3F;
+    private static final int[] BRINGS = {0, 2, 1, 3};
+    /** When the ingredients slide together, and when they become the component. */
+    private static final float JOINS = 0.5F;
+    private static final float BECOMES = 0.66F;
+    private static final float CHANGE = 0.09F;
 
     final int old;
     final int tier;
@@ -115,12 +124,67 @@ final class CellPlan {
         } else {
             build(hyper);
         }
+        rest();
+    }
+
+    private void rest() {
         for (int arm = 0; arm < ways.size(); arm++) {
             if (last(arm) < 1.0F) {
                 add(arm, Math.min(1.0F, last(arm) + away), CellArm.ARMS.get(arm).waiting());
                 waits(arm, 1.0F);
             }
         }
+    }
+
+    private CellPlan(int ingredients) {
+        this.away = 0.05F;
+        this.old = 0;
+        this.tier = 0;
+        this.body = null;
+        this.over = new float[] {2.0F, 1.0F};
+        this.back = over;
+        for (CellArm arm : CellArm.ARMS) {
+            ways.add(new ArrayList<>());
+            add(ways.size() - 1, 0.0F, arm.waiting());
+        }
+        boolean twice = ingredients > BRINGS.length;
+        for (int i = 0; i < ingredients; i++) {
+            // With more ingredients than arms each arm comes back with a second one, which it lays on top.
+            int arm = BRINGS[i % BRINGS.length];
+            int round = i / BRINGS.length;
+            float begins = twice ? 0.03F + 0.235F * round + (i % 4 < 2 ? 0.0F : 0.02F) : i < 2 ? 0.03F : 0.13F;
+            fit(new Part(Kind.ITEM, i, spot(arm, SPREAD).add(0.0F, 0.9F * round, 0.0F), null), arm, arm, begins, twice ? 0.21F : 0.32F);
+        }
+        for (int arm = 0; arm < ways.size(); arm++) {
+            solder(arm, spot(arm, 1.5F), SLANTED, 0.6F, 0.7F, 0.2F);
+            solder(arm, spot(arm, 1.3F), SLANTED, 0.78F, 0.88F, 0.2F);
+        }
+        rest();
+    }
+
+    /** The plan for a component with so many ingredients. */
+    static CellPlan component(int ingredients) {
+        return COMPONENTS.computeIfAbsent(ingredients, CellPlan::new);
+    }
+
+    private static Vector3f spot(int arm, float out) {
+        Vector3f shoulder = CellArm.ARMS.get(arm).shoulder();
+        return new Vector3f(shoulder.x - MIDDLE.x, 0.0F, shoulder.z - MIDDLE.z).normalize(out).add(MIDDLE.x, LIES, MIDDLE.z);
+    }
+
+    /** Where the middle of an ingredient is in the block's pixels, and how big it is, 0 to 1. */
+    Matrix4f ingredient(Piece piece, float progress) {
+        if (piece.loose(progress)) {
+            return loose(piece, progress);
+        }
+        float size = progress < piece.first ? 0.0F : 1.0F - ease((progress - BECOMES) / CHANGE);
+        Vector3f at = new Vector3f(piece.grip).lerp(new Vector3f(MIDDLE.x, LIES, MIDDLE.z), 0.75F * ease((progress - JOINS) / CHANGE));
+        return new Matrix4f().translate(at).scale(size);
+    }
+
+    /** The same for the finished component. */
+    static Matrix4f finished(float progress) {
+        return new Matrix4f().translate(MIDDLE.x, LIES, MIDDLE.z).scale(ease((progress - BECOMES) / CHANGE));
     }
 
     /** The plan for a job; {@code old} is 0 for a new wright. Null until resources load. */
@@ -253,7 +317,8 @@ final class CellPlan {
             at = new Vector3f(piece.meets).lerp(new Vector3f(MIDDLE.x, TELEPORT, MIDDLE.z), through);
         }
         float size = Math.clamp((1.0F - through) * 4.0F, 0.02F, 1.0F);
-        return new Matrix4f().translate(at).scale(size).translate(-piece.grip.x, -piece.grip.y, -piece.grip.z).mul(matrix(piece.held()));
+        return new Matrix4f().translate(at).scale(size).translate(-piece.grip.x, -piece.grip.y, -piece.grip.z)
+                .mul(piece.kind == Kind.ITEM ? new Matrix4f().translate(piece.grip) : matrix(piece.held()));
     }
 
     /** A new part is down before the hand comes over it. */
