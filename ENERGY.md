@@ -84,7 +84,7 @@ The **Crystal Generator** is the strong generator of the late game. It is two bl
 - **Power out.** It gives its power to every block that touches either of its two blocks, the same way a Coal Generator does.
 - **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
 - **What you see.** While it burns the crystal turns and glows, the lines of the ring pulse, thin beams join the ring and the crystal, and it hums. With Resonance Overdrive it turns faster and shows a second, violet colour. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
-- **Recipe.** It is made in the Advanced Assembler: 1 Tempest Power Core, 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil. (Not in the game yet: the recipe is added when the Advanced Assembler's Components list has room for it.)
+- **Recipe.** It is made in the Advanced Assembler from 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil and 1 Tempest Power Core.
 
 ## Solar Panels
 

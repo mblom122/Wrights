@@ -156,6 +156,10 @@
 - **Chest sorting is researched.** Two projects in a new Storage part of the research map:
   - **Chest Tags** (Scout age): the Storage task on the controller, the Storage page and the STORAGE button on a wrightport. Chests you tagged before keep their tags and your wrights keep carrying; only new changes wait for the project.
   - **Wrights Chests** (Ranger age, after Chest Tags): making the Dump, Storage, Supply and Request Chest, and the tag one gets when you place it. One placed without the project is a plain chest until you have it.
+- **Name plates on chests.** A tagged chest that has a name shows it on a small dark plate on its front, with a picture of what is in it and an edge in the colour of its role. Everyone sees the plate, with or without a controller, and a double chest has one plate across both halves. The plate glows, so it reads in the dark.
+  - Open one of your tagged chests, your own or from any mod, and a bar over it lets you type the name, pick the colour of the text from the sixteen dyes, turn the glow off, and pick the picture by clicking the slot with an item. The item stays in your hand; an empty hand lets the chest pick again.
+  - Without a picked picture the plate shows the first item of the chest's filter, or else what the chest holds most of.
+  - The floating tag above a chest no longer repeats a name that the plate shows.
   - As with all research, nothing is locked in creative mode, with a Creative Controller, or when research is switched off. The Scout and Ranger ages each ask for one project more before the next age opens; an age you have opened stays open.
 - A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.

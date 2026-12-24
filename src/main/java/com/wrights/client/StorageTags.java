@@ -49,7 +49,7 @@ final class StorageTags {
                 continue;
             }
             float scale = SCALE * (float) Math.min(MOST, Math.max(1.0D, distance / NEAR));
-            List<Line> lines = lines(tag, StorageTool.summary(tag));
+            List<Line> lines = lines(tag, StorageTool.summary(tag), ChestPlateRenderer.shows(pos, camera));
             pose.pushPose();
             pose.translate(top.x - camera.x, top.y - camera.y + 0.3D + LINE * scale * lines.size(), top.z - camera.z);
             pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
@@ -68,10 +68,14 @@ final class StorageTags {
     record Line(Component text, int color) {
     }
 
-    /** The lines of one tag from the top: the chest's own name when it has one, its role, and what it is for when that says something. */
-    static List<Line> lines(StoragePayloads.TagView tag, @Nullable Component summary) {
+    /**
+     * The lines of one tag from the top: the chest's own name when it has one, its role, and what it is for when that says something.
+     *
+     * @param plated the name already shows on the plate on the chest's front, and is not said twice
+     */
+    static List<Line> lines(StoragePayloads.TagView tag, @Nullable Component summary, boolean plated) {
         List<Line> lines = new ArrayList<>();
-        if (!tag.name().isBlank()) {
+        if (!tag.name().isBlank() && !plated) {
             lines.add(new Line(Component.literal(tag.name()), HoloStyle.TEXT));
         }
         lines.add(new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role())));

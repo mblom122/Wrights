@@ -1,0 +1,120 @@
+package com.wrights.client;
+
+import java.util.Optional;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+
+import org.junit.jupiter.api.Test;
+
+import com.wrights.client.ChestLabelBar.Hit;
+import com.wrights.client.ChestLabelBar.Key;
+import com.wrights.client.ChestLabelBar.Part;
+import com.wrights.logistics.ChestLabel;
+import com.wrights.logistics.ChestRole;
+import com.wrights.network.StoragePayloads;
+import com.wrights.network.StoragePayloads.LabelSet;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ChestLabelBarTest {
+    private static final GlobalPos POS = GlobalPos.of(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld")), new BlockPos(4, 70, -2));
+    private static final ResourceLocation IRON = ResourceLocation.parse("minecraft:iron_ingot");
+    private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
+    private static final int E = 69;
+
+    private static StoragePayloads.OpenLabel label(boolean glow, ResourceLocation icon) {
+        return new StoragePayloads.OpenLabel(3, POS, ChestRole.STORAGE, "Ores", glow, ChestLabel.ROLE_COLOR, Optional.ofNullable(icon), Optional.of(COAL));
+    }
+
+    @Test
+    void theBarGoesAboveTheChestWhenThereIsRoomElseBelowElseNowhere() {
+        // A vanilla chest in a 480 by 270 window: 176 by 166 at 152, 52.
+        ChestLabelBar above = ChestLabelBar.place(152, 52, 176, 166, 270);
+        assertNotNull(above);
+        assertTrue(above.y() + ChestLabelBar.HEIGHT <= 52 && above.y() >= 2, "Above the chest and on the screen: " + above);
+        assertEquals(152, above.x());
+        assertEquals(176, above.w());
+        // A tall screen that starts at the top: below it.
+        ChestLabelBar below = ChestLabelBar.place(100, 4, 176, 200, 270);
+        assertNotNull(below);
+        assertTrue(below.y() >= 204 && below.y() + ChestLabelBar.HEIGHT <= 270);
+        // No room either way, or a screen too narrow for the bar: nothing is shown.
+        assertNull(ChestLabelBar.place(100, 4, 176, 262, 270));
+        assertNull(ChestLabelBar.place(100, 60, 120, 100, 270));
+    }
+
+    @Test
+    void thePartsLieSideBySideInsideTheBarWithoutOverlap() {
+        ChestLabelBar bar = ChestLabelBar.place(152, 52, 176, 166, 270);
+        assertTrue(bar.iconX() + ChestLabelBar.HEIGHT <= bar.nameX());
+        assertTrue(bar.nameX() + bar.nameWidth() <= bar.colorX());
+        assertTrue(bar.colorX() + ChestLabelBar.BUTTON <= bar.glowX());
+        assertEquals(bar.x() + bar.w(), bar.glowX() + ChestLabelBar.BUTTON);
+        assertTrue(bar.nameWidth() >= 100, "Room for a name: " + bar.nameWidth());
+        assertTrue(bar.swatchWidth() * ChestLabelBar.SWATCHES <= bar.w(), "The colour row fits the bar");
+    }
+
+    @Test
+    void eachPartIsHitWhereItIsDrawnAndNothingOutsideTheBar() {
+        ChestLabelBar bar = ChestLabelBar.place(152, 52, 176, 166, 270);
+        int y = bar.y() + 5;
+        assertEquals(Part.ICON, bar.hit(bar.iconX() + 3, y, false).part());
+        assertEquals(Part.NAME, bar.hit(bar.nameX() + 20, y, false).part());
+        assertEquals(Part.COLOR, bar.hit(bar.colorX() + 3, y, false).part());
+        assertEquals(Part.GLOW, bar.hit(bar.glowX() + 3, y, false).part());
+        assertEquals(Hit.NONE, bar.hit(bar.x() - 1, y, false));
+        assertEquals(Hit.NONE, bar.hit(bar.x() + 40, bar.y() + ChestLabelBar.HEIGHT, false), "The chest's own slots start under the bar");
+        assertEquals(Hit.NONE, bar.hit(bar.x() + 40, 90, true), "The open colour row does not reach over the slots either");
+    }
+
+    @Test
+    void theColourRowIsTheRoleColourThenTheSixteenDyes() {
+        ChestLabelBar bar = ChestLabelBar.place(152, 52, 176, 166, 270);
+        int y = bar.y() + 5;
+        assertEquals(new Hit(Part.SWATCH, 0), bar.hit(bar.x() + 1, y, true));
+        assertEquals(new Hit(Part.SWATCH, 16), bar.hit(bar.x() + 16 * bar.swatchWidth() + 1, y, true));
+        assertEquals(ChestLabel.ROLE_COLOR, ChestLabelBar.colorOf(0));
+        assertEquals(0, ChestLabelBar.colorOf(1));
+        assertEquals(15, ChestLabelBar.colorOf(16));
+        assertEquals(Optional.of(LabelSet.color(POS, 15)), ChestLabelBar.click(label(true, null), new Hit(Part.SWATCH, 16), null));
+        assertEquals(Optional.of(LabelSet.color(POS, ChestLabel.ROLE_COLOR)), ChestLabelBar.click(label(true, null), new Hit(Part.SWATCH, 0), IRON));
+    }
+
+    @Test
+    void thePictureSlotOnlyNamesTheItemOnTheCursorAndAnEmptyHandClearsAPick() {
+        Hit icon = new Hit(Part.ICON, 0);
+        assertEquals(Optional.of(LabelSet.icon(POS, IRON)), ChestLabelBar.click(label(true, null), icon, IRON));
+        assertEquals(Optional.of(LabelSet.icon(POS, IRON)), ChestLabelBar.click(label(true, COAL), icon, IRON), "A new item replaces the pick");
+        assertEquals(Optional.of(LabelSet.icon(POS, null)), ChestLabelBar.click(label(true, COAL), icon, null), "An empty hand clears it");
+        assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), icon, null), "Nothing picked and nothing in hand: nothing to ask");
+    }
+
+    @Test
+    void glowFlipsAndTheOtherPartsAskTheServerNothing() {
+        assertEquals(Optional.of(LabelSet.glow(POS, false)), ChestLabelBar.click(label(true, null), new Hit(Part.GLOW, 0), null));
+        assertEquals(Optional.of(LabelSet.glow(POS, true)), ChestLabelBar.click(label(false, null), new Hit(Part.GLOW, 0), IRON));
+        assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), new Hit(Part.NAME, 0), IRON));
+        assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), new Hit(Part.COLOR, 0), IRON));
+        assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), Hit.NONE, IRON));
+    }
+
+    @Test
+    void keysAreTheChestsUnlessTheNameIsBeingTyped() {
+        for (int key : new int[] {E, ChestLabelBar.ESCAPE, ChestLabelBar.ENTER, 49, 81, 340}) {
+            assertEquals(Key.PASS, ChestLabelBar.key(key, false), "Key " + key + " was taken from the chest");
+        }
+        assertEquals(Key.TYPE, ChestLabelBar.key(E, true), "E is a letter while typing, and must not close the chest");
+        assertEquals(Key.TYPE, ChestLabelBar.key(49, true), "A number key must not move a stack while typing");
+        assertEquals(Key.SAVE, ChestLabelBar.key(ChestLabelBar.ENTER, true));
+        assertEquals(Key.SAVE, ChestLabelBar.key(ChestLabelBar.KEYPAD_ENTER, true));
+        assertEquals(Key.SAVE, ChestLabelBar.key(ChestLabelBar.ESCAPE, true), "Escape leaves the field, and only the next one closes the chest");
+    }
+}

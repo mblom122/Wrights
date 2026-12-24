@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import com.wrights.WrightsMod;
 import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageBoard;
@@ -154,6 +155,146 @@ public final class StoragePayloads {
 
         public Tags {
             tags = List.copyOf(tags);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    // The plate on a chest's front, and the label bar over an open chest.
+
+    /**
+     * One named chest as every player near it sees it: the plate on its front.
+     *
+     * @param other the second half of a double chest, when it has one
+     * @param color the dye colour of the text, or {@link ChestLabel#ROLE_COLOR}
+     * @param icon  the item drawn beside the name, or empty for none
+     */
+    public record PlateView(BlockPos pos, Optional<BlockPos> other, ChestRole role, String name, boolean glow, int color, Optional<ResourceLocation> icon) {
+        public PlateView {
+            name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
+        }
+
+        static void write(FriendlyByteBuf buf, PlateView value) {
+            buf.writeBlockPos(value.pos);
+            buf.writeOptional(value.other, (out, at) -> out.writeBlockPos(at));
+            buf.writeByte(value.role.ordinal());
+            buf.writeUtf(value.name, ChestTag.MAX_NAME);
+            buf.writeBoolean(value.glow);
+            buf.writeByte(value.color);
+            buf.writeOptional(value.icon, (out, item) -> out.writeResourceLocation(item));
+        }
+
+        static PlateView read(FriendlyByteBuf buf) {
+            BlockPos pos = buf.readBlockPos();
+            Optional<BlockPos> other = buf.readOptional(in -> in.readBlockPos());
+            ChestRole role = roleOf(buf.readByte());
+            return new PlateView(pos, other, role == null ? ChestRole.STORAGE : role, buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean(), buf.readByte(),
+                    buf.readOptional(in -> in.readResourceLocation()));
+        }
+    }
+
+    /** The named chests near a player, whoever owns them; all of them each time, and only when something changed. */
+    public record Plates(List<PlateView> plates) implements CustomPacketPayload {
+        public static final Type<Plates> TYPE = new Type<>(id("storage_plates"));
+        public static final StreamCodec<FriendlyByteBuf, Plates> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    int count = Math.min(MAX_TAGS, value.plates.size());
+                    buf.writeVarInt(count);
+                    for (int i = 0; i < count; i++) {
+                        PlateView.write(buf, value.plates.get(i));
+                    }
+                },
+                buf -> {
+                    int count = Math.min(MAX_TAGS, buf.readVarInt());
+                    List<PlateView> plates = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        plates.add(PlateView.read(buf));
+                    }
+                    return new Plates(plates);
+                });
+
+        public Plates {
+            plates = List.copyOf(plates);
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Tells the owner who just opened one of their tagged chests what its label is, so the client can lay the label
+     * bar over the open chest. Sent again after each change the owner makes there.
+     *
+     * @param container the id of the open container the bar belongs to
+     * @param icon      the item the player picked as the chest's picture, or empty
+     * @param proposed  the item the chest shows when the player picked none, or empty
+     */
+    public record OpenLabel(int container, GlobalPos pos, ChestRole role, String name, boolean glow, int color, Optional<ResourceLocation> icon,
+            Optional<ResourceLocation> proposed) implements CustomPacketPayload {
+        public static final Type<OpenLabel> TYPE = new Type<>(id("storage_open_label"));
+        public static final StreamCodec<FriendlyByteBuf, OpenLabel> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeVarInt(value.container);
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeByte(value.role.ordinal());
+                    buf.writeUtf(value.name, ChestTag.MAX_NAME);
+                    buf.writeBoolean(value.glow);
+                    buf.writeByte(value.color);
+                    buf.writeOptional(value.icon, (out, item) -> out.writeResourceLocation(item));
+                    buf.writeOptional(value.proposed, (out, item) -> out.writeResourceLocation(item));
+                },
+                buf -> {
+                    int container = buf.readVarInt();
+                    GlobalPos pos = buf.readGlobalPos();
+                    ChestRole role = roleOf(buf.readByte());
+                    return new OpenLabel(container, pos, role == null ? ChestRole.STORAGE : role, buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean(), buf.readByte(),
+                            buf.readOptional(in -> in.readResourceLocation()), buf.readOptional(in -> in.readResourceLocation()));
+                });
+
+        public OpenLabel {
+            name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * One change to a tagged chest's label, from the bar over the open chest.
+     *
+     * @param action {@link #GLOW} with 1 or 0, {@link #COLOR} with a dye colour or {@link ChestLabel#ROLE_COLOR}, or {@link #ICON} with the item, empty to clear
+     */
+    public record LabelSet(GlobalPos pos, int action, int value, Optional<ResourceLocation> item) implements CustomPacketPayload {
+        public static final int GLOW = 0;
+        public static final int COLOR = 1;
+        public static final int ICON = 2;
+        public static final Type<LabelSet> TYPE = new Type<>(id("storage_label_set"));
+        public static final StreamCodec<FriendlyByteBuf, LabelSet> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeByte(value.action);
+                    buf.writeVarInt(value.value + 1);
+                    buf.writeOptional(value.item, (out, item) -> out.writeResourceLocation(item));
+                },
+                buf -> new LabelSet(buf.readGlobalPos(), buf.readByte(), buf.readVarInt() - 1, buf.readOptional(in -> in.readResourceLocation())));
+
+        public static LabelSet glow(GlobalPos pos, boolean on) {
+            return new LabelSet(pos, GLOW, on ? 1 : 0, Optional.empty());
+        }
+
+        public static LabelSet color(GlobalPos pos, int color) {
+            return new LabelSet(pos, COLOR, color, Optional.empty());
+        }
+
+        public static LabelSet icon(GlobalPos pos, @javax.annotation.Nullable ResourceLocation item) {
+            return new LabelSet(pos, ICON, 0, Optional.ofNullable(item));
         }
 
         @Override

@@ -21,7 +21,7 @@ class StorageTagsTest {
 
     @Test
     void theNameThePlayerGaveIsTheFirstLine() {
-        var lines = StorageTags.lines(tag("Sand pit"), Component.literal("Sand"));
+        var lines = StorageTags.lines(tag("Sand pit"), Component.literal("Sand"), false);
         assertEquals(3, lines.size());
         assertEquals("Sand pit", lines.get(0).text().getString());
         assertEquals(HoloStyle.TEXT, lines.get(0).color());
@@ -31,8 +31,8 @@ class StorageTagsTest {
 
     @Test
     void aChestWithoutANameShowsOnlyItsRoleAndWhatItIsFor() {
-        assertEquals(2, StorageTags.lines(tag(""), Component.literal("Sand")).size());
-        assertEquals(1, StorageTags.lines(tag("  "), null).size());
-        assertEquals(StorageTags.lines(tag(""), null).get(0).color(), StorageTags.lines(tag("Named"), null).get(1).color());
+        assertEquals(2, StorageTags.lines(tag(""), Component.literal("Sand"), false).size());
+        assertEquals(1, StorageTags.lines(tag("  "), null, false).size());
+        assertEquals(StorageTags.lines(tag(""), null, false).get(0).color(), StorageTags.lines(tag("Named"), null, false).get(1).color());
     }
 }

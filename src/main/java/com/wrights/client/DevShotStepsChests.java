@@ -30,9 +30,12 @@ import com.wrights.entity.DroneEntity;
 import com.wrights.item.ModItems;
 import com.wrights.job.ShapeJobs;
 import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
+import com.wrights.network.StoragePayloads;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
@@ -52,6 +55,7 @@ final class DevShotStepsChests {
     private static final int PAGE_SHOTS = 19;
     private static final int BLOCK_SHOTS = 12;
     private static final int RESEARCH_SHOTS = 14;
+    private static final int LABEL_SHOTS = 24;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -76,6 +80,8 @@ final class DevShotStepsChests {
             player.setGameMode(GameType.SURVIVAL);
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         }, DevShots::use, () -> DevShots.burst(RESEARCH_SHOTS, TAG_EVERY, DevShotStepsChests::researching)));
+        steps.put("chest_labels", new Step(DevShotStepsChests::labelScene, () -> {
+        }, () -> DevShots.burst(LABEL_SHOTS, TAG_EVERY, DevShotStepsChests::labels)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -336,6 +342,224 @@ final class DevShotStepsChests {
             }
         }
         WrightsMod.LOGGER.info("QA chests: blocks shot {} screen {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+    }
+
+    /**
+     * Named chests in a row, fronts towards the player: one of the mod's own, a vanilla chest, a barrel with a long
+     * name and no glow, a double chest with a picked picture, and a chest with no tag. No controller in hand.
+     */
+    private static void labelScene(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        base = player.blockPosition();
+        CHESTS.clear();
+        player.setGameMode(GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        DevShotSteps.research(player, true, ResearchNode.values());
+        level.setDayTime(6000L);
+        level.setWeatherParameters(20000, 0, false, false);
+        for (BlockPos at : BlockPos.betweenClosed(base.offset(-9, -1, -4), base.offset(9, 9, 13))) {
+            level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
+        }
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(16.0D), entity -> !(entity instanceof ServerPlayer))
+                .forEach(net.minecraft.world.entity.Entity::discard);
+        BlockPos home = base.offset(-7, 0, 5);
+        level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
+        var north = net.minecraft.core.Direction.NORTH;
+        var chest = Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, north);
+
+        BlockPos ours = base.offset(-3, 0, 3);
+        var block = ModBlocks.roleChest(ChestRole.STORAGE).get();
+        level.setBlockAndUpdate(ours, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, north));
+        block.setPlacedBy(level, ours, level.getBlockState(ours), player, new ItemStack(block));
+        fill(level, ours, new ItemStack(Items.IRON_INGOT, 40), new ItemStack(Items.GOLD_INGOT, 12));
+        named(player, "ours", ours, null, "Metals", ChestLabel.DEFAULT);
+
+        BlockPos single = base.offset(-1, 0, 3);
+        level.setBlockAndUpdate(single, chest);
+        fill(level, single, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.STONE, 20));
+        named(player, "vanilla", single, ChestRole.STORAGE, "Stone and cobble", ChestLabel.DEFAULT.withColor(net.minecraft.world.item.DyeColor.LIGHT_BLUE.getId()));
+
+        BlockPos barrel = base.offset(1, 0, 3);
+        level.setBlockAndUpdate(barrel, Blocks.BARREL.defaultBlockState().setValue(net.minecraft.world.level.block.BarrelBlock.FACING, north));
+        fill(level, barrel, new ItemStack(Items.COAL, 30));
+        named(player, "barrel", barrel, ChestRole.SUPPLY, "A very long name for one barrel", ChestLabel.DEFAULT.withGlow(false).withColor(net.minecraft.world.item.DyeColor.BLACK.getId()));
+
+        BlockPos left = base.offset(3, 0, 3);
+        level.setBlockAndUpdate(left, chest.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT));
+        level.setBlockAndUpdate(left.east(), chest.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT));
+        fill(level, left, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.EMERALD, 3));
+        named(player, "double", left, ChestRole.DUMP, "Treasure hall", ChestLabel.DEFAULT.withIcon(ResourceLocation.parse("minecraft:diamond")).withColor(net.minecraft.world.item.DyeColor.YELLOW.getId()));
+
+        BlockPos plain = base.offset(-5, 0, 3);
+        level.setBlockAndUpdate(plain, chest);
+        fill(level, plain, new ItemStack(Items.DIRT, 9));
+        CHESTS.put("untagged", plain);
+        player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() - 2.0D, 0.0F, 8.0F);
+        WrightsMod.LOGGER.info("QA labels: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
+    }
+
+    private static void fill(ServerLevel level, BlockPos at, ItemStack... stacks) {
+        Container chest = (Container) level.getBlockEntity(at);
+        for (int slot = 0; slot < stacks.length; slot++) {
+            chest.setItem(slot, stacks[slot]);
+        }
+    }
+
+    /** Tags the chest when a role is given, names it and sets its label, as the owner would from the open chest. */
+    private static void named(ServerPlayer player, String key, BlockPos at, ChestRole role, String name, ChestLabel label) {
+        ServerLevel level = player.serverLevel();
+        if (role != null) {
+            StorageNets.tag(player, level, at, role, null);
+        }
+        ChestTag tag = StorageNets.tagAt(level, at);
+        CHESTS.put(key, at);
+        if (tag == null) {
+            WrightsMod.LOGGER.error("QA labels: {} has no tag", key);
+            return;
+        }
+        com.wrights.logistics.StorageIndex.look(level.getServer(), com.wrights.logistics.StorageLedger.get(level.getServer()), tag.pos());
+        com.wrights.logistics.StorageBoards.rename(player, new StoragePayloads.PageRename(tag.pos(), name));
+        com.wrights.logistics.StorageBoards.label(player, StoragePayloads.LabelSet.glow(tag.pos(), label.glow()));
+        com.wrights.logistics.StorageBoards.label(player, StoragePayloads.LabelSet.color(tag.pos(), label.color()));
+        com.wrights.logistics.StorageBoards.label(player, StoragePayloads.LabelSet.icon(tag.pos(), label.icon()));
+        WrightsMod.LOGGER.info("QA labels: {} at {} is {}", key, at.toShortString(), StorageNets.tagAt(level, at));
+    }
+
+    /** Right-clicks a chest of the scene, as the player would. */
+    private static void open(String key) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        BlockPos at = CHESTS.get(key);
+        minecraft.gameMode.useItemOn(minecraft.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.NORTH, at, false));
+    }
+
+    /** The label bar of the open chest, or null when it has none. */
+    private static ChestLabelBar bar() {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> chest && ChestLabelOverlay.showing()) {
+            return ChestLabelBar.place(chest.getGuiLeft(), chest.getGuiTop(), chest.getXSize(), chest.getYSize(), chest.height);
+        }
+        return null;
+    }
+
+    /** A press and release of the mouse at a place on the screen, through the same events the mouse itself goes through. */
+    private static void press(double x, double y) {
+        var screen = net.minecraft.client.Minecraft.getInstance().screen;
+        boolean taken = net.neoforged.neoforge.client.ClientHooks.onScreenMouseClickedPre(screen, x, y, 0);
+        if (!taken) {
+            screen.mouseClicked(x, y, 0);
+        }
+        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseReleasedPre(screen, x, y, 0)) {
+            screen.mouseReleased(x, y, 0);
+        }
+        WrightsMod.LOGGER.info("QA labels: press at {}, {} taken by the bar {}", (int) x, (int) y, taken);
+    }
+
+    /** A key as the keyboard sends it: first to the events, then to the screen when no one took it. */
+    private static void key(int key) {
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        var screen = minecraft.screen;
+        boolean taken = net.neoforged.neoforge.client.ClientHooks.onScreenKeyPressedPre(screen, key, 0, 0);
+        if (!taken) {
+            screen.keyPressed(key, 0, 0);
+        }
+        WrightsMod.LOGGER.info("QA labels: key {} taken by the bar {}, screen after {}", key, taken, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+    }
+
+    private static void type(String text) {
+        var screen = net.minecraft.client.Minecraft.getInstance().screen;
+        for (char letter : text.toCharArray()) {
+            // The key of the letter first, as the keyboard sends both.
+            key(Character.toUpperCase(letter));
+            if (net.minecraft.client.Minecraft.getInstance().screen == screen && !net.neoforged.neoforge.client.ClientHooks.onScreenCharTypedPre(screen, letter, 0)) {
+                screen.charTyped(letter, 0);
+            }
+        }
+    }
+
+    /** The plates by day and by night, from the front, the side and behind; then the open chests and every part of the label bar. */
+    private static void labels(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        ChestLabelBar bar = bar();
+        switch (shot) {
+            case 1 -> stand(-1.5D, 1.2D, 0.0F, 22.0F);
+            case 2 -> stand(4.0D, 1.0D, 0.0F, 22.0F);
+            case 3 -> stand(-6.5D, 0.5D, -62.0F, 10.0F);
+            case 4 -> stand(0.5D, 7.0D, 180.0F, 14.0F);
+            case 5 -> {
+                DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L));
+                stand(0.5D, -2.0D, 0.0F, 8.0F);
+            }
+            case 6 -> stand(-1.5D, 1.2D, 0.0F, 22.0F);
+            case 7 -> stand(4.0D, 1.0D, 0.0F, 22.0F);
+            case 8 -> {
+                DevShots.server((player, pos) -> player.serverLevel().setDayTime(6000L));
+                stand(-2.5D, 1.0D, 0.0F, 22.0F);
+            }
+            case 9 -> open("ours");
+            case 10 -> {
+                if (bar != null) {
+                    // Into the name, and a name with an E in it: the chest must stay open.
+                    press(bar.nameX() + bar.nameWidth() - 4, bar.y() + 8);
+                    for (int i = 0; i < 6; i++) {
+                        key(259);
+                    }
+                    type("Iron here");
+                }
+            }
+            case 11 -> key(ChestLabelBar.ENTER);
+            case 12 -> {
+                if (bar != null) {
+                    press(bar.colorX() + 4, bar.y() + 8);
+                }
+            }
+            case 13 -> {
+                if (bar != null) {
+                    // Lime: the role's own colour first, then the dyes in their order.
+                    press(bar.x() + (1 + net.minecraft.world.item.DyeColor.LIME.getId()) * bar.swatchWidth() + 2, bar.y() + 8);
+                }
+            }
+            case 14 -> DevShots.server((player, pos) -> {
+                player.containerMenu.setCarried(new ItemStack(Items.DIAMOND, 5));
+                player.containerMenu.broadcastChanges();
+            });
+            case 15 -> {
+                if (bar != null) {
+                    press(bar.iconX() + 8, bar.y() + 8);
+                }
+            }
+            case 16 -> {
+                if (bar != null) {
+                    press(bar.glowX() + 8, bar.y() + 8);
+                }
+                DevShots.server((player, pos) -> WrightsMod.LOGGER.info("QA labels: after the picture was picked the cursor holds {} and the chest {} diamonds",
+                        player.containerMenu.getCarried(), ((Container) player.serverLevel().getBlockEntity(CHESTS.get("ours"))).countItem(Items.DIAMOND)));
+            }
+            case 17 -> {
+                DevShots.server((player, pos) -> player.containerMenu.setCarried(ItemStack.EMPTY));
+                // E with the name not being typed closes the chest as always.
+                key(69);
+            }
+            case 18 -> open("vanilla");
+            case 19 -> {
+                minecraft.player.closeContainer();
+                open("double");
+            }
+            case 20 -> {
+                minecraft.player.closeContainer();
+                open("untagged");
+            }
+            case 21 -> {
+                minecraft.player.closeContainer();
+                stand(-1.5D, 1.2D, 0.0F, 22.0F);
+            }
+            case 22 -> DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L));
+            default -> {
+            }
+        }
+        DevShots.server((player, pos) -> WrightsMod.LOGGER.info("QA labels: shot {} ours {}", shot, StorageNets.tagAt(player.serverLevel(), CHESTS.get("ours"))));
+        WrightsMod.LOGGER.info("QA labels: shot {} screen {} bar {} plates {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName(),
+                ChestLabelOverlay.showing(), ChestPlateRenderer.plates().size());
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, turned and tilted as given. */

@@ -169,6 +169,31 @@ public final class StorageBoards {
         return tag.ownedBy(player.getUUID()) ? new Result(Outcome.OK, tag) : Result.of(Outcome.NOT_YOURS);
     }
 
+    /** Sets how a chest's name is shown on its front: whether it glows, the colour of the text, or the item beside it. */
+    public static Result label(ServerPlayer player, StoragePayloads.LabelSet ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestLabel old = found.tag().label();
+        ChestLabel next;
+        switch (ask.action()) {
+            case StoragePayloads.LabelSet.GLOW -> next = old.withGlow(ask.value() != 0);
+            case StoragePayloads.LabelSet.COLOR -> next = old.withColor(ask.value());
+            case StoragePayloads.LabelSet.ICON -> {
+                // Only the kind of item is kept. The item itself is never asked for or taken.
+                if (ask.item().isPresent() && BuiltInRegistries.ITEM.get(ask.item().get()) == Items.AIR) {
+                    return done(player, Result.of(Outcome.NO_TAG));
+                }
+                next = old.withIcon(ask.item().orElse(null));
+            }
+            default -> {
+                return done(player, Result.of(Outcome.NO_ACCESS));
+            }
+        }
+        return done(player, put(player, found.tag().withLabel(next)));
+    }
+
     public static Result rename(ServerPlayer player, StoragePayloads.PageRename ask) {
         Result found = mine(player, ask.pos());
         if (!found.ok()) {
@@ -283,6 +308,8 @@ public final class StorageBoards {
         Optional<GlobalPos> port = watch != null ? watch.port() : Optional.ofNullable(result.tag().port());
         PacketDistributor.sendToPlayer(player, view(player, port, false, watch == null ? 0 : watch.page()));
         StorageSync.push(player);
+        // The plate on the chest's front, for everyone who sees it.
+        ChestPlates.changed(player.server, result.tag());
         return result;
     }
 }

@@ -71,6 +71,7 @@ public final class ServerLifecycle {
         com.wrights.logistics.StorageIndex.reset();
         com.wrights.logistics.HaulPlanner.reset();
         com.wrights.logistics.StorageSync.reset();
+        com.wrights.logistics.ChestPlates.reset();
         com.wrights.logistics.StorageBoards.reset();
     }
 }

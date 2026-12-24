@@ -21,9 +21,10 @@ import net.minecraft.resources.ResourceLocation;
  * @param port     the placed port whose net the chest is in, or null for the owner's personal net
  * @param priority higher is filled first among chests that are otherwise equal
  * @param bound    this tag was made from the old bound chest and follows that binding
+ * @param label    how the name is shown on the plate on the chest's front
  */
 public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
-        ChestFilter filter, int priority, String name, boolean bound) {
+        ChestFilter filter, int priority, String name, boolean bound, ChestLabel label) {
     public static final UUID NOBODY = new UUID(0L, 0L);
     public static final int MAX_NAME = 32;
 
@@ -31,6 +32,13 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         owner = owner == null ? NOBODY : owner;
         filter = filter == null ? ChestFilter.any() : filter;
         name = name == null ? "" : name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name;
+        label = label == null ? ChestLabel.DEFAULT : label;
+    }
+
+    /** A tag with a plain label. */
+    public ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
+            ChestFilter filter, int priority, String name, boolean bound) {
+        this(pos, other, owner, port, role, filter, priority, name, bound, ChestLabel.DEFAULT);
     }
 
     public NetKey net() {
@@ -42,19 +50,23 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     }
 
     public ChestTag at(GlobalPos nextPos, @Nullable BlockPos nextOther) {
-        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound);
+        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label);
     }
 
     public ChestTag withFilter(ChestFilter next) {
-        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound);
+        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label);
     }
 
     public ChestTag withPriority(int next) {
-        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound);
+        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label);
     }
 
     public ChestTag withName(String next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label);
+    }
+
+    public ChestTag withLabel(ChestLabel next) {
+        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next);
     }
 
     public CompoundTag save() {
@@ -76,6 +88,7 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         if (bound) {
             tag.putBoolean("bound", true);
         }
+        label.save(tag);
         return tag;
     }
 
@@ -94,7 +107,8 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
                 ChestFilter.load(tag.getCompound("filter")),
                 tag.getInt("priority"),
                 tag.getString("name"),
-                tag.getBoolean("bound"));
+                tag.getBoolean("bound"),
+                ChestLabel.load(tag));
     }
 
     static void writePos(CompoundTag tag, String prefix, GlobalPos pos) {

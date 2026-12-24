@@ -1,0 +1,290 @@
+package com.wrights.client;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import com.wrights.WrightsMod;
+import com.wrights.client.ChestLabelBar.Hit;
+import com.wrights.client.ChestLabelBar.Part;
+import com.wrights.logistics.ChestLabel;
+import com.wrights.logistics.ChestTag;
+import com.wrights.network.StoragePayloads;
+
+/**
+ * Lays the label bar over the open screen of one of the player's tagged chests, whatever mod the chest is from.
+ * The chest's own screen is not changed: the bar is drawn after it, and takes only the clicks that land on it and
+ * the keys typed into its name field.
+ */
+@EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
+public final class ChestLabelOverlay {
+    private static final int PANEL = 0xF00A0E14;
+    private static final int DIM = 0xA00A0E14;
+
+    /** The label the server sent for the chest that is open, or null when the open screen has no bar. */
+    @Nullable
+    private static StoragePayloads.OpenLabel label;
+    @Nullable
+    private static EditBox name;
+    private static boolean colors;
+    /** The bar took the last press of the mouse, so its release is not the chest's either. */
+    private static boolean pressed;
+
+    private ChestLabelOverlay() {
+    }
+
+    /** The server's word on the chest that was just opened, or on a change made from the bar. */
+    public static void hear(StoragePayloads.OpenLabel heard) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!(minecraft.screen instanceof AbstractContainerScreen<?> screen) || screen.getMenu().containerId != heard.container()) {
+            return;
+        }
+        boolean same = label != null && label.pos().equals(heard.pos()) && label.container() == heard.container();
+        label = heard;
+        if (!same || name == null) {
+            colors = false;
+            field(screen, heard.name());
+        } else if (!name.isFocused()) {
+            name.setValue(heard.name());
+        }
+    }
+
+    static boolean showing() {
+        return label != null;
+    }
+
+    @Nullable
+    private static ChestLabelBar bar(Screen screen) {
+        if (label == null || !(screen instanceof AbstractContainerScreen<?> chest) || chest.getMenu().containerId != label.container()) {
+            return null;
+        }
+        return ChestLabelBar.place(chest.getGuiLeft(), chest.getGuiTop(), chest.getXSize(), chest.getYSize(), chest.height);
+    }
+
+    private static void field(Screen screen, String text) {
+        ChestLabelBar bar = bar(screen);
+        if (bar == null) {
+            name = null;
+            return;
+        }
+        boolean focused = name != null && name.isFocused();
+        name = new EditBox(Minecraft.getInstance().font, bar.nameX() + 1, bar.y() + 1, bar.nameWidth() - 2, ChestLabelBar.HEIGHT - 2,
+                Component.translatable("menu.wrights.label_name_hint"));
+        name.setMaxLength(ChestTag.MAX_NAME);
+        name.setHint(Component.translatable("menu.wrights.label_name_hint"));
+        name.setValue(text);
+        name.setFocused(focused);
+    }
+
+    /** Sends the name when it is not the one the chest has. */
+    private static void save() {
+        if (label != null && name != null && !name.getValue().strip().equals(label.name())) {
+            PacketDistributor.sendToServer(new StoragePayloads.PageRename(label.pos(), name.getValue().strip()));
+        }
+    }
+
+    private static void leave() {
+        if (name != null && name.isFocused()) {
+            save();
+            name.setFocused(false);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onInit(ScreenEvent.Init.Post event) {
+        if (label == null) {
+            return;
+        }
+        if (bar(event.getScreen()) == null && !(event.getScreen() instanceof AbstractContainerScreen<?> chest && chest.getMenu().containerId == label.container())) {
+            // Another screen altogether.
+            clear();
+            return;
+        }
+        // The window changed size: the bar moves with the chest's screen.
+        field(event.getScreen(), name == null ? label.name() : name.getValue());
+    }
+
+    @SubscribeEvent
+    public static void onClosing(ScreenEvent.Closing event) {
+        if (label != null) {
+            save();
+            clear();
+        }
+    }
+
+    private static void clear() {
+        label = null;
+        name = null;
+        colors = false;
+        pressed = false;
+    }
+
+    @SubscribeEvent
+    public static void onRender(ScreenEvent.Render.Post event) {
+        ChestLabelBar bar = bar(event.getScreen());
+        if (bar == null || name == null) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        GuiGraphics graphics = event.getGuiGraphics();
+        int role = StorageTool.color(label.role());
+        Hit hover = bar.hit(event.getMouseX(), event.getMouseY(), colors);
+        graphics.pose().pushPose();
+        // Over the chest's own screen and whatever it drew, items included.
+        graphics.pose().translate(0.0F, 0.0F, 300.0F);
+        graphics.fill(bar.x() - 2, bar.y() - 2, bar.x() + bar.w() + 2, bar.y() + ChestLabelBar.HEIGHT + 2, PANEL);
+        graphics.renderOutline(bar.x() - 2, bar.y() - 2, bar.w() + 4, ChestLabelBar.HEIGHT + 4, role);
+        Component tip = null;
+        if (colors) {
+            for (int i = 0; i < ChestLabelBar.SWATCHES; i++) {
+                int color = ChestLabel.textColor(ChestLabelBar.colorOf(i), role & 0xFFFFFF);
+                int left = bar.x() + i * bar.swatchWidth();
+                boolean on = label.color() == ChestLabelBar.colorOf(i);
+                graphics.fill(left + 1, bar.y() + 2, left + bar.swatchWidth() - 1, bar.y() + ChestLabelBar.HEIGHT - 2, color);
+                if (on || hover.part() == Part.SWATCH && hover.swatch() == i) {
+                    graphics.renderOutline(left, bar.y() + 1, bar.swatchWidth(), ChestLabelBar.HEIGHT - 2, 0xFFFFFFFF);
+                }
+            }
+            if (hover.part() == Part.SWATCH) {
+                tip = hover.swatch() == 0 ? Component.translatable("menu.wrights.label_color_role")
+                        : Component.translatable("color.minecraft." + DyeColor.byId(hover.swatch() - 1).getName());
+            }
+        } else {
+            // The picture: the player's own pick, or dimmed what the chest proposes.
+            graphics.fill(bar.iconX(), bar.y(), bar.iconX() + ChestLabelBar.HEIGHT, bar.y() + ChestLabelBar.HEIGHT, 0xFF1C2430);
+            graphics.renderOutline(bar.iconX(), bar.y(), ChestLabelBar.HEIGHT, ChestLabelBar.HEIGHT, hover.part() == Part.ICON ? 0xFFFFFFFF : 0xFF3A4656);
+            ResourceLocation shown = label.icon().or(label::proposed).orElse(null);
+            if (shown != null) {
+                graphics.renderItem(new ItemStack(BuiltInRegistries.ITEM.get(shown)), bar.iconX() + 1, bar.y() + 1);
+                if (label.icon().isEmpty()) {
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(0.0F, 0.0F, 200.0F);
+                    graphics.fill(bar.iconX() + 1, bar.y() + 1, bar.iconX() + ChestLabelBar.HEIGHT - 1, bar.y() + ChestLabelBar.HEIGHT - 1, DIM);
+                    graphics.pose().popPose();
+                }
+            }
+            name.setTextColor(ChestLabel.textColor(label.color(), role & 0xFFFFFF) & 0xFFFFFF);
+            name.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
+            button(graphics, bar.colorX(), bar.y() + 1, hover.part() == Part.COLOR, ChestLabel.textColor(label.color(), role & 0xFFFFFF));
+            glow(graphics, bar.glowX(), bar.y() + 1, hover.part() == Part.GLOW, label.glow());
+            tip = switch (hover.part()) {
+                case ICON -> Component.translatable(label.icon().isPresent() ? "menu.wrights.label_icon_picked_tip" : "menu.wrights.label_icon_tip");
+                case COLOR -> Component.translatable("menu.wrights.label_color_tip");
+                case GLOW -> Component.translatable(label.glow() ? "menu.wrights.label_glow_on_tip" : "menu.wrights.label_glow_off_tip");
+                default -> null;
+            };
+        }
+        if (tip != null) {
+            graphics.renderTooltip(minecraft.font, tip, event.getMouseX(), event.getMouseY());
+        }
+        graphics.pose().popPose();
+    }
+
+    /** A small lamp: lit with rays while the plate glows, dark without. */
+    private static void glow(GuiGraphics graphics, int x, int y, boolean hover, boolean on) {
+        int color = on ? 0xFFFFE9A0 : 0xFF566274;
+        graphics.fill(x, y, x + ChestLabelBar.BUTTON, y + ChestLabelBar.BUTTON, 0xFF1C2430);
+        graphics.fill(x + 6, y + 6, x + 10, y + 10, color);
+        if (on) {
+            graphics.fill(x + 7, y + 2, x + 9, y + 4, color);
+            graphics.fill(x + 7, y + 12, x + 9, y + 14, color);
+            graphics.fill(x + 2, y + 7, x + 4, y + 9, color);
+            graphics.fill(x + 12, y + 7, x + 14, y + 9, color);
+            graphics.fill(x + 3, y + 3, x + 5, y + 5, color);
+            graphics.fill(x + 11, y + 3, x + 13, y + 5, color);
+            graphics.fill(x + 3, y + 11, x + 5, y + 13, color);
+            graphics.fill(x + 11, y + 11, x + 13, y + 13, color);
+        }
+        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+    }
+
+    private static void button(GuiGraphics graphics, int x, int y, boolean hover, int color) {
+        graphics.fill(x, y, x + ChestLabelBar.BUTTON, y + ChestLabelBar.BUTTON, 0xFF1C2430);
+        graphics.fill(x + 4, y + 4, x + ChestLabelBar.BUTTON - 4, y + ChestLabelBar.BUTTON - 4, color);
+        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPress(ScreenEvent.MouseButtonPressed.Pre event) {
+        ChestLabelBar bar = bar(event.getScreen());
+        if (bar == null || name == null) {
+            return;
+        }
+        Hit hit = bar.hit(event.getMouseX(), event.getMouseY(), colors);
+        if (!bar.over(event.getMouseX(), event.getMouseY())) {
+            // A click on the chest itself leaves the field, and is the chest's as always.
+            leave();
+            colors = false;
+            return;
+        }
+        // Everything on the bar is the bar's: the chest's screen would take a click outside its own window for dropping the item.
+        event.setCanceled(true);
+        pressed = true;
+        boolean wasColors = colors;
+        colors = false;
+        if (hit.part() == Part.NAME) {
+            name.setFocused(true);
+            name.mouseClicked(event.getMouseX(), event.getMouseY(), event.getButton());
+            return;
+        }
+        leave();
+        if (hit.part() == Part.COLOR) {
+            colors = !wasColors;
+            return;
+        }
+        ItemStack carried = event.getScreen() instanceof AbstractContainerScreen<?> chest ? chest.getMenu().getCarried() : ItemStack.EMPTY;
+        ChestLabelBar.click(label, hit, carried.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(carried.getItem())).ifPresent(PacketDistributor::sendToServer);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRelease(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (pressed) {
+            pressed = false;
+            if (bar(event.getScreen()) != null) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onKey(ScreenEvent.KeyPressed.Pre event) {
+        if (bar(event.getScreen()) == null || name == null) {
+            return;
+        }
+        switch (ChestLabelBar.key(event.getKeyCode(), name.isFocused())) {
+            case PASS -> {
+            }
+            case SAVE -> {
+                leave();
+                event.setCanceled(true);
+            }
+            case TYPE -> {
+                name.keyPressed(event.getKeyCode(), event.getScanCode(), event.getModifiers());
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onChar(ScreenEvent.CharacterTyped.Pre event) {
+        if (bar(event.getScreen()) != null && name != null && name.isFocused()) {
+            name.charTyped(event.getCodePoint(), event.getModifiers());
+            event.setCanceled(true);
+        }
+    }
+}

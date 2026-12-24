@@ -1,0 +1,201 @@
+package com.wrights.logistics;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import com.wrights.WrightsConfig;
+import com.wrights.network.StoragePayloads;
+
+/**
+ * The plate on the front of a named chest, and the label bar over an open chest. Every player near a named chest
+ * is told its name, its picture and how it is drawn, whoever owns it and whatever they hold; only when that changed.
+ * The owner who opens one of their tagged chests is told its label, so it can be set from there.
+ */
+public final class ChestPlates {
+    /** Named chests further from a player than this are not sent. The plate itself is drawn from nearer. */
+    public static final int RANGE = 48;
+    private static final int EVERY_TICKS = 20;
+    /** A click on a block counts as what opened a container for this many ticks. */
+    private static final int OPEN_TICKS = 2;
+    private static final Map<UUID, List<StoragePayloads.PlateView>> SENT = new HashMap<>();
+
+    /** The block a player last right-clicked, and when. */
+    private record Click(GlobalPos pos, long tick) {
+    }
+
+    private static final Map<UUID, Click> CLICKED = new HashMap<>();
+    /** The tagged chest each player has open with the label bar over it. */
+    private static final Map<UUID, GlobalPos> OPEN = new HashMap<>();
+
+    private ChestPlates() {
+    }
+
+    public static void reset() {
+        SENT.clear();
+        CLICKED.clear();
+        OPEN.clear();
+    }
+
+    public static void forget(ServerPlayer player) {
+        SENT.remove(player.getUUID());
+        CLICKED.remove(player.getUUID());
+        OPEN.remove(player.getUUID());
+    }
+
+    // ------------------------------------------------------------------ the plate
+
+    public static void tick(MinecraftServer server) {
+        if (server.getTickCount() % EVERY_TICKS == 0) {
+            sendAll(server);
+        }
+    }
+
+    /** Tells every player now whose list changed: after an edit, so the plate follows at once. */
+    public static void sendAll(MinecraftServer server) {
+        StorageLedger ledger = StorageLedger.get(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            List<StoragePayloads.PlateView> near = near(ledger, player);
+            if (!near.equals(SENT.get(player.getUUID()))) {
+                SENT.put(player.getUUID(), near);
+                PacketDistributor.sendToPlayer(player, new StoragePayloads.Plates(near));
+            }
+        }
+    }
+
+    /** The named chests in the player's dimension within {@link #RANGE}, nearest first. A chest without a name has no plate. */
+    public static List<StoragePayloads.PlateView> near(StorageLedger ledger, ServerPlayer player) {
+        if (!WrightsConfig.chestSorting()) {
+            return List.of();
+        }
+        BlockPos at = player.blockPosition();
+        List<ChestTag> found = new ArrayList<>();
+        for (ChestTag chest : ledger.all()) {
+            if (!chest.name().isBlank() && chest.pos().dimension().equals(player.level().dimension()) && chest.pos().pos().closerThan(at, RANGE)) {
+                found.add(chest);
+            }
+        }
+        found.sort(Comparator.comparingDouble(chest -> chest.pos().pos().distSqr(at)));
+        List<StoragePayloads.PlateView> views = new ArrayList<>();
+        for (ChestTag chest : found.subList(0, Math.min(StoragePayloads.MAX_TAGS, found.size()))) {
+            views.add(new StoragePayloads.PlateView(chest.pos().pos(), Optional.ofNullable(chest.other()), chest.role(), chest.name(), chest.label().glow(),
+                    chest.label().color(), Optional.ofNullable(icon(chest, StorageIndex.of(chest.pos())))));
+        }
+        return views;
+    }
+
+    /** The picture of a chest: the item its owner picked, else what the chest proposes. Null for none. */
+    @Nullable
+    public static ResourceLocation icon(ChestTag chest, StorageIndex.Entry seen) {
+        ResourceLocation picked = chest.label().icon();
+        return picked != null && BuiltInRegistries.ITEM.get(picked) != Items.AIR ? picked : proposed(chest.filter(), seen.counts());
+    }
+
+    /** The picture a chest proposes for itself, from its filter and what the index last counted in it. */
+    @Nullable
+    public static ResourceLocation proposed(ChestFilter filter, Map<Item, Integer> held) {
+        Map<ResourceLocation, Integer> byName = new HashMap<>();
+        held.forEach((item, count) -> byName.put(BuiltInRegistries.ITEM.getKey(item), count));
+        return choose(filter, byName);
+    }
+
+    /**
+     * The first item a chest is set aside for, by what the player picked, what it remembers or what it asks for, else
+     * the item it holds most of. Null when it is set aside for nothing and holds nothing.
+     */
+    @Nullable
+    public static ResourceLocation choose(ChestFilter filter, Map<ResourceLocation, Integer> held) {
+        if (filter.mode() != ChestFilter.Mode.ANY) {
+            for (ResourceLocation item : filter.items()) {
+                return item;
+            }
+        }
+        for (ResourceLocation item : filter.wanted().keySet()) {
+            return item;
+        }
+        ResourceLocation most = null;
+        int count = 0;
+        for (Map.Entry<ResourceLocation, Integer> entry : held.entrySet()) {
+            // Equal counts by name, so that the picture does not flicker between two items.
+            if (entry.getValue() > count || entry.getValue() == count && most != null && entry.getKey().compareTo(most) < 0) {
+                most = entry.getKey();
+                count = entry.getValue();
+            }
+        }
+        return most;
+    }
+
+    // ------------------------------------------------------------------ the open chest
+
+    /** Notes the block a player right-clicked, so that a container opened right after is known to be that block. */
+    public static void clicked(ServerPlayer player, BlockPos pos) {
+        CLICKED.put(player.getUUID(), new Click(GlobalPos.of(player.level().dimension(), pos.immutable()), player.server.getTickCount()));
+    }
+
+    /** A container opened. When it is one of the player's tagged chests, tells the client its label. */
+    public static void opened(ServerPlayer player, AbstractContainerMenu menu) {
+        Click click = CLICKED.remove(player.getUUID());
+        OPEN.remove(player.getUUID());
+        if (click == null || player.server.getTickCount() - click.tick() > OPEN_TICKS || !click.pos().dimension().equals(player.level().dimension())) {
+            return;
+        }
+        labelFor(player, click.pos().pos(), menu.containerId).ifPresent(label -> {
+            OPEN.put(player.getUUID(), label.pos());
+            PacketDistributor.sendToPlayer(player, label);
+        });
+    }
+
+    public static void closed(ServerPlayer player) {
+        OPEN.remove(player.getUUID());
+    }
+
+    /**
+     * What the label bar over the chest at {@code pos} shows this player, or empty when they get none: the block has no
+     * tag, the tag is another player's, or the player may not change tags now.
+     */
+    public static Optional<StoragePayloads.OpenLabel> labelFor(ServerPlayer player, BlockPos pos, int container) {
+        ServerLevel level = player.serverLevel();
+        if (!WrightsConfig.chestSorting() || player.isSpectator() || !StorageEdits.unlocked(player) || !level.isLoaded(pos)) {
+            return Optional.empty();
+        }
+        ChestTag tag = StorageNets.tagAt(level, pos);
+        if (tag == null || !tag.ownedBy(player.getUUID())) {
+            return Optional.empty();
+        }
+        return Optional.of(view(tag, container));
+    }
+
+    private static StoragePayloads.OpenLabel view(ChestTag tag, int container) {
+        ResourceLocation picked = tag.label().icon();
+        return new StoragePayloads.OpenLabel(container, tag.pos(), tag.role(), tag.name(), tag.label().glow(), tag.label().color(),
+                Optional.ofNullable(picked), Optional.ofNullable(proposed(tag.filter(), StorageIndex.of(tag.pos()).counts())));
+    }
+
+    /** After a change to a tag: the plate for everyone near, and the bar of the owner when they have that chest open. */
+    public static void changed(MinecraftServer server, ChestTag tag) {
+        sendAll(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (tag.pos().equals(OPEN.get(player.getUUID())) && player.containerMenu != player.inventoryMenu && tag.equals(StorageLedger.get(server).tag(tag.pos()))) {
+                PacketDistributor.sendToPlayer(player, view(tag, player.containerMenu.containerId));
+            }
+        }
+    }
+}

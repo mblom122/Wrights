@@ -49,7 +49,7 @@ public final class BlueprintNetwork {
         // 2: MaterialsRequest carries the placed spot and supply order.
         // 3: Research is sent by the names of its projects.
         // 4: A tagged chest is sent with its name.
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("5");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -162,6 +162,10 @@ public final class BlueprintNetwork {
         registrar.playToClient(UpgradePayloads.Answer.TYPE, UpgradePayloads.Answer.STREAM_CODEC, BlueprintNetwork::clientUpgradeAnswer);
         registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
         registrar.playToClient(StoragePayloads.Tags.TYPE, StoragePayloads.Tags.STREAM_CODEC, BlueprintNetwork::clientStorageTags);
+        registrar.playToClient(StoragePayloads.Plates.TYPE, StoragePayloads.Plates.STREAM_CODEC, BlueprintNetwork::clientStoragePlates);
+        registrar.playToClient(StoragePayloads.OpenLabel.TYPE, StoragePayloads.OpenLabel.STREAM_CODEC, BlueprintNetwork::clientOpenLabel);
+        registrar.playToServer(StoragePayloads.LabelSet.TYPE, StoragePayloads.LabelSet.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.label((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageAsk.TYPE, StoragePayloads.PageAsk.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.ask((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageRename.TYPE, StoragePayloads.PageRename.STREAM_CODEC,
@@ -894,6 +898,20 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hearPage(payload));
+    }
+
+    private static void clientStoragePlates(StoragePayloads.Plates payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.ChestPlateRenderer.hear(payload.plates()));
+    }
+
+    private static void clientOpenLabel(StoragePayloads.OpenLabel payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.ChestLabelOverlay.hear(payload));
     }
 
     private static void clientStorageTags(StoragePayloads.Tags payload, IPayloadContext context) {

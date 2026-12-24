@@ -113,6 +113,10 @@ public final class SelectionRenderer {
         // Scanned ores show in Scan (all of them) and Mine ores (the aimed vein), whatever is in hand,
         // so the map is still there while you dig with a pickaxe.
         drawOreMarks(pose, buffers, camera);
+        // The plates on named chests are for everyone, whatever is in hand.
+        if (!minecraft.options.hideGui) {
+            ChestPlateRenderer.draw(pose, buffers, camera, minecraft);
+        }
         boolean placing = minecraft.screen instanceof PlacementScreen;
         boolean adjust = minecraft.screen instanceof BlueprintAdjustScreen;
         boolean shapeSnap = minecraft.screen instanceof ShapeLookSnapScreen;

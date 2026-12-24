@@ -132,7 +132,7 @@ public final class StorageNets {
         };
         ChestTag tag = new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), player.getUUID(),
                 home == null ? null : GlobalPos.of(level.dimension(), home.immutable()), role, kept,
-                old == null ? 0 : old.priority(), old == null ? "" : old.name(), false);
+                old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label());
         ledger.put(tag);
         // A remembering chest learns what is in it right away.
         ChestTag seen = StorageIndex.look(level.getServer(), ledger, spot);
@@ -193,7 +193,7 @@ public final class StorageNets {
 
     /**
      * Takes the tag off the chest at a block, for when the chest itself is taken out of the world, and gives it back
-     * as data to keep: the role, the filter with any request lines, the priority, the name and the owner. Hauls that
+     * as data to keep: the role, the filter with any request lines, the priority, the name with its label and the owner. Hauls that
      * fetch from or carry to the chest are ended. {@link #putTag} puts it on a chest again, in any level.
      *
      * @return the tag as data, with its version under "v"; empty when the chest has no tag
@@ -214,6 +214,9 @@ public final class StorageNets {
         data.putInt("priority", tag.priority());
         data.putString("name", tag.name());
         data.putUUID("owner", tag.owner());
+        // How the name is shown on the chest's front. Only what differs from the plain label is written, so data from before
+        // there were labels reads as it always did and the version stays the same.
+        tag.label().save(data);
         sync(server, tag.owner());
         return data;
     }
@@ -254,7 +257,7 @@ public final class StorageNets {
             return false;
         }
         ledger.put(new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), owner, home == null ? null : GlobalPos.of(level.dimension(), home.immutable()),
-                role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false));
+                role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data)));
         StorageIndex.look(server, ledger, spot);
         sync(server, owner);
         return true;

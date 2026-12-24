@@ -17,6 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageBoard;
@@ -36,6 +37,31 @@ class StoragePayloadsTest {
         T back = codec.decode(buf);
         assertEquals(0, buf.readableBytes(), "Bytes were left over");
         return back;
+    }
+
+    @Test
+    void thePlatesOfNamedChestsArriveWithNameColourAndPicture() {
+        var single = new StoragePayloads.PlateView(new BlockPos(1, 64, 2), Optional.empty(), ChestRole.DUMP, "Drop here", true, ChestLabel.ROLE_COLOR, Optional.empty());
+        var pair = new StoragePayloads.PlateView(new BlockPos(4, 64, 2), Optional.of(new BlockPos(5, 64, 2)), ChestRole.STORAGE, "Ores", false, 15, Optional.of(IRON));
+        var plates = new StoragePayloads.Plates(List.of(single, pair));
+        assertEquals(plates, sent(StoragePayloads.Plates.STREAM_CODEC, plates));
+        assertEquals(new StoragePayloads.Plates(List.of()), sent(StoragePayloads.Plates.STREAM_CODEC, new StoragePayloads.Plates(List.of())));
+    }
+
+    @Test
+    void theLabelOfAnOpenChestArrives() {
+        var label = new StoragePayloads.OpenLabel(7, at(3), ChestRole.SUPPLY, "Tools", false, 4, Optional.of(IRON), Optional.of(COAL));
+        assertEquals(label, sent(StoragePayloads.OpenLabel.STREAM_CODEC, label));
+        var plain = new StoragePayloads.OpenLabel(0, at(3), ChestRole.STORAGE, "", true, ChestLabel.ROLE_COLOR, Optional.empty(), Optional.empty());
+        assertEquals(plain, sent(StoragePayloads.OpenLabel.STREAM_CODEC, plain));
+    }
+
+    @Test
+    void everyChangeToALabelArrives() {
+        for (var ask : List.of(StoragePayloads.LabelSet.glow(at(3), true), StoragePayloads.LabelSet.glow(at(3), false), StoragePayloads.LabelSet.color(at(3), ChestLabel.ROLE_COLOR),
+                StoragePayloads.LabelSet.color(at(3), 15), StoragePayloads.LabelSet.icon(at(3), IRON), StoragePayloads.LabelSet.icon(at(3), null))) {
+            assertEquals(ask, sent(StoragePayloads.LabelSet.STREAM_CODEC, ask));
+        }
     }
 
     @Test

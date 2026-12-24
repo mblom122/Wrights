@@ -27,6 +27,29 @@ public final class LogisticsEvents {
         StorageIndex.tick(event.getServer());
         HaulPlanner.tick(event.getServer());
         StorageSync.tick(event.getServer());
+        ChestPlates.tick(event.getServer());
+    }
+
+    /** Notes which block a container was opened from. It changes nothing about the click. */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ChestPlates.clicked(player, event.getPos());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onContainerOpen(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Open event) {
+        if (event.getEntity() instanceof ServerPlayer player && WrightsConfig.chestSorting()) {
+            ChestPlates.opened(player, event.getContainer());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onContainerClose(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ChestPlates.closed(player);
+        }
     }
 
     @SubscribeEvent
@@ -34,6 +57,7 @@ public final class LogisticsEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             StorageNets.adoptPlayer(player);
             StorageSync.forget(player);
+            ChestPlates.forget(player);
             StorageBoards.forget(player);
         }
     }
