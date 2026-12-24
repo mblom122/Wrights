@@ -273,7 +273,7 @@ tasks.matching { it.name in ['runGameTestServer', 'runBuildMeasure'] }.configure
 
 // Keep developer tools, integration tests and the test structure out of the release.
 tasks.named('jar', Jar) {
-    exclude 'com/wrights/client/DevShots*.class', 'com/wrights/client/DevShotSteps*.class', 'com/wrights/client/DevShotAssembler*.class'
+    exclude 'com/wrights/client/DevShot*.class'
     exclude 'com/wrights/drone/carry/WrightsGameTests*.class'
     exclude 'com/wrights/job/WrightsGameTests*.class', 'data/wrights/structure/test_empty.nbt', 'data/wrights_measure/**'
 }
