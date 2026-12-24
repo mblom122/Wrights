@@ -22,13 +22,25 @@ public final class PowerShare {
 
     /** One tick for the source at {@code pos}. */
     public static void tick(Level level, BlockPos pos, PowerBuffer buffer) {
+        tick(level, buffer, pos);
+    }
+
+    /** One tick for a source that stands in more than one block: all that touches any of them gets its share. */
+    public static void tick(Level level, PowerBuffer buffer, BlockPos... blocks) {
         if (buffer.getEnergyStored() <= 0) {
             return;
         }
-        List<IEnergyStorage> takers = new ArrayList<>(SIDES.length);
+        List<IEnergyStorage> takers = new ArrayList<>(SIDES.length * blocks.length);
+        for (BlockPos pos : blocks) {
+            gather(level, pos, buffer, takers, blocks);
+        }
+        give(buffer, takers);
+    }
+
+    private static void gather(Level level, BlockPos pos, PowerBuffer buffer, List<IEnergyStorage> takers, BlockPos[] own) {
         for (Direction side : SIDES) {
             BlockPos at = pos.relative(side);
-            if (!level.isLoaded(at)) {
+            if (!level.isLoaded(at) || java.util.Arrays.asList(own).contains(at)) {
                 continue;
             }
             if (level.getBlockEntity(at) instanceof PowerSource other) {
@@ -44,7 +56,6 @@ public final class PowerShare {
                 takers.add(taker);
             }
         }
-        give(buffer, takers);
     }
 
     /** Equal shares first, then what one would not take to those that take more. */

@@ -1,9 +1,10 @@
-"""Builds the game models of the Coal Generator, the Energy Cable and the five Solar Panels from their Blockbench models.
+"""Builds the game models of the Coal Generator, the Energy Cable, the five Solar Panels and the Crystal Generator from their Blockbench models.
 
 Input (local, under art/, not in the repo; another folder can be given as the first argument):
   art/models/block/coal_generator.bbmodel
   art/models/block/energy_cable.bbmodel
   art/models/block/{scout,ranger,vector,tempest,apex}_solar_panel.bbmodel
+  art/models/block/crystal_generator.bbmodel
 Output:
   models/block/coal_generator.json                    the machine at rest
   models/block/coal_generator_fire.json               the fire, drawn over it while it burns
@@ -57,7 +58,7 @@ def element(el, textures, glow):
 
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\r\n")
 
 
 def load(name):
@@ -190,7 +191,54 @@ def solar_panel(tier):
     print(f"{name}: {len(rest)} parts at rest")
 
 
+def crystal_generator():
+    """Two blocks high. The lower block draws all of it; the upper block is there to keep the room. The game turns the crystal."""
+    name = "crystal_generator"
+    source = load(name)
+    P = name + "_"
+    save(picture(source, name + ".png"), name, "body")
+    save(picture(source, name + "_line.png"), name, "line", frametime=3)
+    save(picture(source, name + "_over.png"), name, "over", frametime=2)
+    path = f"wrights:block/{name}/"
+    keys = {0: "#body", 1: "#line", 2: "#over", 3: "#crystal"}
+    glows = (P + "foot_line_", P + "tip_", P + "crest_lamp")
+    lit = [e for e in source["elements"] if e["name"].startswith(P + "lines_lit_")]
+    over = [e for e in source["elements"] if e["name"].startswith(P + "lines_over_")]
+    crystal = [e for e in source["elements"] if e["name"].startswith(P + "crystal_")]
+    rest = [e for e in source["elements"] if e not in lit and e not in over and e not in crystal]
+    if len(lit) != 16 or len(over) != 16 or len(crystal) != 22:
+        sys.exit(f"{name}: {len(lit)} lit lines, {len(over)} overdrive lines and {len(crystal)} crystal parts")
+    body = {"body": path + "body", "particle": path + "body"}
+    still = [element(e, keys, e["name"].startswith(glows)) for e in rest]
+    block = ASSETS / "models" / "block"
+    write(block / f"{name}.json", model(body, still))
+    write(block / f"{name}_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in lit], parent=None))
+    write(block / f"{name}_over.json", model({"over": path + "over", "particle": path + "over"}, [element(e, keys, True) for e in over], parent=None))
+    # The crystal by itself, for the renderer, and with the rest for the item. It has the shape of the Crystal Grower's finished
+    # crystal, the mod's own crystal shape, and the Resonance Crystal's picture, which the game already has.
+    if source["textures"][3]["name"] != "resonance_crystal.png":
+        sys.exit(f"{name}: the fourth picture is not the Resonance Crystal's")
+    shards = [element(e, keys, False) for e in crystal]
+    gem = "wrights:item/part/resonance_crystal"
+    write(ASSETS / "models" / "part" / f"{name}_crystal.json", {"textures": {"crystal": gem, "particle": gem}, "elements": shards})
+    small = lambda scale, y=0, turn=(0, 0, 0): {"rotation": list(turn), "translation": [0, y, 0], "scale": [scale] * 3}
+    write(ASSETS / "models" / "item" / f"{name}.json", model({**body, "crystal": gem}, still + shards, display={
+        "gui": small(0.4, -3.75, (30, 225, 0)), "ground": small(0.2, 1), "fixed": small(0.36, -3.5), "head": small(0.5, 4),
+        "thirdperson_righthand": small(0.25, 0.5, (75, 45, 0)), "thirdperson_lefthand": small(0.25, 0.5, (75, 45, 0)),
+        "firstperson_righthand": small(0.3, 0, (0, 45, 0)), "firstperson_lefthand": small(0.3, 0, (0, 225, 0))}))
+    parts = []
+    for facing, y in FACINGS:
+        turn = {"y": y} if y else {}
+        lower = {"facing": facing, "half": "lower"}
+        parts.append({"when": lower, "apply": {"model": f"wrights:block/{name}", **turn}})
+        parts.append({"when": {**lower, "lit": "true", "overdrive": "false"}, "apply": {"model": f"wrights:block/{name}_on", **turn}})
+        parts.append({"when": {**lower, "lit": "true", "overdrive": "true"}, "apply": {"model": f"wrights:block/{name}_over", **turn}})
+    write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
+    print(f"{name}: {len(still)} parts at rest, {len(lit)} lines, {len(crystal)} of the crystal")
+
+
 if __name__ == "__main__":
+    crystal_generator()
     coal_generator()
     energy_cable()
     for tier in ("scout", "ranger", "vector", "tempest", "apex"):

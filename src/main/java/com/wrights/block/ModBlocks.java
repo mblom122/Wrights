@@ -56,6 +56,11 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> ENERGY_CABLE_ITEM = ModItems.ITEMS.register("energy_cable",
             () -> new BlockItem(ENERGY_CABLE.get(), new Item.Properties()));
 
+    public static final DeferredBlock<com.wrights.power.CrystalGeneratorBlock> CRYSTAL_GENERATOR = BLOCKS.register("crystal_generator",
+            () -> new com.wrights.power.CrystalGeneratorBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> CRYSTAL_GENERATOR_ITEM = ModItems.ITEMS.register("crystal_generator",
+            () -> new BlockItem(CRYSTAL_GENERATOR.get(), new Item.Properties()));
+
     /** The Solar Panels, in the order of {@link com.wrights.power.SolarTier}, and their items. */
     public static final java.util.List<DeferredBlock<com.wrights.power.SolarPanelBlock>> SOLAR_PANELS = java.util.Arrays.stream(com.wrights.power.SolarTier.values())
             .map(tier -> BLOCKS.register(tier.id(), () -> new com.wrights.power.SolarPanelBlock(tier, BlockBehaviour.Properties.of()))).toList();

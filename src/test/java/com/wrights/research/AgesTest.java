@@ -23,8 +23,8 @@ class AgesTest {
                         ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL),
                 EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL),
                 EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
-                        ADVANCED_ASSEMBLER, HOTTER_BURN_3, TEMPEST_SOLAR_PANEL, CARRY),
-                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL));
+                        ADVANCED_ASSEMBLER, HOTTER_BURN_3, TEMPEST_SOLAR_PANEL, CARRY, CRYSTAL_GENERATOR),
+                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL, RESONANCE_OVERDRIVE));
         int all = 0;
         for (int age = 1; age <= Ages.LAST; age++) {
             assertEquals(ages.get(age - 1), new HashSet<>(ofAge(age)), "age " + age);
@@ -102,7 +102,7 @@ class AgesTest {
         assertEquals(5, Ages.needed(1, 75), "Of the six that can be researched");
         assertEquals(10, Ages.needed(2, 75));
         assertEquals(7, Ages.needed(3, 75));
-        assertEquals(8, Ages.needed(4, 75));
+        assertEquals(9, Ages.needed(4, 75));
         assertEquals(6, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));
         assertEquals(6, Ages.needed(1, 400));

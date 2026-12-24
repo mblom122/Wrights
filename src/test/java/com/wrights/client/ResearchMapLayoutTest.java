@@ -41,12 +41,12 @@ class ResearchMapLayoutTest {
         plan(more, new Project("hotter_burn_1", Branch.POWER, 2, List.of()));
         plan(more, new Project("hotter_burn_2", Branch.POWER, 3, List.of("hotter_burn_1")));
         plan(more, new Project("hotter_burn_3", Branch.POWER, 4, List.of("hotter_burn_2")));
-        plan(more, new Project("solar_2", Branch.POWER, 2, List.of("solar")));
-        plan(more, new Project("solar_3", Branch.POWER, 3, List.of("solar_2")));
-        plan(more, new Project("solar_4", Branch.POWER, 4, List.of("solar_3")));
-        plan(more, new Project("solar_5", Branch.POWER, 5, List.of("solar_4")));
+        plan(more, new Project("ranger_solar_panel", Branch.POWER, 2, List.of("solar")));
+        plan(more, new Project("vector_solar_panel", Branch.POWER, 3, List.of("ranger_solar_panel")));
+        plan(more, new Project("tempest_solar_panel", Branch.POWER, 4, List.of("vector_solar_panel")));
+        plan(more, new Project("apex_solar_panel", Branch.POWER, 5, List.of("tempest_solar_panel")));
         plan(more, new Project("crystal_generator", Branch.POWER, 4, List.of("advanced_assembler")));
-        plan(more, new Project("overdrive", Branch.POWER, 5, List.of("crystal_generator")));
+        plan(more, new Project("resonance_overdrive", Branch.POWER, 5, List.of("crystal_generator")));
         plan(more, new Project("beam_1", Branch.POWER, 4, List.of()));
         plan(more, new Project("beam_2", Branch.POWER, 5, List.of("beam_1")));
         return more;

@@ -35,6 +35,7 @@ record ResearchPicture(String tool, String item) {
             case ENERGY_UPGRADE_1, ENERGY_UPGRADE_2, ENERGY_UPGRADE_3 -> item("energy_upgrade");
             case BAY_UPGRADE_1, BAY_UPGRADE_2, BAY_UPGRADE_3 -> item("bay_upgrade");
             case HOTTER_BURN_1, HOTTER_BURN_2, HOTTER_BURN_3 -> item("coal_generator");
+            case CRYSTAL_GENERATOR, RESONANCE_OVERDRIVE -> item("crystal_generator");
             case RANGER_SOLAR_PANEL, VECTOR_SOLAR_PANEL, TEMPEST_SOLAR_PANEL, APEX_SOLAR_PANEL -> item(node.id());
             case CHASSIS_RANGER, CHASSIS_VECTOR, CHASSIS_TEMPEST, CHASSIS_APEX -> item("chassis_mk" + node.tier());
             case ROTOR_RANGER, ROTOR_VECTOR, ROTOR_TEMPEST, ROTOR_APEX -> item("rotor_mk" + node.tier());
@@ -76,6 +77,8 @@ record ResearchPicture(String tool, String item) {
             case "advanced_assembler" -> DroneMeshes.ASSEMBLER_ADVANCED;
             // The Coal Generator is a block model without a mesh. The module that burns the same fuel stands in over the lab.
             case "coal_generator" -> "fuel_module";
+            // The Crystal Generator is a block model too. The Fusion Core, its near relation, stands in.
+            case "crystal_generator" -> "fusion_core_module";
             default -> item;
         };
     }

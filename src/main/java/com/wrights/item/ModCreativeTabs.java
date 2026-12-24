@@ -49,6 +49,7 @@ public final class ModCreativeTabs {
                 output.accept(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get());
                 output.accept(ModBlocks.CRYSTAL_GROWER_ITEM.get());
                 output.accept(ModBlocks.COAL_GENERATOR_ITEM.get());
+                output.accept(ModBlocks.CRYSTAL_GENERATOR_ITEM.get());
                 output.accept(ModBlocks.ENERGY_CABLE_ITEM.get());
                 ModBlocks.SOLAR_PANEL_ITEMS.forEach(panel -> output.accept(panel.get()));
                 ModItems.SAMPLES.forEach(sample -> output.accept(sample.get()));

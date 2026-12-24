@@ -57,6 +57,13 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
     /** The middle of the chimney's mouth in model pixels, with the fire to the south. */
     private static final double CHIMNEY_X = 4.5;
     private static final double CHIMNEY_Z = 4.5;
+    /**
+     * The chimney's smoke: one small, light puff in this many of the block's animation ticks. 1 is the most smoke.
+     * To get the old dark column back, set this to 1 and {@link #SMOKE_DARK} to true.
+     */
+    static final int SMOKE_ONE_PUFF_IN = 3;
+    /** True for the dark smoke of a furnace with a large cloud now and then, false for small light puffs. */
+    static final boolean SMOKE_DARK = false;
 
     private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 2, 15), Block.box(2, 2, 2, 14, 12, 14), Block.box(1.5, 12, 1.5, 14.5, 13, 14.5)).optimize();
 
@@ -154,9 +161,11 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
         double[] chimney = turned(facing, CHIMNEY_X, CHIMNEY_Z);
         double x = pos.getX() + chimney[0] / 16.0 + (random.nextDouble() - 0.5) * 0.08;
         double z = pos.getZ() + chimney[1] / 16.0 + (random.nextDouble() - 0.5) * 0.08;
-        level.addParticle(ParticleTypes.SMOKE, x, pos.getY() + 1.02, z, 0.0, 0.03, 0.0);
-        if (random.nextInt(3) == 0) {
-            level.addParticle(ParticleTypes.LARGE_SMOKE, x, pos.getY() + 1.05, z, 0.0, 0.02, 0.0);
+        if (random.nextInt(SMOKE_ONE_PUFF_IN) == 0) {
+            level.addParticle(SMOKE_DARK ? ParticleTypes.SMOKE : ParticleTypes.WHITE_SMOKE, x, pos.getY() + 1.02, z, 0.0, 0.03, 0.0);
+            if (SMOKE_DARK && random.nextInt(3) == 0) {
+                level.addParticle(ParticleTypes.LARGE_SMOKE, x, pos.getY() + 1.05, z, 0.0, 0.02, 0.0);
+            }
         }
         if (random.nextInt(4) == 0) {
             double[] fire = turned(facing, 5.5 + random.nextDouble() * 5.0, 14.6);

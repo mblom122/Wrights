@@ -469,6 +469,23 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue ENERGY_CABLE_TRANSFER = BUILDER
             .comment("Forge Energy one run of Energy Cables carries each tick.")
             .defineInRange("energyCableTransfer", 10_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_FE_PER_TICK = BUILDER
+            .comment("Forge Energy per tick a Crystal Generator makes while it burns amethyst. 0 switches it off.")
+            .defineInRange("crystalGeneratorFePerTick", 2_000, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_FE_PER_SHARD = BUILDER
+            .comment("Forge Energy a Crystal Generator gets from one Amethyst Shard. With the two defaults a shard burns for 30 seconds.")
+            .defineInRange("crystalGeneratorFePerShard", 1_200_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_FE_PER_TICK = BUILDER
+            .comment("The same two for a Crystal Generator whose owner has the Resonance Overdrive research.")
+            .defineInRange("resonanceOverdriveFePerTick", 4_000, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_FE_PER_SHARD = BUILDER
+            .defineInRange("resonanceOverdriveFePerShard", 2_400_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_BLOCK_SHARDS = BUILDER
+            .comment("How many Amethyst Shards an Amethyst Block is worth as fuel in a Crystal Generator. 0: it does not burn.")
+            .defineInRange("crystalGeneratorBlockShards", 4, 0, 64);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_BUFFER_SECONDS = BUILDER
+            .comment("A Crystal Generator holds what it makes in this many seconds, until a neighbour or a cable takes it.")
+            .defineInRange("crystalGeneratorBufferSeconds", 10, 0, 3_600);
     public static final ModConfigSpec.IntValue SCOUT_SOLAR_PANEL_FE_PER_TICK = BUILDER
             .comment("Forge Energy per tick a Solar Panel of each age makes in daylight under open sky. Rain halves it. 0 switches that panel off.")
             .defineInRange("scoutSolarPanelFePerTick", 10, 0, 1_000_000);
@@ -731,6 +748,29 @@ public final class WrightsConfig {
 
     public static boolean hotterBurnFuelModule() {
         return read(HOTTER_BURN_FUEL_MODULE, true);
+    }
+
+    /** Forge Energy per tick a Crystal Generator makes, with or without Resonance Overdrive. 0 when energy is switched off. */
+    public static int crystalGeneratorPerTick(boolean overdrive) {
+        if (!read(ENERGY, true)) {
+            return 0;
+        }
+        return overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_TICK, 4_000) : read(CRYSTAL_GENERATOR_FE_PER_TICK, 2_000);
+    }
+
+    /** Forge Energy it gets from one Amethyst Shard. */
+    public static int crystalGeneratorPerShard(boolean overdrive) {
+        return overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_SHARD, 2_400_000) : read(CRYSTAL_GENERATOR_FE_PER_SHARD, 1_200_000);
+    }
+
+    public static int crystalGeneratorBlockShards() {
+        return read(CRYSTAL_GENERATOR_BLOCK_SHARDS, 4);
+    }
+
+    /** What it holds: so many seconds of what it makes. As large with energy switched off, so nothing it held is lost. */
+    public static int crystalGeneratorCapacity(boolean overdrive) {
+        int perTick = overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_TICK, 4_000) : read(CRYSTAL_GENERATOR_FE_PER_TICK, 2_000);
+        return com.wrights.power.SolarMath.capacity(perTick, read(CRYSTAL_GENERATOR_BUFFER_SECONDS, 10));
     }
 
     public static int energyCableTransfer() {

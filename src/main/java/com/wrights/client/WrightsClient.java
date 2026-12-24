@@ -129,6 +129,7 @@ public class WrightsClient {
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_ASSEMBLER.get(), BasicAssemblerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ADVANCED_ASSEMBLER.get(), AdvancedAssemblerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRYSTAL_GROWER.get(), CrystalGrowerRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.CRYSTAL_GENERATOR.get(), CrystalGeneratorRenderer::new);
         // Curios copies this map at the end of AddLayers. Registering there is too late, so the back model never draws.
         CuriosRendererRegistry.register(ModItems.PERSONAL_WRIGHTPORT.get(), PersonalWrightportRenderer::new);
     }
@@ -154,6 +155,7 @@ public class WrightsClient {
         event.register(ModMenus.ADVANCED_ASSEMBLER.get(), AdvancedAssemblerScreen::new);
         event.register(ModMenus.CRYSTAL_GROWER.get(), CrystalGrowerScreen::new);
         event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
+        event.register(ModMenus.CRYSTAL_GENERATOR.get(), CrystalGeneratorScreen::new);
     }
 
     @SubscribeEvent

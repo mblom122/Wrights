@@ -50,6 +50,9 @@ public final class PartModels {
     /** The four lit lamps on its front, from left to right. */
     public static final List<ModelResourceLocation> GROWER_LAMPS = frames("crystal_grower_lamp_", com.wrights.block.CrystalDisplay.FINISHED);
 
+    /** The crystal that floats in a Crystal Generator's ring, where it stands over the block. */
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_CRYSTAL = id("crystal_generator_crystal");
+
     public static final List<ModelResourceLocation> ALL = all();
 
     /** Full bright, for lamps and glowing parts drawn outside the chunk mesh. */
@@ -92,7 +95,7 @@ public final class PartModels {
     }
 
     private static List<ModelResourceLocation> all() {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS, LAB_BEAM, LAB_SCAN));
+        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL));
         ids.addAll(PACK_CELLS);
         ids.addAll(PORT_BARS);
         ids.addAll(PORT_IRIS);

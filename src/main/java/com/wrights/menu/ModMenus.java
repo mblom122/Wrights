@@ -34,6 +34,10 @@ public final class ModMenus {
             "crystal_grower",
             () -> IMenuTypeExtension.create((id, inventory, buffer) -> new CrystalGrowerMenu(id, inventory)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<CrystalGeneratorMenu>> CRYSTAL_GENERATOR = MENUS.register(
+            "crystal_generator",
+            () -> IMenuTypeExtension.create((id, inventory, buffer) -> new CrystalGeneratorMenu(id, inventory)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<CoalGeneratorMenu>> COAL_GENERATOR = MENUS.register(
             "coal_generator",
             () -> IMenuTypeExtension.create((id, inventory, buffer) -> new CoalGeneratorMenu(id, inventory)));

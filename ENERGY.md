@@ -68,6 +68,24 @@ It holds 100,000 FE (`coalGeneratorCapacity`). When that is full it stops and bu
 
 Other fuels give by their burn time: a block of coal ten times a coal, a lava bucket 12.5 times, a stick a sixteenth. A generator works for the player who placed it. With research switched off on the server, every generator is at level 3.
 
+## Crystal Generator
+
+The **Crystal Generator** is the strong generator of the late game. It is two blocks high: a ring on a foot, with a crystal that floats in the ring. It burns raw amethyst and nothing else.
+
+| | Without research | With Resonance Overdrive | Config keys |
+| --- | ---: | ---: | --- |
+| FE per tick | 2,000 | 4,000 | `crystalGeneratorFePerTick`, `resonanceOverdriveFePerTick` |
+| FE from one Amethyst Shard | 1,200,000 | 2,400,000 | `crystalGeneratorFePerShard`, `resonanceOverdriveFePerShard` |
+| One shard lasts | 30 seconds | 30 seconds | |
+| Holds | 400,000 | 800,000 | `crystalGeneratorBufferSeconds` (10) |
+
+- **Fuel.** An Amethyst Shard, or an Amethyst Block, which counts as 4 shards (`crystalGeneratorBlockShards`). The fuel slot holds one stack. Hoppers and pipes fill it from every side of both blocks, and take nothing out. At full speed one generator burns 120 shards an hour.
+- **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new shard.
+- **Power out.** It gives its power to every block that touches either of its two blocks, the same way a Coal Generator does.
+- **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
+- **What you see.** While it burns the crystal turns and glows, the lines of the ring pulse, thin beams join the ring and the crystal, and it hums. With Resonance Overdrive it turns faster and shows a second, violet colour. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
+- **Recipe.** It is made in the Advanced Assembler: 1 Tempest Power Core, 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil. (Not in the game yet: the recipe is added when the Advanced Assembler's Components list has room for it.)
+
 ## Solar Panels
 
 A **Solar Panel** is a block that makes Forge Energy from daylight. There are five, one for each age. It works when it is day and nothing is above it. Rain or thunder halves what it makes. At night, under a roof, and in the Nether and the End it makes nothing.

@@ -102,6 +102,36 @@ class ResearchPageTest {
         return name.left() >= map.x() && name.right() <= map.x() + map.w() && y - 32 >= map.y() - 2 && name.bottom() <= map.y() + map.h() - 20;
     }
 
+    /**
+     * The second pass of {@code ResearchMap.open}: the map keeps more room for a name than the name takes on the screen, so two
+     * projects can be read at once that {@code ResearchMapLayout.part} finds no window for. Here with places of its own, so it
+     * holds however the map is laid out.
+     */
+    @Test
+    void oneMoreProjectIsShownWhenItsNameReallyFits() {
+        Area map = ResearchPage.MAP;
+        double zoom = 1.0086;
+        // A slice at the lower left, as Ports: two projects 105 apart in height need 167 with the room of their names, and 161 as drawn.
+        var upper = new ResearchMapLayout.Spot(-470, 48);
+        var lower = new ResearchMapLayout.Spot(-407, 153);
+        var far = new ResearchMapLayout.Spot(-124, 285);
+        double[] middle = ResearchMap.readable(List.of(lower, far, upper), true, false, zoom, map, 1);
+        assertNotNull(middle, "Two fit and only one was shown");
+        int read = 0;
+        for (var spot : List.of(upper, lower, far)) {
+            double x = map.x() + map.w() / 2.0 + (spot.x() - middle[0]) * zoom;
+            double y = map.y() + map.h() / 2.0 + (spot.y() - middle[1]) * zoom;
+            var name = MapMarks.name(x, y, zoom, 1, 500);
+            if (name.left() >= map.x() && name.right() <= map.x() + map.w() && y - 32 >= map.y() - 2 && name.bottom() <= map.y() + map.h() - 20) {
+                read++;
+            }
+        }
+        assertEquals(2, read);
+        assertNull(ResearchMap.readable(List.of(lower, far, upper), true, false, zoom, map, 2), "No view shows all three");
+        // Too far apart for one window: nothing better than what was there.
+        assertNull(ResearchMap.readable(List.of(upper, far), true, false, zoom, map, 1));
+    }
+
     @Test
     void aSliceOpensWhereNamesCanBeRead() {
         for (Branch branch : ResearchNode.slices()) {

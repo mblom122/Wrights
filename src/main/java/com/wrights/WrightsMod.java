@@ -106,6 +106,21 @@ public class WrightsMod {
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.COAL_GENERATOR.get(),
                 (generator, side) -> generator.pipes());
+        // A Crystal Generator is two blocks; both stand for the one generator.
+        event.registerBlock(
+                Capabilities.EnergyStorage.BLOCK,
+                (level, pos, state, be, side) -> {
+                    var generator = com.wrights.power.CrystalGeneratorBlock.at(level, pos, state);
+                    return generator == null ? null : generator.buffer();
+                },
+                ModBlocks.CRYSTAL_GENERATOR.get());
+        event.registerBlock(
+                Capabilities.ItemHandler.BLOCK,
+                (level, pos, state, be, side) -> {
+                    var generator = com.wrights.power.CrystalGeneratorBlock.at(level, pos, state);
+                    return generator == null ? null : generator.pipes();
+                },
+                ModBlocks.CRYSTAL_GENERATOR.get());
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.SOLAR_PANEL.get(),

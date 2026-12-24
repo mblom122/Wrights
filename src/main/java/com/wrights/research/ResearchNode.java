@@ -90,7 +90,11 @@ public enum ResearchNode {
     APEX_SOLAR_PANEL("apex_solar_panel", Branch.POWER, 5, Group.SOLAR_PANEL, 5, 32, TEMPEST_SOLAR_PANEL),
 
     /** Carry: a wright lifts a block with everything in it and follows the player. */
-    CARRY("carry", Branch.WRIGHTS, 4, Group.TOOLS, 0, 20, FABRICATOR_VECTOR);
+    CARRY("carry", Branch.WRIGHTS, 4, Group.TOOLS, 0, 20, FABRICATOR_VECTOR),
+
+    /** The Crystal Generator, which the Advanced Assembler makes, and the research that doubles what it gives. */
+    CRYSTAL_GENERATOR("crystal_generator", Branch.POWER, 4, Group.GENERATOR, 4, 24, ADVANCED_ASSEMBLER),
+    RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, CRYSTAL_GENERATOR);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {

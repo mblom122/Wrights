@@ -34,6 +34,9 @@ public final class ModBlockEntities {
             () -> BlockEntityType.Builder.of(com.wrights.power.SolarPanelBlockEntity::new,
                     ModBlocks.SOLAR_PANELS.stream().map(net.neoforged.neoforge.registries.DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.wrights.power.CrystalGeneratorBlockEntity>> CRYSTAL_GENERATOR = TYPES.register("crystal_generator",
+            () -> BlockEntityType.Builder.of(com.wrights.power.CrystalGeneratorBlockEntity::new, ModBlocks.CRYSTAL_GENERATOR.get()).build(null));
+
     private ModBlockEntities() {
     }
 }

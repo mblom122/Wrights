@@ -52,6 +52,9 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
+        if (item == com.wrights.block.ModBlocks.CRYSTAL_GENERATOR_ITEM.get()) {
+            return ResearchNode.CRYSTAL_GENERATOR;
+        }
         if (item instanceof net.minecraft.world.item.BlockItem block && block.getBlock() instanceof com.wrights.power.SolarPanelBlock panel) {
             return switch (panel.tier()) {
                 case SCOUT -> ResearchNode.SOLAR;

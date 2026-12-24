@@ -159,9 +159,56 @@ final class ResearchMap {
         double zoom = Math.max(close, Math.min(SLICE_CLOSEST, fits));
         more = fits < zoom;
         if (more) {
-            all = places.part(branch, now(branch, rules), wide / zoom, high / zoom);
+            List<ResearchNode> wanted = now(branch, rules);
+            all = places.part(branch, wanted, wide / zoom, high / zoom);
+            var part = all;
+            double[] better = readable(wanted.stream().map(places::at).toList(), branch.left(), branch.up(), zoom, area,
+                    (int) wanted.stream().filter(node -> part.has(places.at(node))).count());
+            if (better != null) {
+                go(better[0], better[1], zoom, atOnce);
+                return;
+            }
         }
         go((all.left() + all.right()) / 2, (all.top() + all.bottom()) / 2 + (BUTTON_ROW - SLICE_RIM) / 2 / zoom, zoom, atOnce);
+    }
+
+    /**
+     * The middle of a view at that zoom in which more of the wanted projects can be read than {@code atLeast}, or null when
+     * there is none. A name is smaller on the screen than the room the map keeps for it, so now and then one more project fits
+     * than {@link ResearchMapLayout#part} counts. Its sides towards the lab lie along the first of them, as there.
+     */
+    @Nullable
+    static double[] readable(List<ResearchMapLayout.Spot> wanted, boolean left, boolean up, double zoom, Area area, int atLeast) {
+        // What a project needs on the screen round its place: its name's width, its picture above and its name below.
+        double aside = (MapMarks.ROOM + 2 * MapMarks.SIDE) / 2 / zoom;
+        double over = (Math.max(32, ResearchMapLayout.OVER * zoom) + 0.5) / zoom;
+        double under = (Math.ceil(ResearchMapLayout.UNDER * zoom + MapMarks.GAP) + MapMarks.HIGH + 0.5) / zoom;
+        // The window names can be read in: all of the map's width, and its height but for the row of buttons.
+        double w = area.w() / zoom;
+        double top = 2 / zoom;
+        double h = (area.h() - 20) / zoom + top;
+        double[] best = null;
+        int most = atLeast;
+        double nearest = 0;
+        for (ResearchMapLayout.Spot a : wanted) {
+            for (ResearchMapLayout.Spot b : wanted) {
+                double x = left ? a.x() + aside - w : a.x() - aside;
+                double y = up ? b.y() + under - h : b.y() - over;
+                int count = 0;
+                for (ResearchMapLayout.Spot at : wanted) {
+                    if (at.x() - aside >= x - 1E-6 && at.x() + aside <= x + w + 1E-6 && at.y() - over >= y - 1E-6 && at.y() + under <= y + h + 1E-6) {
+                        count++;
+                    }
+                }
+                double away = Math.hypot(x + w / 2, y + h / 2);
+                if (count > most || best != null && count == most && away < nearest) {
+                    best = new double[] {x + w / 2, y + top + area.h() / 2 / zoom};
+                    most = count;
+                    nearest = away;
+                }
+            }
+        }
+        return best;
     }
 
     /** What the player can do in a slice now, or else the first of what is left, or else all of it. */
