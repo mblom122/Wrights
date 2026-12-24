@@ -1187,7 +1187,15 @@ public final class CrewRoster {
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         WrightHomes.Reach reach = WrightHomes.reach(player, level, box[0], box[1], near, id -> true);
         if ((near ? reach.personal() : 0) + reach.portWrights() > 0) {
-            return null;
+            // Shape jobs may start without storage, so only jobs that go through assignCrew are held back by it.
+            if (job.kind() == BuildJob.Kind.SHAPE) {
+                return null;
+            }
+            List<BlockPos> homes = new ArrayList<>();
+            for (WrightHomes.FreeWright unit : WrightHomes.freeFor(player, level, box[0], box[1], near, false, id -> true, Integer.MAX_VALUE)) {
+                homes.add(unit.homePort());
+            }
+            return supplyBlocker(homes, home -> JobSupply.portSupplyReady(level, player, home));
         }
         boolean wearing = !Wrightports.worn(player).isEmpty();
         if (!wearing && player.getInventory().hasAnyMatching(stack -> stack.getItem() instanceof com.wrights.item.PersonalWrightportItem)) {
@@ -1200,6 +1208,14 @@ public final class CrewRoster {
             return "message.wrights.queued_port_empty";
         }
         return "message.wrights.queued_no_wrights";
+    }
+
+    /**
+     * The queue message when every wright in reach, busy or not, lives in a wrightport without storage. Null when
+     * one home is ready, since the job then only waits for a wright. A null home is the player.
+     */
+    static String supplyBlocker(List<BlockPos> homes, Predicate<BlockPos> ready) {
+        return homes.isEmpty() || homes.stream().anyMatch(ready) ? null : "message.wrights.queued_no_storage";
     }
 
     /** Points at the nearest wrightport for ten seconds when a build cannot take one. */
