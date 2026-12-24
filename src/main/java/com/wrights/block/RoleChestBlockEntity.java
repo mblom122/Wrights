@@ -50,16 +50,16 @@ import net.neoforged.neoforge.items.IItemHandler;
  * <p>
  * A chest saved before there were upgrades, with three rows or six, loads as it was.
  */
-public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, Nameable {
+public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, Nameable, net.minecraft.world.Clearable {
     public static final int SLOTS = ChestSpace.SLOTS;
-    private static final String PLACER = "placer";
+    public static final String PLACER = "placer";
     /** What chests wrote before Stack Upgrades: the game's own list of stacks. Still read. */
     private static final String OLD_ITEMS = "Items";
-    private static final String STORED = "Slots";
+    public static final String STORED = "Slots";
     private static final String SLOT = "Slot";
-    private static final String COUNT = "Count";
-    private static final String ITEM = "Item";
-    private static final String UPGRADE = "Upgrade";
+    public static final String COUNT = "Count";
+    public static final String ITEM = "Item";
+    public static final String UPGRADE = "Upgrade";
     private static final String NAME = "CustomName";
 
     private final ChestSlots slots = new ChestSlots(this::stacks, this::open, this::setChanged, player -> Container.stillValidBlockEntity(this, player));
@@ -81,6 +81,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
     @Nullable
     private Component name;
     /** {@link #open()} as it was worked out at {@link #openAt}, so that a hopper asking slot by slot asks once a tick. */
+    private boolean given;
     private int open = ChestSpace.slots(0);
     private long openAt = Long.MIN_VALUE;
     private final IItemHandler pipes = new Pipes();
@@ -184,6 +185,30 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
             }
         }
         return ChestSpace.signal(fill, any, open);
+    }
+
+    /** Whether the chest has anything to keep when it is broken: an item, a Stack Upgrade or a name of its own. */
+    public boolean holdsAnything() {
+        return !slots.isEmpty() || !upgrades.getItem(0).isEmpty() || name != null;
+    }
+
+    /** True once the chest has given up what it held, as an item or to a command that clears it: it has nothing more to drop. */
+    public boolean given() {
+        return given;
+    }
+
+    /** Empties the chest without dropping anything, after its contents went into its item. */
+    public void give() {
+        slots.clearContent();
+        upgrades.getItems().set(0, ItemStack.EMPTY);
+        name = null;
+        given = true;
+    }
+
+    /** A command that replaces the block clears it first, as with any chest: then nothing is dropped. */
+    @Override
+    public void clearContent() {
+        give();
     }
 
     /**
@@ -344,7 +369,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return open(slot);
+            return open(slot) && !com.wrights.item.RoleChestItem.filled(stack);
         }
     }
 }

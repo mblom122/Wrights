@@ -282,9 +282,16 @@ public final class WrightsGameTestsStorage {
                 && first.room(Items.COBBLESTONE) == 54 + 26 * 64, "The first look counted " + first);
         // The player adds dirt by hand. Nobody tells the index: it finds out on its round.
         barrel.setItem(1, new ItemStack(Items.DIRT, 64));
+        var ledger = StorageLedger.get(level.getServer());
         helper.succeedWhen(() -> {
+            // The round takes a few chests a tick, and every test's tagged chests are in the one ledger of the test
+            // server. With many of them, the round is hurried along here by the same call the server makes, so that
+            // the test does not hang on how many other tests there are: a whole round in 50 ticks at the most.
+            for (int more = ledger.all().size() / 100; more > 0 && StorageIndex.of(at(level, pos)).count(Items.DIRT) != 64; more--) {
+                StorageIndex.tick(level.getServer());
+            }
             var entry = StorageIndex.of(at(level, pos));
-            helper.assertTrue(entry.count(Items.DIRT) == 64 && entry.emptySlots() == 25, "The index has not seen the dirt");
+            helper.assertTrue(entry.count(Items.DIRT) == 64 && entry.emptySlots() == 25, "The index has not seen the dirt, with " + ledger.all().size() + " tagged chests in its round");
             helper.assertTrue(StorageNets.tagAt(level, pos).filter().matches(new ItemStack(Items.DIRT)), "The chest did not learn dirt");
         });
     }

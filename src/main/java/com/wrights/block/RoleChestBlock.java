@@ -36,6 +36,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.BlockGetter;
 
+import java.util.List;
+
+import com.wrights.item.RoleChestItem;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.HaulFleet;
 import com.wrights.logistics.StorageEdits;
@@ -52,6 +55,9 @@ public class RoleChestBlock extends BaseEntityBlock {
     /** The side with the latch. The model is built with it to the south. */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 14, 15), Block.box(0.75, 9.5, 0.75, 15.25, 10.5, 15.25)).optimize();
+
+    /** Left of {@link RoleChestItem#MAX_SIZE} for the chest's set-up, when only its contents are weighed. */
+    private static final int SETTINGS_ROOM = 50_000;
 
     private final ChestRole role;
 
@@ -134,7 +140,15 @@ public class RoleChestBlock extends BaseEntityBlock {
             if (level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
                 chest.placedBy(player.getUUID());
             }
-            tagFor(server, pos, player);
+            StorageNets.Result tagged = tagFor(server, pos, player);
+            // A chest that was broken with a name, a label, a filter or a priority has them again.
+            if (tagged.ok() && RoleChestItem.filled(stack)) {
+                var restored = RoleChestItem.restore(stack, tagged.tag());
+                if (restored != tagged.tag()) {
+                    StorageLedger.get(server.getServer()).put(restored);
+                    StorageSync.push(player);
+                }
+            }
         }
     }
 
@@ -159,9 +173,10 @@ public class RoleChestBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
+            com.wrights.logistics.ChestTag gone = null;
             if (level instanceof ServerLevel server) {
                 GlobalPos at = GlobalPos.of(server.dimension(), pos.immutable());
-                var gone = StorageLedger.get(server.getServer()).remove(at);
+                gone = StorageLedger.get(server.getServer()).remove(at);
                 if (gone != null) {
                     HaulFleet.endAt(server.getServer(), at);
                     ServerPlayer owner = server.getServer().getPlayerList().getPlayer(gone.owner());
@@ -170,9 +185,13 @@ public class RoleChestBlock extends BaseEntityBlock {
                     }
                 }
             }
-            if (level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
-                // Each slot in ordinary stacks, however much it held, and the upgrade. One item on the ground for each.
-                for (ItemStack dropped : chest.empty()) {
+            if (level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest && !chest.given() && (chest.holdsAnything() || RoleChestItem.setUp(gone))) {
+                // The chest goes as one item with everything in it, and how it was set up. Only a chest that holds too
+                // much for one item spills: each slot in ordinary stacks, and the upgrade.
+                ItemStack whole = RoleChestItem.pack(chest, gone, level.registryAccess());
+                List<ItemStack> drops = RoleChestItem.size(whole) <= RoleChestItem.MAX_SIZE ? List.of(whole) : chest.empty();
+                chest.give();
+                for (ItemStack dropped : drops) {
                     ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,
                             level.random.triangle(0.0D, 0.08D), level.random.triangle(0.2D, 0.08D), level.random.triangle(0.0D, 0.08D));
                     item.setDefaultPickUpDelay();
@@ -182,6 +201,34 @@ public class RoleChestBlock extends BaseEntityBlock {
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    /**
+     * What the block drops when the game asks for its drops: its plain item, and nothing at all for a chest that
+     * holds anything or is set up. That chest's one item is thrown when the block goes, in {@link #onRemove}, so that
+     * it is thrown once whichever way the block is taken: by hand, with any tool, in creative, or by an explosion.
+     */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        if (params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY) instanceof RoleChestBlockEntity chest) {
+            var at = GlobalPos.of(params.getLevel().dimension(), chest.getBlockPos());
+            if (chest.given() || chest.holdsAnything() || RoleChestItem.setUp(StorageLedger.get(params.getLevel().getServer()).tag(at))) {
+                return List.of();
+            }
+        }
+        return super.getDrops(state, params);
+    }
+
+    /** Whether the chest at this place holds more than one item can carry. See {@link RoleChestItem#MAX_SIZE}. */
+    public static boolean tooMuch(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest && chest.holdsAnything()
+                && RoleChestItem.size(RoleChestItem.pack(chest, null, level.registryAccess())) > RoleChestItem.MAX_SIZE - SETTINGS_ROOM;
+    }
+
+    /** An explosion does not take a chest that holds too much for one item: it would be thrown about in hundreds of stacks. */
+    @Override
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+        return level instanceof Level world && !world.isClientSide && tooMuch(world, pos) ? 3_600_000.0F : super.getExplosionResistance(state, level, pos, explosion);
     }
 
     @Override

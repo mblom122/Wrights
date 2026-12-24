@@ -54,13 +54,13 @@ import com.wrights.research.ResearchNode;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsStackUpgrade {
-    private static final BlockPos AT = new BlockPos(1, 1, 1);
+    static final BlockPos AT = new BlockPos(1, 1, 1);
 
     private WrightsGameTestsStackUpgrade() {
     }
 
     /** A player with the chests, this many Chest Space projects and the Stack Upgrades up to a tier. */
-    private static ServerPlayer player(GameTestHelper helper, String name, int space, int tier) {
+    static ServerPlayer player(GameTestHelper helper, String name, int space, int tier) {
         var level = helper.getLevel();
         var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name));
         var ledger = ResearchLedger.get(level.getServer());
@@ -79,7 +79,7 @@ public final class WrightsGameTestsStackUpgrade {
     }
 
     /** Places one of the chests as a player does, with the upgrade of a tier in it (0 for none). */
-    private static RoleChestBlockEntity place(GameTestHelper helper, ServerPlayer placer, BlockPos relative, ChestRole role, int tier) {
+    static RoleChestBlockEntity place(GameTestHelper helper, ServerPlayer placer, BlockPos relative, ChestRole role, int tier) {
         var level = helper.getLevel();
         var pos = helper.absolutePos(relative);
         var block = ModBlocks.roleChest(role).get();
@@ -92,7 +92,7 @@ public final class WrightsGameTestsStackUpgrade {
         return chest;
     }
 
-    private static Map<String, Integer> counts(List<ItemStack> stacks) {
+    static Map<String, Integer> counts(List<ItemStack> stacks) {
         Map<String, Integer> counts = new TreeMap<>();
         for (ItemStack stack : stacks) {
             if (!stack.isEmpty()) {
@@ -102,7 +102,7 @@ public final class WrightsGameTestsStackUpgrade {
         return counts;
     }
 
-    private static List<ItemStack> held(Container container) {
+    static List<ItemStack> held(Container container) {
         List<ItemStack> stacks = new ArrayList<>();
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             stacks.add(container.getItem(slot).copy());
@@ -110,12 +110,12 @@ public final class WrightsGameTestsStackUpgrade {
         return stacks;
     }
 
-    private static List<ItemEntity> dropped(GameTestHelper helper) {
+    static List<ItemEntity> dropped(GameTestHelper helper) {
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(AT)).inflate(6));
     }
 
     /** Everything the chest, the player, the player's hand in the menu and the ground hold, as counts by kind. */
-    private static Map<String, Integer> everything(GameTestHelper helper, RoleChestBlockEntity chest, ServerPlayer player, RoleChestMenu menu) {
+    static Map<String, Integer> everything(GameTestHelper helper, RoleChestBlockEntity chest, ServerPlayer player, RoleChestMenu menu) {
         List<ItemStack> all = new ArrayList<>(held(chest.inside()));
         all.add(chest.upgrade().copy());
         if (player != null) {
@@ -142,7 +142,7 @@ public final class WrightsGameTestsStackUpgrade {
         }
     }
 
-    private static void tidy(GameTestHelper helper) {
+    static void tidy(GameTestHelper helper) {
         StorageLedger ledger = StorageLedger.get(helper.getLevel().getServer());
         var bounds = helper.getBounds();
         for (var tag : List.copyOf(ledger.all())) {
@@ -435,45 +435,6 @@ public final class WrightsGameTestsStackUpgrade {
         menu.removed(owner);
         slots.clearContent();
         chest.upgrades().clearContent();
-        tidy(helper);
-        helper.succeed();
-    }
-
-    // ------------------------------------------------------------------ breaking
-
-    /** A chest of 54 slots, each with 16 stacks, is broken: every item lies on the ground in ordinary stacks, with the upgrade. */
-    @GameTest(template = "test_empty")
-    public static void breakingAFullChestOfTheLastTierDropsEverythingInOrdinaryStacks(GameTestHelper helper) {
-        var level = helper.getLevel();
-        var owner = player(helper, "Owner", 3, 4);
-        var chest = place(helper, owner, AT, ChestRole.STORAGE, 4);
-        ItemStack named = new ItemStack(Items.DIAMOND);
-        named.set(DataComponents.CUSTOM_NAME, Component.literal("Mine"));
-        for (int slot = 0; slot < 54; slot++) {
-            ItemStack one = slot < 30 ? new ItemStack(Items.COBBLESTONE) : slot < 40 ? new ItemStack(Items.ENDER_PEARL) : slot < 50 ? named.copy() : new ItemStack(Items.IRON_SWORD);
-            chest.inside().setItem(slot, one.copyWithCount(one.getMaxStackSize() * 16));
-        }
-        var before = everything(helper, chest, null, null);
-        int total = before.values().stream().mapToInt(Integer::intValue).sum();
-        helper.assertTrue(total == 30 * 1024 + 10 * 256 + 10 * 1024 + 4 * 16 + 1, "The chest was filled with " + total);
-        long start = System.nanoTime();
-        level.destroyBlock(helper.absolutePos(AT), false);
-        long millis = (System.nanoTime() - start) / 1_000_000L;
-        var entities = dropped(helper);
-        List<ItemStack> ground = new ArrayList<>();
-        for (ItemEntity entity : entities) {
-            ItemStack stack = entity.getItem();
-            helper.assertTrue(stack.getCount() >= 1 && stack.getCount() <= stack.getMaxStackSize(), stack + " on the ground is no ordinary stack");
-            // Each one can be saved, which a stack of more than 99 cannot.
-            stack.save(level.registryAccess());
-            ground.add(stack.copy());
-        }
-        helper.assertTrue(before.equals(counts(ground)), "The chest held " + before + " and dropped " + counts(ground));
-        // As few items on the ground as there can be: full stacks only.
-        helper.assertTrue(entities.size() == 30 * 16 + 10 * 16 + 10 * 16 + 4 * 16 + 1, "The chest dropped " + entities.size() + " stacks");
-        WrightsMod.LOGGER.info("Breaking a full tier IV chest: {} items in {} stacks on the ground in {} ms", total, entities.size(), millis);
-        helper.assertTrue(millis < 500, "Breaking the chest took " + millis + " ms");
-        helper.assertTrue(StorageLedger.get(level.getServer()).tag(GlobalPos.of(level.dimension(), helper.absolutePos(AT))) == null, "The tag of the broken chest is still there");
         tidy(helper);
         helper.succeed();
     }

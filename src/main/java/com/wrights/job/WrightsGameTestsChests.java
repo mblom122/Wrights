@@ -118,8 +118,13 @@ public final class WrightsGameTestsChests {
         chest.inside().setItem(26, new ItemStack(Items.COAL, 2));
         level.destroyBlock(helper.absolutePos(FIRST), false);
         helper.assertTrue(ledger.tag(at(helper, FIRST)) == null, "The tag stayed after the chest was broken");
-        helper.assertItemEntityCountIs(Items.COBBLESTONE, FIRST, 2.0D, 7);
-        helper.assertItemEntityCountIs(Items.COAL, FIRST, 2.0D, 2);
+        // One item, the chest itself, with the seven cobblestone and the two coal in it.
+        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(FIRST)).inflate(2.0D));
+        helper.assertTrue(drops.size() == 1 && com.wrights.item.RoleChestItem.filled(drops.getFirst().getItem()), "The broken chest dropped " + drops.stream().map(net.minecraft.world.entity.item.ItemEntity::getItem).toList());
+        var held = com.wrights.item.RoleChestItem.held(drops.getFirst().getItem(), level.registryAccess());
+        helper.assertTrue(held.size() == 2 && held.get(0).item().is(Items.COBBLESTONE) && held.get(0).count() == 7 && held.get(1).item().is(Items.COAL) && held.get(1).count() == 2,
+                "The chest's item holds " + held);
+        drops.getFirst().discard();
         helper.assertTrue(ledger.tag(at(helper, SECOND)) != null, "Another chest lost its tag");
         tidy(helper);
         helper.succeed();

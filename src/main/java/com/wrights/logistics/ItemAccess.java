@@ -300,7 +300,7 @@ public abstract class ItemAccess {
 
         @Override
         public boolean accepts(int slot, ItemStack stack) {
-            return chest.open(slot) && stack.getCount() <= limit(slot, stack);
+            return chest.open(slot) && !com.wrights.item.RoleChestItem.filled(stack) && stack.getCount() <= limit(slot, stack);
         }
 
         @Override

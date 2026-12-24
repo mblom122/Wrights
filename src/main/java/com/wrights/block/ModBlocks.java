@@ -84,7 +84,7 @@ public final class ModBlocks {
     public static final java.util.List<DeferredBlock<RoleChestBlock>> ROLE_CHESTS = java.util.Arrays.stream(com.wrights.logistics.ChestRole.values())
             .map(role -> BLOCKS.register(role.id() + "_chest", () -> new RoleChestBlock(role, BlockBehaviour.Properties.of()))).toList();
     public static final java.util.List<DeferredItem<BlockItem>> ROLE_CHEST_ITEMS = ROLE_CHESTS.stream()
-            .map(block -> ModItems.ITEMS.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties()))).toList();
+            .map(block -> ModItems.ITEMS.register(block.getId().getPath(), () -> (BlockItem) new com.wrights.item.RoleChestItem(block.get(), new Item.Properties()))).toList();
 
     public static DeferredBlock<RoleChestBlock> roleChest(com.wrights.logistics.ChestRole role) {
         return ROLE_CHESTS.get(role.ordinal());

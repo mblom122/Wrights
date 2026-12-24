@@ -261,8 +261,8 @@ public final class WrightsGameTestsCarryMarks {
                 helper.assertTrue(to.getItem(slot).is(Items.DIAMOND) && to.getItem(slot).getCount() == (slot + 1) * 18, role + " slot " + slot + ": " + to.getItem(slot));
             }
             helper.assertTrue(moved.upgrade().is(com.wrights.item.ModItems.stackUpgrade(4)) && moved.stacks() == 16, role + ": the upgrade is " + moved.upgrade());
-            to.clearContent();
-            moved.upgrades().clearContent();
+            // Emptied as a command does it, so that the chest throws nothing when the next one takes its place.
+            moved.clearContent();
         }
         var items = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(helper.absolutePos(AT)).inflate(4));
         helper.assertTrue(items.isEmpty(), "on the ground: " + items);

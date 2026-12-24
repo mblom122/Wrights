@@ -71,7 +71,8 @@ public final class ChestSlots implements Container {
      * slot that holds another kind of item. A locked slot is not asked about here: see {@link #open(int)}.
      */
     public int put(int slot, ItemStack stack, boolean really) {
-        if (slot < 0 || slot >= items.size() || stack.isEmpty()) {
+        if (slot < 0 || slot >= items.size() || stack.isEmpty() || com.wrights.item.RoleChestItem.filled(stack)) {
+            // A chest that carries its contents goes into no chest: one inside another would grow without end.
             return 0;
         }
         ItemStack held = items.get(slot);
@@ -188,7 +189,7 @@ public final class ChestSlots implements Container {
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return open(slot);
+        return open(slot) && !com.wrights.item.RoleChestItem.filled(stack);
     }
 
     @Override

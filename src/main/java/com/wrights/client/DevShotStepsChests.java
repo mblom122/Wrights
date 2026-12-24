@@ -59,6 +59,7 @@ final class DevShotStepsChests {
     private static final int RULE_SHOTS = 25;
     private static final int SPACE_SHOTS = 15;
     private static final int STACK_SHOTS = 12;
+    private static final int KEPT_SHOTS = 9;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -89,6 +90,8 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(RULE_SHOTS, TAG_EVERY, DevShotStepsChests::ruling)));
         steps.put("chest_space", new Step(DevShotStepsChests::spaceScene, () -> {
         }, () -> DevShots.burst(SPACE_SHOTS, TAG_EVERY, DevShotStepsChests::spacing)));
+        steps.put("chest_kept", new Step(DevShotStepsChests::keptScene, () -> {
+        }, () -> DevShots.burst(KEPT_SHOTS, TAG_EVERY, DevShotStepsChests::keeping)));
         steps.put("chest_stacks", new Step(DevShotStepsChests::stackScene, () -> {
         }, () -> DevShots.burst(STACK_SHOTS, TAG_EVERY, DevShotStepsChests::stacking)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
@@ -535,6 +538,74 @@ final class DevShotStepsChests {
         com.wrights.research.Research.sync(player);
         WrightsMod.LOGGER.info("QA space: chest at {}, open {}", at.toShortString(), own.open());
     }
+
+    /** The chest of the Stack Upgrade look, with a label and a rule, for breaking and setting down again. */
+    private static void keptScene(ServerPlayer player, BlockPos pos) {
+        stackScene(player, pos);
+        var ledger = com.wrights.logistics.StorageLedger.get(player.getServer());
+        var at = net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), CHESTS.get("space"));
+        var tag = ledger.tag(at);
+        if (tag != null) {
+            ledger.put(tag.withName("Metals and more").withPriority(3));
+        }
+        player.getInventory().clearContent();
+    }
+
+    /** The upgraded chest as it is, broken into one item, that item in the player's slots with what it says, and set down again. */
+    private static void keeping(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 1 -> open("space");
+            case 2 -> {
+                minecraft.player.closeContainer();
+                // Broken as a player in survival breaks it, by the server; the item is put in the player's first slot.
+                DevShots.server((player, pos) -> {
+                    var level = player.serverLevel();
+                    var chest = CHESTS.get("space");
+                    var state = level.getBlockState(chest);
+                    level.destroyBlock(chest, false);
+                    var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(chest).inflate(3.0D));
+                    WrightsMod.LOGGER.info("QA kept: broke {} and {} items lie there: {}", state.getBlock(), drops.size(), drops.stream().map(drop -> drop.getItem().toString()).toList());
+                    KEPT_FACING = state;
+                });
+            }
+            // The item on the ground where the chest stood.
+            case 3 -> DevShots.server((player, pos) -> {
+                var level = player.serverLevel();
+                for (var drop : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(CHESTS.get("space")).inflate(3.0D))) {
+                    player.getInventory().setItem(9, drop.getItem().copy());
+                    drop.discard();
+                }
+                player.getInventory().setItem(10, new ItemStack(ModBlocks.roleChest(ChestRole.STORAGE).get(), 5));
+            });
+            case 4 -> minecraft.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
+            case 5 -> pointAt(9);
+            case 6 -> pointAt(10);
+            case 7 -> {
+                minecraft.player.closeContainer();
+                minecraft.setScreen(null);
+                // Set down again where it stood, as a player places it.
+                DevShots.server((player, pos) -> {
+                    var level = player.serverLevel();
+                    var chest = CHESTS.get("space");
+                    ItemStack stack = player.getInventory().getItem(9);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                    var hit = new net.minecraft.world.phys.BlockHitResult(chest.below().getCenter().add(0.0D, 0.5D, 0.0D), net.minecraft.core.Direction.UP, chest.below(), false);
+                    var result = ((net.minecraft.world.item.BlockItem) stack.getItem()).place(new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, stack, hit));
+                    if (KEPT_FACING != null && level.getBlockState(chest).getBlock() == KEPT_FACING.getBlock()) {
+                        level.setBlockAndUpdate(chest, KEPT_FACING);
+                    }
+                    player.getInventory().setItem(9, ItemStack.EMPTY);
+                    WrightsMod.LOGGER.info("QA kept: set down {} tag {}", result, com.wrights.logistics.StorageLedger.get(player.getServer()).tag(net.minecraft.core.GlobalPos.of(level.dimension(), chest)));
+                });
+            }
+            case 8 -> open("space");
+            case 9 -> pointAt(0);
+        }
+        WrightsMod.LOGGER.info("QA kept: shot {} screen {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+    }
+
+    private static volatile net.minecraft.world.level.block.state.BlockState KEPT_FACING;
 
     /** The chest of the Chest Space look, with every row open, a Stack Upgrade IV in it and slots that hold far more than a stack. */
     private static void stackScene(ServerPlayer player, BlockPos pos) {

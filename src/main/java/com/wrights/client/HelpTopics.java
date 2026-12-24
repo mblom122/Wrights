@@ -36,6 +36,7 @@ public final class HelpTopics {
             new Topic("mining", "help.wrights.nav.mining"),
             new Topic("modules", "help.wrights.nav.modules"),
             new Topic("carry", "help.wrights.nav.carry"),
+            new Topic("chests", "help.wrights.nav.chests"),
             new Topic("jobs", "help.wrights.nav.jobs"),
             new Topic("work", "help.wrights.nav.work"),
             new Topic("ports", "help.wrights.nav.ports"),
@@ -205,6 +206,21 @@ public final class HelpTopics {
                     line("P", "help.wrights.carry.p_rules"),
                     line("P", "help.wrights.carry.p_safe"),
                     line("T", "help.wrights.carry.tip")
+            };
+            case "chests" -> new Line[] {
+                    line("H", "help.wrights.chests.h1"),
+                    line("P", "help.wrights.chests.p_roles"),
+                    line("P", "help.wrights.chests.p_place"),
+                    line("H", "help.wrights.chests.h2"),
+                    line("P", "help.wrights.chests.p_label"),
+                    line("P", "help.wrights.chests.p_rules"),
+                    line("P", "help.wrights.chests.p_sort"),
+                    line("H", "help.wrights.chests.h3"),
+                    line("P", "help.wrights.chests.p_space"),
+                    line("P", "help.wrights.chests.p_stacks"),
+                    line("H", "help.wrights.chests.h4"),
+                    line("P", "help.wrights.chests.p_kept"),
+                    line("T", "help.wrights.chests.tip")
             };
             case "exchange" -> new Line[] {
                     line("H", "help.wrights.exchange.h1"),

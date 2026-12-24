@@ -112,7 +112,7 @@ public class RoleChestMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return RoleChestMenu.this.open(getContainerSlot());
+            return RoleChestMenu.this.open(getContainerSlot()) && !com.wrights.item.RoleChestItem.filled(stack);
         }
 
         @Override
