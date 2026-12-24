@@ -20,7 +20,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import com.wrights.menu.CrystalGrowerMenu;
@@ -105,7 +104,7 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     }
 
     static void clientTick(Level level, BlockPos pos, BlockState state, CrystalGrowerBlockEntity grower) {
-        grower.crystal.clientTick(level, Vec3.atLowerCornerOf(pos).add(0.5, PAD / 16.0, 0.5));
+        grower.crystal.clientTick(level);
     }
 
     @Override

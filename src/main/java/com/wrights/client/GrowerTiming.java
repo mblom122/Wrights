@@ -14,8 +14,8 @@ final class GrowerTiming {
     private static final float WARM = 3.0F;
     private static final float COOL = 6.0F;
     private static final float HIT = 9.0F;
-    /** The sparks are gone before the arm charges again. */
-    private static final float SPARK = 10.0F;
+    /** What a pulse built shines this long. */
+    private static final float FRESH = 34.0F;
 
     private GrowerTiming() {
     }
@@ -50,15 +50,10 @@ final class GrowerTiming {
         return since < 0.0F ? 0.0F : Math.max(0.0F, 1.0F - since / HIT);
     }
 
-    /** How far the sparks from where the pulse arrived have come, 0 to 1, or -1 when there are none. */
-    static float spark(float phase) {
-        float since = phase - CHARGE - SHOT;
-        return since >= 0.0F && since < SPARK ? since / SPARK : -1.0F;
-    }
-
-    /** Which shot of an arm this is, so its sparks fly another way than the last ones. */
-    static int round(double now, int arm) {
-        return (int) (long) Math.floor((now - arm * (ROUND / ARMS)) / ROUND);
+    /** How strong the part a pulse just built still shines, 0 to 1: at once when it arrives, and then slowly down. */
+    static float fresh(float phase) {
+        float left = 1.0F - (phase - CHARGE - SHOT + ROUND) % ROUND / FRESH;
+        return left <= 0.0F ? 0.0F : left * left;
     }
 
     /** How strong the ring round the deck shines, 0 to 1: up with every shot, whichever arm it came from. */

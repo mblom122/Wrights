@@ -62,6 +62,12 @@ public record CrystalDisplay(CrystalGrowth.State state, boolean finished, int gr
         return Math.min(FINISHED - 1, stageAt(ticks(since), total));
     }
 
+    /** How far it has grown from the stage it is at to the next, 0 to 1. A finished one grows no more. */
+    public float within(double since) {
+        int stage = stage(since);
+        return stage < 0 || stage == FINISHED ? 0.0F : Math.clamp((float) ticks(since) * FINISHED / total - stage, 0.0F, 1.0F);
+    }
+
     /** Seconds it still needs. */
     public int seconds(double since) {
         return (int) ((total - ticks(since) + 19) / 20);

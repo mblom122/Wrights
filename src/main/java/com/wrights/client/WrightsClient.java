@@ -141,11 +141,6 @@ public class WrightsClient {
     }
 
     @SubscribeEvent
-    public static void registerParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
-        event.registerSpriteSet(com.wrights.block.ModParticles.CRYSTAL_SPLINTER.get(), SplinterParticle.Provider::new);
-    }
-
-    @SubscribeEvent
     public static void registerTooltips(RegisterClientTooltipComponentFactoriesEvent event) {
         event.register(BlueprintTip.class, BlueprintTip.Renderer::new);
     }

@@ -42,7 +42,6 @@ public class WrightsMod {
         ModBlocks.BLOCKS.register(modBus);
         ModBlockEntities.TYPES.register(modBus);
         ModMenus.MENUS.register(modBus);
-        com.wrights.block.ModParticles.TYPES.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);

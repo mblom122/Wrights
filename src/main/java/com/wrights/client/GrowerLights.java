@@ -10,10 +10,12 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 
 import com.wrights.block.CrystalDisplay;
+import com.wrights.block.CrystalGrowerBlockEntity;
+import com.wrights.client.GrowerMotes.Body;
 
 /**
  * The moving light on a Crystal Grower, all of it added on top of the model: the strips, the emitters and their beams, the
- * ring round the deck, and the glint and twinkles on the crystal. Everything follows from the game time and takes no
+ * ring round the deck, the motes that build the crystal, and the glint and twinkles on it. Everything follows from the game time and takes no
  * memory. Sizes are in model pixels, with the middle of the block at 0, 0.
  */
 final class GrowerLights {
@@ -30,8 +32,8 @@ final class GrowerLights {
     private static final float STRIP_FACE = 7.47F;
     private static final float STRIP_LIGHT = 1.5F;
     /** Where a beam leaves its emitter. */
-    private static final float BEAM_Y = 12.1F;
-    private static final float BEAM_Z = 3.62F;
+    static final float BEAM_Y = 12.1F;
+    static final float BEAM_Z = 3.62F;
     /** The ring round the deck: its outer side, and the band seen from above. */
     private static final float RING_OUT = 5.23F;
     private static final float RING_IN = 4.8F;
@@ -42,24 +44,42 @@ final class GrowerLights {
     private static final float[] BODY_LOW = {5.3F, 5.87F, 6.3F, 6.66F, 7.07F};
     private static final float[] BODY_HIGH = {6.2F, 7.18F, 8.59F, 9.74F, 11.07F};
     private static final float[] TOP = {6.95F, 8.24F, 10.42F, 12.2F, 14.28F};
-    private static final int SPARKS = 5;
-    /** How far a spark falls in its time, and half its width. */
-    private static final float FALL = 2.6F;
-    private static final float THIN = 0.07F;
+    /** How much of the way to the next stage's size a crystal grows by itself. The rest comes with the new stage, so that can be seen. */
+    private static final float SMOOTH = 0.45F;
     private static final float DONE_BREATH = 60.0F;
-    /** Beyond this many blocks the glint, the twinkles and the sparks are too small to see. */
+    /** Beyond this many blocks the glint, the twinkles and the motes are too small to see. */
     static final double FINE = 24.0;
 
     private GrowerLights() {
     }
 
+    /** How much wider a crystal is than its model, that far from its stage to the next. */
+    static float wider(int stage, float within) {
+        return stage >= CrystalDisplay.FINISHED ? 1.0F : 1.0F + SMOOTH * within * (HALF[stage + 1] / HALF[stage] - 1.0F);
+    }
+
+    /** The same for how much taller it is, from the pad up. */
+    static float taller(int stage, float within) {
+        return stage >= CrystalDisplay.FINISHED ? 1.0F
+                : 1.0F + SMOOTH * within * ((TOP[stage + 1] - CrystalGrowerBlockEntity.PAD) / (TOP[stage] - CrystalGrowerBlockEntity.PAD) - 1.0F);
+    }
+
+    static Body body(int stage, float within) {
+        float tall = taller(stage, within);
+        return new Body(HALF[stage] * wider(stage, within), up(BODY_LOW[stage], tall), up(BODY_HIGH[stage], tall), up(TOP[stage], tall));
+    }
+
+    private static float up(float y, float tall) {
+        return CrystalGrowerBlockEntity.PAD + (y - CrystalGrowerBlockEntity.PAD) * tall;
+    }
+
     /**
      * @param work how strong the lights of a growing crystal are
      * @param done how strong the lights of a finished one are
-     * @param flash the light of a new stage, 1 and then down to 0
-     * @param sparks whether sparks fly where the pulses arrive
+     * @param flash the glow of a new stage, up to 1 and then down to 0
+     * @param motes show every so many of the motes, 0 for none
      */
-    static void machine(double now, int stage, float work, float done, float flash, boolean sparks, PoseStack pose, MultiBufferSource buffers) {
+    static void machine(double now, int stage, Body body, float work, float done, float flash, int motes, Camera camera, PoseStack pose, MultiBufferSource buffers) {
         if (work <= 0.0F && done <= 0.0F) {
             return;
         }
@@ -85,15 +105,55 @@ final class GrowerLights {
                     box(out, pose, 0.0F, 12.1F, 4.3F, 0.68F, 0.63F, 0.73F, argb(0.55F * lit, GOLD));
                 }
                 if (stage < CrystalDisplay.FINISHED) {
-                    beam(out, pose, now, phase, stage, arm, work, flash);
-                    if (sparks) {
-                        sparks(out, pose, now, phase, stage, arm, work);
-                    }
+                    beam(out, pose, now, phase, body, arm, work, flash);
+                    fresh(out, pose, body, work * GrowerTiming.fresh(phase));
                 }
             }
             pose.popPose();
         }
+        if (motes > 0 && work > 0.0F && stage < CrystalDisplay.FINISHED) {
+            for (int mote = 0; mote < GrowerMotes.COUNT; mote += motes) {
+                mote(out, pose, GrowerMotes.at(now, mote, body), work, camera);
+            }
+        }
         pose.popPose();
+    }
+
+    /** A small soft light on its way in, and a short star where it landed. */
+    private static void mote(VertexConsumer out, PoseStack pose, GrowerMotes.Mote mote, float work, Camera camera) {
+        pose.pushPose();
+        pose.translate(mote.x(), mote.y(), mote.z());
+        faceCamera(pose, camera);
+        if (mote.shine() > 0.0F) {
+            spot(out, pose, 0.0F, 0.0F, 0.85F, argb(0.8F * work * mote.shine(), VIOLET));
+            spot(out, pose, 0.0F, 0.01F, 0.38F, argb(work * mote.shine(), LIGHT_VIOLET));
+        }
+        if (mote.glint() > 0.0F) {
+            pose.translate(0.0F, 0.0F, 0.3F);
+            star(out, pose, 1.2F * mote.glint(), argb(work * mote.glint(), LIGHT_VIOLET));
+        }
+        pose.popPose();
+    }
+
+    /** The side of the crystal that a pulse just built: brightest where the beam arrives, and soft up and down from there. */
+    private static void fresh(VertexConsumer out, PoseStack pose, Body body, float strength) {
+        if (strength <= 0.01F) {
+            return;
+        }
+        int bright = argb(0.7F * strength, LIGHT_VIOLET);
+        int clear = argb(0.0F, VIOLET);
+        float half = body.half();
+        float z = half + 0.03F;
+        float y = body.hit();
+        var at = pose.last();
+        out.addVertex(at, -half, body.low(), z).setColor(clear);
+        out.addVertex(at, half, body.low(), z).setColor(clear);
+        out.addVertex(at, half, y, z).setColor(bright);
+        out.addVertex(at, -half, y, z).setColor(bright);
+        out.addVertex(at, -half, y, z).setColor(bright);
+        out.addVertex(at, half, y, z).setColor(bright);
+        out.addVertex(at, half, body.high(), z).setColor(clear);
+        out.addVertex(at, -half, body.high(), z).setColor(clear);
     }
 
     /** The light on its way up: brightest in the middle, with a soft glow beside the strip. */
@@ -146,39 +206,10 @@ final class GrowerLights {
         }
     }
 
-    /** How high up on the crystal the beams arrive. */
-    private static float hitY(int stage) {
-        return Mth.lerp(0.7F, BODY_LOW[stage], BODY_HIGH[stage]);
-    }
-
-    /** Small sparks that jump off the crystal's side where a pulse arrived, and fall. */
-    private static void sparks(VertexConsumer out, PoseStack pose, double now, float phase, int stage, int arm, float work) {
-        float t = GrowerTiming.spark(phase);
-        if (t < 0.0F) {
-            return;
-        }
-        int shot = GrowerTiming.round(now, arm);
-        float y = hitY(stage);
-        float z = HALF[stage] + 0.1F;
-        float before = Math.max(0.0F, t - 0.16F);
-        int head = argb(work * (1.0F - t * t), LIGHT_VIOLET);
-        int tail = argb(0.0F, VIOLET);
-        for (int spark = 0; spark < SPARKS; spark++) {
-            long dice = Mth.getSeed(shot, spark, arm);
-            float side = ((dice & 255) / 255.0F - 0.5F) * 4.4F;
-            float up = 0.6F + (dice >> 8 & 255) / 255.0F * 2.2F;
-            float away = 1.0F + (dice >> 16 & 255) / 255.0F * 1.6F;
-            float x0 = side * before, y0 = y + up * before - FALL * before * before, z0 = z + away * before;
-            float x1 = side * t, y1 = y + up * t - FALL * t * t, z1 = z + away * t;
-            both(out, pose, x0, y0 - THIN, z0, x0, y0 + THIN, z0, x1, y1 + THIN, z1, x1, y1 - THIN, z1, tail, head);
-            both(out, pose, x0 - THIN, y0, z0, x0 + THIN, y0, z0, x1 + THIN, y1, z1, x1 - THIN, y1, z1, tail, head);
-        }
-    }
-
     /** From the emitter down to the crystal's side, however big it is by now: a bright core in a soft glow, and the pulse. */
-    private static void beam(VertexConsumer out, PoseStack pose, double now, float phase, int stage, int arm, float work, float flash) {
-        float toY = hitY(stage);
-        float toZ = HALF[stage] + 0.05F;
+    private static void beam(VertexConsumer out, PoseStack pose, double now, float phase, Body body, int arm, float work, float flash) {
+        float toY = body.hit();
+        float toZ = body.half() + 0.05F;
         float breath = 0.75F + 0.25F * Mth.sin((float) (now % 31.0) / 31.0F * Mth.TWO_PI + arm * 1.6F);
         float shot = GrowerTiming.pulse(phase) >= 0.0F ? 1.0F : 0.0F;
         float strength = work * Math.min(1.0F, (0.38F + 0.2F * shot) * breath + 0.4F * flash);
@@ -255,7 +286,7 @@ final class GrowerLights {
     // ------------------------------------------------------------------ the crystal itself
 
     /** A narrow glint that slides up over the crystal now and then, and small stars at its edges. More of both the bigger it is. */
-    static void crystal(double now, int stage, long seed, Camera camera, PoseStack pose, MultiBufferSource buffers) {
+    static void crystal(double now, int stage, Body body, long seed, Camera camera, PoseStack pose, MultiBufferSource buffers) {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         pose.pushPose();
         pose.translate(0.5F, 0.0F, 0.5F);
@@ -264,19 +295,19 @@ final class GrowerLights {
         float every = finished ? 70.0F : 110.0F - 10.0F * stage;
         float slide = (float) ((now + (seed & 63)) % every) / 34.0F;
         if (slide < 1.0F) {
-            glint(out, pose, stage, slide, finished ? 0.85F : 0.4F + 0.1F * stage);
+            glint(out, pose, body, slide, finished ? 0.85F : 0.4F + 0.1F * stage);
         }
         int stars = finished ? 6 : 1 + stage;
         for (int star = 0; star < stars; star++) {
-            twinkle(out, pose, now, stage, seed, star, finished ? 1.0F : 0.75F, camera);
+            twinkle(out, pose, now, stage, body, seed, star, finished ? 1.0F : 0.75F, camera);
         }
         pose.popPose();
     }
 
-    private static void glint(VertexConsumer out, PoseStack pose, int stage, float slide, float strength) {
-        float half = HALF[stage] + 0.04F;
-        float low = BODY_LOW[stage] + 0.3F;
-        float room = Math.max(0.1F, BODY_HIGH[stage] - BODY_LOW[stage] - 0.6F);
+    private static void glint(VertexConsumer out, PoseStack pose, Body body, float slide, float strength) {
+        float half = body.half() + 0.04F;
+        float low = body.low() + 0.3F;
+        float room = Math.max(0.1F, body.high() - body.low() - 0.6F);
         float y = low + room * slide;
         float tall = Math.min(0.45F, room / 3.0F);
         int bright = argb(strength * Mth.sin(slide * Mth.PI), WHITE);
@@ -287,10 +318,10 @@ final class GrowerLights {
             var at = pose.last();
             // Slanting, and joined at the corners: up on one side and down on the next.
             float a = side % 2 == 0 ? -0.25F : 0.25F;
-            float low0 = Math.max(BODY_LOW[stage], y + a - tall);
-            float low1 = Math.max(BODY_LOW[stage], y - a - tall);
-            float high0 = Math.min(BODY_HIGH[stage], y + a + tall);
-            float high1 = Math.min(BODY_HIGH[stage], y - a + tall);
+            float low0 = Math.max(body.low(), y + a - tall);
+            float low1 = Math.max(body.low(), y - a - tall);
+            float high0 = Math.min(body.high(), y + a + tall);
+            float high1 = Math.min(body.high(), y - a + tall);
             out.addVertex(at, -half, low0, half).setColor(clear);
             out.addVertex(at, half, low1, half).setColor(clear);
             out.addVertex(at, half, y - a, half).setColor(bright);
@@ -304,7 +335,7 @@ final class GrowerLights {
     }
 
     /** A small star turned to the player. Each time round it lights up at another edge. */
-    private static void twinkle(VertexConsumer out, PoseStack pose, double now, int stage, long seed, int star, float strength, Camera camera) {
+    private static void twinkle(VertexConsumer out, PoseStack pose, double now, int stage, Body body, long seed, int star, float strength, Camera camera) {
         double period = 34.0 + star * 7.0;
         double turn = now / period + star * 0.37;
         float t = (float) (turn - Math.floor(turn)) * 1.8F;
@@ -314,20 +345,29 @@ final class GrowerLights {
         long dice = Mth.getSeed((int) Math.floor(turn), star, (int) seed);
         float angle = 45.0F + 90.0F * (dice & 3) + (dice >> 2 & 1) * 45.0F;
         float up = (dice >> 4 & 15) / 15.0F;
-        float y = Mth.lerp(up, BODY_LOW[stage], TOP[stage] - 0.2F);
-        float narrow = y <= BODY_HIGH[stage] ? 1.0F : 1.0F - 0.75F * (y - BODY_HIGH[stage]) / (TOP[stage] - BODY_HIGH[stage]);
-        float r = HALF[stage] * 1.2F * narrow + 0.1F;
+        float y = Mth.lerp(up, body.low(), body.top() - 0.2F);
+        float narrow = y <= body.high() ? 1.0F : 1.0F - 0.75F * (y - body.high()) / (body.top() - body.high());
+        float r = body.half() * 1.2F * narrow + 0.1F;
         float grow = Mth.sin(t * Mth.PI);
         float size = (0.55F + 0.12F * stage) * grow;
         int bright = argb(strength * grow, WHITE);
         pose.pushPose();
         pose.translate(r * Mth.sin(angle * Mth.DEG_TO_RAD), y, r * Mth.cos(angle * Mth.DEG_TO_RAD));
-        // The block is turned already, so take that turn out before facing the camera.
-        var turned = pose.last().pose().getNormalizedRotation(new org.joml.Quaternionf()).conjugate();
-        pose.mulPose(turned);
-        pose.mulPose(camera.rotation());
+        faceCamera(pose, camera);
         pose.translate(0.0F, 0.0F, 0.3F);
         pose.mulPose(Axis.ZP.rotationDegrees(20.0F * t));
+        star(out, pose, size, bright);
+        pose.popPose();
+    }
+
+    private static void faceCamera(PoseStack pose, Camera camera) {
+        // The block is turned already, so take that turn out first.
+        pose.mulPose(pose.last().pose().getNormalizedRotation(new org.joml.Quaternionf()).conjugate());
+        pose.mulPose(camera.rotation());
+    }
+
+    /** Four thin rays, bright in the middle. It turns the pose. */
+    private static void star(VertexConsumer out, PoseStack pose, float size, int bright) {
         for (int ray = 0; ray < 2; ray++) {
             pose.mulPose(Axis.ZP.rotationDegrees(90.0F));
             float thin = size * 0.13F;
@@ -335,7 +375,6 @@ final class GrowerLights {
             both(out, pose, 0.0F, -thin, 0.0F, 0.0F, thin, 0.0F, size, 0.0F, 0.0F, size, 0.0F, 0.0F, bright, clear);
             both(out, pose, 0.0F, -thin, 0.0F, 0.0F, thin, 0.0F, -size, 0.0F, 0.0F, -size, 0.0F, 0.0F, bright, clear);
         }
-        pose.popPose();
     }
 
     private static int argb(float alpha, int rgb) {

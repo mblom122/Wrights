@@ -46,6 +46,10 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
         double now = grower.getLevel().getGameTime() + (double) partialTick;
         CrystalDisplay shown = grower.crystal().shown();
         int stage = grower.crystal().shownStage(now);
+        float within = grower.crystal().shownWithin(now);
+        float work = grower.crystal().shownWork(now);
+        float done = grower.crystal().shownDone(now);
+        float flash = grower.crystal().shownFlash(now);
         pose.pushPose();
         pose.translate(0.5F, 0.0F, 0.5F);
         pose.mulPose(Axis.YP.rotationDegrees(-grower.getBlockState().getValue(CrystalGrowerBlock.FACING).toYRot()));
@@ -56,22 +60,29 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
             for (int lamp = 0; lamp < stage; lamp++) {
                 PartModels.render(pose, buffers, PartModels.GROWER_LAMPS.get(lamp), PartModels.FULL_BRIGHT, 0xFFFFFFFF);
             }
-            crystal(stage, now, grower.crystal().shownFlash(now), pose, buffers, light);
+            crystal(stage, within, now, Math.max(work, done), flash, pose, buffers, light);
         }
-        float work = grower.crystal().shownWork(now);
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         boolean near = camera.getPosition().closerThan(grower.getBlockPos().getCenter(), GrowerLights.FINE);
-        // They are drawn as light, but a player who wants few particles does not want these either.
-        boolean sparks = near && Minecraft.getInstance().options.particles().get() != ParticleStatus.MINIMAL;
-        GrowerLights.machine(now, Math.max(0, stage), work, grower.crystal().shownDone(now), grower.crystal().shownFlash(now), sparks, pose, buffers);
+        GrowerMotes.Body body = GrowerLights.body(Math.max(0, stage), within);
+        GrowerLights.machine(now, Math.max(0, stage), body, work, done, flash, near ? motes(Minecraft.getInstance().options.particles().get()) : 0, camera, pose, buffers);
         if (stage >= 0 && (work > 0.0F || shown.finished()) && near) {
-            GrowerLights.crystal(now, stage, grower.getBlockPos().hashCode(), camera, pose, buffers);
+            GrowerLights.crystal(now, stage, body, grower.getBlockPos().hashCode(), camera, pose, buffers);
         }
         pose.popPose();
         if (WorldLabel.lookedAt(grower.getBlockPos(), partialTick)) {
             WorldLabel.draw(label(shown, grower.crystal().shownSeconds(now), grower.ports()), shown.finished() || shown.growing() ? HoloStyle.LIGHT_CYAN : WorldLabel.WAITS,
                     LABEL, LABEL_SCALE, pose, buffers);
         }
+    }
+
+    /** The motes are drawn as light, but follow the player's setting for particles: show all, every third or none. */
+    static int motes(ParticleStatus setting) {
+        return switch (setting) {
+            case ALL -> 1;
+            case DECREASED -> 3;
+            case MINIMAL -> 0;
+        };
     }
 
     /** What to say over it. */
@@ -86,18 +97,23 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
         return CrystalGrowerScreen.says(crystal.state(), ports, crystal::missing);
     }
 
-    private static void crystal(int stage, double now, float flash, PoseStack pose, MultiBufferSource buffers, int light) {
+    /** @param alive how strong its lights are: without power it stands still */
+    private static void crystal(int stage, float within, double now, float alive, float flash, PoseStack pose, MultiBufferSource buffers, int light) {
+        float foot = CrystalGrowerBlockEntity.PAD / 16.0F;
+        float wide = GrowerLights.wider(stage, within);
+        pose.pushPose();
+        pose.translate(0.5F, foot, 0.5F);
+        pose.scale(wide, GrowerLights.taller(stage, within), wide);
+        pose.translate(-0.5F, -foot, -0.5F);
         PartModels.render(pose, buffers, PartModels.GROWER_CRYSTAL.get(stage),
                 LightTexture.pack(Math.max(LightTexture.block(light), LIGHT[stage]), LightTexture.sky(light)), 0xFFFFFFFF);
         if (buffers instanceof MultiBufferSource.BufferSource source) {
             source.endBatch(Sheets.cutoutBlockSheet());
         }
-        float foot = CrystalGrowerBlockEntity.PAD / 16.0F;
-        pose.pushPose();
         pose.translate(0.5F, foot, 0.5F);
         pose.scale(GLOW_SIZE, 1.0F + (GLOW_SIZE - 1.0F) / 3.0F, GLOW_SIZE);
         pose.translate(-0.5F, -foot, -0.5F);
-        int alpha = Math.min(255, Math.round(255.0F * (GLOW[stage] * (0.7F + 0.6F * GrowerTiming.breath(now, 70.0F)) + 0.35F * flash)));
+        int alpha = Math.min(255, Math.round(255.0F * (GLOW[stage] * (1.0F + alive * (0.6F * GrowerTiming.breath(now, 70.0F) - 0.3F)) + 0.35F * flash)));
         PartModels.renderGlow(pose, buffers, PartModels.GROWER_CRYSTAL.get(stage), alpha << 24 | VIOLET);
         pose.popPose();
     }

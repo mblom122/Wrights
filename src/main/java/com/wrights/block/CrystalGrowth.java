@@ -4,10 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-import org.joml.Vector3f;
-
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.ContainerData;
@@ -16,7 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
@@ -53,7 +49,6 @@ public final class CrystalGrowth {
     public static final int DATA_COUNT = 3;
 
     private static final String TAG = "Crystal";
-    private static final DustParticleOptions SPARK = new DustParticleOptions(new Vector3f(0.66F, 0.42F, 0.98F), 0.7F);
 
     private final BlockEntity block;
     private final Supplier<UUID> owner;
@@ -95,7 +90,9 @@ public final class CrystalGrowth {
     private long stageAt = LONG_AGO;
     /** Ticks its lights take to come and go. */
     private static final float FADE_TICKS = 10.0F;
-    private static final float FLASH_TICKS = 12.0F;
+    /** The glow of a new stage comes softly and goes slower. */
+    private static final float GLOW_COMES = 6.0F;
+    private static final float GLOW_GOES = 24.0F;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -338,6 +335,11 @@ public final class CrystalGrowth {
         return shown.stage(now - shownAt);
     }
 
+    /** Client side: how far it is from the stage it is at to the next, 0 to 1. */
+    public float shownWithin(double now) {
+        return shown.within(now - shownAt);
+    }
+
     /** Client side: seconds the crystal still needs. */
     public int shownSeconds(double now) {
         return shown.seconds(now - shownAt);
@@ -363,37 +365,17 @@ public final class CrystalGrowth {
         return fade(shown.finished(), now - doneAt);
     }
 
-    /** Client side: the flash of a new stage, 1 and then down to 0. */
+    /** Client side: the glow of a new stage, softly up to 1 and then down to 0. */
     public float shownFlash(double now) {
-        return (float) Math.clamp(1.0D - (now - stageAt) / FLASH_TICKS, 0.0D, 1.0D);
+        double since = now - stageAt;
+        return (float) Math.clamp(Math.min(since / GLOW_COMES, 1.0D - (since - GLOW_COMES) / GLOW_GOES), 0.0D, 1.0D);
     }
 
-    /** Client side: a few sparks when the crystal reaches a new stage. {@code at} is where it stands. */
-    void clientTick(Level level, Vec3 at) {
-        if (working(shown)) {
-            splinters(level, at);
+    /** Client side: notices when the crystal reaches a new stage. */
+    void clientTick(Level level) {
+        if (reachedStage(level.getGameTime())) {
+            stageAt = level.getGameTime();
         }
-        if (!reachedStage(level.getGameTime())) {
-            return;
-        }
-        stageAt = level.getGameTime();
-        for (int i = 0; i < 10; i++) {
-            level.addParticle(SPARK, at.x + (level.random.nextDouble() - 0.5) * 0.35, at.y + level.random.nextDouble() * 0.5,
-                    at.z + (level.random.nextDouble() - 0.5) * 0.35, 0.0, 0.02, 0.0);
-        }
-    }
-
-    /** A few splinters a second come loose from the crystal's sides. The game leaves them out far away and when the player wants few particles. */
-    private void splinters(Level level, Vec3 at) {
-        int stage = Math.max(0, shownStage(level.getGameTime()));
-        if (level.random.nextFloat() >= 0.12F + 0.05F * stage) {
-            return;
-        }
-        double angle = level.random.nextDouble() * Math.PI * 2.0;
-        double wide = 0.05 + 0.017 * stage;
-        double up = level.random.nextDouble() * (0.1 + 0.11 * stage);
-        level.addParticle(ModParticles.CRYSTAL_SPLINTER.get(), at.x + Math.cos(angle) * wide, at.y + 0.03 + up, at.z + Math.sin(angle) * wide,
-                Math.cos(angle) * 0.006, 0.007 + level.random.nextDouble() * 0.005, Math.sin(angle) * 0.006);
     }
 
     /** True once each time the crystal reaches a new stage. Not for what was there when the block came into view. */

@@ -28,15 +28,16 @@ class GrowerTimingTest {
     }
 
     @Test
-    void sparksFlyFromWhenThePulseArrivesUntilTheNextRound() {
+    void whatAPulseBuiltFadesSlowly() {
         float arrives = GrowerTiming.CHARGE + GrowerTiming.SHOT;
-        assertEquals(-1.0F, GrowerTiming.spark(arrives - 0.0001F), NEAR);
-        assertEquals(0.0F, GrowerTiming.spark(arrives), NEAR);
-        assertEquals(0.5F, GrowerTiming.spark(arrives + 5), NEAR);
-        assertEquals(-1.0F, GrowerTiming.spark(GrowerTiming.ROUND - 1), NEAR);
-        // One shot keeps its number until the arm starts over.
-        assertEquals(GrowerTiming.round(1_000_010, 1), GrowerTiming.round(1_000_049.5, 1));
-        assertEquals(GrowerTiming.round(1_000_010, 1) + 1, GrowerTiming.round(1_000_050, 1));
+        assertEquals(1.0F, GrowerTiming.fresh(arrives), NEAR);
+        assertEquals(0.0F, GrowerTiming.fresh(arrives - 1), NEAR);
+        float before = 1.0F;
+        for (float since = 0.5F; since < GrowerTiming.ROUND; since += 0.5F) {
+            float now = GrowerTiming.fresh((arrives + since) % GrowerTiming.ROUND);
+            assertTrue(now <= before, "It lights up again after " + since);
+            before = now;
+        }
     }
 
     @Test
