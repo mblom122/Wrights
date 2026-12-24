@@ -122,8 +122,8 @@ public final class WrightsClientConfig {
             .comment("Blocks in front of you when a paste is not aimed at a block.")
             .defineInRange("placeZ", 1, -32, 32);
     public static final ModConfigSpec.IntValue LAST_MODE = BUILDER
-            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining.")
-            .defineInRange("lastMode", 0, 0, 7);
+            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining, 8 carry.")
+            .defineInRange("lastMode", 0, 0, 8);
     public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
             .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up. Scan and Mine ores need Scanning researched.")
             .defineInRange("mineStyle", 0, 0, 5);
@@ -835,7 +835,7 @@ public final class WrightsClientConfig {
     }
 
     public static void setLastMode(int mode, int style, int buildTool, String buildId) {
-        LAST_MODE.set(clamp(mode, 0, 7));
+        LAST_MODE.set(clamp(mode, 0, 8));
         LAST_STYLE.set(clamp(style, 0, 2));
         LAST_BUILD_TOOL.set(clamp(buildTool, 0, 5));
         LAST_BUILD.set(buildId == null ? "" : buildId);

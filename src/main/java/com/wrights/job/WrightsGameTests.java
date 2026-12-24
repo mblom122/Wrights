@@ -598,7 +598,9 @@ public final class WrightsGameTests {
     public static void basicAssemblerUpgradesAndReturnsOldParts(GameTestHelper helper) {
         var bench = bench(helper);
         var player = benchPlayer(helper);
-        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, WrightItem.stack(Loadout.SCOUT, "Berta", 1));
+        var berta = WrightsGameTestsModules.fitted(1);
+        WrightItem.writeName(berta, "Berta");
+        bench.items().setStackInSlot(BasicAssemblerBlockEntity.WRIGHT, berta);
         fill(bench, 2);
         helper.assertTrue(!bench.start(player), "Started without the research");
         var ledger = ResearchLedger.get(helper.getLevel().getServer());
@@ -609,7 +611,8 @@ public final class WrightsGameTests {
         helper.assertTrue(bench.start(player), "Did not start with the research and the parts");
         helper.runAfterDelay(260, () -> {
             var made = bench.items().getStackInSlot(BasicAssemblerBlockEntity.RESULT);
-            helper.assertTrue(WrightItem.parts(made).equals(new Loadout(2, 2, 2, 2)) && "Berta".equals(WrightItem.nameOf(made)),
+            helper.assertTrue(WrightItem.parts(made).equals(new Loadout(2, 2, 2, 2)) && "Berta".equals(WrightItem.nameOf(made))
+                            && com.wrights.drone.WrightModules.of(made).has(com.wrights.item.ModItems.CARRY_MODULE.get()),
                     "The upgraded wright is wrong, or Faster Assembly I did not count");
             helper.assertTrue(bench.items().getStackInSlot(BasicAssemblerBlockEntity.WRIGHT).isEmpty(), "The old wright is still there");
             for (var slot : PartSlot.values()) {

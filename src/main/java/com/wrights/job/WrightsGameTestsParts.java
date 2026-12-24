@@ -209,7 +209,7 @@ public final class WrightsGameTestsParts {
         return switch (id) {
             case "lift_coil" -> 2;
             case "swarm_thread" -> 3;
-            case "resonance_crystal" -> 4;
+            case "resonance_crystal", "carry_module" -> 4;
             case "advanced_assembler" -> 4;
             default -> PLATINGS.contains(id) ? PLATINGS.indexOf(id) + 1
                     : item instanceof com.wrights.item.WrightPartItem part ? part.tier() : 0;
@@ -256,7 +256,7 @@ public final class WrightsGameTestsParts {
     @GameTest(template = "test_empty")
     public static void noComponentIsNeededBeforeTheAssembler(GameTestHelper helper) {
         List<Item> components = AssemblerRecipe.all(helper.getLevel()).stream().map(each -> each.makes().getItem()).toList();
-        helper.assertTrue(components.size() == 5, "Components: " + components);
+        helper.assertTrue(components.size() == 6, "Components: " + components);
         Set<Item> before = new LinkedHashSet<>();
         walk(helper, com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), new LinkedHashSet<>(), before);
         walk(helper, item("research_sample_tempest"), new LinkedHashSet<>(), before);
@@ -392,14 +392,22 @@ public final class WrightsGameTestsParts {
     public static void oneProjectOpensAPartMaterial(GameTestHelper helper) {
         helper.assertTrue(locked(player(helper), "copper_plating") == null, "Copper Plating is locked");
         for (int tier = 2; tier <= 5; tier++) {
-            opens(helper, PLATINGS.get(tier - 1), node(PartSlot.CHASSIS, tier), tierNodes(tier, tier));
+            Set<ResearchNode> plating = tierNodes(tier, tier);
+            if (tier == 4) {
+                plating.add(ResearchNode.CARRY);
+            }
+            opens(helper, PLATINGS.get(tier - 1), node(PartSlot.CHASSIS, tier), plating);
         }
-        opens(helper, "swarm_thread", ResearchNode.CHASSIS_VECTOR, tierNodes(3, 5));
+        // The Carry Module is made with all four of these.
+        Set<ResearchNode> thread = tierNodes(3, 5);
+        thread.add(ResearchNode.CARRY);
+        opens(helper, "swarm_thread", ResearchNode.CHASSIS_VECTOR, thread);
         // The Apex Core is made with Lift Coils, and its project asks for no rotor project.
         opens(helper, "lift_coil", ResearchNode.ROTOR_RANGER, EnumSet.of(ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR,
-                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX));
+                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX, ResearchNode.CARRY));
         Set<ResearchNode> crystal = tierNodes(4, 5);
         crystal.add(ResearchNode.ADVANCED_ASSEMBLER);
+        crystal.add(ResearchNode.CARRY);
         opens(helper, "resonance_crystal", ResearchNode.ADVANCED_ASSEMBLER, crystal);
         helper.succeed();
     }
@@ -425,6 +433,16 @@ public final class WrightsGameTestsParts {
                     helper.assertTrue(left == null, slot + " " + tier + " is researched, but " + item + " needs " + left);
                 }
             }
+        }
+        var carries = player(helper);
+        ItemStack module = new ItemStack(ModItems.CARRY_MODULE.get());
+        helper.assertTrue(ResearchCrafting.lockedFor(carries, module, null) == ResearchNode.CARRY, "The Carry Module was never locked");
+        finish(helper, carries, ResearchNode.CARRY);
+        Set<Item> all = new LinkedHashSet<>();
+        walk(helper, module.getItem(), new LinkedHashSet<>(), all);
+        for (Item item : all) {
+            ResearchNode left = ResearchCrafting.lockedFor(carries, new ItemStack(item), null);
+            helper.assertTrue(left == null, "Carry is researched, but " + item + " needs " + left);
         }
         helper.succeed();
     }

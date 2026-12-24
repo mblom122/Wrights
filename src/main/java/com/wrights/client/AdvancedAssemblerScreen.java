@@ -195,7 +195,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (page == Page.COMPONENTS) {
             List<AssemblerRecipe> all = recipes();
             for (int i = 0; i < all.size(); i++) {
-                listed(draw, i, all.get(i), at.tier(i + 1).has(mouseX, mouseY));
+                listed(draw, i, all.get(i), at.component(i).has(mouseX, mouseY));
             }
         } else {
             for (int i = WrightTier.SCOUT; i <= WrightTier.APEX; i++) {
@@ -251,7 +251,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private void listed(HoloDraw draw, int i, AssemblerRecipe recipe, boolean hover) {
-        Area a = at.tier(i + 1);
+        Area a = at.component(i);
         float size = Math.min(22, a.w() * 0.3F);
         frame(draw, a, i == component, hover);
         draw.item(recipe.makes(), a.x() + 4 + size / 2, a.y() + a.h() / 2F, size);
@@ -719,7 +719,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (page == Page.COMPONENTS) {
             List<AssemblerRecipe> all = recipes();
             for (int i = 0; i < all.size(); i++) {
-                if (at.tier(i + 1).has(mouseX, mouseY)) {
+                if (at.component(i).has(mouseX, mouseY)) {
                     graphics.renderTooltip(font, all.get(i).makes().getHoverName(), mouseX, mouseY);
                 }
             }
@@ -739,12 +739,13 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (button != 0) {
             return false;
         }
-        for (int i = WrightTier.SCOUT; i <= WrightTier.APEX; i++) {
-            if (at.tier(i).has(mouseX, mouseY) && (page != Page.COMPONENTS || i <= recipes().size())) {
-                if (page == Page.COMPONENTS) {
-                    component = i - 1;
+        boolean components = page == Page.COMPONENTS;
+        for (int i = 0; i < (components ? recipes().size() : WrightTier.APEX); i++) {
+            if ((components ? at.component(i) : at.tier(i + 1)).has(mouseX, mouseY)) {
+                if (components) {
+                    component = i;
                 } else {
-                    tier = i;
+                    tier = i + 1;
                 }
                 count = 1;
                 click();

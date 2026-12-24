@@ -9,10 +9,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.AssemblyTransfers;
 import com.wrights.drone.CraftDeliveries.Hangar;
+import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.UpgradeCheck;
 
@@ -95,6 +97,31 @@ public final class UpgradePayloads {
         public static final Type<WrightName> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wright_name"));
         public static final StreamCodec<RegistryFriendlyByteBuf, WrightName> STREAM_CODEC = StreamCodec.composite(
                 Hangar.STREAM_CODEC, WrightName::home, UUIDUtil.STREAM_CODEC, WrightName::wright, ByteBufCodecs.stringUtf8(256), WrightName::name, WrightName::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Puts an item in a module slot of a wright. @param from a slot of the player's inventory, or {@link com.wrights.drone.WrightActions#CURSOR} */
+    public record WrightModulePut(Hangar home, UUID wright, ModuleSlot slot, int from) implements CustomPacketPayload {
+        public static final Type<WrightModulePut> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wright_module_put"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WrightModulePut> STREAM_CODEC = StreamCodec.composite(
+                Hangar.STREAM_CODEC, WrightModulePut::home, UUIDUtil.STREAM_CODEC, WrightModulePut::wright, NeoForgeStreamCodecs.enumCodec(ModuleSlot.class), WrightModulePut::slot,
+                ByteBufCodecs.VAR_INT, WrightModulePut::from, WrightModulePut::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record WrightModuleTake(Hangar home, UUID wright, ModuleSlot slot) implements CustomPacketPayload {
+        public static final Type<WrightModuleTake> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wright_module_take"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WrightModuleTake> STREAM_CODEC = StreamCodec.composite(
+                Hangar.STREAM_CODEC, WrightModuleTake::home, UUIDUtil.STREAM_CODEC, WrightModuleTake::wright, NeoForgeStreamCodecs.enumCodec(ModuleSlot.class), WrightModuleTake::slot,
+                WrightModuleTake::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

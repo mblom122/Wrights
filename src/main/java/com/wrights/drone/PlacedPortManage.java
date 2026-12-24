@@ -130,6 +130,23 @@ public final class PlacedPortManage {
         sync(player);
     }
 
+    /** Any other change to the wrights in that port. */
+    static void change(ServerPlayer player, String dimension, BlockPos pos, java.util.function.UnaryOperator<Swarm> change) {
+        WrightportBlockEntity port = ownedPort(player, dimension, pos);
+        if (port == null) {
+            sync(player);
+            return;
+        }
+        Swarm swarm = port.swarm();
+        Swarm next = change.apply(swarm);
+        if (next == swarm) {
+            return;
+        }
+        port.setSwarm(next);
+        sendSwarm(player, dimension, pos, false, next);
+        sync(player);
+    }
+
     public static void rename(ServerPlayer player, String dimension, BlockPos pos, String name) {
         WrightportBlockEntity port = ownedPort(player, dimension, pos);
         if (port == null) {

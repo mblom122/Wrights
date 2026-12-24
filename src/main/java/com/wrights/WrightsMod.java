@@ -45,6 +45,7 @@ public class WrightsMod {
         ModEntities.ENTITIES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
+        com.wrights.drone.carry.CarryStamps.TYPES.register(modBus);
         ModRecipes.SERIALIZERS.register(modBus);
         ModRecipes.TYPES.register(modBus);
         modBus.addListener(BlueprintNetwork::register);

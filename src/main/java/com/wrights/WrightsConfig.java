@@ -427,6 +427,12 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue KINETIC_ENERGY = BUILDER
             .comment("Forge Energy a Kinetic Charger Module makes for each block the player moves.")
             .defineInRange("kineticEnergyPerBlock", 25, 0, 1_000_000);
+    public static final ModConfigSpec.BooleanValue CARRY_ENABLED = BUILDER
+            .comment("Carry: a wright of the personal wrightport lifts one block with everything in it and follows the player. A block that is carried can be set down also when this is off.")
+            .define("carryEnabled", true);
+    public static final ModConfigSpec.IntValue CARRY_ENERGY = BUILDER
+            .comment("Forge Energy for lifting a block with Carry. Carrying and setting down cost nothing.")
+            .defineInRange("carryEnergy", 500_000, 0, 1_000_000_000);
     public static final ModConfigSpec.BooleanValue FUSION_CORE = BUILDER
             .comment(
                     "A Fusion Core in a personal wrightport starts when the port is full, and from then on the wrights of that port work without Forge Energy.",
@@ -681,6 +687,14 @@ public final class WrightsConfig {
 
     public static int kineticEnergy() {
         return read(ENERGY, true) ? read(KINETIC_ENERGY, 25) : 0;
+    }
+
+    public static boolean carryEnabled() {
+        return read(CARRY_ENABLED, true);
+    }
+
+    public static int carryEnergy() {
+        return read(ENERGY, true) ? Math.max(0, read(CARRY_ENERGY, 500_000)) : 0;
     }
 
     /** Whether Fusion Cores work on this server. */

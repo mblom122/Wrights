@@ -36,7 +36,7 @@ public final class WrightModel {
     private static final float ROTOR_SCALE = 0.34F;
     /** Belly mount, where a Fabricator Head's base (its model y 0) is fixed, emitter down. */
     private static final float BELLY = 5.5F;
-    private static final float FABRICATOR_SCALE = 0.3F;
+    static final float FABRICATOR_SCALE = 0.3F;
     /** Floor of the core well, where a Power Core's base (its model y 0) stands. */
     private static final float TOP_PLATE = 7.33F;
     private static final float CORE_SCALE = 0.36F;
@@ -83,8 +83,13 @@ public final class WrightModel {
      * @param spin rotor angle in degrees; alternate rotors turn the other way
      * @param grip 0 with the fabricator open and idle, 1 with it closed on its cargo
      * @param cargo the block held by the fabricator, or empty
+     * @param carried a block it carries for a player, drawn larger and instead of the cargo, or null
      */
-    public record State(double seconds, float spin, float grip, ItemStack cargo, @Nullable Level level, int seed) {
+    public record State(double seconds, float spin, float grip, ItemStack cargo, @Nullable Level level, int seed, @Nullable CarryDraw carried) {
+        public State(double seconds, float spin, float grip, ItemStack cargo, @Nullable Level level, int seed) {
+            this(seconds, spin, grip, cargo, level, seed, null);
+        }
+
         /** An idle wright with its rotors at {@code spin}, for icons and previews. */
         public static State idle(float spin) {
             return new State(Util.getMillis() / 1000.0, spin, 0.0F, ItemStack.EMPTY, null, 0);
@@ -132,6 +137,16 @@ public final class WrightModel {
         if (parts.has(PartSlot.FABRICATOR)) {
             fabricator(draw, pose, buffers, parts.fabricator(), state, light);
         }
+        if (state.carried() != null && parts.has(PartSlot.FABRICATOR)) {
+            pose.pushPose();
+            toCarried(pose, CarryGrip.of(parts.fabricator()));
+            HeldGlow.InOrder ordered = HeldGlow.wraps(parts.fabricator()) ? new HeldGlow.InOrder(buffers) : null;
+            state.carried().draw(pose, ordered == null ? buffers : ordered, ordered == null ? light : lit(light));
+            if (ordered != null) {
+                ordered.send();
+            }
+            pose.popPose();
+        }
         pose.popPose();
     }
 
@@ -146,7 +161,7 @@ public final class WrightModel {
             case FABRICATOR -> {
                 pose.pushPose();
                 underBelly(pose);
-                head(draw, pose, tier, 0.0F, seconds, light);
+                head(draw, pose, tier, 0.0F, false, seconds, light);
                 pose.popPose();
             }
             case CORE -> core(draw, pose, tier, seconds, light);
@@ -169,7 +184,7 @@ public final class WrightModel {
         }
         DroneMesh.Pose p = mesh.pose();
         if (slot == PartSlot.FABRICATOR) {
-            headPose(mesh, p, tier, 0.0F, 0.0);
+            headPose(mesh, p, tier, 0.0F, false, 0.0);
         }
         float[] box = mesh.bounds(p);
         if (box == null) {
@@ -225,7 +240,8 @@ public final class WrightModel {
     private static void fabricator(DroneDraw draw, PoseStack pose, MultiBufferSource buffers, int tier, State state, int light) {
         pose.pushPose();
         underBelly(pose);
-        if (head(draw, pose, tier, Math.max(0.0F, Math.min(1.0F, state.grip())), state.seconds(), light) && !state.cargo().isEmpty()) {
+        boolean carries = state.carried() != null;
+        if (head(draw, pose, tier, Math.max(0.0F, Math.min(1.0F, state.grip())), carries, state.seconds(), light) && !carries && !state.cargo().isEmpty()) {
             cargo(pose, buffers, tier, state, HeldGlow.wraps(tier) ? lit(light) : light);
         }
         pose.popPose();
@@ -238,28 +254,42 @@ public final class WrightModel {
         pose.translate(-8.0F, 0.0F, -8.0F);
     }
 
+    /** From chassis pixels to the middle of a carried block, upright and one unit wide. */
+    private static void toCarried(PoseStack pose, CarryGrip grip) {
+        underBelly(pose);
+        pose.translate(8.0F, grip.height(), 8.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(180.0F));
+        pose.scale(grip.size(), grip.size(), grip.size());
+    }
+
     /** False until resources load. */
-    private static boolean head(DroneDraw draw, PoseStack pose, int tier, float hold, double seconds, int light) {
+    private static boolean head(DroneDraw draw, PoseStack pose, int tier, float hold, boolean carries, double seconds, int light) {
         DroneMesh head = DroneMeshes.get(tier, DroneMeshes.FABRICATOR);
         if (head == null) {
             return false;
         }
+        if (carries) {
+            head = CarryGrip.of(tier).reaching(head);
+        }
         DroneMesh.Pose p = head.pose();
-        headPose(head, p, tier, hold, seconds);
+        headPose(head, p, tier, hold, carries, seconds);
         head.draw(draw, pose, p, light);
         return true;
     }
 
-    /** A Fabricator Head holding its cargo ({@code hold} 1) or open and idle (0). */
-    private static void headPose(DroneMesh head, DroneMesh.Pose p, int tier, float hold, double seconds) {
+    /** A Fabricator Head holding its cargo ({@code hold} 1) or open and idle (0). One that carries a larger block keeps its claw open on it. */
+    static void headPose(DroneMesh head, DroneMesh.Pose p, int tier, float hold, boolean carries, double seconds) {
         Grip grip = grip(tier);
         if (head.bone("finger_L") >= 0) {
             // A claw: wide open when idle, closed on the block it holds.
-            head.animate(p, "work", CLAW_OPEN_AT, 1.0F - grip.close() * hold);
+            head.animate(p, "work", CLAW_OPEN_AT, carries ? 1.0F : 1.0F - grip.close() * hold);
         } else if (hold > 0.01F) {
             head.animate(p, "work", seconds, 1.0F);
             for (String effect : EFFECTS) {
                 p.scale(head.bone(effect), hold);
+            }
+            if (carries) {
+                CarryGrip.of(tier).pose(head, p);
             }
         } else {
             for (String effect : EFFECTS) {
@@ -294,8 +324,12 @@ public final class WrightModel {
         }
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
-        underBelly(pose);
-        toCargo(pose, grip(parts.fabricator()), state.seconds());
+        if (state.carried() != null) {
+            toCarried(pose, CarryGrip.of(parts.fabricator()));
+        } else {
+            underBelly(pose);
+            toCargo(pose, grip(parts.fabricator()), state.seconds());
+        }
         HeldGlow.draw(pose, buffers, parts.fabricator(), state.seconds(), state.grip());
         pose.popPose();
     }

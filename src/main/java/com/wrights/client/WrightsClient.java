@@ -98,7 +98,7 @@ public class WrightsClient {
                 }
                 return renderer;
             }
-        }, ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.FUSION_CORE_MODULE.get(), ModItems.SCANNING_MODULE.get(),
+        }, ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.FUSION_CORE_MODULE.get(), ModItems.SCANNING_MODULE.get(), ModItems.CARRY_MODULE.get(),
                 ModItems.ENERGY_UPGRADE.get(), ModItems.BAY_UPGRADE.get(), ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get(),
                 ModBlocks.BASIC_ASSEMBLER_ITEM.get(), ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
 

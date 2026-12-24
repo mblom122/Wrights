@@ -147,6 +147,8 @@ public final class SelectionRenderer {
             drawMirrorMine(pose, buffers, camera, minecraft);
         } else if (guiOk && MineTool.active()) {
             drawMinePreview(pose, buffers, camera, player);
+        } else if (guiOk && CarryTool.active()) {
+            drawCarryAim(pose, buffers, camera, minecraft, alpha);
         }
         if (!models.isEmpty()) {
             BlockRenderDispatcher renderer = minecraft.getBlockRenderer();
@@ -171,6 +173,24 @@ public final class SelectionRenderer {
                 || WrightsClientState.placeToolActive()) {
             drawShapeAnchorGlow(pose, buffers, camera, minecraft);
         }
+    }
+
+    /** Carry: the outline of the block that is lifted, or the carried block where it will stand. Red when it cannot be done. */
+    private static void drawCarryAim(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft, float alpha) {
+        CarryTool.Aim aim = CarryTool.aim();
+        if (aim == null || minecraft.level == null) {
+            return;
+        }
+        boolean open = aim.refusal() == null;
+        BlockPos at = aim.pos();
+        if (CarryTool.carrying() && open && alpha > 0.004F && ghostVisible(aim.state())) {
+            drawGhost(pose, ghostBuffers(buffers, alpha), minecraft.getBlockRenderer(), camera, at.getX(), at.getY(), at.getZ(), aim.state());
+            buffers.endBatch();
+        }
+        var shape = CarryTool.carrying() ? net.minecraft.world.phys.shapes.Shapes.block() : aim.state().getShape(minecraft.level, at);
+        AABB box = (shape.isEmpty() ? new AABB(BlockPos.ZERO) : shape.bounds()).move(at).inflate(0.004D);
+        drawBox(pose, buffers.getBuffer(RenderType.lines()), box, camera, open ? 0.3F : 1.0F, open ? 0.9F : 0.25F, open ? 1.0F : 0.25F, 0.95F);
+        buffers.endBatch(RenderType.lines());
     }
 
     private static boolean mirrorBlocks() {

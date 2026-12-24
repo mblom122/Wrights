@@ -36,7 +36,7 @@ import com.wrights.item.WrightPartItem;
  * @param tier the tier of wright it is for, which sets the energy and its place in the list
  */
 public record AssemblerRecipe(int tier, List<ItemStack> takes, ItemStack makes) implements Recipe<RecipeInput> {
-    public static final int SHOWN = 5;
+    public static final int SHOWN = 6;
     public static final int MOST = 8;
 
     public static final MapCodec<AssemblerRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(

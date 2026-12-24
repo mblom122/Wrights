@@ -336,6 +336,11 @@ public final class CrewRoster {
             BlueprintNetwork.syncJobs(player);
             return;
         }
+        if (target != null && carries(player, unitId)) {
+            Messages.actionBar(player, "message.wrights.drones_busy");
+            BlueprintNetwork.syncJobs(player);
+            return;
+        }
         BuildJob source = null;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (usesDrones(job) && !job.awaitingDrones() && job.crewUnits().contains(unitId)) {
@@ -491,8 +496,16 @@ public final class CrewRoster {
         return onAnotherJob(player, library, jobId, unitId);
     }
 
-    /** True when another unfinished job has this wright on its crew. */
+    /** At home with nothing to do and nobody working on it. */
+    public static boolean idle(ServerPlayer player, UUID unitId) {
+        return !claimedByOther(player, SchematicLibrary.get(player.getServer()), null, unitId) && !com.wrights.drone.ManageLock.blocks(player, unitId);
+    }
+
+    /** True when another unfinished job has this wright on its crew, or it carries a block for its player. */
     static boolean onAnotherJob(ServerPlayer player, SchematicLibrary library, UUID jobId, UUID unitId) {
+        if (carries(player, unitId)) {
+            return true;
+        }
         for (BuildJob other : library.jobsFor(player.getUUID())) {
             if ((jobId != null && other.id().equals(jobId)) || !usesDrones(other) || other.awaitingDrones()) {
                 continue;
@@ -542,10 +555,17 @@ public final class CrewRoster {
         return false;
     }
 
-    /** True when this wright has a live flyer on any unfinished job (on site or heading home), whoever the job's owner is. */
+    private static boolean carries(ServerPlayer player, UUID unitId) {
+        return player.getServer() != null && com.wrights.drone.carry.CarryLedger.get(player.getServer()).carries(unitId);
+    }
+
+    /** True when this wright has a live flyer on any unfinished job (on site or heading home), whoever the job's owner is, or carries a block. */
     public static boolean isOutOnJob(ServerPlayer player, UUID unitId) {
         if (player == null || unitId == null || player.getServer() == null) {
             return false;
+        }
+        if (carries(player, unitId)) {
+            return true;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         for (BuildJob job : library.jobs()) {

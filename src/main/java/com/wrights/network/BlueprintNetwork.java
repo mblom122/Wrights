@@ -35,6 +35,7 @@ public final class BlueprintNetwork {
         // 2: MaterialsRequest carries the placed spot and supply order.
         // 3: Research is sent by the names of its projects.
         PayloadRegistrar registrar = event.registrar("3");
+        CarryPayloads.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
         registrar.playToServer(BlueprintPayloads.LibraryMove.TYPE, BlueprintPayloads.LibraryMove.STREAM_CODEC, BlueprintNetwork::libraryMove);
         registrar.playToServer(BlueprintPayloads.ShelfEdit.TYPE, BlueprintPayloads.ShelfEdit.STREAM_CODEC, BlueprintNetwork::shelf);
@@ -87,6 +88,8 @@ public final class BlueprintNetwork {
         registrar.playToServer(UpgradePayloads.AwayAsk.TYPE, UpgradePayloads.AwayAsk.STREAM_CODEC, BlueprintNetwork::awayAsk);
         registrar.playToServer(UpgradePayloads.RecallAsk.TYPE, UpgradePayloads.RecallAsk.STREAM_CODEC, BlueprintNetwork::recallAsk);
         registrar.playToServer(UpgradePayloads.WrightAct.TYPE, UpgradePayloads.WrightAct.STREAM_CODEC, BlueprintNetwork::wrightAct);
+        registrar.playToServer(UpgradePayloads.WrightModulePut.TYPE, UpgradePayloads.WrightModulePut.STREAM_CODEC, BlueprintNetwork::wrightModulePut);
+        registrar.playToServer(UpgradePayloads.WrightModuleTake.TYPE, UpgradePayloads.WrightModuleTake.STREAM_CODEC, BlueprintNetwork::wrightModuleTake);
         registrar.playToServer(UpgradePayloads.WrightName.TYPE, UpgradePayloads.WrightName.STREAM_CODEC, BlueprintNetwork::wrightName);
         registrar.playToServer(UpgradePayloads.WrightsTake.TYPE, UpgradePayloads.WrightsTake.STREAM_CODEC, BlueprintNetwork::wrightsTake);
         registrar.playToServer(StoragePayloads.SetRole.TYPE, StoragePayloads.SetRole.STREAM_CODEC,
@@ -637,6 +640,16 @@ public final class BlueprintNetwork {
     private static void wrightAct(UpgradePayloads.WrightAct payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.drone.WrightActions.act(player, payload.home().of(player.getUUID()), payload.wright(), payload.action()));
+    }
+
+    private static void wrightModulePut(UpgradePayloads.WrightModulePut payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.drone.WrightActions.putModule(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot(), payload.from()));
+    }
+
+    private static void wrightModuleTake(UpgradePayloads.WrightModuleTake payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.drone.WrightActions.takeModule(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot()));
     }
 
     private static void wrightName(UpgradePayloads.WrightName payload, IPayloadContext context) {

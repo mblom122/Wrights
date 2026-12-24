@@ -6,6 +6,9 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
@@ -19,8 +22,11 @@ import net.minecraft.world.level.Level;
 import com.wrights.WrightsConfig;
 import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.Loadout;
+import com.wrights.drone.ModuleHand;
+import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightTier;
 import com.wrights.energy.PortEnergy;
 
@@ -135,6 +141,18 @@ public class WrightItem extends Item {
         return Component.translatable("item.wrights.wright").withColor(color);
     }
 
+    /** Sneaking takes the modules off it. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        if (!player.isSecondaryUseActive() || WrightModules.of(player.getItemInHand(hand)).isEmpty()) {
+            return super.use(level, player, hand);
+        }
+        if (player instanceof ServerPlayer server) {
+            ModuleHand.empty(server, hand);
+        }
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Loadout parts = parts(stack);
@@ -152,6 +170,16 @@ public class WrightItem extends Item {
             for (Component line : WrightPartItem.stats(slot, tier)) {
                 tooltip.add(Component.literal("  ").append(line).withStyle(ChatFormatting.DARK_GRAY));
             }
+        }
+        WrightModules modules = WrightModules.of(stack);
+        for (ModuleSlot slot : ModuleSlot.values()) {
+            if (modules.has(slot)) {
+                tooltip.add(Component.translatable("item.wrights.wright.part", Component.translatable(slot.nameKey()),
+                        modules.in(slot).getHoverName().copy().withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GRAY));
+            }
+        }
+        if (!modules.isEmpty()) {
+            tooltip.add(Component.translatable("item.wrights.wright.modules_off").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (!parts.complete()) {
             tooltip.add(Component.translatable("item.wrights.wright.incomplete").withColor(0xFFA62B));

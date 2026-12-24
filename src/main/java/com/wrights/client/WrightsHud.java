@@ -158,6 +158,19 @@ public final class WrightsHud {
             } else {
                 offset = null;
             }
+        } else if (CarryTool.active()) {
+            CarryTool.Aim aim = CarryTool.aim();
+            if (aim == null) {
+                line = Component.translatable(CarryTool.carrying() ? "hud.wrights.carry_drop_explain" : "hud.wrights.carry_explain");
+            } else if (aim.refusal() != null) {
+                line = aim.refusal().copy().withStyle(ChatFormatting.RED);
+            } else {
+                line = Component.translatable(CarryTool.carrying() ? "hud.wrights.carry_drop_here" : "hud.wrights.carry_lift",
+                        CarryTool.carrying() ? CarryTool.name() : aim.state().getBlock().getName());
+            }
+            if (CarryTool.carrying()) {
+                note = Component.translatable("hud.wrights.rotate_scroll");
+            }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
             line = Component.translatable("hud.wrights.link_explain");
             sub = Component.translatable("hud.wrights.link_targets");
@@ -537,6 +550,9 @@ public final class WrightsHud {
         if (WrightsClientState.shapeToolActive() && WrightsConfig.allowShape()) {
             return CtrlHelp.ROTATE;
         }
+        if (CarryTool.active() && CarryTool.carrying()) {
+            return CtrlHelp.ROTATE;
+        }
         if (WrightsClientState.mode == WrightsClientState.Mode.BUILD
                 && WrightsClientState.buildId != null
                 && !WrightsClientState.bindSupply
@@ -570,6 +586,7 @@ public final class WrightsHud {
             case SIZE -> bridgeScroll ? "hud.wrights.ctrl_bridge_tip" : "hud.wrights.ctrl_size_tip";
             case ROTATE -> WrightsClientState.shapeToolActive()
                     ? "hud.wrights.ctrl_rotate_shape_tip"
+                    : CarryTool.active() ? "hud.wrights.ctrl_rotate_carry_tip"
                     : "hud.wrights.ctrl_rotate_tip";
             default -> "hud.wrights.ctrl_resize_tip";
         };
@@ -626,6 +643,9 @@ public final class WrightsHud {
         }
         if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE && WrightsClientState.hasBox()) {
             return line != null;
+        }
+        if (CarryTool.active()) {
+            return line != null && CarryTool.aim() != null;
         }
         // The box size is the status: it is what a right-click will dig.
         if (MineTool.active()) {
@@ -729,6 +749,10 @@ public final class WrightsHud {
         if (StorageTool.active()) {
             return Component.translatable("hud.wrights.task_storage");
         }
+        if (CarryTool.active()) {
+            return Component.translatable("hud.wrights.task_carry",
+                    Component.translatable(CarryTool.carrying() ? "hud.wrights.carry_drop" : "hud.wrights.carry_pick_up"));
+        }
         if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
             return Component.translatable("hud.wrights.task_saving");
         }
@@ -788,6 +812,7 @@ public final class WrightsHud {
             case 3 -> "hud.wrights.main_link";
             case 4 -> "hud.wrights.main_mine";
             case 5 -> "hud.wrights.hold_storage";
+            case 6 -> "hud.wrights.main_carry";
             default -> "hud.wrights.main_build";
         };
     }

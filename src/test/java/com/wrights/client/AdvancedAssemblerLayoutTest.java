@@ -23,10 +23,15 @@ class AdvancedAssemblerLayoutTest {
             }
             List<Area> parts = new ArrayList<>(build);
             parts.remove(at.status());
+            List<Area> eight = new ArrayList<>(build);
+            eight.removeAll(java.util.stream.IntStream.rangeClosed(1, 5).mapToObj(at::tier).toList());
+            for (int i = 0; i < com.wrights.recipe.AssemblerRecipe.SHOWN; i++) {
+                eight.add(at.component(i));
+                assertTrue(at.component(i).h() >= 24, on + " leaves no room for two lines of text");
+            }
             for (int i = 0; i < 4; i++) {
                 build.add(at.tile(i));
             }
-            List<Area> eight = new ArrayList<>(build.subList(0, build.size() - 4));
             for (int i = 0; i < 8; i++) {
                 eight.add(at.tile(i, 8));
             }

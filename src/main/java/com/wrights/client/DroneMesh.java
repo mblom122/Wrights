@@ -99,6 +99,13 @@ public final class DroneMesh {
             }
         }
 
+        /** Takes back what turned the bone so far. */
+        void unturn(int bone) {
+            if (bone >= 0) {
+                Arrays.fill(this.rotation, bone * 3, bone * 3 + 3, 0.0F);
+            }
+        }
+
         /** Moves the bone and its children, in pixels. */
         public void move(int bone, float x, float y, float z) {
             if (bone < 0) {

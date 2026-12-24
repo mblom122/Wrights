@@ -3,6 +3,7 @@ package com.wrights.drone;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 import javax.annotation.Nullable;
 
@@ -20,6 +21,9 @@ import com.wrights.util.Messages;
  */
 public final class WrightActions {
     private static final Set<Integer> ACTIONS = Set.of(HangarOps.TAKE, HangarOps.SEND, HangarOps.REMOVE, HangarOps.UP, HangarOps.DOWN);
+
+    /** Stands for the item on the player's cursor, in place of a slot of the inventory. */
+    public static final int CURSOR = -1;
 
     private WrightActions() {
     }
@@ -74,6 +78,48 @@ public final class WrightActions {
             PlacedPortManage.batch(player, dimension(home), home.pos(), HangarOps.TAKE_MARKED, 0, bays);
         }
         return true;
+    }
+
+    /**
+     * Puts one item from the player's inventory in that slot of the wright. What was in the slot goes to the player. Nothing
+     * changes, and the player is told why, when the wright is out, the item does not belong there or the old one finds no room.
+     *
+     * @param from a slot of the player's inventory, or {@link #CURSOR}
+     */
+    public static boolean putModule(ServerPlayer player, Hangar home, UUID wright, ModuleSlot slot, int from) {
+        return change(player, home, wright, (swarm, bay) -> ModuleOps.put(player, swarm, bay, slot, from));
+    }
+
+    /** Takes what is in that slot of the wright to the player's inventory, under the same rules. */
+    public static boolean takeModule(ServerPlayer player, Hangar home, UUID wright, ModuleSlot slot) {
+        return change(player, home, wright, (swarm, bay) -> ModuleOps.take(player, swarm, bay, slot));
+    }
+
+    private interface Change {
+        Swarm of(Swarm swarm, int bay);
+    }
+
+    /** True when something was changed. */
+    private static boolean change(ServerPlayer player, Hangar home, UUID wright, Change change) {
+        int[] bay = bays(player, home, List.of(wright));
+        if (bay.length == 0) {
+            return false;
+        }
+        boolean[] changed = new boolean[1];
+        UnaryOperator<Swarm> on = swarm -> {
+            Swarm next = change.of(swarm, bay[0]);
+            changed[0] = next != swarm;
+            return next;
+        };
+        WrightportMenu menu = menu(player, home);
+        if (!home.placed()) {
+            HangarOps.changePort(player, home.kind(), home.index(), on);
+        } else if (menu != null) {
+            WrightportOps.change(player, menu, on);
+        } else {
+            PlacedPortManage.change(player, dimension(home), home.pos(), on);
+        }
+        return changed[0];
     }
 
     /** The bays those wrights are in now. Tells the player when there is none. */

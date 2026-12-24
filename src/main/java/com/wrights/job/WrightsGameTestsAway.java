@@ -59,7 +59,7 @@ public final class WrightsGameTestsAway {
     }
 
     /** Puts that wright on a job of the owner's. Its drone flies in the level, unless {@code flying} is false. */
-    private static BuildJob out(GameTestHelper helper, UUID owner, UUID unit, BlockPos home, boolean flying) {
+    static BuildJob out(GameTestHelper helper, UUID owner, UUID unit, BlockPos home, boolean flying) {
         var level = helper.getLevel();
         BlockPos site = helper.absolutePos(new BlockPos(1, 1, 1));
         var job = BuildJob.shape(owner, UUID.randomUUID(), level.dimension(), site, site);
@@ -78,7 +78,7 @@ public final class WrightsGameTestsAway {
         return job;
     }
 
-    private static void end(GameTestHelper helper, BuildJob job) {
+    static void end(GameTestHelper helper, BuildJob job) {
         var level = helper.getLevel();
         for (var hand : job.hands()) {
             if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone) {

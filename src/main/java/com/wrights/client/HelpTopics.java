@@ -35,6 +35,7 @@ public final class HelpTopics {
             new Topic("bind", "help.wrights.nav.bind"),
             new Topic("mining", "help.wrights.nav.mining"),
             new Topic("modules", "help.wrights.nav.modules"),
+            new Topic("carry", "help.wrights.nav.carry"),
             new Topic("jobs", "help.wrights.nav.jobs"),
             new Topic("work", "help.wrights.nav.work"),
             new Topic("ports", "help.wrights.nav.ports"),
@@ -190,6 +191,19 @@ public final class HelpTopics {
                     line("K", "Right-click"),
                     line("H", "help.wrights.modules.h3"),
                     line("P", "help.wrights.modules.p3")
+            };
+            case "carry" -> new Line[] {
+                    line("H", "help.wrights.carry.h1"),
+                    line("P", "help.wrights.carry.p1"),
+                    line("P", "help.wrights.carry.p_fit"),
+                    line("H", "help.wrights.carry.h2"),
+                    line("P", "help.wrights.carry.p_lift"),
+                    line("P", "help.wrights.carry.p_cost"),
+                    line("K", "Right-click|Ctrl+Scroll"),
+                    line("H", "help.wrights.carry.h3"),
+                    line("P", "help.wrights.carry.p_rules"),
+                    line("P", "help.wrights.carry.p_safe"),
+                    line("T", "help.wrights.carry.tip")
             };
             case "exchange" -> new Line[] {
                     line("H", "help.wrights.exchange.h1"),

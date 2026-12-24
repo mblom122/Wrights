@@ -23,6 +23,7 @@ record ResearchPicture(String tool, String item) {
             case MIRROR -> tool("mirror");
             case MINING -> tool("pit");
             case SCANNING -> tool("ore");
+            case CARRY -> item("carry_module");
             case MODULES -> item("controller");
             case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> item("basic_assembler");
             case RESEARCH_LAB -> item("research_lab");

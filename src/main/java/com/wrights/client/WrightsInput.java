@@ -375,6 +375,14 @@ public final class WrightsInput {
             undoLastJob(event.getEntity());
             return;
         }
+        if (CarryTool.active() && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            event.setUseBlock(TriState.FALSE);
+            event.setUseItem(TriState.FALSE);
+            useCarryClick(event.getEntity());
+            return;
+        }
         if (StorageTool.active() && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
@@ -518,6 +526,11 @@ public final class WrightsInput {
             useBuildClick(event.getEntity(), null, null, null);
             return;
         }
+        if (CarryTool.active() && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
+            useCarryClick(event.getEntity());
+            return;
+        }
         if (MineTool.active() && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
             // A block click reaches here a second time through the item; act once.
@@ -551,6 +564,19 @@ public final class WrightsInput {
                 return;
             }
             openToolMenu();
+        }
+    }
+
+    /** Reached from the block and again from the item in the hand; acts once a click. */
+    private static void useCarryClick(net.minecraft.world.entity.player.Player player) {
+        if (boundThisClick) {
+            return;
+        }
+        boundThisClick = true;
+        if (menuChord(player)) {
+            openToolMenu();
+        } else if (!HOLD_MENU.isOpen()) {
+            CarryTool.click(player);
         }
     }
 
@@ -917,6 +943,11 @@ public final class WrightsInput {
                         : com.wrights.blueprint.BlueprintTransforms.Op.ROTATE_CCW;
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new BlueprintPayloads.TransformBlueprint(WrightsClientState.buildId, op.ordinal()));
+                event.setCanceled(true);
+                return;
+            }
+            if (CarryTool.active() && CarryTool.carrying()) {
+                CarryTool.turn(event.getScrollDeltaY() > 0.0D ? 1 : -1);
                 event.setCanceled(true);
                 return;
             }

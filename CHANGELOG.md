@@ -44,6 +44,14 @@
 - **Docking leaves your view alone.** The game no longer switches to third person when new wrights fly in, and the hangar stays open. The setting Watch docking is gone.
 - **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
 
+- **New: Carry.** A wright from the Personal Wrightport you wear lifts one block with everything in it, such as a full chest, a machine or a spawner. It follows you, also to other dimensions, until you set the block down.
+  - Research Carry in the Tempest age and make a **Carry Module** in the Advanced Assembler. Hold it and right-click to fit it to a wright in the port you wear. Sneak and right-click takes it back.
+  - Carry is under Wrights in the Shift menu. Right-click lifts a block and right-click sets it down. A preview shows where and how it will stand, and Ctrl+scroll turns it.
+  - The wright stays behind you and to one side, out of your view and out of walls.
+  - A carried block is kept safe through logout, death and a crash. It waits until you wear a port with a wright that can carry it.
+  - A lift costs 500,000 FE by default. Servers can change `carryEnergy` or turn Carry off with `carryEnabled`, and packs can add blocks to the block tag `wrights:never_carry`.
+- **Wrights have module slots.** A wright keeps its modules when it is upgraded, made whole, sent between ports or called home. The Carry Module is the first one.
+
 - **New block: Coal Generator.** It burns furnace fuel and makes 40 FE per tick, 64,000 FE from one coal. Craft it from a furnace, Copper Plating, iron and redstone. It needs no research. It gives power to every machine, port and cable that touches it, and generators in a row work as one. The fire glows and smoke rises while it burns.
   - **Hotter Burn I, II and III** in the Research Lab take it to 80, 160 and 320 FE per tick, and to 80,000, 100,000 and 125,000 FE from one coal. Generators you have already placed get it too, and so does the Fuel Generator Module of your ports. The lamps on the generator show the level.
   - Servers can change every number: `coalGeneratorFePerTick`, `coalGeneratorFePerCoal`, `hotterBurn1FePerTick` to `hotterBurn3FePerCoal`, `coalGeneratorCapacity` and `hotterBurnFuelModule`.

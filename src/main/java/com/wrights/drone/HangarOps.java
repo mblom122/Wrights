@@ -528,6 +528,17 @@ public final class HangarOps {
         storePort(player, kind, index, swarm, rename(player, swarm, unit, name));
     }
 
+    /** Any other change to the wrights in that port. */
+    static void changePort(ServerPlayer player, int kind, int index, java.util.function.UnaryOperator<Swarm> change) {
+        ItemStack stack = WrightportPlaces.stack(player, kind, index);
+        if (!(stack.getItem() instanceof PersonalWrightportItem)) {
+            Messages.actionBar(player, "message.wrights.manage_missing");
+            return;
+        }
+        Swarm swarm = Swarm.from(stack);
+        storePort(player, kind, index, swarm, change.apply(swarm));
+    }
+
     private static boolean giveUnit(ServerPlayer player, Swarm.Unit unit) {
         return giveStack(player, WrightItem.stack(unit));
     }

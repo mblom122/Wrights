@@ -143,6 +143,8 @@ The configured values are base costs. Parts scale the cost of each block.
 
 Clearing a cell before placing adds the void cost to the placement cost before applying the part multiplier. Exchange pays only the swap cost. Mining with drops voided pays only the void cost.
 
+**Carry** costs `carryEnergy` (500,000 FE by default) for each block lifted, from the port you wear and carried energy items. A port holds 250,000 FE without Energy Upgrades. Carrying and setting down cost nothing.
+
 **Scan pulse** costs `energyScan` (20,000 FE by default) once per pulse. It draws from carried energy items. A scan uses neither the port's per-block limit nor a wright's part multiplier. Mining marked ores and digging access tunnels costs energy per block as usual.
 
 ## Mixing parts

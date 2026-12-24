@@ -72,6 +72,10 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.EPIC), PortModuleItem.Kind.FUSION));
 
+    public static final DeferredItem<WrightModuleItem> CARRY_MODULE = ITEMS.register("carry_module", () -> new WrightModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.RARE), WrightModuleItem.Kind.CARRY));
+
     /** What a Research Lab works through, one at a time: a kind for each age. The Scout sample keeps the name it had before there were ages. */
     public static final List<DeferredItem<ResearchSampleItem>> SAMPLES = samples();
 

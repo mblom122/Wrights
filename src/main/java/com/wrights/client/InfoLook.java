@@ -400,6 +400,8 @@ public final class InfoLook {
             } else {
                 lines.add(Component.translatable("menu.wrights.job_percent", WrightsClientState.percent(job), job.done(), job.total()));
             }
+        } else if (drone.carrying()) {
+            lines.add(Component.translatable("hud.wrights.info_wright_carry", com.wrights.drone.carry.CarryLook.name(drone.carryLook())));
         } else if (drone.waitReason() != DroneEntity.WAIT_HOME) {
             lines.add(Component.translatable("hud.wrights.info_wright_home").withStyle(ChatFormatting.AQUA));
         }

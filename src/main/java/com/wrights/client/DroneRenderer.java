@@ -55,7 +55,7 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
         pose.translate(-0.5F, -WrightModel.BOTTOM / 16.0F, -0.5F);
         // Place/Exchange outbound: place material. Mine / Exchange after swap (void off): haul. Home: carried.
         WrightModel.State state = new WrightModel.State(age / 20.0, age * 40.0F, entity.grip(partialTick), entity.displayCargo(),
-                entity.level(), entity.getId());
+                entity.level(), entity.getId(), CarryDraw.of(entity));
         WrightModel.render(pose, buffers, entity.parts(), state, light);
         pose.popPose();
         super.render(entity, yaw, partialTick, pose, buffers, light);

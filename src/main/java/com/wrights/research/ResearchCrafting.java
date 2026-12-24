@@ -61,6 +61,9 @@ public final class ResearchCrafting {
                 case APEX -> ResearchNode.APEX_SOLAR_PANEL;
             };
         }
+        if (item instanceof com.wrights.item.WrightModuleItem module) {
+            return module.kind().research();
+        }
         if (item == ModItems.FUSION_CORE_MODULE.get()) {
             return ResearchNode.FUSION_CORE;
         }
@@ -151,6 +154,11 @@ public final class ResearchCrafting {
                     any.add(Research.partNode(slot, tier));
                 }
             }
+        }
+        if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.TEMPEST - 1).get() || item == ModItems.LIFT_COIL.get()
+                || item == ModItems.SWARM_THREAD.get() || item == ModItems.RESONANCE_CRYSTAL.get()) {
+            // The Carry Module is made of these, and its project needs no project for a Tempest part.
+            any.add(ResearchNode.CARRY);
         }
         if (item == ModItems.RESONANCE_CRYSTAL.get()) {
             // The Advanced Assembler is made with one too, and its project needs none of the others. It is the one to name first.

@@ -262,6 +262,16 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         return new Swarm(List.copyOf(next), assign, bays);
     }
 
+    public Swarm withModules(int index, WrightModules modules) {
+        if (index < 0 || index >= units.size() || WrightModules.of(units.get(index)).equals(modules)) {
+            return this;
+        }
+        List<Unit> next = new ArrayList<>(units);
+        Unit unit = next.get(index);
+        next.set(index, new Unit(unit.id(), unit.parts(), unit.name(), modules.in(unit.extra())));
+        return new Swarm(List.copyOf(next), assign, bays);
+    }
+
     public Swarm withName(int index, String name) {
         if (index < 0 || index >= units.size()) {
             return this;

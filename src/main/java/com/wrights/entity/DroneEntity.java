@@ -49,6 +49,9 @@ public class DroneEntity extends Entity {
     /** Entity id of the player whose worn port this wright is passing through right now, or -1. */
     private static final EntityDataAccessor<Integer> PACK_OWNER = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
 
+    /** What a wright that carries a block for its player shows, see {@link com.wrights.drone.carry.CarryLook}; else empty. */
+    private static final EntityDataAccessor<CompoundTag> CARRY = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.COMPOUND_TAG);
+
     /** Not waiting — actively flying to or placing the current block. */
     public static final int WAIT_NONE = 0;
     public static final int WAIT_FLOOR = 1;
@@ -70,6 +73,8 @@ public class DroneEntity extends Entity {
     /** Client only: Fabricator Head closure this tick and last tick, see {@link #grip(float)}. */
     private float grip;
     private float gripO;
+    /** Client only: it carried a block for a player last tick. */
+    private boolean carried;
     /** Client only: {@link #dockShrink()} at a worn port this tick and last tick, see {@link #portal(float)}. */
     private float portal;
     private float portalO;
@@ -407,6 +412,32 @@ public class DroneEntity extends Entity {
         builder.define(RETURNING, false);
         builder.define(DOCK_SHRINK, 0.0F);
         builder.define(PACK_OWNER, -1);
+        builder.define(CARRY, new CompoundTag());
+    }
+
+    /** Shows a block carried for this player. {@link com.wrights.drone.carry.CarryFollow} moves it from now on. */
+    public void carry(UUID owner, UUID unit, CompoundTag look) {
+        this.ownerId = owner;
+        this.unitId = unit;
+        this.entityData.set(CARRY, look);
+    }
+
+    public void letGo() {
+        this.entityData.set(CARRY, new CompoundTag());
+    }
+
+    public boolean carrying() {
+        return !this.entityData.get(CARRY).isEmpty();
+    }
+
+    public CompoundTag carryLook() {
+        return this.entityData.get(CARRY);
+    }
+
+    /** One that carries is made again when its player is back; the block is in the carry list. */
+    @Override
+    public boolean shouldBeSaved() {
+        return !carrying() && super.shouldBeSaved();
     }
 
     private void setReturning(boolean value) {
@@ -706,8 +737,14 @@ public class DroneEntity extends Entity {
         this.setNoGravity(true);
         this.setDeltaMovement(Vec3.ZERO);
         if (this.level().isClientSide) {
+            boolean carries = carrying();
+            if (this.carried && !carries && displayCargo().isEmpty()) {
+                // Set down. The claw was open already, and a light would close on nothing.
+                this.grip = 0.0F;
+            }
+            this.carried = carries;
             this.gripO = this.grip;
-            this.grip = Mth.approach(this.grip, displayCargo().isEmpty() ? 0.0F : 1.0F, GRIP_STEP);
+            this.grip = Mth.approach(this.grip, displayCargo().isEmpty() && !carries ? 0.0F : 1.0F, GRIP_STEP);
             float inside = packOwner() >= 0 ? dockShrink() : 0.0F;
             this.portalO = this.tickCount <= 1 ? inside : this.portal;
             this.portal = inside;
@@ -718,6 +755,12 @@ public class DroneEntity extends Entity {
         }
         if (this.unitId != null) {
             com.wrights.job.WrightFlights.noteFlyer(this.unitId, this);
+        }
+        if (carrying()) {
+            if (!com.wrights.drone.carry.CarryFollow.keeps(this)) {
+                this.discard();
+            }
+            return;
         }
         if (this.launchTicks > 0) {
             this.launchTicks--;

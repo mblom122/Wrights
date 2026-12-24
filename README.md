@@ -25,6 +25,7 @@ A **Coal Generator** burns furnace fuel and makes power for what touches it, and
 - **Mining** unlocks Quarry, Tunnel and Stairs. Research Scanning after it to find and mine ores.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
 - A new port starts empty. By default, it has four bays and can store 250,000 FE. Research and fit Wright Bay Upgrades and Energy Upgrades to reach ten bays and 1,000,000 FE. See [Wrightport energy](ENERGY.md) for modules, block costs and server settings.
+- Research **Carry** in the Tempest age to let a wright lift one block with everything in it and bring it along. See [Carry](#carry).
 
 Creative mode and a Creative Wright Controller bypass research. The server can also disable research.
 
@@ -43,6 +44,16 @@ With the controller in hand, **Ctrl + Shift + scroll** switches between Build, J
 **Exchange** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
 
 When a job runs out of blocks or energy, its crew flies home. The job waits for supplies and resumes automatically.
+
+## Carry
+
+A wright from the Personal Wrightport you wear can lift one block with its contents, such as a full chest, a machine or a spawner, and follow you until you set it down.
+
+1. Research **Carry** and make a **Carry Module** in the Advanced Assembler.
+2. Hold the module and right-click to fit it to a wright in the port you wear. Sneak and right-click takes it back.
+3. Hold **Shift** with the controller, open Wrights and choose Carry. Right-click a block to lift it, and right-click where it shall stand. **Ctrl + scroll** turns it.
+
+By default a lift costs 500,000 FE (`carryEnergy`), more than a port holds without Energy Upgrades. Energy items you carry count too. Carrying and setting down are free. Blocks that are part of something larger, unbreakable blocks and blocks where you may not build stay where they are. Packs can add more to the block tag `wrights:never_carry`. The world keeps a carried block safe through logout and death. `carryEnabled` turns Carry off; a block that is already carried can still be set down.
 
 ## Jobs and storage
 

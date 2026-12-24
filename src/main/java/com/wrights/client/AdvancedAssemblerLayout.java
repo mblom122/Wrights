@@ -2,6 +2,7 @@ package com.wrights.client;
 
 import com.wrights.drone.WrightTier;
 import com.wrights.menu.AdvancedAssemblerMenu;
+import com.wrights.recipe.AssemblerRecipe;
 
 /**
  * Where things are on the Advanced Assembler's screen. The slots in the middle have one size, so on a small window the wright
@@ -61,6 +62,12 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
 
     Area tier(int tier) {
         return new Area(tiers.x, tiers.y + (tier - 1) * tierStep, tiers.w, tierHeight);
+    }
+
+    /** One of the components, which are more than the tiers and so may be lower. */
+    Area component(int index) {
+        int height = Math.min(tierHeight, tiers.h / AssemblerRecipe.SHOWN - 4);
+        return new Area(tiers.x, tiers.y + index * (height + 4), tiers.w, height);
     }
 
     Area tab(int index) {

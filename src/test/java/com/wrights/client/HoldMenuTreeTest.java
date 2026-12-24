@@ -77,7 +77,8 @@ class HoldMenuTreeTest {
         assertEquals(10, level("build", "shape").size());
         assertEquals(List.of("floor", "wall", "pillar", "beam", "circle"), ids(level("build", "swap")));
         assertEquals(List.of("blocks", "blueprints"), ids(level("build", "mirror")));
-        assertEquals(List.of("jobs", "info", "link", "storage"), ids(level("wrights")));
+        assertEquals(List.of("jobs", "info", "link", "storage", "carry"), ids(level("wrights")));
+        assertEquals(List.of("pick_up", "drop"), ids(level("wrights", "carry")));
         assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores"), ids(level("dig")));
     }
 
@@ -135,7 +136,7 @@ class HoldMenuTreeTest {
 
     @Test
     void aGroupWithNothingInItIsHidden() {
-        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "wrights/jobs", "wrights/info", "wrights/link", "wrights/storage"));
+        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "wrights/jobs", "wrights/info", "wrights/link", "wrights/storage", "wrights/carry"));
         assertEquals(List.of("place", "shape", "copy", "swap"), ids(level("build")));
         assertEquals(List.of("build", "dig"), ids(level()));
         player.off.addAll(List.of("build/place", "build/shape", "build/copy", "build/swap"));
@@ -167,6 +168,22 @@ class HoldMenuTreeTest {
         find(level(), "wrights").select().run();
         find(level("build", "place"), "bridge").select().run();
         assertEquals(List.of("wrights/link", "build/place/bridge"), player.picked);
+    }
+
+    @Test
+    void whileAWrightCarriesCarryStandsOnDrop() {
+        player.last.put("wrights", "carry");
+        player.locks.put("wrights/carry/pick_up", "drop first");
+        assertEquals(List.of("drop", "pick_up"), ids(level("wrights", "carry")));
+        find(level(), "wrights").select().run();
+        assertEquals("wrights/carry", player.using);
+        player.using = "wrights/carry/drop";
+        HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
+        menu.open();
+        menu.enter();
+        assertEquals("carry", menu.entries().get(menu.selected()).id());
+        menu.enter();
+        assertEquals("drop", menu.entries().get(menu.selected()).id());
     }
 
     @Test

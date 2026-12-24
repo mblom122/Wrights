@@ -58,6 +58,12 @@ public final class ModDataComponents {
                     .persistent(Loadout.CODEC)
                     .networkSynchronized(Loadout.STREAM_CODEC));
 
+    /** What is in a wright's module slots. Absent while all are empty. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<com.wrights.drone.WrightModules>> WRIGHT_MODULES =
+            DATA_COMPONENTS.registerComponentType("wright_modules", builder -> builder
+                    .persistent(com.wrights.drone.WrightModules.CODEC)
+                    .networkSynchronized(com.wrights.drone.WrightModules.STREAM_CODEC));
+
     /** Rotor tier on wright items saved before parts. Registered so those stacks still load; read once into {@link #WRIGHT_PARTS}. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> RETIRED_WRIGHT_TIER =
             DATA_COMPONENTS.registerComponentType("wright_tier", builder -> builder

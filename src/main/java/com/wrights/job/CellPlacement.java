@@ -647,7 +647,7 @@ public final class CellPlacement {
         return job.voidBlocks();
     }
 
-    static boolean allowBreak(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
+    public static boolean allowBreak(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
         var event = new BlockEvent.BreakEvent(level, pos, state, player);
         NeoForge.EVENT_BUS.post(event);
         return !event.isCanceled() && level.getBlockState(pos).equals(state);
@@ -668,7 +668,7 @@ public final class CellPlacement {
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
     }
 
-    static boolean canBuild(ServerPlayer player, ServerLevel level, BlockPos pos) {
+    public static boolean canBuild(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (player.isSpectator()) {
             return false;
         }

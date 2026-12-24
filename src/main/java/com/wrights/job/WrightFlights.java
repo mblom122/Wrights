@@ -74,6 +74,10 @@ public final class WrightFlights {
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         Set<UUID> seen = new HashSet<>();
+        DroneEntity carrier = com.wrights.drone.carry.CarryFollow.wright(player.getUUID());
+        if (carrier != null && seen.add(carrier.unitId())) {
+            spots.add(new BlueprintPayloads.WrightSpot(carrier.unitId(), carrier.level().dimension().location().toString(), carrier.blockPosition(), 0));
+        }
         int now = returnClock;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (job.finished()) {

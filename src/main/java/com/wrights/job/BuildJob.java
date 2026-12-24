@@ -1272,6 +1272,17 @@ public final class BuildJob {
         refunds.add(Math.min(Math.max(0, index), refunds.size()), refund);
     }
 
+    /** Undo leaves this place alone from now on: what stands there, or stood there, was moved by the player. */
+    public boolean forgetPlaced(BlockPos worldPos) {
+        int before = refunds.size();
+        refunds.removeIf(refund -> min.offset(refund.x(), refund.y(), refund.z()).equals(worldPos));
+        int gone = before - refunds.size();
+        if (undoing) {
+            skipped += gone;
+        }
+        return gone > 0;
+    }
+
     public boolean hasRefunds() {
         return !refunds.isEmpty();
     }

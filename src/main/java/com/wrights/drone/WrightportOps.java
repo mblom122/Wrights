@@ -70,6 +70,23 @@ public final class WrightportOps {
         open.broadcastChanges();
     }
 
+    /** Any other change to the wrights in the port of that menu, by whoever may use it. */
+    static void change(ServerPlayer player, WrightportMenu menu, java.util.function.UnaryOperator<Swarm> change) {
+        if (player.containerMenu != menu || !(player.level().getBlockEntity(menu.pos()) instanceof WrightportBlockEntity port)) {
+            return;
+        }
+        Swarm swarm = port.swarm();
+        Swarm next = change.apply(swarm);
+        if (next == swarm) {
+            return;
+        }
+        if (port.owner() == null) {
+            port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+        }
+        port.setSwarm(next);
+        menu.broadcastChanges();
+    }
+
     /**
      * Shift-click a wright item from the hangar player inventory into the first free bay slot.
      * Shrinks {@code stack} by one on success.

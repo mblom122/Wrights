@@ -34,6 +34,7 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.LIFT_COIL.get());
                 output.accept(ModItems.SWARM_THREAD.get());
                 output.accept(ModItems.RESONANCE_CRYSTAL.get());
+                output.accept(ModItems.CARRY_MODULE.get());
                 output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
                 output.accept(ModItems.ENERGY_UPGRADE.get());
                 output.accept(ModItems.BAY_UPGRADE.get());

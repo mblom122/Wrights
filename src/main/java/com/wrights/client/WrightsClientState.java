@@ -53,7 +53,9 @@ public final class WrightsClientState {
         /** Mining: Quarry and Dig with me. After the others, so the ordinals the server sends for them stay put. */
         MINE,
         /** Tagging chests for sorting. The server never sends it. */
-        STORAGE
+        STORAGE,
+        /** A wright lifts one block and sets it down, see {@link CarryTool}. */
+        CARRY
     }
 
     public static Mode mode = Mode.NONE;
@@ -766,6 +768,7 @@ public final class WrightsClientState {
             case INFO -> 5;
             case LINK -> 6;
             case MINE -> 7;
+            case CARRY -> 8;
             default -> 0;
         };
         if (modeId == 0) {
@@ -854,6 +857,7 @@ public final class WrightsClientState {
     static void resetSession(Minecraft minecraft) {
         Research.resetClient();
         MineTool.stop();
+        CarryTool.forget();
         OreMap.clear();
         clearLocal();
         clearBuildAims();
@@ -992,6 +996,10 @@ public final class WrightsClientState {
             enterMine();
             return;
         }
+        if (last == 8 && CarryTool.allowed()) {
+            enterCarry();
+            return;
+        }
         if (last == 2 && WrightsConfig.allowPlace()) {
             java.util.UUID id = net.minecraft.Util.NIL_UUID;
             String raw = com.wrights.WrightsClientConfig.LAST_BUILD.get();
@@ -1040,6 +1048,10 @@ public final class WrightsClientState {
      * the project was taken away. Place takes over, or the first tool the server allows.
      */
     static void leaveLockedTool() {
+        if (mode == Mode.CARRY && !CarryTool.allowed()) {
+            enterOpenTool();
+            return;
+        }
         ResearchNode needed = toolResearch();
         if (needed != null && Research.clientReady() && !BuildModes.known(needed)) {
             enterOpenTool();
@@ -1185,6 +1197,15 @@ public final class WrightsClientState {
         updateFlags();
     }
 
+    public static void enterCarry() {
+        leaveCapture();
+        mode = Mode.CARRY;
+        clearBuildAims();
+        clearPortChestAim();
+        updateFlags();
+        rememberMode();
+    }
+
     /** Mining mode. Dig with me always starts switched off. */
     public static void enterMine() {
         leaveCapture();
@@ -1238,9 +1259,9 @@ public final class WrightsClientState {
 
     /**
      * Controller scroll tasks, in scroll order. Manage is only on the B menu now.
-     * Ids: 0 Building, 1 Jobs, 2 Info, 3 Link, 4 Mining.
+     * Ids: 0 Building, 1 Jobs, 2 Info, 3 Link, 4 Mining, 5 Carry.
      */
-    /** Main modes the server allows, in the Shift menu's order. 0 Build, 1 Jobs, 2 Info, 3 Link, 4 Mining. */
+    /** Main modes the server allows, in the Shift menu's order. 0 Build, 1 Jobs, 2 Info, 3 Link, 5 Storage, 6 Carry, 4 Mining. */
     public static int[] mainModeIds() {
         return mainModes();
     }
@@ -1257,6 +1278,7 @@ public final class WrightsClientState {
             case LINK -> 3;
             case MINE -> 4;
             case STORAGE -> 5;
+            case CARRY -> 6;
             default -> -1;
         };
     }
@@ -1278,6 +1300,9 @@ public final class WrightsClientState {
         if (WrightsConfig.allowLink()) {
             count++;
         }
+        if (CarryTool.allowed()) {
+            count++;
+        }
         if (StorageTool.allowed()) {
             count++;
         }
@@ -1297,6 +1322,9 @@ public final class WrightsClientState {
         }
         if (StorageTool.allowed()) {
             modes[n++] = 5;
+        }
+        if (CarryTool.allowed()) {
+            modes[n++] = 6;
         }
         if (WrightsConfig.allowMining()) {
             modes[n++] = 4;
@@ -1325,6 +1353,7 @@ public final class WrightsClientState {
             case LINK -> 3;
             case MINE -> 4;
             case STORAGE -> 5;
+            case CARRY -> 6;
             default -> -1;
         };
         int at = 0;
@@ -1350,6 +1379,8 @@ public final class WrightsClientState {
             enterMine();
         } else if (next == 5) {
             enterStorage();
+        } else if (next == 6) {
+            enterCarry();
         } else {
             enterLink();
         }
@@ -1566,6 +1597,7 @@ public final class WrightsClientState {
             boolean keepTask = previous == Mode.JOBS || previous == Mode.MANAGE
                     || previous == Mode.INFO || previous == Mode.LINK
                     || previous == Mode.MINE || previous == Mode.STORAGE
+                    || previous == Mode.CARRY
                     || previous == Mode.BUILD;
             if (incoming == Mode.NONE && keepTask) {
                 cornerA = null;
