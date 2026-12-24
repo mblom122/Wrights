@@ -50,6 +50,11 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
     private static final int TOOL_AREA = 0;
     private static final int TOOL_BIND = 1;
     private static final int TOOL_FIND = 2;
+    /** The button under the port tools that opens the Storage page of this port. */
+    private static final int STORAGE_X = 21;
+    private static final int STORAGE_Y = 225;
+    private static final int STORAGE_W = 70;
+    private static final int STORAGE_H = 13;
 
     private final WrightManagePanel manage = new WrightManagePanel();
     private boolean energyKnown;
@@ -252,6 +257,10 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         for (int k = 0; k < 3; k++) {
             HangarSpec.tool(graphics, leftPos + TOOL_X + k * TOOL_STEP, topPos + TOOL_Y, k, enabled[k], active[k], hover == k);
         }
+        if (StorageTool.allowed()) {
+            PixelUi.button(graphics, leftPos + STORAGE_X, topPos + STORAGE_Y, STORAGE_W, STORAGE_H, "STORAGE", PixelUi.CYAN, overStorage(mouseX, mouseY),
+                    StorageTool.lockedKey() == null);
+        }
     }
 
     private int toolAt(double mouseX, double mouseY) {
@@ -261,6 +270,10 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
             }
         }
         return -1;
+    }
+
+    private boolean overStorage(double mouseX, double mouseY) {
+        return StorageTool.allowed() && PixelUi.in(mouseX, mouseY, leftPos + STORAGE_X, topPos + STORAGE_Y, STORAGE_W, STORAGE_H);
     }
 
     private boolean overEnergy(double mouseX, double mouseY) {
@@ -303,6 +316,9 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         if (tool == TOOL_FIND) {
             return Component.translatable("screen.wrights.help_find");
         }
+        if (overStorage(mouseX, mouseY)) {
+            return Component.translatable("screen.wrights.help_storage");
+        }
         if (overEnergy(mouseX, mouseY)) {
             return Component.translatable("screen.wrights.help_energy");
         }
@@ -334,6 +350,10 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
     }
 
     private boolean clickTool(double mouseX, double mouseY) {
+        if (overStorage(mouseX, mouseY)) {
+            StorageTool.openPage(menu.pos());
+            return true;
+        }
         int hit = toolAt(mouseX, mouseY);
         if (hit < 0) {
             return false;

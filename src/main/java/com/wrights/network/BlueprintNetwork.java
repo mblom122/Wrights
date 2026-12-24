@@ -34,7 +34,8 @@ public final class BlueprintNetwork {
         // Raise when a payload's fields change, so a client on another version is refused at login, not mid-game.
         // 2: MaterialsRequest carries the placed spot and supply order.
         // 3: Research is sent by the names of its projects.
-        PayloadRegistrar registrar = event.registrar("3");
+        // 4: A tagged chest is sent with its name.
+        PayloadRegistrar registrar = event.registrar("4");
         CarryPayloads.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
         registrar.playToServer(BlueprintPayloads.LibraryMove.TYPE, BlueprintPayloads.LibraryMove.STREAM_CODEC, BlueprintNetwork::libraryMove);
@@ -146,6 +147,17 @@ public final class BlueprintNetwork {
         registrar.playToClient(UpgradePayloads.Answer.TYPE, UpgradePayloads.Answer.STREAM_CODEC, BlueprintNetwork::clientUpgradeAnswer);
         registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
         registrar.playToClient(StoragePayloads.Tags.TYPE, StoragePayloads.Tags.STREAM_CODEC, BlueprintNetwork::clientStorageTags);
+        registrar.playToServer(StoragePayloads.PageAsk.TYPE, StoragePayloads.PageAsk.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.ask((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.PageRename.TYPE, StoragePayloads.PageRename.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.rename((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.PageSet.TYPE, StoragePayloads.PageSet.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.set((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.PageToggle.TYPE, StoragePayloads.PageToggle.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.toggle((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.PageWant.TYPE, StoragePayloads.PageWant.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.want((ServerPlayer) context.player(), payload)));
+        registrar.playToClient(StoragePayloads.PageView.TYPE, StoragePayloads.PageView.STREAM_CODEC, BlueprintNetwork::clientStoragePage);
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
@@ -860,6 +872,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyWrightSpots(payload));
+    }
+
+    private static void clientStoragePage(StoragePayloads.PageView payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.StorageTool.hearPage(payload));
     }
 
     private static void clientStorageTags(StoragePayloads.Tags payload, IPayloadContext context) {

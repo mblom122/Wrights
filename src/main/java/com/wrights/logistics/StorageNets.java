@@ -10,6 +10,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -165,6 +166,80 @@ public final class StorageNets {
         ChestTag next = edit.apply(tag);
         ledger.put(next);
         return new Result(Outcome.OK, next);
+    }
+
+    /** The version written into a carried tag, so later versions can still read it. */
+    private static final int CARRIED_VERSION = 1;
+
+    /**
+     * Takes the tag off the chest at a block, for when the chest itself is taken out of the world, and gives it back
+     * as data to keep: the role, the filter with any request lines, the priority, the name and the owner. Hauls that
+     * fetch from or carry to the chest are ended. {@link #putTag} puts it on a chest again, in any level.
+     *
+     * @return the tag as data, with its version under "v"; empty when the chest has no tag
+     */
+    public static CompoundTag takeTag(ServerLevel level, BlockPos pos) {
+        ChestTag tag = tagAt(level, pos);
+        if (tag == null) {
+            return new CompoundTag();
+        }
+        MinecraftServer server = level.getServer();
+        StorageLedger.get(server).remove(tag.pos());
+        // After the tag is gone, so that nothing a wright carries is put back into the chest that is leaving.
+        HaulFleet.endAt(server, tag.pos());
+        CompoundTag data = new CompoundTag();
+        data.putInt("v", CARRIED_VERSION);
+        data.putString("role", tag.role().id());
+        data.put("filter", tag.filter().save());
+        data.putInt("priority", tag.priority());
+        data.putString("name", tag.name());
+        data.putUUID("owner", tag.owner());
+        sync(server, tag.owner());
+        return data;
+    }
+
+    /**
+     * Puts a tag that {@link #takeTag} gave on the chest at a block. The owner is kept. The chest joins the net of
+     * the owner's nearest placed port that covers the new place, and the owner's personal net when there is none.
+     * The owner need not be online or near: the chest was theirs before it was moved.
+     *
+     * @return false, with nothing changed, when the data is empty, damaged or from a newer version, the block is not
+     *         loaded or holds no items, the chest already has a tag, or the tag had no owner and no port covers the place
+     */
+    public static boolean putTag(ServerLevel level, BlockPos pos, CompoundTag data) {
+        if (level == null || pos == null || data == null || data.isEmpty() || data.getInt("v") < 1 || data.getInt("v") > CARRIED_VERSION
+                || !data.hasUUID("owner")) {
+            return false;
+        }
+        ChestRole role = ChestRole.byId(data.getString("role"));
+        if (role == null || !level.isLoaded(pos) || ItemAccess.at(level, pos) == null) {
+            return false;
+        }
+        MinecraftServer server = level.getServer();
+        StorageLedger ledger = StorageLedger.get(server);
+        GlobalPos spot = ChestSpots.normal(level, pos);
+        if (ledger.tag(spot) != null) {
+            return false;
+        }
+        UUID owner = data.getUUID("owner");
+        BlockPos home = WrightHomes.closestPort(level, pos, owner, true);
+        if (home == null && owner.equals(ChestTag.NOBODY)) {
+            // Nobody's chest belongs to a port without an owner, and has no personal net to fall back on.
+            return false;
+        }
+        ledger.put(new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), owner, home == null ? null : GlobalPos.of(level.dimension(), home.immutable()),
+                role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false));
+        StorageIndex.look(server, ledger, spot);
+        sync(server, owner);
+        return true;
+    }
+
+    /** Sends the owner their tags again when they are online. */
+    private static void sync(MinecraftServer server, UUID owner) {
+        ServerPlayer player = server.getPlayerList().getPlayer(owner);
+        if (player != null) {
+            StorageSync.push(player);
+        }
     }
 
     /** The tag of the chest at a block, asked through either half of a double chest. Null without one. */

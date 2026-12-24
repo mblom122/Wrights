@@ -1,5 +1,9 @@
 package com.wrights.client;
 
+import java.util.ArrayList;
+import java.util.List;
+import javax.annotation.Nullable;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
@@ -13,8 +17,8 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.network.StoragePayloads;
 
 /**
- * The small tag over each of the player's tagged chests while the controller is held: the role in its colour,
- * and under it what the chest is for. A chest without a tag shows nothing.
+ * The small tag over each of the player's tagged chests while the controller is held: the name the player gave
+ * the chest when it has one, the role in its colour, and under it what the chest is for. A chest without a tag shows nothing.
  */
 final class StorageTags {
     /** Tags further away than this are not drawn. */
@@ -45,15 +49,13 @@ final class StorageTags {
                 continue;
             }
             float scale = SCALE * (float) Math.min(MOST, Math.max(1.0D, distance / NEAR));
-            Component summary = StorageTool.summary(tag);
+            List<Line> lines = lines(tag, StorageTool.summary(tag));
             pose.pushPose();
-            pose.translate(top.x - camera.x, top.y - camera.y + 0.3D + LINE * scale * (summary == null ? 1 : 2), top.z - camera.z);
+            pose.translate(top.x - camera.x, top.y - camera.y + 0.3D + LINE * scale * lines.size(), top.z - camera.z);
             pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
             pose.scale(scale, -scale, scale);
-            Component role = Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role())));
-            line(minecraft.font, role, 0, StorageTool.color(tag.role()), pose, buffers);
-            if (summary != null) {
-                line(minecraft.font, summary, LINE, HoloStyle.LIGHT_CYAN, pose, buffers);
+            for (int i = 0; i < lines.size(); i++) {
+                line(minecraft.font, lines.get(i).text(), i * LINE, lines.get(i).color(), pose, buffers);
             }
             pose.popPose();
             any = true;
@@ -61,6 +63,22 @@ final class StorageTags {
         if (any) {
             buffers.endBatch();
         }
+    }
+
+    record Line(Component text, int color) {
+    }
+
+    /** The lines of one tag from the top: the chest's own name when it has one, its role, and what it is for when that says something. */
+    static List<Line> lines(StoragePayloads.TagView tag, @Nullable Component summary) {
+        List<Line> lines = new ArrayList<>();
+        if (!tag.name().isBlank()) {
+            lines.add(new Line(Component.literal(tag.name()), HoloStyle.TEXT));
+        }
+        lines.add(new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role())));
+        if (summary != null) {
+            lines.add(new Line(summary, HoloStyle.LIGHT_CYAN));
+        }
+        return lines;
     }
 
     private static void line(Font font, Component text, float y, int color, PoseStack pose, MultiBufferSource buffers) {

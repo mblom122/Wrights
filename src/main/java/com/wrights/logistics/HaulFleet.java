@@ -58,6 +58,24 @@ public final class HaulFleet {
         }
     }
 
+    /**
+     * Ends every haul that fetches from or carries to this chest, for when the chest is taken away. What a wright
+     * already carries is put away as {@link #end} does. A haul whose port is not loaded is left: it finds the chest gone
+     * when it gets there.
+     */
+    public static void endAt(MinecraftServer server, GlobalPos chest) {
+        StorageLedger ledger = StorageLedger.get(server);
+        for (HaulTrip trip : List.copyOf(ledger.trips())) {
+            if (!trip.source().equals(chest) && !trip.target().equals(chest)) {
+                continue;
+            }
+            ServerLevel level = server.getLevel(trip.port().dimension());
+            if (level != null && level.isLoaded(trip.port().pos())) {
+                end(server, ledger, level, trip);
+            }
+        }
+    }
+
     private static void step(MinecraftServer server, StorageLedger ledger, HaulTrip trip) {
         ServerLevel level = server.getLevel(trip.port().dimension());
         BlockPos home = trip.port().pos();

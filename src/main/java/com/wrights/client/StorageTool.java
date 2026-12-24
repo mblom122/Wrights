@@ -66,6 +66,28 @@ public final class StorageTool {
         }
     }
 
+    /** The server's answer to the Storage page. */
+    /**
+     * Opens the Storage page for the net of the placed port at this block in the player's world: the one call behind
+     * a port screen's Storage button. A port with no tagged chest yet opens the same page with an empty list and its
+     * "+ Tag a chest" button.
+     *
+     * @return false when nothing opened: chest sorting is off or locked, or there is no world
+     */
+    public static boolean openPage(BlockPos port) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || !allowed() || lockedKey() != null) {
+            return false;
+        }
+        minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        minecraft.setScreen(MainMenu.storage(net.minecraft.core.GlobalPos.of(minecraft.level.dimension(), port)));
+        return true;
+    }
+
+    public static void hearPage(StoragePayloads.PageView view) {
+        StoragePage.hear(view);
+    }
+
     static List<StoragePayloads.TagView> tags() {
         return tags;
     }

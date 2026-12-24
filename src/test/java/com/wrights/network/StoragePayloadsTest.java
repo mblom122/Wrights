@@ -9,6 +9,7 @@ import java.util.Optional;
 import io.netty.buffer.Unpooled;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.Test;
 
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.ChestTag;
+import com.wrights.logistics.StorageBoard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -75,12 +78,12 @@ class StoragePayloadsTest {
         wanted.put(COAL, 64);
         wanted.put(IRON, 16);
         var tags = new StoragePayloads.Tags(List.of(
-                new StoragePayloads.TagView(POS, Optional.of(POS.east()), ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of(ORES)), 2),
-                new StoragePayloads.TagView(POS.above(), Optional.empty(), ChestRole.STORAGE, ChestFilter.remember(List.of(COAL, IRON)), 0),
-                new StoragePayloads.TagView(POS.below(), Optional.empty(), ChestRole.STORAGE, ChestFilter.remember(List.of()), 0),
-                new StoragePayloads.TagView(POS.north(), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), -1),
-                new StoragePayloads.TagView(POS.south(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(wanted), 0),
-                new StoragePayloads.TagView(POS.west(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(Map.of()), 0)));
+                new StoragePayloads.TagView(POS, Optional.of(POS.east()), ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of(ORES)), 2, "Metals"),
+                new StoragePayloads.TagView(POS.above(), Optional.empty(), ChestRole.STORAGE, ChestFilter.remember(List.of(COAL, IRON)), 0, ""),
+                new StoragePayloads.TagView(POS.below(), Optional.empty(), ChestRole.STORAGE, ChestFilter.remember(List.of()), 0, ""),
+                new StoragePayloads.TagView(POS.north(), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), -1, ""),
+                new StoragePayloads.TagView(POS.south(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(wanted), 0, ""),
+                new StoragePayloads.TagView(POS.west(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(Map.of()), 0, "")));
         assertEquals(tags, sent(StoragePayloads.Tags.STREAM_CODEC, tags));
     }
 
@@ -88,8 +91,96 @@ class StoragePayloadsTest {
     void noMoreTagsThanTheCapAreSent() {
         List<StoragePayloads.TagView> many = new ArrayList<>();
         for (int i = 0; i < StoragePayloads.MAX_TAGS + 10; i++) {
-            many.add(new StoragePayloads.TagView(POS.above(i), Optional.empty(), ChestRole.SUPPLY, ChestFilter.any(), 0));
+            many.add(new StoragePayloads.TagView(POS.above(i), Optional.empty(), ChestRole.SUPPLY, ChestFilter.any(), 0, ""));
         }
         assertEquals(many.subList(0, StoragePayloads.MAX_TAGS), sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(many)).tags());
+    }
+
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension(String name) {
+        return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, ResourceLocation.parse("minecraft:" + name));
+    }
+
+    private static GlobalPos at(int x) {
+        return GlobalPos.of(dimension("overworld"), new BlockPos(x, 64, -7));
+    }
+
+    @Test
+    void thePageAsksForAPortOrThePersonalNet() {
+        var port = new StoragePayloads.PageAsk(Optional.of(GlobalPos.of(dimension("the_nether"), POS)), false, 3);
+        assertEquals(port, sent(StoragePayloads.PageAsk.STREAM_CODEC, port));
+        var auto = new StoragePayloads.PageAsk(Optional.empty(), true, 0);
+        assertEquals(auto, sent(StoragePayloads.PageAsk.STREAM_CODEC, auto));
+        assertEquals(StorageBoard.MAX_PAGES - 1, sent(StoragePayloads.PageAsk.STREAM_CODEC, new StoragePayloads.PageAsk(Optional.empty(), false, 5000)).page());
+    }
+
+    @Test
+    void aNetArrivesWithItsRowsTotalsAndWhatHasNoRoom() {
+        Map<ResourceLocation, Integer> wanted = new LinkedHashMap<>();
+        wanted.put(COAL, 64);
+        ResourceLocation barrel = ResourceLocation.parse("minecraft:barrel");
+        var view = new StoragePayloads.PageView(Optional.of(at(0)), true, List.of(at(0), at(500)), List.of(
+                new StorageBoard.Row(at(1), ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of(ORES)), 3, "Metals", barrel, 26, 27, true),
+                new StorageBoard.Row(at(2), ChestRole.REQUEST, ChestFilter.request(wanted), -1, "", ResourceLocation.parse("minecraft:air"), 0, 0, false),
+                new StorageBoard.Row(at(3), ChestRole.DUMP, ChestFilter.any(), 0, "", barrel, 5, 54, true)), 2, 5,
+                List.of(new StorageBoard.Total(COAL, 5_000_000_000L), new StorageBoard.Total(IRON, 20)), 1, 4, List.of(new StorageBoard.Stuck(COAL, 128)));
+        assertEquals(view, sent(StoragePayloads.PageView.STREAM_CODEC, view));
+        var empty = new StoragePayloads.PageView(Optional.empty(), false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of());
+        assertEquals(empty, sent(StoragePayloads.PageView.STREAM_CODEC, empty));
+    }
+
+    @Test
+    void aNetThatIsTooBigIsCutBeforeItIsSent() {
+        List<GlobalPos> nets = new ArrayList<>();
+        List<StorageBoard.Row> rows = new ArrayList<>();
+        List<StorageBoard.Total> totals = new ArrayList<>();
+        List<StorageBoard.Stuck> stuck = new ArrayList<>();
+        for (int i = 0; i < 400; i++) {
+            nets.add(at(i));
+            rows.add(new StorageBoard.Row(at(i), ChestRole.SUPPLY, ChestFilter.any(), 0, "", ResourceLocation.parse("minecraft:chest"), 0, 27, true));
+            totals.add(new StorageBoard.Total(ResourceLocation.parse("minecraft:item_" + i), i + 1));
+            stuck.add(new StorageBoard.Stuck(ResourceLocation.parse("minecraft:item_" + i), i + 1));
+        }
+        var back = sent(StoragePayloads.PageView.STREAM_CODEC, new StoragePayloads.PageView(Optional.empty(), false, nets, rows, 0, 0, totals, 0, 99, stuck));
+        assertEquals(nets.subList(0, StorageBoard.MAX_NETS), back.nets());
+        assertEquals(rows.subList(0, StorageBoard.MAX_ROWS), back.rows());
+        assertEquals(totals.subList(0, StorageBoard.TOTALS_PER_PAGE), back.totals());
+        assertEquals(stuck.subList(0, StorageBoard.MAX_NO_ROOM), back.noRoom());
+        assertEquals(StorageBoard.MAX_PAGES, back.pages());
+    }
+
+    @Test
+    void aNameArrivesAndALongOneIsCut() {
+        assertEquals(new StoragePayloads.PageRename(at(1), "Ores and ingots"), sent(StoragePayloads.PageRename.STREAM_CODEC, new StoragePayloads.PageRename(at(1), "Ores and ingots")));
+        assertEquals("", sent(StoragePayloads.PageRename.STREAM_CODEC, new StoragePayloads.PageRename(at(1), "")).name());
+        String longName = "x".repeat(ChestTag.MAX_NAME + 40);
+        assertEquals(ChestTag.MAX_NAME, sent(StoragePayloads.PageRename.STREAM_CODEC, new StoragePayloads.PageRename(at(1), longName)).name().length());
+    }
+
+    @Test
+    void changesFromThePageArrive() {
+        var priority = new StoragePayloads.PageSet(at(1), StoragePayloads.PageSet.PRIORITY, -4);
+        assertEquals(priority, sent(StoragePayloads.PageSet.STREAM_CODEC, priority));
+        var remove = new StoragePayloads.PageSet(at(1), StoragePayloads.PageSet.REMOVE, 0);
+        assertEquals(remove, sent(StoragePayloads.PageSet.STREAM_CODEC, remove));
+        for (ChestFilter.Mode mode : ChestFilter.Mode.values()) {
+            assertEquals(mode, sent(StoragePayloads.PageSet.STREAM_CODEC, StoragePayloads.PageSet.mode(at(1), mode)).mode());
+        }
+        assertEquals(new StoragePayloads.PageToggle(at(2), IRON), sent(StoragePayloads.PageToggle.STREAM_CODEC, new StoragePayloads.PageToggle(at(2), IRON)));
+    }
+
+    @Test
+    void aRequestLineFromThePageArrivesWithItsCountInBounds() {
+        assertEquals(new StoragePayloads.PageWant(at(2), IRON, 48), sent(StoragePayloads.PageWant.STREAM_CODEC, new StoragePayloads.PageWant(at(2), IRON, 48)));
+        assertEquals(0, new StoragePayloads.PageWant(at(2), IRON, -5).count());
+        assertEquals(StoragePayloads.MAX_COUNT, sent(StoragePayloads.PageWant.STREAM_CODEC, new StoragePayloads.PageWant(at(2), IRON, Integer.MAX_VALUE)).count());
+    }
+
+    @Test
+    void aTagCarriesTheChestsNameCutToItsLongest() {
+        var long40 = "x".repeat(40);
+        var tag = new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, long40);
+        assertEquals(com.wrights.logistics.ChestTag.MAX_NAME, tag.name().length());
+        assertEquals("Sand pit", sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(List.of(
+                new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, "Sand pit")))).tags().getFirst().name());
     }
 }

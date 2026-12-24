@@ -21,7 +21,7 @@ import com.wrights.network.BlueprintPayloads.JobLine;
 final class JobsPage implements MenuPage {
     /** The pages behind Wrights. */
     enum Tab {
-        JOBS, CREW, STOCK, LINK;
+        JOBS, CREW, STOCK, LINK, STORAGE;
 
         String key() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -52,10 +52,10 @@ final class JobsPage implements MenuPage {
         return new JobsPage(new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::holds);
     }
 
-    /** The four tabs, on each of their pages. */
+    /** The tabs, on each of their pages. */
     static void tabs(MenuParts parts, Tab now, @Nullable MenuFrame frame) {
         for (Tab tab : Tab.values()) {
-            parts.button("tab/" + tab.key(), new Area(264 + tab.ordinal() * 48, 13, 46, 16), Component.translatable("menu.wrights.jobs_tab_" + tab.key()), tab == now, () -> {
+            parts.button("tab/" + tab.key(), new Area(226 + tab.ordinal() * 46, 13, 44, 16), Component.translatable("menu.wrights.jobs_tab_" + tab.key()), tab == now, () -> {
                 if (frame != null && tab != now) {
                     java.util.function.Consumer<CustomPacketPayload> send = PacketDistributor::sendToServer;
                     frame.swap(switch (tab) {
@@ -63,6 +63,7 @@ final class JobsPage implements MenuPage {
                         case CREW -> new CrewPage(send, PlanActions::holds);
                         case STOCK -> new StockPage();
                         case LINK -> new LinkPage(send, PlanActions::holds);
+                        case STORAGE -> StoragePage.live(null);
                     });
                 }
             });

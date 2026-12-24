@@ -208,6 +208,27 @@ public final class HaulPlanner {
         return null;
     }
 
+    /**
+     * What lies in the net's dump chests and no chest takes, by kind: the items the planner passes over. They
+     * stay where they are until a chest is told to take them or one gets room.
+     */
+    public static Map<Item, Integer> stuck(StorageLedger ledger, ServerLevel level, StorageNet net) {
+        Collection<HaulTrip> trips = ledger.trips();
+        Map<Item, Integer> waiting = new java.util.LinkedHashMap<>();
+        for (ChestTag dump : net.withRole(ChestRole.DUMP)) {
+            if (!usable(level, dump)) {
+                continue;
+            }
+            for (Map.Entry<Item, Integer> held : StorageIndex.of(dump.pos()).counts().entrySet()) {
+                int there = held.getValue() - Reservation.taken(trips, dump.pos(), held.getKey());
+                if (there > 0 && target(ledger, level, net, held.getKey(), Set.of(dump.pos())) == null) {
+                    waiting.merge(held.getKey(), there, Integer::sum);
+                }
+            }
+        }
+        return waiting;
+    }
+
     /** Where a request's item is fetched from: a dump first, then storage, then supply. */
     @Nullable
     private static ChestTag source(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag request, Item item) {

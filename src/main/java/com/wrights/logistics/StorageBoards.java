@@ -1,0 +1,280 @@
+package com.wrights.logistics;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import com.wrights.WrightsConfig;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.Swarm;
+import com.wrights.logistics.StorageNets.Outcome;
+import com.wrights.logistics.StorageNets.Result;
+import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.StoragePayloads;
+
+/**
+ * The server's side of the Storage page: what one net looks like to the player who owns it, and the changes
+ * that player makes from the page. A player is only ever shown, and only ever changes, their own chests.
+ */
+public final class StorageBoards {
+    private static final ResourceLocation UNKNOWN_BLOCK = BuiltInRegistries.BLOCK.getKey(Blocks.AIR);
+
+    /** The net and page each player last asked for, so that a change they make shows at once. */
+    private record Watch(Optional<GlobalPos> port, int page) {
+    }
+
+    private static final Map<UUID, Watch> WATCHING = new HashMap<>();
+
+    private StorageBoards() {
+    }
+
+    public static void reset() {
+        WATCHING.clear();
+    }
+
+    public static void forget(ServerPlayer player) {
+        WATCHING.remove(player.getUUID());
+    }
+
+    /** Answers the page: sends the net it asked for. */
+    public static StoragePayloads.PageView ask(ServerPlayer player, StoragePayloads.PageAsk ask) {
+        StoragePayloads.PageView view = view(player, ask.port(), ask.auto(), ask.page());
+        WATCHING.put(player.getUUID(), new Watch(view.port(), view.page()));
+        PacketDistributor.sendToPlayer(player, view);
+        return view;
+    }
+
+    /**
+     * One net as the page shows it to this player.
+     *
+     * @param asked the placed port whose net is wanted, or empty for the personal net
+     * @param auto  pick for the player: their nearest port with tagged chests, else the personal net
+     */
+    public static StoragePayloads.PageView view(ServerPlayer player, Optional<GlobalPos> asked, boolean auto, int page) {
+        MinecraftServer server = player.server;
+        UUID id = player.getUUID();
+        if (!WrightsConfig.chestSorting() || !StorageEdits.unlocked(player)) {
+            return new StoragePayloads.PageView(asked, false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of());
+        }
+        StorageLedger ledger = StorageLedger.get(server);
+        List<GlobalPos> nets = nets(ledger, player);
+        Optional<GlobalPos> port = auto ? nets.stream().findFirst() : asked;
+        NetKey key = port.map(NetKey::placed).orElseGet(() -> NetKey.personal(id));
+        List<ChestTag> mine = own(ledger.net(key), id);
+
+        List<StorageBoard.Row> rows = new ArrayList<>();
+        Map<ResourceLocation, Long> counts = new LinkedHashMap<>();
+        for (ChestTag chest : mine) {
+            StorageIndex.Entry seen = StorageIndex.of(chest.pos());
+            rows.add(StorageBoard.row(chest, seen, block(server, chest.pos())));
+            seen.counts().forEach((item, count) -> counts.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
+        }
+        List<StorageBoard.Total> totals = StorageBoard.totals(counts);
+        int pages = StorageBoard.pages(totals.size());
+        int shown = Math.clamp(page, 0, pages - 1);
+
+        int wrights = 0;
+        int carrying = 0;
+        Map<ResourceLocation, Long> waiting = new LinkedHashMap<>();
+        ServerLevel level = port.map(at -> server.getLevel(at.dimension())).orElse(null);
+        if (level != null && level.isLoaded(port.get().pos()) && level.getBlockEntity(port.get().pos()) instanceof WrightportBlockEntity home
+                && (home.owner() == null || home.owner().equals(id))) {
+            Set<UUID> out = new HashSet<>();
+            for (HaulTrip trip : ledger.trips()) {
+                if (trip.port().equals(port.get())) {
+                    out.add(trip.unit());
+                }
+            }
+            for (Swarm.Unit unit : home.swarm().units()) {
+                wrights++;
+                carrying += out.contains(unit.id()) ? 1 : 0;
+            }
+            HaulPlanner.stuck(ledger, level, new StorageNet(key, mine))
+                    .forEach((item, count) -> waiting.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
+        }
+        return new StoragePayloads.PageView(port, !own(ledger.net(NetKey.personal(id)), id).isEmpty(), nets, StorageBoard.ordered(rows), carrying, wrights,
+                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting));
+    }
+
+    private static List<ChestTag> own(StorageNet net, UUID player) {
+        List<ChestTag> own = new ArrayList<>();
+        for (ChestTag chest : net.chests()) {
+            if (chest.ownedBy(player)) {
+                own.add(chest);
+            }
+        }
+        return own;
+    }
+
+    /**
+     * The player's placed ports that have chests they tagged: those in the player's dimension first, the nearest
+     * first. A port without an owner is not listed for everyone; its net is reached through the port itself.
+     */
+    private static List<GlobalPos> nets(StorageLedger ledger, ServerPlayer player) {
+        Set<GlobalPos> found = new LinkedHashSet<>();
+        for (ChestTag chest : ledger.all()) {
+            if (chest.port() != null && chest.owner().equals(player.getUUID())) {
+                found.add(chest.port());
+            }
+        }
+        List<GlobalPos> nets = new ArrayList<>(found);
+        nets.sort(Comparator.comparing((GlobalPos at) -> !at.dimension().equals(player.level().dimension()))
+                .thenComparingDouble(at -> at.pos().distSqr(player.blockPosition())));
+        return nets.subList(0, Math.min(StorageBoard.MAX_NETS, nets.size()));
+    }
+
+    private static ResourceLocation block(MinecraftServer server, GlobalPos pos) {
+        ServerLevel level = server.getLevel(pos.dimension());
+        return level == null || !level.isLoaded(pos.pos()) ? UNKNOWN_BLOCK : BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.pos()).getBlock());
+    }
+
+    // ------------------------------------------------------------------ changes from the page
+
+    /** The player's own tag at {@code pos}, or why they may not change it. */
+    private static Result mine(ServerPlayer player, GlobalPos pos) {
+        if (!WrightsConfig.chestSorting()) {
+            return Result.of(Outcome.DISABLED);
+        }
+        if (!StorageEdits.unlocked(player)) {
+            return Result.of(Outcome.NO_ACCESS);
+        }
+        ChestTag tag = StorageLedger.get(player.server).tag(pos);
+        if (tag == null) {
+            return Result.of(Outcome.NO_TAG);
+        }
+        return tag.ownedBy(player.getUUID()) ? new Result(Outcome.OK, tag) : Result.of(Outcome.NOT_YOURS);
+    }
+
+    public static Result rename(ServerPlayer player, StoragePayloads.PageRename ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        return done(player, put(player, found.tag().withName(cleanName(ask.name()))));
+    }
+
+    /** A name as it is kept: no line breaks or other control marks, no space at the ends, not too long. */
+    public static String cleanName(String name) {
+        StringBuilder clean = new StringBuilder();
+        name.codePoints().filter(letter -> !Character.isISOControl(letter)).forEach(clean::appendCodePoint);
+        String kept = clean.toString().strip();
+        return kept.length() > ChestTag.MAX_NAME ? kept.substring(0, ChestTag.MAX_NAME).strip() : kept;
+    }
+
+    public static Result set(ServerPlayer player, StoragePayloads.PageSet ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = found.tag();
+        StorageLedger ledger = StorageLedger.get(player.server);
+        switch (ask.action()) {
+            case StoragePayloads.PageSet.PRIORITY -> {
+                return done(player, put(player, tag.withPriority(Math.clamp(ask.value(), -99, 99))));
+            }
+            case StoragePayloads.PageSet.REMOVE -> {
+                ledger.remove(tag.pos());
+                return done(player, new Result(Outcome.OK, tag));
+            }
+            case StoragePayloads.PageSet.MODE -> {
+                if (tag.role() != ChestRole.STORAGE) {
+                    return done(player, Result.of(Outcome.NO_TAG));
+                }
+                ChestFilter old = tag.filter();
+                ChestFilter next = switch (ask.mode()) {
+                    case ANY -> ChestFilter.any();
+                    case REMEMBER -> old.mode() == ChestFilter.Mode.REMEMBER ? old : ChestFilter.remember(List.of());
+                    // Picking starts from what the chest was keeping, or from what lies in it now.
+                    case PICK -> old.mode() == ChestFilter.Mode.PICK ? old
+                            : ChestFilter.pick(old.mode() == ChestFilter.Mode.REMEMBER ? old.items() : held(tag.pos()), List.of());
+                };
+                Result put = put(player, tag.withFilter(next));
+                // A chest that remembers learns what is in it right away.
+                ChestTag seen = StorageIndex.look(player.server, ledger, tag.pos());
+                return done(player, seen == null ? put : new Result(Outcome.OK, seen));
+            }
+            default -> {
+                return done(player, Result.of(Outcome.NO_ACCESS));
+            }
+        }
+    }
+
+    private static List<ResourceLocation> held(GlobalPos pos) {
+        List<ResourceLocation> held = new ArrayList<>();
+        for (Item item : StorageIndex.of(pos).counts().keySet()) {
+            if (held.size() < StoragePayloads.MAX_NAMES) {
+                held.add(BuiltInRegistries.ITEM.getKey(item));
+            }
+        }
+        return held;
+    }
+
+    public static Result toggle(ServerPlayer player, StoragePayloads.PageToggle ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = found.tag();
+        if (tag.role() != ChestRole.STORAGE || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        Set<ResourceLocation> items = new LinkedHashSet<>(tag.filter().items());
+        if (!items.remove(ask.item()) && items.size() < StoragePayloads.MAX_NAMES) {
+            items.add(ask.item());
+        }
+        return done(player, put(player, tag.withFilter(ChestFilter.pick(items, tag.filter().tags()))));
+    }
+
+    /** Sets how many of an item a request chest keeps; zero takes the line away. */
+    public static Result want(ServerPlayer player, StoragePayloads.PageWant ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = found.tag();
+        var wanted = tag.filter().wanted();
+        boolean full = ask.count() > 0 && !wanted.containsKey(ask.item()) && wanted.size() >= StoragePayloads.MAX_NAMES;
+        if (tag.role() != ChestRole.REQUEST || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR || full) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        return done(player, put(player, tag.withFilter(tag.filter().want(ask.item(), ask.count()))));
+    }
+
+    private static Result put(ServerPlayer player, ChestTag next) {
+        StorageLedger.get(player.server).put(next);
+        return new Result(Outcome.OK, next);
+    }
+
+    /** Shows the player the page again with the change in it, or tells them why nothing changed. */
+    private static Result done(ServerPlayer player, Result result) {
+        if (!result.ok()) {
+            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(Component.translatable(StorageEdits.messageKey(result.outcome())), false, 0));
+            return result;
+        }
+        Watch watch = WATCHING.get(player.getUUID());
+        Optional<GlobalPos> port = watch != null ? watch.port() : Optional.ofNullable(result.tag().port());
+        PacketDistributor.sendToPlayer(player, view(player, port, false, watch == null ? 0 : watch.page()));
+        StorageSync.push(player);
+        return result;
+    }
+}

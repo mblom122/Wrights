@@ -34,6 +34,7 @@ public final class LogisticsEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             StorageNets.adoptPlayer(player);
             StorageSync.forget(player);
+            StorageBoards.forget(player);
         }
     }
 }

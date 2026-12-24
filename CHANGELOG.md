@@ -124,6 +124,13 @@
   - While you hold the controller, each of your tagged chests near you shows a small tag over it: the role in its colour, and under it what the chest is for, such as "Iron Ingot, Gold Ingot +2", "Anything" or "Coal 64". A chest without a tag shows nothing.
   - A wright on its way between two chests shows the item it carries.
   - `/wrights storage` is still there for operators.
+- **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Wrights > Storage in the menu.
+  - Your chests: one row for each tagged chest of the net, with its role, its name, what it takes and how full it is. The bar turns red when a storage chest is nearly full. Show closes the menu and lights the chest up in the world.
+  - Click a chest to name it, to set what a storage chest takes (Remember, Pick or Any), to find it, or to remove its tag. With Pick, click items in the grid to add or remove them. For a request chest, click an item in the grid to keep it there and set how many with minus and plus (Shift for 16).
+  - The name you give a chest is also the first line of its tag in the world.
+  - + Tag a chest takes up the Storage task. Priority shows each chest's number with minus and plus: wrights fill the highest first.
+  - Everything you have: the items of the whole net counted together, with a search box.
+  - A red line at the bottom says when something in a Dump chest has nowhere to go, and the top right says how many wrights are carrying.
 
 ### Fixes
 

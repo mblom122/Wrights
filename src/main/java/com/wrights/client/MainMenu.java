@@ -90,6 +90,12 @@ final class MainMenu {
         return frame;
     }
 
+    /** The chests of one placed port's net; Back goes to the front page. */
+    static Screen storage(net.minecraft.core.GlobalPos port) {
+        FrontPage front = frontPage();
+        return new MenuFrame(front, StoragePage.live(port));
+    }
+
     /** The page of that name, or null when there is none. */
     @Nullable
     private static MenuPage page(String name) {
@@ -108,6 +114,7 @@ final class MainMenu {
             case "dig" -> new ToolPage(name, ToolViews.id(MineTool.style()), HoldMenuTree::build, MainMenu::open);
             case "blueprints" -> new BlueprintsPage(new PlanShelf(PacketDistributor::sendToServer), PlanActions::lock, new PlanActions());
             case "wrights", "jobs" -> JobsPage.live();
+            case "storage" -> StoragePage.live(null);
             case "settings" -> settings();
             case "research" -> new ResearchPage(ResearchPage::found);
             case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::holds);

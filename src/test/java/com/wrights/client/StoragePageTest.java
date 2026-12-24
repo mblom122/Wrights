@@ -1,0 +1,333 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.StorageBoard;
+import com.wrights.network.StoragePayloads;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class StoragePageTest {
+    private static final ResourceKey<Level> OVERWORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
+    private static final GlobalPos PORT = GlobalPos.of(OVERWORLD, new BlockPos(0, 64, 0));
+    private static final ResourceLocation BARREL = ResourceLocation.parse("minecraft:barrel");
+    private static final ResourceLocation IRON = ResourceLocation.parse("minecraft:iron_ingot");
+    private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
+
+    private final List<CustomPacketPayload> sent = new ArrayList<>();
+    private final List<GlobalPos> shown = new ArrayList<>();
+    private Component tagLock;
+    private boolean tagging;
+    private long now;
+    private int step;
+    private StoragePage page;
+
+    private final StoragePage.World world = new StoragePage.World() {
+        @Override
+        public String itemName(ResourceLocation item) {
+            return item.getPath().replace('_', ' ');
+        }
+
+        @Override
+        public String blockName(ResourceLocation block) {
+            return block.getPath();
+        }
+
+        @Override
+        public Component tagLock() {
+            return tagLock;
+        }
+
+        @Override
+        public void tagTool() {
+            tagging = true;
+        }
+
+        @Override
+        public Component show(GlobalPos chest) {
+            shown.add(chest);
+            return null;
+        }
+
+        @Override
+        public long now() {
+            return now;
+        }
+
+        @Override
+        public int step() {
+            return step;
+        }
+    };
+
+    @BeforeEach
+    void fresh() {
+        StoragePage.forget();
+        sent.clear();
+        shown.clear();
+        tagLock = null;
+        tagging = false;
+        now = 50_000;
+        step = 1;
+        page = new StoragePage(sent::add, world, PORT);
+    }
+
+    private static GlobalPos at(int x) {
+        return GlobalPos.of(OVERWORLD, new BlockPos(x, 64, 5));
+    }
+
+    private static StorageBoard.Row row(int x, ChestRole role, ChestFilter filter) {
+        return new StorageBoard.Row(at(x), role, filter, 0, x == 1 ? "Metals" : "", BARREL, 20, 27, true);
+    }
+
+    private static StoragePayloads.PageView view(List<StorageBoard.Row> rows, List<StorageBoard.Total> totals, List<StorageBoard.Stuck> stuck) {
+        return new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), rows, 1, 4, totals, 0, 1, stuck);
+    }
+
+    private static List<StorageBoard.Row> someRows() {
+        return List.of(row(1, ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of())), row(2, ChestRole.STORAGE, ChestFilter.remember(List.of(COAL))),
+                row(3, ChestRole.DUMP, ChestFilter.any()), row(4, ChestRole.REQUEST, ChestFilter.request(java.util.Map.of(COAL, 64))),
+                row(5, ChestRole.SUPPLY, ChestFilter.any()));
+    }
+
+    private static List<StorageBoard.Total> someTotals() {
+        return List.of(new StorageBoard.Total(COAL, 4000), new StorageBoard.Total(IRON, 21), new StorageBoard.Total(ResourceLocation.parse("minecraft:gold_ingot"), 9));
+    }
+
+    private MenuParts parts() {
+        return ToolPageTest.parts(page);
+    }
+
+    private MenuParts.Part part(String id) {
+        return ToolPageTest.part(parts(), id);
+    }
+
+    private boolean has(String id) {
+        return parts().all().stream().anyMatch(part -> part.id().equals(id));
+    }
+
+    private static String id(int x) {
+        return at(x).pos().toShortString();
+    }
+
+    @Test
+    void fitsWhileAskingWithNothingAndWithMoreThanFitsOnTheScreen() {
+        MenuChecks.page(parts().all());
+        StoragePage.hear(view(List.of(), List.of(), List.of()));
+        MenuChecks.page(parts().all());
+        List<StorageBoard.Row> rows = new ArrayList<>();
+        List<StorageBoard.Total> totals = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            rows.add(row(i, ChestRole.values()[i % 4], ChestFilter.any()));
+        }
+        for (int i = 0; i < StorageBoard.TOTALS_PER_PAGE; i++) {
+            totals.add(new StorageBoard.Total(ResourceLocation.parse("minecraft:item_" + i), 1000 - i));
+        }
+        StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), true, List.of(PORT, at(900)), rows, 2, 6, totals, 0, 1,
+                List.of(new StorageBoard.Stuck(COAL, 128), new StorageBoard.Stuck(IRON, 3))));
+        MenuChecks.page(parts().all());
+        for (int x : new int[] {0, 1, 2, 3}) {
+            part("chest/" + id(x)).click().run();
+            MenuChecks.page(parts().all());
+        }
+        part("priority").click().run();
+        MenuChecks.page(parts().all());
+    }
+
+    @Test
+    void itAsksWhenItOpensAndThenOnceASecondForEveryPageOfTotals() {
+        page.tick();
+        assertEquals(List.of(new StoragePayloads.PageAsk(Optional.of(PORT), false, 0)), sent);
+        for (int i = 0; i < StoragePage.ASK_TICKS - 1; i++) {
+            page.tick();
+        }
+        assertEquals(1, sent.size(), "asked again within the second");
+        StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 3, List.of()));
+        page.tick();
+        assertEquals(List.of(new StoragePayloads.PageAsk(Optional.of(PORT), false, 0), new StoragePayloads.PageAsk(Optional.of(PORT), false, 1),
+                new StoragePayloads.PageAsk(Optional.of(PORT), false, 2)), sent.subList(1, sent.size()));
+    }
+
+    @Test
+    void fromTheMenuTheServerPicksTheNetAndThePageKeepsToIt() {
+        page = new StoragePage(sent::add, world, null);
+        page.tick();
+        assertEquals(List.of(new StoragePayloads.PageAsk(Optional.empty(), true, 0)), sent);
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertTrue(has("chest/" + id(1)));
+        for (int i = 0; i < StoragePage.ASK_TICKS; i++) {
+            page.tick();
+        }
+        assertEquals(new StoragePayloads.PageAsk(Optional.of(PORT), false, 0), sent.getLast());
+    }
+
+    @Test
+    void anAnswerForAnotherNetIsNotShown() {
+        StoragePage.hear(new StoragePayloads.PageView(Optional.empty(), true, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1, List.of()));
+        assertFalse(has("chest/" + id(1)));
+        assertFalse(has("tag"));
+    }
+
+    @Test
+    void pagesOfTotalsAreJoinedAndSearchedByNameOrId() {
+        StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 2, List.of()));
+        StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), someRows(), 0, 0,
+                List.of(new StorageBoard.Total(ResourceLocation.parse("minecraft:dirt"), 2)), 1, 2, List.of()));
+        assertEquals(4, page.found().size());
+        assertEquals(COAL, page.found().getFirst().item());
+        assertTrue(has("total/minecraft:dirt"));
+        // The net shrank to one page: what came on the second is gone.
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertEquals(3, page.found().size());
+    }
+
+    @Test
+    void aChestIsPickedShownAndItsTagRemovedOnlyOnTheSecondClick() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertFalse(has("remove"), "nothing is picked yet");
+        part("show/" + id(3)).click().run();
+        assertEquals(List.of(at(3)), shown);
+        part("chest/" + id(3)).click().run();
+        part("show").click().run();
+        assertEquals(List.of(at(3), at(3)), shown);
+        part("remove").click().run();
+        assertEquals(List.of(), sent, "one click removed the tag");
+        now += 5000;
+        part("remove").click().run();
+        assertEquals(List.of(), sent, "a click long after the first one removed the tag");
+        part("remove").click().run();
+        assertEquals(List.of(new StoragePayloads.PageSet(at(3), StoragePayloads.PageSet.REMOVE, 0)), sent);
+        assertFalse(has("remove"), "the removed chest is still picked");
+    }
+
+    @Test
+    void onlyAStorageChestHasTheTakesChoice() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        part("chest/" + id(3)).click().run();
+        assertFalse(has("takes/0"));
+        part("chest/" + id(2)).click().run();
+        part("takes/2").click().run();
+        part("takes/1").click().run();
+        assertEquals(List.of(StoragePayloads.PageSet.mode(at(2), ChestFilter.Mode.ANY), StoragePayloads.PageSet.mode(at(2), ChestFilter.Mode.PICK)), sent);
+    }
+
+    @Test
+    void theGridAddsAndDropsItemsOnlyForAChestThatTakesPickedItems() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertNull(part("total/" + COAL).click(), "no chest is picked");
+        part("chest/" + id(2)).click().run();
+        assertNull(part("total/" + COAL).click(), "a chest that remembers is not changed from the grid");
+        part("chest/" + id(1)).click().run();
+        part("total/" + COAL).click().run();
+        part("total/" + IRON).click().run();
+        assertEquals(List.of(new StoragePayloads.PageToggle(at(1), COAL), new StoragePayloads.PageToggle(at(1), IRON)), sent);
+    }
+
+    @Test
+    void aRequestChestKeepsWhatIsClickedInTheGridAndMinusAndPlusSetHowMany() {
+        ResourceLocation gold = ResourceLocation.parse("minecraft:gold_ingot");
+        var wanted = new java.util.LinkedHashMap<ResourceLocation, Integer>();
+        wanted.put(COAL, 64);
+        wanted.put(IRON, 10);
+        StoragePage.hear(view(List.of(row(4, ChestRole.REQUEST, ChestFilter.request(wanted)), row(6, ChestRole.REQUEST, ChestFilter.request(java.util.Map.of())),
+                row(3, ChestRole.DUMP, ChestFilter.any())), someTotals(), List.of()));
+        part("chest/" + id(3)).click().run();
+        assertFalse(has("want") || has("more"), "a dump chest keeps no counts");
+        // A chest that keeps nothing yet has no line to change until an item is clicked.
+        part("chest/" + id(6)).click().run();
+        assertFalse(has("want") || has("fewer") || has("more"));
+        part("total/" + gold).click().run();
+        assertEquals(List.of(new StoragePayloads.PageWant(at(6), gold, StoragePage.WANT_START)), sent);
+        sent.clear();
+        // The first line is the one shown; minus and plus move it by one, or by sixteen with Shift.
+        part("chest/" + id(4)).click().run();
+        MenuChecks.page(parts().all());
+        part("more").click().run();
+        part("fewer").click().run();
+        step = 16;
+        part("more").click().run();
+        assertEquals(List.of(new StoragePayloads.PageWant(at(4), COAL, 65), new StoragePayloads.PageWant(at(4), COAL, 63), new StoragePayloads.PageWant(at(4), COAL, 80)), sent);
+        sent.clear();
+        // Clicking a kept item in the grid, or the line itself, picks the line; nothing is sent for that.
+        part("total/" + IRON).click().run();
+        assertEquals(List.of(), sent);
+        part("fewer").click().run();
+        assertEquals(List.of(new StoragePayloads.PageWant(at(4), IRON, 0)), sent, "below zero is zero, which takes the line away");
+        part("want").click().run();
+        sent.clear();
+        part("more").click().run();
+        assertEquals(List.of(new StoragePayloads.PageWant(at(4), COAL, 80)), sent);
+    }
+
+    @Test
+    void priorityShowsEachNumberWithMinusAndPlus() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertFalse(has("higher/" + id(1)));
+        part("priority").click().run();
+        assertFalse(has("show/" + id(1)));
+        part("higher/" + id(1)).click().run();
+        part("lower/" + id(3)).click().run();
+        assertEquals(List.of(new StoragePayloads.PageSet(at(1), StoragePayloads.PageSet.PRIORITY, 1), new StoragePayloads.PageSet(at(3), StoragePayloads.PageSet.PRIORITY, -1)), sent);
+    }
+
+    @Test
+    void taggingNeedsTheControllerAndTakesUpTheTool() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        tagLock = Component.literal("Controller needed");
+        assertTrue(part("tag").locked());
+        assertFalse(tagging);
+        tagLock = null;
+        part("tag").click().run();
+        assertTrue(tagging);
+    }
+
+    @Test
+    void aChestIsCalledByItsNameOrElseByItsBlock() {
+        assertEquals("Metals", page.rowName(row(1, ChestRole.STORAGE, ChestFilter.any())));
+        assertEquals("barrel", page.rowName(row(2, ChestRole.STORAGE, ChestFilter.any())));
+        assertEquals("12, 64, 5", StoragePage.coords(at(12)));
+    }
+
+    @Test
+    void theNextNetIsOfferedOnlyWhenThereIsMoreThanOne() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertFalse(has("net"));
+        StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), true, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1, List.of()));
+        part("net").click().run();
+        page.tick();
+        assertEquals(new StoragePayloads.PageAsk(Optional.empty(), false, 0), sent.getLast());
+        assertNotNull(parts());
+    }
+
+    @Test
+    void countsAreShortInTheGrid() {
+        assertEquals("0", StoragePage.shortCount(0));
+        assertEquals("999", StoragePage.shortCount(999));
+        assertEquals("1.0k", StoragePage.shortCount(1000));
+        assertEquals("1.9k", StoragePage.shortCount(1999));
+        assertEquals("12k", StoragePage.shortCount(12_999));
+        assertEquals("999k", StoragePage.shortCount(999_999));
+        assertEquals("1.0M", StoragePage.shortCount(1_000_000));
+        assertEquals("2.5M", StoragePage.shortCount(2_560_000));
+    }
+}

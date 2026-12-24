@@ -49,6 +49,7 @@ final class DevShotStepsChests {
     private static final int BUILD_AT = 8;
     private static final int TAG_SHOTS = 18;
     private static final int TAG_EVERY = 20;
+    private static final int PAGE_SHOTS = 19;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -63,6 +64,8 @@ final class DevShotStepsChests {
             }
             report(player, shot);
         }))));
+        steps.put("chest_page", new Step(DevShotStepsChests::pageScene, DevShotStepsChests::openPort,
+                () -> DevShots.burst(PAGE_SHOTS, TAG_EVERY, DevShotStepsChests::paging)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -95,6 +98,119 @@ final class DevShotStepsChests {
             }
         }
         DevShots.server((player, pos) -> report(player, shot));
+    }
+
+    /**
+     * The scene for the Storage page: no chest that takes anything, so planks and dirt have nowhere to go, and a
+     * storage chest for sand that is nearly full. The player stands at the port with the controller in the other hand.
+     */
+    private static void pageScene(ServerPlayer player, BlockPos pos) {
+        scene(player, pos, true);
+        ServerLevel level = player.serverLevel();
+        var gone = StorageNets.untag(player, level, CHESTS.get("anything"), false);
+        ItemStack[] sand = new ItemStack[26];
+        java.util.Arrays.fill(sand, new ItemStack(Items.SAND, 64));
+        for (int i = 0; i < sand.length; i++) {
+            sand[i] = sand[i].copy();
+        }
+        chest(player, "sand", 2, 3, ChestRole.STORAGE, ChestFilter.pick(List.of(ResourceLocation.parse("minecraft:sand")), List.of()), sand);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, player.getMainHandItem().copy());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() + 4.5D, 0.0F, 30.0F);
+        WrightsMod.LOGGER.info("QA chests: page scene, the chest that takes anything lost its tag: {}", gone.ok());
+    }
+
+    /** Opens the placed port as a right-click on it does. */
+    private static void openPort() {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        BlockPos home = base.offset(0, 0, 6);
+        minecraft.gameMode.useItemOn(minecraft.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(home), net.minecraft.core.Direction.NORTH, home, false));
+    }
+
+    /**
+     * The Storage page from the port's screen: a chest picked, set to take picked items, an item added from the
+     * grid, the priorities, the page at smaller sizes, a chest renamed and shown in the world, and last the
+     * page as the main menu opens it.
+     */
+    private static void paging(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 1 -> {
+                if (minecraft.screen instanceof WrightportScreen port) {
+                    StorageTool.openPage(port.getMenu().pos());
+                } else {
+                    WrightsMod.LOGGER.error("QA chests: the port's screen is not open, but {}", minecraft.screen);
+                }
+            }
+            // The second row is the metals chest, which remembers.
+            case 3 -> tap(80, 86);
+            case 4 -> tap(373, 171);
+            case 5 -> tap(260, 75);
+            case 6 -> tap(160, 208);
+            case 7 -> {
+                tap(160, 208);
+                scale(minecraft, 4);
+            }
+            case 8 -> scale(minecraft, 5);
+            case 9 -> scale(minecraft, 6);
+            case 10 -> {
+                scale(minecraft, 3);
+                // The fourth row is the sand chest, which is nearly full.
+                tap(80, 138);
+            }
+            case 11 -> {
+                if (minecraft.screen != null) {
+                    net.minecraft.client.gui.components.EditBox last = null;
+                    for (var child : minecraft.screen.children()) {
+                        if (child instanceof net.minecraft.client.gui.components.EditBox box && box.visible) {
+                            last = box;
+                        }
+                    }
+                    if (last != null) {
+                        last.setValue("Sand pit");
+                    }
+                }
+                tap(383, 153);
+            }
+            // The sixth row is the request chest, half under the edge of the list: one more coal, and sand kept too.
+            case 13 -> tap(80, 188);
+            case 14 -> {
+                tap(445, 171);
+                tap(260, 75);
+            }
+            case 15 -> {
+                tap(80, 138);
+                look(1.5D, 0.6D, 25.0F);
+                tap(300, 208);
+            }
+            case 17 -> minecraft.setScreen(MainMenu.at("storage"));
+            default -> {
+            }
+        }
+        DevShots.server((player, pos) -> {
+            var view = com.wrights.logistics.StorageBoards.view(player, java.util.Optional.of(GlobalPos.of(player.level().dimension(), base.offset(0, 0, 6))), false, 0);
+            WrightsMod.LOGGER.info("QA chests: page shot {} screen {} rows {} kinds {} carrying {} of {} no room {}", shot,
+                    minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName(), view.rows().size(), view.totals().size(),
+                    view.carrying(), view.wrights(), view.noRoom());
+        });
+    }
+
+    /** A click at a place on the main menu's canvas, as the menu itself would get it from the mouse. */
+    private static void tap(double x, double y) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (minecraft.screen instanceof MenuFrame frame) {
+            MenuLayout layout = MenuLayout.of(frame.width, frame.height);
+            frame.mouseClicked(layout.toScreenX(x), layout.toScreenY(y), 0);
+            frame.mouseReleased(layout.toScreenX(x), layout.toScreenY(y), 0);
+        } else {
+            WrightsMod.LOGGER.error("QA chests: no menu to click in, but {}", minecraft.screen);
+        }
+    }
+
+    private static void scale(net.minecraft.client.Minecraft minecraft, int scale) {
+        minecraft.options.guiScale().set(scale);
+        minecraft.resizeDisplay();
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, facing south. */
