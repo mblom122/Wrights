@@ -15,7 +15,7 @@ import com.wrights.block.CrystalGrowth;
 import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.PortPower;
 
-/** The window of a Crystal Grower: three ingredients, and the slot the crystal comes out of. */
+/** The window of a Crystal Grower: the ingredients, and the slot the crystal comes out of. */
 public class CrystalGrowerMenu extends AbstractContainerMenu {
     public static final int WIDTH = 178;
     public static final int HEIGHT = 175;
@@ -57,7 +57,14 @@ public class CrystalGrowerMenu extends AbstractContainerMenu {
         this.data = data;
         this.power = power;
         for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
-            addSlot(new SlotItemHandler(items, slot, crystalX(slot), CRYSTAL_Y));
+            boolean leftover = slot == CrystalGrowth.LEFTOVER;
+            addSlot(new SlotItemHandler(items, slot, crystalX(slot), CRYSTAL_Y) {
+                /** The slot for leftovers is only there while it holds something. */
+                @Override
+                public boolean isActive() {
+                    return !leftover || hasItem();
+                }
+            });
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -105,7 +112,12 @@ public class CrystalGrowerMenu extends AbstractContainerMenu {
     }
 
     public static int crystalX(int slot) {
-        return CRYSTAL_X + (slot == CrystalGrowth.RESULT ? CRYSTAL_RESULT : slot * CRYSTAL_STEP);
+        return CRYSTAL_X + (slot == CrystalGrowth.RESULT ? CRYSTAL_RESULT : Math.min(slot, CrystalGrowth.INGREDIENTS.size()) * CRYSTAL_STEP);
+    }
+
+    /** Whether it holds things crystals took before. */
+    public boolean leftover() {
+        return crystalSlot(CrystalGrowth.LEFTOVER).hasItem();
     }
 
     /** One of the crystal's slots, by its number in {@link CrystalGrowth}. */

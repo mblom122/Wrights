@@ -7,6 +7,7 @@ import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsConfig;
+import com.wrights.block.CrystalGrowth;
 import com.wrights.block.GrowerPrice;
 
 /**
@@ -48,6 +49,7 @@ public final class HelpTopics {
             new Topic("keys", "help.wrights.nav.keys")
     };
 
+    private static final String GROWER = "help.wrights.research.p_grower";
     private static final String GROWER_PRICE = "help.wrights.research.p_grower_price";
 
     private HelpTopics() {
@@ -55,6 +57,9 @@ public final class HelpTopics {
 
     /** The words of a line. What a crystal costs depends on the server. */
     static Component words(String key) {
+        if (GROWER.equals(key)) {
+            return Component.translatable(key, CrystalGrowth.INGREDIENTS.stream().map(CrystalGrowth.Ingredient::count).toArray());
+        }
         if (!GROWER_PRICE.equals(key)) {
             return Component.translatable(key);
         }
@@ -95,7 +100,7 @@ public final class HelpTopics {
                     line("H", "help.wrights.research.h1"),
                     line("P", "help.wrights.research.p1"),
                     line("P", "help.wrights.research.p2"),
-                    line("P", "help.wrights.research.p_grower"),
+                    line("P", GROWER),
                     line("P", GROWER_PRICE),
                     line("H", "help.wrights.research.h2"),
                     line("P", "help.wrights.research.p_map"),

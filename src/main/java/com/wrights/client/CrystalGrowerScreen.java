@@ -43,7 +43,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
 
     /** The growth bar and the time over it, on the screen as the player sees it. A click there shows the recipe in JEI. */
     public Rect2i recipeArea() {
-        Area bar = growth(leftPos, topPos);
+        Area bar = growth(leftPos, topPos, menu.leftover());
         float factor = WrightsGuiScale.factor();
         float midX = width / 2F;
         float midY = height / 2F;
@@ -57,6 +57,9 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         draw.framed(leftPos, topPos, imageWidth, imageHeight, 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
         graphics.flush();
         for (Slot slot : menu.slots) {
+            if (!slot.isActive()) {
+                continue;
+            }
             draw.framed(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18, 1, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM,
                     menu.isCrystalSlot(slot) ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
         }
@@ -94,9 +97,9 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         }
     }
 
-    /** The time left and the bar under it. */
-    static Area growth(int left, int top) {
-        int from = left + CrystalGrowerMenu.crystalX(CrystalGrowth.RESULT - 1) + 24;
+    /** The time left and the bar under it, after the last slot that is shown. */
+    static Area growth(int left, int top, boolean leftover) {
+        int from = left + CrystalGrowerMenu.crystalX(leftover ? CrystalGrowth.LEFTOVER : CrystalGrowth.INGREDIENTS.size() - 1) + 24;
         return new Area(from, top + CrystalGrowerMenu.CRYSTAL_Y, left + CrystalGrowerMenu.crystalX(CrystalGrowth.RESULT) - 8 - from, 16);
     }
 
@@ -104,7 +107,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
     private void crystal(HoloDraw draw) {
         for (int i = 0; i < CrystalGrowth.SLOTS; i++) {
             Slot slot = menu.crystalSlot(i);
-            if (slot.hasItem()) {
+            if (slot.hasItem() || !slot.isActive()) {
                 continue;
             }
             boolean result = i == CrystalGrowth.RESULT;
@@ -125,7 +128,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
         }
         CrystalGrowth.State state = menu.crystalState();
         boolean growing = state == CrystalGrowth.State.GROWING;
-        Area at = growth(leftPos, topPos);
+        Area at = growth(leftPos, topPos, menu.leftover());
         float from = at.x();
         float room = at.w();
         float y = at.y();
@@ -191,6 +194,9 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
 
     /** What to say about an empty slot of the crystal's under the mouse. */
     private List<Component> tip(@Nullable Slot slot) {
+        if (slot != null && slot == menu.crystalSlot(CrystalGrowth.LEFTOVER) && slot.hasItem()) {
+            return List.of(slot.getItem().getHoverName(), text("tip_leftover"));
+        }
         if (slot == null || !menu.isCrystalSlot(slot) || slot.hasItem()) {
             return List.of();
         }

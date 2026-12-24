@@ -129,12 +129,25 @@ public final class WrightsGameTestsGrower {
         return grower.saveWithoutMetadata(grower.getLevel().registryAccess()).getCompound("Crystal").getInt("Grown");
     }
 
-    private static void holds(GameTestHelper helper, CrystalGrowerBlockEntity grower, String expected, String when) {
-        var text = new StringBuilder();
-        for (int slot = 0; slot < CrystalGrowth.SLOTS; slot++) {
-            text.append(slot == 0 ? "" : " ").append(grower.crystal().items().getStackInSlot(slot).getCount());
+    /** Ingredients for that many crystals, and that many finished ones. */
+    private static void holds(GameTestHelper helper, CrystalGrowerBlockEntity grower, int crystals, int finished, String when) {
+        var items = grower.crystal().items();
+        for (int slot = 0; slot < CrystalGrowth.RESULT; slot++) {
+            int wanted = CrystalGrowth.INGREDIENTS.get(slot).count() * crystals;
+            helper.assertTrue(items.getStackInSlot(slot).getCount() == wanted, when + ": expected " + wanted + ", got " + items.getStackInSlot(slot));
         }
-        helper.assertTrue(text.toString().equals(expected), when + ": expected " + expected + ", got " + text);
+        helper.assertTrue(items.getStackInSlot(CrystalGrowth.RESULT).getCount() == finished, when + ": expected " + finished + " crystals, got " + items.getStackInSlot(CrystalGrowth.RESULT));
+    }
+
+    /** All of one ingredient that a number of crystals takes. */
+    private static ItemStack part(int slot, int crystals) {
+        var part = CrystalGrowth.INGREDIENTS.get(slot);
+        return new ItemStack(part.item().get(), part.count() * crystals);
+    }
+
+    private static int diamonds(CrystalGrowerBlockEntity grower) {
+        var stack = grower.crystal().items().getStackInSlot(CrystalGrowth.LEFTOVER);
+        return stack.is(Items.DIAMOND) ? stack.getCount() : 0;
     }
 
     private static void state(GameTestHelper helper, CrystalGrowerBlockEntity grower, State expected) {
@@ -168,12 +181,12 @@ public final class WrightsGameTestsGrower {
             fill(grower, 2);
             long given = 0;
             for (int i = 0; i < 6000; i++) {
-                holds(helper, grower, "8 2 4 0", mode + " after " + i + " ticks");
+                holds(helper, grower, 2, 0, mode + " after " + i + " ticks");
                 grower.power().set(grower.power().getEnergyStored() + perTick);
                 given += perTick;
                 tick(grower);
             }
-            holds(helper, grower, "4 1 2 1", mode + " after 6,000 ticks");
+            holds(helper, grower, 1, 1, mode + " after 6,000 ticks");
             helper.assertTrue(given == all && grower.power().getEnergyStored() == 0 && grown(grower) == 0, "Left over " + grower.power().getEnergyStored());
         });
     }
@@ -217,7 +230,7 @@ public final class WrightsGameTestsGrower {
             helper.assertTrue(grown(grower) == 3000, "Half a crystal became " + grown(grower));
             work(grower, 3000);
         });
-        holds(helper, grower, "0 0 0 1", "After 6,000 ticks at both prices");
+        holds(helper, grower, 0, 1, "After 6,000 ticks at both prices");
         helper.succeed();
     }
 
@@ -280,9 +293,9 @@ public final class WrightsGameTestsGrower {
         state(helper, grower, State.NO_POWER);
         helper.assertTrue(!client(grower).shown().growing() && client(grower).shownStage(9000) == 0, "Clients let it grow on");
         work(grower, total() - 250 - 1);
-        holds(helper, grower, "4 1 2 0", "One tick before the end");
+        holds(helper, grower, 1, 0, "One tick before the end");
         work(grower, 1);
-        holds(helper, grower, "0 0 0 1", "At the end");
+        holds(helper, grower, 0, 1, "At the end");
         helper.succeed();
     }
 
@@ -339,7 +352,7 @@ public final class WrightsGameTestsGrower {
         } finally {
             WrightsConfig.GROWER_FE_PER_TICK.set(1_000);
         }
-        holds(helper, grower, "0 0 0 1", "With no power need");
+        holds(helper, grower, 0, 1, "With no power need");
         helper.succeed();
     }
 
@@ -520,8 +533,8 @@ public final class WrightsGameTestsGrower {
         fill(other, 1);
         work(one, total());
         work(other, total() / 2);
-        holds(helper, one, "0 0 0 1", "The first");
-        holds(helper, other, "4 1 2 0", "The second");
+        holds(helper, one, 0, 1, "The first");
+        holds(helper, other, 1, 0, "The second");
         helper.assertTrue(grown(other) == total() / 2, "The second is at " + grown(other));
         helper.succeed();
     }
@@ -546,9 +559,9 @@ public final class WrightsGameTestsGrower {
     @GameTest(template = "test_empty")
     public static void theRecipeMakesIt(GameTestHelper helper) {
         var gold = new ItemStack(ModItems.PLATINGS.get(2).get());
-        var iron = new ItemStack(ModItems.PLATINGS.get(1).get());
-        var grid = CraftingInput.of(3, 3, java.util.List.of(gold, ItemStack.EMPTY, gold.copy(), iron, new ItemStack(Items.AMETHYST_BLOCK), iron.copy(),
-                iron.copy(), new ItemStack(Items.REDSTONE_BLOCK), iron.copy()));
+        var diamond = new ItemStack(Items.DIAMOND);
+        var grid = CraftingInput.of(3, 3, java.util.List.of(gold, ItemStack.EMPTY, gold.copy(), diamond, new ItemStack(Items.AMETHYST_BLOCK), diamond.copy(),
+                diamond.copy(), new ItemStack(Items.REDSTONE_BLOCK), diamond.copy()));
         var recipe = helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel());
         helper.assertTrue(recipe.isPresent() && recipe.get().value().assemble(grid, helper.getLevel().registryAccess()).is(ModBlocks.CRYSTAL_GROWER.get().asItem()), "No Crystal Grower");
         helper.succeed();
@@ -568,24 +581,25 @@ public final class WrightsGameTestsGrower {
         var player = player(helper, ResearchNode.CORE_TEMPEST);
         // Placed by a machine: the first click makes it the player's.
         var grower = grower(helper, AT, null);
-        click(helper, player, new ItemStack(Items.AMETHYST_SHARD, 10));
-        holds(helper, grower, "4 0 0 0", "Shards in the hand");
+        click(helper, player, new ItemStack(Items.AMETHYST_SHARD, part(0, 1).getCount() + 6));
+        helper.assertTrue(grower.crystal().items().getStackInSlot(0).getCount() == part(0, 1).getCount(), "Shards in the hand");
         helper.assertTrue(player.getMainHandItem().getCount() == 6 && player.getUUID().equals(grower.owner()), "The hand has " + player.getMainHandItem());
         helper.assertTrue(player.containerMenu == player.inventoryMenu, "Putting in opened the window");
         click(helper, player, new ItemStack(Items.AMETHYST_SHARD, 6));
         helper.assertTrue(player.containerMenu instanceof CrystalGrowerMenu && player.getMainHandItem().getCount() == 6, "Enough shards should open the window");
         click(helper, player, new ItemStack(Items.DIAMOND));
-        click(helper, player, new ItemStack(ModItems.SWARM_THREAD.get(), 2));
-        holds(helper, grower, "4 1 2 0", "Everything in");
+        helper.assertTrue(player.getMainHandItem().getCount() == 1 && diamonds(grower) == 0, "It took a diamond");
+        click(helper, player, part(1, 1));
+        holds(helper, grower, 1, 0, "Everything in");
         click(helper, player, ItemStack.EMPTY);
         helper.assertTrue(player.containerMenu instanceof CrystalGrowerMenu, "An empty hand should open the window while it grows");
         work(grower, total());
         click(helper, player, new ItemStack(Items.STICK));
         helper.assertTrue(player.containerMenu instanceof CrystalGrowerMenu, "A stick should open the window");
-        holds(helper, grower, "0 0 0 1", "After a stick");
+        holds(helper, grower, 0, 1, "After a stick");
         click(helper, player, ItemStack.EMPTY);
         helper.assertTrue(player.getMainHandItem().is(ModItems.RESONANCE_CRYSTAL.get()) && player.containerMenu == player.inventoryMenu, "The crystal is not in the hand");
-        holds(helper, grower, "0 0 0 0", "Taken");
+        holds(helper, grower, 0, 0, "Taken");
         helper.succeed();
     }
 
@@ -598,12 +612,15 @@ public final class WrightsGameTestsGrower {
             grower.power().set(energy);
             helper.assertTrue(menu.energy() == energy, "Shows " + menu.energy() + " and not " + energy);
         }
+        player.getInventory().setItem(9, part(1, 1));
+        menu.quickMoveStack(player, CrystalGrowerMenu.PLAYER_INV_START);
+        helper.assertTrue(grower.crystal().items().getStackInSlot(1).getCount() == part(1, 1).getCount(), "Shift-click in");
+        menu.quickMoveStack(player, 1);
+        holds(helper, grower, 0, 0, "Shift-click out");
+        helper.assertTrue(player.getInventory().countItem(ModItems.SWARM_THREAD.get()) == part(1, 1).getCount(), "Swarm Thread was lost");
         player.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 3));
         menu.quickMoveStack(player, CrystalGrowerMenu.PLAYER_INV_START);
-        holds(helper, grower, "0 3 0 0", "Shift-click in");
-        menu.quickMoveStack(player, 1);
-        holds(helper, grower, "0 0 0 0", "Shift-click out");
-        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 3, "Diamonds were lost");
+        helper.assertTrue(diamonds(grower) == 0 && player.getInventory().countItem(Items.DIAMOND) == 3, "Shift-click put diamonds in");
         helper.succeed();
     }
 
@@ -614,10 +631,10 @@ public final class WrightsGameTestsGrower {
         for (Direction side : Direction.values()) {
             var grower = grower(helper);
             var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
-            for (ItemStack stack : new ItemStack[] {new ItemStack(ModItems.SWARM_THREAD.get(), 2), new ItemStack(Items.DIAMOND), new ItemStack(Items.AMETHYST_SHARD, 4)}) {
+            for (ItemStack stack : new ItemStack[] {part(1, 1), part(0, 1)}) {
                 helper.assertTrue(ItemHandlerHelper.insertItem(pipe, stack, false).isEmpty(), side + " refused " + stack);
             }
-            for (Item other : new Item[] {ModItems.RESONANCE_CRYSTAL.get(), Items.COBBLESTONE, ModItems.sample(1)}) {
+            for (Item other : new Item[] {ModItems.RESONANCE_CRYSTAL.get(), Items.COBBLESTONE, Items.DIAMOND, ModItems.sample(1)}) {
                 helper.assertTrue(ItemHandlerHelper.insertItem(pipe, new ItemStack(other), false).getCount() == 1, side + " took " + other);
             }
             grower.crystal().items().setStackInSlot(CrystalGrowth.RESULT, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 2));
@@ -626,7 +643,7 @@ public final class WrightsGameTestsGrower {
                 out += pipe.extractItem(slot, 64, false).getCount();
             }
             helper.assertTrue(out == 2, side + " gave " + out);
-            holds(helper, grower, "4 1 2 0", "Emptied from " + side);
+            holds(helper, grower, 1, 0, "Emptied from " + side);
         }
         helper.succeed();
     }
@@ -640,12 +657,11 @@ public final class WrightsGameTestsGrower {
         grower.crystal().items().setStackInSlot(CrystalGrowth.RESULT, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()));
         helper.setBlock(middle.west(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
         HopperBlockEntity in = helper.getBlockEntity(middle.west());
-        in.setItem(0, new ItemStack(ModItems.SWARM_THREAD.get(), 2));
-        in.setItem(1, new ItemStack(Items.DIAMOND));
-        in.setItem(2, new ItemStack(Items.AMETHYST_SHARD, 4));
+        in.setItem(0, part(1, 1));
+        in.setItem(1, part(0, 1));
         HopperBlockEntity under = helper.getBlockEntity(AT);
         helper.succeedWhen(() -> {
-            holds(helper, grower, "4 1 2 0", "Filled by a hopper");
+            holds(helper, grower, 1, 0, "Filled by a hopper");
             helper.assertTrue(under.getItem(0).is(ModItems.RESONANCE_CRYSTAL.get()) && under.getItem(1).isEmpty(), "The hopper under it has " + under.getItem(0));
             helper.assertTrue(grown(grower) > 0, "It does not grow by itself");
         });
@@ -661,9 +677,70 @@ public final class WrightsGameTestsGrower {
         var back = new CrystalGrowerBlockEntity(grower.getBlockPos(), grower.getBlockState());
         back.setLevel(helper.getLevel());
         back.loadWithComponents(grower.saveWithoutMetadata(registries), registries);
-        holds(helper, back, "4 1 2 1", "After loading");
+        holds(helper, back, 1, 1, "After loading");
         helper.assertTrue(grown(back) == 1234 && back.power().getEnergyStored() == 345_678 && grower.owner().equals(back.owner()),
                 "Loaded " + grown(back) + " ticks and " + back.power().getEnergyStored() + " FE");
+        helper.succeed();
+    }
+
+    /** One saved while a crystal still took a diamond: shards, diamonds, Swarm Thread and crystals, in that order. */
+    private static CrystalGrowerBlockEntity old(GameTestHelper helper, ServerPlayer owner, int shards, int diamonds, int thread, int crystals, int grown) {
+        var grower = grower(helper, AT, owner);
+        var registries = helper.getLevel().registryAccess();
+        var slots = new net.neoforged.neoforge.items.ItemStackHandler(4);
+        slots.setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD, shards));
+        slots.setStackInSlot(1, new ItemStack(Items.DIAMOND, diamonds));
+        slots.setStackInSlot(2, new ItemStack(ModItems.SWARM_THREAD.get(), thread));
+        slots.setStackInSlot(3, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), crystals));
+        var tag = grower.saveWithoutMetadata(registries);
+        var crystal = new net.minecraft.nbt.CompoundTag();
+        crystal.put("Items", slots.serializeNBT(registries));
+        crystal.putInt("Grown", grown);
+        tag.put("Crystal", crystal);
+        grower.loadWithComponents(tag, registries);
+        return grower;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void anOldOneGoesOnAndKeepsItsDiamonds(GameTestHelper helper) {
+        var player = player(helper, ResearchNode.CORE_TEMPEST);
+        int shards = part(0, 1).getCount();
+        int thread = part(1, 1).getCount();
+        var grower = old(helper, player, shards, 5, thread, 2, 3000);
+        holds(helper, grower, 1, 2, "After loading");
+        helper.assertTrue(grown(grower) == 3000 && diamonds(grower) == 5, "Loaded " + grown(grower) + " ticks and " + diamonds(grower) + " diamonds");
+        // Saved the new way and loaded again.
+        var registries = helper.getLevel().registryAccess();
+        grower.loadWithComponents(grower.saveWithoutMetadata(registries), registries);
+        work(grower, total() - 3000);
+        holds(helper, grower, 0, 3, "Finished");
+        helper.assertTrue(diamonds(grower) == 5, "The crystal used diamonds: " + diamonds(grower));
+
+        var menu = new CrystalGrowerMenu(1, player.getInventory(), grower);
+        var slot = menu.crystalSlot(CrystalGrowth.LEFTOVER);
+        helper.assertTrue(menu.leftover() && slot.isActive() && !slot.mayPlace(new ItemStack(Items.DIAMOND)), "The slot for old diamonds");
+        // By hand, one with a click and the rest with Shift.
+        menu.clicked(CrystalGrowth.LEFTOVER, 1, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.DIAMOND) && menu.getCarried().getCount() == 3 && diamonds(grower) == 2, "A click took " + menu.getCarried());
+        menu.quickMoveStack(player, CrystalGrowth.LEFTOVER);
+        helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 2 && !menu.leftover() && !slot.isActive(), "Shift-click left " + diamonds(grower));
+
+        // By pipe, from every side, and by breaking it.
+        for (Direction side : Direction.values()) {
+            var other = old(helper, player, 0, 7, 0, 0, 0);
+            var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+            int out = 0;
+            for (int i = 0; i < pipe.getSlots(); i++) {
+                var got = pipe.extractItem(i, 64, false);
+                out += got.is(Items.DIAMOND) ? got.getCount() : 0;
+            }
+            helper.assertTrue(out == 7 && diamonds(other) == 0, "A pipe on " + side + " got " + out);
+        }
+        old(helper, player, 0, 6, 0, 0, 0);
+        helper.destroyBlock(AT);
+        int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(AT)).inflate(2.0), item -> item.getItem().is(Items.DIAMOND))
+                .stream().mapToInt(item -> item.getItem().getCount()).sum();
+        helper.assertTrue(dropped == 6, "Broken, it dropped " + dropped + " diamonds");
         helper.succeed();
     }
 
@@ -674,7 +751,7 @@ public final class WrightsGameTestsGrower {
         work(grower, total() + total() / 2);
         helper.destroyBlock(AT);
         var box = new AABB(helper.absolutePos(AT)).inflate(2.0);
-        Object[][] expected = {{Items.AMETHYST_SHARD, 8}, {Items.DIAMOND, 2}, {ModItems.SWARM_THREAD.get(), 4}, {ModItems.RESONANCE_CRYSTAL.get(), 1}};
+        Object[][] expected = {{Items.AMETHYST_SHARD, part(0, 2).getCount()}, {ModItems.SWARM_THREAD.get(), part(1, 2).getCount()}, {ModItems.RESONANCE_CRYSTAL.get(), 1}};
         for (Object[] each : expected) {
             int found = helper.getLevel().getEntitiesOfClass(ItemEntity.class, box, item -> item.getItem().is((Item) each[0])).stream().mapToInt(item -> item.getItem().getCount()).sum();
             helper.assertTrue(found == (int) each[1], "Dropped " + found + " " + each[0] + " and not " + each[1]);
@@ -702,11 +779,11 @@ public final class WrightsGameTestsGrower {
         var grower = grower(helper);
         fill(grower, 2);
         work(grower, total() * 2 - 1);
-        holds(helper, grower, "4 1 2 1", "During the second");
+        holds(helper, grower, 1, 1, "During the second");
         work(grower, 1);
-        holds(helper, grower, "0 0 0 2", "After two");
+        holds(helper, grower, 0, 2, "After two");
         work(grower, total());
-        holds(helper, grower, "0 0 0 2", "With nothing left");
+        holds(helper, grower, 0, 2, "With nothing left");
         helper.succeed();
     }
 
@@ -722,14 +799,14 @@ public final class WrightsGameTestsGrower {
             helper.assertTrue(grown(grower) == 0, "Slot " + slot + " did not start it over");
             grower.crystal().items().insertItem(slot, taken, false);
             work(grower, total() - 1);
-            holds(helper, grower, "4 1 2 0", "It went on from the middle");
+            holds(helper, grower, 1, 0, "It went on from the middle");
             work(grower, 1);
-            holds(helper, grower, "0 0 0 1", "After a full time");
+            holds(helper, grower, 0, 1, "After a full time");
         }
         var plenty = grower(helper);
         fill(plenty, 2);
         work(plenty, total() / 2);
-        plenty.crystal().items().extractItem(0, 4, false);
+        plenty.crystal().items().extractItem(0, part(0, 1).getCount(), false);
         helper.assertTrue(grown(plenty) == total() / 2, "It started over with enough left");
         helper.succeed();
     }
@@ -741,11 +818,11 @@ public final class WrightsGameTestsGrower {
         work(grower, total() / 2);
         grower.crystal().items().setStackInSlot(CrystalGrowth.RESULT, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 64));
         work(grower, total());
-        holds(helper, grower, "4 1 2 64", "While it is full");
+        holds(helper, grower, 1, 64, "While it is full");
         helper.assertTrue(grown(grower) == total() / 2, "A pause lost progress");
         grower.crystal().items().extractItem(CrystalGrowth.RESULT, 1, false);
         work(grower, total() - total() / 2);
-        holds(helper, grower, "0 0 0 64", "After one was taken out");
+        holds(helper, grower, 0, 64, "After one was taken out");
         helper.succeed();
     }
 }

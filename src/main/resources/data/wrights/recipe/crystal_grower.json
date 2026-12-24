@@ -3,15 +3,15 @@
   "category": "misc",
   "pattern": [
     "G G",
-    "IAI",
-    "IRI"
+    "DAD",
+    "DRD"
   ],
   "key": {
     "G": {
       "item": "wrights:gold_plating"
     },
-    "I": {
-      "item": "wrights:iron_plating"
+    "D": {
+      "item": "minecraft:diamond"
     },
     "A": {
       "item": "minecraft:amethyst_block"

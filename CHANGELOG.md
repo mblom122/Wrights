@@ -56,8 +56,8 @@
   - You wear it on your chest, with straps and cables to the port. It is dark until it starts. Over a chestplate it moves out by itself. `fusionCoreWorn` hides it and `fusionCoreDistance` moves it further out.
   - Take the core out and it stops. Fill the port again to start it again. It never charges the port, items or machines, and a placed Wrightport does not take it.
   - Servers can turn it off with `fusionCore`.
-- **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it. When the strips turn violet it is ready: right-click with an empty hand to take it.
-  - Research the Advanced Assembler or a Tempest part to make it.
+- **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it. When the strips turn violet it is ready: right-click with an empty hand to take it.
+  - Research the Advanced Assembler or a Tempest part to make it. It takes 4 diamonds, one for each laser. The crystals take none.
   - It takes power from your own Wrightport when it stands right beside it, but always leaves half for your wrights. A cable works too.
   - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. When no mod that makes power is installed, it takes 1,200,000 FE: 200 FE each tick. A Wrightport with both generators can then grow one in about 20 minutes. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
   - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.

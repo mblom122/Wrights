@@ -33,11 +33,13 @@ public final class CrystalGrowth {
     public record Ingredient(Supplier<Item> item, int count) {
     }
 
-    public static final List<Ingredient> INGREDIENTS = List.of(new Ingredient(() -> Items.AMETHYST_SHARD, 4),
-            new Ingredient(() -> Items.DIAMOND, 1), new Ingredient(() -> ModItems.SWARM_THREAD.get(), 2));
+    /** The only place the amounts stand. At most 15 of each: see {@link CrystalDisplay#missing()}. */
+    public static final List<Ingredient> INGREDIENTS = List.of(new Ingredient(() -> Items.AMETHYST_SHARD, 4), new Ingredient(() -> ModItems.SWARM_THREAD.get(), 2));
     /** The slot finished crystals come out of. Nothing can be put into it. */
     public static final int RESULT = INGREDIENTS.size();
-    public static final int SLOTS = RESULT + 1;
+    /** What was an ingredient when it was put in and is not one now. It can only be taken out. */
+    public static final int LEFTOVER = RESULT + 1;
+    public static final int SLOTS = LEFTOVER + 1;
 
     /** What it is doing, for the screen. */
     public enum State {
@@ -277,10 +279,23 @@ public final class CrystalGrowth {
             return;
         }
         CompoundTag own = tag.getCompound(TAG);
-        CompoundTag saved = own.getCompound("Items").copy();
-        saved.putInt("Size", SLOTS);
-        items.deserializeNBT(registries, saved);
+        ItemStackHandler saved = new ItemStackHandler();
+        saved.deserializeNBT(registries, own.getCompound("Items"));
+        items.deserializeNBT(registries, sorted(saved).serializeNBT(registries));
         grown = stocked() ? Math.clamp(own.getInt("Grown"), 0, WrightsConfig.crystalGrowTicks() - 1) : 0;
+    }
+
+    /** Everything in the slot it belongs in now: a saved one may be from when crystals took other things. */
+    private static ItemStackHandler sorted(ItemStackHandler saved) {
+        ItemStackHandler sorted = new Slots();
+        for (int slot = 0; slot < saved.getSlots(); slot++) {
+            ItemStack stack = saved.getStackInSlot(slot);
+            if (!stack.isEmpty()) {
+                int ingredient = slotFor(stack);
+                sorted.setStackInSlot(ingredient >= 0 ? ingredient : stack.is(ModItems.RESONANCE_CRYSTAL.get()) ? RESULT : LEFTOVER, stack);
+            }
+        }
+        return sorted;
     }
 
     void saveShown(CompoundTag tag) {
@@ -393,7 +408,7 @@ public final class CrystalGrowth {
 
     // ------------------------------------------------------------------ hoppers and pipes
 
-    /** The slots as hoppers and pipes see them: ingredients go in, only finished crystals come out. */
+    /** The slots as hoppers and pipes see them: ingredients go in, finished crystals and leftovers come out. */
     IItemHandler pipes() {
         return new IItemHandler() {
             @Override
@@ -413,7 +428,7 @@ public final class CrystalGrowth {
 
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return slot == RESULT ? items.extractItem(RESULT, amount, simulate) : ItemStack.EMPTY;
+                return slot == RESULT || slot == LEFTOVER ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
             }
 
             @Override

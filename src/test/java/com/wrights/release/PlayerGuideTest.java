@@ -113,9 +113,10 @@ class PlayerGuideTest {
     @Test
     void theGuideSaysWhatACrystalTakes() {
         String paragraph = text("help.wrights.research.p_grower");
-        String[] names = {"Amethyst Shards", "Diamond", "Swarm Thread"};
+        assertEquals(2, com.wrights.block.CrystalGrowth.INGREDIENTS.size());
+        String[] names = {"Amethyst Shards", "Swarm Thread"};
         for (int i = 0; i < names.length; i++) {
-            assertTrue(paragraph.contains(com.wrights.block.CrystalGrowth.INGREDIENTS.get(i).count() + " " + names[i]), names[i]);
+            assertTrue(paragraph.contains("%s " + names[i]), names[i]);
         }
         String price = text("help.wrights.research.p_grower_price");
         assertEquals(2, price.split("%s", -1).length - 1, "the time and the power");

@@ -26,8 +26,8 @@ final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> 
 
     static final RecipeType<Growing> TYPE = RecipeType.create(WrightsMod.MOD_ID, "crystal", Growing.class);
     private static final int STEP = 20;
-    private static final int ARROW_X = 66;
-    private static final int RESULT_X = 100;
+    private static final int ARROW_X = CrystalGrowth.INGREDIENTS.size() * STEP + 16;
+    private static final int RESULT_X = ARROW_X + 34;
 
     private final IDrawable icon;
 

@@ -30,7 +30,7 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
     private static final float GLOW_SIZE = 1.12F;
     private static final int VIOLET = 0xC79BFF;
     /** Where the ingredients lie on the pad while some are missing. */
-    private static final float[][] LOOSE = {{-1.1F, 0.8F}, {1.2F, 0.7F}, {0.1F, -1.2F}};
+    private static final float[][] LOOSE = {{-1.1F, 0.5F}, {1.1F, -0.5F}};
     private static final float LOOSE_SCALE = 0.16F;
     private static final float LABEL = 1.12F;
     private static final float LABEL_SCALE = 0.009F;
