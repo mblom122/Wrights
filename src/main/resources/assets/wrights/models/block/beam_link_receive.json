@@ -1,0 +1,255 @@
+{
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "body": "wrights:block/beam_link/body",
+  "particle": "wrights:block/beam_link/body"
+ },
+ "elements": [
+  {
+   "name": "beam_link_tip_receive_body",
+   "from": [
+    7.1,
+    4.2,
+    7.1
+   ],
+   "to": [
+    8.9,
+    6.4,
+    8.9
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     5,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      9.0625,
+      0.0625,
+      9.375,
+      0.5
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      9.0625,
+      0.0625,
+      9.375,
+      0.5
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      9.0625,
+      0.0625,
+      9.375,
+      0.5
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      9.0625,
+      0.0625,
+      9.375,
+      0.5
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      9.4375,
+      0.0625,
+      9.75,
+      0.375
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "beam_link_tip_receive_square",
+   "from": [
+    7.25,
+    4.25,
+    7.25
+   ],
+   "to": [
+    8.75,
+    6.35,
+    8.75
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      9.8125,
+      0.0625,
+      10.0625,
+      0.4375
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      9.8125,
+      0.0625,
+      10.0625,
+      0.4375
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      9.8125,
+      0.0625,
+      10.0625,
+      0.4375
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      9.8125,
+      0.0625,
+      10.0625,
+      0.4375
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "beam_link_tip_receive_point",
+   "from": [
+    7.55,
+    6.4,
+    7.55
+   ],
+   "to": [
+    8.45,
+    7.5,
+    8.45
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     5,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      10.125,
+      0.0625,
+      10.3125,
+      0.25
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      10.125,
+      0.0625,
+      10.3125,
+      0.25
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      10.125,
+      0.0625,
+      10.3125,
+      0.25
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      10.125,
+      0.0625,
+      10.3125,
+      0.25
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      10.125,
+      0.0625,
+      10.3125,
+      0.25
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  }
+ ]
+}

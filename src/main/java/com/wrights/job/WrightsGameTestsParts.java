@@ -210,7 +210,7 @@ public final class WrightsGameTestsParts {
         return switch (id) {
             case "lift_coil" -> 2;
             case "swarm_thread" -> 3;
-            case "resonance_crystal", "carry_module", "crystal_generator" -> 4;
+            case "resonance_crystal", "carry_module", "crystal_generator", "beam_link" -> 4;
             case "advanced_assembler" -> 4;
             default -> PLATINGS.contains(id) ? PLATINGS.indexOf(id) + 1
                     : item instanceof com.wrights.item.WrightPartItem part ? part.tier() : 0;
@@ -462,6 +462,7 @@ public final class WrightsGameTestsParts {
             if (tier == 4) {
                 plating.add(ResearchNode.CARRY);
                 plating.add(ResearchNode.CRYSTAL_GENERATOR);
+                plating.add(ResearchNode.BEAM_LINKS);
             }
             opens(helper, PLATINGS.get(tier - 1), node(PartSlot.CHASSIS, tier), plating);
         }
@@ -471,7 +472,7 @@ public final class WrightsGameTestsParts {
         opens(helper, "swarm_thread", ResearchNode.CHASSIS_VECTOR, thread);
         // The Apex Core is made with Lift Coils, and its project asks for no rotor project.
         opens(helper, "lift_coil", ResearchNode.ROTOR_RANGER, EnumSet.of(ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR,
-                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX, ResearchNode.CARRY, ResearchNode.CRYSTAL_GENERATOR));
+                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX, ResearchNode.CARRY, ResearchNode.CRYSTAL_GENERATOR, ResearchNode.BEAM_LINKS));
         Set<ResearchNode> crystal = tierNodes(4, 5);
         crystal.add(ResearchNode.ADVANCED_ASSEMBLER);
         crystal.add(ResearchNode.CARRY);
@@ -515,21 +516,31 @@ public final class WrightsGameTestsParts {
         ItemStack generator = new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get());
         helper.assertTrue(ResearchCrafting.lockedFor(burns, generator, null) == ResearchNode.CRYSTAL_GENERATOR, "The Crystal Generator was never locked");
         finish(helper, burns, ResearchNode.CRYSTAL_GENERATOR);
-        // It takes a Tempest Power Core, which is a part with a project of its own. The materials ask for nothing more.
+        // It takes a Tempest Power Core, a part with a project of its own, so the generator's project needs that one first.
+        helper.assertTrue(ResearchNode.CRYSTAL_GENERATOR.needs().contains(ResearchNode.CORE_TEMPEST), "The Crystal Generator can be researched before its Tempest Power Core");
         for (AssemblerRecipe recipe : AssemblerRecipe.all(helper.getLevel())) {
             if (recipe.makes().is(generator.getItem())) {
                 for (ItemStack each : recipe.takes()) {
                     ResearchNode left = ResearchCrafting.lockedFor(burns, each, null);
-                    helper.assertTrue(left == (each.is(PartSlot.CORE.item(4)) ? ResearchNode.CORE_TEMPEST : null), "For the Crystal Generator " + each + " needs " + left);
+                    helper.assertTrue(left == null, "For the Crystal Generator " + each + " needs " + left);
                 }
             }
         }
-        finish(helper, burns, ResearchNode.CORE_TEMPEST);
         all.clear();
         walk(helper, generator.getItem(), new LinkedHashSet<>(), all);
         for (Item item : all) {
             ResearchNode left = ResearchCrafting.lockedFor(burns, new ItemStack(item), null);
             helper.assertTrue(left == null, "The Crystal Generator is researched, but " + item + " needs " + left);
+        }
+        var beams = player(helper);
+        ItemStack link = new ItemStack(ModBlocks.BEAM_LINK_ITEM.get());
+        helper.assertTrue(ResearchCrafting.lockedFor(beams, link, null) == ResearchNode.BEAM_LINKS, "The Beam Link was never locked");
+        finish(helper, beams, ResearchNode.BEAM_LINKS);
+        all.clear();
+        walk(helper, link.getItem(), new LinkedHashSet<>(), all);
+        for (Item item : all) {
+            ResearchNode left = ResearchCrafting.lockedFor(beams, new ItemStack(item), null);
+            helper.assertTrue(left == null, "Beam Links is researched, but " + item + " needs " + left);
         }
         helper.succeed();
     }

@@ -95,6 +95,7 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addIngredientInfo(WrightItem.tierStack(WrightTier.SCOUT), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.scout"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.COAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.coal_generator"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.crystal_generator"));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.BEAM_LINK_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.beam_link"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.ENERGY_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.energy_cable"));
         registration.addIngredientInfo(ModBlocks.SOLAR_PANEL_ITEMS.stream().map(panel -> new ItemStack(panel.get())).toList(), VanillaTypes.ITEM_STACK,
                 Component.translatable("jei.wrights.solar_panel"));

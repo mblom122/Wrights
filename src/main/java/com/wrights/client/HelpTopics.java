@@ -314,6 +314,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.energy.p7"),
                     line("P", "help.wrights.energy.p8"),
                     line("P", "help.wrights.energy.p9"),
+                    line("P", "help.wrights.energy.p10"),
                     line("T", "help.wrights.energy.tip")
             };
             case "manage" -> new Line[] {

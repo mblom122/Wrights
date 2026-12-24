@@ -93,8 +93,12 @@ public enum ResearchNode {
     CARRY("carry", Branch.WRIGHTS, 4, Group.TOOLS, 0, 20, FABRICATOR_VECTOR),
 
     /** The Crystal Generator, which the Advanced Assembler makes, and the research that doubles what it gives. */
-    CRYSTAL_GENERATOR("crystal_generator", Branch.POWER, 4, Group.GENERATOR, 4, 24, ADVANCED_ASSEMBLER),
-    RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, CRYSTAL_GENERATOR);
+    CRYSTAL_GENERATOR("crystal_generator", Branch.POWER, 4, Group.GENERATOR, 4, 24, ADVANCED_ASSEMBLER, CORE_TEMPEST),
+    RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, CRYSTAL_GENERATOR),
+
+    /** Beam Links, which send power without cables, and the research that lets them reach further and carry more. */
+    BEAM_LINKS("beam_links", Branch.POWER, 4, Group.GENERATOR, 4, 20, ADVANCED_ASSEMBLER),
+    BEAM_LINKS_2("beam_links_2", Branch.POWER, 5, Group.GENERATOR, 5, 32, BEAM_LINKS);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {

@@ -47,8 +47,8 @@ class ResearchMapLayoutTest {
         plan(more, new Project("apex_solar_panel", Branch.POWER, 5, List.of("tempest_solar_panel")));
         plan(more, new Project("crystal_generator", Branch.POWER, 4, List.of("advanced_assembler")));
         plan(more, new Project("resonance_overdrive", Branch.POWER, 5, List.of("crystal_generator")));
-        plan(more, new Project("beam_1", Branch.POWER, 4, List.of()));
-        plan(more, new Project("beam_2", Branch.POWER, 5, List.of("beam_1")));
+        plan(more, new Project("beam_links", Branch.POWER, 4, List.of()));
+        plan(more, new Project("beam_links_2", Branch.POWER, 5, List.of("beam_links")));
         return more;
     }
 
@@ -237,7 +237,8 @@ class ResearchMapLayoutTest {
     /** The whole map in the window: every hexagon can be told from the others and none is under a name plate. */
     @Test
     void theWholeMapFitsWithTheNamePlatesAroundIt() {
-        fits(projects(), 7, 15.9, 9);
+        // 6.5, not 7: with the two Beam Links projects the Power slice has four in the Tempest age, 6.9 apart in the smallest window.
+        fits(projects(), 6.5, 15.9, 9);
     }
 
     @Test

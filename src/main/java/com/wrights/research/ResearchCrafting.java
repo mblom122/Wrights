@@ -52,6 +52,9 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
+        if (item == com.wrights.block.ModBlocks.BEAM_LINK_ITEM.get()) {
+            return ResearchNode.BEAM_LINKS;
+        }
         if (item == com.wrights.block.ModBlocks.CRYSTAL_GENERATOR_ITEM.get()) {
             return ResearchNode.CRYSTAL_GENERATOR;
         }
@@ -166,6 +169,8 @@ public final class ResearchCrafting {
         if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.TEMPEST - 1).get() || item == ModItems.LIFT_COIL.get()) {
             // So is the Crystal Generator.
             any.add(ResearchNode.CRYSTAL_GENERATOR);
+            // And the Beam Link. Its Gold Plating and Resonance Crystal come with the Advanced Assembler its project needs.
+            any.add(ResearchNode.BEAM_LINKS);
         }
         if (item == ModItems.RESONANCE_CRYSTAL.get()) {
             // The Advanced Assembler is made with one too, and its project needs none of the others. It is the one to name first.

@@ -67,7 +67,8 @@ class CrystalFuelTest {
         assertEquals(Branch.POWER, ResearchNode.RESONANCE_OVERDRIVE.branch());
         assertEquals(4, ResearchNode.CRYSTAL_GENERATOR.age());
         assertEquals(5, ResearchNode.RESONANCE_OVERDRIVE.age());
-        assertEquals(java.util.List.of(ResearchNode.ADVANCED_ASSEMBLER), ResearchNode.CRYSTAL_GENERATOR.needs());
+        // Its recipe takes a Tempest Power Core, so the project that opens that core comes first.
+        assertEquals(java.util.List.of(ResearchNode.ADVANCED_ASSEMBLER, ResearchNode.CORE_TEMPEST), ResearchNode.CRYSTAL_GENERATOR.needs());
         assertEquals(java.util.List.of(ResearchNode.CRYSTAL_GENERATOR), ResearchNode.RESONANCE_OVERDRIVE.needs());
     }
 }

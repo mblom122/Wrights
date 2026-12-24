@@ -36,6 +36,7 @@ record ResearchPicture(String tool, String item) {
             case BAY_UPGRADE_1, BAY_UPGRADE_2, BAY_UPGRADE_3 -> item("bay_upgrade");
             case HOTTER_BURN_1, HOTTER_BURN_2, HOTTER_BURN_3 -> item("coal_generator");
             case CRYSTAL_GENERATOR, RESONANCE_OVERDRIVE -> item("crystal_generator");
+            case BEAM_LINKS, BEAM_LINKS_2 -> item("beam_link");
             case RANGER_SOLAR_PANEL, VECTOR_SOLAR_PANEL, TEMPEST_SOLAR_PANEL, APEX_SOLAR_PANEL -> item(node.id());
             case CHASSIS_RANGER, CHASSIS_VECTOR, CHASSIS_TEMPEST, CHASSIS_APEX -> item("chassis_mk" + node.tier());
             case ROTOR_RANGER, ROTOR_VECTOR, ROTOR_TEMPEST, ROTOR_APEX -> item("rotor_mk" + node.tier());
@@ -79,6 +80,8 @@ record ResearchPicture(String tool, String item) {
             case "coal_generator" -> "fuel_module";
             // The Crystal Generator is a block model too. The Fusion Core, its near relation, stands in.
             case "crystal_generator" -> "fusion_core_module";
+            // The Beam Link is a block model as well. The Energy Upgrade, another small thing for power, stands in.
+            case "beam_link" -> "energy_upgrade";
             default -> item;
         };
     }

@@ -82,7 +82,7 @@ The **Crystal Generator** is the strong generator of the late game. It is two bl
 - **Fuel.** An Amethyst Shard, or an Amethyst Block, which counts as 4 shards (`crystalGeneratorBlockShards`). The fuel slot holds one stack. Hoppers and pipes fill it from every side of both blocks, and take nothing out. At full speed one generator burns 120 shards an hour.
 - **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new shard.
 - **Power out.** It gives its power to every block that touches either of its two blocks, the same way a Coal Generator does.
-- **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
+- **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
 - **What you see.** While it burns the crystal turns and glows, the lines of the ring pulse, thin beams join the ring and the crystal, and it hums. With Resonance Overdrive it turns faster and shows a second, violet colour. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
 - **Recipe.** It is made in the Advanced Assembler: 1 Tempest Power Core, 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil. (Not in the game yet: the recipe is added when the Advanced Assembler's Components list has room for it.)
 
@@ -119,6 +119,32 @@ An **Energy Cable** carries Forge Energy. It needs no research. Craft 6 from 2 C
 A run of cables holds no power. What goes in at one end is handed to the machines at the other ends in the same tick, in equal shares, and what they cannot take is never accepted. So nothing is lost on the way, whatever the length. A run moves up to 10,000 FE per tick in all (`energyCableTransfer`). A run can be up to 4,096 cables; more than that are left out. Loops are fine.
 
 The line along a cable pulses while power goes through it, and is steady and dim two seconds after the power stops.
+
+## Beam Link
+
+A **Beam Link** sends Forge Energy through the air, with no cable. It is a small block that sits on any face of another block, as a button does. It breaks off when that block goes.
+
+Each link is one of two kinds, and you change it by hand:
+
+- A **Send link** (cyan tip) takes the power of the block it sits on, if that block lets power out: a generator, a Solar Panel, a Wrightport, a battery of another mod. It also takes what generators and Energy Cables beside it hand it. It holds nothing itself: all of it goes on in the same tick.
+- A **Receive link** (violet tip) puts what it gets into the block it sits on: a Wrightport, a machine, or an Energy Cable that carries it further.
+
+| | Beam Links (Tempest age) | Beam Links II (Apex age) | Config keys |
+| --- | ---: | ---: | --- |
+| Reach | 32 blocks | 64 blocks | `beamLinkRange`, `beamLink2Range` |
+| FE per tick for one Send link | 4,000 | 16,000 | `beamLinkFePerTick`, `beamLink2FePerTick` |
+| Receive links for one Send link | 16 | 16 | `beamLinkMostLinks` |
+
+- **Send or Receive.** A new link is a Send link. Sneak and right-click it with empty hands to make it a Receive link, and again to change it back. A Send link that becomes a Receive link lets go of its links.
+- **Joining.** Right-click one link, then right-click a link of the other kind. It does not matter which comes first. The same two clicks part them again. A right-click on the link you picked lets go of it. A line over the hotbar says what happened, with the places of both links.
+- **Many to many.** One Send link feeds up to 16 Receive links, and one Receive link can be fed by any number of Send links. A Send link shares its power evenly among the Receive links whose blocks have room. What a full one cannot take goes to the others.
+- **Nothing is lost.** A Send link takes no more than its Receive links have room for, so no power disappears on the way. Walls do not stop a beam. Both links must be in the same dimension.
+- **Reach and limit follow the Send link's owner**, the player who placed it. Beam Links II reaches links that already stand. A Receive link that is too far away, as after a change of the settings, waits and is not forgotten. One whose chunk is not loaded waits too. One that is broken or changed to a Send link is forgotten.
+- **What you see.** While power goes through, the tips of both links glow and a thin blue beam joins them, with pulses that run from the Send link to the Receive link. A beam that carries nothing is not drawn. Hold a Beam Link in your hand to see every link faintly, so you can tell what is joined to what. Jade shows the kind, how many links it has, and how much goes through.
+- **A Send link on a Wrightport empties that port.** To fill a port, put a Receive link on it.
+- **Research.** Beam Links is a project of the Tempest age in the Power part of the research map and needs the Advanced Assembler project, which opens the Resonance Crystal and Gold Plating its recipe takes; the Beam Links project itself opens Obsidian Plating and the Lift Coil. Beam Links II is a project of the Apex age and needs Beam Links.
+- **Recipe.** At a crafting table, after the research: 1 Resonance Crystal on top, 2 Gold Plating with 1 Lift Coil between them in the middle, 1 Obsidian Plating at the bottom. It gives 1 Beam Link.
+- `energy = false` in the server config switches Beam Links off with everything else.
 
 ## Fusion Core
 

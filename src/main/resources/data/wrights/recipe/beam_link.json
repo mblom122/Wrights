@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "GLG",
+    " O "
+  ],
+  "key": {
+    "C": {
+      "item": "wrights:resonance_crystal"
+    },
+    "G": {
+      "item": "wrights:gold_plating"
+    },
+    "L": {
+      "item": "wrights:lift_coil"
+    },
+    "O": {
+      "item": "wrights:obsidian_plating"
+    }
+  },
+  "result": {
+    "id": "wrights:beam_link",
+    "count": 1
+  }
+}

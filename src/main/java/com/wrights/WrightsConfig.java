@@ -486,6 +486,20 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_BUFFER_SECONDS = BUILDER
             .comment("A Crystal Generator holds what it makes in this many seconds, until a neighbour or a cable takes it.")
             .defineInRange("crystalGeneratorBufferSeconds", 10, 0, 3_600);
+    public static final ModConfigSpec.IntValue BEAM_LINK_RANGE = BUILDER
+            .comment("How many blocks a Send Beam Link reaches, with the Beam Links research of the Tempest age.")
+            .defineInRange("beamLinkRange", 32, 1, 256);
+    public static final ModConfigSpec.IntValue BEAM_LINK_FE_PER_TICK = BUILDER
+            .comment("Forge Energy per tick one Send Beam Link beams, shared by the Receive links it is joined to. 0 switches Beam Links off.")
+            .defineInRange("beamLinkFePerTick", 4_000, 0, 1_000_000_000);
+    public static final ModConfigSpec.IntValue BEAM_LINK_2_RANGE = BUILDER
+            .comment("The same two for a Send Beam Link whose owner has the Beam Links II research of the Apex age.")
+            .defineInRange("beamLink2Range", 64, 1, 256);
+    public static final ModConfigSpec.IntValue BEAM_LINK_2_FE_PER_TICK = BUILDER
+            .defineInRange("beamLink2FePerTick", 16_000, 0, 1_000_000_000);
+    public static final ModConfigSpec.IntValue BEAM_LINK_MOST_LINKS = BUILDER
+            .comment("How many Receive links one Send Beam Link can be joined to.")
+            .defineInRange("beamLinkMostLinks", 16, 1, 64);
     public static final ModConfigSpec.IntValue SCOUT_SOLAR_PANEL_FE_PER_TICK = BUILDER
             .comment("Forge Energy per tick a Solar Panel of each age makes in daylight under open sky. Rain halves it. 0 switches that panel off.")
             .defineInRange("scoutSolarPanelFePerTick", 10, 0, 1_000_000);
@@ -771,6 +785,23 @@ public final class WrightsConfig {
     public static int crystalGeneratorCapacity(boolean overdrive) {
         int perTick = overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_TICK, 4_000) : read(CRYSTAL_GENERATOR_FE_PER_TICK, 2_000);
         return com.wrights.power.SolarMath.capacity(perTick, read(CRYSTAL_GENERATOR_BUFFER_SECONDS, 10));
+    }
+
+    /** Blocks a Send Beam Link reaches: tier 1 in the Tempest age, 2 with the second research. */
+    public static int beamLinkRange(int tier) {
+        return tier >= 2 ? read(BEAM_LINK_2_RANGE, 64) : read(BEAM_LINK_RANGE, 32);
+    }
+
+    /** Forge Energy per tick a Send Beam Link beams. 0 when energy is switched off. */
+    public static int beamLinkPerTick(int tier) {
+        if (!read(ENERGY, true)) {
+            return 0;
+        }
+        return tier >= 2 ? read(BEAM_LINK_2_FE_PER_TICK, 16_000) : read(BEAM_LINK_FE_PER_TICK, 4_000);
+    }
+
+    public static int beamLinkMostLinks() {
+        return read(BEAM_LINK_MOST_LINKS, 16);
     }
 
     public static int energyCableTransfer() {

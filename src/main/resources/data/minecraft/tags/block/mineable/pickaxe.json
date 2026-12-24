@@ -18,6 +18,7 @@
     "wrights:dump_chest",
     "wrights:storage_chest",
     "wrights:supply_chest",
-    "wrights:request_chest"
+    "wrights:request_chest",
+    "wrights:beam_link"
   ]
 }

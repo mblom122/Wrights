@@ -1,10 +1,11 @@
-"""Builds the game models of the Coal Generator, the Energy Cable, the five Solar Panels and the Crystal Generator from their Blockbench models.
+"""Builds the game models of the Coal Generator, the Energy Cable, the five Solar Panels, the Crystal Generator and the Beam Link from their Blockbench models.
 
 Input (local, under art/, not in the repo; another folder can be given as the first argument):
   art/models/block/coal_generator.bbmodel
   art/models/block/energy_cable.bbmodel
   art/models/block/{scout,ranger,vector,tempest,apex}_solar_panel.bbmodel
   art/models/block/crystal_generator.bbmodel
+  art/models/block/beam_link.bbmodel
 Output:
   models/block/coal_generator.json                    the machine at rest
   models/block/coal_generator_fire.json               the fire, drawn over it while it burns
@@ -237,7 +238,50 @@ def crystal_generator():
     print(f"{name}: {len(still)} parts at rest, {len(lit)} lines, {len(crystal)} of the crystal")
 
 
+def beam_link():
+    """A small link that sits on any face. The model stands on the floor and points up; the block state turns it."""
+    name = "beam_link"
+    source = load(name)
+    P = name + "_"
+    save(picture(source, name + ".png"), name, "body")
+    save(picture(source, name + "_send.png"), name, "send", frametime=3)
+    save(picture(source, name + "_receive.png"), name, "receive", frametime=3)
+    path = f"wrights:block/{name}/"
+    keys = {0: "#body", 1: "#send", 2: "#receive"}
+    body = {"body": path + "body", "particle": path + "body"}
+    block = ASSETS / "models" / "block"
+    by = lambda start: [e for e in source["elements"] if e["name"].startswith(P + start)]
+    foot = [e for e in source["elements"] if not e["name"].startswith(P + "tip_")]
+    tips = {}
+    for mode in ("send", "receive"):
+        lit = by(f"tip_{mode}_on_")
+        tip = [e for e in by(f"tip_{mode}_") if e not in lit]
+        if len(tip) != 3 or len(lit) != 2:
+            sys.exit(f"{name}: the {mode} tip has {len(tip)} parts and {len(lit)} lit ones")
+        tips[mode] = [element(e, keys, True) for e in tip]
+        write(block / f"{name}_{mode}.json", model(body, tips[mode], parent=None))
+        write(block / f"{name}_{mode}_on.json", model({mode: path + mode, "particle": path + mode}, [element(e, keys, True) for e in lit], parent=None))
+    still = [element(e, keys, False) for e in foot]
+    write(block / f"{name}.json", model(body, still))
+    turns = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "east": {"x": 90, "y": 90}, "south": {"x": 90, "y": 180}, "west": {"x": 90, "y": 270}}
+    parts = []
+    for facing, turn in turns.items():
+        parts.append({"when": {"facing": facing}, "apply": {"model": f"wrights:block/{name}", **turn}})
+        for mode in ("send", "receive"):
+            parts.append({"when": {"facing": facing, "mode": mode}, "apply": {"model": f"wrights:block/{name}_{mode}", **turn}})
+            parts.append({"when": {"facing": facing, "mode": mode, "active": "true"}, "apply": {"model": f"wrights:block/{name}_{mode}_on", **turn}})
+    write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
+    # In the hand and in a slot it is a Send link, drawn larger than a block would be: it is small.
+    show = lambda scale, y=0, turn=(0, 0, 0): {"rotation": list(turn), "translation": [0, y, 0], "scale": [scale] * 3}
+    write(ASSETS / "models" / "item" / f"{name}.json", model(body, still + tips["send"], display={
+        "gui": show(1.5, 5.5, (30, 225, 0)), "ground": show(0.7, 3), "fixed": show(1.4, 5, (0, 0, 0)), "head": show(1.2, 12),
+        "thirdperson_righthand": show(0.8, 5, (75, 45, 0)), "thirdperson_lefthand": show(0.8, 5, (75, 45, 0)),
+        "firstperson_righthand": show(0.9, 6, (0, 45, 0)), "firstperson_lefthand": show(0.9, 6, (0, 225, 0))}))
+    print(f"{name}: {len(still)} parts of the foot, 2 tips")
+
+
 if __name__ == "__main__":
+    beam_link()
     crystal_generator()
     coal_generator()
     energy_cable()

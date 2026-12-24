@@ -1,0 +1,320 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "facing": "up"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link"
+   }
+  },
+  {
+   "when": {
+    "facing": "up",
+    "mode": "send"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send"
+   }
+  },
+  {
+   "when": {
+    "facing": "up",
+    "mode": "send",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send_on"
+   }
+  },
+  {
+   "when": {
+    "facing": "up",
+    "mode": "receive"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive"
+   }
+  },
+  {
+   "when": {
+    "facing": "up",
+    "mode": "receive",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive_on"
+   }
+  },
+  {
+   "when": {
+    "facing": "down"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link",
+    "x": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "down",
+    "mode": "send"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send",
+    "x": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "down",
+    "mode": "send",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send_on",
+    "x": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "down",
+    "mode": "receive"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive",
+    "x": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "down",
+    "mode": "receive",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive_on",
+    "x": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link",
+    "x": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "mode": "send"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send",
+    "x": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "mode": "send",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send_on",
+    "x": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "mode": "receive"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive",
+    "x": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "mode": "receive",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive_on",
+    "x": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link",
+    "x": 90,
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "mode": "send"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send",
+    "x": 90,
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "mode": "send",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send_on",
+    "x": 90,
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "mode": "receive"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive",
+    "x": 90,
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "mode": "receive",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive_on",
+    "x": 90,
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link",
+    "x": 90,
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "mode": "send"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send",
+    "x": 90,
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "mode": "send",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send_on",
+    "x": 90,
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "mode": "receive"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive",
+    "x": 90,
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "mode": "receive",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive_on",
+    "x": 90,
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link",
+    "x": 90,
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "mode": "send"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send",
+    "x": 90,
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "mode": "send",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_send_on",
+    "x": 90,
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "mode": "receive"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive",
+    "x": 90,
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "mode": "receive",
+    "active": "true"
+   },
+   "apply": {
+    "model": "wrights:block/beam_link_receive_on",
+    "x": 90,
+    "y": 270
+   }
+  }
+ ]
+}

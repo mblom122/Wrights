@@ -51,6 +51,7 @@ public final class ModCreativeTabs {
                 output.accept(ModBlocks.COAL_GENERATOR_ITEM.get());
                 output.accept(ModBlocks.CRYSTAL_GENERATOR_ITEM.get());
                 output.accept(ModBlocks.ENERGY_CABLE_ITEM.get());
+                output.accept(ModBlocks.BEAM_LINK_ITEM.get());
                 ModBlocks.SOLAR_PANEL_ITEMS.forEach(panel -> output.accept(panel.get()));
                 ModBlocks.ROLE_CHEST_ITEMS.forEach(chest -> output.accept(chest.get()));
                 ModItems.SAMPLES.forEach(sample -> output.accept(sample.get()));

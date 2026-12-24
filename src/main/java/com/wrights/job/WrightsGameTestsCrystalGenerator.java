@@ -407,4 +407,18 @@ public final class WrightsGameTestsCrystalGenerator {
                 && ResearchCrafting.lockedFor(player(helper, ResearchNode.CRYSTAL_GENERATOR), stack, null) == null, "Its project does not open it");
         helper.succeed();
     }
+
+    /** The project came to need the Tempest Power Core later. Someone who had it before that keeps it, also after a save and a load. */
+    @GameTest(template = "test_empty")
+    public static void anEarlierResearcherKeepsTheProject(GameTestHelper helper) {
+        var early = player(helper, ResearchNode.CRYSTAL_GENERATOR);
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        helper.assertTrue(ResearchNode.CRYSTAL_GENERATOR.needs().contains(ResearchNode.CORE_TEMPEST) && !ledger.has(early.getUUID(), ResearchNode.CORE_TEMPEST),
+                "The test does not show someone without the Tempest Power Core project");
+        var again = ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        helper.assertTrue(ledger.has(early.getUUID(), ResearchNode.CRYSTAL_GENERATOR) && again.has(early.getUUID(), ResearchNode.CRYSTAL_GENERATOR),
+                "The project is lost for someone who had it before it needed the Tempest Power Core");
+        helper.assertTrue(ResearchCrafting.lockedFor(early, new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()), null) == null, "They can no longer make the generator");
+        helper.succeed();
+    }
 }

@@ -126,6 +126,11 @@ public class WrightsMod {
                     return generator == null ? null : generator.pipes();
                 },
                 ModBlocks.CRYSTAL_GENERATOR.get());
+        // A Send link takes what is pushed into it and beams it on. A Receive link takes nothing, but a cable still joins it.
+        event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK,
+                ModBlockEntities.BEAM_LINK.get(),
+                (link, side) -> link.socket());
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.SOLAR_PANEL.get(),

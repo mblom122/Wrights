@@ -18,6 +18,7 @@ public class WrightsJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
         registration.registerEntityDataProvider(WrightJadeProvider.INSTANCE, DroneEntity.class);
+        registration.registerBlockDataProvider(BeamLinkJadeProvider.INSTANCE, com.wrights.power.BeamLinkBlockEntity.class);
     }
 
     @Override
@@ -27,6 +28,7 @@ public class WrightsJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(CoalGeneratorJadeProvider.INSTANCE, com.wrights.power.CoalGeneratorBlock.class);
         registration.registerBlockComponent(CrystalGeneratorJadeProvider.INSTANCE, com.wrights.power.CrystalGeneratorBlock.class);
         registration.registerBlockComponent(SolarPanelJadeProvider.INSTANCE, com.wrights.power.SolarPanelBlock.class);
+        registration.registerBlockComponent(BeamLinkJadeProvider.INSTANCE, com.wrights.power.BeamLinkBlock.class);
         // The upper half has no block entity: look at it and Jade shows the lower half, energy included.
         registration.addRayTraceCallback((hit, accessor, original) -> {
             if (!(accessor instanceof BlockAccessor block) || !WrightportBlock.isUpper(block.getBlockState())) {
