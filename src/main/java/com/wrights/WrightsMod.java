@@ -52,6 +52,8 @@ public class WrightsMod {
         modBus.addListener(WrightsMod::commonSetup);
         modBus.addListener(WrightsMod::registerCapabilities);
         container.registerConfig(ModConfig.Type.SERVER, WrightsConfig.SPEC);
+        modBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Loading.class, WrightsConfig::onRead);
+        modBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Reloading.class, WrightsConfig::onRead);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             container.registerConfig(ModConfig.Type.CLIENT, WrightsClientConfig.SPEC);
         }

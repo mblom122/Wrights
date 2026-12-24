@@ -40,6 +40,13 @@ class DigCardsTest {
         }
     }
 
+    /** The server digs with the real build head in creative too, unless jobs are instant. */
+    @Test
+    void onlyInstantJobsMakeAScoutDigLikeApex() {
+        assertEquals(1, DigCards.head(1, false));
+        assertEquals(com.wrights.drone.WrightTier.APEX, DigCards.head(1, true));
+    }
+
     @Test
     void theTimeIsToldInWordsAChildKnows() {
         assertEquals("menu.wrights.dig_time_instant", key(DigCards.time(plan(DigMode.VOID, 512, 0))));

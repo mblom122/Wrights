@@ -1,5 +1,7 @@
 package com.wrights.util;
 
+import java.util.function.Predicate;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -8,7 +10,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -25,6 +30,8 @@ public final class KeptBlocks {
     /** Blocks that can't be picked up again, not even with Silk Touch. They are never dug, replaced, copied or placed. Packs can add more. */
     public static final TagKey<Block> NEVER_DIG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "never_dig"));
 
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+
     private KeptBlocks() {
     }
 
@@ -39,11 +46,37 @@ public final class KeptBlocks {
 
     /** Digging leaves what {@link #fromDigging(BlockState)} says, and what something with contents or words hangs on. */
     public static boolean fromDigging(Level level, BlockPos pos) {
-        return fromDigging(level.getBlockState(pos)) || holdsUp(level, pos);
+        return fromDigging(level.getBlockState(pos)) || holdsUp(level, pos, AIR, AIR, there -> false);
     }
 
-    /** Whether a block beside this one would fall without it, and lose what it holds: a sign with words, most often. */
-    private static boolean holdsUp(Level level, BlockPos pos) {
+    /**
+     * Whether something with contents or words would be lost with this block: a sign that hangs on it, or one on the
+     * sand above it, which falls. Follows what falls up to the first block that stays where it is.
+     *
+     * @param now    what stands here right after, when the blocks beside it look
+     * @param after  what stands here in the end, when the blocks above it fall
+     * @param goesToo what the same job is to take away itself, and so needs no support
+     */
+    public static boolean holdsUp(Level level, BlockPos pos, BlockState now, BlockState after, Predicate<BlockPos> goesToo) {
+        if (carries(level, pos, now, goesToo)) {
+            return true;
+        }
+        if (!FallingBlock.isFree(after)) {
+            return false;
+        }
+        BlockPos above = pos.above();
+        for (BlockState state = level.getBlockState(above); state.getBlock() instanceof Fallable; state = level.getBlockState(above)) {
+            if (fromDigging(state) && !goesToo.test(above) || carries(level, above, AIR, goesToo)) {
+                return true;
+            }
+            // Over the top of the world is only air, so this ends.
+            above = above.above();
+        }
+        return false;
+    }
+
+    /** Whether a block beside this one would break without it, and lose what it holds. */
+    private static boolean carries(Level level, BlockPos pos, BlockState instead, Predicate<BlockPos> goesToo) {
         BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
         for (Direction side : Direction.values()) {
             beside.setWithOffset(pos, side);
@@ -56,7 +89,7 @@ public final class KeptBlocks {
             }
             BlockPos there = beside.immutable();
             try {
-                if (state.canSurvive(level, there) && !state.canSurvive(new WithoutBlock(level, pos), there) && holdsData(level, there, state)) {
+                if (state.canSurvive(level, there) && !state.canSurvive(new WithoutBlock(level, pos, instead), there) && holdsData(level, there, state) && !goesToo.test(there)) {
                     return true;
                 }
             } catch (RuntimeException | LinkageError unreadable) {

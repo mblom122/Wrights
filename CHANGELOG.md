@@ -42,7 +42,9 @@
   - Fortune and Silk Touch are modules for single wrights, and only wrights that have one go on such a job. A tool in your other hand no longer decides the drops.
   - A better build head digs faster, digs harder blocks and digs more of them at once. Mining levels on the Dig page shows all five. An Apex wright takes no time at all.
   - Digging and keeping a block now costs 200 FE and voiding one 100 FE. Fortune costs 500 to 700 FE and Silk Touch 800 FE.
-  - A block that a sign with words hangs on is left, so the sign stays up.
+  - A block that a sign with words hangs on is left, so the sign stays up. So is a block under sand, gravel or anything else that falls, when a sign with words or a named banner stands on it, or when it is suspicious sand or gravel. This goes for digging, Mirror, clearing before a build, Swap and Undo.
+  - Clearing a block before building in its place now costs the lower Void price.
+  - Mirror mining follows the same rule: until Keep the Blocks is researched, the copies vanish too.
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.

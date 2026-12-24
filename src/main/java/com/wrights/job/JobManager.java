@@ -1710,6 +1710,17 @@ public final class JobManager {
         return refund.data() == null ? KeptBlocks.holdsData(level, pos, current) : !refund.data().equals(KeptBlocks.data(level, pos));
     }
 
+    /** Whether this undo is still to take that block away, just as the job placed it. */
+    private static boolean undoneToo(ServerLevel level, BuildJob job, BlockPos pos) {
+        BlockState current = level.getBlockState(pos);
+        for (BuildJob.Refund refund : job.refunds()) {
+            if (job.min().offset(refund.x(), refund.y(), refund.z()).equals(pos)) {
+                return refund.state().getBlock() == current.getBlock() && !KeptBlocks.special(current) && !changed(level, pos, current, refund);
+            }
+        }
+        return false;
+    }
+
     /** Adds how many blocks were left standing, when any were. */
     private static Component withLeft(Component detail, BuildJob job) {
         return job.left() <= 0 ? detail : Component.translatable("hud.wrights.done_left", detail, job.left());
@@ -1723,12 +1734,13 @@ public final class JobManager {
             job.skippedOne();
             return true;
         }
-        if (KeptBlocks.special(current) || changed(level, pos, current, refund)) {
+        BlockState putBack = refund.restore() != null ? refund.restore() : Blocks.AIR.defaultBlockState();
+        if (KeptBlocks.special(current) || changed(level, pos, current, refund)
+                || KeptBlocks.holdsUp(level, pos, putBack, putBack, there -> undoneToo(level, job, there))) {
             job.leftStanding(1);
             job.skippedOne();
             return true;
         }
-        BlockState putBack = refund.restore() != null ? refund.restore() : Blocks.AIR.defaultBlockState();
         try (JobSupply.Payment charge = new JobSupply.Payment()) {
             // Non-void Exchange already paid out the original drops. Recreating the old
             // block for free would let repeated exchange/undo manufacture ore and blocks.

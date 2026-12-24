@@ -698,11 +698,26 @@ public final class WrightsConfig {
     }
 
     /**
-     * Once for each world: a price that is still the old default (125 to mine, 250 to void) becomes the new one. A price
-     * the owner of the server chose stays.
+     * Once for each settings file: a price that is still the old default (125 to mine, 250 to void) becomes the new one. A
+     * price the owner of the server chose stays. Each time the file is read, before anything else sees it, and only in
+     * memory: the loader reads a file that is written again half a second later, and that undoes what was set since.
      */
     public static void movePrices() {
-        if (movedPrices()) {
+        unsaved |= movedPrices();
+    }
+
+    private static volatile boolean unsaved;
+
+    static void onRead(net.neoforged.fml.event.config.ModConfigEvent event) {
+        if (event.getConfig().getSpec() == SPEC && !(event instanceof net.neoforged.fml.event.config.ModConfigEvent.Unloading)) {
+            movePrices();
+        }
+    }
+
+    /** Writes the moved prices, when the server stops and nothing is set any more. */
+    static void saveMoved() {
+        if (unsaved) {
+            unsaved = false;
             SPEC.save();
         }
     }

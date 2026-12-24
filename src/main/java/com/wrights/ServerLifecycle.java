@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.blueprint.MirrorLaunch;
@@ -30,10 +31,14 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         resetCaches();
-        WrightsConfig.movePrices();
         if (WrightsConfig.allowGlobal()) {
             GlobalBlueprintStore.reload();
         }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        WrightsConfig.saveMoved();
     }
 
     @SubscribeEvent

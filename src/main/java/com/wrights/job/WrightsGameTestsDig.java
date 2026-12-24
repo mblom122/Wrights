@@ -446,6 +446,30 @@ public final class WrightsGameTestsDig {
         helper.succeed();
     }
 
+    /** Writing the file while the server runs makes the loader read it again half a second later, and that undoes what was set since. */
+    @GameTest(template = "test_empty", timeoutTicks = 1_000_000)
+    public static void movingPricesDoesNotUndoLaterSettings(GameTestHelper helper) {
+        // No other test looks at this one.
+        boolean before = WrightsConfig.ALLOW_INFO.get();
+        WrightsConfig.ENERGY_PRICES.set(0);
+        WrightsConfig.movePrices();
+        WrightsConfig.ALLOW_INFO.set(!before);
+        // Ticks go as fast as they can in a test, and the loader waits in real time.
+        long end = System.nanoTime() + 2_500_000_000L;
+        lookAgain(helper, before, end);
+    }
+
+    private static void lookAgain(GameTestHelper helper, boolean before, long end) {
+        boolean undone = WrightsConfig.ALLOW_INFO.get() == before;
+        if (!undone && System.nanoTime() < end) {
+            helper.runAfterDelay(1, () -> lookAgain(helper, before, end));
+            return;
+        }
+        WrightsConfig.ALLOW_INFO.set(before);
+        helper.assertTrue(!undone, "The settings were read again and undid what was set");
+        helper.succeed();
+    }
+
     /** The old defaults move once. A price somebody chose stays. */
     @GameTest(template = "test_empty")
     public static void oldPricesMoveOnce(GameTestHelper helper) {

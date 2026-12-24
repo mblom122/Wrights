@@ -93,6 +93,7 @@ final class DigCards {
             return List.of();
         }
         boolean creative = FreeWork.of(game.player);
+        boolean atOnce = game.player.getAbilities().instabuild && !game.player.isSpectator() && com.wrights.WrightsClientConfig.INSTANT_JOBS.get();
         List<Swarm.Unit> worn = com.wrights.drone.Wrightports.swarm(game.player).units();
         boolean fusion = FusionCore.pays(game.player);
         List<Digger> diggers = new ArrayList<>();
@@ -101,11 +102,16 @@ final class DigCards {
             number++;
             if (WrightsClientState.wrightFree(unit.id()) && unit.parts().complete()) {
                 WrightModules modules = WrightModules.of(unit);
-                diggers.add(new Digger(unit.name().isBlank() ? unit.title(number).getString() : unit.name(), unit.rotor(), creative ? WrightTier.APEX : unit.fabricator(), unit.core(),
+                diggers.add(new Digger(unit.name().isBlank() ? unit.title(number).getString() : unit.name(), unit.rotor(), head(unit.fabricator(), atOnce), unit.core(),
                         DigGear.level(modules, DigMode.FORTUNE), DigGear.level(modules, DigMode.SILK), creative || fusion && worn.contains(unit)));
             }
         }
         return diggers;
+    }
+
+    /** The build head it digs with. Creative makes the work free, and only Instant jobs makes it take no time. */
+    static int head(int fabricator, boolean atOnce) {
+        return atOnce ? WrightTier.APEX : fabricator;
     }
 
     private static WrightHomes.Nearby ports() {

@@ -211,6 +211,218 @@ public final class WrightsGameTestsKept {
         helper.succeed();
     }
 
+    private static void words(Site site, int x, int y) {
+        set(site, x, y, Blocks.OAK_SIGN.defaultBlockState());
+        write(site, site.at.offset(x, y, 0));
+    }
+
+    private static void write(Site site, BlockPos pos) {
+        SignBlockEntity sign = (SignBlockEntity) site.level.getBlockEntity(pos);
+        sign.setText(sign.getFrontText().setMessage(0, Component.literal("Home")), true);
+    }
+
+    private static boolean says(Site site, BlockPos pos) {
+        return site.level.getBlockEntity(pos) instanceof SignBlockEntity sign && sign.getFrontText().getMessage(0, false).getString().equals("Home");
+    }
+
+    /** Twelve stones in a row with something that falls on most of them. */
+    private static void columns(Site site) {
+        for (int x = 0; x < 12; x++) {
+            set(site, x, 0, STONE);
+        }
+        set(site, 0, 1, Blocks.SAND.defaultBlockState());
+        words(site, 0, 2);
+        set(site, 1, 1, Blocks.SAND.defaultBlockState());
+        set(site, 1, 2, Blocks.TORCH.defaultBlockState());
+        set(site, 2, 1, Blocks.SUSPICIOUS_SAND.defaultBlockState());
+        set(site, 3, 1, Blocks.SUSPICIOUS_GRAVEL.defaultBlockState());
+        for (int y = 1; y <= 3; y++) {
+            set(site, 4, y, Blocks.RED_CONCRETE_POWDER.defaultBlockState());
+        }
+        set(site, 4, 4, Blocks.RED_BANNER.defaultBlockState());
+        ItemStack banner = new ItemStack(Items.RED_BANNER);
+        banner.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Ours"));
+        ((net.minecraft.world.level.block.entity.BannerBlockEntity) site.level.getBlockEntity(site.at.offset(4, 4, 0))).applyComponentsFromItemStack(banner);
+        set(site, 5, 1, Blocks.ANVIL.defaultBlockState());
+        words(site, 5, 2);
+        // A chest hangs in the air when the gravel under it falls.
+        set(site, 6, 1, Blocks.GRAVEL.defaultBlockState());
+        set(site, 6, 2, Blocks.CHEST.defaultBlockState());
+        ((Container) site.level.getBlockEntity(site.at.offset(6, 2, 0))).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        for (int y = 1; y <= 4; y++) {
+            set(site, 7, y, Blocks.SAND.defaultBlockState());
+        }
+        words(site, 7, 5);
+        // The stone over the sand does not fall, and neither does the sign on it.
+        set(site, 8, 1, Blocks.SAND.defaultBlockState());
+        set(site, 8, 2, STONE);
+        words(site, 8, 3);
+        set(site, 9, 1, Blocks.SAND.defaultBlockState());
+        set(site, 10, 1, Blocks.SAND.defaultBlockState());
+        set(site, 10, 2, Blocks.SAND.defaultBlockState());
+        site.level.setBlockAndUpdate(site.at.offset(10, 2, 1), Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, Direction.SOUTH));
+        write(site, site.at.offset(10, 2, 1));
+        set(site, 11, 1, Blocks.SAND.defaultBlockState());
+        set(site, 11, 2, Blocks.SUSPICIOUS_SAND.defaultBlockState());
+    }
+
+    private static void columnsStand(Site site) {
+        for (int x : new int[] {0, 2, 3, 4, 5, 7, 10, 11}) {
+            site.check(site.is(x, Blocks.STONE), "The stone was taken from column " + x);
+        }
+        for (int x : new int[] {1, 6, 8, 9}) {
+            site.check(!site.is(x, Blocks.STONE), "The stone was left in column " + x);
+        }
+        for (BlockPos sign : List.of(site.at.offset(0, 2, 0), site.at.offset(5, 2, 0), site.at.offset(7, 5, 0), site.at.offset(8, 3, 0), site.at.offset(10, 2, 1))) {
+            site.check(says(site, sign), "The sign is gone from column " + (sign.getX() - site.at.getX()));
+        }
+        site.check(site.level.getBlockState(site.at.offset(4, 4, 0)).is(Blocks.RED_BANNER), "The banner is gone");
+        site.check(site.level.getBlockState(site.at.offset(2, 1, 0)).is(Blocks.SUSPICIOUS_SAND) && site.level.getBlockState(site.at.offset(11, 2, 0)).is(Blocks.SUSPICIOUS_SAND)
+                && site.level.getBlockState(site.at.offset(3, 1, 0)).is(Blocks.SUSPICIOUS_GRAVEL), "Suspicious sand or gravel is gone");
+        site.check(site.level.getBlockEntity(site.at.offset(6, 2, 0)) instanceof Container chest && chest.countItem(Items.DIAMOND) == 5, "The chest is gone");
+    }
+
+    private static void digUnderColumns(GameTestHelper helper, int style, com.wrights.dig.DigMode mode) {
+        Site site = new Site(helper);
+        columns(site);
+        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(11), style, mode, 0, false));
+        BuildJob job = site.work();
+        site.check(job.left() == 8, "Left " + job.left());
+        // Sand falls some ticks later.
+        helper.runAfterDelay(40, () -> {
+            columnsStand(site);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aQuarryLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+        digUnderColumns(helper, BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.KEEP);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aQuarryThatVoidsLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+        digUnderColumns(helper, BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aTunnelLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+        digUnderColumns(helper, BlueprintPayloads.MineArea.DIG, com.wrights.dig.DigMode.VOID);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void stairsLeaveWhatWouldFallWithASign(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.player.moveTo(site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
+        for (int x = 0; x < 4; x++) {
+            for (int y = -4; y < 1 - x; y++) {
+                set(site, x, y, STONE);
+            }
+            set(site, x, 1 - x, Blocks.SAND.defaultBlockState());
+            words(site, x, 2 - x);
+        }
+        MineLaunch.stairs(site.player, new BlueprintPayloads.MineStairs(site.at.west(), 1, 0, 0, 3, 3, false, com.wrights.dig.DigMode.VOID, 0, false));
+        BuildJob job = site.work();
+        helper.runAfterDelay(40, () -> {
+            site.check(job.placed() > 0, "Nothing was dug");
+            for (int x = 0; x < 4; x++) {
+                site.check(says(site, site.at.offset(x, 2 - x, 0)), "The sign is gone over step " + x);
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void mirrorMiningLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.player.moveTo(site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
+        site.set(0, Blocks.STONE);
+        site.set(4, Blocks.STONE);
+        site.set(1, Blocks.STONE);
+        site.set(3, Blocks.STONE);
+        set(site, 4, 1, Blocks.SAND.defaultBlockState());
+        words(site, 4, 2);
+        for (int x : new int[] {0, 1}) {
+            MirrorLaunch.mine(site.player, new BlueprintPayloads.MirrorMine(site.at.east(x), Block.getId(STONE), site.at.east(2),
+                    Direction.EAST.get3DDataValue(), 0, 1, false, true, false));
+            for (BuildJob job : new ArrayList<>(SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()))) {
+                if (!job.finished()) {
+                    site.work();
+                }
+            }
+        }
+        helper.runAfterDelay(40, () -> {
+            site.check(site.is(4, Blocks.STONE) && says(site, site.at.offset(4, 2, 0)), "The sign on the sand is gone");
+            site.check(site.is(3, Blocks.AIR), "Nothing was mirrored");
+            helper.succeed();
+        });
+    }
+
+    /** What is built in its place holds the sand up, or the block stays. A sign that hangs on the block itself would break while it is swapped. */
+    @GameTest(template = "test_empty")
+    public static void clearingForABuildLeavesWhatHoldsUpASign(GameTestHelper helper) {
+        Site site = new Site(helper);
+        for (int x = 0; x < 4; x++) {
+            site.set(x, Blocks.STONE);
+        }
+        set(site, 0, 1, Blocks.SAND.defaultBlockState());
+        words(site, 0, 2);
+        set(site, 1, -1, Blocks.GRASS_BLOCK.defaultBlockState());
+        set(site, 1, 1, Blocks.SAND.defaultBlockState());
+        words(site, 1, 2);
+        words(site, 2, 1);
+        BuildJob planks = site.build(0, Blocks.OAK_PLANKS.defaultBlockState(), null, true, true);
+        BuildJob grass = site.build(1, Blocks.SHORT_GRASS.defaultBlockState(), null, true, true);
+        BuildJob sign = site.build(2, Blocks.OAK_PLANKS.defaultBlockState(), null, true, true);
+        BuildJob plain = site.build(3, Blocks.OAK_PLANKS.defaultBlockState(), null, true, true);
+        helper.runAfterDelay(40, () -> {
+            site.check(site.is(0, Blocks.OAK_PLANKS) && planks.left() == 0 && says(site, site.at.offset(0, 2, 0)), "Planks under the sand");
+            site.check(site.is(1, Blocks.STONE) && grass.left() == 1 && says(site, site.at.offset(1, 2, 0)), "Grass under the sand");
+            site.check(site.is(2, Blocks.STONE) && sign.left() == 1 && says(site, site.at.offset(2, 1, 0)), "Planks under the sign");
+            site.check(site.is(3, Blocks.OAK_PLANKS) && plain.left() == 0, "Planks under nothing");
+            helper.succeed();
+        });
+    }
+
+    /** What the player put up on a build stays when it is undone, and what stands on it. What the build itself put up goes, in any order. */
+    @GameTest(template = "test_empty")
+    public static void undoLeavesWhatHoldsUpASign(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob sand = site.build(0, STONE, null, true, true);
+        set(site, 0, 1, Blocks.SAND.defaultBlockState());
+        words(site, 0, 2);
+        BuildJob sign = site.build(1, STONE, null, true, true);
+        words(site, 1, 1);
+        BuildJob plain = site.build(2, STONE, null, true, true);
+        set(site, 2, 1, Blocks.SAND.defaultBlockState());
+        site.undo(sand, 0);
+        site.undo(sign, 1);
+        site.undo(plain, 2);
+        site.check(site.is(0, Blocks.STONE) && sand.left() == 1, "The stone under the sand is gone");
+        site.check(site.is(1, Blocks.STONE) && sign.left() == 1, "The stone under the sign is gone");
+        site.check(site.is(2, Blocks.AIR) && plain.left() == 0, "Sand alone kept its stone");
+        words(site, 3, 1);
+        CompoundTag nbt = site.level.getBlockEntity(site.at.offset(3, 1, 0)).saveWithoutMetadata(site.level.registryAccess());
+        set(site, 3, 1, Blocks.AIR.defaultBlockState());
+        for (boolean used : new boolean[] {false, true}) {
+            site.set(3, Blocks.AIR);
+            BuildJob both = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), site.at.east(3), UUID.randomUUID(), 2);
+            both.setPasteOptions(false, true, true, true);
+            site.place(both, 3, STONE, null);
+            CellPlacement.placeOne(site.level, site.player, both, site.at.offset(3, 1, 0),
+                    new Schematic.Entry((short) 0, (short) 1, (short) 0, Blocks.OAK_SIGN.defaultBlockState(), false, nbt, true), true);
+            site.check(says(site, site.at.offset(3, 1, 0)), "The copy has no words");
+            if (used) {
+                SignBlockEntity mine = (SignBlockEntity) site.level.getBlockEntity(site.at.offset(3, 1, 0));
+                mine.setText(mine.getFrontText().setMessage(1, Component.literal("Mine")), true);
+            }
+            site.check(both.beginUndo(), "Nothing to undo");
+            JobManager.removeOne(site.level, site.player, SchematicLibrary.get(site.level.getServer()), both, null, site.at.east(3), both.takeRefund(0), true);
+            site.check(site.is(3, used ? Blocks.STONE : Blocks.AIR), used ? "The stone under a sign that stays is gone" : "The stone under a sign that goes stayed");
+        }
+        helper.succeed();
+    }
+
     private static void set(Site site, int x, int y, BlockState state) {
         site.level.setBlockAndUpdate(site.at.offset(x, y, 0), state);
     }

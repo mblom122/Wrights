@@ -633,12 +633,16 @@ public final class CellPlacement {
         return player.getAbilities().instabuild && !player.isSpectator();
     }
 
-    /** A special block always stays. A chest or machine stays unless replacing those is on and it holds nothing. */
+    /**
+     * A special block always stays. A chest or machine stays unless replacing those is on and it holds nothing. So does
+     * a block that is to be cleared while a sign with words hangs on it, or stands on sand that would fall.
+     */
     static boolean keptStored(ServerLevel level, BlockPos pos, BuildJob job, BlockState existing, BlockState target) {
         if (existing.equals(target)) {
             return false;
         }
-        return KeptBlocks.special(existing) || existing.hasBlockEntity() && (!job.voidNbt() || KeptBlocks.holdsData(level, pos, existing));
+        return KeptBlocks.special(existing) || existing.hasBlockEntity() && (!job.voidNbt() || KeptBlocks.holdsData(level, pos, existing))
+                || shouldVoid(job, existing, target) && KeptBlocks.holdsUp(level, pos, Blocks.AIR.defaultBlockState(), target, there -> false);
     }
 
     /** Remove a solid block or a fluid that does not match, when that void option is on. */

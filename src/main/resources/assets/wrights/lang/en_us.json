@@ -1757,7 +1757,7 @@
   "help.wrights.mirror.p_blocks": "Blocks — hold a placeable block in your other hand. Right-click places that block and its mirrored copies.",
   "help.wrights.mirror.p_plans": "Blueprints — with a blueprint armed, right-click queues mirrored copies of the plan around the anchor.",
   "help.wrights.mirror.p_copies": "Copies — 2 mirrors through the middle of the anchor on the clicked face's axis. 3 to 32 are spaced around the anchored face. Axis mode mirrors through the middle of the anchor on X, Y, and Z.",
-  "help.wrights.mirror.p_mine": "Mining — break a block and wrights mine the mirrored copies as one job. You get the blocks once Keep the Blocks is researched. Void removes them with no drops.",
+  "help.wrights.mirror.p_mine": "Mining — break a block and wrights mine the mirrored copies as one job. Until Keep the Blocks is researched, the copies vanish and you get nothing from them. Void does the same.",
   "help.wrights.mirror.tip": "Every copy from one click is one job, so Undo clears them together.",
   "help.wrights.shape.lead": "Shape grows spheres, boxes, cylinders, and more from a material palette — no blueprint required.",
   "help.wrights.shape.h1": "Open Shape",

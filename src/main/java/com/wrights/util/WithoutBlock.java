@@ -15,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -25,20 +24,19 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** The world as it would be with one block gone, to ask whether its neighbours would still stand. */
-record WithoutBlock(Level level, BlockPos gone) implements LevelReader {
+/** The world as it would be with another block, or none, in one place, to ask whether its neighbours would still stand. */
+record WithoutBlock(Level level, BlockPos gone, BlockState instead) implements LevelReader {
     @Override
     public BlockState getBlockState(BlockPos pos) {
-        return pos.equals(gone) ? Blocks.AIR.defaultBlockState() : level.getBlockState(pos);
+        return pos.equals(gone) ? instead : level.getBlockState(pos);
     }
 
     @Override
     public FluidState getFluidState(BlockPos pos) {
-        return pos.equals(gone) ? Fluids.EMPTY.defaultFluidState() : level.getFluidState(pos);
+        return pos.equals(gone) ? instead.getFluidState() : level.getFluidState(pos);
     }
 
     @Nullable
