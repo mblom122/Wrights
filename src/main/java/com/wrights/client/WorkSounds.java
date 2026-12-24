@@ -1,0 +1,215 @@
+package com.wrights.client;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+import com.wrights.WrightsMod;
+import com.wrights.block.BasicAssemblerBlockEntity;
+import com.wrights.block.LabDisplay;
+import com.wrights.block.ModBlocks;
+import com.wrights.block.ResearchLabBlockEntity;
+import com.wrights.drone.Loadout;
+import com.wrights.research.ResearchNode;
+import com.wrights.sound.ModSounds;
+
+/**
+ * What the benches and labs near the player sound like while they work. All of it follows from what the client already
+ * knows about the block, so the server sends nothing for it. A new kind of block only needs a line in {@link #ear}.
+ */
+@EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
+public final class WorkSounds {
+    /** Ticks between two looks for blocks that came into earshot. */
+    private static final int SCAN_TICKS = 5;
+    /** Ticks before a hum that is not playing (the sounds were reloaded, or too many played at once) is tried again. */
+    private static final int RETRY_TICKS = 40;
+    private static final int CHALK_TICKS = 20;
+
+    private static final Map<BlockPos, Ear> EARS = new HashMap<>();
+    private static ClientLevel level;
+    private static int ticks;
+
+    private WorkSounds() {
+    }
+
+    /** Listens to one block. */
+    private abstract static class Ear {
+        final BlockEntity block;
+        private final SoundEvent hum;
+        private final float volume;
+        private final BooleanSupplier working;
+        @Nullable
+        private BlockWorkSound sound;
+        private int retryAt;
+
+        Ear(BlockEntity block, SoundEvent hum, float volume, BooleanSupplier working) {
+            this.block = block;
+            this.hum = hum;
+            this.volume = volume;
+            this.working = working;
+        }
+
+        final void tick() {
+            var sounds = Minecraft.getInstance().getSoundManager();
+            if (sound != null && (sound.isStopped() || ticks >= retryAt && !sounds.isActive(sound))) {
+                sound = null;
+            }
+            if (sound == null && working.getAsBoolean()) {
+                sound = new BlockWorkSound(hum, block, working, volume);
+                retryAt = ticks + RETRY_TICKS;
+                sounds.play(sound);
+            }
+            listen();
+        }
+
+        /** Plays what happened since the last tick. */
+        abstract void listen();
+
+        final void play(SoundEvent event, float volume) {
+            BlockPos pos = block.getBlockPos();
+            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, event, SoundSource.BLOCKS, volume, 1.0F, false);
+        }
+    }
+
+    private static final class BenchEar extends Ear {
+        private final BasicAssemblerBlockEntity bench;
+        private boolean worked;
+        private int made;
+        /** How far the work was when last heard. The server may set it back a little; nothing is played twice for that. */
+        private float heard;
+
+        BenchEar(BasicAssemblerBlockEntity bench) {
+            super(bench, ModSounds.BASIC_ASSEMBLER_LOOP.get(), 0.35F, bench::working);
+            this.bench = bench;
+            worked = bench.working();
+            made = bench.made();
+            heard = bench.progress(0.0F);
+        }
+
+        @Override
+        void listen() {
+            boolean works = bench.working();
+            if (works != worked) {
+                play(ModSounds.BASIC_ASSEMBLER_LAMP.get(), 0.5F);
+            }
+            if (works) {
+                if (!worked || bench.made() != made) {
+                    heard = BenchCues.START;
+                }
+                float now = bench.progress(0.0F);
+                Loadout old = bench.upgrading();
+                BenchJob job = new BenchJob(old == null ? 0 : old.chassis(), bench.target(), now);
+                for (BenchCues.Cue cue : BenchCues.between(job, heard, now)) {
+                    switch (cue) {
+                        case ARM -> play(ModSounds.BASIC_ASSEMBLER_ARM.get(), 0.5F);
+                        case ATTACH -> play(ModSounds.BASIC_ASSEMBLER_ATTACH.get(), 0.6F);
+                        case SOLDER -> play(ModSounds.BASIC_ASSEMBLER_SOLDER.get(), 0.5F);
+                        case TURN -> play(ModSounds.BASIC_ASSEMBLER_TURN.get(), 0.6F);
+                    }
+                }
+                heard = Math.max(heard, now);
+            }
+            worked = works;
+            made = bench.made();
+        }
+    }
+
+    private static final class LabEar extends Ear {
+        private final ResearchLabBlockEntity lab;
+        private final boolean chalk;
+        @Nullable
+        private ResearchNode project;
+        private int drawn;
+        private int chalkAt;
+
+        LabEar(ResearchLabBlockEntity lab, boolean chalk) {
+            super(lab, (chalk ? ModSounds.BASIC_RESEARCH_LAB_LOOP : ModSounds.RESEARCH_LAB_LOOP).get(), 0.25F, lab::shownWorking);
+            this.lab = lab;
+            this.chalk = chalk;
+            project = lab.shown().project();
+            drawn = lab.shown().tenths();
+        }
+
+        @Override
+        void listen() {
+            LabDisplay shown = lab.shown();
+            if (chalk && shown.project() != null && shown.project() == project && shown.tenths() > drawn && ticks >= chalkAt) {
+                chalkAt = ticks + CHALK_TICKS;
+                play(ModSounds.BASIC_RESEARCH_LAB_CHALK.get(), 0.5F);
+            }
+            project = shown.project();
+            drawn = shown.tenths();
+        }
+    }
+
+    @Nullable
+    private static Ear ear(BlockEntity block) {
+        if (block instanceof BasicAssemblerBlockEntity bench) {
+            return new BenchEar(bench);
+        }
+        if (block instanceof ResearchLabBlockEntity lab) {
+            return new LabEar(lab, lab.getBlockState().is(ModBlocks.BASIC_RESEARCH_LAB.get()));
+        }
+        return null;
+    }
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (minecraft.level != level) {
+            level = minecraft.level;
+            EARS.clear();
+        }
+        if (level == null || player == null || minecraft.isPaused()) {
+            return;
+        }
+        ticks++;
+        EARS.values().removeIf(ear -> ear.block.isRemoved() || !near(player, ear.block));
+        if (ticks % SCAN_TICKS == 0) {
+            scan(player);
+        }
+        EARS.values().forEach(Ear::tick);
+    }
+
+    private static void scan(LocalPlayer player) {
+        int reach = (int) BlockWorkSound.RANGE;
+        BlockPos at = player.blockPosition();
+        for (int x = SectionPos.blockToSectionCoord(at.getX() - reach); x <= SectionPos.blockToSectionCoord(at.getX() + reach); x++) {
+            for (int z = SectionPos.blockToSectionCoord(at.getZ() - reach); z <= SectionPos.blockToSectionCoord(at.getZ() + reach); z++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity block : chunk.getBlockEntities().values()) {
+                    if (!EARS.containsKey(block.getBlockPos()) && near(player, block)) {
+                        Ear ear = ear(block);
+                        if (ear != null) {
+                            EARS.put(block.getBlockPos(), ear);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean near(LocalPlayer player, BlockEntity block) {
+        return player.distanceToSqr(block.getBlockPos().getCenter()) <= BlockWorkSound.RANGE * BlockWorkSound.RANGE;
+    }
+}

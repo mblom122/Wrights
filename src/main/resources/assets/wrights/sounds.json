@@ -8,5 +8,281 @@
         "attenuation_distance": 28
       }
     ]
+  },
+  "entity.wright.takeoff": {
+    "subtitle": "subtitles.wrights.entity.wright.takeoff",
+    "sounds": [
+      "wrights:wright/takeoff"
+    ]
+  },
+  "entity.wright.dock": {
+    "subtitle": "subtitles.wrights.entity.wright.dock",
+    "sounds": [
+      "wrights:wright/dock"
+    ]
+  },
+  "entity.wright.place": {
+    "subtitle": "subtitles.wrights.entity.wright.place",
+    "sounds": [
+      "wrights:wright/place1",
+      "wrights:wright/place2",
+      "wrights:wright/place3"
+    ]
+  },
+  "entity.wright.dig": {
+    "subtitle": "subtitles.wrights.entity.wright.dig",
+    "sounds": [
+      "wrights:wright/dig1",
+      "wrights:wright/dig2",
+      "wrights:wright/dig3"
+    ]
+  },
+  "entity.wright.low_power": {
+    "subtitle": "subtitles.wrights.entity.wright.low_power",
+    "sounds": [
+      "wrights:wright/low_power"
+    ]
+  },
+  "entity.wright.deploy": {
+    "subtitle": "subtitles.wrights.entity.wright.deploy",
+    "sounds": [
+      "wrights:wright/deploy"
+    ]
+  },
+  "entity.wright.recall": {
+    "subtitle": "subtitles.wrights.entity.wright.recall",
+    "sounds": [
+      "wrights:wright/recall"
+    ]
+  },
+  "block.basic_assembler.loop": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.loop",
+    "sounds": [
+      "wrights:block/basic_assembler/loop"
+    ]
+  },
+  "block.basic_assembler.arm": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.arm",
+    "sounds": [
+      "wrights:block/basic_assembler/arm1",
+      "wrights:block/basic_assembler/arm2"
+    ]
+  },
+  "block.basic_assembler.attach": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.attach",
+    "sounds": [
+      "wrights:block/basic_assembler/attach"
+    ]
+  },
+  "block.basic_assembler.solder": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.solder",
+    "sounds": [
+      "wrights:block/basic_assembler/solder1",
+      "wrights:block/basic_assembler/solder2"
+    ]
+  },
+  "block.basic_assembler.turn": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.turn",
+    "sounds": [
+      "wrights:block/basic_assembler/turn"
+    ]
+  },
+  "block.basic_assembler.done": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.done",
+    "sounds": [
+      "wrights:block/basic_assembler/done"
+    ]
+  },
+  "block.basic_assembler.lamp": {
+    "subtitle": "subtitles.wrights.block.basic_assembler.lamp",
+    "sounds": [
+      "wrights:block/basic_assembler/lamp"
+    ]
+  },
+  "block.advanced_assembler.arm": {
+    "subtitle": "subtitles.wrights.block.advanced_assembler.arm",
+    "sounds": [
+      "wrights:block/advanced_assembler/arm"
+    ]
+  },
+  "block.advanced_assembler.weld": {
+    "subtitle": "subtitles.wrights.block.advanced_assembler.weld",
+    "sounds": [
+      "wrights:block/advanced_assembler/weld"
+    ]
+  },
+  "block.advanced_assembler.teleport": {
+    "subtitle": "subtitles.wrights.block.advanced_assembler.teleport",
+    "sounds": [
+      "wrights:block/advanced_assembler/teleport"
+    ]
+  },
+  "block.advanced_assembler.done": {
+    "subtitle": "subtitles.wrights.block.advanced_assembler.done",
+    "sounds": [
+      "wrights:block/advanced_assembler/done"
+    ]
+  },
+  "block.basic_research_lab.loop": {
+    "subtitle": "subtitles.wrights.block.basic_research_lab.loop",
+    "sounds": [
+      "wrights:block/basic_research_lab/loop"
+    ]
+  },
+  "block.basic_research_lab.chalk": {
+    "subtitle": "subtitles.wrights.block.basic_research_lab.chalk",
+    "sounds": [
+      "wrights:block/basic_research_lab/chalk1",
+      "wrights:block/basic_research_lab/chalk2",
+      "wrights:block/basic_research_lab/chalk3"
+    ]
+  },
+  "block.research_lab.loop": {
+    "subtitle": "subtitles.wrights.block.research_lab.loop",
+    "sounds": [
+      "wrights:block/research_lab/loop"
+    ]
+  },
+  "research.start": {
+    "subtitle": "subtitles.wrights.research.start",
+    "sounds": [
+      "wrights:research/start"
+    ]
+  },
+  "research.queue_add": {
+    "subtitle": "subtitles.wrights.research.queue_add",
+    "sounds": [
+      "wrights:research/queue_add"
+    ]
+  },
+  "research.complete": {
+    "subtitle": "subtitles.wrights.research.complete",
+    "sounds": [
+      "wrights:research/complete"
+    ]
+  },
+  "research.breakthrough": {
+    "subtitle": "subtitles.wrights.research.breakthrough",
+    "sounds": [
+      "wrights:research/breakthrough"
+    ]
+  },
+  "block.crystal_grower.loop": {
+    "subtitle": "subtitles.wrights.block.crystal_grower.loop",
+    "sounds": [
+      "wrights:block/crystal_grower/loop"
+    ]
+  },
+  "block.crystal_grower.grow": {
+    "subtitle": "subtitles.wrights.block.crystal_grower.grow",
+    "sounds": [
+      "wrights:block/crystal_grower/grow"
+    ]
+  },
+  "block.crystal_grower.done": {
+    "subtitle": "subtitles.wrights.block.crystal_grower.done",
+    "sounds": [
+      "wrights:block/crystal_grower/done"
+    ]
+  },
+  "block.crystal_grower.insert": {
+    "subtitle": "subtitles.wrights.block.crystal_grower.insert",
+    "sounds": [
+      "wrights:block/crystal_grower/insert"
+    ]
+  },
+  "block.wrightport.dock": {
+    "subtitle": "subtitles.wrights.block.wrightport.dock",
+    "sounds": [
+      "wrights:block/wrightport/dock"
+    ]
+  },
+  "block.wrightport.launch": {
+    "subtitle": "subtitles.wrights.block.wrightport.launch",
+    "sounds": [
+      "wrights:block/wrightport/launch"
+    ]
+  },
+  "ui.click": {
+    "sounds": [
+      "wrights:ui/click"
+    ]
+  },
+  "ui.hover": {
+    "sounds": [
+      "wrights:ui/hover"
+    ]
+  },
+  "ui.open": {
+    "sounds": [
+      "wrights:ui/open"
+    ]
+  },
+  "ui.close": {
+    "sounds": [
+      "wrights:ui/close"
+    ]
+  },
+  "ui.level_in": {
+    "sounds": [
+      "wrights:ui/level_in"
+    ]
+  },
+  "ui.level_out": {
+    "sounds": [
+      "wrights:ui/level_out"
+    ]
+  },
+  "ui.select": {
+    "sounds": [
+      "wrights:ui/select"
+    ]
+  },
+  "ui.deny": {
+    "sounds": [
+      "wrights:ui/deny"
+    ]
+  },
+  "ui.toggle_on": {
+    "sounds": [
+      "wrights:ui/toggle_on"
+    ]
+  },
+  "ui.toggle_off": {
+    "sounds": [
+      "wrights:ui/toggle_off"
+    ]
+  },
+  "blueprint.point_a": {
+    "sounds": [
+      "wrights:blueprint/point_a"
+    ]
+  },
+  "blueprint.point_b": {
+    "sounds": [
+      "wrights:blueprint/point_b"
+    ]
+  },
+  "blueprint.confirm": {
+    "subtitle": "subtitles.wrights.blueprint.confirm",
+    "sounds": [
+      "wrights:blueprint/confirm"
+    ]
+  },
+  "blueprint.cancel": {
+    "sounds": [
+      "wrights:blueprint/cancel"
+    ]
+  },
+  "blueprint.ore_scan": {
+    "subtitle": "subtitles.wrights.blueprint.ore_scan",
+    "sounds": [
+      "wrights:blueprint/ore_scan"
+    ]
+  },
+  "blueprint.ore_found": {
+    "sounds": [
+      "wrights:blueprint/ore_found"
+    ]
   }
 }

@@ -74,13 +74,13 @@ final class HoldMenu {
         return List.copyOf(levels.subList(0, levels.size() - 1));
     }
 
-    /** Moves to the next entry that is not locked, past the ends of the row, and switches to it. */
-    void scroll(int direction) {
+    /** Moves to the next entry that is not locked, past the ends of the row, and switches to it. False when there is none. */
+    boolean scroll(int direction) {
         Level level = settle();
         int size = level.entries().size();
         int step = Integer.signum(direction);
         if (size == 0 || step == 0) {
-            return;
+            return false;
         }
         int at = level.selected() < 0 && step < 0 ? 0 : level.selected();
         for (int i = 1; i <= size; i++) {
@@ -89,9 +89,10 @@ final class HoldMenu {
             if (next != level.selected() && !entry.locked()) {
                 pick = entry.id();
                 entry.select().run();
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     /** Opens the entries inside the selection. False when it has none. */
@@ -107,6 +108,12 @@ final class HoldMenu {
         path.add(entry.id());
         pick = null;
         return true;
+    }
+
+    /** Whether the selection cannot be used yet. */
+    boolean selectionLocked() {
+        Level level = current();
+        return level.selected() >= 0 && level.entries().get(level.selected()).locked();
     }
 
     /** Back to the level above. False at the first level. */

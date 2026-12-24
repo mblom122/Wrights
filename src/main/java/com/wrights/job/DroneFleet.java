@@ -35,6 +35,8 @@ import com.wrights.item.ControllerData;
 import com.wrights.item.ControllerItem;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.sound.ModSounds;
+import com.wrights.sound.WrightSounds;
 import com.wrights.util.BlockFilters;
 
 /** Wright flights for a job: launching and docking, retiring and lending, recalling and discarding, and what each crew is owed. */
@@ -394,6 +396,10 @@ public final class DroneFleet {
 
     /** Dock the crew, keep the job and its ghost, and wait until the port can pay for another block. */
     static void stallForEnergy(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        // One wright speaks for the crew, and none does when they had not left home yet.
+        java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(job.droneId()), job.hands().stream().map(hand -> hand.entityId))
+                .filter(java.util.Objects::nonNull).map(level::getEntity).filter(DroneEntity.class::isInstance).findFirst()
+                .ifPresent(wright -> WrightSounds.at(wright, ModSounds.WRIGHT_LOW_POWER.get(), 0.6F, 1.0F));
         stall(level, player, library, job, BuildJob.WAIT_ENERGY);
     }
 

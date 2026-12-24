@@ -171,6 +171,7 @@ public final class CellPlacement {
             JobSupply.giveReturns(level, player, job, hand, drops);
         }
         showCarry(level, job, hand, drops, null);
+        workSound(level, job, hand, null, true);
         clearPlacedGhost(player, job, entry);
         job.placedOne();
         return PlaceResult.DONE;
@@ -196,6 +197,15 @@ public final class CellPlacement {
         drone.takeHaul(drops);
         if (!drone.carried().isEmpty()) {
             drone.clearCurrentBlock();
+        }
+    }
+
+    /** The wright that did it is heard at work. Instant jobs have none and stay quiet. */
+    static void workSound(ServerLevel level, BuildJob job, BuildJob.Hand hand, DroneEntity actor, boolean digs) {
+        java.util.UUID id = hand != null ? hand.entityId : job.droneId();
+        Entity wright = actor != null ? actor : id == null ? null : level.getEntity(id);
+        if (wright instanceof DroneEntity drone && drone.isAlive()) {
+            drone.workSound(digs);
         }
     }
 
@@ -412,6 +422,7 @@ public final class CellPlacement {
         if (!quiet) {
             level.gameEvent(player, GameEvent.BLOCK_PLACE, pos);
             level.playSound(null, pos, state.getSoundType(level, pos, player).getPlaceSound(), SoundSource.BLOCKS, 1.0F, 1.0F);
+            workSound(level, job, hand, actor, false);
             level.levelEvent(2001, pos, Block.getId(state));
         }
         if (first) {

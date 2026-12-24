@@ -6,7 +6,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -17,6 +16,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.sound.ModSounds;
 import com.wrights.util.Messages;
 
 /**
@@ -157,7 +157,7 @@ public final class Research {
         sync(player);
         player.sendSystemMessage(Component.translatable("message.wrights.research_done", name(node))
                 .withStyle(ChatFormatting.GREEN));
-        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, player.getSoundSource(), 0.6F, 1.3F);
+        player.playNotifySound(ModSounds.RESEARCH_COMPLETE.get(), player.getSoundSource(), 0.6F, 1.0F);
     }
 
     @SubscribeEvent

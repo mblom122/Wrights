@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import com.wrights.WrightsClientConfig;
 import com.wrights.blueprint.ShapeMaterials;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.sound.ModSounds;
 import com.wrights.util.BlockFilters;
 
 /**
@@ -550,6 +551,23 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         @Override
         public boolean isMouseOver(double mouseX, double mouseY) {
             return reachable(mouseX, mouseY) && super.isMouseOver(mouseX, mouseY);
+        }
+
+        /** Done is heard as the menu closing. */
+        @Override
+        public void playDownSound(net.minecraft.client.sounds.SoundManager sounds) {
+            if (look != Look.DONE) {
+                UiSounds.play(look == Look.TILE || look == Look.CHOICE ? ModSounds.UI_SELECT : ModSounds.UI_CLICK);
+            }
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (!active && button == 0 && reachable(mouseX, mouseY)
+                    && new Area(getX(), getY(), getWidth(), getHeight()).has((int) mouseX, (int) mouseY)) {
+                UiSounds.play(ModSounds.UI_DENY);
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
         }
 
         @Override

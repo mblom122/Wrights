@@ -3,7 +3,6 @@ package com.wrights.research;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -13,6 +12,7 @@ import net.minecraft.world.item.Items;
 import com.wrights.WrightsConfig;
 import com.wrights.drone.PartSlot;
 import com.wrights.item.FreeWork;
+import com.wrights.sound.ModSounds;
 
 /**
  * Going from one age of research to the next. The player builds, flies and researches until the goals
@@ -110,7 +110,7 @@ public final class Breakthrough {
         Research.sync(player);
         player.sendSystemMessage(Component.translatable("message.wrights.age_opened", Component.translatable(Ages.nameKey(status.age() + 1)))
                 .withStyle(ChatFormatting.GREEN));
-        player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, player.getSoundSource(), 0.7F, 1.0F);
+        player.playNotifySound(ModSounds.RESEARCH_BREAKTHROUGH.get(), player.getSoundSource(), 0.7F, 1.0F);
         return true;
     }
 

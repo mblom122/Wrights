@@ -87,15 +87,19 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
 
     protected void click() {
         if (minecraft != null) {
-            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);
         }
     }
 
     protected void button(int id) {
+        send(id);
+        click();
+    }
+
+    /** A button without the click, for one the server answers with a sound of its own. */
+    protected void send(int id) {
         if (minecraft != null && minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
-            click();
         }
     }
 }

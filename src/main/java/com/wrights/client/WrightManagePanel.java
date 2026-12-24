@@ -439,8 +439,7 @@ final class WrightManagePanel {
     }
 
     private static void click(ManageHost screen) {
-        screen.minecraft().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);
     }
 
     private void runAction(ManageHost screen, Swarm swarm, int action) {

@@ -15,7 +15,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +32,7 @@ import com.wrights.energy.PortEnergy;
 import com.wrights.item.ControllerModules;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.sound.ModSounds;
 import com.wrights.util.Messages;
 
 /**
@@ -114,7 +114,7 @@ public final class OreScan {
         }
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.OreMarks(
                 level.dimension().location().toString(), origin, ticks, packed));
-        level.playSound(null, origin, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.7F, 1.7F);
+        level.playSound(null, origin, ModSounds.BLUEPRINT_ORE_SCAN.get(), SoundSource.PLAYERS, 0.7F, 1.0F);
         if (cells.isEmpty()) {
             Messages.actionBar(player, "message.wrights.scan_empty", radius);
         } else {

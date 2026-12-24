@@ -64,7 +64,8 @@ record BenchJob(int old, int tier, float progress) {
         return upgrades() || now() >= 0 || AssemblyPlan.turnStep(progress) >= 0.0F;
     }
 
-    private float at(int part, float step) {
+    /** The share of the job at which a part has come to {@code step}. */
+    float at(int part, float step) {
         return upgrades() ? UpgradePlan.at(part, step) : AssemblyPlan.at(part, step);
     }
 

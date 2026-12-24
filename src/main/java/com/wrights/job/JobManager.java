@@ -49,6 +49,8 @@ import com.wrights.item.ControllerData;
 import com.wrights.item.ControllerItem;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.sound.ModSounds;
+import com.wrights.sound.WrightSounds;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.util.BlockFilters;
 import com.wrights.util.Messages;
@@ -198,6 +200,7 @@ public final class JobManager {
         }
         if (tellPlayer) {
             Messages.actionBar(player, jobs.size() == 1 ? "message.wrights.stopped" : "message.wrights.stopped_all");
+            WrightSounds.tell(player, ModSounds.BLUEPRINT_CANCEL.get(), 0.6F);
         }
         com.wrights.network.BlueprintNetwork.syncJobs(player);
         return true;
@@ -303,6 +306,7 @@ public final class JobManager {
         }
         if (tell) {
             Messages.actionBar(player, "message.wrights.stopped");
+            WrightSounds.tell(player, ModSounds.BLUEPRINT_CANCEL.get(), 0.6F);
         }
         String detail = Component.translatable(
                 "history.wrights.stopped_detail",
@@ -1721,6 +1725,7 @@ public final class JobManager {
         if (!quiet) {
             level.levelEvent(2001, pos, Block.getId(current));
             level.playSound(null, pos, current.getSoundType(level, pos, player).getBreakSound(), SoundSource.BLOCKS, 1.0F, 1.0F);
+            CellPlacement.workSound(level, job, hand, null, true);
         }
         if (putBack.isAir()) {
             FluidState fluid = current.getFluidState();
@@ -2033,6 +2038,7 @@ public final class JobManager {
     }
 
     static void launched(ServerPlayer player, BuildJob job) {
+        WrightSounds.jobConfirmed(player);
         int sent = CrewRoster.assignedCount(job);
         if (sent > 1) {
             Messages.actionBar(player, "message.wrights.launched_crew", sent);
@@ -2073,6 +2079,7 @@ public final class JobManager {
     }
 
     private static void noteQueuedHistory(ServerPlayer player, BuildJob job, int wanted) {
+        WrightSounds.jobConfirmed(player);
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         JobAnnouncements.noteHistory(
                 player,

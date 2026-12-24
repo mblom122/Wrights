@@ -13,7 +13,7 @@ import java.util.UUID;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Block;
 
@@ -29,6 +29,8 @@ import com.wrights.schematic.GlobalBlueprintStore;
 import com.wrights.schematic.Requirements;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.sound.ModSounds;
+import com.wrights.sound.WrightSounds;
 import com.wrights.util.Messages;
 
 public final class BlueprintActions {
@@ -271,7 +273,7 @@ public final class BlueprintActions {
         session.setCornerA(nextA);
         session.setCornerB(nextB);
         session.bump();
-        chime(player, 1.5F);
+        pointSet(player, second ? ModSounds.BLUEPRINT_POINT_B.get() : ModSounds.BLUEPRINT_POINT_A.get());
         if (nextB == null) {
             Messages.actionBar(player, "message.wrights.corner1", nextA.getX(), nextA.getY(), nextA.getZ());
         } else {
@@ -305,7 +307,7 @@ public final class BlueprintActions {
         session.setCornerA(pos);
         session.setCornerB(null);
         session.bump();
-        chime(player, 1.5F);
+        pointSet(player, ModSounds.BLUEPRINT_POINT_A.get());
         Messages.actionBar(player, "message.wrights.corner1", pos.getX(), pos.getY(), pos.getZ());
         BlueprintNetwork.syncCapture(player);
     }
@@ -330,7 +332,7 @@ public final class BlueprintActions {
         }
         session.setCornerB(pos);
         session.bump();
-        chime(player, 1.6F);
+        pointSet(player, ModSounds.BLUEPRINT_POINT_B.get());
         Messages.actionBar(player, "message.wrights.corner2",
                 BoxEdits.span(session.cornerA(), pos, 0),
                 BoxEdits.span(session.cornerA(), pos, 1),
@@ -441,7 +443,12 @@ public final class BlueprintActions {
         if (!requireTool(player)) {
             return;
         }
-        BlueprintSessions.get(player).clear();
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        // Also sent when the tool is only put away, which cancels nothing until a point is set.
+        if (session.mode() == BlueprintSessions.Mode.CAPTURE && session.cornerA() != null) {
+            WrightSounds.tell(player, ModSounds.BLUEPRINT_CANCEL.get(), 0.6F);
+        }
+        session.clear();
         BlueprintNetwork.syncCapture(player);
     }
 
@@ -1605,11 +1612,11 @@ public final class BlueprintActions {
         return true;
     }
 
-    private static void chime(ServerPlayer player, float pitch) {
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.45F, pitch);
+    private static void pointSet(ServerPlayer player, SoundEvent sound) {
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, 0.45F, 1.0F);
     }
 
     private static void deny(ServerPlayer player) {
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.NOTE_BLOCK_BASS, SoundSource.PLAYERS, 0.35F, 0.7F);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.UI_DENY.get(), SoundSource.PLAYERS, 0.45F, 1.0F);
     }
 }

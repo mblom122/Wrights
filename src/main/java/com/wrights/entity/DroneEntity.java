@@ -29,6 +29,8 @@ import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
 import com.wrights.job.BuildJob;
 import com.wrights.schematic.SchematicLibrary;
+import com.wrights.sound.ModSounds;
+import com.wrights.sound.WrightSounds;
 
 public class DroneEntity extends Entity {
     private static final EntityDataAccessor<String> JOB_ID = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.STRING);
@@ -103,6 +105,9 @@ public class DroneEntity extends Entity {
     /** Server-side haul totals for the cargo icon under the wright (majority / last-picked). */
     private final List<HaulLine> haul = new ArrayList<>();
     private int haulSeq;
+    /** Ticks between two sounds of the same wright at work; it can place or dig many blocks in one. */
+    private static final int WORK_SOUND_TICKS = 8;
+    private int workSoundAt = -WORK_SOUND_TICKS;
 
     public DroneEntity(EntityType<? extends DroneEntity> type, Level level) {
         super(type, level);
@@ -202,6 +207,15 @@ public class DroneEntity extends Entity {
         }
     }
 
+    /** It just placed a block, or dug one out. Heard now and then, beside the block's own sound. */
+    public void workSound(boolean digs) {
+        if (this.tickCount - this.workSoundAt < WORK_SOUND_TICKS) {
+            return;
+        }
+        this.workSoundAt = this.tickCount;
+        WrightSounds.at(this, digs ? ModSounds.WRIGHT_DIG.get() : ModSounds.WRIGHT_PLACE.get(), 0.25F, 0.9F + this.random.nextFloat() * 0.2F);
+    }
+
     /** Last manage-add dock height so consecutive arrivals do not stack on the same Y. */
     private static int lastDockHeight = -1;
 
@@ -213,6 +227,7 @@ public class DroneEntity extends Entity {
         this.launchTicks = PACK_OUT_TICKS;
         setPackOwner(player.getId());
         setDockShrink(1.0F);
+        WrightSounds.pack(player, ModSounds.WRIGHT_TAKEOFF.get());
     }
 
     /** Leaves a placed wrightport hatch, aimed at the work site. */
@@ -221,6 +236,9 @@ public class DroneEntity extends Entity {
         Vec3 from = WrightHomes.lip(port);
         launchToward(from, work, lane, lanes, 0.0F);
         beginLaunch();
+        if (this.level() instanceof ServerLevel server) {
+            WrightSounds.port(server, port, ModSounds.WRIGHTPORT_LAUNCH.get());
+        }
     }
 
     /** Hold at the hatch so the door opens and the wright is seen leaving before it cruises. */
@@ -765,6 +783,7 @@ public class DroneEntity extends Entity {
                 } else {
                     this.dockPhase = 2;
                     this.dockSettleTicks = DOCK_SETTLE_TICKS;
+                    WrightSounds.port(serverLevel, homePort, ModSounds.WRIGHTPORT_DOCK.get());
                     setDockShrink(1.0F);
                     this.moveTo(hatch.x, hatch.y, hatch.z, this.getYRot(), 0.0F);
                 }
@@ -800,6 +819,7 @@ public class DroneEntity extends Entity {
             if (dockShrink() >= 0.999F) {
                 this.dockPhase = 2;
                 this.dockSettleTicks = PACK_SETTLE_TICKS;
+                WrightSounds.pack(player, ModSounds.WRIGHT_DOCK.get());
             }
             return;
         }

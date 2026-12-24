@@ -205,6 +205,11 @@ public final class WrightsInput {
     }
 
     private static void openHoldMenu(Minecraft minecraft) {
+        if (HOLD_MENU.isOpen()) {
+            UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+        } else {
+            UiSounds.play(com.wrights.sound.ModSounds.UI_OPEN, UiSounds.DISCREET);
+        }
         HOLD_MENU.open();
         ATTACK_PRESS.menuOpened(minecraft.options.keyAttack.isDown());
         USE_PRESS.menuOpened(minecraft.options.keyUse.isDown());
@@ -240,9 +245,15 @@ public final class WrightsInput {
         event.setSwingHand(false);
         if (result == HoldMenuPress.Result.STEP) {
             if (event.isUseItem()) {
-                HOLD_MENU.back();
+                if (HOLD_MENU.back()) {
+                    UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_OUT);
+                }
             } else if (!controlHeld()) {
-                HOLD_MENU.enter();
+                if (HOLD_MENU.enter()) {
+                    UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_IN);
+                } else if (HOLD_MENU.selectionLocked()) {
+                    UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
+                }
             }
         }
     }
@@ -894,12 +905,15 @@ public final class WrightsInput {
             return;
         }
         event.setCanceled(true);
-        if (!HOLD_MENU.isOpen()) {
+        boolean opened = !HOLD_MENU.isOpen();
+        if (opened) {
             openHoldMenu(minecraft);
         }
         // Saving a name keeps you where you are; the menu only shows it.
         if (WrightsClientState.mode != WrightsClientState.Mode.SAVING) {
-            HOLD_MENU.scroll(event.getScrollDeltaY() > 0.0D ? -1 : 1);
+            if (HOLD_MENU.scroll(event.getScrollDeltaY() > 0.0D ? -1 : 1) && !opened) {
+                UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+            }
         }
         // The menu itself shows the change, so nothing is announced after it closes.
         WrightsClientState.styleHudTicks = 0;

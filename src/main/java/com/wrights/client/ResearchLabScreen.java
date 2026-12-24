@@ -958,7 +958,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         ResearchNode node = rules.queue().get(place);
         if (buttons.get(0).has(mouseX, mouseY)) {
             if (rules.canUp(node)) {
-                button(ResearchLabMenu.button(place == 0 ? ResearchLabMenu.PICK : ResearchLabMenu.UP, node));
+                if (place == 0) {
+                    send(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
+                } else {
+                    button(ResearchLabMenu.button(ResearchLabMenu.UP, node));
+                }
             }
             return true;
         }
@@ -1046,11 +1050,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         click();
     }
 
-    /** What the button on a project's card does. */
+    /** What the button on a project's card does. Starting and queueing have their own sound from the server, so they do not click too. */
     private void act(ResearchNode node) {
         switch (rules.act(node)) {
-            case RESEARCH, STOP -> button(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
-            case QUEUE, REMOVE -> button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+            case RESEARCH -> send(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
+            case STOP -> button(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
+            case QUEUE -> send(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+            case REMOVE -> button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
             case NONE -> {
             }
         }
@@ -1061,7 +1067,9 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
         if (node != null) {
             lastEmptyClick = 0;
             if (Screen.hasShiftDown()) {
-                if (rules.act(node) == Act.REMOVE || rules.canQueue(node)) {
+                if (rules.canQueue(node)) {
+                    send(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+                } else if (rules.act(node) == Act.REMOVE) {
                     button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
                 }
                 return;

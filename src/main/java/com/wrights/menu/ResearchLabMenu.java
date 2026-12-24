@@ -21,6 +21,8 @@ import com.wrights.item.ResearchSampleItem;
 import com.wrights.research.Ages;
 import com.wrights.research.Breakthrough;
 import com.wrights.research.ResearchNode;
+import com.wrights.sound.ModSounds;
+import com.wrights.sound.WrightSounds;
 
 /** The screen of a Research Lab or a Basic Research Lab: one sample slot, the lab's progress, and its owner's research tree. */
 public class ResearchLabMenu extends AbstractContainerMenu {
@@ -302,6 +304,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         if (node == null || lab == null || !lab.ownedBy(player)) {
             return false;
         }
+        ResearchNode before = lab.target();
         switch (id / ACTIONS) {
             case PICK -> lab.pick(node);
             case QUEUE -> lab.toggleQueue(node);
@@ -309,6 +312,13 @@ public class ResearchLabMenu extends AbstractContainerMenu {
             case DOWN -> lab.move(node, false);
             default -> {
                 return false;
+            }
+        }
+        if (player instanceof ServerPlayer server) {
+            if (lab.target() == node && before != node) {
+                WrightSounds.tell(server, ModSounds.RESEARCH_START.get(), 0.6F);
+            } else if (id / ACTIONS == QUEUE && lab.queue().contains(node)) {
+                WrightSounds.tell(server, ModSounds.RESEARCH_QUEUE_ADD.get(), 0.6F);
             }
         }
         broadcastChanges();
