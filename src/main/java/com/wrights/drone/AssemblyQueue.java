@@ -28,7 +28,9 @@ public final class AssemblyQueue {
         /** The assembler itself, for a wright in line. Such an order is never in the queue. */
         ASSEMBLER,
         /** A storage network that brought what it takes. The order holds that, and what it makes goes out again. */
-        NETWORK
+        NETWORK,
+        /** The assembler itself, to keep a number in stock. Such an order is never in the queue. */
+        STOCK
     }
 
     /**
@@ -44,8 +46,14 @@ public final class AssemblyQueue {
             this(id, wright, home, target, component, From.PLAYER);
         }
 
+        /** Whether the assembler makes it by itself. */
         public boolean own() {
-            return from == From.ASSEMBLER;
+            return from == From.ASSEMBLER || from == From.STOCK;
+        }
+
+        /** Whether it is made only to keep a number in stock. */
+        public boolean forStock() {
+            return from == From.STOCK;
         }
 
         public boolean network() {

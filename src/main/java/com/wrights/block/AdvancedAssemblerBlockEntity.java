@@ -15,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -194,18 +195,21 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     private final Stock stock = new Stock() {
         @Override
         protected void onContentsChanged(int slot) {
+            claimed = null;
             setChanged();
         }
     };
     private final Supplies supplies = new Supplies(() -> level) {
         @Override
         protected void onContentsChanged(int slot) {
+            claimed = null;
             setChanged();
         }
     };
     private final Wrights wrights = new Wrights() {
         @Override
         protected void onContentsChanged(int slot) {
+            claimed = null;
             setChanged();
         }
     };
@@ -252,6 +256,17 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     private boolean stale = true;
     /** What orders in line are to use, so it is not for what it makes by itself. Found together with {@link #own}. */
     private Map<Item, Integer> kept = Map.of();
+    /** How many it is to keep in stock of what it makes. The one it has not made anything for the longest comes first. */
+    private final Map<Item, Integer> numbers = new LinkedHashMap<>();
+    /** Which of {@link #numbers} it makes a batch for now, with all that is made first. It stays with one until that is done or cannot be. */
+    @Nullable
+    private Item aim;
+    /** What has been made first for {@link #aim}, so nothing else takes it. */
+    private final Map<Item, Integer> aside = new HashMap<>();
+    /** What everything in line is to use, or null when it has to be counted again. */
+    @Nullable
+    private Map<Item, Integer> claimed;
+    private boolean restock = true;
 
     @Nullable
     private UUID owner;
@@ -760,6 +775,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             assembler.clear();
         }
         if (assembler.age % SUPPLY_TICKS == 0) {
+            assembler.claimed = null;
+            assembler.restock = true;
             assembler.findOwn();
             assembler.gather();
             assembler.supply();
@@ -778,6 +795,10 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 // Parts may have been put in since it was planned.
                 findOwn();
                 next = nextOwn();
+            }
+            if (next == null && restock) {
+                restock = false;
+                next = nextForStock();
             }
             if (next != null) {
                 begin(next);
@@ -806,6 +827,9 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                     sendOut(wright);
                 } else if (order.component() != null) {
                     store(wright, order.own());
+                    if (order.forStock()) {
+                        madeForStock(wright);
+                    }
                     gather();
                 } else {
                     finished(order, wright);
@@ -857,6 +881,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             }
         }
         own.forEach(each -> each.needs().forEach((item, count) -> wanted.merge(item, count, Integer::sum)));
+        bringIn(wanted);
+    }
+
+    /** Moves finished things that nobody waits for to the materials, until there are that many. */
+    private void bringIn(Map<Item, Integer> wanted) {
         wanted.forEach((item, count) -> {
             int short_ = Math.min(count, item.getDefaultMaxStackSize()) - count(supplies, item);
             if (!(item instanceof WrightPartItem) && short_ > 0) {
@@ -1068,9 +1097,270 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return new Network(linked.kind(), link != null, DigitalNetworks.trouble(DigitalNetworks.levelOf(player, linked.pos()), linked), held, craftable);
     }
 
+    // ------------------------------------------------------------------ what it keeps in stock
+
+    /** Why there is not more of something it keeps in stock. */
+    public enum Why {
+        /** No number is set. */
+        OFF,
+        FULL,
+        MAKING,
+        /** Something else is being made for the stock first. */
+        TURN,
+        /** An order or a wright in line goes first. */
+        ORDERS,
+        ENERGY,
+        ROOM,
+        RESEARCH,
+        LACKS
+    }
+
+    /**
+     * What it keeps of one item.
+     *
+     * @param number how many it is to keep, or 0
+     * @param here how many lie here that no order in line is to use
+     * @param lacks what is missing, or null
+     */
+    public record Kept(int number, int here, Why why, @Nullable Item lacks) {
+        public static final Kept NONE = new Kept(0, 0, Why.OFF, null);
+    }
+
+    public Kept kept(AssemblerRecipe recipe) {
+        return kept(List.of(recipe)).getFirst();
+    }
+
+    /** The same for many at once. */
+    public List<Kept> kept(List<AssemblerRecipe> recipes) {
+        boolean first = !numbers.isEmpty() && (job != null && !job.forStock() || ordersFirst());
+        return recipes.stream().map(recipe -> {
+            Item item = recipe.makes().getItem();
+            int number = numbers.getOrDefault(item, 0);
+            int here = here(item);
+            if (number == 0 || here >= number) {
+                return new Kept(number, here, number == 0 ? Why.OFF : Why.FULL, null);
+            }
+            if (job != null && job.forStock() && item == aim) {
+                return new Kept(number, here, Why.MAKING, null);
+            }
+            Step step = step(recipe);
+            return new Kept(number, here, step.makes() == null ? step.why() : first ? Why.ORDERS : Why.TURN, step.lacks());
+        }).toList();
+    }
+
+    /** The highest number that can be kept of what that makes: whole batches in one full stack. */
+    public static int mostKept(AssemblerRecipe recipe) {
+        int batch = recipe.makes().getCount();
+        return Math.max(1, recipe.makes().getMaxStackSize() / batch) * batch;
+    }
+
+    /** Changes how many it keeps by that many batches. False when that changes nothing. */
+    public boolean keep(AssemblerRecipe recipe, int batches) {
+        Item item = recipe.makes().getItem();
+        int before = numbers.getOrDefault(item, 0);
+        int now = Math.clamp(before + (long) batches * recipe.makes().getCount(), 0, mostKept(recipe));
+        if (now == before || now > before && missingResearch(recipe) != null) {
+            return false;
+        }
+        if (now == 0) {
+            numbers.remove(item);
+        } else {
+            numbers.put(item, now);
+        }
+        restock = true;
+        setChanged();
+        return true;
+    }
+
+    /** How many lie here in all, but for what waits for a storage network. */
+    private int lies(Item item) {
+        return count(stock, item) + count(supplies, item) + spare(item);
+    }
+
+    /** How many of those no order in line is to use. */
+    private int here(Item item) {
+        return Math.max(0, lies(item) - claimed().getOrDefault(item, 0));
+    }
+
+    /**
+     * What everything in line is to use: all that a component takes and a wright takes, with what the assembler has to make first
+     * for the wright. Unlike {@link #kept()} it also counts orders that wait for something the player has to bring: nothing in
+     * line ever waits for the stock, so that cannot lock.
+     */
+    private Map<Item, Integer> claimed() {
+        if (claimed == null) {
+            Map<Item, Integer> out = new HashMap<>();
+            queue.orders().stream().filter(order -> order.component() != null).forEach(order -> order.wants().forEach((item, count) -> out.merge(item, count, Integer::sum)));
+            List<Order> wrights = queue.orders().stream().filter(order -> order.component() == null).toList();
+            if (!wrights.isEmpty()) {
+                Map<Item, Integer> components = Map.copyOf(out);
+                ComponentPlan plan = new ComponentPlan(researched(), item -> inReach(item) - components.getOrDefault(item, 0), item -> false, item -> false);
+                wrights.forEach(order -> order.wants().forEach(plan::want));
+                plan.demand().forEach((item, count) -> out.merge(item, count, Integer::sum));
+            }
+            claimed = out;
+        }
+        return claimed;
+    }
+
+    private List<AssemblerRecipe> researched() {
+        return AssemblerRecipe.all(level).stream().filter(each -> missingResearch(each) == null).toList();
+    }
+
+    /** How many of an item can be used to make something: a part has to be in its slot. */
+    private int inReach(Item item) {
+        return item instanceof WrightPartItem ? count(stock, item) : count(supplies, item) + spare(item);
+    }
+
+    /** How many of an item can be used for the stock. Of what is kept itself that is only what is over its number, or was made for this. */
+    private int forStock(Item item) {
+        int free = inReach(item) - claimed().getOrDefault(item, 0);
+        int number = numbers.getOrDefault(item, 0);
+        return Math.max(0, number == 0 ? free : Math.min(free, Math.max(here(item) - number, aside.getOrDefault(item, 0))));
+    }
+
+    /**
+     * What to make now for one batch for the stock.
+     *
+     * @param makes the batch itself or something it takes, or null when it has to wait
+     * @param why it has to wait, or null
+     * @param lacks what it waits for, or null
+     */
+    private record Step(@Nullable AssemblerRecipe makes, @Nullable Why why, @Nullable Item lacks) {
+    }
+
+    /**
+     * Begins only what can be finished with what lies here, so nothing is used up for half a thing. A batch may take more of a
+     * material in all than its slot has room for; then a full slot is enough to begin.
+     */
+    private Step step(AssemblerRecipe recipe) {
+        if (missingResearch(recipe) != null) {
+            return new Step(null, Why.RESEARCH, null);
+        }
+        ComponentPlan plan = ComponentPlan.of(recipe, 1, researched(), this::forStock, item -> false);
+        for (Item item : plan.lacks().keySet()) {
+            if (count(supplies, item) < item.getDefaultMaxStackSize()) {
+                return new Step(null, Why.LACKS, item);
+            }
+        }
+        Why why = null;
+        for (AssemblerRecipe each : plan.orders().stream().distinct().toList()) {
+            if (each.needs().entrySet().stream().allMatch(need -> forStock(need.getKey()) >= need.getValue())) {
+                if (energy.getEnergyStored() < energy(each)) {
+                    why = Why.ENERGY;
+                } else if (!fitsStock(each.makes())) {
+                    why = Why.ROOM;
+                } else {
+                    return new Step(each, null, null);
+                }
+            }
+        }
+        return why != null ? new Step(null, why, null) : new Step(null, Why.LACKS, plan.lacks().keySet().stream().findFirst().orElse(null));
+    }
+
+    /** Whether there is room for something for the stock, with one place left among the finished things for what is ordered. */
+    private boolean fitsStock(ItemStack made) {
+        if (!spill.isEmpty() || !outward.isEmpty()) {
+            return false;
+        }
+        int left = ItemHandlerHelper.insertItem(supplies, ItemHandlerHelper.insertItem(stock, made.copy(), true), true).getCount();
+        int empty = 0;
+        for (int slot = OUT; slot < WRIGHT_SLOTS; slot++) {
+            ItemStack there = wrights.getStackInSlot(slot);
+            empty += there.isEmpty() ? 1 : 0;
+            left -= ItemStack.isSameItemSameComponents(there, made) ? there.getMaxStackSize() - there.getCount() : 0;
+        }
+        return left <= 0 || empty > 1;
+    }
+
+    /** Whether something in line needs only energy, room or what the storage network is about to bring. Then nothing is made for the stock. */
+    private boolean ordersFirst() {
+        List<Order> own = this.own.stream().map(each -> new Order(UUID.randomUUID(), null, null, 0, each, AssemblyQueue.From.ASSEMBLER)).toList();
+        for (Order order : queue.orders()) {
+            Wait wait = waits(order);
+            if (wait == Wait.ENERGY || wait == Wait.ROOM || wait == Wait.PARTS && held(missing(order))) {
+                return true;
+            }
+        }
+        for (Order order : own) {
+            Wait wait = waits(order);
+            if ((wait == Wait.ENERGY || wait == Wait.ROOM) && spares(order) || wait == Wait.PARTS && held(missing(order))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the owner's network holds all that. It is fetched within a second. */
+    private boolean held(Map<Item, Integer> items) {
+        ServerPlayer player = ownerOnline();
+        DigitalLink link = network(player);
+        if (link == null) {
+            return false;
+        }
+        Map<Item, Long> counts = DigitalNetworks.counts(DigitalNetworks.levelOf(player, link.pos()), link, List.copyOf(items.keySet()));
+        return items.entrySet().stream().allMatch(each -> counts.getOrDefault(each.getKey(), 0L) >= each.getValue());
+    }
+
+    /** The next thing to make for the stock when nothing in line can be begun, or null. Everything that is kept has its turn, a batch at a time. */
+    @Nullable
+    private Order nextForStock() {
+        if (numbers.isEmpty() || ordersFirst()) {
+            return null;
+        }
+        List<AssemblerRecipe> all = AssemblerRecipe.all(level);
+        List<Item> turns = new ArrayList<>(numbers.keySet());
+        if (aim != null && turns.remove(aim)) {
+            turns.addFirst(aim);
+        }
+        for (Item item : turns) {
+            AssemblerRecipe recipe = AssemblerRecipe.making(all, item);
+            boolean wanted = recipe != null && here(item) < numbers.get(item);
+            Step step = wanted ? step(recipe) : null;
+            if (item == aim && (!wanted || step.why() == Why.LACKS || step.why() == Why.RESEARCH)) {
+                aim = null;
+                aside.clear();
+            }
+            if (step == null || step.makes() == null) {
+                continue;
+            }
+            bringIn(step.makes().needs());
+            Order order = new Order(UUID.randomUUID(), null, null, 0, step.makes(), AssemblyQueue.From.STOCK);
+            if (waits(order) != null) {
+                continue;
+            }
+            if (item != aim) {
+                aim = item;
+                aside.clear();
+            }
+            if (step.makes() == recipe) {
+                aside.clear();
+                numbers.put(item, numbers.remove(item));
+            } else {
+                order.wants().forEach((used, count) -> aside.computeIfPresent(used, (same, there) -> there > count ? there - count : null));
+            }
+            return order;
+        }
+        return null;
+    }
+
+    private void madeForStock(ItemStack made) {
+        if (made.is(aim == null ? net.minecraft.world.item.Items.AIR : aim)) {
+            aim = null;
+            aside.clear();
+        } else if (aim != null) {
+            aside.merge(made.getItem(), made.getCount(), Integer::sum);
+        }
+    }
+
+    /** How many of what lies in that slot a pipe below may take: of what is kept in stock, all that nothing in line is to use. */
+    private int forPipes(ItemStack there) {
+        return !numbers.containsKey(there.getItem()) ? 0 : Math.max(0, here(there.getItem()) - aside.getOrDefault(there.getItem(), 0));
+    }
+
     // ------------------------------------------------------------------ pipes
 
-    /** What a pipe or hopper on that side reaches: the stock takes parts and materials from every side, and what is finished comes out below. */
+    /** What a pipe or hopper on that side reaches: the stock takes parts and materials from every side, and what is finished or kept in stock comes out below. */
     public IItemHandler pipes(@Nullable Direction side) {
         return new IItemHandler() {
             @Override
@@ -1090,7 +1380,14 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return slot < FETCHED || side != Direction.DOWN ? ItemStack.EMPTY : wrights.extractItem(slot - FETCHED + OUT, amount, simulate);
+                if (side != Direction.DOWN) {
+                    return ItemStack.EMPTY;
+                }
+                if (slot >= FETCHED) {
+                    return wrights.extractItem(slot - FETCHED + OUT, amount, simulate);
+                }
+                int most = Math.min(amount, forPipes(getStackInSlot(slot)));
+                return slot < STOCK ? stock.extractItem(slot, most, simulate) : supplies.extractItem(slot - STOCK, most, simulate);
             }
 
             @Override
@@ -1153,6 +1450,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     /** Saves, and sends clients the queue and the job. */
     private void changed() {
         stale = true;
+        restock = true;
+        claimed = null;
         setChanged();
         if (level != null && !level.isClientSide) {
             BlockState state = getBlockState();
@@ -1212,6 +1511,40 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             asked.add(entry);
         });
         tag.put("Ordered", asked);
+        tag.put("Goals", save(numbers));
+        tag.put("Aside", save(aside));
+        if (aim != null) {
+            tag.putString("Aim", BuiltInRegistries.ITEM.getKey(aim).toString());
+        }
+    }
+
+    private static ListTag save(Map<Item, Integer> counts) {
+        ListTag out = new ListTag();
+        counts.forEach((item, count) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("Item", BuiltInRegistries.ITEM.getKey(item).toString());
+            entry.putInt("Count", count);
+            out.add(entry);
+        });
+        return out;
+    }
+
+    private static void load(CompoundTag tag, String key, Map<Item, Integer> counts) {
+        counts.clear();
+        for (Tag each : tag.getList(key, Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) each;
+            Item item = item(entry.getString("Item"));
+            if (item != null && entry.getInt("Count") > 0) {
+                counts.put(item, entry.getInt("Count"));
+            }
+        }
+    }
+
+    /** That item, or null when the game no longer has it. */
+    @Nullable
+    private static Item item(String id) {
+        ResourceLocation name = ResourceLocation.tryParse(id);
+        return name == null ? null : BuiltInRegistries.ITEM.getOptional(name).orElse(null);
     }
 
     /** The part that clients are sent too. */
@@ -1335,6 +1668,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             CompoundTag entry = (CompoundTag) each;
             ordered.put(ItemStack.parseOptional(registries, entry.getCompound("Item")).getItem(), entry.getLong("Asked"));
         }
+        // A world from before has none of these.
+        load(tag, "Goals", numbers);
+        load(tag, "Aside", aside);
+        aim = tag.contains("Aim") ? item(tag.getString("Aim")) : null;
+        claimed = null;
     }
 
     // ------------------------------------------------------------------ the menu

@@ -147,6 +147,51 @@ final class DevShotAssembler {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             DevShotSteps.research(player, true, ResearchNode.ADVANCED_ASSEMBLER);
         }));
+        // Rotors that are one batch short and being made, with others that are full or lack something.
+        steps.put("keep_making", keep(() -> PartSlot.ROTOR.item(2), (player, at) -> {
+            supply(at, 64);
+            stock(at, PartSlot.ROTOR, 1, 16);
+            stock(at, PartSlot.ROTOR, 2, 4);
+            stock(at, PartSlot.CHASSIS, 2, 2);
+            keep(at, PartSlot.ROTOR.item(2), 2);
+            keep(at, PartSlot.CHASSIS.item(2), 2);
+            keep(at, ModItems.PLATINGS.get(1).get(), 5);
+            keep(at, PartSlot.CORE.item(3), 1);
+            keep(at, ModItems.LIFT_COIL.get(), 10);
+        }));
+        Step making = steps.get("keep_making");
+        steps.put("keep_tip", new Step(making.setup(), making.open(), () -> {
+            making.after().run();
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                point(screen, screen.keepArea());
+            }
+        }));
+        steps.put("keep_full", keep(() -> PartSlot.CHASSIS.item(2), (player, at) -> {
+            stock(at, PartSlot.CHASSIS, 2, 2);
+            keep(at, PartSlot.CHASSIS.item(2), 2);
+        }));
+        steps.put("keep_off", keep(() -> PartSlot.ROTOR.item(2), (player, at) -> supply(at, 64)));
+        steps.put("keep_waits", keep(() -> PartSlot.CORE.item(4), (player, at) -> {
+            supply(at, 64);
+            for (int slot = 0; slot < AdvancedAssemblerBlockEntity.SUPPLIES; slot++) {
+                if (at.supplies().getStackInSlot(slot).is(ModItems.RESONANCE_CRYSTAL.get())) {
+                    at.supplies().setStackInSlot(slot, ItemStack.EMPTY);
+                }
+            }
+            stock(at, PartSlot.CORE, 3, 4);
+            keep(at, PartSlot.CORE.item(4), 2);
+        }));
+        // Two orders of the player's go before the rotors that are short.
+        steps.put("keep_orders", keep(() -> PartSlot.ROTOR.item(2), (player, at) -> {
+            supply(at, 64);
+            stock(at, PartSlot.ROTOR, 1, 16);
+            keep(at, PartSlot.ROTOR.item(2), 2);
+            at.order(recipe(player.level(), ModItems.LIFT_COIL.get()), 2);
+        }));
+        steps.put("keep_eight", keep(() -> ModItems.FUSION_CORE_MODULE.get(), (player, at) -> {
+            supply(at, 64);
+            keep(at, ModItems.FUSION_CORE_MODULE.get(), 1);
+        }));
         steps.put("component_menu_parts", menu(3, true, (player, at) -> supply(at, 12)));
         Step more = steps.get("component_menu_parts");
         steps.put("component_menu_parts_2", new Step(more.setup(), more.open(), () -> {
@@ -371,6 +416,29 @@ final class DevShotAssembler {
                 screen.poseComponent(COMPONENTS.get(index).get(), 1);
             }
         });
+    }
+
+    /** The Make page with that chosen, of an assembler with no parts in it before {@code change}. */
+    private static Step keep(java.util.function.Supplier<net.minecraft.world.item.Item> item, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
+        Step menu = menu(3, false, (player, at) -> {
+            for (int slot = 0; slot < at.stock().getSlots(); slot++) {
+                at.stock().setStackInSlot(slot, ItemStack.EMPTY);
+            }
+            change.accept(player, at);
+        });
+        return new Step(menu.setup(), menu.open(), () -> {
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                screen.poseComponent(item.get(), 1);
+            }
+        });
+    }
+
+    private static void keep(AdvancedAssemblerBlockEntity bench, net.minecraft.world.item.Item item, int batches) {
+        bench.keep(recipe(bench.getLevel(), item), batches);
+    }
+
+    private static void stock(AdvancedAssemblerBlockEntity bench, PartSlot part, int tier, int count) {
+        bench.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(part, tier), new ItemStack(part.item(tier), count));
     }
 
     static void supply(AdvancedAssemblerBlockEntity bench, int count) {

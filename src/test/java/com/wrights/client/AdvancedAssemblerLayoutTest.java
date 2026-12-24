@@ -30,12 +30,26 @@ class AdvancedAssemblerLayoutTest {
             for (int i = 0; i < 4; i++) {
                 build.add(at.tile(i));
             }
-            for (int i = 0; i < 8; i++) {
-                eight.add(at.tile(i, 8));
+            for (int count : new int[] {1, 4, 5, 8}) {
+                List<Area> make = new ArrayList<>(eight);
+                for (int i = 0; i < count; i++) {
+                    make.add(at.ingredient(i, count));
+                }
+                make.add(at.product(count));
+                make.add(at.keep(count));
+                // Only the smallest window with the longest recipe has a small picture.
+                assertTrue(at.product(count).h() >= (count > 4 && size[1] < 250 ? 24 : 40), on + " leaves no room for the component: " + at.product(count));
+                apart(on, p, make);
+                assertTrue(at.keepsHint(count) == (count <= 4 && size[1] > 250), on);
+                Area keep = at.keep(count);
+                for (Area button : List.of(at.keepFewer(count), at.keepMore(count))) {
+                    assertTrue(button.x() > keep.x() && button.y() > keep.y() && button.right() < keep.right() && button.bottom() < keep.bottom(), on + " " + button);
+                }
+                assertTrue(at.keepMore(count).x() - at.keepFewer(count).right() >= 18, on + " leaves no room for the number");
+                // The game writes 12 above what it is given, with a frame of 4, and moves six lines up to fit in the window.
+                int tip = Math.min(at.keepTip(count) - 12, size[1] - 62 - 3) - 4;
+                assertTrue(tip >= at.keepMore(count).bottom(), on + ": the help hides the number and the buttons");
             }
-            eight.add(at.view(8));
-            assertTrue(at.view(8).h() >= 40, on + " leaves no room for the component");
-            apart(on, p, eight);
             build.add(at.view());
             assertTrue(at.view().h() >= 40, on + " leaves no room for the wright");
             assertTrue(at.below().bottom() <= at.view().bottom() + 3, on);

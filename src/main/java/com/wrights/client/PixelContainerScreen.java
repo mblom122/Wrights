@@ -96,6 +96,11 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
 
     /** One of the recipes an assembler can make: its item, a lock over it while it is not researched, and how many are finished. */
     static void recipeTile(HoloDraw draw, net.minecraft.world.item.ItemStack makes, float x, float y, boolean chosen, boolean hover, boolean locked, int finished) {
+        recipeTile(draw, makes, x, y, chosen, hover, locked, finished, HoloStyle.LIGHT_CYAN);
+    }
+
+    /** @param number in the lower right corner, or 0 for none */
+    static void recipeTile(HoloDraw draw, net.minecraft.world.item.ItemStack makes, float x, float y, boolean chosen, boolean hover, boolean locked, int number, int color) {
         int size = RecipeShelf.TILE;
         draw.framed(x, y, size, size, 2, chosen ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, chosen ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID,
                 chosen ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
@@ -105,9 +110,9 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
         if (locked) {
             draw.rect(x + 1, y + 1, size - 2, size - 2, 0xC80A0C14);
             draw.lock(x + 4.5F, y + 5);
-        } else if (finished > 0) {
-            Component count = Component.literal(String.valueOf(finished));
-            draw.text(count, x + size - 1 - Math.min(size - 2, draw.font.width(count) * 0.6F), y + size - 7, size - 2, 0.6F, HoloStyle.LIGHT_CYAN);
+        } else if (number > 0) {
+            Component count = Component.literal(String.valueOf(number));
+            draw.text(count, x + size - 1 - Math.min(size - 2, draw.font.width(count) * 0.6F), y + size - 7, size - 2, 0.6F, color);
         }
         draw.graphics.flush();
         draw.graphics.pose().popPose();

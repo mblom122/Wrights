@@ -42,6 +42,7 @@ public final class ComponentPlan {
     private Map<Item, Integer> lacks = new LinkedHashMap<>();
     private Map<Item, Integer> asked = new LinkedHashMap<>();
     private final List<AssemblerRecipe> orders = new ArrayList<>();
+    private final Map<Item, Integer> demand = new HashMap<>();
 
     /**
      * @param all the recipes it may use by itself
@@ -67,6 +68,7 @@ public final class ComponentPlan {
 
     /** Adds that many of an item to what is needed. */
     public Source want(Item item, int need) {
+        demand.merge(item, need, Integer::sum);
         int have = Math.clamp(left.computeIfAbsent(item, free::applyAsInt), 0, need);
         if (have == need) {
             left.merge(item, -need, Integer::sum);
@@ -113,6 +115,11 @@ public final class ComponentPlan {
     /** The batches to make, each after those it is made of. */
     public List<AssemblerRecipe> orders() {
         return orders;
+    }
+
+    /** All that has been wanted of each item, also for what is made first. */
+    public Map<Item, Integer> demand() {
+        return demand;
     }
 
     /** What is missing and has to come from the player. */

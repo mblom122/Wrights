@@ -20,8 +20,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.wrights.block.AdvancedAssemblerBlockEntity;
+import com.wrights.block.AdvancedAssemblerBlockEntity.Kept;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Network;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Supplies;
+import com.wrights.block.AdvancedAssemblerBlockEntity.Why;
 import com.wrights.block.ModBlocks;
 import com.wrights.drone.AssemblyQueue;
 import com.wrights.drone.PartSlot;
@@ -64,6 +66,11 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private static final int TAKE = RESEARCH + 1;
     private static final int COMPONENT = TAKE + AssemblyQueue.MAX;
 
+    /** Far above the others, which grow with the number of recipes. */
+    private static final int KEEP = 1 << 20;
+    /** Batches that a click with Shift is for. */
+    public static final int KEEP_MANY = 5;
+
     /** Numbers are sent as 16 bits with a sign. */
     private static final int BITS = 15;
     private static final int DATA_LOCKED = 0;
@@ -75,7 +82,10 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private static final int DATA_CRAFTABLE = DATA_HELD + AdvancedAssemblerBlockEntity.FETCHED;
     private static final int DATA_MINE = DATA_CRAFTABLE + (AdvancedAssemblerBlockEntity.FETCHED + BITS - 1) / BITS;
     private static final int DATA_COMPONENT = DATA_MINE + 1;
+    /** Of each recipe, after what research they need: the number, how many are here, why there are not more and what is missing. */
+    private static final int KEPT_DATA = 4;
     private static final int LOOK_TICKS = 20;
+    private static final int KEPT_TICKS = 5;
     private static final int LAB_REACH = 9;
 
     private static final int WRIGHTS = AdvancedAssemblerBlockEntity.FETCHED;
@@ -96,6 +106,8 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private int looked;
     /** The recipes when the screen was opened: the numbers that are sent count from these. */
     private final List<AssemblerRecipe> recipes;
+    /** Of each recipe what is kept in stock, on the server. */
+    private List<Kept> kept = List.of();
     /** Client side: whether the slots are on screen, and which page of the materials. */
     private boolean slotsShown = true;
     private int supplyPage;
@@ -122,9 +134,10 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         this.access = access;
         this.assembler = assembler;
         this.recipes = AssemblerRecipe.all(level);
-        this.data = assembler == null ? new SimpleContainerData(DATA_COMPONENT + recipes.size()) : serverData(inventory.player);
+        this.data = assembler == null ? new SimpleContainerData(DATA_COMPONENT + recipes.size() * (1 + KEPT_DATA)) : serverData(inventory.player);
         if (assembler != null) {
             network = assembler.look();
+            kept = assembler.kept(recipes);
         }
         for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK; i++) {
             addSlot(new Paged(stock, i, stockX(i), stockY(i)));
@@ -242,6 +255,16 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
                 if (index == DATA_MINE) {
                     return assembler.mayUse(viewer) ? 1 : 0;
                 }
+                if (index >= DATA_COMPONENT + recipes.size()) {
+                    int at = index - DATA_COMPONENT - recipes.size();
+                    Kept each = kept.get(at / KEPT_DATA);
+                    return switch (at % KEPT_DATA) {
+                        case 0 -> each.number();
+                        case 1 -> each.here();
+                        case 2 -> each.why().ordinal();
+                        default -> each.lacks() == null ? 0 : fetched(each.lacks()) + 1;
+                    };
+                }
                 if (index >= DATA_COMPONENT) {
                     ResearchNode node = assembler.missingResearch(recipes.get(index - DATA_COMPONENT));
                     return node == null ? 0 : node.ordinal() + 1;
@@ -260,7 +283,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return DATA_COMPONENT + recipes.size();
+                return DATA_COMPONENT + recipes.size() * (1 + KEPT_DATA);
             }
         };
     }
@@ -269,6 +292,9 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         if (assembler != null && ++looked % LOOK_TICKS == 0) {
             network = assembler.look();
+        }
+        if (assembler != null && looked % KEPT_TICKS == 0) {
+            kept = assembler.kept(recipes);
         }
         super.broadcastChanges();
     }
@@ -295,6 +321,15 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     @Nullable
     public ResearchNode missingComponent(int index) {
         return ResearchNode.at(data.get(DATA_COMPONENT + index) - 1);
+    }
+
+    /** What is kept in stock of what that recipe makes. */
+    public Kept kept(int index) {
+        int at = DATA_COMPONENT + recipes.size() + index * KEPT_DATA;
+        Why[] all = Why.values();
+        List<Item> items = AdvancedAssemblerBlockEntity.fetched(level);
+        int lacks = data.get(at + 3) - 1;
+        return new Kept(data.get(at), data.get(at + 1), all[Math.clamp(data.get(at + 2), 0, all.length - 1)], lacks < 0 || lacks >= items.size() ? null : items.get(lacks));
     }
 
     /** The project missing before that tier can be made, or null. */
@@ -379,6 +414,11 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return COMPONENT + index * AssemblyQueue.MAX + count - 1;
     }
 
+    /** Keeps more or fewer of a component in stock, one batch at a time or {@link #KEEP_MANY}. */
+    public static int keep(int index, boolean more, boolean many) {
+        return KEEP + index * 4 + (more ? 1 : 0) + (many ? 2 : 0);
+    }
+
     public static int cancelJob() {
         return CANCEL_JOB;
     }
@@ -422,6 +462,13 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         }
         if (!assembler.mayUse(player)) {
             return false;
+        }
+        if (id >= KEEP) {
+            int index = (id - KEEP) / 4;
+            int batches = ((id - KEEP & 2) != 0 ? KEEP_MANY : 1) * ((id - KEEP & 1) != 0 ? 1 : -1);
+            boolean set = !player.isSpectator() && index < recipes.size() && assembler.keep(recipes.get(index), batches);
+            kept = assembler.kept(recipes);
+            return set;
         }
         if (id < CANCEL_JOB) {
             return assembler.order(id / AssemblyQueue.MAX + 1, id % AssemblyQueue.MAX + 1) > 0;

@@ -20,8 +20,12 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
     static final int TABS_Y = 23;
     static final int RUNNING_H = 47;
     static final int WAITING_H = 37;
+    /** The line on a running card that says it is for the stock. */
+    static final int FOR_STOCK_H = 9;
     static final int CARD_GAP = 3;
     static final int QUEUE_HEAD = 15;
+    static final int KEEP_H = 27;
+    static final int KEEP_HINT_H = 9;
 
     record Area(int x, int y, int w, int h) {
         boolean has(double px, double py) {
@@ -82,6 +86,47 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
 
     Area view(int tiles) {
         return tiles <= 4 ? view : new Area(view.x, view.y, view.w, view.h - (2 * LOW_TILE_H + 2 - TILE_H));
+    }
+
+    /** Under the ingredients on the Make page: how many are kept in stock. */
+    Area keep(int count) {
+        return new Area(middle, statusY - 3 - (keepsHint(count) ? KEEP_HINT_H : 0) - KEEP_H, AdvancedAssemblerMenu.WIDTH, KEEP_H);
+    }
+
+    /** Whether there is room for the line under that box. */
+    boolean keepsHint(int count) {
+        return count <= 4 && panel.h == AdvancedAssemblerMenu.HEIGHT;
+    }
+
+    private int raised(int count) {
+        return KEEP_H + 3 + (keepsHint(count) ? KEEP_HINT_H : 0) - 2;
+    }
+
+    /** {@link #tile(int, int)} on the Make page, above that box. */
+    Area ingredient(int index, int count) {
+        Area tile = tile(index, count);
+        return new Area(tile.x, tile.y - raised(count), tile.w, tile.h);
+    }
+
+    /** What is left of the view there. */
+    Area product(int count) {
+        Area view = view(count);
+        return new Area(view.x, view.y, view.w, view.h - raised(count));
+    }
+
+    Area keepMore(int count) {
+        Area keep = keep(count);
+        return new Area(keep.right() - 17, keep.y + 2, 14, 13);
+    }
+
+    /** How far down the help for that box goes: under it, so that the number is seen while it is changed. */
+    int keepTip(int count) {
+        return keep(count).bottom() + 18;
+    }
+
+    Area keepFewer(int count) {
+        Area more = keepMore(count);
+        return new Area(more.x - 24 - more.w, more.y, more.w, more.h);
     }
 
     /** The finished wright that an upgrade needs. */
