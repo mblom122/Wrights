@@ -60,7 +60,7 @@ public final class WrightsGameTestsChests {
         block.setPlacedBy(level, pos, level.getBlockState(pos), placer, new ItemStack(block));
         var chest = (RoleChestBlockEntity) level.getBlockEntity(pos);
         for (int i = 0; i < stacks.length; i++) {
-            chest.setItem(i, stacks[i]);
+            chest.inside().setItem(i, stacks[i]);
         }
         return chest;
     }
@@ -110,12 +110,12 @@ public final class WrightsGameTestsChests {
         helper.assertTrue(ledger.tag(at(helper, SECOND.above(2))) == null, "A chest nobody placed has a tag");
 
         var chest = (RoleChestBlockEntity) level.getBlockEntity(helper.absolutePos(FIRST));
-        // It opens as a chest of six rows, three of them open without more research: its own 54 slots and the player's 36.
+        // It opens as a chest of six rows, three of them open without more research: its own 54 slots, the player's 36 and the upgrade slot.
         var menu = chest.createMenu(1, owner.getInventory(), owner);
-        helper.assertTrue(menu instanceof com.wrights.menu.RoleChestMenu rows && rows.open() == 27 && menu.slots.size() == 90,
+        helper.assertTrue(menu instanceof com.wrights.menu.RoleChestMenu rows && rows.open() == 27 && menu.slots.size() == 91,
                 "The chest opens as " + menu);
-        chest.setItem(0, new ItemStack(Items.COBBLESTONE, 7));
-        chest.setItem(26, new ItemStack(Items.COAL, 2));
+        chest.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 7));
+        chest.inside().setItem(26, new ItemStack(Items.COAL, 2));
         level.destroyBlock(helper.absolutePos(FIRST), false);
         helper.assertTrue(ledger.tag(at(helper, FIRST)) == null, "The tag stayed after the chest was broken");
         helper.assertItemEntityCountIs(Items.COBBLESTONE, FIRST, 2.0D, 7);
@@ -173,10 +173,10 @@ public final class WrightsGameTestsChests {
         GlobalPos home = GlobalPos.of(level.dimension(), port.getBlockPos());
         helper.succeedWhen(() -> {
             boolean out = StorageLedger.get(level.getServer()).trips().stream().anyMatch(trip -> trip.port().equals(home));
-            helper.assertTrue(dump.isEmpty() && !out, "The dump chest still holds items or a wright is still out");
-            helper.assertTrue(store.countItem(Items.COBBLESTONE) == 6, "The storage chest holds " + store.countItem(Items.COBBLESTONE) + " cobblestone");
-            helper.assertTrue(request.countItem(Items.COAL) == 5 && supply.countItem(Items.COAL) == 4,
-                    "Coal: " + request.countItem(Items.COAL) + " asked for and fetched, " + supply.countItem(Items.COAL) + " left");
+            helper.assertTrue(dump.inside().isEmpty() && !out, "The dump chest still holds items or a wright is still out");
+            helper.assertTrue(store.inside().countItem(Items.COBBLESTONE) == 6, "The storage chest holds " + store.inside().countItem(Items.COBBLESTONE) + " cobblestone");
+            helper.assertTrue(request.inside().countItem(Items.COAL) == 5 && supply.inside().countItem(Items.COAL) == 4,
+                    "Coal: " + request.inside().countItem(Items.COAL) + " asked for and fetched, " + supply.inside().countItem(Items.COAL) + " left");
             tidy(helper);
         });
     }
@@ -189,14 +189,14 @@ public final class WrightsGameTestsChests {
         var chest = place(helper, owner, middle, ChestRole.SUPPLY);
         var state = level.getBlockState(helper.absolutePos(middle));
         helper.assertTrue(state.hasAnalogOutputSignal() && state.getAnalogOutputSignal(level, helper.absolutePos(middle)) == 0, "An empty chest gives a signal");
-        chest.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        chest.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         int some = state.getAnalogOutputSignal(level, helper.absolutePos(middle));
-        for (int i = 0; i < chest.getContainerSize(); i++) {
-            chest.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        for (int i = 0; i < chest.inside().getContainerSize(); i++) {
+            chest.inside().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }
         helper.assertTrue(some == 1 && state.getAnalogOutputSignal(level, helper.absolutePos(middle)) == 15, "Signals: " + some + " for one stack, "
                 + state.getAnalogOutputSignal(level, helper.absolutePos(middle)) + " when full");
-        chest.clearContent();
+        chest.inside().clearContent();
         // Pipes of other mods use the item capability, from any side.
         var pipe = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(middle), Direction.EAST);
         helper.assertTrue(pipe != null && pipe.getSlots() == RoleChestBlockEntity.SLOTS, "No item capability with 27 slots");
@@ -207,14 +207,14 @@ public final class WrightsGameTestsChests {
         var barrel = WrightsGameTestsStorage.barrel(helper, middle.below(2));
         boolean[] filled = new boolean[1];
         helper.onEachTick(() -> {
-            if (!filled[0] && chest.countItem(Items.DIRT) == 5) {
+            if (!filled[0] && chest.inside().countItem(Items.DIRT) == 5) {
                 filled[0] = true;
                 level.setBlockAndUpdate(helper.absolutePos(middle.below()), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
             }
         });
         helper.succeedWhen(() -> {
-            helper.assertTrue(filled[0], "The hopper above put " + chest.countItem(Items.DIRT) + " of 5 dirt into the chest");
-            helper.assertTrue(barrel.countItem(Items.DIRT) == 5 && chest.isEmpty(), "The barrel under the lower hopper holds " + barrel.countItem(Items.DIRT) + " dirt");
+            helper.assertTrue(filled[0], "The hopper above put " + chest.inside().countItem(Items.DIRT) + " of 5 dirt into the chest");
+            helper.assertTrue(barrel.countItem(Items.DIRT) == 5 && chest.inside().isEmpty(), "The barrel under the lower hopper holds " + barrel.countItem(Items.DIRT) + " dirt");
             tidy(helper);
         });
     }

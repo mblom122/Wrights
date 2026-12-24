@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  "CP ",
+  "PXP",
+  " P "
+ ],
+ "key": {
+  "P": {
+   "item": "wrights:obsidian_plating"
+  },
+  "X": {
+   "item": "wrights:stack_upgrade_2"
+  },
+  "C": {
+   "item": "wrights:resonance_crystal"
+  }
+ },
+ "result": {
+  "id": "wrights:stack_upgrade_3",
+  "count": 1
+ }
+}

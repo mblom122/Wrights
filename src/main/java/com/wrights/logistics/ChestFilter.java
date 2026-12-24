@@ -116,6 +116,21 @@ public final class ChestFilter {
     private final Map<ResourceLocation, Integer> wanted;
     /** For a picked filter: its rules from the top. The first one that names an item decides. */
     private final List<Rule> rules;
+    /**
+     * What a picked filter with rules has answered, by kind of item, so that a long list is read once for each kind
+     * and not once for each slot of each chest. A filter never changes: a change makes a new one, with nothing in
+     * here. Not a part of what the filter is, so two filters with the same rules are still the same.
+     */
+    private final Map<net.minecraft.world.item.Item, Match> answered = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The count of {@link #TAG_LOADS} that {@link #answered} was filled under. */
+    private volatile int answeredUnder;
+    /** Counts each time the game's tags are loaded anew: after that an item may be in other tags than before. */
+    private static final java.util.concurrent.atomic.AtomicInteger TAG_LOADS = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Called when the game's tags were loaded anew: every filter reads its rules again. */
+    public static void tagsChanged() {
+        TAG_LOADS.incrementAndGet();
+    }
 
     private ChestFilter(Mode mode, Set<ResourceLocation> items, Set<ResourceLocation> tags, Map<ResourceLocation, Integer> wanted, List<Rule> rules) {
         this.mode = mode;
@@ -250,7 +265,16 @@ public final class ChestFilter {
         if (stack == null || stack.isEmpty()) {
             return Match.NONE;
         }
-        return match(BuiltInRegistries.ITEM.getKey(stack.getItem()), tag -> stack.is(TagKey.create(Registries.ITEM, tag)));
+        if (!ruled()) {
+            return match(BuiltInRegistries.ITEM.getKey(stack.getItem()), tag -> false);
+        }
+        // Which tags an item is in belongs to the kind of item, not to the one stack, so the answer is kept by kind.
+        int loads = TAG_LOADS.get();
+        if (answeredUnder != loads) {
+            answered.clear();
+            answeredUnder = loads;
+        }
+        return answered.computeIfAbsent(stack.getItem(), item -> match(BuiltInRegistries.ITEM.getKey(item), tag -> stack.is(TagKey.create(Registries.ITEM, tag))));
     }
 
     public boolean matches(ItemStack stack) {

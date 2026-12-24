@@ -34,6 +34,11 @@ public final class StoragePayloads {
     public static final int MAX_WIRE_RULES_IN_ALL = 12_000;
     public static final int MAX_TAGS = 128;
     public static final int MAX_COUNT = 1_000_000;
+    /**
+     * The longest id of an item or a tag that is read. The game itself would read one of 32767 signs, and whatever a
+     * client sends as a name could then be kept with a chest. No item or tag of any mod comes near this.
+     */
+    public static final int MAX_ID = 256;
 
     private StoragePayloads() {
     }
@@ -90,7 +95,7 @@ public final class StoragePayloads {
                     buf.writeResourceLocation(value.item);
                     buf.writeVarInt(value.count);
                 },
-                buf -> new SetWant(buf.readBlockPos(), buf.readResourceLocation(), Math.clamp(buf.readVarInt(), 0, MAX_COUNT)));
+                buf -> new SetWant(buf.readBlockPos(), readId(buf), Math.clamp(buf.readVarInt(), 0, MAX_COUNT)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -205,7 +210,7 @@ public final class StoragePayloads {
             Optional<BlockPos> other = buf.readOptional(in -> in.readBlockPos());
             ChestRole role = roleOf(buf.readByte());
             return new PlateView(pos, other, role == null ? ChestRole.STORAGE : role, buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean(), buf.readByte(),
-                    buf.readOptional(in -> in.readResourceLocation()));
+                    buf.readOptional(StoragePayloads::readId));
         }
     }
 
@@ -267,7 +272,7 @@ public final class StoragePayloads {
                     GlobalPos pos = buf.readGlobalPos();
                     ChestRole role = roleOf(buf.readByte());
                     return new OpenLabel(container, pos, role == null ? ChestRole.STORAGE : role, buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean(), buf.readByte(),
-                            buf.readOptional(in -> in.readResourceLocation()), buf.readOptional(in -> in.readResourceLocation()), ChestSort.byIndex(buf.readByte()));
+                            buf.readOptional(StoragePayloads::readId), buf.readOptional(StoragePayloads::readId), ChestSort.byIndex(buf.readByte()));
                 });
 
         public OpenLabel {
@@ -302,7 +307,7 @@ public final class StoragePayloads {
                     buf.writeVarInt(value.value + 1);
                     buf.writeOptional(value.item, (out, item) -> out.writeResourceLocation(item));
                 },
-                buf -> new LabelSet(buf.readGlobalPos(), buf.readByte(), buf.readVarInt() - 1, buf.readOptional(in -> in.readResourceLocation())));
+                buf -> new LabelSet(buf.readGlobalPos(), buf.readByte(), buf.readVarInt() - 1, buf.readOptional(StoragePayloads::readId)));
 
         public static LabelSet glow(GlobalPos pos, boolean on) {
             return new LabelSet(pos, GLOW, on ? 1 : 0, Optional.empty());
@@ -494,21 +499,21 @@ public final class StoragePayloads {
                 GlobalPos pos = buf.readGlobalPos();
                 ChestRole role = roleOf(buf.readByte());
                 rows.add(new StorageBoard.Row(pos, role == null ? ChestRole.STORAGE : role, readFilter(buf), buf.readVarInt(), buf.readUtf(ChestTag.MAX_NAME),
-                        buf.readResourceLocation(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
+                        readId(buf), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
             }
             int carrying = buf.readVarInt();
             int wrights = buf.readVarInt();
             count = Math.min(StorageBoard.TOTALS_PER_PAGE, buf.readVarInt());
             List<StorageBoard.Total> totals = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
-                totals.add(new StorageBoard.Total(buf.readResourceLocation(), buf.readVarLong()));
+                totals.add(new StorageBoard.Total(readId(buf), buf.readVarLong()));
             }
             int page = buf.readVarInt();
             int pages = Math.clamp(buf.readVarInt(), 1, StorageBoard.MAX_PAGES);
             count = Math.min(StorageBoard.MAX_NO_ROOM, buf.readVarInt());
             List<StorageBoard.Stuck> noRoom = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
-                noRoom.add(new StorageBoard.Stuck(buf.readResourceLocation(), buf.readVarLong()));
+                noRoom.add(new StorageBoard.Stuck(readId(buf), buf.readVarLong()));
             }
             return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom);
         }
@@ -576,7 +581,7 @@ public final class StoragePayloads {
                     buf.writeGlobalPos(value.pos);
                     buf.writeResourceLocation(value.item);
                 },
-                buf -> new PageToggle(buf.readGlobalPos(), buf.readResourceLocation()));
+                buf -> new PageToggle(buf.readGlobalPos(), readId(buf)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -593,7 +598,7 @@ public final class StoragePayloads {
                     buf.writeResourceLocation(value.item);
                     buf.writeVarInt(value.count);
                 },
-                buf -> new PageWant(buf.readGlobalPos(), buf.readResourceLocation(), buf.readVarInt()));
+                buf -> new PageWant(buf.readGlobalPos(), readId(buf), buf.readVarInt()));
 
         public PageWant {
             count = Math.clamp(count, 0, MAX_COUNT);
@@ -629,9 +634,17 @@ public final class StoragePayloads {
         int count = Math.min(MAX_NAMES, buf.readVarInt());
         List<ResourceLocation> names = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            names.add(buf.readResourceLocation());
+            names.add(readId(buf));
         }
         return names;
+    }
+
+    /**
+     * An item or tag id of at most {@link #MAX_ID} signs. A longer one, or one that is no id, fails the whole message,
+     * as the game does with any message it cannot read.
+     */
+    static ResourceLocation readId(FriendlyByteBuf buf) {
+        return ResourceLocation.parse(buf.readUtf(MAX_ID));
     }
 
     static void writeRule(FriendlyByteBuf buf, ChestFilter.Rule rule) {
@@ -641,7 +654,7 @@ public final class StoragePayloads {
 
     static ChestFilter.Rule readRule(FriendlyByteBuf buf) {
         int bits = buf.readByte();
-        return new ChestFilter.Rule((bits & 1) != 0, (bits & 2) != 0, buf.readResourceLocation());
+        return new ChestFilter.Rule((bits & 1) != 0, (bits & 2) != 0, readId(buf));
     }
 
     static void writeFilter(FriendlyByteBuf buf, ChestFilter filter) {
@@ -693,7 +706,7 @@ public final class StoragePayloads {
         int lines = Math.min(MAX_NAMES, buf.readVarInt());
         Map<ResourceLocation, Integer> wanted = new LinkedHashMap<>();
         for (int i = 0; i < lines; i++) {
-            wanted.put(buf.readResourceLocation(), buf.readVarInt());
+            wanted.put(readId(buf), buf.readVarInt());
         }
         if (!wanted.isEmpty()) {
             return ChestFilter.request(wanted);

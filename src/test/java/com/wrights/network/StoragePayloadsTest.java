@@ -145,6 +145,24 @@ class StoragePayloadsTest {
     }
 
     @Test
+    void anIdLongerThanAnyRealOneFailsTheWholeMessage() {
+        ResourceLocation longest = ResourceLocation.parse("wrights:" + "a".repeat(StoragePayloads.MAX_ID - 8));
+        assertEquals(List.of(longest), sent(StoragePayloads.SetFilter.STREAM_CODEC, new StoragePayloads.SetFilter(POS, ChestFilter.Mode.PICK, List.of(longest), List.of())).items());
+        ResourceLocation tooLong = ResourceLocation.parse("wrights:" + "a".repeat(StoragePayloads.MAX_ID - 7));
+        List<Runnable> messages = List.of(
+                () -> sent(StoragePayloads.SetFilter.STREAM_CODEC, new StoragePayloads.SetFilter(POS, ChestFilter.Mode.PICK, List.of(IRON), List.of(tooLong))),
+                () -> sent(StoragePayloads.SetFilter.STREAM_CODEC, new StoragePayloads.SetFilter(POS, ChestFilter.Mode.PICK, List.of(tooLong), List.of())),
+                () -> sent(StoragePayloads.SetWant.STREAM_CODEC, new StoragePayloads.SetWant(POS, tooLong, 4)),
+                () -> sent(StoragePayloads.PageWant.STREAM_CODEC, new StoragePayloads.PageWant(at(1), tooLong, 4)),
+                () -> sent(StoragePayloads.PageToggle.STREAM_CODEC, new StoragePayloads.PageToggle(at(1), tooLong)),
+                () -> sent(StoragePayloads.LabelSet.STREAM_CODEC, new StoragePayloads.LabelSet(at(1), StoragePayloads.LabelSet.ICON, 0, Optional.of(tooLong))),
+                () -> sent(StoragePayloads.RuleEdit.STREAM_CODEC, new StoragePayloads.RuleEdit(at(1), StoragePayloads.RuleEdit.ADD, 0, 0, Optional.of(ChestFilter.Rule.takeTag(tooLong)))));
+        for (Runnable message : messages) {
+            org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, message::run);
+        }
+    }
+
+    @Test
     void aFilterArrivesWithItsItemsAndTagsInOrder() {
         var filter = new StoragePayloads.SetFilter(POS, ChestFilter.Mode.PICK, List.of(IRON, COAL), List.of(ORES));
         assertEquals(filter, sent(StoragePayloads.SetFilter.STREAM_CODEC, filter));

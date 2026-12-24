@@ -58,6 +58,7 @@ final class DevShotStepsChests {
     private static final int LABEL_SHOTS = 24;
     private static final int RULE_SHOTS = 25;
     private static final int SPACE_SHOTS = 15;
+    private static final int STACK_SHOTS = 12;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -88,6 +89,8 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(RULE_SHOTS, TAG_EVERY, DevShotStepsChests::ruling)));
         steps.put("chest_space", new Step(DevShotStepsChests::spaceScene, () -> {
         }, () -> DevShots.burst(SPACE_SHOTS, TAG_EVERY, DevShotStepsChests::spacing)));
+        steps.put("chest_stacks", new Step(DevShotStepsChests::stackScene, () -> {
+        }, () -> DevShots.burst(STACK_SHOTS, TAG_EVERY, DevShotStepsChests::stacking)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -452,7 +455,7 @@ final class DevShotStepsChests {
         var block = ModBlocks.roleChest(ChestRole.STORAGE).get();
         level.setBlockAndUpdate(messy, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, north));
         block.setPlacedBy(level, messy, level.getBlockState(messy), player, new ItemStack(block));
-        Container chest = (Container) level.getBlockEntity(messy);
+        Container chest = ((com.wrights.block.RoleChestBlockEntity) level.getBlockEntity(messy)).inside();
         ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
         worn.setDamageValue(400);
         chest.setItem(1, new ItemStack(Items.IRON_INGOT, 40));
@@ -522,14 +525,80 @@ final class DevShotStepsChests {
         level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(at, block.defaultBlockState());
         block.setPlacedBy(level, at, level.getBlockState(at), player, new ItemStack(block));
-        Container chest = (Container) level.getBlockEntity(at);
+        com.wrights.block.RoleChestBlockEntity own = (com.wrights.block.RoleChestBlockEntity) level.getBlockEntity(at);
+        Container chest = own.inside();
         net.minecraft.world.item.Item[] things = {Items.IRON_INGOT, Items.COPPER_INGOT, Items.GOLD_INGOT, Items.COAL, Items.COBBLESTONE, Items.OAK_LOG, Items.BREAD};
         for (int slot = 0; slot < 21; slot++) {
             chest.setItem(slot, new ItemStack(things[slot % things.length], 8 + slot * 2));
         }
         named(player, "space", at, null, "Metals and more", ChestLabel.DEFAULT);
         com.wrights.research.Research.sync(player);
-        WrightsMod.LOGGER.info("QA space: chest at {}, open {}", at.toShortString(), ((com.wrights.block.RoleChestBlockEntity) chest).open());
+        WrightsMod.LOGGER.info("QA space: chest at {}, open {}", at.toShortString(), own.open());
+    }
+
+    /** The chest of the Chest Space look, with every row open, a Stack Upgrade IV in it and slots that hold far more than a stack. */
+    private static void stackScene(ServerPlayer player, BlockPos pos) {
+        spaceScene(player, pos);
+        var research = com.wrights.research.ResearchLedger.get(player.getServer());
+        for (ResearchNode node : List.of(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3, ResearchNode.STACK_UPGRADE_1,
+                ResearchNode.STACK_UPGRADE_2, ResearchNode.STACK_UPGRADE_3)) {
+            research.finish(player.getUUID(), node);
+        }
+        com.wrights.research.Research.sync(player);
+        var own = (com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+        own.upgrades().setItem(0, new ItemStack(ModItems.stackUpgrade(3)));
+        Container chest = own.inside();
+        chest.clearContent();
+        int[] counts = {512, 500, 129, 64, 12, 1, 128, 100, 300, 65, 480, 7};
+        net.minecraft.world.item.Item[] things = {Items.IRON_INGOT, Items.COBBLESTONE, Items.OAK_LOG, Items.COAL, Items.BREAD, Items.DIAMOND_PICKAXE, Items.ENDER_PEARL,
+                Items.ENDER_PEARL, Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIRT, Items.IRON_SWORD};
+        for (int slot = 0; slot < counts.length; slot++) {
+            chest.setItem(slot * 2, new ItemStack(things[slot], counts[slot]));
+        }
+        for (int tier = 1; tier <= 4; tier++) {
+            player.getInventory().setItem(8 + tier, new ItemStack(ModItems.stackUpgrade(tier)));
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+    }
+
+    /** Slots with large counts, what one says, the upgrade slot with and without an upgrade, and the projects on the map. */
+    private static void stacking(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 1 -> open("space");
+            case 2 -> pointAt(0);
+            case 3 -> pointAt(com.wrights.menu.RoleChestMenu.UPGRADE);
+            // A click on the slot with 500: one stack in hand, 436 left.
+            case 4 -> press(2);
+            case 5 -> press(2);
+            // Shift-click on the stack in the player's own slots: it goes to the slot that holds the same kind.
+            case 6 -> minecraft.gameMode.handleInventoryMouseClick(minecraft.player.containerMenu.containerId, 54 + 27, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, minecraft.player);
+            case 7 -> {
+                pointAt(60);
+                DevShots.server((player, pos) -> {
+                    var own = (com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+                    own.inside().clearContent();
+                    own.upgrades().clearContent();
+                    own.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                });
+            }
+            case 8 -> pointAt(com.wrights.menu.RoleChestMenu.UPGRADE);
+            case 9 -> minecraft.player.closeContainer();
+            case 10 -> DevShots.use();
+            case 11 -> DevShotSteps.labScreen(ResearchNode.STACK_UPGRADE_1, null, false, false, false);
+            case 12 -> DevShotSteps.labScreen(ResearchNode.STACK_UPGRADE_4, null, false, false, false);
+        }
+        if (minecraft.screen instanceof RoleChestScreen screen) {
+            WrightsMod.LOGGER.info("QA stacks: shot {} stacks {} slot2 {} carried {}", shot, screen.getMenu().stacks(), screen.getMenu().slots.get(2).getItem(), screen.getMenu().getCarried());
+        } else {
+            WrightsMod.LOGGER.info("QA stacks: shot {} screen {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+        }
+    }
+
+    /** A click on a slot of the open chest, as the game sends it. */
+    private static void press(int slot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        minecraft.gameMode.handleInventoryMouseClick(minecraft.player.containerMenu.containerId, slot, 0, net.minecraft.world.inventory.ClickType.PICKUP, minecraft.player);
     }
 
     /** Moves the game's own pointer over a slot of the open chest, so that the picture shows what the slot says. */
@@ -581,7 +650,7 @@ final class DevShotStepsChests {
             case 5 -> space(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2);
             case 6 -> space(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3);
             case 7 -> DevShots.server((player, pos) -> {
-                Container chest = (Container) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+                Container chest = ((com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"))).inside();
                 for (int slot = 27; slot < 54; slot += 2) {
                     chest.setItem(slot, new ItemStack(Items.DIAMOND, slot));
                 }

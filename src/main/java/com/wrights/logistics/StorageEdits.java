@@ -93,6 +93,11 @@ public final class StorageEdits {
         if (refused == null && !old.ownedBy(player.getUUID())) {
             refused = Outcome.NOT_YOURS;
         }
+        // A picked list is taken whole or not at all: every tag must be one the game has, and the list no longer than
+        // a player can make it rule by rule. Names of items the game does not know are left out below, as before.
+        if (refused == null && ask.mode() == ChestFilter.Mode.PICK && (ask.items().size() + ask.tags().size() > ChestFilter.MAX_RULES || !knownTags(ask.tags()))) {
+            refused = Outcome.NO_TAG;
+        }
         if (refused != null) {
             return done(player, Result.of(refused));
         }
@@ -128,6 +133,16 @@ public final class StorageEdits {
             return done(player, Result.of(refused));
         }
         return done(player, StorageNets.setPriority(player, player.serverLevel(), ask.pos(), Math.clamp(ask.priority(), -99, 99), false));
+    }
+
+    /** Whether every one of these is an item tag the game has, with something in it. */
+    public static boolean knownTags(List<ResourceLocation> tags) {
+        for (ResourceLocation tag : tags) {
+            if (BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag)).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Only items that exist: a name the game does not know could never be matched. */

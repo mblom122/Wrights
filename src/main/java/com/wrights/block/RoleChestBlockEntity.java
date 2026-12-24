@@ -1,66 +1,119 @@
 package com.wrights.block;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
 
 import com.wrights.item.FreeWork;
+import com.wrights.item.StackUpgradeItem;
 import com.wrights.logistics.ChestSpace;
 import com.wrights.logistics.ChestTag;
+import com.wrights.logistics.StackUpgrades;
 import com.wrights.logistics.StorageNets;
+import com.wrights.menu.ChestSlots;
 import com.wrights.menu.RoleChestMenu;
 import com.wrights.research.Research;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Container;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
 
 /**
  * The slots of a Dump, Storage, Supply or Request Chest. There are always six rows of them, and research decides
  * how many can be used: see {@link ChestSpace}. A row that is locked takes nothing in, from a player, a hopper, a
- * pipe or a wright, but what lies in it stays and can be taken out. A chest saved when there were only three rows
- * loads as it was, into the first three.
+ * pipe or a wright, but what lies in it stays and can be taken out.
+ * <p>
+ * With a Stack Upgrade in its upgrade slot, every slot holds several stacks of one kind: see {@link StackUpgrades}.
+ * A stack with a count that large exists only inside {@link ChestSlots}. The game cannot save, drop or carry one,
+ * so the chest is no vanilla container: the world reaches it through {@link #pipes()}, which gives at most one
+ * ordinary stack at a time, and the chest saves each slot as one item and a number.
+ * <p>
+ * A chest saved before there were upgrades, with three rows or six, loads as it was.
  */
-public class RoleChestBlockEntity extends BaseContainerBlockEntity {
+public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, Nameable {
     public static final int SLOTS = ChestSpace.SLOTS;
     private static final String PLACER = "placer";
+    /** What chests wrote before Stack Upgrades: the game's own list of stacks. Still read. */
+    private static final String OLD_ITEMS = "Items";
+    private static final String STORED = "Slots";
+    private static final String SLOT = "Slot";
+    private static final String COUNT = "Count";
+    private static final String ITEM = "Item";
+    private static final String UPGRADE = "Upgrade";
+    private static final String NAME = "CustomName";
 
-    private NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+    private final ChestSlots slots = new ChestSlots(this::stacks, this::open, this::setChanged, player -> Container.stillValidBlockEntity(this, player));
+    /** The upgrade slot: one Stack Upgrade or nothing. */
+    private final SimpleContainer upgrades = new SimpleContainer(1) {
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return Container.stillValidBlockEntity(RoleChestBlockEntity.this, player);
+        }
+    };
     /** Who placed it: whose research counts while the chest has no tag. */
     @Nullable
     private UUID placer;
+    @Nullable
+    private Component name;
     /** {@link #open()} as it was worked out at {@link #openAt}, so that a hopper asking slot by slot asks once a tick. */
     private int open = ChestSpace.slots(0);
     private long openAt = Long.MIN_VALUE;
-    private final IItemHandler pipes = new InvWrapper(this) {
-        @Override
-        public int getSlotLimit(int slot) {
-            return open(slot) ? super.getSlotLimit(slot) : 0;
-        }
-    };
+    private final IItemHandler pipes = new Pipes();
 
     public RoleChestBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ROLE_CHEST.get(), pos, state);
+        upgrades.addListener(changed -> setChanged());
     }
 
-    @Override
-    public int getContainerSize() {
-        return SLOTS;
+    /**
+     * The slots themselves, for the chest's menu and for tests. A stack read from here can be larger than the game
+     * allows outside the chest: never hand one on.
+     */
+    public ChestSlots inside() {
+        return slots;
     }
 
-    /** What hoppers and pipes see: every slot, and locked ones as slots that hold nothing more. */
+    /** The upgrade slot, for the chest's menu. */
+    public Container upgrades() {
+        return upgrades;
+    }
+
+    /** The Stack Upgrade in the chest, or an empty stack. */
+    public ItemStack upgrade() {
+        return upgrades.getItem(0);
+    }
+
+    /** How many stacks every slot holds: 1, or what the Stack Upgrade in the chest gives. */
+    public int stacks() {
+        return StackUpgradeItem.stacks(upgrades.getItem(0));
+    }
+
+    /** What hoppers, pipes and other mods see: every slot, locked ones as slots that hold nothing more. */
     public IItemHandler pipes() {
         return pipes;
     }
@@ -118,61 +171,180 @@ public class RoleChestBlockEntity extends BaseContainerBlockEntity {
         return slot >= 0 && slot < open();
     }
 
-    @Override
-    public boolean canPlaceItem(int slot, ItemStack stack) {
-        return open(slot);
-    }
-
-    /** What a comparator reads: how full the slots that can be used are. */
+    /** What a comparator reads: how full the slots that can be used are, of what they hold with the upgrade. */
     public int signal() {
         int open = open();
         float fill = 0F;
         boolean any = false;
         for (int slot = 0; slot < open; slot++) {
-            ItemStack stack = items.get(slot);
+            ItemStack stack = slots.getItem(slot);
             if (!stack.isEmpty()) {
-                fill += stack.getCount() / (float) getMaxStackSize(stack);
+                fill += Math.min(1F, stack.getCount() / (float) slots.limit(stack));
                 any = true;
             }
         }
         return ChestSpace.signal(fill, any, open);
     }
 
-    @Override
-    protected Component getDefaultName() {
-        return getBlockState().getBlock().getName();
+    /**
+     * Everything in the chest as stacks the game can drop: each slot cut into ordinary stacks, and the upgrade.
+     * The chest is empty afterwards.
+     */
+    public List<ItemStack> empty() {
+        List<ItemStack> out = new ArrayList<>();
+        for (int slot = 0; slot < SLOTS; slot++) {
+            for (ItemStack part = slots.take(slot, Integer.MAX_VALUE, true); !part.isEmpty(); part = slots.take(slot, Integer.MAX_VALUE, true)) {
+                out.add(part);
+            }
+        }
+        ItemStack upgrade = upgrades.removeItemNoUpdate(0);
+        if (!upgrade.isEmpty()) {
+            out.add(upgrade);
+        }
+        setChanged();
+        return out;
     }
 
     @Override
-    protected NonNullList<ItemStack> getItems() {
-        return items;
+    public Component getName() {
+        return name != null ? name : getBlockState().getBlock().getName();
     }
 
     @Override
-    protected void setItems(NonNullList<ItemStack> next) {
-        items = next;
+    public Component getDisplayName() {
+        return getName();
+    }
+
+    @Nullable
+    @Override
+    public Component getCustomName() {
+        return name;
     }
 
     @Override
-    protected AbstractContainerMenu createMenu(int id, Inventory inventory) {
+    public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new RoleChestMenu(id, inventory, this);
+    }
+
+    @Override
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        name = input.get(DataComponents.CUSTOM_NAME);
+    }
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        components.set(DataComponents.CUSTOM_NAME, name);
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(NAME);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(tag, items, registries);
+        ItemStack[] loaded = new ItemStack[SLOTS];
+        if (tag.contains(STORED, Tag.TAG_LIST)) {
+            ListTag list = tag.getList(STORED, Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag entry = list.getCompound(i);
+                int slot = entry.getByte(SLOT) & 255;
+                int count = entry.getInt(COUNT);
+                if (slot < SLOTS && count > 0) {
+                    ItemStack item = ItemStack.parse(registries, entry.getCompound(ITEM)).orElse(ItemStack.EMPTY);
+                    if (!item.isEmpty()) {
+                        item.setCount(count);
+                        loaded[slot] = item;
+                    }
+                }
+            }
+        } else {
+            // A chest from before Stack Upgrades: the game's own list, with a count of at most a stack in each.
+            ListTag list = tag.getList(OLD_ITEMS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag entry = list.getCompound(i);
+                int slot = entry.getByte(SLOT) & 255;
+                if (slot < SLOTS) {
+                    loaded[slot] = ItemStack.parse(registries, entry).orElse(ItemStack.EMPTY);
+                }
+            }
+        }
+        // Set without telling anyone: loading is no change.
+        upgrades.getItems().set(0, tag.contains(UPGRADE, Tag.TAG_COMPOUND) ? ItemStack.parse(registries, tag.getCompound(UPGRADE)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY);
+        slots.load(loaded);
         placer = tag.hasUUID(PLACER) ? tag.getUUID(PLACER) : null;
+        name = tag.contains(NAME, Tag.TAG_STRING) ? parseCustomNameSafe(tag.getString(NAME), registries) : null;
         openAt = Long.MIN_VALUE;
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        ContainerHelper.saveAllItems(tag, items, registries);
+        // One item and a number for each slot: the game's own way of saving a stack stops at a count of 99.
+        ListTag list = new ListTag();
+        for (int slot = 0; slot < SLOTS; slot++) {
+            ItemStack stack = slots.getItem(slot);
+            if (!stack.isEmpty()) {
+                CompoundTag entry = new CompoundTag();
+                entry.putByte(SLOT, (byte) slot);
+                entry.putInt(COUNT, stack.getCount());
+                entry.put(ITEM, stack.copyWithCount(1).save(registries));
+                list.add(entry);
+            }
+        }
+        tag.put(STORED, list);
+        if (!upgrades.getItem(0).isEmpty()) {
+            tag.put(UPGRADE, upgrades.getItem(0).save(registries));
+        }
         if (placer != null) {
             tag.putUUID(PLACER, placer);
+        }
+        if (name != null) {
+            tag.putString(NAME, Component.Serializer.toJson(name, registries));
+        }
+    }
+
+    /**
+     * The chest as other blocks and other mods reach it. A slot shows all it holds, takes in up to what it holds
+     * with the upgrade, and gives out at most one ordinary stack for each asking.
+     */
+    private final class Pipes implements IItemHandler {
+        @Override
+        public int getSlots() {
+            return SLOTS;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return slots.getItem(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (stack.isEmpty() || !open(slot)) {
+                return stack;
+            }
+            int moved = slots.put(slot, stack, !simulate);
+            return moved == 0 ? stack : stack.copyWithCount(stack.getCount() - moved);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return slots.take(slot, amount, !simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return open(slot) ? slots.getMaxStackSize() : 0;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return open(slot);
         }
     }
 }

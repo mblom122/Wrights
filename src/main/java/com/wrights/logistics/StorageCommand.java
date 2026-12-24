@@ -41,6 +41,8 @@ import com.wrights.WrightsMod;
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class StorageCommand {
+    private static final DynamicCommandExceptionType TOO_MANY = new DynamicCommandExceptionType(
+            most -> Component.translatable("commands.wrights.storage.too_many", most));
     private static final DynamicCommandExceptionType UNKNOWN_ITEM = new DynamicCommandExceptionType(
             name -> Component.translatable("commands.wrights.storage.unknown_item", name));
 
@@ -95,7 +97,7 @@ public final class StorageCommand {
     }
 
     /** Item ids and, with a # in front, item tag ids, separated by spaces. */
-    static ChestFilter picked(String words) throws CommandSyntaxException {
+    public static ChestFilter picked(String words) throws CommandSyntaxException {
         List<ResourceLocation> items = new ArrayList<>();
         List<ResourceLocation> tags = new ArrayList<>();
         for (String word : words.trim().split("[\\s,]+")) {
@@ -107,7 +109,14 @@ public final class StorageCommand {
             if (id == null || !tag && !BuiltInRegistries.ITEM.containsKey(id)) {
                 throw UNKNOWN_ITEM.create(word);
             }
+            if (tag && !StorageEdits.knownTags(List.of(id))) {
+                throw UNKNOWN_ITEM.create(word);
+            }
             (tag ? tags : items).add(id);
+        }
+        // The same cap as a list made rule by rule on the Storage page.
+        if (items.size() + tags.size() > ChestFilter.MAX_RULES) {
+            throw TOO_MANY.create(ChestFilter.MAX_RULES);
         }
         return ChestFilter.pick(items, tags);
     }

@@ -163,6 +163,10 @@ public final class StorageNets {
         if (tag != null && tag.role() != ChestRole.REQUEST) {
             return Result.of(Outcome.NO_TAG);
         }
+        // No more lines than the Storage page allows and a message to the client carries, by whatever way they are set.
+        if (tag != null && count > 0 && !tag.filter().wanted().containsKey(item) && tag.filter().wanted().size() >= com.wrights.network.StoragePayloads.MAX_NAMES) {
+            return Result.of(Outcome.NO_TAG);
+        }
         return change(player, level, pos, force, old -> old.withFilter(old.filter().want(item, count)));
     }
 

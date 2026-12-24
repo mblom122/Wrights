@@ -42,6 +42,7 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
                 output.accept(ModItems.ENERGY_UPGRADE.get());
                 output.accept(ModItems.BAY_UPGRADE.get());
+                ModItems.STACK_UPGRADES.forEach(upgrade -> output.accept(upgrade.get()));
                 output.accept(ModItems.SOLAR_MODULE.get());
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());

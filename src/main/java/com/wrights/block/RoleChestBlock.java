@@ -10,7 +10,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Containers;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -171,7 +171,13 @@ public class RoleChestBlock extends BaseEntityBlock {
                 }
             }
             if (level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
-                Containers.dropContents(level, pos, chest);
+                // Each slot in ordinary stacks, however much it held, and the upgrade. One item on the ground for each.
+                for (ItemStack dropped : chest.empty()) {
+                    ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,
+                            level.random.triangle(0.0D, 0.08D), level.random.triangle(0.2D, 0.08D), level.random.triangle(0.0D, 0.08D));
+                    item.setDefaultPickUpDelay();
+                    level.addFreshEntity(item);
+                }
                 level.updateNeighbourForOutputSignal(pos, this);
             }
         }

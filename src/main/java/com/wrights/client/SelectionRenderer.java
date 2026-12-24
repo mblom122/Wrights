@@ -950,7 +950,7 @@ public final class SelectionRenderer {
             return true;
         }
         BlockEntity entity = level.getBlockEntity(pos);
-        return entity instanceof Container;
+        return entity instanceof Container || entity instanceof com.wrights.block.RoleChestBlockEntity;
     }
 
     private static void drawPortBounds(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {

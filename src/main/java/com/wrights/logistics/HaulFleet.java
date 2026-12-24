@@ -183,8 +183,12 @@ public final class HaulFleet {
         }
         int want = trip.count();
         for (int slot = 0; slot < access.slots() && want > 0; slot++) {
-            if (access.stack(slot).is(trip.item())) {
+            // A slot gives a stack at a time, and one of the mod's own chests may hold more than one in a slot.
+            while (want > 0 && access.stack(slot).is(trip.item())) {
                 ItemStack taken = access.extract(slot, want);
+                if (taken.isEmpty()) {
+                    break;
+                }
                 want -= taken.getCount();
                 trip.load(taken);
             }

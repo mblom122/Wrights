@@ -120,7 +120,7 @@ public final class WrightsGameTestsChestSpace {
             for (ChestRole role : ChestRole.values()) {
                 var chest = place(helper, owner, AT, role);
                 String what = "A " + role + " chest at level " + have;
-                helper.assertTrue(chest.getContainerSize() == 54, what + " has " + chest.getContainerSize() + " slots");
+                helper.assertTrue(chest.inside().getContainerSize() == 54, what + " has " + chest.inside().getContainerSize() + " slots");
                 helper.assertTrue(chest.open() == open, what + " has " + chest.open() + " open slots");
                 IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
                 ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));
@@ -128,7 +128,7 @@ public final class WrightsGameTestsChestSpace {
                 for (int slot = 0; slot < 54; slot++) {
                     boolean should = slot < open;
                     ItemStack stone = new ItemStack(Items.STONE, 64);
-                    helper.assertTrue(chest.canPlaceItem(slot, stone) == should, what + ": slot " + slot + " as a container");
+                    helper.assertTrue(chest.inside().canPlaceItem(slot, stone) == should, what + ": slot " + slot + " as a container");
                     helper.assertTrue(pipes.isItemValid(slot, stone) == should && (should ? pipes.getSlotLimit(slot) >= 64 : pipes.getSlotLimit(slot) == 0), what + ": slot " + slot + " for pipes");
                     helper.assertTrue(pipes.insertItem(slot, stone, true).getCount() == (should ? 0 : 64), what + ": slot " + slot + " would take from a pipe");
                     helper.assertTrue(access.open(slot) == should && access.accepts(slot, stone) == should, what + ": slot " + slot + " for wrights");
@@ -139,10 +139,10 @@ public final class WrightsGameTestsChestSpace {
                     ItemStack left = ItemHandlerHelper.insertItemStacked(pipes, new ItemStack(Items.STONE, 64), false);
                     rest = left.isEmpty() ? rest : left.copyWithCount(rest.getCount() + left.getCount());
                 }
-                helper.assertTrue(count(chest, 0, 54) == open * 64 && rest.getCount() == (54 - open) * 64 && count(chest, open, 54) == 0,
-                        what + " took " + count(chest, 0, 54) + " of 3456 stone and gave back " + rest.getCount());
+                helper.assertTrue(count(chest.inside(), 0, 54) == open * 64 && rest.getCount() == (54 - open) * 64 && count(chest.inside(), open, 54) == 0,
+                        what + " took " + count(chest.inside(), 0, 54) + " of 3456 stone and gave back " + rest.getCount());
                 helper.assertTrue(!access.hasEmptySlot() && access.insert(new ItemStack(Items.DIRT, 5)).getCount() == 5, what + " says it has room when its open rows are full");
-                chest.clearContent();
+                chest.inside().clearContent();
                 level.setBlockAndUpdate(helper.absolutePos(AT), Blocks.AIR.defaultBlockState());
             }
         }
@@ -170,7 +170,7 @@ public final class WrightsGameTestsChestSpace {
             helper.assertTrue(RoleChestBlockEntity.level(server, owner.getUUID(), owner) == 3 && RoleChestBlockEntity.level(server, null, null) == 3,
                     "With research switched off not all rows are open");
             var chest = place(helper, owner, AT, ChestRole.STORAGE);
-            helper.assertTrue(chest.open() == 54 && chest.canPlaceItem(53, new ItemStack(Items.STONE)), "With research switched off the chest has " + chest.open() + " open slots");
+            helper.assertTrue(chest.open() == 54 && chest.inside().canPlaceItem(53, new ItemStack(Items.STONE)), "With research switched off the chest has " + chest.open() + " open slots");
         } finally {
             WrightsConfig.RESEARCH.set(research);
         }
@@ -222,21 +222,21 @@ public final class WrightsGameTestsChestSpace {
         old.put("Items", items);
         chest.loadWithComponents(old, level.registryAccess());
         for (int slot = 0; slot < 54; slot++) {
-            ItemStack stack = chest.getItem(slot);
+            ItemStack stack = chest.inside().getItem(slot);
             helper.assertTrue(slot < 27 ? stack.getCount() == slot + 1 && stack.is(slot % 2 == 0 ? Items.COBBLESTONE : Items.DIRT) : stack.isEmpty(), "Slot " + slot + " holds " + stack);
         }
         // A world where the owner had more rows, and has them no longer: the items are still there.
-        chest.setItem(30, new ItemStack(Items.DIAMOND, 40));
-        chest.setItem(44, new ItemStack(Items.ENDER_PEARL, 16));
-        chest.setItem(53, new ItemStack(Items.GOLD_INGOT, 64));
-        var before = counts(held(chest));
+        chest.inside().setItem(30, new ItemStack(Items.DIAMOND, 40));
+        chest.inside().setItem(44, new ItemStack(Items.ENDER_PEARL, 16));
+        chest.inside().setItem(53, new ItemStack(Items.GOLD_INGOT, 64));
+        var before = counts(held(chest.inside()));
         var again = (RoleChestBlockEntity) level.getBlockEntity(helper.absolutePos(AT));
         again.loadWithComponents(chest.saveWithoutMetadata(level.registryAccess()), level.registryAccess());
-        helper.assertTrue(before.equals(counts(held(again))) && again.getItem(53).getCount() == 64 && again.open() == 27, "Saving and loading changed the chest: " + counts(held(again)));
+        helper.assertTrue(before.equals(counts(held(again.inside()))) && again.inside().getItem(53).getCount() == 64 && again.open() == 27, "Saving and loading changed the chest: " + counts(held(again.inside())));
         IItemHandler pipes = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), null);
         ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));
         // Nothing goes in, not even more of what lies there.
-        helper.assertTrue(pipes.insertItem(30, new ItemStack(Items.DIAMOND, 5), false).getCount() == 5 && !chest.canPlaceItem(30, new ItemStack(Items.DIAMOND)), "A locked slot took diamonds");
+        helper.assertTrue(pipes.insertItem(30, new ItemStack(Items.DIAMOND, 5), false).getCount() == 5 && !chest.inside().canPlaceItem(30, new ItemStack(Items.DIAMOND)), "A locked slot took diamonds");
         helper.assertTrue(access.count(Items.DIAMOND) == 40 && access.count(Items.GOLD_INGOT) == 64, "Wrights do not see what lies in the locked rows");
         // The index counts the items, and no room in the locked rows.
         var tag = StorageLedger.get(level.getServer()).tag(GlobalPos.of(level.dimension(), helper.absolutePos(AT)));
@@ -249,13 +249,13 @@ public final class WrightsGameTestsChestSpace {
         ItemStack pearls = pipes.extractItem(44, 64, false);
         ItemStack diamonds = access.extract(30, 40);
         helper.assertTrue(pearls.getCount() == 16 && pearls.is(Items.ENDER_PEARL) && diamonds.getCount() == 40 && diamonds.is(Items.DIAMOND), "Took " + pearls + " and " + diamonds);
-        var after = new ArrayList<>(held(chest));
+        var after = new ArrayList<>(held(chest.inside()));
         after.add(pearls);
         after.add(diamonds);
         helper.assertTrue(before.equals(counts(after)), "Held " + before + " and now holds or gave " + counts(after));
         // A wright that takes one out and has to bring it back may lay it where it lay.
         ItemStack gold = access.extract(53, 10);
-        helper.assertTrue(access.restore(53, gold).isEmpty() && chest.getItem(53).getCount() == 64, "Gold did not go back into its locked slot");
+        helper.assertTrue(access.restore(53, gold).isEmpty() && chest.inside().getItem(53).getCount() == 64, "Gold did not go back into its locked slot");
         tidy(helper);
         helper.succeed();
     }
@@ -266,51 +266,51 @@ public final class WrightsGameTestsChestSpace {
     public static void thePlayerPutsNothingIntoALockedRowAndTakesOutWhatLiesThere(GameTestHelper helper) {
         var owner = player(helper, "Owner", 1);
         var chest = place(helper, owner, AT, ChestRole.STORAGE);
-        chest.setItem(50, new ItemStack(Items.GOLD_INGOT, 12));
+        chest.inside().setItem(50, new ItemStack(Items.GOLD_INGOT, 12));
         owner.getInventory().clearContent();
         owner.getInventory().setItem(9, new ItemStack(Items.STONE, 64));
-        var before = new ArrayList<>(held(chest));
+        var before = new ArrayList<>(held(chest.inside()));
         before.addAll(held(owner.getInventory()));
         RoleChestMenu menu = (RoleChestMenu) chest.createMenu(7, owner.getInventory(), owner);
-        helper.assertTrue(menu != null && menu.open() == 36 && menu.slots.size() == 54 + 36, "The menu has " + (menu == null ? 0 : menu.open()) + " open slots");
+        helper.assertTrue(menu != null && menu.open() == 36 && menu.slots.size() == 54 + 36 + 1, "The menu has " + (menu == null ? 0 : menu.open()) + " open slots");
         for (int slot = 0; slot < 54; slot++) {
             helper.assertTrue(menu.slots.get(slot).mayPlace(new ItemStack(Items.STONE)) == slot < 36, "Slot " + slot + " of the menu");
         }
         // A click with a stack on a locked slot leaves the stack on the cursor.
         menu.setCarried(new ItemStack(Items.DIRT, 20));
         menu.clicked(40, 0, ClickType.PICKUP, owner);
-        helper.assertTrue(menu.getCarried().getCount() == 20 && chest.getItem(40).isEmpty(), "A click put " + chest.getItem(40) + " into a locked slot");
+        helper.assertTrue(menu.getCarried().getCount() == 20 && chest.inside().getItem(40).isEmpty(), "A click put " + chest.inside().getItem(40) + " into a locked slot");
         // On the locked slot that holds gold it does not swap either.
         menu.clicked(50, 0, ClickType.PICKUP, owner);
-        helper.assertTrue(menu.getCarried().is(Items.DIRT) && menu.getCarried().getCount() == 20 && chest.getItem(50).getCount() == 12, "A click swapped with a locked slot");
+        helper.assertTrue(menu.getCarried().is(Items.DIRT) && menu.getCarried().getCount() == 20 && chest.inside().getItem(50).getCount() == 12, "A click swapped with a locked slot");
         // Into an open slot it goes.
         menu.clicked(35, 0, ClickType.PICKUP, owner);
-        helper.assertTrue(menu.getCarried().isEmpty() && chest.getItem(35).getCount() == 20, "A click did not put the stack into the last open slot");
+        helper.assertTrue(menu.getCarried().isEmpty() && chest.inside().getItem(35).getCount() == 20, "A click did not put the stack into the last open slot");
         // An empty hand takes the gold out of the locked slot.
         menu.clicked(50, 0, ClickType.PICKUP, owner);
-        helper.assertTrue(menu.getCarried().is(Items.GOLD_INGOT) && menu.getCarried().getCount() == 12 && chest.getItem(50).isEmpty(), "The gold did not come out of the locked slot");
+        helper.assertTrue(menu.getCarried().is(Items.GOLD_INGOT) && menu.getCarried().getCount() == 12 && chest.inside().getItem(50).isEmpty(), "The gold did not come out of the locked slot");
         owner.getInventory().setItem(10, menu.getCarried());
         menu.setCarried(ItemStack.EMPTY);
         // Shift-click from the player's own slots fills open slots only.
         for (int slot = 0; slot < 35; slot++) {
-            chest.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            chest.inside().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
         }
-        before = new ArrayList<>(held(chest));
+        before = new ArrayList<>(held(chest.inside()));
         before.addAll(held(owner.getInventory()));
         menu.quickMoveStack(owner, 54);
-        helper.assertTrue(owner.getInventory().getItem(9).getCount() == 64 && count(chest, 36, 54) == 0, "A shift-click moved stone into a locked row: " + owner.getInventory().getItem(9));
-        chest.setItem(34, ItemStack.EMPTY);
+        helper.assertTrue(owner.getInventory().getItem(9).getCount() == 64 && count(chest.inside(), 36, 54) == 0, "A shift-click moved stone into a locked row: " + owner.getInventory().getItem(9));
+        chest.inside().setItem(34, ItemStack.EMPTY);
         menu.quickMoveStack(owner, 54);
-        helper.assertTrue(owner.getInventory().getItem(9).isEmpty() && chest.getItem(34).getCount() == 64 && count(chest, 36, 54) == 0, "A shift-click did not fill the open slot");
+        helper.assertTrue(owner.getInventory().getItem(9).isEmpty() && chest.inside().getItem(34).getCount() == 64 && count(chest.inside(), 36, 54) == 0, "A shift-click did not fill the open slot");
         // And a shift-click on a stack in a locked row brings it out.
-        chest.setItem(53, new ItemStack(Items.DIAMOND, 3));
+        chest.inside().setItem(53, new ItemStack(Items.DIAMOND, 3));
         owner.getInventory().setItem(11, new ItemStack(Items.DIAMOND, 3));
-        before = new ArrayList<>(held(chest));
+        before = new ArrayList<>(held(chest.inside()));
         before.addAll(held(owner.getInventory()));
         menu.quickMoveStack(owner, 53);
-        var after = new ArrayList<>(held(chest));
+        var after = new ArrayList<>(held(chest.inside()));
         after.addAll(held(owner.getInventory()));
-        helper.assertTrue(chest.getItem(53).isEmpty() && owner.getInventory().countItem(Items.DIAMOND) == 6, "A shift-click did not bring the diamonds out of the locked row");
+        helper.assertTrue(chest.inside().getItem(53).isEmpty() && owner.getInventory().countItem(Items.DIAMOND) == 6, "A shift-click did not bring the diamonds out of the locked row");
         helper.assertTrue(counts(before).equals(counts(after)), "Held " + counts(before) + " and holds " + counts(after));
         tidy(helper);
         helper.succeed();
@@ -325,19 +325,19 @@ public final class WrightsGameTestsChestSpace {
         var chest = place(helper, none, AT, ChestRole.STORAGE);
         var state = level.getBlockState(helper.absolutePos(AT));
         helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 0, "An empty chest gives a signal");
-        chest.setItem(40, new ItemStack(Items.STONE, 64));
+        chest.inside().setItem(40, new ItemStack(Items.STONE, 64));
         helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 0, "Items in a locked row give a signal");
-        chest.setItem(0, new ItemStack(Items.STONE, 1));
+        chest.inside().setItem(0, new ItemStack(Items.STONE, 1));
         helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 1, "One item gives " + state.getAnalogOutputSignal(level, helper.absolutePos(AT)));
         for (int slot = 0; slot < 27; slot++) {
-            chest.setItem(slot, new ItemStack(Items.STONE, 64));
+            chest.inside().setItem(slot, new ItemStack(Items.STONE, 64));
         }
         helper.assertTrue(state.getAnalogOutputSignal(level, helper.absolutePos(AT)) == 15, "27 full slots of 27 give " + state.getAnalogOutputSignal(level, helper.absolutePos(AT)));
         // The same 27 stacks in the chest of a player with every row: half full.
         var all = player(helper, "All", 3);
         var big = place(helper, all, AT.east(2), ChestRole.STORAGE);
         for (int slot = 0; slot < 27; slot++) {
-            big.setItem(slot, new ItemStack(Items.STONE, 64));
+            big.inside().setItem(slot, new ItemStack(Items.STONE, 64));
         }
         var at = helper.absolutePos(AT.east(2));
         helper.assertTrue(level.getBlockState(at).getAnalogOutputSignal(level, at) == 8, "27 full slots of 54 give " + level.getBlockState(at).getAnalogOutputSignal(level, at));
@@ -350,27 +350,27 @@ public final class WrightsGameTestsChestSpace {
         var level = helper.getLevel();
         var owner = player(helper, "Owner", 0);
         var chest = place(helper, owner, AT, ChestRole.STORAGE);
-        chest.setItem(3, new ItemStack(Items.DIRT, 40));
-        chest.setItem(20, new ItemStack(Items.COBBLESTONE, 64));
-        chest.setItem(33, new ItemStack(Items.DIRT, 40));
-        chest.setItem(52, new ItemStack(Items.ENDER_PEARL, 9));
-        var before = counts(held(chest));
+        chest.inside().setItem(3, new ItemStack(Items.DIRT, 40));
+        chest.inside().setItem(20, new ItemStack(Items.COBBLESTONE, 64));
+        chest.inside().setItem(33, new ItemStack(Items.DIRT, 40));
+        chest.inside().setItem(52, new ItemStack(Items.ENDER_PEARL, 9));
+        var before = counts(held(chest.inside()));
         ItemAccess access = ItemAccess.at(level, helper.absolutePos(AT));
         for (ChestSort sort : ChestSort.values()) {
             helper.assertTrue(ChestSorter.sort(level, helper.absolutePos(AT), access, sort), "The sort by " + sort + " was refused");
-            helper.assertTrue(before.equals(counts(held(chest))) && count(chest, 27, 54) == 0 && count(chest, 0, 4) == 153, "By " + sort + ": " + counts(held(chest)));
+            helper.assertTrue(before.equals(counts(held(chest.inside()))) && count(chest.inside(), 27, 54) == 0 && count(chest.inside(), 0, 4) == 153, "By " + sort + ": " + counts(held(chest.inside())));
         }
         // 27 different things in the open rows and one in a locked row: there is no open slot for it, so nothing moves.
-        chest.clearContent();
+        chest.inside().clearContent();
         var kinds = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR && item.getDefaultMaxStackSize() == 64).limit(28).toList();
         for (int slot = 0; slot < 27; slot++) {
-            chest.setItem(26 - slot, new ItemStack(kinds.get(slot), slot + 1));
+            chest.inside().setItem(26 - slot, new ItemStack(kinds.get(slot), slot + 1));
         }
-        chest.setItem(45, new ItemStack(kinds.get(27), 30));
-        var layout = held(chest).toString();
+        chest.inside().setItem(45, new ItemStack(kinds.get(27), 30));
+        var layout = held(chest.inside()).toString();
         for (ChestSort sort : ChestSort.values()) {
             helper.assertTrue(!ChestSorter.sort(level, helper.absolutePos(AT), access, sort), "A sort into a locked row went through, by " + sort);
-            helper.assertTrue(layout.equals(held(chest).toString()), "A refused sort by " + sort + " changed the chest");
+            helper.assertTrue(layout.equals(held(chest.inside()).toString()), "A refused sort by " + sort + " changed the chest");
         }
         tidy(helper);
         helper.succeed();
@@ -384,22 +384,22 @@ public final class WrightsGameTestsChestSpace {
         var owner = player(helper, "Owner", 0);
         var chest = place(helper, owner, AT.above(), ChestRole.STORAGE);
         for (int slot = 0; slot < 26; slot++) {
-            chest.setItem(slot, new ItemStack(Items.DIRT, 64));
+            chest.inside().setItem(slot, new ItemStack(Items.DIRT, 64));
         }
-        chest.setItem(26, new ItemStack(Items.COBBLESTONE, 60));
+        chest.inside().setItem(26, new ItemStack(Items.COBBLESTONE, 60));
         level.setBlockAndUpdate(helper.absolutePos(AT.above(2)), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         Container above = (Container) level.getBlockEntity(helper.absolutePos(AT.above(2)));
         above.setItem(0, new ItemStack(Items.COBBLESTONE, 20));
         // A second chest, of the same owner, with a stack left in a locked row and a hopper under it.
         var stranded = place(helper, owner, AT.east(2).above(), ChestRole.STORAGE);
-        stranded.setItem(48, new ItemStack(Items.GOLD_INGOT, 7));
+        stranded.inside().setItem(48, new ItemStack(Items.GOLD_INGOT, 7));
         level.setBlockAndUpdate(helper.absolutePos(AT.east(2)), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         Container below = (Container) level.getBlockEntity(helper.absolutePos(AT.east(2)));
         helper.runAfterDelay(200, () -> {
-            helper.assertTrue(chest.getItem(26).getCount() == 64 && above.countItem(Items.COBBLESTONE) == 16, "The hopper put " + (chest.getItem(26).getCount() - 60)
+            helper.assertTrue(chest.inside().getItem(26).getCount() == 64 && above.countItem(Items.COBBLESTONE) == 16, "The hopper put " + (chest.inside().getItem(26).getCount() - 60)
                     + " cobblestone into the last open slot and kept " + above.countItem(Items.COBBLESTONE));
-            helper.assertTrue(count(chest, 27, 54) == 0 && count(chest, 0, 26) == 26 * 64, "The hopper reached a locked row: " + count(chest, 27, 54));
-            helper.assertTrue(stranded.isEmpty() && below.countItem(Items.GOLD_INGOT) == 7, "The hopper below took " + below.countItem(Items.GOLD_INGOT) + " of 7 gold out of the locked row");
+            helper.assertTrue(count(chest.inside(), 27, 54) == 0 && count(chest.inside(), 0, 26) == 26 * 64, "The hopper reached a locked row: " + count(chest.inside(), 27, 54));
+            helper.assertTrue(stranded.inside().isEmpty() && below.countItem(Items.GOLD_INGOT) == 7, "The hopper below took " + below.countItem(Items.GOLD_INGOT) + " of 7 gold out of the locked row");
             tidy(helper);
             helper.succeed();
         });
@@ -413,21 +413,21 @@ public final class WrightsGameTestsChestSpace {
         port.setSwarm(port.swarm().addUnit().addUnit());
         port.energyStorage().loadAmount(1000);
         var dump = place(helper, owner, new BlockPos(2, 1, 0), ChestRole.DUMP);
-        dump.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
-        dump.setItem(1, new ItemStack(Items.COBBLESTONE, 36));
+        dump.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        dump.inside().setItem(1, new ItemStack(Items.COBBLESTONE, 36));
         // Chest Space I: 36 slots. 34 are full of dirt, one holds 60 cobblestone and one is empty: room for 68.
         var store = place(helper, owner, new BlockPos(0, 1, 2), ChestRole.STORAGE);
         for (int slot = 0; slot < 34; slot++) {
-            store.setItem(slot, new ItemStack(Items.DIRT, 64));
+            store.inside().setItem(slot, new ItemStack(Items.DIRT, 64));
         }
-        store.setItem(34, new ItemStack(Items.COBBLESTONE, 60));
+        store.inside().setItem(34, new ItemStack(Items.COBBLESTONE, 60));
         var home = GlobalPos.of(level.dimension(), port.getBlockPos());
         helper.succeedWhen(() -> {
             boolean idle = StorageLedger.get(level.getServer()).trips().stream().noneMatch(trip -> trip.port().equals(home));
-            int stored = store.countItem(Items.COBBLESTONE);
+            int stored = store.inside().countItem(Items.COBBLESTONE);
             helper.assertTrue(stored == 128 && idle, "The chest holds " + stored + " cobblestone or a wright is still out");
-            helper.assertTrue(dump.countItem(Items.COBBLESTONE) == 32, "160 cobblestone became 128 in the chest and " + dump.countItem(Items.COBBLESTONE) + " in the dump chest");
-            helper.assertTrue(count(store, 36, 54) == 0 && store.countItem(Items.DIRT) == 34 * 64, "Something went into a locked row, or the dirt changed");
+            helper.assertTrue(dump.inside().countItem(Items.COBBLESTONE) == 32, "160 cobblestone became 128 in the chest and " + dump.inside().countItem(Items.COBBLESTONE) + " in the dump chest");
+            helper.assertTrue(count(store.inside(), 36, 54) == 0 && store.inside().countItem(Items.DIRT) == 34 * 64, "Something went into a locked row, or the dirt changed");
             tidy(helper);
         });
     }

@@ -18,6 +18,7 @@ import com.wrights.item.ModItems;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.NetKey;
+import com.wrights.logistics.StorageCommand;
 import com.wrights.logistics.StorageEdits;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageNets.Outcome;
@@ -153,6 +154,130 @@ public final class WrightsGameTestsTagging {
         var none = StorageEdits.setWant(owner, new StoragePayloads.SetWant(pos, COAL, 0));
         helper.assertTrue(none.ok() && none.tag().filter().wanted().isEmpty(), "Zero did not remove the line");
         helper.assertTrue(StorageNets.tagAt(level, pos).role() == ChestRole.REQUEST, "The chest is no longer a request chest");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aPickedListWithATagTheGameDoesNotHaveOrTooManyNamesIsRefusedWhole(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = holder(helper, "Strict");
+        WrightsGameTestsStorage.port(helper, owner);
+        var pos = helper.absolutePos(CHEST);
+        WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.COBBLESTONE, 8));
+        helper.assertTrue(StorageEdits.setRole(owner, role(pos, ChestRole.STORAGE)).ok(), "Could not tag");
+        ChestFilter before = StorageNets.tagAt(level, pos).filter();
+        // One tag the game does not have among good names: nothing of the list is kept.
+        var unknown = StorageEdits.setFilter(owner, new StoragePayloads.SetFilter(pos, ChestFilter.Mode.PICK, List.of(DIRT),
+                List.of(ResourceLocation.parse("c:ores"), ResourceLocation.parse("wrights:" + "x".repeat(200)))));
+        helper.assertTrue(!unknown.ok() && StorageNets.tagAt(level, pos).filter().equals(before), "A tag that does not exist was kept: " + StorageNets.tagAt(level, pos).filter().rules().size());
+        // More names than a list holds when it is made rule by rule.
+        List<ResourceLocation> many = new java.util.ArrayList<>();
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet()) {
+            if (many.size() < ChestFilter.MAX_RULES) {
+                many.add(item);
+            }
+        }
+        var tooMany = StorageEdits.setFilter(owner, new StoragePayloads.SetFilter(pos, ChestFilter.Mode.PICK, many, List.of(ResourceLocation.parse("c:ores"))));
+        helper.assertTrue(!tooMany.ok() && StorageNets.tagAt(level, pos).filter().equals(before), "A list of " + (many.size() + 1) + " names was kept");
+        var full = StorageEdits.setFilter(owner, new StoragePayloads.SetFilter(pos, ChestFilter.Mode.PICK, many.subList(1, many.size()), List.of(ResourceLocation.parse("c:ores"))));
+        helper.assertTrue(full.ok() && full.tag().filter().rules().size() == ChestFilter.MAX_RULES, "A full list was not taken: " + full.outcome());
+        // The command has the same cap and knows the same tags.
+        StringBuilder words = new StringBuilder("#c:ores");
+        many.forEach(item -> words.append(' ').append(item));
+        try {
+            StorageCommand.picked(words.toString());
+            helper.fail("The command took " + (many.size() + 1) + " names");
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {
+        }
+        try {
+            StorageCommand.picked("minecraft:dirt #wrights:no_such_tag");
+            helper.fail("The command took a tag that does not exist");
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {
+        }
+        try {
+            helper.assertTrue(StorageCommand.picked(words.substring(0, words.lastIndexOf(" "))).rules().size() == ChestFilter.MAX_RULES, "The command cut a full list");
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException wrong) {
+            helper.fail("The command refused a full list: " + wrong.getMessage());
+        }
+        // A request chest holds no more lines than the page shows, by the command's way too.
+        helper.assertTrue(StorageEdits.setRole(owner, role(pos, ChestRole.REQUEST)).ok(), "Could not retag");
+        for (int i = 0; i < StoragePayloads.MAX_NAMES; i++) {
+            helper.assertTrue(StorageNets.want(owner, level, pos, many.get(i), 1, true).ok(), "Line " + i + " was refused");
+        }
+        ResourceLocation extra = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(Items.NETHER_STAR);
+        helper.assertTrue(!many.contains(extra) && !StorageNets.want(owner, level, pos, extra, 1, true).ok()
+                && !StorageEdits.setWant(owner, new StoragePayloads.SetWant(pos, extra, 1)).ok(), "A line past the last was taken");
+        helper.assertTrue(StorageNets.want(owner, level, pos, many.get(3), 9, true).ok() && StorageNets.tagAt(level, pos).filter().wanted(many.get(3)) == 9
+                && StorageNets.tagAt(level, pos).filter().wanted().size() == StoragePayloads.MAX_NAMES, "A line that was there could not be changed");
+        helper.succeed();
+    }
+
+    /** How long a filter of a thousand rules takes to read for the 54 slots of a chest; the numbers go in the log. */
+    @GameTest(template = "test_empty")
+    public static void aFilterOfAThousandRulesIsReadFastEnoughForAFullChest(GameTestHelper helper) {
+        List<ChestFilter.Rule> rules = new java.util.ArrayList<>();
+        List<ItemStack> stacks = new java.util.ArrayList<>();
+        var tags = net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagNames().map(net.minecraft.tags.TagKey::location).toList();
+        int at = 0;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (item == Items.AIR) {
+                continue;
+            }
+            // The last 54 kinds are what lies in the chest: none of them is named, so every rule is read for each.
+            if (rules.size() < 1000) {
+                rules.add(at % 4 == 3 ? ChestFilter.Rule.takeTag(ResourceLocation.parse("wrights:timing_" + at)) : ChestFilter.Rule.take(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item)));
+            } else if (stacks.size() < 54) {
+                stacks.add(new ItemStack(item));
+            }
+            at++;
+        }
+        ChestFilter filter = ChestFilter.rules(rules);
+        // The first reading of each kind goes through every rule; this is what a filter costs once after it was changed.
+        long first = System.nanoTime();
+        for (ItemStack stack : stacks) {
+            helper.assertTrue(!filter.matches(stack), "A kind that no rule names was taken");
+        }
+        double once = (System.nanoTime() - first) / 1000.0D;
+        // The answers are the same as reading rule by rule, for kinds that rules name and kinds they do not.
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            ItemStack stack = new ItemStack(item);
+            if (!stack.isEmpty()) {
+                var byRules = filter.match(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item), tag -> stack.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag)));
+                helper.assertTrue(filter.match(stack) == byRules && filter.match(stack) == byRules, "A kept answer differs for " + item);
+            }
+        }
+        // After the tags were loaded anew nothing kept is used: a filter on a tag answers by the tags as they are.
+        ChestFilter ores = ChestFilter.rules(List.of(ChestFilter.Rule.takeTag(ResourceLocation.parse("c:ores"))));
+        helper.assertTrue(ores.matches(new ItemStack(Items.IRON_ORE)) && !ores.matches(new ItemStack(Items.DIRT)), "The ores filter is wrong");
+        ChestFilter.tagsChanged();
+        helper.assertTrue(ores.matches(new ItemStack(Items.IRON_ORE)) && !ores.matches(new ItemStack(Items.DIRT)), "The ores filter is wrong after the tags were loaded anew");
+        helper.assertTrue(filter.rules().size() == 1000 && stacks.size() == 54, "The scene has " + filter.rules().size() + " rules and " + stacks.size() + " kinds; " + tags.size() + " tags");
+        int taken = 0;
+        for (int warm = 0; warm < 200; warm++) {
+            for (ItemStack stack : stacks) {
+                taken += filter.matches(stack) ? 1 : 0;
+            }
+        }
+        int rounds = 500;
+        long start = System.nanoTime();
+        for (int round = 0; round < rounds; round++) {
+            for (ItemStack stack : stacks) {
+                taken += filter.matches(stack) ? 1 : 0;
+            }
+        }
+        double each = (System.nanoTime() - start) / 1000.0D / rounds;
+        ChestFilter small = ChestFilter.rules(rules.subList(0, ChestFilter.MAX_RULES));
+        start = System.nanoTime();
+        for (int round = 0; round < rounds; round++) {
+            for (ItemStack stack : stacks) {
+                taken += small.matches(stack) ? 1 : 0;
+            }
+        }
+        double eachSmall = (System.nanoTime() - start) / 1000.0D / rounds;
+        com.wrights.WrightsMod.LOGGER.info("Reading a filter for a full chest of 54 kinds: the first time {} microseconds with 1000 rules (250 of them tags); after that {} with 1000 rules, {} with {} rules; taken {}",
+                String.format(java.util.Locale.ROOT, "%.1f", once), String.format(java.util.Locale.ROOT, "%.1f", each), String.format(java.util.Locale.ROOT, "%.1f", eachSmall), ChestFilter.MAX_RULES, taken);
+        // A tick is 50 000 microseconds. A whole chest must cost far less than a hundredth of one.
+        helper.assertTrue(each < 50.0D, "A filter of a thousand rules took " + each + " microseconds for one chest");
         helper.succeed();
     }
 

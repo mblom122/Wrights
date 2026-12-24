@@ -48,6 +48,18 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.UNCOMMON), PortUpgrades.Kind.BAYS));
 
+    /** The Stack Upgrades I to IV: in one of the mod's chests, each slot holds 2, 4, 8 or 16 stacks. */
+    public static final java.util.List<DeferredItem<StackUpgradeItem>> STACK_UPGRADES = java.util.stream.IntStream.rangeClosed(1, com.wrights.logistics.StackUpgrades.TIERS)
+            .mapToObj(tier -> ITEMS.register("stack_upgrade_" + tier, () -> new StackUpgradeItem(new Item.Properties()
+                    .stacksTo(16)
+                    .rarity(tier >= 3 ? Rarity.RARE : Rarity.UNCOMMON), tier)))
+            .toList();
+
+    /** The Stack Upgrade of a tier, 1 to 4. */
+    public static StackUpgradeItem stackUpgrade(int tier) {
+        return STACK_UPGRADES.get(tier - 1).get();
+    }
+
     static {
         // Ports had tiers, raised with kits, before they took upgrades. A kit still in a chest loads as an upgrade.
         ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "port_kit_mk2"), ENERGY_UPGRADE.getId());

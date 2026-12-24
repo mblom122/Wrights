@@ -82,6 +82,9 @@ public final class ResearchCrafting {
         if (item == com.wrights.block.ModBlocks.RESEARCH_LAB_ITEM.get()) {
             return ResearchNode.RESEARCH_LAB;
         }
+        if (item instanceof com.wrights.item.StackUpgradeItem upgrade) {
+            return upgrade.node();
+        }
         if (item instanceof com.wrights.item.PortUpgradeItem upgrade) {
             return upgrade.kind().node(1);
         }

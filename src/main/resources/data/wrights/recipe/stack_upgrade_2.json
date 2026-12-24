@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "equipment",
+ "pattern": [
+  " P ",
+  "PXP",
+  " P "
+ ],
+ "key": {
+  "P": {
+   "item": "wrights:gold_plating"
+  },
+  "X": {
+   "item": "wrights:stack_upgrade_1"
+  }
+ },
+ "result": {
+  "id": "wrights:stack_upgrade_2",
+  "count": 1
+ }
+}

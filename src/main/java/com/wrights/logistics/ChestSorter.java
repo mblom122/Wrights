@@ -96,8 +96,7 @@ public final class ChestSorter {
         for (int slot = 0; slot < slots && done; slot++) {
             ItemStack stack = before.get(slot);
             if (!stack.isEmpty()) {
-                ItemStack got = access.extract(slot, stack.getCount());
-                done = got.getCount() == stack.getCount() && ItemStack.isSameItemSameComponents(got, stack);
+                done = drain(access, slot, stack) == stack.getCount();
             }
         }
         for (int slot = 0; slot < planned.size() && done; slot++) {
@@ -112,20 +111,39 @@ public final class ChestSorter {
         return false;
     }
 
+    /**
+     * Takes up to {@code like.getCount()} of that kind out of a slot, a stack at a time as a storage gives them, and
+     * returns how many came. Stops at the first thing of another kind, which is counted as nothing.
+     */
+    private static int drain(ItemAccess access, int slot, ItemStack like) {
+        int got = 0;
+        while (got < like.getCount()) {
+            ItemStack part = access.extract(slot, like.getCount() - got);
+            if (part.isEmpty() || !ItemStack.isSameItemSameComponents(part, like)) {
+                break;
+            }
+            got += part.getCount();
+        }
+        return got;
+    }
+
     private static ItemStack stack(ChestSort.Pile<Kind> pile) {
         return pile.kind().sample().copyWithCount(pile.count());
     }
 
-    /** The most of one kind that every slot of the storage holds, and never more than the item stacks to. */
+    /**
+     * The most of one kind that every slot of the storage holds: the item's stack size or less, and more only in
+     * one of the mod's own chests with a Stack Upgrade.
+     */
     private static int stackSize(ItemAccess access, int slots, ItemStack sample) {
-        int size = sample.getMaxStackSize();
+        int size = Integer.MAX_VALUE;
         for (int slot = 0; slot < slots; slot++) {
             int limit = access.limit(slot, sample);
             if (limit > 0) {
                 size = Math.min(size, limit);
             }
         }
-        return Math.max(1, size);
+        return size == Integer.MAX_VALUE ? sample.getMaxStackSize() : Math.max(1, size);
     }
 
     /** Whether the storage holds exactly these stacks in its first slots and nothing after them. */
@@ -169,7 +187,7 @@ public final class ChestSorter {
             }
             if (!now.isEmpty()) {
                 // What was laid here during the sort. It comes back below, from the list of what the storage held.
-                access.extract(slot, now.getCount());
+                drain(access, slot, now.copy());
             }
         }
         for (int slot = 0; slot < before.size(); slot++) {
@@ -209,7 +227,7 @@ public final class ChestSorter {
             for (int slot = access.slots() - 1; slot >= 0 && extra > 0; slot--) {
                 ItemStack now = access.stack(slot);
                 if (!now.isEmpty() && ItemStack.isSameItemSameComponents(now, entry.getKey().sample())) {
-                    extra -= access.extract(slot, (int) Math.min(extra, now.getCount())).getCount();
+                    extra -= drain(access, slot, now.copyWithCount((int) Math.min(extra, now.getCount())));
                 }
             }
             if (extra > 0) {

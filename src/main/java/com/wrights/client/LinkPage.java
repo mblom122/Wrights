@@ -102,6 +102,13 @@ final class LinkPage implements MenuPage {
     /** How many items lie in the chest, or -1 when it is too far away to know. */
     private static int inside(BlockPos chest) {
         Minecraft game = Minecraft.getInstance();
+        if (game != null && game.level != null && game.level.getBlockEntity(chest) instanceof com.wrights.block.RoleChestBlockEntity own) {
+            int held = 0;
+            for (int slot = 0; slot < own.inside().getContainerSize(); slot++) {
+                held += own.inside().getItem(slot).getCount();
+            }
+            return held;
+        }
         if (game == null || game.level == null || !(game.level.getBlockEntity(chest) instanceof Container container)) {
             return -1;
         }

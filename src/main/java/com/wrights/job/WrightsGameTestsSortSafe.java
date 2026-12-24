@@ -285,10 +285,16 @@ public final class WrightsGameTestsSortSafe {
     @GameTest(template = "test_empty")
     public static void aStorageThatGivesUpLessThanItShowsIsLeftAsItWas(GameTestHelper helper) {
         boolean[] strict = {false};
+        // Slot 4 shows nine and gives three of them at each asking, three times, and at the fourth nothing: six in all
+        // would be a storage that gives a stack in parts, which is fine, so this one stops short of what it shows.
+        int[] asked = {0};
         ItemStackHandler handler = new ItemStackHandler(9) {
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return super.extractItem(slot, strict[0] && !simulate && slot == 4 ? Math.min(amount, 3) : amount, simulate);
+                if (!strict[0] || simulate || slot != 4) {
+                    return super.extractItem(slot, amount, simulate);
+                }
+                return asked[0]++ % 3 == 2 ? ItemStack.EMPTY : super.extractItem(slot, Math.min(amount, 3), false);
             }
         };
         fill(handler, new ItemStack(Items.DIRT, 5), ItemStack.EMPTY, new ItemStack(Items.COBBLESTONE, 20), ItemStack.EMPTY, new ItemStack(Items.DIRT, 9), named("Mine"),

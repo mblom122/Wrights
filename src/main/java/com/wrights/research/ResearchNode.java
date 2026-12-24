@@ -108,6 +108,11 @@ public enum ResearchNode {
     CHEST_SPACE_1("chest_space_1", Branch.STORAGE, 3, Group.CHEST_SPACE, 1, 12, WRIGHTS_CHESTS),
     CHEST_SPACE_2("chest_space_2", Branch.STORAGE, 4, Group.CHEST_SPACE, 2, 20, CHEST_SPACE_1),
     CHEST_SPACE_3("chest_space_3", Branch.STORAGE, 5, Group.CHEST_SPACE, 3, 32, CHEST_SPACE_2),
+    /** The Stack Upgrades: with one in a chest of the mod, each slot holds 2, 4, 8 or 16 stacks. One for each age from Ranger. */
+    STACK_UPGRADE_1("stack_upgrade_1", Branch.STORAGE, 2, Group.STACK_UPGRADE, 1, 6, WRIGHTS_CHESTS),
+    STACK_UPGRADE_2("stack_upgrade_2", Branch.STORAGE, 3, Group.STACK_UPGRADE, 2, 12, STACK_UPGRADE_1),
+    STACK_UPGRADE_3("stack_upgrade_3", Branch.STORAGE, 4, Group.STACK_UPGRADE, 3, 20, STACK_UPGRADE_2),
+    STACK_UPGRADE_4("stack_upgrade_4", Branch.STORAGE, 5, Group.STACK_UPGRADE, 4, 32, STACK_UPGRADE_3),
 
     /** Digging that gives the blocks, the modules that change what they give, and last the wright's own pickaxe. */
     KEEP_BLOCKS("keep_blocks", Branch.DIGGING, 1, Group.TOOLS, 0, 4, MINING),
@@ -119,7 +124,7 @@ public enum ResearchNode {
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE, CHEST_SPACE;
+        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE, CHEST_SPACE, STACK_UPGRADE;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {

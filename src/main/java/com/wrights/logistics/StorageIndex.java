@@ -32,8 +32,13 @@ public final class StorageIndex {
      * @param emptySlots slots with nothing in them
      * @param reachable  the chest was loaded and could be opened when it was last looked at
      */
-    public record Entry(Map<Item, Integer> counts, Map<Item, Integer> roomInStacks, int emptySlots, int slots, boolean reachable) {
-        static final Entry UNSEEN = new Entry(Map.of(), Map.of(), 0, 0, false);
+    public record Entry(Map<Item, Integer> counts, Map<Item, Integer> roomInStacks, int emptySlots, int slots, boolean reachable, int stacks) {
+        static final Entry UNSEEN = new Entry(Map.of(), Map.of(), 0, 0, false, 1);
+
+        /** A storage whose slots hold one stack each, as all but the mod's own chests with a Stack Upgrade do. */
+        public Entry(Map<Item, Integer> counts, Map<Item, Integer> roomInStacks, int emptySlots, int slots, boolean reachable) {
+            this(counts, roomInStacks, emptySlots, slots, reachable, 1);
+        }
 
         public int count(Item item) {
             return counts.getOrDefault(item, 0);
@@ -41,11 +46,11 @@ public final class StorageIndex {
 
         /** About how many more of a plain item fit. */
         public long room(Item item) {
-            return roomInStacks.getOrDefault(item, 0) + (long) emptySlots * item.getDefaultMaxStackSize();
+            return roomInStacks.getOrDefault(item, 0) + (long) emptySlots * item.getDefaultMaxStackSize() * Math.max(1, stacks);
         }
 
         Entry outOfReach() {
-            return reachable ? new Entry(counts, roomInStacks, emptySlots, slots, false) : this;
+            return reachable ? new Entry(counts, roomInStacks, emptySlots, slots, false, stacks) : this;
         }
     }
 
@@ -140,7 +145,7 @@ public final class StorageIndex {
             }
             seen.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }
-        ENTRIES.put(chest.pos(), new Entry(counts, room, empty, slots, true));
+        ENTRIES.put(chest.pos(), new Entry(counts, room, empty, slots, true, access.stacks()));
         ChestFilter learned = chest.filter().learn(seen);
         if (learned != chest.filter()) {
             chest = chest.withFilter(learned);

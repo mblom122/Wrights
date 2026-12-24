@@ -240,9 +240,11 @@ public final class WrightsGameTestsCarryMarks {
             helper.setBlock(TO, Blocks.AIR);
             helper.setBlock(AT, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, Direction.EAST));
             var from = (com.wrights.block.RoleChestBlockEntity) helper.getBlockEntity(AT);
-            for (int slot = 0; slot < from.getContainerSize(); slot++) {
-                from.setItem(slot, new ItemStack(Items.DIAMOND, slot + 1));
+            for (int slot = 0; slot < from.inside().getContainerSize(); slot++) {
+                // With a Stack Upgrade IV in the chest: up to 972 in a slot, far more than a stack.
+                from.inside().setItem(slot, new ItemStack(Items.DIAMOND, (slot + 1) * 18));
             }
+            from.upgrades().setItem(0, new ItemStack(com.wrights.item.ModItems.stackUpgrade(4)));
             ChestFilter filter = role == ChestRole.REQUEST ? ChestFilter.request(Map.of(COAL, 48)) : ChestFilter.pick(List.of(COAL), List.of());
             StorageLedger.get(server(helper)).put(new ChestTag(at(helper, AT), null, player.getUUID(), at(helper, PORT), role, filter, 4, "Box", false));
             up(helper, player, AT);
@@ -253,11 +255,14 @@ public final class WrightsGameTestsCarryMarks {
             helper.assertBlockPresent(block, TO);
             ChestTag tag = tag(helper, TO);
             helper.assertTrue(new ChestTag(at(helper, TO), null, player.getUUID(), at(helper, PORT), role, filter, 4, "Box", false).equals(tag), role + ": the tag is " + tag);
-            Container to = (Container) helper.getBlockEntity(TO);
+            var moved = (com.wrights.block.RoleChestBlockEntity) helper.getBlockEntity(TO);
+            Container to = moved.inside();
             for (int slot = 0; slot < to.getContainerSize(); slot++) {
-                helper.assertTrue(to.getItem(slot).is(Items.DIAMOND) && to.getItem(slot).getCount() == slot + 1, role + " slot " + slot + ": " + to.getItem(slot));
+                helper.assertTrue(to.getItem(slot).is(Items.DIAMOND) && to.getItem(slot).getCount() == (slot + 1) * 18, role + " slot " + slot + ": " + to.getItem(slot));
             }
+            helper.assertTrue(moved.upgrade().is(com.wrights.item.ModItems.stackUpgrade(4)) && moved.stacks() == 16, role + ": the upgrade is " + moved.upgrade());
             to.clearContent();
+            moved.upgrades().clearContent();
         }
         var items = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(helper.absolutePos(AT)).inflate(4));
         helper.assertTrue(items.isEmpty(), "on the ground: " + items);

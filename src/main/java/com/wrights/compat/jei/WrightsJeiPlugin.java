@@ -125,6 +125,13 @@ public class WrightsJeiPlugin implements IModPlugin {
                 return List.of(IGuiClickableArea.createBasic(at.getX() - screen.getGuiLeft(), at.getY() - screen.getGuiTop(), at.getWidth(), at.getHeight(), CrystalCategory.TYPE));
             }
         });
+        // The tab of the upgrade slot sticks out to the right of the mod's chests.
+        registration.addGuiContainerHandler(com.wrights.client.RoleChestScreen.class, new IGuiContainerHandler<com.wrights.client.RoleChestScreen>() {
+            @Override
+            public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(com.wrights.client.RoleChestScreen screen) {
+                return List.of(screen.upgradeTab());
+            }
+        });
         registration.addGuiScreenHandler(BlueprintEditScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(PlacementScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(BlueprintMapScreen.class, WrightsJeiScreens::area);
