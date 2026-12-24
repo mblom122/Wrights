@@ -384,6 +384,11 @@ public final class WrightsInput {
             return;
         }
         if (StorageTool.active() && Minecraft.getInstance().screen == null) {
+            if (!event.getEntity().isShiftKeyDown() && !menuChord(event.getEntity())
+                    && com.wrights.item.ControllerItem.opens(event.getLevel(), event.getPos())) {
+                // A plain right-click opens the chest. Tags are set with a left click, and Shift + right-click opens the quick settings.
+                return;
+            }
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);

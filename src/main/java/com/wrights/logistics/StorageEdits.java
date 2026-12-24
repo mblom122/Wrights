@@ -38,6 +38,9 @@ public final class StorageEdits {
 
     /** Null when the player may edit the chest at {@code pos}, else why not. */
     private static Outcome refused(ServerPlayer player, BlockPos pos) {
+        if (player.isSpectator()) {
+            return Outcome.LOOK_ONLY;
+        }
         if (!unlocked(player) || !ControllerItem.isHeld(player)) {
             return Outcome.NO_ACCESS;
         }
@@ -125,6 +128,10 @@ public final class StorageEdits {
     }
 
     public static String messageKey(Outcome outcome) {
+        if (outcome == Outcome.LOOK_ONLY) {
+            // The same words as for every other change a spectator tries.
+            return "message.wrights.spectator_look";
+        }
         return "commands.wrights.storage." + outcome.name().toLowerCase(java.util.Locale.ROOT);
     }
 }

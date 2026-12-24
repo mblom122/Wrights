@@ -66,7 +66,6 @@ public final class StorageTool {
         }
     }
 
-    /** The server's answer to the Storage page. */
     /**
      * Opens the Storage page for the net of the placed port at this block in the player's world: the one call behind
      * a port screen's Storage button. A port with no tagged chest yet opens the same page with an empty list and its
@@ -84,6 +83,7 @@ public final class StorageTool {
         return true;
     }
 
+    /** The server's answer to the Storage page. */
     public static void hearPage(StoragePayloads.PageView view) {
         StoragePage.hear(view);
     }
@@ -164,7 +164,22 @@ public final class StorageTool {
         }
     }
 
+    /** The role built into the chest at a block when it is one of the mod's own, else null. */
+    @Nullable
+    static ChestRole fixedRole(@Nullable Level level, BlockPos pos) {
+        return level == null ? null : com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
+    }
+
     private static void set(BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ChestRole fixed = fixedRole(minecraft.level, pos);
+        if (fixed != null && ROLES[picked] != fixed) {
+            // The server would refuse it too; saying so here saves the trip.
+            if (minecraft.player != null) {
+                minecraft.player.displayClientMessage(Component.translatable("commands.wrights.storage.role_fixed"), true);
+            }
+            return;
+        }
         long now = net.minecraft.Util.getMillis();
         if (pos.equals(askedAt) && askedRole == picked && now - askedWhen < REPEAT_MILLIS) {
             askedWhen = now;

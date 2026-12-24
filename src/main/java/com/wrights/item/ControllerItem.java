@@ -166,8 +166,20 @@ public class ControllerItem extends Item {
             event.setUseItem(TriState.FALSE);
             return;
         }
+        // A plain right-click opens a chest or other block that holds items, as with any item in hand.
+        // Sneaking, the click is the controller's.
+        if (!event.getEntity().isShiftKeyDown() && opens(event.getLevel(), event.getPos())) {
+            event.setUseBlock(TriState.TRUE);
+            event.setUseItem(TriState.FALSE);
+            return;
+        }
         event.setUseBlock(TriState.FALSE);
         event.setUseItem(TriState.TRUE);
+    }
+
+    /** True for a block that opens a screen of its own contents: a chest, a barrel, a furnace, one of the mod's chests. */
+    public static boolean opens(Level level, net.minecraft.core.BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof net.minecraft.world.MenuProvider;
     }
 
     public static void quietLegacy(ServerPlayer player) {

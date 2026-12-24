@@ -71,6 +71,11 @@ public class WrightsMod {
                     return entity instanceof WrightportBlockEntity port ? port.energyStorage() : null;
                 },
                 ModBlocks.WRIGHTPORT.get());
+        // Hoppers and pipes reach the mod's own chests from any side, as they do a vanilla chest.
+        event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK,
+                ModBlockEntities.ROLE_CHEST.get(),
+                (chest, side) -> new net.neoforged.neoforge.items.wrapper.InvWrapper(chest));
         // Hoppers and pipes can feed a lab from any side.
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,

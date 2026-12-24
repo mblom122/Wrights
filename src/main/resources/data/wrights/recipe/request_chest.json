@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "MP ",
+  "PCP",
+  " P "
+ ],
+ "key": {
+  "P": {
+   "item": "wrights:copper_plating"
+  },
+  "C": {
+   "item": "minecraft:chest"
+  },
+  "M": {
+   "item": "minecraft:lapis_lazuli"
+  }
+ },
+ "result": {
+  "id": "wrights:request_chest",
+  "count": 1
+ }
+}

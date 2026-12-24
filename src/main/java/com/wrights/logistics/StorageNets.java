@@ -39,7 +39,11 @@ public final class StorageNets {
         /** The chest, or the port, belongs to another player. */
         NOT_YOURS,
         /** There is no tag to change. */
-        NO_TAG;
+        NO_TAG,
+        /** The chest is one of the mod's own: its role is built in, and only breaking it takes the tag away. */
+        ROLE_FIXED,
+        /** The player is in Spectator, and may look but change nothing. Refused without a message. */
+        LOOK_ONLY;
 
         public String messageKey() {
             return "commands.wrights.storage." + name().toLowerCase(java.util.Locale.ROOT);
@@ -87,6 +91,10 @@ public final class StorageNets {
         if (ItemAccess.at(level, pos) == null) {
             return Result.of(Outcome.NOT_STORAGE);
         }
+        ChestRole fixed = com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
+        if (fixed != null && fixed != role) {
+            return Result.of(Outcome.ROLE_FIXED);
+        }
         StorageLedger ledger = StorageLedger.get(level.getServer());
         GlobalPos spot = ChestSpots.normal(level, pos);
         ChestTag old = ledger.tag(spot);
@@ -129,6 +137,9 @@ public final class StorageNets {
 
     /** Removes a chest's tag. {@code force} lets an operator remove another player's. */
     public static Result untag(ServerPlayer player, ServerLevel level, BlockPos pos, boolean force) {
+        if (!force && fixedRole(level, pos)) {
+            return Result.of(Outcome.ROLE_FIXED);
+        }
         return change(player, level, pos, force, null);
     }
 
@@ -168,6 +179,11 @@ public final class StorageNets {
         return new Result(Outcome.OK, next);
     }
 
+    /** True for one of the mod's own chests, whose tag stays for as long as the chest stands. */
+    public static boolean fixedRole(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos) && com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos)) != null;
+    }
+
     /** The version written into a carried tag, so later versions can still read it. */
     private static final int CARRIED_VERSION = 1;
 
@@ -201,7 +217,8 @@ public final class StorageNets {
     /**
      * Puts a tag that {@link #takeTag} gave on the chest at a block. The owner is kept. The chest joins the net of
      * the owner's nearest placed port that covers the new place, and the owner's personal net when there is none.
-     * The owner need not be online or near: the chest was theirs before it was moved.
+     * The owner need not be online or near: the chest was theirs before it was moved. A chest that cannot be opened
+     * where it stands, under a solid block, is tagged all the same and is out of reach until it is freed.
      *
      * @return false, with nothing changed, when the data is empty, damaged or from a newer version, the block is not
      *         loaded or holds no items, the chest already has a tag, or the tag had no owner and no port covers the place
@@ -212,7 +229,12 @@ public final class StorageNets {
             return false;
         }
         ChestRole role = ChestRole.byId(data.getString("role"));
-        if (role == null || !level.isLoaded(pos) || ItemAccess.at(level, pos) == null) {
+        // A chest set down where it cannot be opened is tagged all the same, and is out of reach until it is freed.
+        if (role == null || !level.isLoaded(pos) || ItemAccess.at(level, pos) == null && !ChestSpots.blocked(level, pos)) {
+            return false;
+        }
+        ChestRole fixed = com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
+        if (fixed != null && fixed != role) {
             return false;
         }
         MinecraftServer server = level.getServer();

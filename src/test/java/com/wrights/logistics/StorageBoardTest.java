@@ -139,4 +139,15 @@ class StorageBoardTest {
         assertEquals(StorageBoard.MAX_NO_ROOM, capped.size());
         assertEquals(item("cobblestone"), capped.getFirst().item());
     }
+
+    @Test
+    void theModsOwnChestsAreKnownByTheirNameAndNothingElseIs() {
+        for (ChestRole role : ChestRole.values()) {
+            assertEquals(role, StorageBoard.fixedRole(ResourceLocation.parse("wrights:" + role.id() + "_chest")));
+        }
+        assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("minecraft:chest")));
+        assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("minecraft:trapped_chest")));
+        assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("othermod:storage_chest")));
+        assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("wrights:ender_chest")));
+    }
 }

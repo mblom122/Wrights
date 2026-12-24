@@ -49,9 +49,12 @@ public class StorageTweakScreen extends QuickEditScreen {
         if (tag == null) {
             return;
         }
+        // One of the mod's own chests has its role built in.
+        boolean fixed = this.minecraft != null && StorageTool.fixedRole(this.minecraft.level, pos) != null;
         List<Tile> roles = new ArrayList<>();
         for (ChestRole role : ChestRole.values()) {
-            roles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), tag.role() == role, null,
+            roles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), tag.role() == role,
+                    fixed && tag.role() != role ? "commands.wrights.storage.role_fixed" : null,
                     () -> send(new StoragePayloads.SetRole(pos, role))));
         }
         tiles(roles);
@@ -76,7 +79,7 @@ public class StorageTweakScreen extends QuickEditScreen {
             items(requests(filter));
         }
         stepper("menu.wrights.storage_priority", -9, 9, () -> priority(), value -> send(new StoragePayloads.SetPriority(pos, Math.clamp(value, -9, 9))));
-        buttons(new Action("menu.wrights.storage_remove", true, null, () -> {
+        buttons(new Action("menu.wrights.storage_remove", !fixed, fixed ? "commands.wrights.storage.role_fixed" : null, () -> {
             send(new StoragePayloads.SetRole(pos, null));
             this.minecraft.setScreen(null);
         }));

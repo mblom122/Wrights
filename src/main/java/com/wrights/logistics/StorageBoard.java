@@ -1,5 +1,7 @@
 package com.wrights.logistics;
 
+import javax.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -49,6 +51,15 @@ public final class StorageBoard {
     }
 
     /** One kind of item and how many of it the net holds. */
+    /** The role built into a block when it is one of the mod's own chests, told by its name alone; else null. */
+    @Nullable
+    public static ChestRole fixedRole(ResourceLocation block) {
+        if (!block.getNamespace().equals("wrights") || !block.getPath().endsWith("_chest")) {
+            return null;
+        }
+        return ChestRole.byId(block.getPath().substring(0, block.getPath().length() - "_chest".length()));
+    }
+
     public record Total(ResourceLocation item, long count) {
     }
 

@@ -152,6 +152,10 @@ public final class StorageBoards {
 
     /** The player's own tag at {@code pos}, or why they may not change it. */
     private static Result mine(ServerPlayer player, GlobalPos pos) {
+        if (player.isSpectator()) {
+            // A spectator may read the page, and change nothing on it.
+            return Result.of(Outcome.LOOK_ONLY);
+        }
         if (!WrightsConfig.chestSorting()) {
             return Result.of(Outcome.DISABLED);
         }
@@ -193,6 +197,10 @@ public final class StorageBoards {
                 return done(player, put(player, tag.withPriority(Math.clamp(ask.value(), -99, 99))));
             }
             case StoragePayloads.PageSet.REMOVE -> {
+                ServerLevel level = player.server.getLevel(tag.pos().dimension());
+                if (level != null && StorageNets.fixedRole(level, tag.pos().pos())) {
+                    return done(player, Result.of(Outcome.ROLE_FIXED));
+                }
                 ledger.remove(tag.pos());
                 return done(player, new Result(Outcome.OK, tag));
             }

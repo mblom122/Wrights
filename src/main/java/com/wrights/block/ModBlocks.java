@@ -75,6 +75,16 @@ public final class ModBlocks {
         return SOLAR_PANEL_ITEMS.get(tier.ordinal());
     }
 
+    /** The Dump, Storage, Supply and Request Chests, in the order of {@link com.wrights.logistics.ChestRole}, and their items. */
+    public static final java.util.List<DeferredBlock<RoleChestBlock>> ROLE_CHESTS = java.util.Arrays.stream(com.wrights.logistics.ChestRole.values())
+            .map(role -> BLOCKS.register(role.id() + "_chest", () -> new RoleChestBlock(role, BlockBehaviour.Properties.of()))).toList();
+    public static final java.util.List<DeferredItem<BlockItem>> ROLE_CHEST_ITEMS = ROLE_CHESTS.stream()
+            .map(block -> ModItems.ITEMS.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties()))).toList();
+
+    public static DeferredBlock<RoleChestBlock> roleChest(com.wrights.logistics.ChestRole role) {
+        return ROLE_CHESTS.get(role.ordinal());
+    }
+
     private ModBlocks() {
     }
 }

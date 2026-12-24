@@ -473,6 +473,12 @@ final class StoragePage implements MenuPage {
         parts.button("show", new Area(x, PANEL.y() + 58, 96, 16), Component.translatable("menu.wrights.storage_show_world"), false, () -> show(row.pos()))
                 .tip(Component.translatable("menu.wrights.storage_show_tip", coords(row.pos())));
         boolean armed = row.pos().equals(removing) && world.now() < removeUntil;
+        if (StorageBoard.fixedRole(row.block()) != null) {
+            // One of the mod's own chests: its tag stays for as long as the chest stands.
+            parts.button("remove", new Area(x + 100, PANEL.y() + 58, 96, 16), Component.translatable("menu.wrights.storage_remove"), false, () -> { })
+                    .lock(Component.translatable("commands.wrights.storage.role_fixed"));
+            return;
+        }
         parts.button("remove", new Area(x + 100, PANEL.y() + 58, 96, 16), Component.translatable(armed ? "menu.wrights.storage_remove_sure" : "menu.wrights.storage_remove"), armed, () -> {
             if (armed) {
                 send.accept(new StoragePayloads.PageSet(row.pos(), StoragePayloads.PageSet.REMOVE, 0));

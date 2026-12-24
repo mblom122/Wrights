@@ -280,6 +280,16 @@ class StoragePageTest {
     }
 
     @Test
+    void theTagOfOneOfTheModsOwnChestsCannotBeRemovedFromThePage() {
+        var own = new StorageBoard.Row(at(7), ChestRole.DUMP, ChestFilter.any(), 0, "", ResourceLocation.parse("wrights:dump_chest"), 0, 27, true);
+        StoragePage.hear(view(List.of(own, row(3, ChestRole.DUMP, ChestFilter.any())), someTotals(), List.of()));
+        part("chest/" + id(7)).click().run();
+        org.junit.jupiter.api.Assertions.assertTrue(part("remove").locked(), "Remove tag is open for a chest whose role is built in");
+        part("chest/" + id(3)).click().run();
+        assertFalse(part("remove").locked());
+    }
+
+    @Test
     void priorityShowsEachNumberWithMinusAndPlus() {
         StoragePage.hear(view(someRows(), someTotals(), List.of()));
         assertFalse(has("higher/" + id(1)));

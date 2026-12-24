@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=south": {
+   "model": "wrights:block/storage_chest"
+  },
+  "facing=west": {
+   "model": "wrights:block/storage_chest",
+   "y": 90
+  },
+  "facing=north": {
+   "model": "wrights:block/storage_chest",
+   "y": 180
+  },
+  "facing=east": {
+   "model": "wrights:block/storage_chest",
+   "y": 270
+  }
+ }
+}

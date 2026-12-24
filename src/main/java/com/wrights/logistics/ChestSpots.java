@@ -71,6 +71,11 @@ public final class ChestSpots {
         return GlobalPos.of(level.dimension(), normal(pos.immutable(), level.isLoaded(pos) ? partner(level, pos) : null));
     }
 
+    /** True for a chest that cannot be opened right now, under a solid block or a cat. It still holds its items. */
+    public static boolean blocked(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock && ItemAccess.at(level, pos) == null;
+    }
+
     /** True when the chest, and the other half of a double chest, can be read without loading a chunk. */
     public static boolean loaded(ServerLevel level, BlockPos pos) {
         if (!level.isLoaded(pos)) {

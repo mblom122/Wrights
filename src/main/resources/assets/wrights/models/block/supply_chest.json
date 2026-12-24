@@ -1,0 +1,6 @@
+{
+ "parent": "wrights:block/role_chest",
+ "textures": {
+  "chest": "wrights:block/role_chest/supply"
+ }
+}

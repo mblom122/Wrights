@@ -50,6 +50,7 @@ final class DevShotStepsChests {
     private static final int TAG_SHOTS = 18;
     private static final int TAG_EVERY = 20;
     private static final int PAGE_SHOTS = 19;
+    private static final int BLOCK_SHOTS = 12;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -66,6 +67,8 @@ final class DevShotStepsChests {
         }))));
         steps.put("chest_page", new Step(DevShotStepsChests::pageScene, DevShotStepsChests::openPort,
                 () -> DevShots.burst(PAGE_SHOTS, TAG_EVERY, DevShotStepsChests::paging)));
+        steps.put("chest_blocks", new Step(DevShotStepsChests::blockScene, () -> {
+        }, () -> DevShots.burst(BLOCK_SHOTS, TAG_EVERY, DevShotStepsChests::blocks)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -211,6 +214,75 @@ final class DevShotStepsChests {
     private static void scale(net.minecraft.client.Minecraft minecraft, int scale) {
         minecraft.options.guiScale().set(scale);
         minecraft.resizeDisplay();
+    }
+
+    /**
+     * The mod's own four chests in a row, latch towards the player, between a Wrightport on the left and a vanilla
+     * chest on the right. Each was placed by the player, so each has its tag.
+     */
+    private static void blockScene(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        base = player.blockPosition();
+        CHESTS.clear();
+        player.setGameMode(GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        level.setDayTime(6000L);
+        level.setWeatherParameters(20000, 0, false, false);
+        for (BlockPos at : BlockPos.betweenClosed(base.offset(-8, -1, -4), base.offset(8, 9, 13))) {
+            level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
+        }
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(16.0D), entity -> !(entity instanceof ServerPlayer))
+                .forEach(net.minecraft.world.entity.Entity::discard);
+        BlockPos home = base.offset(-3, 0, 3);
+        level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
+        ChestRole[] roles = ChestRole.values();
+        for (int i = 0; i < roles.length; i++) {
+            BlockPos at = base.offset(i - 1, 0, 3);
+            var block = ModBlocks.roleChest(roles[i]).get();
+            level.setBlockAndUpdate(at, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, net.minecraft.core.Direction.NORTH));
+            block.setPlacedBy(level, at, level.getBlockState(at), player, new ItemStack(block));
+            ((Container) level.getBlockEntity(at)).setItem(0, new ItemStack(Items.COBBLESTONE, 16 * (i + 1)));
+            CHESTS.put(roles[i].id(), at);
+            WrightsMod.LOGGER.info("QA chests: {} chest at {}, tag {}", roles[i].id(), at.toShortString(), StorageNets.tagAt(level, at));
+        }
+        level.setBlockAndUpdate(base.offset(3, 0, 3), Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.NORTH));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+        player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() - 1.0D, 0.0F, 14.0F);
+    }
+
+    /** The four chests by day and by night, from the front, close and from the side; then the locked row of roles and the quick settings. */
+    private static void blocks(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 2 -> stand(1.0D, 0.8D, 0.0F, 28.0F);
+            case 3 -> stand(-1.6D, 1.2D, -52.0F, 24.0F);
+            case 4 -> {
+                DevShots.server((player, pos) -> player.serverLevel().setDayTime(18000L));
+                stand(0.5D, -1.0D, 0.0F, 14.0F);
+            }
+            case 6 -> stand(1.0D, 0.8D, 0.0F, 28.0F);
+            case 7 -> stand(-1.6D, 1.2D, -52.0F, 24.0F);
+            case 8 -> {
+                DevShots.server((player, pos) -> player.serverLevel().setDayTime(6000L));
+                // Right in front of the dump chest, with the Storage task on: its row of roles is locked.
+                stand(-0.5D, 1.4D, 0.0F, 30.0F);
+                WrightsClientState.enterStorage();
+            }
+            case 10 -> StorageTool.use(CHESTS.get("dump"), true);
+            case 11 -> {
+                minecraft.setScreen(null);
+                WrightsClientState.mode = WrightsClientState.Mode.NONE;
+            }
+            default -> {
+            }
+        }
+        WrightsMod.LOGGER.info("QA chests: blocks shot {} screen {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+    }
+
+    /** Stands the player on the floor at a place counted from the scene's corner, turned and tilted as given. */
+    private static void stand(double x, double z, float yaw, float pitch) {
+        DevShots.server((player, pos) -> player.teleportTo(player.serverLevel(), base.getX() + x, base.getY(), base.getZ() + z, yaw, pitch));
     }
 
     /** Stands the player on the floor at a place counted from the scene's corner, facing south. */

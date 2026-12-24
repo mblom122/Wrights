@@ -133,6 +133,13 @@
   - While you hold the controller, each of your tagged chests near you shows a small tag over it: the role in its colour, and under it what the chest is for, such as "Iron Ingot, Gold Ingot +2", "Anything" or "Coal 64". A chest without a tag shows nothing.
   - A wright on its way between two chests shows the item it carries.
   - `/wrights storage` is still there for operators.
+- **Four chests with their role built in: Dump Chest, Storage Chest, Supply Chest and Request Chest.** Craft one from a chest with four Copper Plating around it and a marker in the top left corner: an amethyst shard, a gold ingot, an emerald or lapis lazuli.
+  - Placing one tags it for you right away, in the net of your nearest wrightport that covers it, or else your personal net. Breaking it removes the tag and drops what is in it.
+  - It holds 27 stacks and never joins into a double chest. Hoppers, pipes and comparators work as with a chest.
+  - The role cannot be changed and the tag cannot be removed while the chest stands. What it takes, its request, its priority and its name are set as on any tagged chest.
+  - Black, with thin cyan lines and a glowing band and diamond in the colour of its role.
+- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
+- In Spectator you can look at your chests' tags and the Storage page, but not change them.
 - **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Wrights > Storage in the menu.
   - Your chests: one row for each tagged chest of the net, with its role, its name, what it takes and how full it is. The bar turns red when a storage chest is nearly full. Show closes the menu and lights the chest up in the world.
   - Click a chest to name it, to set what a storage chest takes (Remember, Pick or Any), to find it, or to remove its tag. With Pick, click items in the grid to add or remove them. For a request chest, click an item in the grid to keep it there and set how many with minus and plus (Shift for 16).

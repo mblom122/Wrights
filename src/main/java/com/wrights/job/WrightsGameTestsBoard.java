@@ -225,6 +225,33 @@ public final class WrightsGameTestsBoard {
         helper.succeed();
     }
 
+    /** A carried chest set down right under a solid block cannot be opened there. Its tag goes on all the same. */
+    @GameTest(template = "test_empty")
+    public static void aTagIsPutOnAChestThatIsBlockedAndTheChestIsOutOfReachUntilItIsFreed(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Setter");
+        WrightsGameTestsStorage.port(helper, owner);
+        WrightsGameTestsStorage.barrel(helper, STORE);
+        tag(helper, owner, STORE, ChestRole.STORAGE, null);
+        var data = StorageNets.takeTag(level, helper.absolutePos(STORE));
+        BlockPos spot = helper.absolutePos(DUMP);
+        level.setBlockAndUpdate(spot, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(spot.above(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        helper.assertTrue(StorageNets.putTag(level, spot, data), "The tag was refused on a chest under a solid block");
+        GlobalPos at = GlobalPos.of(level.dimension(), spot);
+        StorageLedger ledger = StorageLedger.get(level.getServer());
+        helper.assertTrue(ledger.tag(at) != null && ledger.tag(at).role() == ChestRole.STORAGE && !com.wrights.logistics.StorageIndex.of(at).reachable(),
+                "A blocked chest has the tag " + ledger.tag(at) + " and counts as reachable: " + com.wrights.logistics.StorageIndex.of(at).reachable());
+        level.setBlockAndUpdate(spot.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        helper.assertTrue(com.wrights.logistics.StorageIndex.look(level.getServer(), ledger, at) != null && com.wrights.logistics.StorageIndex.of(at).reachable(), "The freed chest is not reachable");
+        // A block that holds no items at all is still refused.
+        level.setBlockAndUpdate(spot.above(2), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        helper.assertTrue(!StorageNets.putTag(level, spot.above(2), data) && ledger.tag(GlobalPos.of(level.dimension(), spot.above(2))) == null,
+                "A tag went on a block of stone");
+        ledger.remove(at);
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty")
     public static void aTagIsTakenOffAChestAsDataAndPutOnAnotherWithEverythingKept(GameTestHelper helper) {
         var level = helper.getLevel();

@@ -37,16 +37,19 @@ final class StorageHud {
         HoloDraw draw = new HoloDraw(graphics);
         float middle = HoldMenuLayout.WIDTH / 2F;
         StoragePayloads.TagView tag = StorageTool.tagAt(pos);
-        head(draw, middle, minecraft.level.getBlockState(pos).getBlock().getName(), tag);
+        // One of the mod's own chests has its role built in: the head says so, and the other roles are greyed and cannot be set.
+        ChestRole fixed = StorageTool.fixedRole(minecraft.level, pos);
+        head(draw, middle, minecraft.level.getBlockState(pos).getBlock().getName(), tag, fixed != null);
         ChestRole[] roles = StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
             boolean selected = i == StorageTool.picked();
-            draw.platform(x, ROW_Y, RADIUS, selected, false);
-            draw.hologram(StorageTool.icon(roles[i]), x, ROW_Y, 0.55F, selected, false, i);
+            boolean locked = fixed != null && roles[i] != fixed;
+            draw.platform(x, ROW_Y, RADIUS, selected && !locked, locked);
+            draw.hologram(StorageTool.icon(roles[i]), x, ROW_Y, 0.55F, selected && !locked, locked, i);
             float nameY = ROW_Y + RADIUS * HoldMenuLayout.SQUASH + 7;
             draw.centered(Component.translatable(StorageTool.nameKey(roles[i])), x, nameY, STEP - 4, 1F,
-                    selected ? HoloStyle.TEXT : StorageTool.color(roles[i]));
+                    locked ? HoloStyle.MUTED : selected ? HoloStyle.TEXT : StorageTool.color(roles[i]));
             // A line under the role the chest has now.
             if (tag == null ? roles[i] == null : tag.role() == roles[i]) {
                 draw.rect(x - 14, nameY + 10, 28, 1, StorageTool.color(roles[i]));
@@ -59,12 +62,15 @@ final class StorageHud {
     }
 
     /** "Looking at: Chest", and under it what the chest is tagged as. */
-    private static void head(HoloDraw draw, float middle, Component block, StoragePayloads.TagView tag) {
+    private static void head(HoloDraw draw, float middle, Component block, StoragePayloads.TagView tag, boolean builtIn) {
         Component looking = Component.translatable("hud.wrights.storage_looking", block);
         MutableComponent now = Component.translatable(StorageTool.nameKey(tag == null ? null : tag.role()));
         Component summary = tag == null ? null : StorageTool.summary(tag);
         if (summary != null) {
             now.append(": ").append(summary);
+        }
+        if (builtIn) {
+            now.append(" · ").append(Component.translatable("hud.wrights.storage_role_built_in"));
         }
         float width = Math.min(300F, Math.max(draw.font.width(looking), draw.font.width(now)) + 16F);
         draw.framed(middle - width / 2, HEAD_Y, width, 24, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);

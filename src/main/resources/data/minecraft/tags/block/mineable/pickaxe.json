@@ -14,6 +14,10 @@
     "wrights:vector_solar_panel",
     "wrights:tempest_solar_panel",
     "wrights:apex_solar_panel",
-    "wrights:crystal_generator"
+    "wrights:crystal_generator",
+    "wrights:dump_chest",
+    "wrights:storage_chest",
+    "wrights:supply_chest",
+    "wrights:request_chest"
   ]
 }

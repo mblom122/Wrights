@@ -37,6 +37,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.wrights.power.CrystalGeneratorBlockEntity>> CRYSTAL_GENERATOR = TYPES.register("crystal_generator",
             () -> BlockEntityType.Builder.of(com.wrights.power.CrystalGeneratorBlockEntity::new, ModBlocks.CRYSTAL_GENERATOR.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RoleChestBlockEntity>> ROLE_CHEST = TYPES.register("role_chest",
+            () -> BlockEntityType.Builder.of(RoleChestBlockEntity::new,
+                    ModBlocks.ROLE_CHESTS.stream().map(net.neoforged.neoforge.registries.DeferredBlock::get).toArray(net.minecraft.world.level.block.Block[]::new)).build(null));
+
     private ModBlockEntities() {
     }
 }
