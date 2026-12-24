@@ -77,7 +77,7 @@ class HoldMenuTreeTest {
         assertEquals(10, level("build", "shape").size());
         assertEquals(List.of("floor", "wall", "pillar", "beam", "circle"), ids(level("build", "swap")));
         assertEquals(List.of("blocks", "blueprints"), ids(level("build", "mirror")));
-        assertEquals(List.of("jobs", "info", "link"), ids(level("wrights")));
+        assertEquals(List.of("jobs", "info", "link", "storage"), ids(level("wrights")));
         assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores"), ids(level("dig")));
     }
 
@@ -135,7 +135,7 @@ class HoldMenuTreeTest {
 
     @Test
     void aGroupWithNothingInItIsHidden() {
-        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "wrights/jobs", "wrights/info", "wrights/link"));
+        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "wrights/jobs", "wrights/info", "wrights/link", "wrights/storage"));
         assertEquals(List.of("place", "shape", "copy", "swap"), ids(level("build")));
         assertEquals(List.of("build", "dig"), ids(level()));
         player.off.addAll(List.of("build/place", "build/shape", "build/copy", "build/swap"));

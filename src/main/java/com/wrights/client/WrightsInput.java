@@ -240,6 +240,11 @@ public final class WrightsInput {
                 ? ATTACK_PRESS.click(open, true)
                 : USE_PRESS.click(open, open && HOLD_MENU.level() > 0 && !controlHeld());
         if (result == HoldMenuPress.Result.PASS) {
+            // Tagging chests: a left-click sets the tag too, and never breaks the chest.
+            if (event.isAttack() && !open && StorageTool.click(Minecraft.getInstance())) {
+                event.setCanceled(true);
+                event.setSwingHand(false);
+            }
             return;
         }
         event.setCanceled(true);
@@ -368,6 +373,18 @@ public final class WrightsInput {
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
             undoLastJob(event.getEntity());
+            return;
+        }
+        if (StorageTool.active() && Minecraft.getInstance().screen == null) {
+            event.setCanceled(true);
+            event.setUseBlock(TriState.FALSE);
+            event.setUseItem(TriState.FALSE);
+            boundThisClick = true;
+            if (menuChord(event.getEntity())) {
+                openToolMenu();
+            } else {
+                StorageTool.use(event.getPos(), event.getEntity().isShiftKeyDown());
+            }
             return;
         }
         if (WrightsClientState.mode == WrightsClientState.Mode.LINK && Minecraft.getInstance().screen == null) {
@@ -527,7 +544,7 @@ public final class WrightsInput {
             if (boundThisClick) {
                 return;
             }
-            if (WrightsClientState.mode == WrightsClientState.Mode.LINK
+            if ((WrightsClientState.mode == WrightsClientState.Mode.LINK || StorageTool.active())
                     && !menuChord(event.getEntity())
                     && Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
                     && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
@@ -539,7 +556,8 @@ public final class WrightsInput {
 
     private static boolean menuMode() {
         return WrightsClientState.mode == WrightsClientState.Mode.INFO
-                || WrightsClientState.mode == WrightsClientState.Mode.LINK;
+                || WrightsClientState.mode == WrightsClientState.Mode.LINK
+                || StorageTool.active();
     }
 
     /**
@@ -833,6 +851,11 @@ public final class WrightsInput {
             WrightsClientState.cycleMainMode(event.getScrollDeltaY() > 0.0D ? -1 : 1);
             // Again from the first level, on the tool this landed on.
             openHoldMenu(minecraft);
+            return;
+        }
+        // Tagging chests: plain scroll picks the role while a chest is looked at.
+        if (!shift && !control && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1)) {
+            event.setCanceled(true);
             return;
         }
         if (control) {

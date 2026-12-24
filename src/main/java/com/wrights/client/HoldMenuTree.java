@@ -21,6 +21,7 @@ final class HoldMenuTree {
     private static final int JOBS = 1;
     private static final int INFO = 2;
     private static final int LINK = 3;
+    private static final int STORAGE = 5;
 
     /** What the menu asks about and does to the game. An entry's path is its ids from the first level: "build/shape/box". */
     interface Source {
@@ -45,7 +46,7 @@ final class HoldMenuTree {
     private static String buildLast;
     /** Copy was last on New template rather than Use template. */
     private static boolean copyNew = true;
-    /** The one of Jobs, Info and Link used last. */
+    /** The one of Jobs, Info, Link and Storage used last. */
     private static String wrightsLast;
 
     private HoldMenuTree() {
@@ -78,7 +79,8 @@ final class HoldMenuTree {
                 folder(source, "wrights", "hud.wrights.hold_wrights", "drone", level(
                         leaf(source, "wrights/jobs", "hud.wrights.main_jobs", "drone"),
                         leaf(source, "wrights/info", "hud.wrights.main_info", "tower"),
-                        leaf(source, "wrights/link", "hud.wrights.hold_link", "copy"))),
+                        leaf(source, "wrights/link", "hud.wrights.hold_link", "copy"),
+                        leaf(source, "wrights/storage", "hud.wrights.hold_storage", "box"))),
                 tool(source, "dig", "hud.wrights.hold_dig", "pit", level(
                         leaf(source, "dig/quarry", "hud.wrights.mine_quarry", icon(MineTool.QUARRY)),
                         leaf(source, "dig/tunnel", "hud.wrights.mine_dig", icon(MineTool.TUNNEL)),
@@ -175,6 +177,7 @@ final class HoldMenuTree {
             case JOBS -> wrightsLast = "jobs";
             case INFO -> wrightsLast = "info";
             case LINK -> wrightsLast = "link";
+            case STORAGE -> wrightsLast = "storage";
             default -> {
             }
         }
@@ -200,6 +203,7 @@ final class HoldMenuTree {
                 case "wrights/jobs" -> WrightsConfig.allowJobs();
                 case "wrights/info" -> WrightsConfig.allowInfo();
                 case "wrights/link" -> WrightsConfig.allowLink();
+                case "wrights/storage" -> StorageTool.allowed();
                 case "dig" -> WrightsConfig.allowMining();
                 case "dig/scan", "dig/mine_ores" -> WrightsConfig.allowScan();
                 default -> true;
@@ -215,6 +219,7 @@ final class HoldMenuTree {
                 case "build/copy/move" -> making() && WrightsClientState.hasBox() ? null : "hud.wrights.mode_move_need";
                 case "build/swap" -> BuildModes.lockedKey(ResearchNode.EXCHANGE);
                 case "build/mirror" -> BuildModes.lockedKey(ResearchNode.MIRROR);
+                case "wrights/storage" -> StorageTool.lockedKey();
                 case "dig" -> BuildModes.lockedKey(ResearchNode.MINING);
                 case "dig/scan", "dig/mine_ores" -> MineTool.oresLockedKey();
                 default -> null;
@@ -241,10 +246,11 @@ final class HoldMenuTree {
                 case "build/mirror" -> WrightsClientState.mirrorToolActive();
                 case "build/mirror/blocks" -> WrightsClientConfig.mirrorBlocks();
                 case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
-                case "wrights" -> main == JOBS || main == INFO || main == LINK;
+                case "wrights" -> main == JOBS || main == INFO || main == LINK || main == STORAGE;
                 case "wrights/jobs" -> main == JOBS;
                 case "wrights/info" -> main == INFO;
                 case "wrights/link" -> main == LINK;
+                case "wrights/storage" -> main == STORAGE;
                 case "dig" -> MineTool.active();
                 default -> path.startsWith("build/shape/") ? kind(path).ordinal() == WrightsClientConfig.SHAPE_KIND.get()
                         : path.startsWith("build/swap/") ? form(path) == exchangeForm()
@@ -299,6 +305,7 @@ final class HoldMenuTree {
                 case "wrights/jobs" -> WrightsClientState.enterJobs();
                 case "wrights/info" -> WrightsClientState.enterInfo();
                 case "wrights/link" -> WrightsClientState.enterLink();
+                case "wrights/storage" -> WrightsClientState.enterStorage();
                 case "dig" -> WrightsClientState.enterMine();
                 default -> {
                     if (path.startsWith("build/shape/")) {

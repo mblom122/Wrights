@@ -49,6 +49,9 @@ public final class WrightsHud {
             HoldMenuHud.draw(event.getGuiGraphics(), WrightsInput.HOLD_MENU);
             return;
         }
+        if (StorageHud.draw(event.getGuiGraphics(), minecraft)) {
+            return;
+        }
         Component line = null;
         Component sub = null;
         Component note = null;
@@ -158,6 +161,9 @@ public final class WrightsHud {
         } else if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
             line = Component.translatable("hud.wrights.link_explain");
             sub = Component.translatable("hud.wrights.link_targets");
+        } else if (StorageTool.active()) {
+            line = Component.translatable("hud.wrights.storage_explain");
+            sub = Component.translatable("hud.wrights.storage_filter_hint");
         } else if (WrightsClientState.mode == WrightsClientState.Mode.JOBS) {
             com.wrights.network.BlueprintPayloads.JobLine aimed = WrightsClientState.jobAimed();
             if (aimed == null) {
@@ -720,6 +726,9 @@ public final class WrightsHud {
         if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
             return Component.translatable("hud.wrights.task_link");
         }
+        if (StorageTool.active()) {
+            return Component.translatable("hud.wrights.task_storage");
+        }
         if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
             return Component.translatable("hud.wrights.task_saving");
         }
@@ -778,6 +787,7 @@ public final class WrightsHud {
             case 2 -> "hud.wrights.main_info";
             case 3 -> "hud.wrights.main_link";
             case 4 -> "hud.wrights.main_mine";
+            case 5 -> "hud.wrights.hold_storage";
             default -> "hud.wrights.main_build";
         };
     }

@@ -40,6 +40,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
     private static final int MAX_ICONS = 6;
     private static final int BAR_PARTS = 16;
     private static final float PLATE = 58F;
+    private static final int ROW_GAP_ITEMS = 3;
 
     /** What is being edited. {@code size} may be null; without a {@code model} the {@code icon} hologram shows. */
     record Subject(Component path, Component name, String icon, Component size, QuickEditModel model) {
@@ -56,8 +57,12 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
     record Action(String labelKey, boolean active, String tipKey, Runnable run) {
     }
 
+    /** An item to switch on or off. */
+    record ItemChoice(ItemStack stack, boolean on, Runnable pick) {
+    }
+
     private enum Look {
-        TILE, CHOICE, PLAIN, DONE, LINK
+        TILE, CHOICE, PLAIN, DONE, LINK, ITEM
     }
 
     private interface Painter {
@@ -129,6 +134,11 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             addWidget(button);
         }
         scrollButtons();
+    }
+
+    /** Something outside the screen changed what its rows show. */
+    void changed() {
+        refresh();
     }
 
     /** A setting changed: list the rows again and keep the place in them. */
@@ -259,6 +269,26 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             if (entries.size() > shown) {
                 draw.text(Component.literal("+" + (entries.size() - shown)), control.x() + shown * (ICON + 1) + 1, control.y() + 4,
                         right - control.x() - shown * (ICON + 1), 1F, HoloStyle.MUTED);
+            }
+        };
+        rows.add(row);
+    }
+
+    /** Items in a grid, each a button that is lit while it is on. */
+    void items(List<ItemChoice> items) {
+        int columns = 12;
+        int cell = ICON + 4;
+        Row row = new Row(Math.max(1, (items.size() + columns - 1) / columns) * (cell + ROW_GAP_ITEMS));
+        for (ItemChoice item : items) {
+            QuickButton button = new QuickButton(item.stack().getHoverName(), Look.ITEM, item.pick());
+            button.stack = item.stack();
+            button.on = item.on();
+            row.buttons.add(button);
+        }
+        row.place = area -> {
+            for (int i = 0; i < row.buttons.size(); i++) {
+                row.buttons.get(i).at(new Area(area.x() + i % columns * (cell + ROW_GAP_ITEMS),
+                        area.y() + i / columns * (cell + ROW_GAP_ITEMS), cell, cell));
             }
         };
         rows.add(row);
@@ -518,6 +548,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         private final Look look;
         private final Runnable press;
         private String icon;
+        private ItemStack stack;
         private String tipKey;
         private Component spoken;
         private boolean on;
@@ -559,7 +590,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         @Override
         public void playDownSound(net.minecraft.client.sounds.SoundManager sounds) {
             if (look != Look.DONE) {
-                UiSounds.play(look == Look.TILE || look == Look.CHOICE ? ModSounds.UI_SELECT : ModSounds.UI_CLICK);
+                UiSounds.play(look == Look.TILE || look == Look.CHOICE || look == Look.ITEM ? ModSounds.UI_SELECT : ModSounds.UI_CLICK);
             }
         }
 
@@ -618,6 +649,13 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                     draw.framed(x, y, w, h, 3, HoloStyle.CYAN, HoloStyle.CYAN, lit ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
                     graphics.flush();
                     label(HoloStyle.DARK_TEXT);
+                }
+                case ITEM -> {
+                    draw.button(x, y, w, h, on, lit);
+                    graphics.renderItem(stack, x + (w - ICON) / 2, y + (h - ICON) / 2);
+                    if (over) {
+                        tip = stack.getHoverName();
+                    }
                 }
                 case LINK -> {
                     draw.text(getMessage(), x, y + 2, w, 1F, lit ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);

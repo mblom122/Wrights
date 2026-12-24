@@ -90,6 +90,14 @@ public final class BlueprintNetwork {
         registrar.playToServer(UpgradePayloads.WrightAct.TYPE, UpgradePayloads.WrightAct.STREAM_CODEC, BlueprintNetwork::wrightAct);
         registrar.playToServer(UpgradePayloads.WrightName.TYPE, UpgradePayloads.WrightName.STREAM_CODEC, BlueprintNetwork::wrightName);
         registrar.playToServer(UpgradePayloads.WrightsTake.TYPE, UpgradePayloads.WrightsTake.STREAM_CODEC, BlueprintNetwork::wrightsTake);
+        registrar.playToServer(StoragePayloads.SetRole.TYPE, StoragePayloads.SetRole.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setRole((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.SetFilter.TYPE, StoragePayloads.SetFilter.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setFilter((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.SetWant.TYPE, StoragePayloads.SetWant.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setWant((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.SetPriority.TYPE, StoragePayloads.SetPriority.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setPriority((ServerPlayer) context.player(), payload)));
         registrar.playToServer(BlueprintPayloads.PlacedSwarmAsk.TYPE, BlueprintPayloads.PlacedSwarmAsk.STREAM_CODEC, BlueprintNetwork::placedSwarmAsk);
         registrar.playToServer(BlueprintPayloads.PlacedVisit.TYPE, BlueprintPayloads.PlacedVisit.STREAM_CODEC, BlueprintNetwork::placedVisit);
         registrar.playToServer(BlueprintPayloads.PlacedEdit.TYPE, BlueprintPayloads.PlacedEdit.STREAM_CODEC, BlueprintNetwork::placedEdit);
@@ -135,6 +143,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.PortGlow.TYPE, BlueprintPayloads.PortGlow.STREAM_CODEC, BlueprintNetwork::clientPortGlow);
         registrar.playToClient(UpgradePayloads.Answer.TYPE, UpgradePayloads.Answer.STREAM_CODEC, BlueprintNetwork::clientUpgradeAnswer);
         registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
+        registrar.playToClient(StoragePayloads.Tags.TYPE, StoragePayloads.Tags.STREAM_CODEC, BlueprintNetwork::clientStorageTags);
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
@@ -844,6 +853,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyWrightSpots(payload));
+    }
+
+    private static void clientStorageTags(StoragePayloads.Tags payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.StorageTool.hear(payload.tags()));
     }
 
     private static void clientPortEnergy(PortEnergySync payload, IPayloadContext context) {

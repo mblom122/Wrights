@@ -50,8 +50,10 @@ public final class WrightsClientState {
         MANAGE,
         INFO,
         LINK,
-        /** Mining: Quarry and Dig with me. Last, so the ordinals the server sends for the others stay put. */
-        MINE
+        /** Mining: Quarry and Dig with me. After the others, so the ordinals the server sends for them stay put. */
+        MINE,
+        /** Tagging chests for sorting. The server never sends it. */
+        STORAGE
     }
 
     public static Mode mode = Mode.NONE;
@@ -1174,6 +1176,15 @@ public final class WrightsClientState {
         rememberMode();
     }
 
+    /** Tagging chests: what each one is for when the wrights sort. Not kept as the last task between games. */
+    public static void enterStorage() {
+        leaveCapture();
+        mode = Mode.STORAGE;
+        clearBuildAims();
+        clearPortChestAim();
+        updateFlags();
+    }
+
     /** Mining mode. Dig with me always starts switched off. */
     public static void enterMine() {
         leaveCapture();
@@ -1245,6 +1256,7 @@ public final class WrightsClientState {
             case INFO -> 2;
             case LINK -> 3;
             case MINE -> 4;
+            case STORAGE -> 5;
             default -> -1;
         };
     }
@@ -1266,6 +1278,9 @@ public final class WrightsClientState {
         if (WrightsConfig.allowLink()) {
             count++;
         }
+        if (StorageTool.allowed()) {
+            count++;
+        }
         int[] modes = new int[Math.max(1, count)];
         int n = 0;
         if (WrightsConfig.showBuilding()) {
@@ -1279,6 +1294,9 @@ public final class WrightsClientState {
         }
         if (WrightsConfig.allowLink()) {
             modes[n++] = 3;
+        }
+        if (StorageTool.allowed()) {
+            modes[n++] = 5;
         }
         if (WrightsConfig.allowMining()) {
             modes[n++] = 4;
@@ -1306,6 +1324,7 @@ public final class WrightsClientState {
             case INFO -> 2;
             case LINK -> 3;
             case MINE -> 4;
+            case STORAGE -> 5;
             default -> -1;
         };
         int at = 0;
@@ -1329,6 +1348,8 @@ public final class WrightsClientState {
             enterInfo();
         } else if (next == 4) {
             enterMine();
+        } else if (next == 5) {
+            enterStorage();
         } else {
             enterLink();
         }
@@ -1544,7 +1565,7 @@ public final class WrightsClientState {
             // Client tasks (and Build) must not be wiped to Ready by a late CaptureCancel NONE sync.
             boolean keepTask = previous == Mode.JOBS || previous == Mode.MANAGE
                     || previous == Mode.INFO || previous == Mode.LINK
-                    || previous == Mode.MINE
+                    || previous == Mode.MINE || previous == Mode.STORAGE
                     || previous == Mode.BUILD;
             if (incoming == Mode.NONE && keepTask) {
                 cornerA = null;

@@ -122,6 +122,9 @@ public final class SelectionRenderer {
         if (!ControllerItem.isHeld(player)) {
             return;
         }
+        if (!minecraft.options.hideGui && !gui) {
+            StorageTags.draw(pose, buffers, camera, minecraft);
+        }
         float alpha = WrightsClientConfig.ghostAlpha();
         models.begin(alpha <= 0.004F ? 0 : WrightsConfig.ghostBudget(), rangeSqr());
         if (!capture) {
@@ -155,6 +158,7 @@ public final class SelectionRenderer {
                 && (WrightsClientState.bindSupply || WrightsClientState.portChestAim() || WrightsClientState.supplyBound)) {
             drawSupplyMarkers(pose, buffers, camera, minecraft);
         } else if (guiOk && (WrightsClientState.mode == WrightsClientState.Mode.LINK
+                || StorageTool.active()
                 || WrightsClientState.supplyHighlighting()
                 || MineTool.active() && (MineTool.bindAim || WrightsClientState.supplyBound))) {
             // Mining puts its drops in the same chest, so show it while you mine.
@@ -983,6 +987,7 @@ public final class SelectionRenderer {
         BlockPos bound = WrightsClientState.supplyBound ? WrightsClientState.supplyPos : null;
         BlockPos aim = WrightsClientState.bindSupply || WrightsClientState.portChestAim() || MineTool.bindAim
                 || WrightsClientState.mode == WrightsClientState.Mode.LINK
+                || StorageTool.active()
                 ? supplyTarget(minecraft)
                 : null;
         if (bound != null && !level.isLoaded(bound)) {

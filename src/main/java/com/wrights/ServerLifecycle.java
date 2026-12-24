@@ -70,5 +70,6 @@ public final class ServerLifecycle {
         com.wrights.power.CableNets.reset();
         com.wrights.logistics.StorageIndex.reset();
         com.wrights.logistics.HaulPlanner.reset();
+        com.wrights.logistics.StorageSync.reset();
     }
 }

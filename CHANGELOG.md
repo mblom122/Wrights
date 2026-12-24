@@ -107,6 +107,12 @@
   - Blocks a wright digs up, and blocks handed back by an undo or an exchange, go to the chest the tags point to: a request chest that is short of them, a storage chest picked for them, one that already holds them, one that takes anything. After that come the digital store and you, as before.
   - The material list counts the tagged chests too.
   - A port or player with only the old bound chest works as before.
+- **Tag chests with the controller.** Hold Shift and pick Wrights > Storage.
+  - Look at a chest: its name and its tag show, with a row of roles under them: Dump, Storage, Supply, Request and No tag. Scroll picks a role and a click sets it on the chest.
+  - Shift + right-click a tagged chest for its quick settings: what a storage chest takes (Remember, Pick or Any), what a request chest asks for and how many, its priority, and Remove tag. In Pick and Request you choose among the items you carry.
+  - While you hold the controller, each of your tagged chests near you shows a small tag over it: the role in its colour, and under it what the chest is for, such as "Iron Ingot, Gold Ingot +2", "Anything" or "Coal 64". A chest without a tag shows nothing.
+  - A wright on its way between two chests shows the item it carries.
+  - `/wrights storage` is still there for operators.
 
 ### Fixes
 

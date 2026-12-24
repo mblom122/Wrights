@@ -1,0 +1,89 @@
+package com.wrights.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+import com.wrights.logistics.ChestRole;
+import com.wrights.network.StoragePayloads;
+
+/** While the Storage task is on and a chest is looked at: its name, its tag, and the row of roles to scroll through. */
+final class StorageHud {
+    private static final float ROW_Y = 200F;
+    private static final float HEAD_Y = 146F;
+    private static final float STEP = 62F;
+    private static final float RADIUS = 20F;
+    private static final String[][] HINTS = {
+            {"hud.wrights.hold_key_scroll", "hud.wrights.storage_do_pick"},
+            {"hud.wrights.hold_key_click", "hud.wrights.storage_do_set"},
+            {"hud.wrights.storage_key_filter", "hud.wrights.storage_do_filter"}};
+
+    private StorageHud() {
+    }
+
+    /** False when no chest is looked at, and the ordinary lines of the task show instead. */
+    static boolean draw(GuiGraphics graphics, Minecraft minecraft) {
+        BlockPos pos = StorageTool.aimed(minecraft);
+        if (pos == null) {
+            return false;
+        }
+        float scale = Math.min(1F, Math.min(graphics.guiWidth() / (float) HoldMenuLayout.WIDTH, graphics.guiHeight() / (float) HoldMenuLayout.HEIGHT));
+        graphics.flush();
+        graphics.pose().pushPose();
+        graphics.pose().translate((graphics.guiWidth() - HoldMenuLayout.WIDTH * scale) / 2F, graphics.guiHeight() - HoldMenuLayout.HEIGHT * scale, 0F);
+        graphics.pose().scale(scale, scale, 1F);
+        HoloDraw draw = new HoloDraw(graphics);
+        float middle = HoldMenuLayout.WIDTH / 2F;
+        StoragePayloads.TagView tag = StorageTool.tagAt(pos);
+        head(draw, middle, minecraft.level.getBlockState(pos).getBlock().getName(), tag);
+        ChestRole[] roles = StorageTool.ROLES;
+        for (int i = 0; i < roles.length; i++) {
+            float x = middle + (i - (roles.length - 1) / 2F) * STEP;
+            boolean selected = i == StorageTool.picked();
+            draw.platform(x, ROW_Y, RADIUS, selected, false);
+            draw.hologram(StorageTool.icon(roles[i]), x, ROW_Y, 0.55F, selected, false, i);
+            float nameY = ROW_Y + RADIUS * HoldMenuLayout.SQUASH + 7;
+            draw.centered(Component.translatable(StorageTool.nameKey(roles[i])), x, nameY, STEP - 4, 1F,
+                    selected ? HoloStyle.TEXT : StorageTool.color(roles[i]));
+            // A line under the role the chest has now.
+            if (tag == null ? roles[i] == null : tag.role() == roles[i]) {
+                draw.rect(x - 14, nameY + 10, 28, 1, StorageTool.color(roles[i]));
+            }
+        }
+        hints(draw);
+        graphics.pose().popPose();
+        graphics.flush();
+        return true;
+    }
+
+    /** "Looking at: Chest", and under it what the chest is tagged as. */
+    private static void head(HoloDraw draw, float middle, Component block, StoragePayloads.TagView tag) {
+        Component looking = Component.translatable("hud.wrights.storage_looking", block);
+        MutableComponent now = Component.translatable(StorageTool.nameKey(tag == null ? null : tag.role()));
+        Component summary = tag == null ? null : StorageTool.summary(tag);
+        if (summary != null) {
+            now.append(": ").append(summary);
+        }
+        float width = Math.min(300F, Math.max(draw.font.width(looking), draw.font.width(now)) + 16F);
+        draw.framed(middle - width / 2, HEAD_Y, width, 24, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
+        draw.graphics.flush();
+        draw.centered(looking, middle, HEAD_Y + 3, width - 10, 1F, HoloStyle.TEXT);
+        draw.centered(now, middle, HEAD_Y + 13, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
+    }
+
+    /** The keys and what they do, in the corner where the Shift menu has them. */
+    private static void hints(HoloDraw draw) {
+        float y = 268F - 12F * HINTS.length;
+        for (int i = 0; i < HINTS.length; i++) {
+            Component key = Component.translatable(HINTS[i][0]);
+            int width = draw.font.width(key) + 6;
+            draw.rect(8, y, width, 11, i == 0 ? HoloStyle.CYAN : HoloStyle.KEY);
+            draw.graphics.flush();
+            draw.text(key, 11, y + 2, width, 1F, HoloStyle.DARK_TEXT);
+            draw.text(Component.translatable(HINTS[i][1]), 13 + width, y + 2, 172 - width, 1F, HoloStyle.TEXT);
+            y += 12F;
+        }
+    }
+}

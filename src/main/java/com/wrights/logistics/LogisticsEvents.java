@@ -26,12 +26,14 @@ public final class LogisticsEvents {
         }
         StorageIndex.tick(event.getServer());
         HaulPlanner.tick(event.getServer());
+        StorageSync.tick(event.getServer());
     }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             StorageNets.adoptPlayer(player);
+            StorageSync.forget(player);
         }
     }
 }
