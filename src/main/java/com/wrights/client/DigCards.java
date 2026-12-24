@@ -1,0 +1,244 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+
+import com.wrights.WrightsClientConfig;
+import com.wrights.WrightsConfig;
+import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.dig.DigGear;
+import com.wrights.dig.DigMode;
+import com.wrights.dig.DigPlan;
+import com.wrights.dig.DigPlan.Digger;
+import com.wrights.dig.DigRules;
+import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightModules;
+import com.wrights.drone.WrightTier;
+import com.wrights.energy.FusionCore;
+import com.wrights.energy.PortEnergy;
+import com.wrights.item.FreeWork;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
+
+/** The four ways to dig as cards, and under them the energy and the wrights the chosen one takes. */
+final class DigCards {
+    private static final int TOP = 91;
+    private static final int W = 105;
+    private static final int H = 92;
+    private static final Area BAR = new Area(24, 187, 280, 7);
+    private static final Area ENERGY = new Area(24, 196, 280, 9);
+    private static final Area WHO = new Area(24, 206, 280, 9);
+    private static final Area WHERE = new Area(24, 215, 280, 9);
+    private static final int TAKES = 0xFFFFA62B;
+
+    private DigCards() {
+    }
+
+    static Area card(int place) {
+        return new Area(24 + place * (W + 4), TOP, W, H);
+    }
+
+    static String key(DigMode mode, String what) {
+        return "menu.wrights.dig_" + mode.id() + what;
+    }
+
+    static String icon(DigMode mode) {
+        return switch (mode) {
+            case VOID -> "pit";
+            case KEEP -> "cube";
+            case FORTUNE -> "ore";
+            case SILK -> "box";
+        };
+    }
+
+    /** What the chosen way gives, drawn as items. */
+    private static List<Item> gives(DigMode mode) {
+        return switch (mode) {
+            case VOID -> List.of();
+            case KEEP -> List.of(Items.COBBLESTONE);
+            case FORTUNE -> List.of(Items.DIAMOND, Items.DIAMOND, Items.DIAMOND);
+            case SILK -> List.of(Items.DIAMOND_ORE);
+        };
+    }
+
+    /** Why a way of digging cannot be picked, or null. */
+    @Nullable
+    static Component lock(DigMode mode) {
+        if (!WrightsConfig.allowMineVoid() && !mode.special()) {
+            return mode == DigMode.VOID ? Component.translatable("menu.wrights.dig_off") : null;
+        }
+        ResearchNode node = missing(mode);
+        return node == null ? null : Research.needs(node);
+    }
+
+    @Nullable
+    private static ResearchNode missing(DigMode mode) {
+        Minecraft game = Minecraft.getInstance();
+        return DigRules.missing(mode, node -> Research.has(game == null ? null : game.player, node));
+    }
+
+    /** The wrights without a job, as the server would send them. */
+    private static List<Digger> free() {
+        Minecraft game = Minecraft.getInstance();
+        if (game == null || game.player == null) {
+            return List.of();
+        }
+        boolean creative = FreeWork.of(game.player);
+        List<Swarm.Unit> worn = com.wrights.drone.Wrightports.swarm(game.player).units();
+        boolean fusion = FusionCore.pays(game.player);
+        List<Digger> diggers = new ArrayList<>();
+        int number = 0;
+        for (Swarm.Unit unit : WrightHomes.nearby(game.player).units()) {
+            number++;
+            if (WrightsClientState.wrightFree(unit.id()) && unit.parts().complete()) {
+                WrightModules modules = WrightModules.of(unit);
+                diggers.add(new Digger(unit.name().isBlank() ? unit.title(number).getString() : unit.name(), unit.rotor(), creative ? WrightTier.APEX : unit.fabricator(), unit.core(),
+                        DigGear.level(modules, DigMode.FORTUNE), DigGear.level(modules, DigMode.SILK), creative || fusion && worn.contains(unit)));
+            }
+        }
+        return diggers;
+    }
+
+    private static WrightHomes.Nearby ports() {
+        Minecraft game = Minecraft.getInstance();
+        return game == null || game.player == null ? new WrightHomes.Nearby(List.of(), 0, 0) : WrightHomes.nearby(game.player);
+    }
+
+    /** About how long, or null when that cannot be told. */
+    @Nullable
+    static Component time(DigPlan plan) {
+        if (plan.ticks() < 0) {
+            return null;
+        }
+        if (plan.mode() == DigMode.VOID || plan.ticks() < 20) {
+            return Component.translatable("menu.wrights.dig_time_instant");
+        }
+        double seconds = plan.ticks() / 20.0;
+        if (seconds < 60) {
+            return Component.translatable("menu.wrights.dig_time_seconds", Math.round(seconds));
+        }
+        double minutes = seconds / 60;
+        return minutes < 120 ? Component.translatable("menu.wrights.dig_time_minutes", number(minutes)) : Component.translatable("menu.wrights.dig_time_hours", number(minutes / 60));
+    }
+
+    /** One decimal for small numbers, unless it is 0. */
+    static String number(double value) {
+        String text = String.format(Locale.ROOT, value < 9.95 ? "%.1f" : "%.0f", value);
+        return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
+    }
+
+    /** What stands in the way of the job, or null. */
+    @Nullable
+    static Component trouble(DigPlan plan, long stored) {
+        if (plan.crew().isEmpty()) {
+            return plan.mode().special() ? Component.translatable("menu.wrights.dig_nobody") : null;
+        }
+        return plan.energy() > stored ? Component.translatable("menu.wrights.dig_no_energy") : null;
+    }
+
+    private static Component fe(long amount) {
+        return PortEnergy.fe((int) Math.min(Integer.MAX_VALUE, amount));
+    }
+
+    /** @param blocks how many blocks the tool takes, or -1 */
+    static void parts(MenuParts parts, long blocks) {
+        List<Digger> free = free();
+        WrightHomes.Nearby ports = ports();
+        DigMode chosen = WrightsClientConfig.digMode();
+        for (DigMode mode : DigMode.values()) {
+            DigPlan plan = DigPlan.of(mode, blocks, free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy);
+            card(parts, plan, mode == chosen, ports.energy());
+            if (mode == chosen) {
+                below(parts, plan, ports);
+            }
+        }
+    }
+
+    private static void card(MenuParts parts, DigPlan plan, boolean on, long stored) {
+        DigMode mode = plan.mode();
+        Component lock = lock(mode);
+        Component time = time(plan);
+        Component trouble = trouble(plan, stored);
+        parts.add("way/" + mode.id(), card(mode.ordinal()), (draw, at, hover) -> {
+            boolean open = lock == null;
+            float middle = at.x() + at.w() / 2F;
+            draw.button(at.x(), at.y(), at.w(), at.h(), on && open, hover && open);
+            List<Item> gives = gives(mode);
+            if (gives.isEmpty()) {
+                draw.icon(icon(mode) + (open ? "_c" : "_g"), middle - 17, at.y() + 4, 34, 28, 1F);
+            }
+            for (int i = 0; i < gives.size(); i++) {
+                draw.item(gives.get(i).getDefaultInstance(), middle + (i - (gives.size() - 1) / 2F) * 17, at.y() + 18, gives.size() > 1 ? 18 : 24);
+            }
+            int bright = open ? HoloStyle.TEXT : HoloStyle.MUTED;
+            int soft = open ? HoloStyle.LIGHT_CYAN : HoloStyle.MUTED;
+            MenuParts.overItems(draw, () -> {
+                draw.centered(Component.translatable(key(mode, "")), middle, at.y() + 34, at.w() - 8, 1F, bright);
+                draw.centered(Component.translatable(key(mode, "_line")), middle, at.y() + 46, at.w() - 8, 0.85F, soft);
+                draw.centered(Component.translatable("menu.wrights.dig_each", fe(plan.each())), middle, at.y() + 58, at.w() - 8, 0.85F, soft);
+                if (!open) {
+                    draw.lock(at.x() + at.w() - 11, at.y() + 5);
+                    draw.centered(Component.translatable(missing(mode) == null ? "menu.wrights.dig_off" : "menu.wrights.dig_locked"), middle, at.y() + 80, at.w() - 8, 0.85F, HoloStyle.MUTED);
+                    return;
+                }
+                if (time != null) {
+                    draw.centered(time, middle, at.y() + 68, at.w() - 8, 0.85F, soft);
+                }
+                if (trouble != null) {
+                    draw.centered(trouble, middle, at.y() + 80, at.w() - 8, 0.85F, MenuParts.BAD);
+                }
+            });
+        }).click(() -> WrightsClientConfig.setDigMode(mode)).tip(Component.translatable(key(mode, "_tip"))).lock(lock);
+    }
+
+    private static void below(MenuParts parts, DigPlan plan, WrightHomes.Nearby ports) {
+        long takes = Math.max(0, plan.energy());
+        float full = ports.capacity() <= 0 ? 0F : Math.clamp(ports.energy() / (float) ports.capacity(), 0F, 1F);
+        float after = ports.capacity() <= 0 ? 0F : Math.clamp((ports.energy() - takes) / (float) ports.capacity(), 0F, 1F);
+        parts.add("energy", BAR, (draw, at, hover) -> {
+            draw.bar(at.x(), at.y(), at.w(), at.h(), 40, full, TAKES);
+            if (after > 0) {
+                draw.bar(at.x(), at.y(), at.w() * after, at.h(), Math.max(1, Math.round(40 * after)), 1F, HoloStyle.CYAN);
+            }
+        }).tip(Component.translatable("menu.wrights.dig_energy_tip"));
+        boolean short_ = takes > ports.energy();
+        Component energy = plan.crew().isEmpty() || plan.energy() < 0 ? Component.translatable("menu.wrights.dig_energy_now", fe(ports.energy()))
+                : takes == 0 ? Component.translatable("menu.wrights.dig_energy_free")
+                : short_ ? Component.translatable("menu.wrights.dig_energy_short", fe(takes - ports.energy()))
+                : Component.translatable("menu.wrights.dig_energy_left", fe(ports.energy() - takes));
+        parts.text(ENERGY, energy, 0.9F, short_ ? MenuParts.BAD : HoloStyle.TEXT);
+        parts.text(WHO, who(plan), 0.9F, plan.crew().isEmpty() ? MenuParts.BAD : HoloStyle.LIGHT_CYAN);
+    }
+
+    /** Which wrights go and how fast they are together. */
+    private static Component who(DigPlan plan) {
+        List<Digger> crew = plan.crew();
+        if (crew.isEmpty()) {
+            return Component.translatable(plan.mode().special() ? "message.wrights.no_gear_" + plan.mode().id() : "menu.wrights.tool_nobody");
+        }
+        String speed = number(plan.perSecond());
+        return switch (crew.size()) {
+            case 1 -> Component.translatable("menu.wrights.dig_who_one", crew.get(0).name(), speed);
+            case 2 -> Component.translatable("menu.wrights.dig_who_two", crew.get(0).name(), crew.get(1).name(), speed);
+            default -> Component.translatable("menu.wrights.dig_who_many", crew.get(0).name(), crew.get(1).name(), crew.size() - 2, speed);
+        };
+    }
+
+    /** Where the blocks go, or how to get them. */
+    static void where(MenuParts parts, MenuSetting.Line note) {
+        if (WrightsClientConfig.digMode() == DigMode.VOID && lock(DigMode.KEEP) != null) {
+            parts.text(WHERE, Component.translatable("menu.wrights.dig_need_keep"), 0.9F, TAKES);
+        } else {
+            note.add(parts, WHERE.x(), WHERE.y() - 1, WHERE.w());
+        }
+    }
+}

@@ -459,10 +459,12 @@ public final class WrightsGameTestsParts {
         helper.assertTrue(locked(player(helper), "copper_plating") == null, "Copper Plating is locked");
         for (int tier = 2; tier <= 5; tier++) {
             Set<ResearchNode> plating = tierNodes(tier, tier);
-            if (tier == 4) {
-                plating.add(ResearchNode.CARRY);
-                plating.add(ResearchNode.CRYSTAL_GENERATOR);
-                plating.add(ResearchNode.BEAM_LINKS);
+            // The modules of that age are made with it too.
+            switch (tier) {
+                case 2 -> plating.addAll(List.of(ResearchNode.FORTUNE_1, ResearchNode.SILK_TOUCH));
+                case 3 -> plating.add(ResearchNode.FORTUNE_2);
+                case 4 -> plating.addAll(List.of(ResearchNode.CARRY, ResearchNode.CRYSTAL_GENERATOR, ResearchNode.BEAM_LINKS));
+                default -> plating.add(ResearchNode.FORTUNE_3);
             }
             opens(helper, PLATINGS.get(tier - 1), node(PartSlot.CHASSIS, tier), plating);
         }

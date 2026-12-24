@@ -147,6 +147,20 @@ class ToolPageTest {
     }
 
     @Test
+    void everythingThatDigsHasTheFourWays() {
+        for (String tool : DIG) {
+            MenuParts parts = parts(page("dig", tool));
+            for (com.wrights.dig.DigMode mode : com.wrights.dig.DigMode.values()) {
+                assertEquals(!tool.equals("scan"), has(parts, "way/" + mode.id()), tool + " " + mode);
+            }
+            DIG.forEach(other -> assertTrue(has(parts, "rail/" + other), other));
+        }
+        // Nothing is researched in a unit test, so the blocks can only vanish.
+        assertTrue(part(parts(page("dig", "quarry")), "way/keep").locked());
+        assertFalse(part(parts(page("dig", "quarry")), "way/void").locked());
+    }
+
+    @Test
     void aLockedToolIsShownWithTheReason() {
         lock = "hud.wrights.lock_mining";
         var swap = part(parts(page("build", "shape")), "rail/swap");

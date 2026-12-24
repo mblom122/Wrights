@@ -25,6 +25,7 @@ A **Coal Generator** burns furnace fuel and makes power for what touches it, and
 
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
 - **Mining** unlocks Quarry, Tunnel and Stairs. Research Scanning after it to find and mine ores.
+- Digging clears the place and gives nothing at first. **Keep the Blocks** brings you what is dug. **Fortune** and **Silk Touch** make modules for single wrights, and **Own Pickaxe** lets a wright dig with the enchantments of a pickaxe you give it. A better build head digs faster, digs harder blocks and digs more of them at once.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
 - A new port starts empty. By default, it has four bays and can store 250,000 FE. Research and fit Wright Bay Upgrades and Energy Upgrades to reach ten bays and 1,000,000 FE. See [Wrightport energy](ENERGY.md) for modules, block costs and server settings.
 - Research **Carry** in the Tempest age to let a wright lift one block with everything in it and bring it along. See [Carry](#carry).

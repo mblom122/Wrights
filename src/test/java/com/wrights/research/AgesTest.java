@@ -18,13 +18,13 @@ class AgesTest {
     @Test
     void everyProjectHasItsAge() {
         List<Set<ResearchNode>> ages = List.of(
-                EnumSet.of(MODULES, SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS),
+                EnumSet.of(MODULES, SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS, KEEP_BLOCKS),
                 EnumSet.of(MIRROR, SCANNING, CHASSIS_RANGER, ROTOR_RANGER, FABRICATOR_RANGER, CORE_RANGER, KINETIC,
-                        ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL, WRIGHTS_CHESTS),
-                EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL, CHEST_SPACE_1),
+                        ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL, WRIGHTS_CHESTS, FORTUNE_1, SILK_TOUCH),
+                EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL, CHEST_SPACE_1, FORTUNE_2),
                 EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
                         ADVANCED_ASSEMBLER, HOTTER_BURN_3, TEMPEST_SOLAR_PANEL, CARRY, CRYSTAL_GENERATOR, BEAM_LINKS, CHEST_SPACE_2),
-                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL, RESONANCE_OVERDRIVE, BEAM_LINKS_2, CHEST_SPACE_3));
+                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL, RESONANCE_OVERDRIVE, BEAM_LINKS_2, CHEST_SPACE_3, FORTUNE_3, TOOL_SLOT));
         int all = 0;
         for (int age = 1; age <= Ages.LAST; age++) {
             assertEquals(ages.get(age - 1), new HashSet<>(ofAge(age)), "age " + age);
@@ -63,7 +63,7 @@ class AgesTest {
     @Test
     void aProjectOpensTheOnesThatNeedIt() {
         assertEquals(List.of(CHASSIS_VECTOR, ASSEMBLER_FAST_1), CHASSIS_RANGER.opens());
-        assertEquals(List.of(SCANNING), MINING.opens());
+        assertEquals(List.of(SCANNING, KEEP_BLOCKS), MINING.opens());
         assertEquals(List.of(FUSION_CORE), CORE_APEX.opens());
         assertTrue(FUSION_CORE.opens().isEmpty());
     }
@@ -98,7 +98,8 @@ class AgesTest {
         for (String id : ("shape blueprints exchange mirror mining modules scanning chassis_ranger chassis_vector chassis_tempest chassis_apex"
                 + " assembler_fast_1 assembler_fast_2 rotor_ranger rotor_vector rotor_tempest rotor_apex fabricator_ranger fabricator_vector fabricator_tempest"
                 + " fabricator_apex core_ranger core_vector core_tempest core_apex port_mk1 solar kinetic energy_upgrade_1 energy_upgrade_2 energy_upgrade_3"
-                + " bay_upgrade_1 bay_upgrade_2 bay_upgrade_3 research_lab advanced_assembler assembler_hyper fusion_core hotter_burn_1 hotter_burn_2 hotter_burn_3 carry").split(" ")) {
+                + " bay_upgrade_1 bay_upgrade_2 bay_upgrade_3 research_lab advanced_assembler assembler_hyper fusion_core hotter_burn_1 hotter_burn_2 hotter_burn_3 carry"
+                + " keep_blocks fortune_1 fortune_2 fortune_3 silk_touch tool_slot").split(" ")) {
             assertTrue(byId(id) != null || !retired(id).isEmpty(), id);
         }
         assertEquals(count(), java.util.Arrays.stream(values()).map(ResearchNode::id).distinct().count());
@@ -117,24 +118,24 @@ class AgesTest {
 
     @Test
     void threeQuartersAreRoundedUp() {
-        assertEquals(6, Ages.needed(1, 75), "Of the seven that can be researched");
-        assertEquals(11, Ages.needed(2, 75));
-        assertEquals(8, Ages.needed(3, 75), "Of ten, with Chest Space I");
+        assertEquals(6, Ages.needed(1, 75), "Of the eight that can be researched");
+        assertEquals(12, Ages.needed(2, 75));
+        assertEquals(9, Ages.needed(3, 75), "Of eleven, with Chest Space I and Fortune II");
         assertEquals(10, Ages.needed(4, 75), "Of thirteen, with Chest Space II");
-        assertEquals(7, Ages.needed(1, 100));
+        assertEquals(8, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));
-        assertEquals(7, Ages.needed(1, 400));
+        assertEquals(8, Ages.needed(1, 400));
     }
 
     /** Whoever had found enough with Controller Modules among them still has. */
     @Test
     void aProjectThatIsGoneIsNotCountedAndClosesNoAge() {
-        var seven = EnumSet.of(SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS);
-        assertEquals(7, Ages.found(1, ResearchSet.of(seven.toArray(ResearchNode[]::new)).with(MODULES)));
-        for (var without : seven) {
-            var six = EnumSet.copyOf(seven);
-            six.remove(without);
-            assertTrue(Ages.found(1, ResearchSet.of(six.toArray(ResearchNode[]::new)).with(MODULES)) >= Ages.needed(1, 75), "Without " + without);
+        var all = EnumSet.of(SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS, KEEP_BLOCKS);
+        assertEquals(8, Ages.found(1, ResearchSet.of(all.toArray(ResearchNode[]::new)).with(MODULES)));
+        for (var without : all) {
+            var rest = EnumSet.copyOf(all);
+            rest.remove(without);
+            assertTrue(Ages.found(1, ResearchSet.of(rest.toArray(ResearchNode[]::new)).with(MODULES)) >= Ages.needed(1, 75), "Without " + without);
         }
     }
 

@@ -23,21 +23,9 @@ class ResearchMapLayoutTest {
         return new ArrayList<>(NODES.stream().map(Project::of).toList());
     }
 
-    /** Today's projects and the ones planned for digging. */
-    private static List<Project> withDigging() {
-        var more = projects();
-        plan(more, new Project("keep_blocks", Branch.DIGGING, 1, List.of("mining")));
-        plan(more, new Project("fortune_1", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
-        plan(more, new Project("silk_touch", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
-        plan(more, new Project("fortune_2", Branch.DIGGING, 3, List.of("fortune_1")));
-        plan(more, new Project("fortune_3", Branch.DIGGING, 5, List.of("fortune_2")));
-        plan(more, new Project("tool_slot", Branch.DIGGING, 5, List.of("fortune_3", "silk_touch")));
-        return more;
-    }
-
     /** With the ones for power too, which has a slice of its own. */
     static List<Project> withPower() {
-        var more = withDigging();
+        var more = projects();
         plan(more, new Project("hotter_burn_1", Branch.POWER, 2, List.of()));
         plan(more, new Project("hotter_burn_2", Branch.POWER, 3, List.of("hotter_burn_1")));
         plan(more, new Project("hotter_burn_3", Branch.POWER, 4, List.of("hotter_burn_2")));
@@ -132,7 +120,6 @@ class ResearchMapLayoutTest {
     @Test
     void everyProjectHasItsOwnPlaceInItsRingAndSlice() {
         check(projects());
-        check(withDigging());
         check(withPower());
         check(withAll());
     }
@@ -189,8 +176,6 @@ class ResearchMapLayoutTest {
     @Test
     void linesNeverCross() {
         assertEquals(0, crossings(projects()));
-        // Fortune I and Silk Touch both need the same two projects. Two and two always cross once.
-        assertEquals(1, crossings(withDigging()));
     }
 
     @Test

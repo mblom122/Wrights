@@ -279,6 +279,10 @@ public final class CrewRoster {
             BlueprintNetwork.syncJobs(player);
             return;
         }
+        if (add && refuseGear(player, job, unit)) {
+            BlueprintNetwork.syncJobs(player);
+            return;
+        }
         if (add && claimedByOther(player, library, job.id(), unitId)) {
             Messages.actionBar(player, "message.wrights.drones_busy");
             BlueprintNetwork.syncJobs(player);
@@ -338,6 +342,10 @@ public final class CrewRoster {
         }
         if (target != null && carries(player, unitId)) {
             Messages.actionBar(player, "message.wrights.drones_busy");
+            BlueprintNetwork.syncJobs(player);
+            return;
+        }
+        if (target != null && refuseGear(player, target, WrightHomes.findUnit(player, unitId))) {
             BlueprintNetwork.syncJobs(player);
             return;
         }
@@ -549,7 +557,7 @@ public final class CrewRoster {
         }
         for (Swarm.Unit unit : swarm.units()) {
             if (unit.id().equals(unitId)) {
-                return !unit.parts().complete();
+                return !unit.parts().complete() || !suits(job, unit);
             }
         }
         return false;
@@ -674,7 +682,7 @@ public final class CrewRoster {
                 if (ids.size() >= quota || ids.contains(id) || onAnotherJob(player, library, job.id(), id)) {
                     continue;
                 }
-                if (!canJoin(player, level, job, drone.homePort(), owed)) {
+                if (!suits(job, WrightHomes.findUnit(player, id)) || !canJoin(player, level, job, drone.homePort(), owed)) {
                     continue;
                 }
                 DroneFleet.releaseHomeWaiter(player, library, id, job.id());
@@ -759,7 +767,70 @@ public final class CrewRoster {
         boolean playerFirst = com.wrights.blueprint.BlueprintSessions.get(player).portPlayerFirst();
         BlockPos[] box = JobManager.jobBox(job);
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
-        return WrightHomes.freeFor(player, level, box[0], box[1], near, playerFirst, id -> !claimedByOther(player, library, job.id(), id), limit);
+        boolean picky = job.keepsBlocks();
+        List<WrightHomes.FreeWright> free = WrightHomes.freeFor(player, level, box[0], box[1], near, playerFirst,
+                id -> !claimedByOther(player, library, job.id(), id), picky ? Integer.MAX_VALUE : limit);
+        if (!picky) {
+            return free;
+        }
+        List<WrightHomes.FreeWright> able = free.stream().filter(unit -> suits(job, unit.unit())).toList();
+        if (able.size() <= limit) {
+            return able;
+        }
+        // Not all of them go. Those that get something out of the hardest block go first, and no better ones than that takes.
+        int needed = toolNeeded(library, job);
+        return able.stream().sorted(java.util.Comparator.comparingInt(unit -> -Math.min(needed, WrightTier.clamp(unit.unit().fabricator()))))
+                .limit(limit).toList();
+    }
+
+    /** The lowest build head that gets something out of every block of a digging job. A block no wright can dig does not count. */
+    private static int toolNeeded(SchematicLibrary library, BuildJob job) {
+        Schematic schematic = job.schematicId() == null ? null : library.schematic(job.schematicId()).orElse(null);
+        int needed = WrightTier.SCOUT;
+        for (int i = 0; schematic != null && i < schematic.blockCount() && needed < WrightTier.TEMPEST; i++) {
+            Schematic.Entry entry = schematic.entry(i);
+            for (int tier = needed; tier <= WrightTier.TEMPEST; tier++) {
+                if (com.wrights.dig.DigSpeed.canHarvest(entry.state(), tier)) {
+                    needed = tier;
+                    break;
+                }
+            }
+        }
+        return needed;
+    }
+
+    /** Only wrights with Fortune or Silk Touch can work on it. */
+    static boolean needsGear(BuildJob job) {
+        return job.digMode() != null && job.digMode().special();
+    }
+
+    private static boolean suits(BuildJob job, Swarm.Unit unit) {
+        return unit != null && job.suits(com.wrights.drone.WrightModules.of(unit));
+    }
+
+    /** False, with a word to the player, when that wright lacks what the job digs with. */
+    private static boolean refuseGear(ServerPlayer player, BuildJob job, Swarm.Unit unit) {
+        if (unit == null || suits(job, unit)) {
+            return false;
+        }
+        Messages.actionBar(player, noGearKey(job));
+        return true;
+    }
+
+    static String noGearKey(BuildJob job) {
+        return "message.wrights.no_gear_" + job.digMode().id();
+    }
+
+    /** Whether the player's wrights that can reach the build, busy or not, all lack what the job digs with. */
+    private static boolean gearMissing(ServerPlayer player, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (!needsGear(job) || level == null) {
+            return false;
+        }
+        BlockPos[] box = JobManager.jobBox(job);
+        List<WrightHomes.FreeWright> all = WrightHomes.freeFor(player, level, box[0], box[1],
+                WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]), false, id -> true, Integer.MAX_VALUE);
+        return !all.isEmpty() && all.stream().noneMatch(unit -> suits(job, unit.unit()));
     }
 
     private static List<UUID> pickResume(ServerPlayer player, SchematicLibrary library, BuildJob job, int wanted) {
@@ -779,6 +850,9 @@ public final class CrewRoster {
             BlockPos[] box = JobManager.jobBox(job);
             boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
             for (WrightHomes.FreeWright free : WrightHomes.freeFor(player, level, box[0], box[1], near, true, id -> !claimedByOther(player, library, job.id(), id), Integer.MAX_VALUE)) {
+                if (!suits(job, free.unit())) {
+                    continue;
+                }
                 if (free.personal()) {
                     personal.add(free);
                 } else {
@@ -876,7 +950,7 @@ public final class CrewRoster {
 
     private static void fitCrew(ServerPlayer player, SchematicLibrary library, BuildJob job, List<UUID> ids) {
         List<Integer> rotors = new ArrayList<>();
-        List<com.wrights.drone.Loadout> fitted = new ArrayList<>();
+        List<Swarm.Unit> fitted = new ArrayList<>();
         List<UUID> kept = new ArrayList<>();
         List<BlockPos> homes = new ArrayList<>();
         int bestFabricator = WrightTier.BASIC;
@@ -889,7 +963,7 @@ public final class CrewRoster {
             }
             rotors.add(WrightTier.clamp(found.unit().rotor()));
             int fabricator = WrightTier.clamp(found.unit().fabricator());
-            fitted.add(found.unit().parts());
+            fitted.add(found.unit());
             bestFabricator = Math.max(bestFabricator, fabricator);
             kept.add(unitId);
             homes.add(found.homePort());
@@ -1086,7 +1160,8 @@ public final class CrewRoster {
             job.setPaused(true);
             dirty = true;
             tellNoCrew(player, job, true);
-            if (crewGap(player, job) != CrewGap.NONE_AVAILABLE) {
+            CrewGap gap = crewGap(player, job);
+            if (gap != CrewGap.NONE_AVAILABLE && gap != CrewGap.NO_GEAR) {
                 glowClosestPort(player, player.getServer().getLevel(job.dimension()), job.min());
             }
             BlueprintNetwork.syncJobs(player);
@@ -1101,7 +1176,9 @@ public final class CrewRoster {
     enum CrewGap {
         OUT_OF_RANGE,
         NONE_AVAILABLE,
-        PORT_EMPTY
+        PORT_EMPTY,
+        /** None that can reach it has the Fortune or Silk Touch it digs with. */
+        NO_GEAR
     }
 
     static void tellNoCrew(ServerPlayer player, BuildJob job, boolean paused) {
@@ -1149,6 +1226,7 @@ public final class CrewRoster {
         return switch (crewGap(player, job)) {
             case NONE_AVAILABLE -> paused ? "message.wrights.paused_none_available" : "message.wrights.none_available";
             case PORT_EMPTY -> paused ? "message.wrights.paused_port_empty" : "message.wrights.port_empty";
+            case NO_GEAR -> noGearKey(job);
             case OUT_OF_RANGE -> paused ? "message.wrights.paused_none_in_range" : "message.wrights.none_in_range";
         };
     }
@@ -1178,6 +1256,12 @@ public final class CrewRoster {
         WrightHomes.Reach reach = WrightHomes.reach(player, level, box[0], box[1], near, id -> !claimedByOther(player, library, job.id(), id));
         int owned = (near ? reach.personal() : 0) + reach.portWrights();
         int free = (near ? reach.personalFree() : 0) + reach.portFree();
+        if (gearMissing(player, job)) {
+            return CrewGap.NO_GEAR;
+        }
+        if (needsGear(job) && owned > 0) {
+            return CrewGap.NONE_AVAILABLE;
+        }
         if (owned > 0 && free == 0) {
             return CrewGap.NONE_AVAILABLE;
         }
@@ -1207,6 +1291,9 @@ public final class CrewRoster {
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         WrightHomes.Reach reach = WrightHomes.reach(player, level, box[0], box[1], near, id -> true);
         if ((near ? reach.personal() : 0) + reach.portWrights() > 0) {
+            if (gearMissing(player, job)) {
+                return noGearKey(job);
+            }
             // Shape jobs may start without storage, so only jobs that go through assignCrew are held back by it.
             if (job.kind() == BuildJob.Kind.SHAPE) {
                 return null;
@@ -1294,7 +1381,8 @@ public final class CrewRoster {
                 Messages.actionBar(player, "message.wrights.port_need_supply");
             } else {
                 tellNoCrew(player, job, false);
-                if (crewGap(player, job) != CrewGap.NONE_AVAILABLE) {
+                CrewGap gap = crewGap(player, job);
+                if (gap != CrewGap.NONE_AVAILABLE && gap != CrewGap.NO_GEAR) {
                     glowClosestPort(player, level, job.min());
                 }
             }
@@ -1334,7 +1422,7 @@ public final class CrewRoster {
         job.setCrewUnits(ids);
         for (int i = 0; i < job.hands().size() && i < units.size(); i++) {
             job.hands().get(i).homePort = units.get(i).homePort();
-            job.hands().get(i).fit(units.get(i).unit().parts());
+            job.hands().get(i).fit(units.get(i).unit());
         }
         job.setCrewQuota(ids.size());
         job.refreshCrewSource();

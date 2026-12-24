@@ -9,12 +9,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
+import com.wrights.dig.DigMode;
 import com.wrights.energy.PortEnergy;
 import com.wrights.network.BlueprintPayloads;
 
 /**
  * Shift+right-click in Mining: quick settings for the mode you are in. Pick a Dig or Ores mode, set its
- * size (Quarry box, Tunnel, Stairs steps and headroom), Stairs up or down, the Mine ores tunnel, Void,
+ * size (Quarry box, Tunnel, Stairs steps and headroom), Stairs up or down, the Mine ores tunnel, the way to dig,
  * and the chest the drops go into.
  */
 public class MineTweakScreen extends QuickEditScreen {
@@ -79,12 +80,15 @@ public class MineTweakScreen extends QuickEditScreen {
 
     private void drops() {
         boolean voids = WrightsClientConfig.mineVoid();
-        if (WrightsConfig.allowMineVoid()) {
-            choice("screen.wrights.quick_edit_mined", "menu.wrights.mine_void_hint",
-                    new Option("menu.wrights.mine_keep_drops", !voids, () -> WrightsClientConfig.setMineVoid(false)),
-                    new Option("menu.wrights.mine_void", voids, () -> WrightsClientConfig.setMineVoid(true)));
+        List<Tile> ways = new ArrayList<>();
+        for (DigMode way : DigMode.values()) {
+            ways.add(new Tile(DigCards.key(way, "_short"), DigCards.icon(way), WrightsClientConfig.digMode() == way,
+                    DigCards.lock(way) == null ? null : DigCards.key(way, "_lock"), () -> WrightsClientConfig.setDigMode(way)));
         }
-        if (voids) {
+        tiles(ways);
+        if (voids && DigCards.lock(DigMode.KEEP) != null) {
+            info(Component.translatable("menu.wrights.dig_need_keep"), null, null);
+        } else if (voids) {
             info(Component.translatable("menu.wrights.mine_drops_void"), "menu.wrights.mine_drops_hint", null);
         } else if (WrightsClientState.supplyBound && WrightsClientState.supplyPos != null) {
             BlockPos chest = WrightsClientState.supplyPos;

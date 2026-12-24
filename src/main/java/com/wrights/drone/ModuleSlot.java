@@ -8,6 +8,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.item.WrightModuleItem;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 
 /** The three places for a module on a wright, the same on every tier. Each takes one item of its own kind. */
 public enum ModuleSlot {
@@ -40,8 +42,7 @@ public enum ModuleSlot {
 
     /** Whether anything that goes in it works for this player now. On both sides. */
     public boolean open(Player player) {
-        // Nothing uses a tool yet.
-        return this != TOOL && Arrays.stream(WrightModuleItem.Kind.values()).anyMatch(kind -> kind.slot() == this && kind.works(player));
+        return this == TOOL ? Research.has(player, ResearchNode.TOOL_SLOT) : Arrays.stream(WrightModuleItem.Kind.values()).anyMatch(kind -> kind.slot() == this && kind.works(player));
     }
 
     /** The slots a screen shows for a wright, in order: those that are open, and any other with something in it, so that it can be taken out. */

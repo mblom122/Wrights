@@ -35,6 +35,10 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.SWARM_THREAD.get());
                 output.accept(ModItems.RESONANCE_CRYSTAL.get());
                 output.accept(ModItems.CARRY_MODULE.get());
+                output.accept(ModItems.FORTUNE_MODULE_1.get());
+                output.accept(ModItems.FORTUNE_MODULE_2.get());
+                output.accept(ModItems.FORTUNE_MODULE_3.get());
+                output.accept(ModItems.SILK_TOUCH_MODULE.get());
                 output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
                 output.accept(ModItems.ENERGY_UPGRADE.get());
                 output.accept(ModItems.BAY_UPGRADE.get());

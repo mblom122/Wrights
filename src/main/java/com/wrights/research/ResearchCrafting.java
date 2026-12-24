@@ -169,6 +169,15 @@ public final class ResearchCrafting {
             // The Carry Module is made of these, and its project needs no project for a Tempest part.
             any.add(ResearchNode.CARRY);
         }
+        // The digging modules are made with the plating of their age.
+        if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.RANGER - 1).get()) {
+            any.add(ResearchNode.FORTUNE_1);
+            any.add(ResearchNode.SILK_TOUCH);
+        } else if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.VECTOR - 1).get()) {
+            any.add(ResearchNode.FORTUNE_2);
+        } else if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.APEX - 1).get()) {
+            any.add(ResearchNode.FORTUNE_3);
+        }
         if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.TEMPEST - 1).get() || item == ModItems.LIFT_COIL.get()) {
             // So is the Crystal Generator.
             any.add(ResearchNode.CRYSTAL_GENERATOR);

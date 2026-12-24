@@ -381,7 +381,7 @@ public final class WrightsGameTestsMeasure {
 
     /** Jobs only run for players on the list. The server cannot sync a fake player, so it is there for the job tick only. */
     @SuppressWarnings("unchecked")
-    private static void online(ServerPlayer player, boolean on) {
+    static void online(ServerPlayer player, boolean on) {
         try {
             var list = player.getServer().getPlayerList();
             var players = PlayerList.class.getDeclaredField("players");

@@ -547,7 +547,7 @@ public final class DroneFleet {
                 continue;
             }
             int cap = WrightsConfig.maxWrightsPerJob(job);
-            if (job.crewUnits().size() >= cap || !CrewRoster.coversJob(player, job, hand.homePort)) {
+            if (job.crewUnits().size() >= cap || !job.suits(hand.modules()) || !CrewRoster.coversJob(player, job, hand.homePort)) {
                 continue;
             }
             ServerLevel level = server.getLevel(job.dimension());

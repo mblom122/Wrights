@@ -107,7 +107,15 @@ public enum ResearchNode {
     /** One more row of slots in each of the mod's own chests, for each of them: 36, 45 and 54 slots. */
     CHEST_SPACE_1("chest_space_1", Branch.STORAGE, 3, Group.CHEST_SPACE, 1, 12, WRIGHTS_CHESTS),
     CHEST_SPACE_2("chest_space_2", Branch.STORAGE, 4, Group.CHEST_SPACE, 2, 20, CHEST_SPACE_1),
-    CHEST_SPACE_3("chest_space_3", Branch.STORAGE, 5, Group.CHEST_SPACE, 3, 32, CHEST_SPACE_2);
+    CHEST_SPACE_3("chest_space_3", Branch.STORAGE, 5, Group.CHEST_SPACE, 3, 32, CHEST_SPACE_2),
+
+    /** Digging that gives the blocks, the modules that change what they give, and last the wright's own pickaxe. */
+    KEEP_BLOCKS("keep_blocks", Branch.DIGGING, 1, Group.TOOLS, 0, 4, MINING),
+    FORTUNE_1("fortune_1", Branch.DIGGING, 2, Group.TOOLS, 0, 8, KEEP_BLOCKS),
+    SILK_TOUCH("silk_touch", Branch.DIGGING, 2, Group.TOOLS, 0, 8, KEEP_BLOCKS),
+    FORTUNE_2("fortune_2", Branch.DIGGING, 3, Group.TOOLS, 0, 12, FORTUNE_1),
+    FORTUNE_3("fortune_3", Branch.DIGGING, 5, Group.TOOLS, 0, 24, FORTUNE_2),
+    TOOL_SLOT("tool_slot", Branch.DIGGING, 5, Group.TOOLS, 0, 32, FORTUNE_3, SILK_TOUCH);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {

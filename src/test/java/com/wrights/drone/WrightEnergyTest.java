@@ -53,12 +53,12 @@ class WrightEnergyTest {
         int[] voided = new int[6];
         for (int tier = WrightTier.BASIC; tier <= WrightTier.APEX; tier++) {
             place[tier] = WrightTier.energyCost(75, tier, tier, tier);
-            mine[tier] = WrightTier.energyCost(125, tier, tier, tier);
-            voided[tier] = WrightTier.energyCost(250, tier, tier, tier);
+            mine[tier] = WrightTier.energyCost(200, tier, tier, tier);
+            voided[tier] = WrightTier.energyCost(100, tier, tier, tier);
         }
         assertArrayEquals(new int[] {75, 83, 94, 105, 120, 135}, place);
-        assertArrayEquals(new int[] {125, 138, 157, 175, 200, 225}, mine);
-        assertArrayEquals(new int[] {250, 275, 313, 350, 400, 450}, voided);
+        assertArrayEquals(new int[] {200, 220, 250, 280, 320, 360}, mine);
+        assertArrayEquals(new int[] {100, 110, 125, 140, 160, 180}, voided);
     }
 
     @Test

@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -45,7 +44,7 @@ enum WrightStatus {
         return Component.translatable("screen.wrights.status_" + name().toLowerCase(java.util.Locale.ROOT));
     }
 
-    /** @param hold what holds the whole job back, @param homeward seen on its way home, @param digs there is a block where it works, and it brings none */
+    /** @param hold what holds the whole job back, @param homeward seen on its way home, @param digs it takes blocks away */
     static WrightStatus of(@Nullable CrewHand hand, int hold, boolean homeward, boolean digs) {
         if (hand == null || !hand.out()) {
             return homeward ? HOMEWARD : READY;
@@ -67,15 +66,6 @@ enum WrightStatus {
         WrightSpot spot = WrightsClientState.wrightSpot(wright);
         JobLine job = JobCrew.jobOf(wright);
         CrewHand hand = job == null ? null : job.crewHand(wright);
-        return of(hand, job == null ? 0 : job.hold(), hand == null || spot != null && spot.state() == 1, digs(job, hand));
-    }
-
-    private static boolean digs(@Nullable JobLine job, @Nullable CrewHand hand) {
-        var level = Minecraft.getInstance().level;
-        if (job == null || hand == null || level == null || hand.block() != null && !hand.block().isEmpty() || hand.target() == null
-                || hand.target().equals(BlockPos.ZERO) || !level.dimension().location().toString().equals(job.dimension())) {
-            return false;
-        }
-        return level.isLoaded(hand.target()) && !level.getBlockState(hand.target()).isAir();
+        return of(hand, job == null ? 0 : job.hold(), hand == null || spot != null && spot.state() == 1, hand != null && hand.digs());
     }
 }

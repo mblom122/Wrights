@@ -88,7 +88,7 @@ public final class WrightsGameTestsModules {
                 Supplier<Swarm> now = () -> personal ? Swarm.from(player.getInventory().getItem(8)) : port.swarm();
                 Runnable body = () -> {
                     player.getInventory().setItem(3, module(2));
-                    player.getInventory().setItem(4, new ItemStack(Items.DIAMOND_PICKAXE));
+                    player.getInventory().setItem(4, new ItemStack(Items.DIAMOND_SHOVEL));
                     helper.assertTrue(!WrightActions.putModule(player, home, wright, ModuleSlot.WORK, 4) && !WrightActions.putModule(player, home, wright, ModuleSlot.MINING, 3)
                             && !WrightActions.putModule(player, home, wright, ModuleSlot.TOOL, 4) && !WrightActions.putModule(player, home, wright, ModuleSlot.WORK, 5)
                             && !WrightActions.putModule(player, home, wright, ModuleSlot.WORK, 5000) && now.get().equals(swarm) && modules(player) == 2, way + ", took what does not belong");

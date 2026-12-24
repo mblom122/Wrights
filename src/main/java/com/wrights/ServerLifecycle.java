@@ -30,6 +30,7 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
         resetCaches();
+        WrightsConfig.movePrices();
         if (WrightsConfig.allowGlobal()) {
             GlobalBlueprintStore.reload();
         }
@@ -38,6 +39,7 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         GlobalBlueprintStore.flushPending();
+        com.wrights.dig.DigCracks.forget();
         resetCaches();
     }
 

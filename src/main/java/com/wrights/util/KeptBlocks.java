@@ -37,6 +37,35 @@ public final class KeptBlocks {
         return special(state) || state.hasBlockEntity() || state.getBlock() instanceof EntityBlock;
     }
 
+    /** Digging leaves what {@link #fromDigging(BlockState)} says, and what something with contents or words hangs on. */
+    public static boolean fromDigging(Level level, BlockPos pos) {
+        return fromDigging(level.getBlockState(pos)) || holdsUp(level, pos);
+    }
+
+    /** Whether a block beside this one would fall without it, and lose what it holds: a sign with words, most often. */
+    private static boolean holdsUp(Level level, BlockPos pos) {
+        BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
+        for (Direction side : Direction.values()) {
+            beside.setWithOffset(pos, side);
+            if (!level.isLoaded(beside)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(beside);
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            BlockPos there = beside.immutable();
+            try {
+                if (state.canSurvive(level, there) && !state.canSurvive(new WithoutBlock(level, pos), there) && holdsData(level, there, state)) {
+                    return true;
+                }
+            } catch (RuntimeException | LinkageError unreadable) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Whether a block holds anything a fresh one of its kind does not: items, fluid, energy, text or settings.
      * One that can't be read counts as holding something.

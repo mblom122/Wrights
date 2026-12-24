@@ -64,6 +64,10 @@ public final class ResearchLedger extends SavedData {
             if (progress.age() > Ages.BASIC_LAB || !entry.contains("age") && !progress.mask().isEmpty()) {
                 progress.finish(ResearchNode.RESEARCH_LAB);
             }
+            // Quarries gave their blocks before that was a project of its own.
+            if (!entry.getBoolean("digging") && ResearchNode.MINING.done(progress.mask())) {
+                progress.finish(ResearchNode.KEEP_BLOCKS);
+            }
             progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
             progress.line().restore(entry.getString("target"), entry.getList("queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList());
             ledger.players.put(entry.getUUID("id"), progress);
@@ -96,6 +100,7 @@ public final class ResearchLedger extends SavedData {
             saved.put("done", done);
             saved.put("points", points);
             saved.putInt("age", progress.age());
+            saved.putBoolean("digging", true);
             saved.putInt("built", progress.built());
             saved.putBoolean("flown", progress.flown());
             if (progress.line().target() != null) {

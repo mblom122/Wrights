@@ -416,11 +416,20 @@ public final class WrightsConfig {
             .comment("Forge Energy to exchange one block.")
             .defineInRange("energyExchange", 150, 0, 1_000_000);
     public static final ModConfigSpec.IntValue ENERGY_MINE = BUILDER
-            .comment("Forge Energy to mine one block.")
-            .defineInRange("energyMine", 125, 0, 1_000_000);
+            .comment("Forge Energy to dig one block and keep it.")
+            .defineInRange("energyMine", 200, 0, 1_000_000);
     public static final ModConfigSpec.IntValue ENERGY_VOID = BUILDER
             .comment("Forge Energy to void one block. Added on top of a place when the cell is cleared first.")
-            .defineInRange("energyVoid", 250, 0, 1_000_000);
+            .defineInRange("energyVoid", 100, 0, 1_000_000);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ENERGY_FORTUNE = BUILDER
+            .comment("Forge Energy to dig one block with Fortune I, II and III.")
+            .defineList("energyFortune", List.of(500, 600, 700), () -> 0, WrightsConfig::ageNumber);
+    public static final ModConfigSpec.IntValue ENERGY_SILK = BUILDER
+            .comment("Forge Energy to dig one block with Silk Touch.")
+            .defineInRange("energySilk", 800, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue ENERGY_PRICES = BUILDER
+            .comment("Leave this alone. It remembers that energyMine and energyVoid have been moved to their new defaults once.")
+            .defineInRange("energyPrices", 0, 0, 1);
     public static final ModConfigSpec.IntValue ENERGY_SCAN = BUILDER
             .comment(
                     "Forge Energy for one scan pulse. Paid at once from the energy the player carries:",
@@ -688,12 +697,71 @@ public final class WrightsConfig {
         return Math.max(1, Math.min(blockCap, Math.min(stations, columns)));
     }
 
+    /**
+     * Once for each world: a price that is still the old default (125 to mine, 250 to void) becomes the new one. A price
+     * the owner of the server chose stays.
+     */
+    public static void movePrices() {
+        if (movedPrices()) {
+            SPEC.save();
+        }
+    }
+
+    /** Moves them without writing the file. False when that was done before. */
+    public static boolean movedPrices() {
+        if (ENERGY_PRICES.get() > 0) {
+            return false;
+        }
+        if (ENERGY_MINE.get() == 125) {
+            ENERGY_MINE.set(ENERGY_MINE.getDefault());
+        }
+        if (ENERGY_VOID.get() == 250) {
+            ENERGY_VOID.set(ENERGY_VOID.getDefault());
+        }
+        ENERGY_PRICES.set(1);
+        return true;
+    }
+
+    /**
+     * Forge Energy to dig one block that way, before the wright's parts count. For the client too.
+     *
+     * @param level how strong the Fortune is
+     */
+    public static int digEnergy(com.wrights.dig.DigMode mode, int level) {
+        if (!read(ENERGY, true)) {
+            return 0;
+        }
+        return switch (mode) {
+            case VOID -> read(ENERGY_VOID, 100);
+            case KEEP -> read(ENERGY_MINE, 200);
+            case FORTUNE -> {
+                int listed = ENERGY_FORTUNE.getDefault().size();
+                int last = ofAge(ENERGY_FORTUNE, listed);
+                // A pickaxe can have more than the best module; the price goes on in the last step.
+                yield level <= listed ? ofAge(ENERGY_FORTUNE, Math.max(1, level))
+                        : (int) Math.min(1_000_000, last + (long) (level - listed) * Math.max(0, last - ofAge(ENERGY_FORTUNE, listed - 1)));
+            }
+            case SILK -> read(ENERGY_SILK, 800);
+        };
+    }
+
+    /** What the next block costs this wright, before its parts count. */
+    public static int energyCost(com.wrights.job.BuildJob job, com.wrights.job.BuildJob.Hand hand, boolean voided, boolean mirrorPlace) {
+        if (job == null || hand == null || job.digMode() == null || !job.mining()) {
+            return energyCost(job, voided, mirrorPlace);
+        }
+        return digEnergy(job.digMode(), com.wrights.dig.DigGear.level(hand.modules(), job.digMode()));
+    }
+
     /** Forge Energy for the next block. Voiding before a place adds the void cost. Mining-void is void alone. */
     public static int energyCost(com.wrights.job.BuildJob job, boolean voided, boolean mirrorPlace) {
         if (job == null || !ENERGY.get()) {
             return 0;
         }
         if (job.mining()) {
+            if (job.digMode() != null) {
+                return digEnergy(job.digMode(), 1);
+            }
             return job.mineVoid() ? ENERGY_VOID.get() : ENERGY_MINE.get();
         }
         if (job.exchangeJob()) {
@@ -1181,7 +1249,7 @@ public final class WrightsConfig {
         return value instanceof Integer number && number >= 0;
     }
 
-    /** The number for an age in a list with one per age, or its default when the list is too short. 0 in the last age. */
+    /** The number for an age (or a Fortune level) in a list with one for each, or its default when the list is too short. 0 in the last age. */
     private static int ofAge(ModConfigSpec.ConfigValue<List<? extends Integer>> value, int age) {
         List<? extends Integer> normal = value.getDefault();
         if (age < 1 || age > normal.size()) {

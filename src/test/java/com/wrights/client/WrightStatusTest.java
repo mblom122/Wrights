@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class WrightStatusTest {
     private static CrewHand hand(boolean out, int wait) {
-        return new CrewHand(java.util.UUID.randomUUID(), wait, false, out, 0, 1, BlockPos.ZERO, BlockPos.ZERO, null);
+        return new CrewHand(java.util.UUID.randomUUID(), wait, false, out, 0, 1, BlockPos.ZERO, BlockPos.ZERO, null, false);
     }
 
     @Test

@@ -1,0 +1,470 @@
+package com.wrights.job;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import com.mojang.authlib.GameProfile;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import com.wrights.WrightsConfig;
+import com.wrights.WrightsMod;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
+import com.wrights.drone.WrightModules;
+import com.wrights.drone.ModuleSlot;
+import com.wrights.item.WrightModuleItem;
+import com.wrights.item.WrightItem;
+import com.wrights.item.ModItems;
+import com.wrights.dig.DigGear;
+import com.wrights.block.ModBlocks;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.dig.DigCracks;
+import com.wrights.dig.DigMode;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightTier;
+import com.wrights.schematic.Schematic;
+import com.wrights.schematic.SchematicLibrary;
+
+/** Digging jobs from the port and back: the time they take, what they cost and what comes out. */
+@GameTestHolder(WrightsMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class WrightsGameTestsDig {
+    private WrightsGameTestsDig() {
+    }
+
+    private static ItemStack tier(int tier) {
+        return WrightItem.tierStack(tier);
+    }
+
+    private static ItemStack with(int tier, DeferredItem<WrightModuleItem> module) {
+        ItemStack wright = tier(tier);
+        WrightModules.NONE.with(ModuleSlot.MINING, new ItemStack(module.get())).write(wright);
+        return wright;
+    }
+
+    /** A wright with a pickaxe of its own, and that module. */
+    private static ItemStack withTool(GameTestHelper helper, int tier, DeferredItem<WrightModuleItem> module, ResourceKey<Enchantment> enchantment, int level) {
+        ItemStack wright = with(tier, module);
+        ItemStack pickaxe = new ItemStack(Items.WOODEN_PICKAXE);
+        pickaxe.enchant(helper.getLevel().registryAccess().holderOrThrow(enchantment), level);
+        WrightModules.of(wright).with(ModuleSlot.TOOL, pickaxe).write(wright);
+        return wright;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aModuleOpensItsOwnWayOfDigging(GameTestHelper helper) {
+        WrightModules fortune = WrightModules.of(with(1, ModItems.FORTUNE_MODULE_2));
+        helper.assertTrue(DigGear.level(fortune, DigMode.FORTUNE) == 2 && DigGear.level(fortune, DigMode.SILK) == 0, "Fortune II");
+        WrightModules silk = WrightModules.of(with(1, ModItems.SILK_TOUCH_MODULE));
+        helper.assertTrue(DigGear.level(silk, DigMode.SILK) == 1 && DigGear.level(silk, DigMode.FORTUNE) == 0, "Silk Touch");
+        helper.assertTrue(DigGear.level(WrightModules.NONE, DigMode.FORTUNE) == 0, "Nothing");
+        helper.succeed();
+    }
+
+    /** The pickaxe's level is used as it is, also over III, and in place of the module. */
+    @GameTest(template = "test_empty")
+    public static void anOwnPickaxeCountsBeforeTheModule(GameTestHelper helper) {
+        WrightModules ten = WrightModules.of(withTool(helper, 1, ModItems.SILK_TOUCH_MODULE, Enchantments.FORTUNE, 10));
+        helper.assertTrue(DigGear.level(ten, DigMode.FORTUNE) == 10 && DigGear.level(ten, DigMode.SILK) == 0, "Fortune X");
+        WrightModules plain = WrightModules.of(withTool(helper, 1, ModItems.FORTUNE_MODULE_1, Enchantments.EFFICIENCY, 5));
+        helper.assertTrue(DigGear.level(plain, DigMode.FORTUNE) == 1, "A pickaxe with neither leaves the module");
+        helper.succeed();
+    }
+
+    /** A row of blocks high above the test's own floor, a port with a chest and power, and a player who owns them. */
+    private static final class Site {
+        private final GameTestHelper helper;
+        private final ServerLevel level;
+        private final ServerPlayer player;
+        private final BlockPos first;
+        private final BlockPos last;
+        private final WrightportBlockEntity port;
+        private final ChestBlockEntity chest;
+        private final List<Schematic.Entry> entries = new ArrayList<>();
+        private BuildJob job;
+        private int charge;
+
+        private final net.minecraft.core.Direction along;
+
+        /** The blocks stand on each other, which is work for one wright at a time. */
+        Site(GameTestHelper helper, int charge, List<ItemStack> crew, Block... blocks) {
+            this(helper, charge, crew, net.minecraft.core.Direction.UP, blocks);
+        }
+
+        Site(GameTestHelper helper, int charge, List<ItemStack> crew, net.minecraft.core.Direction along, Block... blocks) {
+            this.along = along;
+            this.helper = helper;
+            this.level = helper.getLevel();
+            this.charge = charge;
+            this.player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Digger"));
+            this.first = helper.absolutePos(new BlockPos(0, 30, 0));
+            this.last = first.relative(along, blocks.length - 1);
+            player.moveTo(first.getX() + 0.5, first.getY(), first.getZ() + 2.5);
+            // On the side that lies in the same chunk. The test wakes no other, and in one that sleeps a wright hangs still in the air.
+            BlockPos home = (first.getZ() & 15) < 13 ? first.south(3) : first.north(3);
+            level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+            level.setBlockAndUpdate(home.east(2), Blocks.CHEST.defaultBlockState());
+            port = (WrightportBlockEntity) level.getBlockEntity(home);
+            chest = (ChestBlockEntity) level.getBlockEntity(home.east(2));
+            port.assignOwner(player.getUUID(), "Digger");
+            port.setSupplyChest(chest.getBlockPos());
+            port.refundEnergy(charge);
+            Swarm swarm = Swarm.EMPTY;
+            for (ItemStack wright : crew) {
+                swarm = swarm.addWright(wright, null);
+            }
+            port.setSwarm(swarm);
+            for (int i = 0; i < blocks.length; i++) {
+                level.setBlockAndUpdate(first.relative(along, i), blocks[i].defaultBlockState());
+                entries.add(new Schematic.Entry((short) (i * along.getStepX()), (short) (i * along.getStepY()), (short) 0, blocks[i].defaultBlockState(), false));
+            }
+        }
+
+        boolean start(DigMode mode) {
+            Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", last.getX() - first.getX() + 1, last.getY() - first.getY() + 1, 1, entries, first, last,
+                    level.dimension().location().toString(), 0, 0, 0, true);
+            boolean ok = JobManager.startMine(player, schematic, first, true, mode, "Mine - Quarry", 0);
+            job = SchematicLibrary.get(level.getServer()).jobsFor(player.getUUID()).stream().filter(each -> !each.finished()).findFirst().orElse(null);
+            return ok;
+        }
+
+        /** Works on the job each tick, and then looks. Jobs only run for players who are on the server's list. */
+        void run(Runnable look) {
+            helper.onEachTick(() -> {
+                if (!job.finished()) {
+                    WrightsGameTestsMeasure.online(player, true);
+                    try {
+                        JobManager.tickPaste(level.getServer(), SchematicLibrary.get(level.getServer()), job);
+                    } finally {
+                        WrightsGameTestsMeasure.online(player, false);
+                    }
+                }
+                look.run();
+            });
+        }
+
+        boolean digging() {
+            return job.hands().stream().anyMatch(hand -> !hand.digs.cells().isEmpty());
+        }
+
+        int paid() {
+            return charge - port.energyStored();
+        }
+
+        int got(Item item) {
+            return chest.countItem(item);
+        }
+
+        long cracks() {
+            return DigCracks.count(level, first, last);
+        }
+
+        boolean is(int index, Block block) {
+            return level.getBlockState(first.relative(along, index)).is(block);
+        }
+
+        void check(boolean ok, String otherwise) {
+            helper.assertTrue(ok, otherwise);
+        }
+
+        void done(Consumer<Site> look) {
+            run(() -> {
+                if (job.finished()) {
+                    look.accept(this);
+                    check(cracks() == 0, "Cracks were left behind");
+                    helper.succeed();
+                }
+            });
+        }
+    }
+
+    private static int price(int base, int tier) {
+        return WrightTier.energyCost(base, tier, tier, tier);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void stoneTakesTwelveTicksAndIsPaidWhenItBreaks(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE);
+        helper.assertTrue(site.start(DigMode.KEEP), "The job did not start");
+        long[] began = {-1};
+        site.run(() -> {
+            long now = site.level.getGameTime();
+            if (began[0] < 0 && site.digging()) {
+                began[0] = now;
+            }
+            if (began[0] >= 0 && now < began[0] + 12) {
+                site.check(site.is(0, Blocks.STONE) && site.paid() == 0, "Broken or paid for after " + (now - began[0]) + " ticks");
+                site.check(site.cracks() == 1, "No cracks");
+            } else if (began[0] >= 0) {
+                site.check(site.is(0, Blocks.AIR) && site.job.placed() == 1, "Not broken after 12 ticks");
+                site.check(site.paid() == price(200, 1) && site.got(Items.COBBLESTONE) == 1, "Paid " + site.paid());
+                site.check(site.cracks() == 0, "Cracks were left behind");
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void apexAndVoidTakeNoTime(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        helper.assertTrue(site.start(DigMode.VOID), "The job did not start");
+        site.run(() -> {
+            site.check(!site.digging() && site.cracks() == 0, "Void took its time");
+            if (site.job.finished()) {
+                site.check(site.is(0, Blocks.AIR) && site.is(1, Blocks.AIR) && site.chest.isEmpty(), "Void left something");
+                site.check(site.paid() == 2 * price(100, 1), "Paid " + site.paid());
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aBlockSomeoneElseTookIsNotPaid(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE);
+        site.start(DigMode.KEEP);
+        site.run(() -> {
+            if (site.digging() && site.is(0, Blocks.STONE)) {
+                site.level.setBlockAndUpdate(site.first, Blocks.AIR.defaultBlockState());
+            } else if (site.job.finished()) {
+                site.check(site.paid() == 0 && site.chest.isEmpty() && site.cracks() == 0, "Paid " + site.paid());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Dirt instead of stone in the middle of it: the dirt takes its own time from the start. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aSwappedBlockIsStartedOver(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE);
+        site.start(DigMode.KEEP);
+        long[] swapped = {-1};
+        site.run(() -> {
+            long now = site.level.getGameTime();
+            if (swapped[0] < 0 && site.digging() && site.job.hands().getFirst().digs.cells().values().iterator().next().start() <= now - 8) {
+                site.level.setBlockAndUpdate(site.first, Blocks.DIRT.defaultBlockState());
+                swapped[0] = now;
+            }
+            if (swapped[0] >= 0 && site.is(0, Blocks.AIR)) {
+                site.check(now - swapped[0] >= 4, "The dirt took " + (now - swapped[0]) + " ticks");
+                site.check(site.got(Items.DIRT) == 1 && site.paid() == price(200, 1), "Wrong drops or price");
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aSavedJobStartsItsBlocksOver(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(with(WrightTier.SCOUT, ModItems.FORTUNE_MODULE_1)), Blocks.STONE);
+        site.start(DigMode.FORTUNE);
+        boolean[] saved = {false};
+        site.run(() -> {
+            if (!saved[0] && site.digging()) {
+                saved[0] = true;
+                var access = site.level.registryAccess();
+                var loaded = BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+                site.check(loaded.digMode() == DigMode.FORTUNE && loaded.hands().getFirst().digs.cells().isEmpty(), "Started blocks were saved");
+                site.check(loaded.hands().getFirst().modules().has(ModItems.FORTUNE_MODULE_1.get()), "The module was lost");
+                site.check(site.paid() == 0, "Paid before it broke");
+                site.check(site.job.digs(site.job.hands().getFirst()), "The port does not hear that it digs");
+                loaded.setMining(false);
+                site.check(!loaded.digs(loaded.hands().getFirst()) && !loaded.digs(null), "One that builds is said to dig");
+            } else if (site.job.finished()) {
+                site.check(saved[0] && site.paid() == price(500, 1), "Paid " + site.paid());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** After a pause nothing is left of the work, and nothing breaks at once when it goes on. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aPauseDropsTheCracks(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE);
+        site.start(DigMode.KEEP);
+        long[] paused = {-1, -1};
+        site.run(() -> {
+            long now = site.level.getGameTime();
+            if (paused[0] < 0 && site.digging()) {
+                paused[0] = now;
+                site.job.setPaused(true);
+            } else if (paused[0] >= 0 && paused[1] < 0 && now >= paused[0] + 30) {
+                site.check(site.cracks() == 0 && site.is(0, Blocks.STONE), "Cracks stayed through the pause");
+                site.job.setPaused(false);
+                paused[1] = now;
+            } else if (paused[1] >= 0 && site.is(0, Blocks.AIR)) {
+                site.check(now - paused[1] >= 12, "Broke " + (now - paused[1]) + " ticks after the pause");
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void whatIsTooHardIsLeftStanding(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.DIAMOND_ORE);
+        site.start(DigMode.KEEP);
+        site.done(it -> {
+            it.check(it.is(0, Blocks.OBSIDIAN) && it.is(1, Blocks.AIR) && it.is(2, Blocks.DIAMOND_ORE), "The wrong blocks are left");
+            it.check(it.job.tooHard() == 2 && it.job.placed() == 1, it.job.tooHard() + " too hard");
+            it.check(it.paid() == price(200, 1), "Paid " + it.paid());
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aBetterWrightTakesWhatIsTooHardForTheOther(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT), tier(WrightTier.APEX)), net.minecraft.core.Direction.EAST,
+                Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.OBSIDIAN);
+        site.start(DigMode.KEEP);
+        site.done(it -> it.check(it.got(Items.OBSIDIAN) == 6 && it.job.tooHard() == 0, it.got(Items.OBSIDIAN) + " obsidian"));
+    }
+
+    /** Room for one wright only: it is the one that gets something out of the blocks, not the first in the port. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void theWrightThatCanDigItIsSent(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT), tier(WrightTier.RANGER), tier(WrightTier.APEX)),
+                Blocks.STONE, Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        site.check(site.job.hands().size() == 1, site.job.hands().size() + " wrights");
+        site.done(it -> it.check(it.got(Items.OBSIDIAN) == 1 && it.job.tooHard() == 0, it.got(Items.OBSIDIAN) + " obsidian"));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void onlyWrightsWithFortuneGo(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.VECTOR), with(WrightTier.RANGER, ModItems.FORTUNE_MODULE_3)),
+                Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE);
+        site.start(DigMode.FORTUNE);
+        helper.assertTrue(site.job.hands().size() == 1 && site.job.hands().getFirst().fabricator == WrightTier.RANGER, "The wrong wrights went");
+        site.done(it -> {
+            it.check(it.got(Items.COAL) > 6, "Fortune gave " + it.got(Items.COAL) + " coal");
+            it.check(it.paid() == 6 * price(700, 2), "Paid " + it.paid());
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void silkTouchLeavesTheBlockWhole(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(with(WrightTier.VECTOR, ModItems.SILK_TOUCH_MODULE)), Blocks.COAL_ORE, Blocks.STONE);
+        site.start(DigMode.SILK);
+        site.done(it -> {
+            it.check(it.got(Items.COAL_ORE) == 1 && it.got(Items.STONE) == 1, "Not whole");
+            it.check(it.paid() == 2 * price(800, 3), "Paid " + it.paid());
+        });
+    }
+
+    /** Keep never uses the module, so it costs what Keep costs. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void keepDoesNotUseTheModule(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(with(WrightTier.VECTOR, ModItems.SILK_TOUCH_MODULE)), Blocks.STONE);
+        site.start(DigMode.KEEP);
+        site.done(it -> it.check(it.got(Items.COBBLESTONE) == 1 && it.paid() == price(200, 3), "The module was used"));
+    }
+
+    @GameTest(template = "test_empty")
+    public static void withoutAModuleFortuneDoesNotStart(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.APEX)), Blocks.COAL_ORE);
+        helper.assertTrue(!site.start(DigMode.FORTUNE) && site.job == null, "It started");
+        helper.succeed();
+    }
+
+    /** The module is taken out of the wright at home: the job waits, and is not dug without it. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aJobWaitsWhenItsModuleIsTakenOut(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(with(WrightTier.APEX, ModItems.FORTUNE_MODULE_1)), Blocks.COAL_ORE);
+        site.start(DigMode.FORTUNE);
+        site.port.setSwarm(site.port.swarm().withModules(0, WrightModules.NONE));
+        CrewRoster.bindCrewIds(site.player, SchematicLibrary.get(site.level.getServer()));
+        site.run(() -> site.check(site.is(0, Blocks.COAL_ORE) && site.paid() == 0, "It was dug without the module"));
+        helper.runAfterDelay(100, () -> {
+            site.check(!site.job.finished() && (site.job.paused() || site.job.queued()), "The job does not wait");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void withoutPowerItWaits(GameTestHelper helper) {
+        int one = price(200, 1);
+        var site = new Site(helper, one + 10, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        int[] waited = {0};
+        site.run(() -> {
+            if (site.job.waitKind() == BuildJob.WAIT_ENERGY && ++waited[0] == 40) {
+                site.check(site.got(Items.COBBLESTONE) == 1 && site.paid() == one, "Dug without power");
+                site.check(site.cracks() == 0, "Cracks stayed");
+                site.port.refundEnergy(1_000);
+                site.charge += 1_000;
+            }
+            if (site.job.finished()) {
+                site.check(waited[0] >= 40 && site.got(Items.COBBLESTONE) == 2 && site.paid() == 2 * one, "Paid " + site.paid());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** A job from before there was a choice: at once, with the player's own tool. */
+    @GameTest(template = "test_empty")
+    public static void anOldJobDigsAsItDid(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Digger"));
+        var pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        var job = BuildJob.paste(player.getUUID(), UUID.randomUUID(), level.dimension(), pos, UUID.randomUUID(), 1);
+        job.setMining(true);
+        job.setMineAny(true);
+        job.setMineTool(JobManager.silkTouchPick(level.getServer()));
+        var tag = job.save(level.registryAccess());
+        helper.assertTrue(!tag.contains("digMode"), "An old job has a mode");
+        var old = BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), level.registryAccess());
+        var hand = new BuildJob.Hand();
+        hand.fabricator = WrightTier.SCOUT;
+        helper.assertTrue(old.digMode() == null && !HandDig.takesTime(old, hand), "An old job takes its time");
+        player.getInventory().clearContent();
+        boolean[] paid = {WrightsConfig.ENERGY.get()};
+        WrightsConfig.ENERGY.set(false);
+        try {
+            CellPlacement.actOne(level, player, old, pos, new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false), true, null);
+        } finally {
+            WrightsConfig.ENERGY.set(paid[0]);
+        }
+        helper.assertTrue(player.getInventory().countItem(Items.STONE) == 1, "The player's tool did not count");
+        helper.succeed();
+    }
+
+    /** The old defaults move once. A price somebody chose stays. */
+    @GameTest(template = "test_empty")
+    public static void oldPricesMoveOnce(GameTestHelper helper) {
+        int mine = WrightsConfig.ENERGY_MINE.get();
+        int voided = WrightsConfig.ENERGY_VOID.get();
+        try {
+            WrightsConfig.ENERGY_PRICES.set(0);
+            WrightsConfig.ENERGY_MINE.set(125);
+            WrightsConfig.ENERGY_VOID.set(300);
+            WrightsConfig.movedPrices();
+            helper.assertTrue(WrightsConfig.ENERGY_MINE.get() == 200 && WrightsConfig.ENERGY_VOID.get() == 300, "Wrong prices moved");
+            WrightsConfig.ENERGY_MINE.set(125);
+            WrightsConfig.movedPrices();
+            helper.assertTrue(WrightsConfig.ENERGY_MINE.get() == 125, "Moved twice");
+        } finally {
+            WrightsConfig.ENERGY_MINE.set(mine);
+            WrightsConfig.ENERGY_VOID.set(voided);
+            WrightsConfig.ENERGY_PRICES.set(1);
+        }
+        helper.succeed();
+    }
+}

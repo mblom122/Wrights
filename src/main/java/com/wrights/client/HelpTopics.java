@@ -180,6 +180,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.mining.p_ores"),
                     line("H", "help.wrights.mining.h3"),
                     line("P", "help.wrights.mining.p_rules"),
+                    line("P", "help.wrights.mining.p_ways"),
                     line("K", "Right-click|Shift+Right-click|Shift+Scroll|Ctrl+Scroll|Ctrl+Shift+Right-click"),
                     line("T", "help.wrights.mining.tip")
             };

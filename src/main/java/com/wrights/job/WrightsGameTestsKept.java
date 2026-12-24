@@ -161,7 +161,7 @@ public final class WrightsGameTestsKept {
     private static void quarry(GameTestHelper helper, int style, boolean voiding) {
         Site site = new Site(helper);
         site.row();
-        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(7), style, voiding, 0, false));
+        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(7), style, voiding ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP, 0, false));
         BuildJob job = site.work();
         site.rowStands();
         site.check(site.is(0, Blocks.AIR) && site.is(7, Blocks.AIR), "The stone was not dug");
@@ -184,6 +184,37 @@ public final class WrightsGameTestsKept {
         quarry(helper, BlueprintPayloads.MineArea.DIG, true);
     }
 
+    /** What a sign with words hangs on stays, or the sign would fall. A torch and an empty sign hold nothing up. */
+    @GameTest(template = "test_empty")
+    public static void whatASignHangsOnStays(GameTestHelper helper) {
+        Site site = new Site(helper);
+        for (int x = 0; x < 5; x++) {
+            set(site, x, 0, Blocks.STONE.defaultBlockState());
+        }
+        set(site, 0, 1, Blocks.OAK_SIGN.defaultBlockState());
+        SignBlockEntity sign = (SignBlockEntity) site.level.getBlockEntity(site.at.above());
+        sign.setText(sign.getFrontText().setMessage(0, Component.literal("Home")), true);
+        set(site, 1, 1, Blocks.TORCH.defaultBlockState());
+        set(site, 2, 1, Blocks.OAK_SIGN.defaultBlockState());
+        // A chest stands without the block under it.
+        set(site, 3, 1, Blocks.CHEST.defaultBlockState());
+        ((Container) site.level.getBlockEntity(site.at.offset(3, 1, 0))).setItem(0, new ItemStack(Items.DIAMOND));
+        set(site, 5, 0, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, net.minecraft.core.Direction.EAST));
+        sign = (SignBlockEntity) site.level.getBlockEntity(site.at.east(5));
+        sign.setText(sign.getFrontText().setMessage(0, Component.literal("Mine")), true);
+        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(4), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
+        BuildJob job = site.work();
+        site.check(site.is(0, Blocks.STONE) && site.level.getBlockState(site.at.above()).is(Blocks.OAK_SIGN), "The sign fell");
+        site.check(site.is(4, Blocks.STONE) && site.is(5, Blocks.OAK_WALL_SIGN), "The sign on the wall fell");
+        site.check(site.is(1, Blocks.AIR) && site.is(2, Blocks.AIR) && site.is(3, Blocks.AIR), "A torch, an empty sign or a chest kept its block");
+        site.check(job.left() == 2, "Left " + job.left());
+        helper.succeed();
+    }
+
+    private static void set(Site site, int x, int y, BlockState state) {
+        site.level.setBlockAndUpdate(site.at.offset(x, y, 0), state);
+    }
+
     @GameTest(template = "test_empty")
     public static void stairsLeaveThem(GameTestHelper helper) {
         Site site = new Site(helper);
@@ -195,7 +226,7 @@ public final class WrightsGameTestsKept {
         }
         level(site, 0, 1, Blocks.BUDDING_AMETHYST);
         level(site, 1, 0, Blocks.CHEST);
-        MineLaunch.stairs(site.player, new BlueprintPayloads.MineStairs(site.at.west(), 1, 0, 1, 3, 3, false, true, 0, false));
+        MineLaunch.stairs(site.player, new BlueprintPayloads.MineStairs(site.at.west(), 1, 0, 1, 3, 3, false, com.wrights.dig.DigMode.VOID, 0, false));
         BuildJob job = site.work();
         site.check(site.level.getBlockState(site.at.above()).is(Blocks.BUDDING_AMETHYST), "The budding amethyst is gone");
         site.check(site.is(1, Blocks.CHEST), "The chest is gone");
@@ -218,7 +249,7 @@ public final class WrightsGameTestsKept {
         }
         site.set(6, Blocks.DIAMOND_ORE);
         OreScan.scan(site.player);
-        MineLaunch.ores(site.player, new BlueprintPayloads.MineOres(new long[] {site.at.east(6).asLong()}, true, true, 0, false));
+        MineLaunch.ores(site.player, new BlueprintPayloads.MineOres(new long[] {site.at.east(6).asLong()}, true, com.wrights.dig.DigMode.VOID, 0, false));
         BuildJob job = site.work();
         site.check(!site.is(6, Blocks.DIAMOND_ORE), "The ore was not dug");
         site.check(!site.is(1, Blocks.STONE), "No tunnel was dug");

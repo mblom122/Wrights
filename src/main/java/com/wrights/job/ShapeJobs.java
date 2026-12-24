@@ -575,7 +575,7 @@ public final class ShapeJobs {
         job.setCrewUnits(ids);
         for (int i = 0; i < job.hands().size() && i < units.size(); i++) {
             job.hands().get(i).homePort = units.get(i).homePort();
-            job.hands().get(i).fit(units.get(i).unit().parts());
+            job.hands().get(i).fit(units.get(i).unit());
             // Each hand walks the AABB from 0; ownership filters which cells it places.
             job.hands().get(i).cursor = 0;
             job.hands().get(i).aim = -1;

@@ -24,6 +24,10 @@ record ResearchPicture(String tool, String item) {
             case MINING -> tool("pit");
             case SCANNING -> tool("ore");
             case CARRY -> item("carry_module");
+            case KEEP_BLOCKS -> tool("pit");
+            case FORTUNE_1, FORTUNE_2, FORTUNE_3 -> item("fortune_module_" + node.id().charAt(node.id().length() - 1));
+            case SILK_TOUCH -> item("silk_touch_module");
+            case TOOL_SLOT -> tool("ore");
             case CHEST_TAGS -> tool("box");
             case WRIGHTS_CHESTS, CHEST_SPACE_1, CHEST_SPACE_2, CHEST_SPACE_3 -> item("storage_chest");
             case MODULES -> item("controller");

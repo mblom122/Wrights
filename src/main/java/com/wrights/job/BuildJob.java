@@ -15,6 +15,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
@@ -89,6 +90,10 @@ public final class BuildJob {
     private boolean mining;
     private boolean mineAny;
     private boolean mineVoid;
+    /** How the blocks are dug. Null for a job from before there was a choice, and for what is not a digging job. */
+    private com.wrights.dig.DigMode digMode;
+    /** Blocks left standing because no wright on the job could dig them. */
+    private int tooHard;
     private int mineFirst;
     /** Not saved: worked out again after a reload. */
     private boolean firstDone;
@@ -647,6 +652,11 @@ public final class BuildJob {
         return mining;
     }
 
+    /** Whether that wright takes blocks away here and does not build: in a digging job, or while it digs one out of the way. */
+    public boolean digs(@Nullable Hand hand) {
+        return mining || hand != null && !hand.digs.cells().isEmpty();
+    }
+
     public void setMining(boolean mining) {
         this.mining = mining;
     }
@@ -661,6 +671,44 @@ public final class BuildJob {
 
     public boolean mineVoid() {
         return mineVoid;
+    }
+
+    /** Null: a job from before there was a choice. It digs at once, with {@link #mineVoid} and {@link #mineTool} as it did then. */
+    public com.wrights.dig.DigMode digMode() {
+        return digMode;
+    }
+
+    public void setDigMode(com.wrights.dig.DigMode mode) {
+        this.digMode = mode;
+        this.mineVoid = mode == com.wrights.dig.DigMode.VOID;
+    }
+
+    /** True for a digging job that gives its blocks and takes its time over them. */
+    public boolean keepsBlocks() {
+        return mining && digMode != null && digMode.keeps();
+    }
+
+    /** Whether a wright with those modules can work on this job. */
+    public boolean suits(com.wrights.drone.WrightModules modules) {
+        return digMode == null || !digMode.special() || com.wrights.dig.DigGear.level(modules, digMode) > 0;
+    }
+
+    /** Whether some wright on the job gets anything out of that block. */
+    public boolean canHarvest(BlockState state) {
+        for (Hand hand : hands) {
+            if (com.wrights.dig.DigSpeed.canHarvest(state, hand.fabricator)) {
+                return true;
+            }
+        }
+        return hands.isEmpty();
+    }
+
+    public int tooHard() {
+        return tooHard;
+    }
+
+    public void tooHardOne() {
+        tooHard++;
     }
 
     /** Mining: the first this many blocks (a tunnel) are all mined before any block after them. 0 = any order. */
@@ -1529,6 +1577,10 @@ public final class BuildJob {
             tag.putBoolean("mining", true);
             tag.putBoolean("mineAny", mineAny);
             tag.putBoolean("mineVoid", mineVoid);
+            if (digMode != null) {
+                tag.putString("digMode", digMode.id());
+                tag.putInt("tooHard", tooHard);
+            }
             if (mineFirst > 0) {
                 tag.putInt("mineFirst", mineFirst);
             }
@@ -1738,6 +1790,8 @@ public final class BuildJob {
         job.mining = tag.getBoolean("mining");
         job.mineAny = tag.getBoolean("mineAny");
         job.mineVoid = tag.getBoolean("mineVoid");
+        job.digMode = com.wrights.dig.DigMode.byId(tag.getString("digMode"));
+        job.tooHard = tag.getInt("tooHard");
         job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
         if (registries != null && tag.contains("mineTool")) {
             job.mineTool = ItemStack.parseOptional(registries, tag.getCompound("mineTool"));
@@ -1890,6 +1944,8 @@ public final class BuildJob {
 
         // The chassis can outrank every fitted part. Recovery needs the actual tier.
         private int chassis;
+        /** The blocks it is digging. Not saved. */
+        public final com.wrights.dig.DigCells digs = new com.wrights.dig.DigCells();
 
         public com.wrights.drone.Loadout parts() {
             return new com.wrights.drone.Loadout(rotor, fabricator, core, chassis);
@@ -1901,6 +1957,16 @@ public final class BuildJob {
             fabricator = parts.fabricator();
             core = parts.core();
             chassis = parts.chassis();
+        }
+
+        public void fit(com.wrights.drone.Swarm.Unit unit) {
+            fit(unit.parts());
+            wrightExtra = unit.extra();
+        }
+
+        /** They count until the wright is home again, like its parts. */
+        public com.wrights.drone.WrightModules modules() {
+            return com.wrights.drone.WrightModules.of(wrightExtra);
         }
 
         void saveParts(CompoundTag tag) {

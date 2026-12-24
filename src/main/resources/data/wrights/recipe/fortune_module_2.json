@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PLP",
+    "LML",
+    "PLP"
+  ],
+  "key": {
+    "P": {
+      "item": "wrights:gold_plating"
+    },
+    "L": {
+      "item": "minecraft:lapis_block"
+    },
+    "M": {
+      "item": "wrights:fortune_module_1"
+    }
+  },
+  "result": {
+    "id": "wrights:fortune_module_2",
+    "count": 1
+  }
+}

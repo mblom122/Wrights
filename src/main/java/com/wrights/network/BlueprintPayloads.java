@@ -831,7 +831,7 @@ public final class BlueprintPayloads {
 
     /**
      * Live per-wright state for one job (Manage debug rows).
-     * {@code waitReason} matches {@code DroneEntity.WAIT_*}; {@code out} means a flyer is spawned.
+     * {@code waitReason} matches {@code DroneEntity.WAIT_*}; {@code out} means a flyer is spawned; {@code digs} that it takes blocks away and does not build.
      */
     public record CrewHand(
             UUID unit,
@@ -842,7 +842,8 @@ public final class BlueprintPayloads {
             int lanes,
             BlockPos at,
             BlockPos target,
-            ItemStack block) {
+            ItemStack block,
+            boolean digs) {
         public void write(RegistryFriendlyByteBuf buf) {
             buf.writeUUID(unit);
             buf.writeVarInt(waitReason);
@@ -853,6 +854,7 @@ public final class BlueprintPayloads {
             buf.writeBlockPos(at == null ? BlockPos.ZERO : at);
             buf.writeBlockPos(target == null ? BlockPos.ZERO : target);
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, block == null ? ItemStack.EMPTY : block);
+            buf.writeBoolean(digs);
         }
 
         public static CrewHand read(RegistryFriendlyByteBuf buf) {
@@ -865,7 +867,8 @@ public final class BlueprintPayloads {
                     buf.readVarInt(),
                     buf.readBlockPos(),
                     buf.readBlockPos(),
-                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
+                    ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
+                    buf.readBoolean());
         }
     }
 
@@ -2369,7 +2372,7 @@ public final class BlueprintPayloads {
      * Mining mode: one Quarry box, or the next stretch of a Dig with me tunnel.
      * Only the corners travel; the server reads the blocks itself.
      */
-    public record MineArea(BlockPos min, BlockPos max, int style, boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
+    public record MineArea(BlockPos min, BlockPos max, int style, com.wrights.dig.DigMode mode, int drones, boolean queue) implements CustomPacketPayload {
         public static final int QUARRY = 0;
         public static final int DIG = 1;
         public static final Type<MineArea> TYPE = payloadType("mine_area");
@@ -2379,13 +2382,13 @@ public final class BlueprintPayloads {
             buf.writeBlockPos(min);
             buf.writeBlockPos(max);
             buf.writeVarInt(style);
-            buf.writeBoolean(voidBlocks);
+            buf.writeEnum(mode);
             buf.writeVarInt(Math.max(0, drones));
             buf.writeBoolean(queue);
         }
 
         public static MineArea read(RegistryFriendlyByteBuf buf) {
-            return new MineArea(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+            return new MineArea(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(), buf.readEnum(com.wrights.dig.DigMode.class), buf.readVarInt(), buf.readBoolean());
         }
 
         @Override
@@ -2399,7 +2402,7 @@ public final class BlueprintPayloads {
      * The server rebuilds the step columns from these numbers with {@link com.wrights.blueprint.MineBoxes#stairs}.
      */
     public record MineStairs(BlockPos feet, int forwardX, int forwardZ, int width, int height, int steps, boolean up,
-            boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
+            com.wrights.dig.DigMode mode, int drones, boolean queue) implements CustomPacketPayload {
         public static final Type<MineStairs> TYPE = payloadType("mine_stairs");
         public static final StreamCodec<RegistryFriendlyByteBuf, MineStairs> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineStairs::read);
 
@@ -2411,14 +2414,14 @@ public final class BlueprintPayloads {
             buf.writeVarInt(height);
             buf.writeVarInt(steps);
             buf.writeBoolean(up);
-            buf.writeBoolean(voidBlocks);
+            buf.writeEnum(mode);
             buf.writeVarInt(Math.max(0, drones));
             buf.writeBoolean(queue);
         }
 
         public static MineStairs read(RegistryFriendlyByteBuf buf) {
             return new MineStairs(buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+                    buf.readVarInt(), buf.readBoolean(), buf.readEnum(com.wrights.dig.DigMode.class), buf.readVarInt(), buf.readBoolean());
         }
 
         @Override
@@ -2442,20 +2445,20 @@ public final class BlueprintPayloads {
      * Mine ores: mine one vein the last scan marked, the one the player aimed at. The server keeps the
      * marks and only mines the blocks in {@code cells} that are still marked.
      */
-    public record MineOres(long[] cells, boolean tunnel, boolean voidBlocks, int drones, boolean queue) implements CustomPacketPayload {
+    public record MineOres(long[] cells, boolean tunnel, com.wrights.dig.DigMode mode, int drones, boolean queue) implements CustomPacketPayload {
         public static final Type<MineOres> TYPE = payloadType("mine_ores");
         public static final StreamCodec<RegistryFriendlyByteBuf, MineOres> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), MineOres::read);
 
         public void write(RegistryFriendlyByteBuf buf) {
             buf.writeLongArray(cells == null ? new long[0] : cells);
             buf.writeBoolean(tunnel);
-            buf.writeBoolean(voidBlocks);
+            buf.writeEnum(mode);
             buf.writeVarInt(Math.max(0, drones));
             buf.writeBoolean(queue);
         }
 
         public static MineOres read(RegistryFriendlyByteBuf buf) {
-            return new MineOres(buf.readLongArray(null, OreMarks.MAX), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+            return new MineOres(buf.readLongArray(null, OreMarks.MAX), buf.readBoolean(), buf.readEnum(com.wrights.dig.DigMode.class), buf.readVarInt(), buf.readBoolean());
         }
 
         @Override

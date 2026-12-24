@@ -181,7 +181,7 @@ final class ResearchMap {
     static double[] readable(List<ResearchMapLayout.Spot> wanted, boolean left, boolean up, double zoom, Area area, int atLeast) {
         // What a project needs on the screen round its place: its name's width, its picture above and its name below.
         double aside = (MapMarks.ROOM + 2 * MapMarks.SIDE) / 2 / zoom;
-        double over = (Math.max(32, ResearchMapLayout.OVER * zoom) + 0.5) / zoom;
+        double over = (Math.max(32, ResearchMapLayout.OVER * zoom) + 0.1) / zoom;
         double under = (Math.ceil(ResearchMapLayout.UNDER * zoom + MapMarks.GAP) + MapMarks.HIGH + 0.5) / zoom;
         // The window names can be read in: all of the map's width, and its height but for the row of buttons.
         double w = area.w() / zoom;

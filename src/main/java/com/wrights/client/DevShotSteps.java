@@ -28,6 +28,7 @@ final class DevShotSteps {
     static {
         DevShotAssembler.add(STEPS);
         DevShotStepsPorts.add(STEPS);
+        DevShotStepsDig.add(STEPS);
         DevShotPlay.add(STEPS);
         DevShotStepsFusion.add(STEPS);
         DevShotStepsHeld.add(STEPS);
@@ -571,7 +572,7 @@ final class DevShotSteps {
     private static void jobs(int running) {
         String[] called = {"Small bridge", "Round tower", "The long name of my very big castle wall"};
         var hand = new com.wrights.network.BlueprintPayloads.CrewHand(new java.util.UUID(9, 1), com.wrights.entity.DroneEntity.WAIT_ITEMS, false, true, 0, 2, new BlockPos(3, 64, 5), new BlockPos(4, 64, 5),
-                new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS));
+                new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS), false);
         var player = net.minecraft.client.Minecraft.getInstance().player;
         List<java.util.UUID> crew = new java.util.ArrayList<>(com.wrights.drone.Wrightports.swarm(player).units().stream().map(com.wrights.drone.Swarm.Unit::id).limit(1).toList());
         crew.add(new java.util.UUID(9, 1));

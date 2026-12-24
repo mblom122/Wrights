@@ -37,6 +37,12 @@
   - The Storage button of the Wright Hangar opens the page of its tagged chests.
   - What the game answers is written on the screen, and long names are shown whole.
   - A click always means the wright you saw, also when someone else takes one out at the same moment.
+- **There are four ways to dig.** The Dig page shows them as cards, with the time, the energy and who digs. Void clears the place at once and gives nothing. Keep blocks digs block by block and brings you what drops. Fortune gets more from ores, and Silk Touch keeps blocks whole.
+  - **Keep the Blocks** is a new project in the Scout age. Fortune I and Silk Touch follow in the Ranger age, Fortune II in the Vector age, and Fortune III and Own Pickaxe in the Apex age. Until Keep the Blocks is done, digging gives no blocks. The Ranger age now asks for 12 of 16 finished projects. An age you have reached is kept.
+  - Fortune and Silk Touch are modules for single wrights, and only wrights that have one go on such a job. A tool in your other hand no longer decides the drops.
+  - A better build head digs faster, digs harder blocks and digs more of them at once. Mining levels on the Dig page shows all five. An Apex wright takes no time at all.
+  - Digging and keeping a block now costs 200 FE and voiding one 100 FE. Fortune costs 500 to 700 FE and Silk Touch 800 FE.
+  - A block that a sign with words hangs on is left, so the sign stays up.
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.
@@ -173,7 +179,7 @@
   - The quick menu of the Storage tool shows the same rules. Filters from before are kept as Take rules.
 - **Sort a chest.** The bar over an open tagged chest has a **Sort** button and a button for the way it sorts: by type (the order of the creative menu), by name (A-Z), or by count (most first). Sorting merges part stacks and lays them out from the first slot. Nothing leaves the chest and no item is changed. Each chest remembers its way of sorting. Only the owner can sort, and a furnace or other block with slots of their own kind is left alone.
 - **Bigger chests.** The Dump, Storage, Supply and Request Chests have six rows now. Three are open from the start, and the new projects **Chest Space I**, **II** and **III** (Vector, Tempest and Apex age) open one more each: 36, 45 and 54 slots. The rows follow the owner, so every chest you have placed grows at once. A locked row is dark, shows a lock and says which project opens it; it takes nothing in, from you, a hopper, a pipe or a wright, and a comparator reads the open rows only. Chests from before keep everything they held. With research switched off, in creative mode or with a Creative Controller every row is open.
-- The Vector and Tempest ages have one project more each, so the next age asks for one more finished project (8 of 10 and 10 of 13). An age you have reached is kept.
+- The Vector and Tempest ages have one project more each, so the next age asks for one more finished project (10 of 13 in the Tempest age, and 9 of 11 in the Vector age, where Fortune II counts too). An age you have reached is kept.
   - As with all research, nothing is locked in creative mode, with a Creative Controller, or when research is switched off. The Scout and Ranger ages each ask for one project more before the next age opens; an age you have opened stays open.
 - A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.

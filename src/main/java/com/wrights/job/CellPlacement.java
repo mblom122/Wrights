@@ -132,6 +132,15 @@ public final class CellPlacement {
         return placeOne(level, player, job, pos, entry, quiet, hand);
     }
 
+    /** What the drops are decided with: the wright's own, or the player's tool for a job from before wrights had any. */
+    private static ItemStack diggingTool(ServerLevel level, BuildJob job, BuildJob.Hand hand) {
+        com.wrights.dig.DigMode mode = job.digMode();
+        if (mode == null || mode == com.wrights.dig.DigMode.VOID) {
+            return job.mineTool();
+        }
+        return com.wrights.dig.DigTools.of(level.registryAccess(), ShapeJobs.handFabricator(hand), mode, hand == null ? 0 : com.wrights.dig.DigGear.level(hand.modules(), mode));
+    }
+
     /** Breaks one mirrored block and sends its drops to the player who started the job. */
     private static PlaceResult mineOne(ServerLevel level, ServerPlayer player, BuildJob job, BlockPos pos, Schematic.Entry entry, BuildJob.Hand hand) {
         if (level.isOutsideBuildHeight(pos)) {
@@ -149,7 +158,7 @@ public final class CellPlacement {
         }
         if (!canBuild(player, level, pos)
                 || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny())) {
-            if (KeptBlocks.fromDigging(level.getBlockState(pos))) {
+            if (KeptBlocks.fromDigging(level, pos)) {
                 job.leftStanding(1);
             }
             job.skippedOne();
@@ -164,12 +173,12 @@ public final class CellPlacement {
             return skipCell(player, job, entry);
         }
         if (!freePlace(player)) {
-            int cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, WrightsConfig.energyCost(job, false, false));
+            int cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, WrightsConfig.energyCost(job, hand, false, false));
             if (cost > 0 && !com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
                 return PlaceResult.ENERGY;
             }
         }
-        java.util.List<ItemStack> drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, job.mineTool(), job.mineVoid());
+        java.util.List<ItemStack> drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid());
         if (!job.mineVoid() && !player.getAbilities().instabuild && !drops.isEmpty()) {
             JobSupply.giveReturns(level, player, job, hand, drops);
         }
@@ -556,6 +565,9 @@ public final class CellPlacement {
     static void giveUpCell(BuildJob job, Schematic.Entry entry, int index) {
         if (job.retire(index)) {
             job.skippedOne();
+            if (job.keepsBlocks()) {
+                job.tooHardOne();
+            }
         }
         job.settleGhost(entry.x(), entry.y(), entry.z());
     }

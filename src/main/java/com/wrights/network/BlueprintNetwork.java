@@ -49,7 +49,8 @@ public final class BlueprintNetwork {
         // 2: MaterialsRequest carries the placed spot and supply order.
         // 3: Research is sent by the names of its projects.
         // 4: A tagged chest is sent with its name.
-        PayloadRegistrar registrar = event.registrar("6");
+        // 7: A digging job is sent with its way to dig, and each wright on a job with whether it digs.
+        PayloadRegistrar registrar = event.registrar("7");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -1195,7 +1196,7 @@ public final class BlueprintNetwork {
             ItemStack block = drone != null ? drone.currentBlock().copy() : ItemStack.EMPTY;
             int lane = hand == null ? i : hand.lane;
             int lanes = hand == null ? Math.max(1, units.size()) : Math.max(1, hand.lanes);
-            hands.add(new BlueprintPayloads.CrewHand(unit, wait, idle, out, lane, lanes, at, target, block));
+            hands.add(new BlueprintPayloads.CrewHand(unit, wait, idle, out, lane, lanes, at, target, block, job.digs(hand)));
         }
         return hands;
     }

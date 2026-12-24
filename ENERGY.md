@@ -182,10 +182,12 @@ The configured values are base costs. Parts scale the cost of each block.
 | Place | `energyPlace` | 75 |
 | Place a mirrored copy | `energyMirrorPlace` | 100 |
 | Exchange | `energyExchange` | 150 |
-| Mine | `energyMine` | 125 |
-| Void | `energyVoid` | 250 |
+| Dig and keep | `energyMine` | 200 |
+| Dig with Fortune I, II and III | `energyFortune` | 500, 600, 700 |
+| Dig with Silk Touch | `energySilk` | 800 |
+| Void | `energyVoid` | 100 |
 
-Clearing a cell before placing adds the void cost to the placement cost before applying the part multiplier. Exchange pays only the swap cost. Mining with drops voided pays only the void cost.
+Clearing a cell before placing adds the void cost to the placement cost before applying the part multiplier. Exchange pays only the swap cost. Digging with Void pays only the void cost. A pickaxe with more than Fortune III costs 100 FE more for each level. Worlds that still had the old defaults for `energyMine` (125) and `energyVoid` (250) get the new ones once.
 
 **Carry** costs `carryEnergy` (500,000 FE by default) for each block lifted, from the port you wear and carried energy items. A port holds 250,000 FE without Energy Upgrades. Carrying and setting down cost nothing.
 
@@ -195,13 +197,13 @@ Clearing a cell before placing adds the void cost to the placement cost before a
 
 A working wright needs four rotors of one tier, a Fabricator Head and a Power Core. The chassis must be at least as high as its highest part. The chassis has no energy multiplier.
 
-| Tier | Rotor draw and core rating | Fabricator draw | Place FE | Mine FE | Void FE |
+| Tier | Rotor draw and core rating | Fabricator draw | Place FE | Dig and keep FE | Void FE |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Scout | 115 | 110% | 83 | 138 | 275 |
-| Ranger | 130 | 125% | 94 | 157 | 313 |
-| Vector | 150 | 140% | 105 | 175 | 350 |
-| Tempest | 175 | 160% | 120 | 200 | 400 |
-| Apex | 200 | 180% | 135 | 225 | 450 |
+| Scout | 115 | 110% | 83 | 220 | 110 |
+| Ranger | 130 | 125% | 94 | 250 | 125 |
+| Vector | 150 | 140% | 105 | 280 | 140 |
+| Tempest | 175 | 160% | 120 | 320 | 160 |
+| Apex | 200 | 180% | 135 | 360 | 180 |
 
 The last three columns assume all parts are the same tier. For mixed tiers, multiply the base cost by the rotor draw, divide by the core rating and multiply by the Fabricator Head's percentage. Round up once at the end. A matching core cancels the rotor multiplier, so only the head changes the cost.
 

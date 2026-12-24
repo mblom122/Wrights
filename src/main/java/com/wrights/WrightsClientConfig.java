@@ -160,6 +160,9 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.BooleanValue MINE_VOID = BUILDER
             .comment("Mining mode removes blocks with no drops.")
             .define("mineVoid", false);
+    public static final ModConfigSpec.IntValue DIG_MODE = BUILDER
+            .comment("Mining mode: what happens to the blocks. 0 void, 1 keep, 2 Fortune, 3 Silk Touch. -1 follows mineVoid, from before there were four.")
+            .defineInRange("digMode", -1, -1, 3);
     public static final ModConfigSpec.IntValue LAST_STYLE = BUILDER
             .comment("Last new-blueprint tool. 0 corners, 1 box, 2 move.")
             .defineInRange("lastStyle", 1, 0, 2);
@@ -1099,11 +1102,25 @@ public final class WrightsClientConfig {
     }
 
     public static boolean mineVoid() {
-        return MINE_VOID.get() && WrightsConfig.allowMineVoid();
+        return digMode() == com.wrights.dig.DigMode.VOID;
     }
 
     public static void setMineVoid(boolean voiding) {
-        MINE_VOID.set(voiding);
+        setDigMode(voiding ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP);
+    }
+
+    /** The way of digging the player picked last, as far as it is open to them. */
+    public static com.wrights.dig.DigMode digMode() {
+        int picked = DIG_MODE.get();
+        com.wrights.dig.DigMode mode = picked >= 0 ? com.wrights.dig.DigMode.at(picked)
+                : MINE_VOID.get() ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP;
+        // There is no game in a unit test.
+        var game = net.minecraft.client.Minecraft.getInstance();
+        return com.wrights.dig.DigRules.allowed(game == null ? null : game.player, mode);
+    }
+
+    public static void setDigMode(com.wrights.dig.DigMode mode) {
+        DIG_MODE.set(mode.ordinal());
         save();
     }
 

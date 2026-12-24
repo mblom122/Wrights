@@ -54,10 +54,19 @@ class ResearchLedgerTest {
         return ledger.save(new CompoundTag(), null).getList("players", Tag.TAG_COMPOUND).getCompound(0);
     }
 
+    /** Quarries gave their blocks before that was a project. A world saved since then has to find it. */
+    @Test
+    void onlyAnOldWorldGetsKeepTheBlocksForFree() {
+        var ledger = new ResearchLedger();
+        ledger.finish(PLAYER, ResearchNode.MINING);
+        var again = ResearchLedger.load(ledger.save(new CompoundTag(), null), null);
+        assertEquals(ResearchSet.of(ResearchNode.MINING), again.mask(PLAYER));
+    }
+
     @Test
     void anOldWorldKeepsItsResearchItsSamplesAndItsQueue() {
         var ledger = ResearchLedger.load(world(names("shape", "mining", "research_lab", "assembler_hyper"), "exchange", names("modules", "scanning")), null);
-        assertEquals(ResearchSet.of(ResearchNode.SHAPE, ResearchNode.MINING, ResearchNode.RESEARCH_LAB, ResearchNode.ASSEMBLER_HYPER), ledger.mask(PLAYER));
+        assertEquals(ResearchSet.of(ResearchNode.SHAPE, ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.RESEARCH_LAB, ResearchNode.ASSEMBLER_HYPER), ledger.mask(PLAYER));
         assertEquals(3, ledger.points(PLAYER, ResearchNode.EXCHANGE, 6));
         assertEquals(3, ledger.age(PLAYER));
         assertEquals(420, ledger.built(PLAYER));

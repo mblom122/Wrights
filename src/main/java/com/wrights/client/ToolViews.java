@@ -34,6 +34,7 @@ import com.wrights.client.MenuSetting.Switch;
 import com.wrights.client.ToolView.Category;
 import com.wrights.client.ToolView.Pick;
 import com.wrights.client.WrightsClientState.CaptureStyle;
+import com.wrights.dig.DigMode;
 import com.wrights.energy.PortEnergy;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.util.ExchangeFamilies;
@@ -56,7 +57,7 @@ final class ToolViews {
             case "swap" -> swap();
             case "mirror" -> mirror();
             case "shape" -> shape(open);
-            default -> dig(style(id));
+            default -> dig(style(id), open);
         };
     }
 
@@ -693,7 +694,7 @@ final class ToolViews {
 
     // ------------------------------------------------------------------ Dig
 
-    private static ToolView dig(int style) {
+    private static ToolView dig(int style, Consumer<String> open) {
         List<MenuSetting> simple = new ArrayList<>();
         More more = new More();
         String name = MineTool.styleKey(style);
@@ -773,10 +774,15 @@ final class ToolViews {
                     }),
                     new Press("unbind", "menu.wrights.mine_clear_chest", "menu.wrights.mine_drops_hint",
                             WrightsClientState.supplyBound ? null : Component.translatable("menu.wrights.tool_no_chest"), WrightsClientState::clearSupplyBind)));
-            if (WrightsConfig.allowMineVoid()) {
-                where.add(flag("mine_void", "menu.wrights.mine_void", WrightsClientConfig::mineVoid, WrightsClientConfig::setMineVoid));
+            List<Option> ways = new ArrayList<>();
+            for (DigMode way : DigMode.values()) {
+                if (DigCards.lock(way) == null) {
+                    ways.add(new Option(DigCards.key(way, ""), DigCards.key(way, "_tip"), WrightsClientConfig.digMode() == way, () -> WrightsClientConfig.setDigMode(way)));
+                }
             }
-            more.add(Category.BLOCKS, where, WrightsClientConfig.MINE_VOID);
+            where.add(new Choice("dig_way", "menu.wrights.dig_way", null, 2, ways));
+            where.add(new Buttons(new Press("levels", "menu.wrights.dig_levels", "menu.wrights.dig_levels_about", null, () -> open.accept("dig_levels"))));
+            more.add(Category.BLOCKS, where, WrightsClientConfig.DIG_MODE, WrightsClientConfig.MINE_VOID);
             crew(more);
         }
         return new ToolView(id(style), name, HoldMenuTree.icon(style), List.of(), Component.translatable("menu.wrights.tool_about_" + about), List.copyOf(simple), more.settings, more.resets,

@@ -76,6 +76,22 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.RARE), WrightModuleItem.Kind.CARRY));
 
+    public static final DeferredItem<WrightModuleItem> FORTUNE_MODULE_1 = ITEMS.register("fortune_module_1", () -> new WrightModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), WrightModuleItem.Kind.FORTUNE_1));
+
+    public static final DeferredItem<WrightModuleItem> FORTUNE_MODULE_2 = ITEMS.register("fortune_module_2", () -> new WrightModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.RARE), WrightModuleItem.Kind.FORTUNE_2));
+
+    public static final DeferredItem<WrightModuleItem> FORTUNE_MODULE_3 = ITEMS.register("fortune_module_3", () -> new WrightModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.EPIC), WrightModuleItem.Kind.FORTUNE_3));
+
+    public static final DeferredItem<WrightModuleItem> SILK_TOUCH_MODULE = ITEMS.register("silk_touch_module", () -> new WrightModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.UNCOMMON), WrightModuleItem.Kind.SILK_TOUCH));
+
     /** What a Research Lab works through, one at a time: a kind for each age. The Scout sample keeps the name it had before there were ages. */
     public static final List<DeferredItem<ResearchSampleItem>> SAMPLES = samples();
 

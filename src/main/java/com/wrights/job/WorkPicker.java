@@ -330,6 +330,9 @@ public final class WorkPicker {
                 waiting = true;
                 continue;
             }
+            if (tooHard(level, job, hand, entry)) {
+                continue;
+            }
             if (!canPay(player, level, job, hand, entry)) {
                 shortItems = true;
                 continue;
@@ -400,7 +403,7 @@ public final class WorkPicker {
             if (entry.secondary() && secondaryWaiting(level, job, entry)) {
                 continue;
             }
-            if (aimedByOther(job, hand, i)) {
+            if (aimedByOther(job, hand, i) || tooHard(level, job, hand, entry)) {
                 continue;
             }
             if (!canPay(player, level, job, hand, entry)) {
@@ -465,7 +468,7 @@ public final class WorkPicker {
                     if (entry.secondary() && secondaryWaiting(level, job, entry)) {
                         continue;
                     }
-                    if (!canPay(player, level, job, hand, entry)) {
+                    if (tooHard(level, job, hand, entry) || !canPay(player, level, job, hand, entry)) {
                         continue;
                     }
                     if (helper) {
@@ -553,7 +556,7 @@ public final class WorkPicker {
         if (entry.secondary() && secondaryWaiting(level, job, entry)) {
             return false;
         }
-        if (!canPay(player, level, job, hand, entry)) {
+        if (tooHard(level, job, hand, entry) || !canPay(player, level, job, hand, entry)) {
             return false;
         }
         if (include == null && !takeOwned && heldByOther(level, player, job, hand, entry)) {
@@ -567,7 +570,7 @@ public final class WorkPicker {
             return false;
         }
         for (BuildJob.Hand other : job.hands()) {
-            if (other != hand && other.aim == index) {
+            if (other != hand && (other.aim == index || other.digs.has(index))) {
                 return true;
             }
         }
@@ -599,10 +602,10 @@ public final class WorkPicker {
         Vec3 at = Vec3.atCenterOf(job.min().offset(entry.x(), entry.y(), entry.z()));
         double ours = aimDistance(level, hand, at);
         for (BuildJob.Hand other : job.hands()) {
-            if (other == hand || other.aim != index) {
+            if (other == hand || other.aim != index && !other.digs.has(index)) {
                 continue;
             }
-            if (aimDistance(level, other, at) <= ours) {
+            if (other.digs.has(index) || aimDistance(level, other, at) <= ours) {
                 hand.aim = -1;
                 int alt = borrowWork(level, player, schematic, job, hand, true);
                 return alt;
@@ -619,7 +622,8 @@ public final class WorkPicker {
 
     private static boolean heldByOther(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
         for (BuildJob.Hand other : job.hands()) {
-            if (other == hand || other.idle || other.awaitingItems || other.waitingOnOthers || !ownsEntry(job, other, entry)) {
+            if (other == hand || other.idle || other.awaitingItems || other.waitingOnOthers || !ownsEntry(job, other, entry)
+                    || tooHard(level, job, other, entry)) {
                 continue;
             }
             if (canPay(player, level, job, other, entry)) {
@@ -639,6 +643,26 @@ public final class WorkPicker {
             }
         }
         return false;
+    }
+
+    /** A block this wright gets nothing out of. It is left for a better one on the job. */
+    static boolean tooHard(ServerLevel level, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
+        if (!job.keepsBlocks() || hand == null) {
+            return false;
+        }
+        BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
+        return level.isLoaded(pos) && !com.wrights.dig.DigSpeed.canHarvest(level.getBlockState(pos), hand.fabricator);
+    }
+
+    /** The first block of a digging job that is still to be dug, or -1. Looks at all of them. */
+    static int firstOpen(ServerLevel level, Schematic schematic, BuildJob job) {
+        for (int i = 0; i < schematic.blockCount(); i++) {
+            Schematic.Entry entry = schematic.entry(i);
+            if (!satisfied(level, job, entry) && falling(level, schematic, job, entry) != Falling.SKIP) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static boolean canPay(ServerPlayer player, ServerLevel level, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
@@ -695,6 +719,12 @@ public final class WorkPicker {
 
     static Falling falling(ServerLevel level, Schematic schematic, BuildJob job, Schematic.Entry entry) {
         if (job.mining()) {
+            if (job.keepsBlocks()) {
+                BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
+                if (level.isLoaded(pos) && !job.canHarvest(level.getBlockState(pos))) {
+                    return Falling.SKIP;
+                }
+            }
             // Mine ores with a tunnel: the vein waits until the whole tunnel is dug.
             return laterPartWaits(level, schematic, job, entry) ? Falling.WAIT : Falling.READY;
         }

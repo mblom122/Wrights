@@ -386,7 +386,7 @@ public final class PortEnergy {
             return player != null && (FusionCore.pays(player, job, null) || available(player) >= base);
         }
         for (BuildJob.Hand hand : job.hands()) {
-            int cost = costFor(player, job, hand, base);
+            int cost = costFor(player, job, hand, job.digMode() == null ? base : WrightsConfig.energyCost(job, hand, false, false));
             if (hand.homePort != null) {
                 // tryPay never falls back to carried batteries for a docked hand.
                 if (level == null || !level.isLoaded(hand.homePort)) {

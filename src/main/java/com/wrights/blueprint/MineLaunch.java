@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import com.wrights.WrightsConfig;
+import com.wrights.dig.DigMode;
+import com.wrights.dig.DigRules;
 import com.wrights.item.ControllerItem;
 import com.wrights.job.BuildJob;
 import com.wrights.job.JobManager;
@@ -123,7 +125,7 @@ public final class MineLaunch {
             return;
         }
         // Dig with me sends a stretch every few steps, so each one always waits for the one before it.
-        launch(player, level, cells, dig ? TITLE_DIG : TITLE_QUARRY, payload.voidBlocks(), payload.drones(), dig || payload.queue(), 0, left);
+        launch(player, level, cells, dig ? TITLE_DIG : TITLE_QUARRY, payload.mode(), payload.drones(), dig || payload.queue(), 0, left);
     }
 
     /** Stairs: one job that digs the step columns from the player's feet, nearest step first and each column top down. */
@@ -179,7 +181,7 @@ public final class MineLaunch {
             Messages.actionBar(player, nothing(left));
             return;
         }
-        launch(player, level, cells, TITLE_STAIRS, payload.voidBlocks(), payload.drones(), payload.queue(), 0, left);
+        launch(player, level, cells, TITLE_STAIRS, payload.mode(), payload.drones(), payload.queue(), 0, left);
     }
 
     /**
@@ -252,7 +254,7 @@ public final class MineLaunch {
         // The tunnel is dug all the way before the wrights start on the vein.
         int tunnelBlocks = cells.size();
         cells.addAll(ores);
-        launch(player, level, new ArrayList<>(cells), TITLE_ORES, payload.voidBlocks(), payload.drones(), payload.queue(), tunnelBlocks, left);
+        launch(player, level, new ArrayList<>(cells), TITLE_ORES, payload.mode(), payload.drones(), payload.queue(), tunnelBlocks, left);
     }
 
     /**
@@ -318,7 +320,7 @@ public final class MineLaunch {
 
     /** A block that is left standing because it can store something or can't be moved. */
     private static boolean kept(ServerPlayer player, ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && com.wrights.util.KeptBlocks.fromDigging(level.getBlockState(pos)) && level.mayInteract(player, pos);
+        return level.isLoaded(pos) && com.wrights.util.KeptBlocks.fromDigging(level, pos) && level.mayInteract(player, pos);
     }
 
     private static String nothing(int left) {
@@ -344,7 +346,7 @@ public final class MineLaunch {
      * @param first how many of {@code cells}, from the start, are mined before any of the rest
      * @param left  how many blocks among them are left standing
      */
-    private static void launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, boolean voidBlocks, int drones, boolean queue, int first, int left) {
+    private static void launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, DigMode mode, int drones, boolean queue, int first, int left) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -384,9 +386,7 @@ public final class MineLaunch {
                 0,
                 0,
                 true);
-        boolean voiding = voidBlocks && WrightsConfig.allowMineVoid();
-        // No tool is needed yet. One held beside the controller still decides the drops, as in Mirror mining.
-        JobManager.startMine(player, schematic, min, true, voiding, MirrorLaunch.miningTool(player), title, Math.max(0, drones), queue, first, left);
+        JobManager.startMine(player, schematic, min, true, DigRules.allowed(player, mode), title, Math.max(0, drones), queue, first, left);
     }
 
     /** Unfinished Dig with me stretches this player already has waiting or running. */

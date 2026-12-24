@@ -301,7 +301,7 @@ public final class MirrorLaunch {
             }
             if (!accepts(level, copy, mined.getBlock(), payload.any())) {
                 BlockState there = level.getBlockState(copy);
-                left += KeptBlocks.fromDigging(there) && (payload.any() || there.is(mined.getBlock())) ? 1 : 0;
+                left += KeptBlocks.fromDigging(level, copy) && (payload.any() || there.is(mined.getBlock())) ? 1 : 0;
                 continue;
             }
             copies.add(copy.immutable());
@@ -335,8 +335,8 @@ public final class MirrorLaunch {
         BlockPos min = new BlockPos(minX, minY, minZ);
         BlockPos max = new BlockPos(maxX, maxY, maxZ);
         Schematic schematic = new Schematic(UUID.randomUUID(), "Mirror - Mine", sizeX, sizeY, sizeZ, entries, min, max, level.dimension().location().toString(), 0, 0, 0, true);
-        boolean voiding = payload.voidBlocks() && WrightsConfig.allowVoidBlocks();
-        JobManager.startMirrorMine(player, schematic, origin, payload.any(), voiding, miningTool(player), payload.queue(), left);
+        com.wrights.dig.DigMode mode = payload.voidBlocks() && WrightsConfig.allowVoidBlocks() ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP;
+        JobManager.startMirrorMine(player, schematic, origin, payload.any(), com.wrights.dig.DigRules.allowed(player, mode), payload.queue(), left);
     }
 
     /**
@@ -362,19 +362,6 @@ public final class MirrorLaunch {
             return item == net.minecraft.world.item.Items.AIR ? List.of() : List.of(new ItemStack(item));
         }
         return claimDrops(player, level, pos, already);
-    }
-
-    /** The tool that mined the block. Its enchantments, including a modded silk touch, decide the drops. */
-    static ItemStack miningTool(ServerPlayer player) {
-        ItemStack main = player.getMainHandItem();
-        if (!(main.getItem() instanceof ControllerItem) && !main.isEmpty()) {
-            return main.copy();
-        }
-        ItemStack off = player.getOffhandItem();
-        if (!(off.getItem() instanceof ControllerItem) && !off.isEmpty()) {
-            return off.copy();
-        }
-        return ItemStack.EMPTY;
     }
 
     /** Item entities already sitting on the block, so the new drops can be told apart. */
@@ -434,12 +421,12 @@ public final class MirrorLaunch {
         level.addFreshEntity(dropped);
     }
 
-    /** Same block, or any block. Never one that can store something or can't be moved. */
+    /** Same block, or any block. Never one that can store something, can't be moved, or holds up something with contents. */
     public static boolean accepts(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.level.block.Block mined, boolean any) {
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || state.getDestroySpeed(level, pos) < 0.0F || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
             return false;
         }
-        return !KeptBlocks.fromDigging(state) && (any || state.getBlock() == mined);
+        return (any || state.getBlock() == mined) && !KeptBlocks.fromDigging(level, pos);
     }
 }

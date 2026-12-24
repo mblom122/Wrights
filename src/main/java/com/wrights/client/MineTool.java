@@ -309,7 +309,7 @@ public final class MineTool {
         PacketDistributor.sendToServer(new BlueprintPayloads.MineOres(
                 vein,
                 WrightsClientConfig.oreTunnel(),
-                WrightsClientConfig.mineVoid(),
+                WrightsClientConfig.digMode(),
                 WrightsClientConfig.droneCountFor(false),
                 // Always queued: a second vein waits for the wrights on the first instead of being refused.
                 true));
@@ -341,7 +341,7 @@ public final class MineTool {
                 WrightsClientConfig.stairsHeight(),
                 WrightsClientConfig.stairsSteps(),
                 style() == STAIRS_UP,
-                WrightsClientConfig.mineVoid(),
+                WrightsClientConfig.digMode(),
                 WrightsClientConfig.droneCountFor(false),
                 WrightsClientConfig.QUEUE_JOBS.get()));
     }
@@ -400,7 +400,7 @@ public final class MineTool {
                 new BlockPos(box[0], box[1], box[2]),
                 new BlockPos(box[3], box[4], box[5]),
                 style,
-                WrightsClientConfig.mineVoid(),
+                WrightsClientConfig.digMode(),
                 WrightsClientConfig.droneCountFor(false),
                 WrightsClientConfig.QUEUE_JOBS.get()));
     }

@@ -101,6 +101,7 @@ public final class JobManager {
     public static void tick(MinecraftServer server) {
         DigitalNetworks.tickCrafts(server);
         WrightFlights.sweepReturns();
+        com.wrights.dig.DigCracks.tick();
         SchematicLibrary library = SchematicLibrary.get(server);
         // Snapshot active jobs before a completion prunes history or launches another job.
         // Offline crews keep their saved assignments until the owner returns.
@@ -927,23 +928,23 @@ public final class JobManager {
         return true;
     }
 
-    /** One wright job that breaks every mirrored copy. Drops follow the tool that started it. */
-    public static boolean startMirrorMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, boolean queue, int left) {
+    /** One wright job that breaks every mirrored copy. Drops follow what the wrights carry. */
+    public static boolean startMirrorMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, com.wrights.dig.DigMode mode, boolean queue, int left) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             if (player != null) {
                 Messages.actionBar(player, "message.wrights.mine_none");
             }
             return false;
         }
-        return startMine(player, schematic, anchor, any, voiding, tool, "Mirror - Mine", 0, queue, 0, left);
+        return startMine(player, schematic, anchor, any, mode, "Mirror - Mine", 0, queue, 0, left);
     }
 
     /**
      * One wright job that breaks every block in the schematic. Mirror mining and Mining mode both end here.
      * {@code drones} is how many wrights the player asked for; 0 sends as many as the job has room for.
      */
-    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones) {
-        return startMine(player, schematic, anchor, any, voiding, tool, title, drones, false);
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, com.wrights.dig.DigMode mode, String title, int drones) {
+        return startMine(player, schematic, anchor, any, mode, title, drones, false);
     }
 
     /** What a wright shows while its next block has to wait: the floor for a build, the tunnel for mining. */
@@ -951,12 +952,12 @@ public final class JobManager {
         return job.mining() ? DroneEntity.WAIT_TUNNEL : DroneEntity.WAIT_FLOOR;
     }
 
-    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue) {
-        return startMine(player, schematic, anchor, any, voiding, tool, title, drones, queue, 0, 0);
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, com.wrights.dig.DigMode mode, String title, int drones, boolean queue) {
+        return startMine(player, schematic, anchor, any, mode, title, drones, queue, 0, 0);
     }
 
     /** {@code first}: how many blocks at the start of the schematic are mined before the rest (a tunnel to a vein). */
-    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, boolean voiding, ItemStack tool, String title, int drones, boolean queue, int first, int left) {
+    public static boolean startMine(ServerPlayer player, Schematic schematic, BlockPos anchor, boolean any, com.wrights.dig.DigMode mode, String title, int drones, boolean queue, int first, int left) {
         if (player == null || schematic == null || schematic.blockCount() == 0) {
             return false;
         }
@@ -976,10 +977,9 @@ public final class JobManager {
         job.setClip(schematic.sizeX(), schematic.sizeY(), schematic.sizeZ());
         job.setMining(true);
         job.setMineAny(any);
-        job.setMineVoid(voiding);
+        job.setDigMode(mode);
         job.setMineFirst(first);
         job.leaveOut(left);
-        job.setMineTool(tool);
         job.setBlueprintName(title == null || title.isBlank() ? "Mirror - Mine" : title);
         job.setAnchor(anchor == null ? origin : anchor);
         // Drops go to the chest bound with Bind inventory, the same one builds take blocks from.
@@ -1417,7 +1417,7 @@ public final class JobManager {
         library.removeJob(job);
     }
 
-    private static void tickPaste(MinecraftServer server, SchematicLibrary library, BuildJob job) {
+    static void tickPaste(MinecraftServer server, SchematicLibrary library, BuildJob job) {
         ServerLevel level = server.getLevel(job.dimension());
         ServerPlayer player = server.getPlayerList().getPlayer(job.owner());
         Schematic schematic = job.schematicId() == null ? null : library.schematic(job.schematicId()).orElse(null);
@@ -1840,11 +1840,11 @@ public final class JobManager {
             BlueprintNetwork.syncJobs(player);
             boolean mineTool = com.wrights.blueprint.MineLaunch.mineTitle(job.blueprintName());
             if (placed == 0 && skipped > 0) {
-                detail = Component.translatable("hud.wrights.done_mined", placed, skipped + job.leftOut());
+                detail = minedDetail(job);
             } else if (placed == 0) {
                 detail = Component.translatable(mineTool ? "message.wrights.mine_nothing" : "message.wrights.mine_none");
             } else {
-                detail = Component.translatable("hud.wrights.done_mined", placed, skipped + job.leftOut());
+                detail = minedDetail(job);
             }
             if (com.wrights.blueprint.MineLaunch.digTitle(job.blueprintName())) {
                 // Dig with me finishes a stretch every few steps. History keeps each one; the toast would bury the screen.
@@ -1871,6 +1871,12 @@ public final class JobManager {
             detail = Component.translatable("hud.wrights.done_placed", placed, skipped);
         }
         JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(withLeft(detail, job), job));
+    }
+
+    private static Component minedDetail(BuildJob job) {
+        return job.tooHard() > 0
+                ? Component.translatable("hud.wrights.done_mined_hard", job.placed(), job.skipped() + job.leftOut(), job.tooHard())
+                : Component.translatable("hud.wrights.done_mined", job.placed(), job.skipped() + job.leftOut());
     }
 
     static boolean silkTouch(MinecraftServer server, ItemStack tool) {
@@ -2163,6 +2169,19 @@ public final class JobManager {
                 continue;
             }
             hand.waitingOnOthers = false;
+            // It hangs where it is until everything it has started on is dug.
+            DroneEntity digger = HandDig.at(level, job, hand);
+            if (digger != null) {
+                working = true;
+                PlaceResult dug = HandDig.tick(level, player, library, job, schematic, hand, digger, -1);
+                if (dug == PlaceResult.PAUSE || dug == PlaceResult.ENERGY) {
+                    return;
+                }
+                waitingItems |= dug == PlaceResult.WAIT;
+                waiting |= dug == PlaceResult.WAIT;
+                publishHandStatus(level, player, schematic, job, hand, dug == PlaceResult.WAIT ? DroneEntity.WAIT_ITEMS : DroneEntity.WAIT_NONE);
+                continue;
+            }
             int index = WorkPicker.nextWork(level, player, schematic, job, hand, skipBudget);
             if (index == -2) {
                 scanning = true;
@@ -2235,6 +2254,16 @@ public final class JobManager {
             }
             if (HoverWork.approachStand(drone, hand, stand)) {
                 publishHandStatus(level, player, schematic, job, hand, handStatus);
+                continue;
+            }
+            if (HandDig.takesTime(job, hand)) {
+                PlaceResult dug = HandDig.tick(level, player, library, job, schematic, hand, drone, index);
+                if (dug == PlaceResult.PAUSE || dug == PlaceResult.ENERGY) {
+                    return;
+                }
+                waitingItems |= dug == PlaceResult.WAIT;
+                waiting |= dug == PlaceResult.WAIT;
+                publishHandStatus(level, player, schematic, job, hand, dug == PlaceResult.WAIT ? DroneEntity.WAIT_ITEMS : handStatus);
                 continue;
             }
             int budget = CellPlacement.actionBudget(hand);
@@ -2353,6 +2382,14 @@ public final class JobManager {
                     working = true;
                     break;
                 }
+            }
+        }
+        if (!working && !scanning && !waiting && job.keepsBlocks()) {
+            // A block too hard for the wright whose share it is in, further on than the others look.
+            int open = WorkPicker.firstOpen(level, schematic, job);
+            for (BuildJob.Hand hand : open < 0 ? List.<BuildJob.Hand>of() : job.hands()) {
+                hand.cursor = open;
+                working = true;
             }
         }
         if (level.getGameTime() % 20L == 0L) {

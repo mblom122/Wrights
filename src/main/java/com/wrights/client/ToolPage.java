@@ -14,7 +14,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.item.ControllerItem;
 
-/** Build and Dig: the tools at the left, and the few settings of the chosen one. Everything else is under More settings. */
+/** Build and Dig: the tools, and the few settings of the chosen one. Dig has the four ways to dig too. Everything else is under More settings. */
 final class ToolPage implements MenuPage {
     private static final int[] RAIL_X = {52, 116};
     private static final int RAIL_Y = 70;
@@ -48,6 +48,10 @@ final class ToolPage implements MenuPage {
     }
 
     private void go(String page) {
+        if (page.equals("dig_levels") && frame != null) {
+            frame.open(new DigLevelsPage());
+            return;
+        }
         if (page.equals("shapes") && frame != null) {
             frame.open(new ShapesPage(frame::back));
         } else {
@@ -117,8 +121,13 @@ final class ToolPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        rail(parts);
         ToolView view = view();
+        if (group.equals("dig")) {
+            tabs(parts);
+            dig(parts, view);
+            return;
+        }
+        rail(parts);
         parts.text(NAME, Component.translatable(view.nameKey()), 2F, HoloStyle.TEXT);
         if (view.about() != null) {
             parts.wrapped(ABOUT, view.about(), 0.9F, HoloStyle.LIGHT_CYAN);
@@ -131,6 +140,10 @@ final class ToolPage implements MenuPage {
         preview.add(parts, PREVIEW, view);
         MenuSetting.add(parts, view.simple(), SETTINGS.x(), SETTINGS.y(), SETTINGS.w());
         line(parts, view);
+        more(parts, view);
+    }
+
+    private void more(MenuParts parts, ToolView view) {
         if (!view.more().isEmpty()) {
             parts.button("more", MORE, Component.translatable("menu.wrights.tool_more"), false, () -> {
                 if (frame != null) {
@@ -138,6 +151,43 @@ final class ToolPage implements MenuPage {
                 }
             });
         }
+    }
+
+    /** The digging tools in a row, so the four ways to dig have the whole width under them. */
+    private void tabs(MenuParts parts) {
+        HoldMenu.Entry all = group();
+        List<HoldMenu.Entry> tools = all == null ? List.of() : all.children();
+        List<Area> places = tools.isEmpty() ? List.of() : QuickEditLayout.split(new Area(24, 36, 432, 20), tools.size(), 4);
+        for (int i = 0; i < tools.size(); i++) {
+            HoldMenu.Entry entry = tools.get(i);
+            parts.button("rail/" + entry.id(), places.get(i), Component.translatable(entry.labelKey()), entry.id().equals(tool), () -> choose(entry.id()))
+                    .tip(ToolViews.of(entry.id(), this::go).about()).lock(MenuSetting.text(entry.lockedKey()));
+        }
+    }
+
+    private void dig(MenuParts parts, ToolView view) {
+        if (view.note() == null) {
+            preview.add(parts, new Area(24, 64, 132, 152), view);
+            parts.text(new Area(168, 64, 288, 18), Component.translatable(view.nameKey()), 2F, HoloStyle.TEXT);
+            parts.wrapped(new Area(168, 88, 288, 30), view.about(), 0.9F, HoloStyle.LIGHT_CYAN);
+            MenuSetting.add(parts, view.simple(), 168, 126, 288);
+            return;
+        }
+        List<Area> places = QuickEditLayout.split(new Area(24, 61, view.blocks() < 0 ? 432 : 318, MenuParts.NUMBER_H), view.simple().size(), 12);
+        for (int i = 0; i < places.size(); i++) {
+            Area at = places.get(i);
+            MenuSetting setting = view.simple().get(i);
+            setting.add(parts, at.x(), at.y() + Math.max(0, (at.h() - setting.height(at.w())) / 2), at.w());
+        }
+        if (view.blocks() >= 0) {
+            int most = WrightsConfig.maxMineBlocks();
+            boolean over = view.id().equals("quarry") && view.blocks() > most;
+            parts.wrapped(new Area(354, 62, 102, 27), over ? Component.translatable("menu.wrights.mine_blocks_over", WrightsUi.count(view.blocks()), WrightsUi.count(most)) : count(view),
+                    over ? 0.85F : 1F, over ? MenuParts.BAD : HoloStyle.TEXT);
+        }
+        DigCards.parts(parts, view.blocks());
+        DigCards.where(parts, view.note());
+        more(parts, view);
     }
 
     private void rail(MenuParts parts) {
@@ -158,12 +208,9 @@ final class ToolPage implements MenuPage {
         }
     }
 
-    /** Whether there are blocks enough, or where the dug blocks go. */
+    /** Whether there are blocks enough. */
     private void line(MenuParts parts, ToolView view) {
-        int most = WrightsConfig.maxMineBlocks();
-        if (view.id().equals("quarry") && view.blocks() > most) {
-            parts.text(LINE, Component.translatable("menu.wrights.mine_blocks_over", WrightsUi.count(view.blocks()), WrightsUi.count(most)), 0.9F, MenuParts.BAD);
-        } else if (view.note() != null) {
+        if (view.note() != null) {
             view.note().add(parts, LINE.x(), LINE.y() - 1, LINE.w());
         } else if (count(view) != null) {
             parts.text(LINE, count(view), 0.9F, HoloStyle.LIGHT_CYAN);
