@@ -7,6 +7,7 @@ import com.mojang.math.Axis;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.BlockItem;
@@ -57,16 +58,22 @@ public final class WrightModel {
      * @param close how far a claw closes from wide open toward its rest pose to touch a block of this size
      * @param turn whether the block slowly turns (held by a beam rather than a claw)
      */
-    private record Grip(float height, float size, float close, boolean turn) {
+    record Grip(float height, float size, float close, boolean turn) {
     }
+
+    /** The least block light, of 15, on a block that a hologram or beam holds, as if that lights it up. */
+    private static final int HELD_LIGHT = 11;
+    /** Where the Tempest hologram and the Apex beam end, in head pixels. */
+    private static final float HOLOGRAM_END = 21.67F;
+    private static final float BEAM_END = 21.85F;
 
     /** Scout to Apex. */
     private static final Grip[] GRIPS = {
             new Grip(6.5F, 3.0F, 0.6F, false),
             new Grip(6.5F, 3.0F, 0.45F, false),
             new Grip(10.0F, 3.0F, 0.0F, true),
-            new Grip(12.0F, 5.0F, 0.0F, true),
-            new Grip(13.0F, 5.0F, 0.0F, true),
+            atEndOf(HOLOGRAM_END, 5.0F),
+            atEndOf(BEAM_END, 5.0F),
     };
 
     /**
@@ -88,15 +95,23 @@ public final class WrightModel {
     }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, Loadout parts, State state, int light) {
-        draw(new DroneDraw(state.seconds()), pose, buffers, parts, state, light);
+        DroneDraw draw = new DroneDraw(state.seconds());
+        draw(draw, pose, buffers, parts, state, light);
+        // The head's hologram and beams write depth, so the light round the block goes before them and after the hull.
+        draw.flushSolid(buffers);
+        glow(pose, buffers, parts, state);
+        draw.flush(buffers);
     }
 
     /** The wright as a glowing hologram in {@code argb}, as the Research Lab projects it. Its cargo is not drawn. */
     public static void renderHologram(PoseStack pose, MultiBufferSource buffers, Loadout parts, State state, int argb) {
-        draw(DroneDraw.hologram(state.seconds(), argb), pose, buffers, parts,
+        DroneDraw draw = DroneDraw.hologram(state.seconds(), argb);
+        draw(draw, pose, buffers, parts,
                 new State(state.seconds(), state.spin(), state.grip(), ItemStack.EMPTY, state.level(), state.seed()), PartModels.FULL_BRIGHT);
+        draw.flush(buffers);
     }
 
+    /** Queues the wright in {@code draw}, which the caller flushes; only the held block goes straight to {@code buffers}. */
     private static void draw(DroneDraw draw, PoseStack pose, MultiBufferSource buffers, Loadout parts, State state, int light) {
         pose.pushPose();
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
@@ -118,7 +133,6 @@ public final class WrightModel {
             fabricator(draw, pose, buffers, parts.fabricator(), state, light);
         }
         pose.popPose();
-        draw.flush(buffers);
     }
 
     /**
@@ -212,7 +226,7 @@ public final class WrightModel {
         pose.pushPose();
         underBelly(pose);
         if (head(draw, pose, tier, Math.max(0.0F, Math.min(1.0F, state.grip())), state.seconds(), light) && !state.cargo().isEmpty()) {
-            cargo(pose, buffers, GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT], state, light);
+            cargo(pose, buffers, tier, state, HeldGlow.wraps(tier) ? lit(light) : light);
         }
         pose.popPose();
     }
@@ -238,7 +252,7 @@ public final class WrightModel {
 
     /** A Fabricator Head holding its cargo ({@code hold} 1) or open and idle (0). */
     private static void headPose(DroneMesh head, DroneMesh.Pose p, int tier, float hold, double seconds) {
-        Grip grip = GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT];
+        Grip grip = grip(tier);
         if (head.bone("finger_L") >= 0) {
             // A claw: wide open when idle, closed on the block it holds.
             head.animate(p, "work", CLAW_OPEN_AT, 1.0F - grip.close() * hold);
@@ -254,25 +268,62 @@ public final class WrightModel {
         }
     }
 
-    /** Draws the held block at the head's grip point, upright, {@code grip.size} head pixels across. */
-    private static void cargo(PoseStack pose, MultiBufferSource buffers, Grip grip, State state, int light) {
-        pose.pushPose();
+    /** Standing in the lower end of a light: the shell round the block ends where the light does. */
+    private static Grip atEndOf(float light, float size) {
+        return new Grip(light - size * HeldGlow.SHELL, size, 0.0F, true);
+    }
+
+    static Grip grip(int tier) {
+        return GRIPS[Math.max(WrightTier.SCOUT, Math.min(WrightTier.APEX, tier)) - WrightTier.SCOUT];
+    }
+
+    /** From under the belly to the held block: upright, one unit across, its middle at the origin. */
+    private static void toCargo(PoseStack pose, Grip grip, double seconds) {
         pose.translate(8.0F, grip.height(), 8.0F);
         pose.mulPose(Axis.XP.rotationDegrees(180.0F));
         if (grip.turn()) {
-            pose.mulPose(Axis.YP.rotationDegrees((float) (state.seconds() * CARGO_TURN % 360.0)));
+            pose.mulPose(Axis.YP.rotationDegrees((float) (seconds * CARGO_TURN % 360.0)));
         }
         pose.scale(grip.size(), grip.size(), grip.size());
+    }
+
+    /** The light round the held block, over the block and the hull but under the see-through parts of the wright. It stays a moment when the block is let go. */
+    private static void glow(PoseStack pose, MultiBufferSource buffers, Loadout parts, State state) {
+        if (!parts.has(PartSlot.FABRICATOR) || !HeldGlow.wraps(parts.fabricator()) || state.grip() <= 0.0F) {
+            return;
+        }
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        underBelly(pose);
+        toCargo(pose, grip(parts.fabricator()), state.seconds());
+        HeldGlow.draw(pose, buffers, parts.fabricator(), state.seconds(), state.grip());
+        pose.popPose();
+    }
+
+    /** {@code light} with at least {@link #HELD_LIGHT} from blocks, and the sky's part as it was. */
+    static int lit(int light) {
+        return LightTexture.pack(Math.max(HELD_LIGHT, LightTexture.block(light)), LightTexture.sky(light));
+    }
+
+    /** Draws the held block at the head's grip point. */
+    private static void cargo(PoseStack pose, MultiBufferSource buffers, int tier, State state, int light) {
+        pose.pushPose();
+        toCargo(pose, grip(tier), state.seconds());
+        HeldGlow.InOrder ordered = HeldGlow.wraps(tier) ? new HeldGlow.InOrder(buffers) : null;
+        MultiBufferSource out = ordered == null ? buffers : ordered;
         Minecraft mc = Minecraft.getInstance();
         ItemStack cargo = state.cargo();
         BlockState block = cargo.getItem() instanceof BlockItem item ? item.getBlock().defaultBlockState() : null;
         if (block != null && block.getRenderShape() != RenderShape.INVISIBLE) {
             pose.translate(-0.5F, -0.5F, -0.5F);
-            mc.getBlockRenderer().renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY,
+            mc.getBlockRenderer().renderSingleBlock(block, pose, out, light, OverlayTexture.NO_OVERLAY,
                         net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
         } else {
-            mc.getItemRenderer().renderStatic(cargo, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers,
+            mc.getItemRenderer().renderStatic(cargo, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, out,
                     state.level(), state.seed());
+        }
+        if (ordered != null) {
+            ordered.send();
         }
         pose.popPose();
     }

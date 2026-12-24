@@ -102,17 +102,30 @@ public final class DroneDraw {
     /** Sends everything queued so far and empties the queue. */
     public void flush(MultiBufferSource buffers) {
         for (int pass = SOLID_PASS; pass <= HOLOGRAM_PASS; pass++) {
-            for (Map.Entry<Key, List<Entry>> bucket : this.buckets.entrySet()) {
-                if (bucket.getKey().pass() != pass) {
-                    continue;
-                }
-                VertexConsumer out = buffers.getBuffer(bucket.getKey().type());
-                for (Entry entry : bucket.getValue()) {
-                    emit(out, entry, this.color);
-                }
-            }
+            send(buffers, pass);
         }
         this.buckets.clear();
+    }
+
+    /**
+     * Sends only the solid and cut-out quads and takes them off the queue; {@link #flush} sends the rest. For light that
+     * must lie over the hull but under the see-through parts, which write depth and would cut it off.
+     */
+    void flushSolid(MultiBufferSource buffers) {
+        send(buffers, SOLID_PASS);
+        this.buckets.keySet().removeIf(key -> key.pass() == SOLID_PASS);
+    }
+
+    private void send(MultiBufferSource buffers, int pass) {
+        for (Map.Entry<Key, List<Entry>> bucket : this.buckets.entrySet()) {
+            if (bucket.getKey().pass() != pass) {
+                continue;
+            }
+            VertexConsumer out = buffers.getBuffer(bucket.getKey().type());
+            for (Entry entry : bucket.getValue()) {
+                emit(out, entry, this.color);
+            }
+        }
     }
 
     private static void emit(VertexConsumer out, Entry entry, int color) {
