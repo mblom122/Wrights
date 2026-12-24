@@ -3,15 +3,11 @@ package com.wrights.release;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.wrights.client.HelpTopics;
-import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.research.ResearchNode;
@@ -69,33 +65,20 @@ class PlayerGuideTest {
     }
 
     @Test
-    void onlyScoutIsCraftedAndEveryPartHasARecipe() throws IOException {
-        var recipe = resource("/data/wrights/recipe/wright.json");
-        assertEquals("wrights:wright_assembly", recipe.get("type").getAsString());
-        assertEquals("wrights:wright", recipe.getAsJsonObject("result").get("id").getAsString());
-        var slots = Map.of("R", PartSlot.ROTOR, "F", PartSlot.FABRICATOR, "K", PartSlot.CORE, "C", PartSlot.CHASSIS);
-        StringBuilder pattern = new StringBuilder();
-        recipe.getAsJsonArray("pattern").forEach(row -> pattern.append(row.getAsString()));
-        for (var entry : slots.entrySet()) {
-            PartSlot slot = entry.getValue();
+    void noWrightIsCraftedAndEveryPartHasARecipe() throws IOException {
+        assertNull(PlayerGuideTest.class.getResource("/data/wrights/recipe/wright.json"), "A wright is made in an assembler");
+        for (PartSlot slot : PartSlot.values()) {
             text(slot.nameKey());
-            assertEquals(slot == PartSlot.ROTOR ? Loadout.ROTORS : 1,
-                    pattern.chars().filter(c -> c == entry.getKey().charAt(0)).count());
-            Set<String> options = new HashSet<>();
-            recipe.getAsJsonObject("key").getAsJsonArray(entry.getKey()).forEach(
-                    e -> options.add(e.getAsJsonObject().get("item").getAsString()));
             for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
                 text(WrightTier.nameKey(tier));
                 String key = slot.fittedKey(tier);
                 text(key);
                 String id = key.substring("item.wrights.".length());
                 text(slot.onWrightKey(tier));
-                assertEquals(tier == WrightTier.SCOUT, options.remove("wrights:" + id), id);
                 assertEquals("wrights:" + id, resource("/data/wrights/recipe/" + id + ".json")
                         .getAsJsonObject("result").get("id").getAsString());
                 resource("/assets/wrights/models/item/" + id + ".json");
             }
-            assertTrue(options.isEmpty(), options::toString);
         }
     }
 

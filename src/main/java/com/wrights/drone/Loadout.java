@@ -9,8 +9,8 @@ import net.minecraft.network.codec.StreamCodec;
 
 /**
  * The part fitted in each {@link PartSlot} of one wright. The chassis is always there, Scout through Apex; the rotor,
- * fabricator and core slots hold a part up to the chassis tier, or are {@link #EMPTY} while the wright is put together
- * in the hangar. Only a {@link #complete} wright leaves its port for work.
+ * fabricator and core slots hold a part up to the chassis tier, or are {@link #EMPTY} while the wright is put together.
+ * Only a {@link #complete} wright leaves its port for work.
  * <p>
  * The rotor slot holds up to four rotors ({@link #rotors}), all of the {@link #rotor} tier; each one goes in and
  * comes out on its own, and the wright is only {@link #complete} with all four.
@@ -25,7 +25,7 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
     public static final Loadout SCOUT = new Loadout(WrightTier.SCOUT, WrightTier.SCOUT, WrightTier.SCOUT, WrightTier.SCOUT);
     /** Tier of a slot with no part in it. */
     public static final int EMPTY = 0;
-    /** A bare Scout chassis, as a wright is started in the hangar. */
+    /** A bare Scout chassis, as the hangar once let a wright begin. */
     public static final Loadout FRAME = new Loadout(EMPTY, EMPTY, EMPTY, WrightTier.SCOUT);
     /** Chassis value of a wright saved before the chassis existed. */
     private static final int LEGACY = 0;
@@ -190,12 +190,4 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
         return equals(SCOUT);
     }
 
-    public boolean isMax() {
-        for (PartSlot slot : PartSlot.values()) {
-            if (tier(slot) < WrightTier.APEX || count(slot) < (slot == PartSlot.ROTOR ? ROTORS : 1)) {
-                return false;
-            }
-        }
-        return true;
-    }
 }

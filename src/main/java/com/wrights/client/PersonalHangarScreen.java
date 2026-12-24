@@ -253,9 +253,6 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         if (manage.dialogOpen()) {
             return;
         }
-        if (type == ClickType.QUICK_MOVE && slot != null && manage.tryQuickFitPart(this, slot.getItem())) {
-            return;
-        }
         super.slotClicked(slot, slotId, mouseButton, type);
     }
 

@@ -43,6 +43,12 @@ public final class DockRecovery {
     @Nullable
     public static BlockPos recover(ServerLevel level, @Nullable ServerPlayer player, @Nullable UUID owner,
             BlockPos where, @Nullable UUID unitId, Loadout parts, @Nullable String name) {
+        return recover(level, player, owner, where, new Swarm.Unit(unitId, parts, name));
+    }
+
+    /** As above, for a wright with all it carries. Its id may be null. */
+    @Nullable
+    public static BlockPos recover(ServerLevel level, @Nullable ServerPlayer player, @Nullable UUID owner, BlockPos where, Swarm.Unit unit) {
         if (level == null || where == null) {
             return null;
         }
@@ -50,16 +56,16 @@ public final class DockRecovery {
         if (player != null && !player.getUUID().equals(owner)) {
             player = null;
         }
-        if (redock(level, owner, where, unitId, parts, name)) {
+        if (redock(level, owner, where, unit)) {
             notice(player, level, null, where, Where.DOCK);
             return where;
         }
         BlockPos other = WrightHomes.openPort(level, where, owner, null);
-        if (other != null && !other.equals(where) && redock(level, owner, other, unitId, parts, name)) {
+        if (other != null && !other.equals(where) && redock(level, owner, other, unit)) {
             notice(player, level, null, other, Where.DOCK);
             return other;
         }
-        ItemStack stack = WrightItem.stack(parts, name == null ? "" : name, 1);
+        ItemStack stack = WrightItem.stack(unit);
         BlockPos digitalAt = insertDigital(player, level, stack);
         if (stack.isEmpty()) {
             notice(player, level, digitalAt, where, Where.DIGITAL);
@@ -70,7 +76,7 @@ public final class DockRecovery {
         return null;
     }
 
-    private static boolean redock(ServerLevel level, @Nullable UUID owner, BlockPos where, @Nullable UUID unitId, Loadout parts, @Nullable String name) {
+    private static boolean redock(ServerLevel level, @Nullable UUID owner, BlockPos where, Swarm.Unit unit) {
         if (!level.isLoaded(where)) {
             return false;
         }
@@ -82,12 +88,10 @@ public final class DockRecovery {
             return false;
         }
         Swarm current = port.swarm();
-        if (unitId != null && current.contains(unitId)) {
+        if (unit.id() != null && current.contains(unit.id())) {
             return true;
         }
-        Swarm next = unitId == null
-                ? current.addUnit(parts, name == null ? "" : name)
-                : current.adopt(new Swarm.Unit(unitId, parts, name == null ? "" : name));
+        Swarm next = unit.id() == null ? current.addWright(WrightItem.stack(unit), null) : current.adopt(unit);
         if (next == current) {
             return false;
         }

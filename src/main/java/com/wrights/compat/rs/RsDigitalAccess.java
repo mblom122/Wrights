@@ -201,11 +201,10 @@ public final class RsDigitalAccess implements DigitalAccess {
             return false;
         }
         if (result == AutocraftingNetworkComponent.EnsureResult.TASK_ALREADY_RUNNING) {
-            return CraftDeliveries.alreadyRunning(player, item);
+            return true;
         }
         if (result == AutocraftingNetworkComponent.EnsureResult.TASK_CREATED) {
-            CraftDeliveries.accepted(player, new DigitalLink(kind(), pos), CraftDeliveries.active(),
-                    key.toItemStack(), amount, amount);
+            CraftDeliveries.accepted(player, item, amount, amount);
             return true;
         }
         quiet(level, craftKey);

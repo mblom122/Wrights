@@ -4,18 +4,12 @@ A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Ma
 
 ## Your first job in Survival
 
-1. Craft a **Wright Controller**, a **Wrightport** and a **Scout** wright. The crafting grid below uses four matching Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head.
+1. Craft a **Wright Controller**, a **Wrightport**, a **Basic Assembler** and the parts of a Scout: four Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head. Put the parts in the Basic Assembler and press Assemble.
 2. Place the two-block Wrightport and right-click either half to open the hangar. Put the wright in a free bay. Supply Forge Energy through either half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
 3. With the controller in hand, open the hangar, choose **Bind Chest** and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
 4. Hold the controller and press **B**. Start with **Place** inside the port's boundary. **Learn** in the menu has six short lessons and explains the controls for each tool.
 
-| Left | Middle | Right |
-| --- | --- | --- |
-| Rotor | Power Core | Rotor |
-| | Chassis | |
-| Rotor | Fabricator Head | Rotor |
-
-The five tiers are Scout, Ranger, Vector, Tempest and Apex. Only a Scout is built from parts. Each tier above it takes a finished wright of the tier below, an Upgrade Kit and the new parts. The chassis sets the highest tier you can fit. Rotors control flight speed, the head controls work rate and reach, and the core reduces energy use. You can fit parts one by one in the hangar, or let a **Basic Assembler** build or upgrade a whole wright up to Vector. The **Advanced Assembler** builds all five tiers with four arms, keeps a queue, takes parts from AE2 or Refined Storage, and takes in wrights you send from their ports. It is also the only way to make Obsidian and Netherite Plating and the Tempest and Apex cores. A wright needs all four matching rotors, a head and a core to fly.
+The five tiers are Scout, Ranger, Vector, Tempest and Apex. Only a Scout is built from parts. Each tier above it takes a finished wright of the tier below, an Upgrade Kit and the new parts. Rotors control flight speed, the head controls work rate and reach, and the core reduces energy use. Parts are put in and changed only in an assembler. A **Basic Assembler** builds or upgrades a whole wright up to Vector. The **Advanced Assembler** builds all five tiers with four arms, keeps a queue, takes parts from AE2 or Refined Storage, and takes in wrights you send from their ports. It is also the only way to make Obsidian and Netherite Plating and the Tempest and Apex cores. A wright needs all four matching rotors, a head and a core to fly. Wrights with mixed parts from older worlds still fly, and an assembler can make them whole with only the parts they lack.
 
 ## Research and upgrades
 
@@ -53,7 +47,7 @@ When a job runs out of blocks or energy, its crew flies home. The job waits for 
 ## Jobs and storage
 
 - The Jobs list keeps queue order across restarts. In Survival, Undo and Redo need free wrights within reach of the site. If the original crew has moved on, another crew can take over.
-- When a hangar orders wrights, keep its storage link until they dock. Changing the link stops delivery. Collect completed orders from the original network. Named wrights and other loadouts stay in storage when the hangar requests a stock wright.
+- A hangar takes finished wrights from a linked network, with their names and parts. When you ask for more than there are, your Advanced Assembler can build the rest as Scouts, which fly to that hangar when they are done.
 - **World** stores blueprints in the current world. **Global** shares a library on the computer running the server. If a transfer to Global fails, the blueprint stays in World. A modpack missing some of a design's blocks hides that design in Global until you open the library with those blocks installed.
 
 ## Requirements

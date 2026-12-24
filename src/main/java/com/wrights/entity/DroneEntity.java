@@ -99,6 +99,8 @@ public class DroneEntity extends Entity {
     private UUID ownerId;
     private UUID unitId;
     private String unitName = "";
+    /** All else its item carried. */
+    private net.minecraft.core.component.DataComponentPatch unitExtra = net.minecraft.core.component.DataComponentPatch.EMPTY;
     /** Null = personal wrightport (player back). Set = placed wrightport block. */
     @Nullable
     private BlockPos homePort;
@@ -125,11 +127,7 @@ public class DroneEntity extends Entity {
     }
 
     /** The dock this wright left was broken. It still flies back, then looks for somewhere to go. */
-    public void strand(@Nullable UUID unit) {
-        strand(unit, null);
-    }
-
-    public void strand(@Nullable UUID unit, @Nullable String name) {
+    public void strand(@Nullable UUID unit, @Nullable String name, net.minecraft.core.component.DataComponentPatch extra) {
         this.stranded = true;
         if (unit != null) {
             this.unitId = unit;
@@ -137,6 +135,13 @@ public class DroneEntity extends Entity {
         if (name != null && !name.isBlank()) {
             this.unitName = name;
         }
+        if (!extra.isEmpty()) {
+            this.unitExtra = extra;
+        }
+    }
+
+    private com.wrights.drone.Swarm.Unit unit() {
+        return new com.wrights.drone.Swarm.Unit(this.unitId, parts(), this.unitName, this.unitExtra);
     }
 
     public boolean stranded() {
@@ -196,7 +201,7 @@ public class DroneEntity extends Entity {
         this.stranded = false;
         ServerPlayer player = this.ownerId == null ? null : server.getServer().getPlayerList().getPlayer(this.ownerId);
         BlockPos where = this.homePort != null ? this.homePort : this.blockPosition();
-        BlockPos docked = com.wrights.drone.DockRecovery.recover(server, player, this.ownerId, where, this.unitId, parts(), this.unitName);
+        BlockPos docked = com.wrights.drone.DockRecovery.recover(server, player, this.ownerId, where, unit());
         if (this.unitId == null) {
             return;
         }
@@ -876,6 +881,7 @@ public class DroneEntity extends Entity {
             com.wrights.job.WrightFlights.holdReturn(this.unitId);
         }
         this.unitName = tag.getString("UnitName");
+        this.unitExtra = com.wrights.drone.Swarm.readExtra(tag, "UnitExtra", this.registryAccess());
         if (tag.contains("Carried")) {
             setCarried(ItemStack.parseOptional(this.registryAccess(), tag.getCompound("Carried")));
         }
@@ -901,6 +907,7 @@ public class DroneEntity extends Entity {
         if (this.unitName != null && !this.unitName.isBlank()) {
             tag.putString("UnitName", this.unitName);
         }
+        com.wrights.drone.Swarm.writeExtra(tag, "UnitExtra", this.unitExtra, this.registryAccess());
         if (!carried().isEmpty()) {
             tag.put("Carried", carried().save(this.registryAccess()));
         }
@@ -909,7 +916,7 @@ public class DroneEntity extends Entity {
     private void finishReturn(ServerLevel level, ServerPlayer player, BlockPos where) {
         if (this.stranded) {
             this.stranded = false;
-            BlockPos docked = com.wrights.drone.DockRecovery.recover(level, player, this.ownerId, where, this.unitId, parts(), this.unitName);
+            BlockPos docked = com.wrights.drone.DockRecovery.recover(level, player, this.ownerId, where, unit());
             if (this.unitId != null) {
                 if (docked != null) {
                     com.wrights.job.DroneFleet.noteDocked(level.getServer(), this.unitId, docked);

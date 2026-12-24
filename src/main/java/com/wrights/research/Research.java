@@ -87,15 +87,6 @@ public final class Research {
         return slot == null ? null : ResearchNode.partTier(ResearchNode.Group.valueOf(slot.name()), tier);
     }
 
-    /** The highest tier of this part the player may make and fit: Scout, or the last one researched in a row. */
-    public static int partTop(Player player, com.wrights.drone.PartSlot slot) {
-        int top = com.wrights.drone.WrightTier.SCOUT;
-        while (top < com.wrights.drone.WrightTier.APEX && has(player, partNode(slot, top + 1))) {
-            top++;
-        }
-        return top;
-    }
-
     /** What a project is called. A chassis project has the name of its item, so the two never differ. */
     public static Component name(ResearchNode node) {
         return node.group() == ResearchNode.Group.CHASSIS ? com.wrights.drone.PartSlot.CHASSIS.item(node.tier()).getDescription()

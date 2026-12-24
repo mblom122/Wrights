@@ -106,9 +106,8 @@ public final class WrightportOps {
             return false;
         }
         Loadout parts = WrightItem.parts(stack);
-        String name = WrightItem.nameOf(stack);
+        Swarm next = swarm.addWright(stack, null);
         stack.shrink(1);
-        Swarm next = swarm.addUnit(parts, name);
         HangarDock.show(player,
                 CraftDeliveries.Hangar.placed(owner, player.level().dimension(), menu.pos()),
                 java.util.List.of(parts));

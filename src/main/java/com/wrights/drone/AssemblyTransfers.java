@@ -1,8 +1,9 @@
 package com.wrights.drone;
 
 import java.util.Comparator;
-import java.util.List;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -151,6 +152,62 @@ public final class AssemblyTransfers {
         return answer;
     }
 
+    /**
+     * Has the player's least busy assembler build new Scouts, which fly to that port when they are done, and tells the player how
+     * it went. Those already on their way there keep their bays. Returns how many it took.
+     *
+     * @param bays how many bays the port has free now
+     * @param allowed how many more wrights the player may have in ports now
+     */
+    static int orderScouts(ServerPlayer player, @Nullable CraftDeliveries.Hangar home, int count, int bays, int allowed) {
+        if (home == null || !player.getUUID().equals(home.owner())) {
+            Messages.actionBar(player, 0xFFFF5555, "message.wrights.port_chest_owner");
+            return 0;
+        }
+        if (Research.refuse(player, ResearchNode.ADVANCED_ASSEMBLER)) {
+            return 0;
+        }
+        AdvancedAssemblerBlockEntity assembler = assembler(player);
+        if (assembler == null) {
+            Messages.actionBar(player, 0xFFFF5555, unreachable(player).key());
+            return 0;
+        }
+        var homes = homesAwaited(player);
+        int here = (int) homes.stream().filter(home::equals).count();
+        int room = Math.min(bays - here, allowed - homes.size());
+        if (room <= 0) {
+            Messages.actionBar(player, 0xFFFF5555, "message.wrights.scouts_on_the_way", bays <= here ? here : homes.size());
+            return 0;
+        }
+        int taken = 0;
+        while (taken < Math.min(count, room) && assembler.add(new AssemblyQueue.Order(UUID.randomUUID(), null, home, WrightTier.SCOUT))) {
+            taken++;
+        }
+        if (taken == 0) {
+            Messages.actionBar(player, 0xFFFF5555, Send.QUEUE_FULL.key());
+        } else {
+            Messages.actionBar(player, 0xFF6FCF97, "message.wrights.scouts_ordered", taken);
+        }
+        return taken;
+    }
+
+    /** The port each wright in the player's running assemblers will fly to, once for each of them. */
+    private static List<CraftDeliveries.Hangar> homesAwaited(ServerPlayer player) {
+        List<CraftDeliveries.Hangar> homes = new ArrayList<>();
+        for (GlobalPos place : AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+            AdvancedAssemblerBlockEntity assembler = at(player, place);
+            if (assembler != null) {
+                assembler.orders().forEach(order -> homes.add(order.home()));
+                assembler.homeward().forEach(each -> homes.add(each.home()));
+                if (assembler.job() != null) {
+                    homes.add(assembler.job().home());
+                }
+            }
+        }
+        homes.removeIf(home -> home == null);
+        return homes;
+    }
+
     /** The player's assembler there, or null when its chunk is not running. One that is gone is forgotten. */
     @Nullable
     private static AdvancedAssemblerBlockEntity at(ServerPlayer player, GlobalPos place) {
@@ -165,15 +222,15 @@ public final class AssemblyTransfers {
         return null;
     }
 
-    /** Lets a wright fly home. False while its port is full, gone or not loaded. */
-    public static boolean home(ServerPlayer player, CraftDeliveries.Hangar home, ItemStack wright) {
+    /** Lets a wright fly home, where it is the same one as before. False while its port is full, gone or not loaded. */
+    public static boolean home(ServerPlayer player, CraftDeliveries.Hangar home, ItemStack wright, UUID id) {
         CraftDeliveries.Hangar port = home;
         if (!home.placed() && CraftDeliveries.swarmAt(player, home) == null) {
             // The player has moved the personal port since. Any they carry with room will do.
             port = WrightportPlaces.list(player).stream().map(spot -> CraftDeliveries.Hangar.personal(home.owner(), spot.kind(), spot.index()))
                     .filter(each -> CraftDeliveries.swarmAt(player, each).room() > 0).findFirst().orElse(home);
         }
-        if (CraftDeliveries.dockAt(player, port, List.of(wright)) == 0) {
+        if (!CraftDeliveries.dockAt(player, port, wright, id)) {
             return false;
         }
         HangarDock.flyIn(player, port, WrightItem.parts(wright));

@@ -1494,6 +1494,7 @@ public final class BuildJob {
                 if (hand.wrightName != null && !hand.wrightName.isBlank()) {
                     handTag.putString("wrightName", hand.wrightName);
                 }
+                com.wrights.drone.Swarm.writeExtra(handTag, "wrightExtra", hand.wrightExtra, registries);
                 crew.add(handTag);
             }
             tag.put("hands", crew);
@@ -1707,6 +1708,7 @@ public final class BuildJob {
                 hand.stranded = handTag.getBoolean("stranded");
                 hand.sheltering = handTag.getBoolean("sheltering");
                 hand.wrightName = handTag.getString("wrightName");
+                hand.wrightExtra = com.wrights.drone.Swarm.readExtra(handTag, "wrightExtra", registries);
                 job.hands.add(hand);
             }
         }
@@ -1951,6 +1953,8 @@ public final class BuildJob {
         public boolean sheltering;
         /** Name to keep when this wright has to leave a dock that is gone. */
         public String wrightName = "";
+        /** What its item carried besides its parts and name, to keep for the same reason. */
+        public net.minecraft.core.component.DataComponentPatch wrightExtra = net.minecraft.core.component.DataComponentPatch.EMPTY;
         public final List<Slice> slices = new ArrayList<>();
     }
 

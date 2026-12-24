@@ -767,7 +767,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     private void sendHome() {
         ServerPlayer player = homeward.isEmpty() ? null : ownerOnline();
-        if (player != null && homeward.removeIf(each -> AssemblyTransfers.home(player, each.home(), each.wright()))) {
+        if (player != null && homeward.removeIf(each -> AssemblyTransfers.home(player, each.home(), each.wright(), each.id()))) {
             changed();
         }
     }

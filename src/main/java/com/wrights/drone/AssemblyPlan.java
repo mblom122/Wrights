@@ -108,6 +108,12 @@ public final class AssemblyPlan {
         return current.chassis() >= WrightTier.APEX ? NONE : current.chassis() + 1;
     }
 
+    /** Whether the Basic Assembler can do the next job on it: make it whole, or take it up a tier. */
+    public static boolean basicCan(Loadout parts) {
+        int target = target(parts, NONE);
+        return target != NONE && target <= BASIC_TOP;
+    }
+
     /**
      * The tier of the finished wright that is missing, or 0. Only a Scout is built from parts alone; every tier above it
      * takes a wright of the tier below, so a kit ({@code asked}) can neither stand alone nor skip a tier.

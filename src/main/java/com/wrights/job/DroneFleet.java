@@ -144,7 +144,7 @@ public final class DroneFleet {
         }
         int index = job.hands().indexOf(hand);
         UUID unit = index >= 0 && index < job.crewUnits().size() ? job.crewUnits().get(index) : null;
-        drone.strand(unit);
+        drone.strand(unit, hand.wrightName, hand.wrightExtra);
     }
 
     /** Wrights that are out from this dock stay out. They are recovered when they fly home. */
@@ -169,15 +169,16 @@ public final class DroneFleet {
                 hand.stranded = true;
                 if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
                     for (Swarm.Unit unit : port.swarm().units()) {
-                        if (unit.id().equals(units.get(i)) && unit.name() != null && !unit.name().isBlank()) {
+                        if (unit.id().equals(units.get(i))) {
                             hand.wrightName = unit.name();
+                            hand.wrightExtra = unit.extra();
                             break;
                         }
                     }
                 }
                 dirty = true;
                 if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone && drone.isAlive()) {
-                    drone.strand(units.get(i));
+                    drone.strand(units.get(i), hand.wrightName, hand.wrightExtra);
                 }
             }
         }
@@ -230,9 +231,12 @@ public final class DroneFleet {
             String name = hand.wrightName == null ? "" : hand.wrightName;
             if (player != null) {
                 Swarm.Unit known = WrightHomes.findUnit(player, id);
-                if (known != null && known.name() != null && !known.name().isBlank()) {
-                    name = known.name();
-                    hand.wrightName = name;
+                if (known != null) {
+                    if (!known.name().isBlank()) {
+                        name = known.name();
+                        hand.wrightName = name;
+                    }
+                    hand.wrightExtra = known.extra();
                 }
             }
             WrightportPlaces.removeUnit(player, id);
@@ -249,7 +253,7 @@ public final class DroneFleet {
                 hand.sheltering = true;
                 hand.idle = false;
                 hand.waitingOnOthers = false;
-                drone.strand(id, name);
+                drone.strand(id, name, hand.wrightExtra);
                 drone.setHomePort(next);
                 drone.flyHome(player, flying, Math.max(1, job.hands().size()), next);
                 flying++;
@@ -259,7 +263,7 @@ public final class DroneFleet {
             BlockPos where = next != null
                     ? next
                     : (drone != null ? drone.blockPosition() : (hand.lastPos != null ? hand.lastPos : job.min()));
-            BlockPos docked = DockRecovery.recover(level, player, job.owner(), where, id, hand.parts(), name);
+            BlockPos docked = DockRecovery.recover(level, player, job.owner(), where, new Swarm.Unit(id, hand.parts(), name, hand.wrightExtra));
             dirty = true;
             if (docked != null) {
                 noteDocked(level.getServer(), id, docked);

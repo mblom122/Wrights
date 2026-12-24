@@ -79,11 +79,12 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()), ComponentCategory.TYPE);
     }
 
-    /** Only a Scout has a recipe. The tiers above it have a text that says which assembler makes them, and how. */
+    /** No wright has a recipe. A text says which assembler makes each tier, and how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing()));
         registration.addRecipes(ComponentCategory.TYPE, com.wrights.recipe.AssemblerRecipe.all(net.minecraft.client.Minecraft.getInstance().level));
+        registration.addIngredientInfo(WrightItem.tierStack(WrightTier.SCOUT), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.scout"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.COAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.coal_generator"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.ENERGY_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.energy_cable"));
         registration.addIngredientInfo(ModBlocks.SOLAR_PANEL_ITEMS.stream().map(panel -> new ItemStack(panel.get())).toList(), VanillaTypes.ITEM_STACK,

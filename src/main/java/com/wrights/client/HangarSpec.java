@@ -9,7 +9,7 @@ import com.wrights.hangar.HangarLayout;
 
 /**
  * Where things sit on one hangar screen: the seven part sockets laid out like the drone, the bays, the
- * four action buttons and the help line. {@link WrightManagePanel} draws and hit-tests from this, so the
+ * action buttons and the help line. {@link WrightManagePanel} draws and hit-tests from this, so the
  * Wright Hangar and the Personal Wrightport share one panel with their own art.
  */
 final class HangarSpec {
@@ -25,10 +25,11 @@ final class HangarSpec {
     static final int SOCKETS = SOCKET_PART.length;
     static final int ACTION_BUILD = 0;
     static final int ACTION_TAKE = 1;
-    static final int ACTION_BEST = 2;
+    private static final int OLD_BUTTON = 2;
     static final int ACTION_MARK = 3;
     /** To the Advanced Assembler. Drawn by the panel, as it is not in the art. */
     static final int ACTION_SEND = 4;
+    static final int[] ACTIONS = {ACTION_BUILD, ACTION_TAKE, ACTION_MARK, ACTION_SEND};
 
     static final HangarSpec BLOCK = block();
     static final HangarSpec PERSONAL = personal();
@@ -40,7 +41,10 @@ final class HangarSpec {
     final int[][] sockets = new int[SOCKETS][];
     final int baySize = 22;
     final int[][] bays = new int[com.wrights.drone.Swarm.HANGAR_SLOTS][];
+    /** Number 2 was BEST, which fitted parts. Its button is still in the art and is covered. */
     final int[][] actions = new int[5][];
+    /** A clean piece of the art, and how many times it goes under itself to hide that button: u, v, height, times. */
+    private int[] cover;
     /** Where the help text starts, and how wide it may run. */
     int helpX;
     int helpY;
@@ -75,6 +79,7 @@ final class HangarSpec {
             spec.actions[k] = new int[] {305 + (k % 2) * 42, 172 + (k / 2) * 28, 41, 22};
         }
         spec.actions[ACTION_SEND] = new int[] {305, 227, 83, 13};
+        spec.cover = new int[] {305, 161, 11, 2};
         spec.helpX = 109;
         spec.helpY = 243;
         spec.helpW = 192;
@@ -98,6 +103,7 @@ final class HangarSpec {
             spec.actions[k] = new int[] {170 + (k % 2) * 46, 168 + (k / 2) * 20, 44, 18};
         }
         spec.actions[ACTION_SEND] = new int[] {262, 168, 38, 38};
+        spec.cover = new int[] {170, 207, 9, 2};
         spec.helpX = 41;
         spec.helpY = 219;
         spec.helpW = 240;
@@ -133,7 +139,7 @@ final class HangarSpec {
     int actionAt(int left, int top, double mouseX, double mouseY) {
         for (int k = 0; k < actions.length; k++) {
             int[] a = actions[k];
-            if (PixelUi.in(mouseX, mouseY, left + a[0], top + a[1], a[2], a[3])) {
+            if (k != OLD_BUTTON && PixelUi.in(mouseX, mouseY, left + a[0], top + a[1], a[2], a[3])) {
                 return k;
             }
         }
@@ -145,6 +151,13 @@ final class HangarSpec {
         graphics.blit(texture, left, top, 0, 0, width, height, width, height);
         graphics.blit(INVENTORY, left + HangarLayout.invPlateLeft(width), top + HangarLayout.invPlateTop(height),
                 0, 0, HangarLayout.INV_W, HangarLayout.INV_H, HangarLayout.INV_W, HangarLayout.INV_H);
+    }
+
+    void coverOldButton(GuiGraphics graphics, int left, int top) {
+        int[] a = actions[OLD_BUTTON];
+        for (int i = 0; i < cover[3]; i++) {
+            graphics.blit(texture, left + a[0], top + a[1] + i * cover[2], cover[0], cover[1], a[2], cover[2], width, height);
+        }
     }
 
     // ------------------------------------------------------------------ sprites (hangar_sprites.png)

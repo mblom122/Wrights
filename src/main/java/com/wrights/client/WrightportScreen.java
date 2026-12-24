@@ -384,9 +384,6 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         if (manage.dialogOpen()) {
             return;
         }
-        if (type == ClickType.QUICK_MOVE && slot != null && manage.tryQuickFitPart(this, slot.getItem())) {
-            return;
-        }
         super.slotClicked(slot, slotId, mouseButton, type);
     }
 

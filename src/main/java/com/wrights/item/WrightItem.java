@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
@@ -17,6 +17,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
 import com.wrights.WrightsConfig;
+import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
@@ -36,11 +37,11 @@ public class WrightItem extends Item {
         super(properties);
     }
 
-    /** Same item and same fitted parts, ignoring custom names. */
+    /** Same item, same fitted parts and the same other components, ignoring custom names. */
     public static boolean sameUpgrades(ItemStack a, ItemStack b) {
         return a != null && b != null && !a.isEmpty() && !b.isEmpty()
                 && a.getItem() instanceof WrightItem && b.getItem() instanceof WrightItem
-                && parts(a).equals(parts(b));
+                && parts(a).equals(parts(b)) && extra(a).equals(extra(b));
     }
 
     public static ItemStack stack(Loadout parts, String name, int count) {
@@ -51,7 +52,15 @@ public class WrightItem extends Item {
     }
 
     public static ItemStack stack(Swarm.Unit unit) {
-        return stack(unit.parts(), unit.name(), 1);
+        ItemStack stack = stack(unit.parts(), unit.name(), 1);
+        stack.applyComponents(unit.extra());
+        return stack;
+    }
+
+    /** What the item carries besides its parts and its name. */
+    public static DataComponentPatch extra(ItemStack stack) {
+        return stack.getComponentsPatch().forget(type -> type == ModDataComponents.WRIGHT_PARTS.get() || type == ModDataComponents.WRIGHT_NAME.get()
+                || type == ModDataComponents.RETIRED_WRIGHT_TIER.get());
     }
 
     /** One unnamed wright of every allowed part combination, all Scout first. Used to match stored wrights. */
@@ -149,6 +158,9 @@ public class WrightItem extends Item {
         } else {
             tooltip.add(energyLine(parts));
         }
+        if (!AssemblyPlan.whole(parts)) {
+            tooltip.add(Component.translatable("item.wrights.wright.make_whole").withStyle(ChatFormatting.GOLD));
+        }
         tooltip.add(Component.translatable("item.wrights.wright.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 
@@ -182,61 +194,6 @@ public class WrightItem extends Item {
             slot.setChanged();
             return true;
         }
-        if (action != ClickAction.SECONDARY || !(other.getItem() instanceof WrightPartItem part) || !slot.allowModification(player)) {
-            return false;
-        }
-        Loadout parts = parts(stack);
-        PartSlot partSlot = part.slot();
-        int fitted = parts.tier(partSlot);
-        if (parts.full(partSlot, part.tier())) {
-            return true;
-        }
-        int count = parts.needFor(partSlot, part.tier());
-        int backCount = parts.backFor(partSlot, part.tier());
-        com.wrights.research.ResearchNode locked = com.wrights.research.Research.partNode(partSlot, part.tier());
-        if (!com.wrights.research.Research.has(player, locked)) {
-            if (player.level().isClientSide) {
-                player.displayClientMessage(com.wrights.research.Research.needs(locked).copy().withStyle(net.minecraft.ChatFormatting.RED), true);
-            }
-            return true;
-        }
-        if (!parts.allows(partSlot, part.tier()) || other.getCount() < count) {
-            if (player.level().isClientSide) {
-                player.displayClientMessage(!parts.allows(partSlot, part.tier())
-                        ? (partSlot == PartSlot.CHASSIS
-                                ? Component.translatable("message.wrights.chassis_under_parts", Component.translatable(partSlot.fittedKey(part.tier())),
-                                        Component.translatable(WrightTier.nameKey(parts.topPart())))
-                                : Component.translatable("message.wrights.part_over_chassis", Component.translatable(PartSlot.CHASSIS.onWrightKey(parts.chassis()))))
-                        : Component.translatable("message.wrights.part_need_count", count, Component.translatable(partSlot.fittedKey(part.tier()))), true);
-            }
-            return true;
-        }
-        ItemStack target = stack.getCount() > 1 ? stack.split(1) : stack;
-        writeParts(target, parts.fit(partSlot, part.tier()));
-        other.shrink(count);
-        Item backItem = partSlot.item(fitted);
-        ItemStack back = backItem == null || backCount <= 0 ? ItemStack.EMPTY : new ItemStack(backItem, backCount);
-        if (back.isEmpty()) {
-            if (other.isEmpty()) {
-                access.set(ItemStack.EMPTY);
-            }
-        } else if (other.isEmpty()) {
-            access.set(back);
-        } else {
-            hand(player, back);
-        }
-        if (target != stack) {
-            hand(player, target);
-        }
-        slot.setChanged();
-        player.playSound(SoundEvents.ARMOR_EQUIP_IRON.value(), 0.8F, 1.2F);
-        return true;
-    }
-
-    private static void hand(Player player, ItemStack stack) {
-        player.getInventory().add(stack);
-        if (!stack.isEmpty() && !player.level().isClientSide) {
-            player.drop(stack, false);
-        }
+        return false;
     }
 }

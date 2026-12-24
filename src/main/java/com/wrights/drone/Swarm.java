@@ -5,10 +5,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -18,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsConfig;
 import com.wrights.item.ModDataComponents;
+import com.wrights.item.WrightItem;
 
 /**
  * The wrights stored in one wrightport. Each {@link Unit} keeps its fitted parts and its name.
@@ -65,10 +72,16 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         return 31 * units.hashCode() + assign;
     }
 
-    public record Unit(UUID id, Loadout parts, String name) {
+    /** @param extra all else its item carried, which it gets back when it is an item again */
+    public record Unit(UUID id, Loadout parts, String name, DataComponentPatch extra) {
         public Unit {
             name = cleanName(name);
             parts = parts == null ? Loadout.SCOUT : parts;
+            extra = extra == null ? DataComponentPatch.EMPTY : extra;
+        }
+
+        public Unit(UUID id, Loadout parts, String name) {
+            this(id, parts, name, DataComponentPatch.EMPTY);
         }
 
         public int rotor() {
@@ -102,15 +115,19 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         return text;
     }
 
-    /** Reads {@code speed}/{@code power} from units saved before parts; writes only {@code parts}. */
+    /**
+     * Reads {@code speed}/{@code power} from units saved before parts; writes only {@code parts}. An {@code extra} that cannot
+     * be read, as from a mod that is gone, is left out rather than losing the wright.
+     */
     public static final Codec<Unit> UNIT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.CODEC.fieldOf("id").forGetter(Unit::id),
             Loadout.CODEC.optionalFieldOf("parts").forGetter(unit -> Optional.of(unit.parts())),
             Codec.INT.optionalFieldOf("speed").forGetter(unit -> Optional.empty()),
             Codec.INT.optionalFieldOf("power").forGetter(unit -> Optional.empty()),
-            Codec.STRING.optionalFieldOf("name", "").forGetter(Unit::name)
-    ).apply(instance, (id, parts, speed, power, name) -> new Unit(id,
-            parts.orElseGet(() -> Loadout.legacy(speed.orElse(WrightTier.BASIC), power.orElse(WrightTier.BASIC), WrightTier.BASIC)), name)));
+            Codec.STRING.optionalFieldOf("name", "").forGetter(Unit::name),
+            DataComponentPatch.CODEC.lenientOptionalFieldOf("extra", DataComponentPatch.EMPTY).forGetter(Unit::extra)
+    ).apply(instance, (id, parts, speed, power, name, extra) -> new Unit(id,
+            parts.orElseGet(() -> Loadout.legacy(speed.orElse(WrightTier.BASIC), power.orElse(WrightTier.BASIC), WrightTier.BASIC)), name, extra)));
 
     public static final Codec<Swarm> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UNIT_CODEC.listOf().optionalFieldOf("units", List.of()).forGetter(Swarm::units),
@@ -118,6 +135,18 @@ public record Swarm(List<Unit> units, int assign, int bays) {
     ).apply(instance, (units, assign) -> new Swarm(units, assign)));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, Swarm> STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(CODEC);
+
+    /** Saves what a wright carries besides its parts and name, for one that is out when its port goes. Nothing when there is none. */
+    public static void writeExtra(CompoundTag tag, String key, DataComponentPatch extra, HolderLookup.Provider registries) {
+        if (!extra.isEmpty()) {
+            DataComponentPatch.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), extra).result().ifPresent(saved -> tag.put(key, saved));
+        }
+    }
+
+    public static DataComponentPatch readExtra(CompoundTag tag, String key, HolderLookup.Provider registries) {
+        return tag.contains(key) ? DataComponentPatch.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(key)).result().orElse(DataComponentPatch.EMPTY)
+                : DataComponentPatch.EMPTY;
+    }
 
     /** The wrights in this port stack. A personal wrightport gets the bays its Wright Bay Upgrades give. */
     public static Swarm from(ItemStack stack) {
@@ -151,11 +180,24 @@ public record Swarm(List<Unit> units, int assign, int bays) {
     }
 
     public Swarm addUnit(Loadout parts, String name) {
+        return add(new Unit(UUID.randomUUID(), parts, name));
+    }
+
+    /**
+     * Docks a wright item with all it carries. Same swarm when there is no free bay.
+     *
+     * @param id the id it had, or null for one that has been an item and gets a new one
+     */
+    public Swarm addWright(ItemStack wright, @Nullable UUID id) {
+        return add(new Unit(id == null || contains(id) ? UUID.randomUUID() : id, WrightItem.parts(wright), WrightItem.nameOf(wright), WrightItem.extra(wright)));
+    }
+
+    private Swarm add(Unit unit) {
         if (room() <= 0) {
             return this;
         }
         List<Unit> next = new ArrayList<>(units);
-        next.add(new Unit(UUID.randomUUID(), parts, name));
+        next.add(unit);
         int keep = assign <= 0 ? 1 : assign;
         return new Swarm(List.copyOf(next), keep, bays);
     }
@@ -216,7 +258,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         }
         List<Unit> next = new ArrayList<>(units);
         Unit unit = next.get(index);
-        next.set(index, new Unit(unit.id(), parts, unit.name()));
+        next.set(index, new Unit(unit.id(), parts, unit.name(), unit.extra()));
         return new Swarm(List.copyOf(next), assign, bays);
     }
 
@@ -230,7 +272,7 @@ public record Swarm(List<Unit> units, int assign, int bays) {
             return this;
         }
         List<Unit> next = new ArrayList<>(units);
-        next.set(index, new Unit(unit.id(), unit.parts(), nextName));
+        next.set(index, new Unit(unit.id(), unit.parts(), nextName, unit.extra()));
         return new Swarm(List.copyOf(next), assign, bays);
     }
 

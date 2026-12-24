@@ -13,6 +13,10 @@
 
 ### Changes
 
+- **Parts are changed only in an assembler.** The hangar, a right-click with a part and the crafting grid no longer put parts in a wright or take them out, and no longer build one. The Basic Assembler builds a Scout and upgrades up to Vector, and the Advanced Assembler does every tier.
+  - Wrights with mixed parts from older worlds keep their parts and still fly. They can be made whole in an assembler, which takes only the parts they lack and gives the old ones back. After that they can be upgraded.
+  - A hangar still takes finished wrights from your inventory, a bound chest or a linked network. If you want more than there are, your Advanced Assembler can build the rest as Scouts, and they fly to that hangar.
+  - A wright keeps everything its item carries, also data from other mods, when it docks, flies, is upgraded or comes home.
 - **All your labs work together.** You have one research queue, and every lab of yours shows it and works on it. Two labs are 1.8 times as fast as one, and each extra lab adds a little less. Before a lab starts a sample it checks that the project still needs it, so none is wasted when many labs finish a project together. Queues of labs in older worlds are joined into one.
 - **Each kind of sample has its own slot.** A Research Lab has five slots and a Basic Research Lab two. A lab uses the project's own kind first, then the nearest later one. Hoppers and pipes fill the slots but no longer empty them. A lab you break gives back the sample it was working on.
 - **Research has no limit on projects.** Worlds save research by the name of each project, and old worlds keep all they have. Research from a newer version or an add-on is kept even when the game does not know it. Server and players need the same version of Wrights.

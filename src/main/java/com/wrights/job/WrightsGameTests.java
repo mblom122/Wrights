@@ -45,7 +45,6 @@ import com.wrights.item.PortUpgradeItem;
 import com.wrights.item.PortUpgrades;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.BasicAssemblerMenu;
-import com.wrights.recipe.WrightAssemblyRecipe;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
@@ -441,24 +440,10 @@ public final class WrightsGameTests {
 
     @GameTest(template = "test_empty")
     public static void mixedChassisAndRotors(GameTestHelper helper) {
-        ItemStack rotor = new ItemStack(PartSlot.ROTOR.item(2));
-        var grid = new ArrayList<>(List.of(
-                rotor, new ItemStack(PartSlot.CORE.item(3)), rotor.copy(),
-                ItemStack.EMPTY, new ItemStack(PartSlot.CHASSIS.item(5)), ItemStack.EMPTY,
-                rotor.copy(), new ItemStack(PartSlot.FABRICATOR.item(1)), rotor.copy()));
-        var fitted = WrightAssemblyRecipe.loadout(CraftingInput.of(3, 3, grid));
-        helper.assertTrue(new Loadout(2, 1, 3, 5).equals(fitted), "Lost mixed tiers in assembly");
+        var fitted = new Loadout(2, 1, 3, 5);
         ItemStack item = WrightItem.stack(fitted, "Test crew", 1);
         helper.assertTrue(fitted.equals(WrightItem.parts(item)), "Lost parts in item");
         helper.assertTrue("Test crew".equals(WrightItem.nameOf(item)), "Lost name in item");
-
-        grid.set(8, ItemStack.EMPTY);
-        helper.assertTrue(WrightAssemblyRecipe.loadout(CraftingInput.of(3, 3, grid)) == null, "Accepted three rotors");
-        grid.set(8, new ItemStack(PartSlot.ROTOR.item(3)));
-        helper.assertTrue(WrightAssemblyRecipe.loadout(CraftingInput.of(3, 3, grid)) == null, "Accepted mixed rotors");
-        grid.set(8, rotor.copy());
-        grid.set(4, new ItemStack(PartSlot.CHASSIS.item(2)));
-        helper.assertTrue(WrightAssemblyRecipe.loadout(CraftingInput.of(3, 3, grid)) == null, "Core exceeded chassis");
         helper.succeed();
     }
 
@@ -872,13 +857,13 @@ public final class WrightsGameTests {
     }
 
     @GameTest(template = "test_empty")
-    public static void craftingGridBuildsOnlyScouts(GameTestHelper helper) {
+    public static void craftingGridBuildsNoWright(GameTestHelper helper) {
         for (int tier = 1; tier <= 5; tier++) {
             var rotor = new ItemStack(PartSlot.ROTOR.item(tier));
             var input = CraftingInput.of(3, 3, List.of(rotor, new ItemStack(PartSlot.CORE.item(tier)), rotor, ItemStack.EMPTY,
                     new ItemStack(PartSlot.CHASSIS.item(tier)), ItemStack.EMPTY, rotor, new ItemStack(PartSlot.FABRICATOR.item(tier)), rotor));
             var made = helper.getLevel().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel());
-            helper.assertTrue(made.isPresent() == (tier == 1), "Tier " + tier + " in the grid: " + made);
+            helper.assertTrue(made.isEmpty(), "Tier " + tier + " in the grid: " + made);
         }
         helper.succeed();
     }

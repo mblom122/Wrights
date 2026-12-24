@@ -55,7 +55,6 @@ import com.wrights.item.WrightItem;
 import com.wrights.storage.DigitalAccess;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
-import com.wrights.storage.ItemSource;
 
 public final class Ae2DigitalAccess implements DigitalAccess {
     private static final ResourceLocation WAP = ResourceLocation.fromNamespaceAndPath("ae2", "wireless_access_point");
@@ -176,7 +175,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
             return false;
         }
         if (grid.getCraftingService().isRequesting(key)) {
-            return CraftDeliveries.alreadyRunning(player, item);
+            return true;
         }
         CraftKey craftKey = new CraftKey(player.getUUID(), pos, item);
         long now = level.getServer().getTickCount();
@@ -187,7 +186,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         }
         Long accepted = ACCEPTED_UNTIL.get(craftKey);
         if ((accepted != null && now < accepted) || PENDING.containsKey(craftKey)) {
-            return CraftDeliveries.alreadyRunning(player, item);
+            return true;
         }
         // Patterns are only visited when the request names a machine on the network.
         // A player source has no machine, so the plan used to ignore the pattern provider.
@@ -202,7 +201,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
                 key,
                 amount,
                 CalculationStrategy.CRAFT_LESS);
-        PENDING.put(craftKey, new PendingCraft(craftKey, key, CraftDeliveries.active(), future, grid, amount));
+        PENDING.put(craftKey, new PendingCraft(craftKey, key, future, grid, amount));
         return true;
     }
 
@@ -279,12 +278,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         }
         ServerLevel level = server.getLevel(craft.key.pos.dimension());
         IGrid grid = level == null ? null : grid(level, craft.key.pos);
-        // A calculation may finish after the controller is rebound or its grid is replaced.
-        DigitalLink link = new DigitalLink(DigitalLink.Kind.AE2, craft.key.pos);
-        if (craft.hangar != null && !link.equals(ItemSource.linkOf(player))) {
-            tell(server, player, craft, "message.wrights.craft_link_changed");
-            return;
-        }
+        // A calculation may finish after its grid is replaced.
         if (grid == null || grid != craft.originalGrid) {
             tell(server, player, craft, "message.wrights.digital_offline");
             return;
@@ -301,7 +295,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
                 if (planned <= 0L) {
                     planned = craft.amount;
                 }
-                CraftDeliveries.accepted(player, link, craft.hangar, craft.output.toStack(), planned, craft.amount);
+                CraftDeliveries.accepted(player, craft.key.item, planned, craft.amount);
                 return;
             }
             CraftingSubmitErrorCode code = result.errorCode();
@@ -620,7 +614,7 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     /** {@code hangar} is null when the order did not come from a hangar. */
-    private record PendingCraft(CraftKey key, AEItemKey output, CraftDeliveries.Hangar hangar, Future<ICraftingPlan> future,
+    private record PendingCraft(CraftKey key, AEItemKey output, Future<ICraftingPlan> future,
             IGrid originalGrid, long amount) {
     }
 

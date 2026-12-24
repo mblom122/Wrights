@@ -43,6 +43,28 @@ class AssemblyPlanTest {
         assertEquals(new Loadout(2, 2, 2, 2), AssemblyPlan.result(2));
     }
 
+    /** Whatever an old wright was given, an assembler has a next job for it until it is a whole Apex. */
+    @Test
+    void noWrightIsLeftWithoutAWayOn() {
+        for (int chassis = 1; chassis <= 5; chassis++) {
+            for (int rotor = 0; rotor <= chassis; rotor++) {
+                for (int fabricator = 0; fabricator <= chassis; fabricator++) {
+                    for (int core = 0; core <= chassis; core++) {
+                        var parts = new Loadout(rotor, fabricator, core, chassis);
+                        int target = AssemblyPlan.target(parts, 0);
+                        if (AssemblyPlan.whole(parts)) {
+                            assertEquals(chassis == 5 ? 0 : chassis + 1, target, parts.toString());
+                        } else {
+                            assertEquals(chassis, target, parts + " is made whole first");
+                            assertEquals(0, AssemblyPlan.needs(parts, target)[CHASSIS], parts + " keeps its chassis");
+                        }
+                        assertEquals(target != 0 && target <= 3, AssemblyPlan.basicCan(parts), parts.toString());
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void everyTierNeedsTheFinishedOneBelow() {
         for (int tier = 1; tier <= 5; tier++) {

@@ -63,7 +63,7 @@ import com.wrights.storage.DigitalNetworks;
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsAssembler {
     private static final BlockPos AT = new BlockPos(1, 1, 1);
-    private static final int FULL = 1_000_000;
+    static final int FULL = 1_000_000;
 
     private WrightsGameTestsAssembler() {
     }
@@ -1375,7 +1375,7 @@ public final class WrightsGameTestsAssembler {
     // ------------------------------------------------------------------ helpers
 
     /** Runs the body with a player who is on the server's list and has done all research, and logs them out after. */
-    private static void online(GameTestHelper helper, Consumer<ServerPlayer> body) {
+    static void online(GameTestHelper helper, Consumer<ServerPlayer> body) {
         var player = login(helper);
         try {
             research(helper, player);
@@ -1387,13 +1387,13 @@ public final class WrightsGameTestsAssembler {
     }
 
     /** A player the server finds by id, without a client that would have to understand what it is sent. */
-    private static ServerPlayer login(GameTestHelper helper) {
+    static ServerPlayer login(GameTestHelper helper) {
         var player = fake(helper);
         listed(player).put(player.getUUID(), player);
         return player;
     }
 
-    private static void logout(ServerPlayer player) {
+    static void logout(ServerPlayer player) {
         listed(player).remove(player.getUUID());
     }
 
@@ -1408,7 +1408,7 @@ public final class WrightsGameTestsAssembler {
         }
     }
 
-    private static ServerPlayer fake(GameTestHelper helper) {
+    static ServerPlayer fake(GameTestHelper helper) {
         return fake(helper, false);
     }
 
@@ -1420,14 +1420,14 @@ public final class WrightsGameTestsAssembler {
         return player;
     }
 
-    private static void research(GameTestHelper helper, ServerPlayer player) {
+    static void research(GameTestHelper helper, ServerPlayer player) {
         for (var node : ResearchNode.values()) {
             ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
         }
     }
 
     /** An assembler of that player's, who gets all research; or one that is nobody's. */
-    private static AdvancedAssemblerBlockEntity assembler(GameTestHelper helper, ServerPlayer owner) {
+    static AdvancedAssemblerBlockEntity assembler(GameTestHelper helper, ServerPlayer owner) {
         BlockPos pos = helper.absolutePos(AT);
         helper.getLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         helper.getLevel().setBlockAndUpdate(pos, ModBlocks.ADVANCED_ASSEMBLER.get().defaultBlockState());
@@ -1439,7 +1439,7 @@ public final class WrightsGameTestsAssembler {
         return assembler;
     }
 
-    private static WrightportBlockEntity port(GameTestHelper helper, ServerPlayer owner) {
+    static WrightportBlockEntity port(GameTestHelper helper, ServerPlayer owner) {
         BlockPos pos = helper.absolutePos(new BlockPos(3, 1, 3));
         helper.getLevel().setBlockAndUpdate(pos, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         var port = (WrightportBlockEntity) helper.getLevel().getBlockEntity(pos);
@@ -1451,34 +1451,34 @@ public final class WrightsGameTestsAssembler {
         return port.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, port.getBlockPos(), Direction.DOWN).getEnergyStored();
     }
 
-    private static Hangar home(GameTestHelper helper, ServerPlayer owner, WrightportBlockEntity port) {
+    static Hangar home(GameTestHelper helper, ServerPlayer owner, WrightportBlockEntity port) {
         return Hangar.placed(owner.getUUID(), helper.getLevel().dimension(), port.getBlockPos());
     }
 
-    private static void put(AdvancedAssemblerBlockEntity assembler, ItemStack wright) {
+    static void put(AdvancedAssemblerBlockEntity assembler, ItemStack wright) {
         assembler.wrights().setStackInSlot(0, wright);
     }
 
     /** Adds the parts for that many wrights to the stock. */
-    private static void load(AdvancedAssemblerBlockEntity assembler, int tier, int count) {
+    static void load(AdvancedAssemblerBlockEntity assembler, int tier, int count) {
         for (PartSlot part : PartSlot.values()) {
             assembler.stock().insertItem(AdvancedAssemblerBlockEntity.slot(part, tier), new ItemStack(part.item(tier), count * part.perWright()), false);
         }
     }
 
-    private static int stock(AdvancedAssemblerBlockEntity assembler, PartSlot part, int tier) {
+    static int stock(AdvancedAssemblerBlockEntity assembler, PartSlot part, int tier) {
         return assembler.stock().getStackInSlot(AdvancedAssemblerBlockEntity.slot(part, tier)).getCount();
     }
 
-    private static void charge(AdvancedAssemblerBlockEntity assembler, int amount) {
+    static void charge(AdvancedAssemblerBlockEntity assembler, int amount) {
         assembler.energy().receiveEnergy(amount, false);
     }
 
-    private static int assemblerTicks() {
+    static int assemblerTicks() {
         return WrightsConfig.assemblerHyperTicks();
     }
 
-    private static void run(AdvancedAssemblerBlockEntity assembler, int ticks) {
+    static void run(AdvancedAssemblerBlockEntity assembler, int ticks) {
         for (int i = 0; i < ticks; i++) {
             AdvancedAssemblerBlockEntity.serverTick(assembler.getLevel(), assembler.getBlockPos(), assembler.getBlockState(), assembler);
         }

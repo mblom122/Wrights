@@ -18,9 +18,6 @@ public final class ModRecipes {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ControllerModuleExtractRecipe>> CONTROLLER_MODULE_EXTRACT =
             SERIALIZERS.register("controller_module_extract", ControllerModuleExtractRecipe.Serializer::new);
 
-    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<WrightAssemblyRecipe>> WRIGHT_ASSEMBLY =
-            SERIALIZERS.register("wright_assembly", WrightAssemblyRecipe.Serializer::new);
-
     public static final DeferredRegister<RecipeType<?>> TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, WrightsMod.MOD_ID);
 
     /** Components that only the Advanced Assembler makes. */
