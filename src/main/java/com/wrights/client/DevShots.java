@@ -28,7 +28,8 @@ import com.wrights.WrightsMod;
  * world {@code WRIGHTS_QA_WORLD} (default "WrightsQA"), sets up and opens each screen listed in
  * {@code WRIGHTS_QA} (comma separated), saves a screenshot of each as {@code qa_<name>.png} in the
  * run folder's screenshots, and quits. It lets the screens be checked in the real game without a
- * person at the keyboard.
+ * person at the keyboard, and {@link QuietGame} keeps it from their mouse. {@code WRIGHTS_QA_LABEL} is added to the
+ * title of the window.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
 public final class DevShots {
@@ -58,6 +59,10 @@ public final class DevShots {
         }
         opened = true;
         Minecraft mc = Minecraft.getInstance();
+        if (!QuietGame.start(mc)) {
+            mc.stop();
+            return;
+        }
         int w = Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_W", "1920"));
         int h = Integer.parseInt(System.getenv().getOrDefault("WRIGHTS_QA_H", "1080"));
         mc.getWindow().setWindowed(w, h);
@@ -72,6 +77,9 @@ public final class DevShots {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (on() && opened) {
+            QuietGame.tick(minecraft);
+        }
         if (!on() || minecraft.player == null || minecraft.level == null || minecraft.getSingleplayerServer() == null) {
             return;
         }
