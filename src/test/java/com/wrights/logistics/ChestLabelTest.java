@@ -110,6 +110,12 @@ class ChestLabelTest {
         assertEquals(COAL, ChestPlates.choose(ChestFilter.remember(List.of()), held), "Nothing remembered yet: most of");
         assertEquals(COAL, ChestPlates.choose(ChestFilter.pick(List.of(), List.of(ResourceLocation.parse("c:ingots"))), held), "Only a tag picked: most of");
         assertNull(ChestPlates.choose(ChestFilter.any(), Map.of()), "An empty chest that takes anything has no picture");
+        // The first "Take" rule decides: a tag gives its first item, and a "Not" rule is passed over.
+        ResourceLocation ingots = ResourceLocation.parse("c:ingots");
+        ChestFilter metals = ChestFilter.rules(List.of(ChestFilter.Rule.not(COAL), ChestFilter.Rule.takeTag(ingots), ChestFilter.Rule.take(DIRT)));
+        assertEquals(IRON, ChestPlates.choose(metals, held, tag -> tag.equals(ingots) ? IRON : null));
+        assertEquals(DIRT, ChestPlates.choose(metals, held, tag -> null), "A tag with nothing in it is passed over");
+        assertEquals(COAL, ChestPlates.choose(ChestFilter.rules(List.of(ChestFilter.Rule.not(DIRT))), held, tag -> null), "Only Not rules: most of");
     }
 
     @Test

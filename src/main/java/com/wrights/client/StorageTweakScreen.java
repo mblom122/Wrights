@@ -8,6 +8,7 @@ import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -28,6 +29,11 @@ import com.wrights.network.StoragePayloads;
 public class StorageTweakScreen extends QuickEditScreen {
     private static final int MOST_WANTED = 27 * 64;
     private final BlockPos pos;
+    /** A click on a carried item makes a "Not" rule at the top, not a "Take" rule at the bottom. */
+    private boolean notting;
+    /** The item a rule was last added for; its tags are offered under its rule. */
+    @javax.annotation.Nullable
+    private ResourceLocation added;
 
     StorageTweakScreen(BlockPos pos) {
         super("screen.wrights.storage_tweak_title", "screen.wrights.storage_tweak_hint");
@@ -63,7 +69,17 @@ public class StorageTweakScreen extends QuickEditScreen {
             choice("menu.wrights.storage_takes", "menu.wrights.storage_takes_tip",
                     mode(filter, ChestFilter.Mode.REMEMBER), mode(filter, ChestFilter.Mode.PICK), mode(filter, ChestFilter.Mode.ANY));
             if (filter.mode() == ChestFilter.Mode.PICK) {
+                rules(filter);
                 info(Component.translatable("menu.wrights.storage_pick_explain"), null, null);
+                choice("menu.wrights.rule_click_adds", "menu.wrights.rule_not_this_tip",
+                        new Option("menu.wrights.rule_take", !notting, () -> {
+                            notting = false;
+                            changed();
+                        }),
+                        new Option("menu.wrights.rule_not", notting, () -> {
+                            notting = true;
+                            changed();
+                        }));
                 items(picks(filter));
             } else if (filter.mode() == ChestFilter.Mode.REMEMBER) {
                 Component seen = StorageTool.summary(tag);
@@ -85,6 +101,28 @@ public class StorageTweakScreen extends QuickEditScreen {
         }));
     }
 
+    /** The rules from the top, what they come to in plain words, and the tags the rule last added could cover instead. */
+    private void rules(ChestFilter filter) {
+        GlobalPos at = GlobalPos.of(this.minecraft.level.dimension(), pos);
+        List<ChestFilter.Rule> rules = filter.rules();
+        boolean[] dead = com.wrights.logistics.FilterRules.neverReached(rules, StorageTool::tagItems);
+        info(StoragePage.plain(filter, StoragePage.live()), null, null);
+        for (int i = 0; i < rules.size(); i++) {
+            ChestFilter.Rule rule = rules.get(i);
+            int index = i;
+            Component name = Component.literal(StoragePage.ruleName(rule, StoragePage.live()));
+            rule(new RuleLine(StorageTool.ruleIcon(rule), name, rule.take(), dead[i], i == 0, i == rules.size() - 1, dead[i] ? "menu.wrights.rule_never" : null,
+                    () -> send(StoragePayloads.RuleEdit.flip(at, index)), () -> send(StoragePayloads.RuleEdit.move(at, index, index - 1)),
+                    () -> send(StoragePayloads.RuleEdit.move(at, index, index + 1)), () -> send(StoragePayloads.RuleEdit.remove(at, index))));
+            if (!rule.tag() && rule.id().equals(added)) {
+                for (com.wrights.logistics.TagChoices.Choice choice : StorageTool.tagsOf(rule.id())) {
+                    info(Component.translatable("menu.wrights.rule_to_tag", Component.translatable("menu.wrights.rule_all_count", StorageTool.tagName(choice.tag()), choice.count())),
+                            null, () -> send(StoragePayloads.RuleEdit.toTag(at, index, choice.tag())));
+                }
+            }
+        }
+    }
+
     private Option mode(ChestFilter filter, ChestFilter.Mode mode) {
         return new Option("menu.wrights.storage_mode_" + mode.id(), filter.mode() == mode,
                 () -> send(new StoragePayloads.SetFilter(pos, mode, List.copyOf(filter.items()), List.copyOf(filter.tags()))));
@@ -103,16 +141,14 @@ public class StorageTweakScreen extends QuickEditScreen {
     /** The picked items first, then the kinds of item the player carries. A click switches one on or off. */
     private List<ItemChoice> picks(ChestFilter filter) {
         List<ItemChoice> choices = new ArrayList<>();
-        for (ResourceLocation id : offered(filter.items())) {
-            boolean on = filter.items().contains(id);
+        GlobalPos at = GlobalPos.of(this.minecraft.level.dimension(), pos);
+        for (ResourceLocation id : offered(Set.of())) {
+            // Lit when the rules take it. A click adds a rule for the item, or removes the one it has.
+            boolean own = filter.rules().stream().anyMatch(rule -> !rule.tag() && rule.id().equals(id));
+            boolean on = filter.match(id, tag -> StorageTool.tagItems(tag).contains(id)).taken();
             choices.add(new ItemChoice(BuiltInRegistries.ITEM.get(id).getDefaultInstance(), on, () -> {
-                Set<ResourceLocation> next = new LinkedHashSet<>(filter.items());
-                if (on) {
-                    next.remove(id);
-                } else {
-                    next.add(id);
-                }
-                send(new StoragePayloads.SetFilter(pos, ChestFilter.Mode.PICK, List.copyOf(next), List.copyOf(filter.tags())));
+                added = own ? null : id;
+                send(own || !notting ? new StoragePayloads.PageToggle(at, id) : StoragePayloads.RuleEdit.notThis(at, id));
             }));
         }
         return choices;

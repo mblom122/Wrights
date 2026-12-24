@@ -17,6 +17,7 @@ import com.wrights.WrightsMod;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestLabel;
 import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.ChestSort;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.StorageBoard;
 
@@ -24,6 +25,13 @@ import com.wrights.logistics.StorageBoard;
 public final class StoragePayloads {
     /** The most names one filter carries over the wire, and the most tags one sync does. */
     public static final int MAX_NAMES = 64;
+    /**
+     * The rules of one filter that are sent. Far above {@link ChestFilter#MAX_RULES}, since a filter from an older
+     * world can be longer than a player can make one. Each rule is some 30 bytes.
+     */
+    public static final int MAX_WIRE_RULES = 1024;
+    /** The rules sent in one list of chests, all its filters together, so the packet stays well under its limit of a megabyte. */
+    public static final int MAX_WIRE_RULES_IN_ALL = 12_000;
     public static final int MAX_TAGS = 128;
     public static final int MAX_COUNT = 1_000_000;
 
@@ -117,10 +125,14 @@ public final class StoragePayloads {
         }
 
         static void write(FriendlyByteBuf buf, TagView value) {
+            write(buf, value, MAX_WIRE_RULES);
+        }
+
+        static void write(FriendlyByteBuf buf, TagView value, int rules) {
             buf.writeBlockPos(value.pos);
             buf.writeOptional(value.other, (out, at) -> out.writeBlockPos(at));
             buf.writeByte(value.role.ordinal());
-            writeFilter(buf, value.filter);
+            writeFilter(buf, value.filter, rules);
             buf.writeVarInt(value.priority);
             buf.writeUtf(value.name, ChestTag.MAX_NAME);
         }
@@ -140,8 +152,9 @@ public final class StoragePayloads {
                 (buf, value) -> {
                     int count = Math.min(MAX_TAGS, value.tags.size());
                     buf.writeVarInt(count);
+                    int rules = rulesEach(value.tags.subList(0, count).stream().map(TagView::filter).toList());
                     for (int i = 0; i < count; i++) {
-                        TagView.write(buf, value.tags.get(i));
+                        TagView.write(buf, value.tags.get(i), rules);
                     }
                 },
                 buf -> {
@@ -235,7 +248,7 @@ public final class StoragePayloads {
      * @param proposed  the item the chest shows when the player picked none, or empty
      */
     public record OpenLabel(int container, GlobalPos pos, ChestRole role, String name, boolean glow, int color, Optional<ResourceLocation> icon,
-            Optional<ResourceLocation> proposed) implements CustomPacketPayload {
+            Optional<ResourceLocation> proposed, ChestSort sort) implements CustomPacketPayload {
         public static final Type<OpenLabel> TYPE = new Type<>(id("storage_open_label"));
         public static final StreamCodec<FriendlyByteBuf, OpenLabel> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
@@ -247,17 +260,23 @@ public final class StoragePayloads {
                     buf.writeByte(value.color);
                     buf.writeOptional(value.icon, (out, item) -> out.writeResourceLocation(item));
                     buf.writeOptional(value.proposed, (out, item) -> out.writeResourceLocation(item));
+                    buf.writeByte(value.sort.ordinal());
                 },
                 buf -> {
                     int container = buf.readVarInt();
                     GlobalPos pos = buf.readGlobalPos();
                     ChestRole role = roleOf(buf.readByte());
                     return new OpenLabel(container, pos, role == null ? ChestRole.STORAGE : role, buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean(), buf.readByte(),
-                            buf.readOptional(in -> in.readResourceLocation()), buf.readOptional(in -> in.readResourceLocation()));
+                            buf.readOptional(in -> in.readResourceLocation()), buf.readOptional(in -> in.readResourceLocation()), ChestSort.byIndex(buf.readByte()));
                 });
 
         public OpenLabel {
             name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
+        }
+
+        /** The label of a chest that sorts by type. */
+        public OpenLabel(int container, GlobalPos pos, ChestRole role, String name, boolean glow, int color, Optional<ResourceLocation> icon, Optional<ResourceLocation> proposed) {
+            this(container, pos, role, name, glow, color, icon, proposed, ChestSort.TYPE);
         }
 
         @Override
@@ -296,6 +315,82 @@ public final class StoragePayloads {
         public static LabelSet icon(GlobalPos pos, @javax.annotation.Nullable ResourceLocation item) {
             return new LabelSet(pos, ICON, 0, Optional.ofNullable(item));
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * One change to the rules of a storage chest's picked filter, from the Storage page or the quick menu.
+     *
+     * @param action what to do; see the constants
+     * @param index  the rule's place in the list, for all but {@link #ADD} and {@link #NOT_THIS}
+     * @param to     where {@link #MOVE} puts the rule
+     * @param rule   the new rule for {@link #ADD}; the item for {@link #NOT_THIS}; the tag for {@link #TO_TAG}
+     */
+    public record RuleEdit(GlobalPos pos, int action, int index, int to, Optional<ChestFilter.Rule> rule) implements CustomPacketPayload {
+        /** A new rule at the bottom. */
+        public static final int ADD = 0;
+        /** A "Not" rule for an item at the top. */
+        public static final int NOT_THIS = 1;
+        public static final int REMOVE = 2;
+        /** "Take" becomes "Not" and back. */
+        public static final int FLIP = 3;
+        public static final int MOVE = 4;
+        /** The rule names an item tag instead of its item. */
+        public static final int TO_TAG = 5;
+        public static final Type<RuleEdit> TYPE = new Type<>(id("storage_rule_edit"));
+        public static final StreamCodec<FriendlyByteBuf, RuleEdit> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeByte(value.action);
+                    buf.writeVarInt(value.index);
+                    buf.writeVarInt(value.to);
+                    buf.writeOptional(value.rule, StoragePayloads::writeRule);
+                },
+                buf -> new RuleEdit(buf.readGlobalPos(), buf.readByte(), buf.readVarInt(), buf.readVarInt(), buf.readOptional(StoragePayloads::readRule)));
+
+        public static RuleEdit add(GlobalPos pos, ChestFilter.Rule rule) {
+            return new RuleEdit(pos, ADD, 0, 0, Optional.of(rule));
+        }
+
+        public static RuleEdit notThis(GlobalPos pos, ResourceLocation item) {
+            return new RuleEdit(pos, NOT_THIS, 0, 0, Optional.of(ChestFilter.Rule.not(item)));
+        }
+
+        public static RuleEdit remove(GlobalPos pos, int index) {
+            return new RuleEdit(pos, REMOVE, index, 0, Optional.empty());
+        }
+
+        public static RuleEdit flip(GlobalPos pos, int index) {
+            return new RuleEdit(pos, FLIP, index, 0, Optional.empty());
+        }
+
+        public static RuleEdit move(GlobalPos pos, int from, int to) {
+            return new RuleEdit(pos, MOVE, from, to, Optional.empty());
+        }
+
+        public static RuleEdit toTag(GlobalPos pos, int index, ResourceLocation tag) {
+            return new RuleEdit(pos, TO_TAG, index, 0, Optional.of(ChestFilter.Rule.takeTag(tag)));
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** From the bar over an open chest: sort the chest now, or change the way it sorts. */
+    public record SortAsk(GlobalPos pos, boolean change) implements CustomPacketPayload {
+        public static final Type<SortAsk> TYPE = new Type<>(id("storage_sort"));
+        public static final StreamCodec<FriendlyByteBuf, SortAsk> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeBoolean(value.change);
+                },
+                buf -> new SortAsk(buf.readGlobalPos(), buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -357,10 +452,11 @@ public final class StoragePayloads {
             buf.writeVarInt(value.nets.size());
             value.nets.forEach(buf::writeGlobalPos);
             buf.writeVarInt(value.rows.size());
+            int rules = rulesEach(value.rows.stream().map(StorageBoard.Row::filter).toList());
             for (StorageBoard.Row row : value.rows) {
                 buf.writeGlobalPos(row.pos());
                 buf.writeByte(row.role().ordinal());
-                writeFilter(buf, row.filter());
+                writeFilter(buf, row.filter(), rules);
                 buf.writeVarInt(row.priority());
                 buf.writeUtf(row.name(), ChestTag.MAX_NAME);
                 buf.writeResourceLocation(row.block());
@@ -538,10 +634,40 @@ public final class StoragePayloads {
         return names;
     }
 
+    static void writeRule(FriendlyByteBuf buf, ChestFilter.Rule rule) {
+        buf.writeByte((rule.take() ? 1 : 0) | (rule.tag() ? 2 : 0));
+        buf.writeResourceLocation(rule.id());
+    }
+
+    static ChestFilter.Rule readRule(FriendlyByteBuf buf) {
+        int bits = buf.readByte();
+        return new ChestFilter.Rule((bits & 1) != 0, (bits & 2) != 0, buf.readResourceLocation());
+    }
+
     static void writeFilter(FriendlyByteBuf buf, ChestFilter filter) {
+        writeFilter(buf, filter, MAX_WIRE_RULES);
+    }
+
+    /** How many rules each filter of a list may send, so that all of them together stay under {@link #MAX_WIRE_RULES_IN_ALL}. */
+    static int rulesEach(java.util.Collection<ChestFilter> filters) {
+        long all = 0L;
+        for (ChestFilter filter : filters) {
+            all += Math.min(MAX_WIRE_RULES, filter.rules().size());
+        }
+        return all <= MAX_WIRE_RULES_IN_ALL ? MAX_WIRE_RULES : Math.max(ChestFilter.MAX_RULES, MAX_WIRE_RULES_IN_ALL / Math.max(1, filters.size()));
+    }
+
+    /** @param most the rules sent at most, from the top; the screen is shown that many, and the server keeps them all */
+    static void writeFilter(FriendlyByteBuf buf, ChestFilter filter, int most) {
         buf.writeByte(filter.mode().ordinal());
-        writeNames(buf, filter.items());
-        writeNames(buf, filter.tags());
+        // A picked filter is its rules; the items and tags it takes by name follow from them.
+        int sent = Math.min(Math.min(most, MAX_WIRE_RULES), filter.rules().size());
+        buf.writeVarInt(sent);
+        for (int i = 0; i < sent; i++) {
+            writeRule(buf, filter.rules().get(i));
+        }
+        writeNames(buf, filter.ruled() ? List.of() : filter.items());
+        writeNames(buf, List.of());
         int lines = Math.min(MAX_NAMES, filter.wanted().size());
         buf.writeVarInt(lines);
         int written = 0;
@@ -556,6 +682,12 @@ public final class StoragePayloads {
 
     static ChestFilter readFilter(FriendlyByteBuf buf) {
         ChestFilter.Mode mode = modeOf(buf.readByte());
+        // As many as were written: reading fewer would leave the rest in the way of what follows.
+        int count = Math.min(MAX_WIRE_RULES, buf.readVarInt());
+        List<ChestFilter.Rule> rules = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            rules.add(readRule(buf));
+        }
         List<ResourceLocation> items = readNames(buf);
         List<ResourceLocation> tags = readNames(buf);
         int lines = Math.min(MAX_NAMES, buf.readVarInt());
@@ -570,7 +702,7 @@ public final class StoragePayloads {
             case ANY -> ChestFilter.any();
             case REMEMBER -> ChestFilter.remember(items);
             // A request chest with no lines yet is a pick of nothing, and stays one.
-            case PICK -> ChestFilter.pick(items, tags);
+            case PICK -> ChestFilter.rules(rules);
         };
     }
 }

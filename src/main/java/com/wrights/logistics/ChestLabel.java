@@ -12,28 +12,39 @@ import net.minecraft.world.item.DyeColor;
  * @param glow  the plate is drawn at full brightness, so it reads in the dark
  * @param color the dye colour of the text, 0 to 15, or {@link #ROLE_COLOR} for the colour of the chest's role
  * @param icon  the item the player picked as the chest's picture, or null to let the chest propose one
+ * @param sort  the way the chest's Sort button puts its contents in order; kept here with the other things set from the open chest
  */
-public record ChestLabel(boolean glow, int color, @Nullable ResourceLocation icon) {
+public record ChestLabel(boolean glow, int color, @Nullable ResourceLocation icon, ChestSort sort) {
     public static final int ROLE_COLOR = -1;
     public static final int COLORS = 16;
-    public static final ChestLabel DEFAULT = new ChestLabel(true, ROLE_COLOR, null);
+    public static final ChestLabel DEFAULT = new ChestLabel(true, ROLE_COLOR, null, ChestSort.TYPE);
     /** Text on the dark plate is never darker than this, by the usual weights for red, green and blue. */
     public static final int READABLE = 96;
 
     public ChestLabel {
         color = color < 0 || color >= COLORS ? ROLE_COLOR : color;
+        sort = sort == null ? ChestSort.TYPE : sort;
+    }
+
+    /** A label for a chest that sorts by type. */
+    public ChestLabel(boolean glow, int color, @Nullable ResourceLocation icon) {
+        this(glow, color, icon, ChestSort.TYPE);
     }
 
     public ChestLabel withGlow(boolean next) {
-        return new ChestLabel(next, color, icon);
+        return new ChestLabel(next, color, icon, sort);
     }
 
     public ChestLabel withColor(int next) {
-        return new ChestLabel(glow, next, icon);
+        return new ChestLabel(glow, next, icon, sort);
     }
 
     public ChestLabel withIcon(@Nullable ResourceLocation next) {
-        return new ChestLabel(glow, color, next);
+        return new ChestLabel(glow, color, next, sort);
+    }
+
+    public ChestLabel withSort(ChestSort next) {
+        return new ChestLabel(glow, color, icon, next);
     }
 
     /** Writes into {@code tag} only what differs from the default, so an old tag and a plain new one look the same. */
@@ -47,12 +58,15 @@ public record ChestLabel(boolean glow, int color, @Nullable ResourceLocation ico
         if (icon != null) {
             tag.putString("icon", icon.toString());
         }
+        if (sort != ChestSort.TYPE) {
+            tag.putString("sort", sort.id());
+        }
     }
 
     /** Reads what {@link #save} wrote. Data from before there were labels gives the default. */
     public static ChestLabel load(CompoundTag tag) {
         return new ChestLabel(!tag.contains("glow") || tag.getBoolean("glow"), tag.contains("color") ? tag.getInt("color") : ROLE_COLOR,
-                tag.contains("icon") ? ResourceLocation.tryParse(tag.getString("icon")) : null);
+                tag.contains("icon") ? ResourceLocation.tryParse(tag.getString("icon")) : null, ChestSort.byId(tag.getString("sort")));
     }
 
     /** The colour the text is drawn in, with the dark dyes lifted until they read on the dark plate. Opaque. */

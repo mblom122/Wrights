@@ -78,7 +78,109 @@ class StoragePageTest {
         public int step() {
             return step;
         }
+
+        @Override
+        public String say(String key, Object... args) {
+            return key.substring(key.lastIndexOf('.') + 1) + java.util.Arrays.toString(args);
+        }
+
+        @Override
+        public java.util.Set<ResourceLocation> tagItems(ResourceLocation tag) {
+            return tag.equals(INGOTS) ? java.util.Set.of(IRON, GOLD, COPPER) : java.util.Set.of();
+        }
+
+        @Override
+        public List<com.wrights.logistics.TagChoices.Choice> tagsOf(ResourceLocation item) {
+            return tagItems(INGOTS).contains(item) ? List.of(new com.wrights.logistics.TagChoices.Choice(INGOTS, 3)) : List.of();
+        }
     };
+
+    private static final ResourceLocation INGOTS = ResourceLocation.parse("c:ingots");
+    private static final ResourceLocation GOLD = ResourceLocation.parse("minecraft:gold_ingot");
+    private static final ResourceLocation COPPER = ResourceLocation.parse("minecraft:copper_ingot");
+
+    /** A net with one chest whose rules are these, picked, with its rule list open. */
+    private void ruling(ChestFilter.Rule... rules) {
+        StoragePage.hear(view(List.of(row(1, ChestRole.STORAGE, ChestFilter.rules(List.of(rules)))), someTotals(), List.of()));
+        if (!has("chests")) {
+            part("chest/" + id(1)).click().run();
+            part("rules").click().run();
+        }
+    }
+
+    @Test
+    void thePickedChestSaysItsRulesInPlainWordsAndOpensTheList() {
+        StoragePage.hear(view(List.of(row(1, ChestRole.STORAGE, ChestFilter.rules(List.of(ChestFilter.Rule.not(GOLD), ChestFilter.Rule.takeTag(INGOTS))))), someTotals(), List.of()));
+        part("chest/" + id(1)).click().run();
+        var plain = (net.minecraft.network.chat.contents.TranslatableContents) page.plain(
+                ChestFilter.rules(List.of(ChestFilter.Rule.not(GOLD), ChestFilter.Rule.takeTag(INGOTS)))).getContents();
+        assertEquals("menu.wrights.rule_sum_only_but", plain.getKey());
+        assertEquals(List.of("rule_all[ingots]", "gold ingot"), List.of(plain.getArgs()));
+        assertEquals("menu.wrights.rule_sum_all_but", ((net.minecraft.network.chat.contents.TranslatableContents) page.plain(
+                ChestFilter.rules(List.of(ChestFilter.Rule.not(GOLD)))).getContents()).getKey());
+        assertEquals("menu.wrights.rule_sum_nothing", ((net.minecraft.network.chat.contents.TranslatableContents) page.plain(ChestFilter.rules(List.of())).getContents()).getKey());
+        assertFalse(has("rule/" + GOLD));
+        part("rules").click().run();
+        MenuChecks.page(parts().all());
+        assertTrue(has("rule/" + GOLD) && has("rule/#" + INGOTS) && !has("chest/" + id(1)), "the rules stand where the chests stood");
+        part("chests").click().run();
+        assertTrue(has("chest/" + id(1)) && !has("rule/" + GOLD));
+        // A chest that only remembers has no rules to show.
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        part("chest/" + id(2)).click().run();
+        assertFalse(has("rules"));
+    }
+
+    @Test
+    void eachRuleCanBeFlippedMovedAndRemovedAndTheEndsCannotMoveFurther() {
+        ruling(ChestFilter.Rule.not(GOLD), ChestFilter.Rule.takeTag(INGOTS), ChestFilter.Rule.take(COAL));
+        MenuChecks.page(parts().all());
+        part("flip/" + GOLD).click().run();
+        part("down/" + GOLD).click().run();
+        part("up/" + COAL).click().run();
+        part("drop/#" + INGOTS).click().run();
+        assertEquals(List.of(StoragePayloads.RuleEdit.flip(at(1), 0), StoragePayloads.RuleEdit.move(at(1), 0, 1), StoragePayloads.RuleEdit.move(at(1), 2, 1),
+                StoragePayloads.RuleEdit.remove(at(1), 1)), sent);
+        assertTrue(part("up/" + GOLD).locked() && part("down/" + COAL).locked());
+        assertFalse(part("down/" + GOLD).locked() || part("up/" + COAL).locked());
+    }
+
+    @Test
+    void aRuleThatIsNeverReachedSaysSo() {
+        ruling(ChestFilter.Rule.takeTag(INGOTS), ChestFilter.Rule.not(GOLD), ChestFilter.Rule.take(COAL));
+        assertEquals("menu.wrights.rule_never", ((net.minecraft.network.chat.contents.TranslatableContents) part("rule/" + GOLD).tip().getContents()).getKey());
+        assertEquals("menu.wrights.rule_take_tip", ((net.minecraft.network.chat.contents.TranslatableContents) part("rule/" + COAL).tip().getContents()).getKey());
+    }
+
+    @Test
+    void aPickedItemRuleOffersItsTagsAndAClickMakesItTheTag() {
+        ruling(ChestFilter.Rule.take(COAL), ChestFilter.Rule.take(IRON));
+        assertFalse(has("tag/" + INGOTS));
+        part("rule/" + COAL).click().run();
+        assertFalse(has("tag/" + INGOTS), "coal is in no tag here");
+        part("rule/" + IRON).click().run();
+        MenuChecks.page(parts().all());
+        part("tag/" + INGOTS).click().run();
+        assertEquals(List.of(StoragePayloads.RuleEdit.toTag(at(1), 1, INGOTS)), sent);
+    }
+
+    @Test
+    void aClickInTheGridAddsATakeRuleOrWithNotThisANotRuleAtTheTop() {
+        ruling(ChestFilter.Rule.takeTag(INGOTS));
+        // Coal has no rule: a click adds one. Iron is lit by the tag, and a click gives it a rule of its own all the same.
+        part("total/" + COAL).click().run();
+        assertEquals(List.of(new StoragePayloads.PageToggle(at(1), COAL)), sent);
+        sent.clear();
+        part("notting").click().run();
+        part("total/" + GOLD).click().run();
+        assertEquals(List.of(StoragePayloads.RuleEdit.notThis(at(1), GOLD)), sent);
+        sent.clear();
+        // An item with a rule of its own loses it, whatever the button says.
+        ruling(ChestFilter.Rule.not(GOLD), ChestFilter.Rule.takeTag(INGOTS));
+        part("total/" + GOLD).click().run();
+        assertEquals(List.of(new StoragePayloads.PageToggle(at(1), GOLD)), sent);
+    }
+
 
     @BeforeEach
     void fresh() {

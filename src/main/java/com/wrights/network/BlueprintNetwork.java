@@ -49,7 +49,7 @@ public final class BlueprintNetwork {
         // 2: MaterialsRequest carries the placed spot and supply order.
         // 3: Research is sent by the names of its projects.
         // 4: A tagged chest is sent with its name.
-        PayloadRegistrar registrar = event.registrar("5");
+        PayloadRegistrar registrar = event.registrar("6");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -166,6 +166,10 @@ public final class BlueprintNetwork {
         registrar.playToClient(StoragePayloads.OpenLabel.TYPE, StoragePayloads.OpenLabel.STREAM_CODEC, BlueprintNetwork::clientOpenLabel);
         registrar.playToServer(StoragePayloads.LabelSet.TYPE, StoragePayloads.LabelSet.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.label((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.RuleEdit.TYPE, StoragePayloads.RuleEdit.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.rule((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.SortAsk.TYPE, StoragePayloads.SortAsk.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.sort((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageAsk.TYPE, StoragePayloads.PageAsk.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.ask((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageRename.TYPE, StoragePayloads.PageRename.STREAM_CODEC,

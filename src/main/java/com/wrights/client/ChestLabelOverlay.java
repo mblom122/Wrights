@@ -23,6 +23,7 @@ import com.wrights.WrightsMod;
 import com.wrights.client.ChestLabelBar.Hit;
 import com.wrights.client.ChestLabelBar.Part;
 import com.wrights.logistics.ChestLabel;
+import com.wrights.logistics.ChestSort;
 import com.wrights.logistics.ChestTag;
 import com.wrights.network.StoragePayloads;
 
@@ -180,10 +181,15 @@ public final class ChestLabelOverlay {
             }
             name.setTextColor(ChestLabel.textColor(label.color(), role & 0xFFFFFF) & 0xFFFFFF);
             name.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
+            sort(graphics, bar.sortX(), bar.y() + 1, hover.part() == Part.SORT);
+            mode(graphics, bar.modeX(), bar.y() + 1, hover.part() == Part.MODE, label.sort());
             button(graphics, bar.colorX(), bar.y() + 1, hover.part() == Part.COLOR, ChestLabel.textColor(label.color(), role & 0xFFFFFF));
             glow(graphics, bar.glowX(), bar.y() + 1, hover.part() == Part.GLOW, label.glow());
             tip = switch (hover.part()) {
                 case ICON -> Component.translatable(label.icon().isPresent() ? "menu.wrights.label_icon_picked_tip" : "menu.wrights.label_icon_tip");
+                case SORT -> Component.translatable("menu.wrights.sort_tip", Component.translatable("menu.wrights.chest_sort_" + label.sort().id()));
+                case MODE -> Component.translatable("menu.wrights.sort_mode_tip", Component.translatable("menu.wrights.chest_sort_" + label.sort().id()),
+                        Component.translatable("menu.wrights.chest_sort_" + label.sort().next().id()));
                 case COLOR -> Component.translatable("menu.wrights.label_color_tip");
                 case GLOW -> Component.translatable(label.glow() ? "menu.wrights.label_glow_on_tip" : "menu.wrights.label_glow_off_tip");
                 default -> null;
@@ -209,6 +215,32 @@ public final class ChestLabelOverlay {
             graphics.fill(x + 11, y + 3, x + 13, y + 5, color);
             graphics.fill(x + 3, y + 11, x + 5, y + 13, color);
             graphics.fill(x + 11, y + 11, x + 13, y + 13, color);
+        }
+        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+    }
+
+    /** Three bars, the longest on top: put in order. */
+    private static void sort(GuiGraphics graphics, int x, int y, boolean hover) {
+        int color = hover ? 0xFFFFFFFF : 0xFF9FD8E8;
+        graphics.fill(x, y, x + ChestLabelBar.BUTTON, y + ChestLabelBar.BUTTON, 0xFF1C2430);
+        graphics.fill(x + 3, y + 4, x + 13, y + 6, color);
+        graphics.fill(x + 3, y + 7, x + 10, y + 9, color);
+        graphics.fill(x + 3, y + 10, x + 7, y + 12, color);
+        graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
+    }
+
+    /** The way the chest sorts, as one sign: a grid for type, "Az" for name, "9" for count. */
+    private static void mode(GuiGraphics graphics, int x, int y, boolean hover, ChestSort sort) {
+        int color = 0xFF9FD8E8;
+        graphics.fill(x, y, x + ChestLabelBar.BUTTON, y + ChestLabelBar.BUTTON, 0xFF1C2430);
+        switch (sort) {
+            case TYPE -> {
+                for (int i = 0; i < 4; i++) {
+                    graphics.fill(x + 4 + i % 2 * 5, y + 4 + i / 2 * 5, x + 7 + i % 2 * 5, y + 7 + i / 2 * 5, color);
+                }
+            }
+            case NAME -> graphics.drawString(Minecraft.getInstance().font, "Az", x + 3, y + 4, color, false);
+            case COUNT -> graphics.drawString(Minecraft.getInstance().font, "9", x + 6, y + 4, color, false);
         }
         graphics.renderOutline(x, y, ChestLabelBar.BUTTON, ChestLabelBar.BUTTON, hover ? 0xFFFFFFFF : 0xFF3A4656);
     }

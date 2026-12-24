@@ -26,6 +26,7 @@ import com.wrights.item.ControllerItem;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
+import com.wrights.logistics.FilterRules;
 import com.wrights.logistics.FilterSummary;
 import com.wrights.logistics.StorageBoard;
 import com.wrights.network.StoragePayloads;
@@ -57,7 +58,33 @@ final class StoragePage implements MenuPage {
 
         /** How much one click on minus or plus changes a count: more while Shift is held. */
         int step();
+
+        /** A text of the game by its key, as a string. */
+        default String say(String key, Object... args) {
+            return Component.translatable(key, args).getString();
+        }
+
+        /** A readable name for an item tag in small letters: "ingots". */
+        default String tagName(ResourceLocation tag) {
+            return com.wrights.logistics.TagChoices.nameFromId(tag);
+        }
+
+        /** The items in an item tag. */
+        default java.util.Set<ResourceLocation> tagItems(ResourceLocation tag) {
+            return java.util.Set.of();
+        }
+
+        /** The item tags to offer for an item, the most useful first. */
+        default List<com.wrights.logistics.TagChoices.Choice> tagsOf(ResourceLocation item) {
+            return List.of();
+        }
     }
+
+    /** A row of the rule list, and the room at its foot for the tags of the picked rule. */
+    private static final int RULE_STEP = 18;
+    private static final int TAG_ROOM = 32;
+    /** How many names a line of plain words writes out before the rest are counted. */
+    static final int NAMED = 3;
 
     private static final Area LIST = new Area(24, 50, 210, 146);
     private static final Area GRID = new Area(250, 66, 200, 72);
@@ -105,6 +132,14 @@ final class StoragePage implements MenuPage {
     @Nullable
     private GlobalPos wantFor;
     private boolean ordering;
+    /** The list on the left shows the rules of the picked chest and not the chests. */
+    private boolean ruling;
+    /** A click on an item in the grid makes a "Not" rule at the top, not a "Take" rule at the bottom. */
+    private boolean notting;
+    /** The rule whose tags are offered. */
+    @Nullable
+    private ChestFilter.Rule ruleSel;
+    private int ruleScroll;
     private String query = "";
     private int scroll;
     private int gridScroll;
@@ -219,9 +254,16 @@ final class StoragePage implements MenuPage {
             parts.centered(new Area(100, 120, 280, 10), Component.translatable("menu.wrights.storage_asking"), 1F, HoloStyle.MUTED);
             return;
         }
+        if (ruling && !ruled(picked)) {
+            ruling = false;
+        }
         heading(parts, view);
-        chests(parts, view, picked);
-        under(parts);
+        if (ruling) {
+            rules(parts, picked);
+        } else {
+            chests(parts, view, picked);
+            under(parts);
+        }
         totals(parts, view, picked);
         panel(parts, picked);
         noRoom(parts, view);
@@ -247,8 +289,10 @@ final class StoragePage implements MenuPage {
                 ? Component.translatable("menu.wrights.storage_net_port", coords(view.port().get()))
                 : Component.translatable("menu.wrights.storage_net_personal");
         List<Optional<GlobalPos>> nets = nets(view);
-        boolean more = nets.size() > 1;
-        parts.text(new Area(24, 38, more ? 168 : 210, 9), Component.translatable("menu.wrights.storage_chests", view.rows().size(), net), 0.9F, HoloStyle.LIGHT_CYAN);
+        boolean more = nets.size() > 1 && !ruling;
+        StorageBoard.Row shown = ruling ? row(view, chosen) : null;
+        parts.text(new Area(24, 38, more ? 168 : 210, 9), shown != null ? Component.translatable("menu.wrights.rules_of", rowName(shown))
+                : Component.translatable("menu.wrights.storage_chests", view.rows().size(), net), 0.9F, HoloStyle.LIGHT_CYAN);
         if (more) {
             parts.button("net", new Area(196, 35, 38, 13), Component.translatable("menu.wrights.storage_next_net"), false, () -> {
                 port = nets.get((nets.indexOf(port) + 1) % nets.size());
@@ -313,6 +357,8 @@ final class StoragePage implements MenuPage {
         }).click(() -> {
             chosen = row.pos();
             removing = null;
+            ruleSel = null;
+            ruleScroll = 0;
         });
         if (ordering) {
             parts.button("lower/" + id, new Area(x + 140, y + 5, 14, 14), Component.literal("-"), false,
@@ -355,7 +401,8 @@ final class StoragePage implements MenuPage {
     /** What the chest is for in a few words, or null for a role that needs none. */
     @Nullable
     private String summary(StorageBoard.Row row) {
-        FilterSummary.Summary summary = FilterSummary.of(row.role(), row.filter(), world::itemName, tag -> "#" + tag.getPath());
+        FilterSummary.Summary summary = FilterSummary.of(row.role(), row.filter(), world::itemName,
+                tag -> world.say("menu.wrights.rule_all", world.tagName(tag)));
         return summary.kind() == FilterSummary.Kind.NONE ? null
                 : summary.text(Component.translatable("hud.wrights.storage_anything").getString(), Component.translatable("hud.wrights.storage_nothing").getString());
     }
@@ -365,6 +412,124 @@ final class StoragePage implements MenuPage {
                 .lock(world.tagLock()).tip(Component.translatable("menu.wrights.storage_tag_tip"));
         parts.button("priority", new Area(128, 200, 64, 16), Component.translatable("menu.wrights.storage_priority"), ordering, () -> ordering = !ordering)
                 .tip(Component.translatable("menu.wrights.storage_priority_tip"));
+    }
+
+    // ------------------------------------------------------------------ the rules of the picked chest
+
+    private static boolean ruled(@Nullable StorageBoard.Row row) {
+        return row != null && row.role() == ChestRole.STORAGE && row.filter().ruled();
+    }
+
+    /** "All ingots (14)" for a tag, "Gold Ingot" for an item. */
+    String ruleName(ChestFilter.Rule rule) {
+        return ruleName(rule, world);
+    }
+
+    static World live() {
+        return new Live();
+    }
+
+    static Component plain(ChestFilter filter, World world) {
+        return new StoragePage(payload -> { }, world, null).plain(filter);
+    }
+
+    static String ruleName(ChestFilter.Rule rule, World world) {
+        return rule.tag() ? world.say("menu.wrights.rule_all_count", world.tagName(rule.id()), world.tagItems(rule.id()).size())
+                : world.itemName(rule.id());
+    }
+
+    /** A rule in a line of plain words: "all ingots", "Gold Ingot". */
+    private String said(ChestFilter.Rule rule) {
+        return rule.tag() ? world.say("menu.wrights.rule_all", world.tagName(rule.id())) : world.itemName(rule.id());
+    }
+
+    private String said(List<ChestFilter.Rule> rules) {
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < Math.min(NAMED, rules.size()); i++) {
+            names.add(said(rules.get(i)));
+        }
+        String all = String.join(", ", names);
+        return rules.size() > NAMED ? world.say("menu.wrights.rule_more", all, rules.size() - NAMED) : all;
+    }
+
+    /** What the rules come to in plain words: "Takes all ingots, but not Gold Ingot." */
+    Component plain(ChestFilter filter) {
+        FilterRules.Summary summary = FilterRules.summary(filter.rules(), world::tagItems);
+        return switch (summary.kind()) {
+            case NOTHING -> Component.translatable("menu.wrights.rule_sum_nothing");
+            case ALL_BUT -> Component.translatable("menu.wrights.rule_sum_all_but", said(summary.nots()));
+            case ONLY -> Component.translatable("menu.wrights.rule_sum_only", said(summary.takes()));
+            case ONLY_BUT -> Component.translatable("menu.wrights.rule_sum_only_but", said(summary.takes()), said(summary.nots()));
+        };
+    }
+
+    private void rules(MenuParts parts, StorageBoard.Row row) {
+        List<ChestFilter.Rule> rules = row.filter().rules();
+        int picked = -1;
+        for (int i = 0; i < rules.size(); i++) {
+            if (ruleSel != null && rules.get(i).sameThing(ruleSel)) {
+                picked = i;
+            }
+        }
+        List<com.wrights.logistics.TagChoices.Choice> tags = picked >= 0 && !rules.get(picked).tag() ? world.tagsOf(rules.get(picked).id()) : List.of();
+        Area list = new Area(LIST.x(), LIST.y(), LIST.w(), LIST.h() - (tags.isEmpty() ? 0 : TAG_ROOM));
+        if (rules.isEmpty()) {
+            parts.wrapped(new Area(LIST.x() + 10, LIST.y() + 50, LIST.w() - 20, 40), Component.translatable("menu.wrights.rules_none"), 0.9F, HoloStyle.MUTED);
+        }
+        boolean[] dead = FilterRules.neverReached(rules, world::tagItems);
+        int content = rules.size() * RULE_STEP;
+        ruleScroll = Mth.clamp(ruleScroll, 0, Math.max(0, content - list.h()));
+        parts.scroll(list, content, ruleScroll, RULE_STEP, value -> ruleScroll = value);
+        for (int i = ruleScroll / RULE_STEP; i < rules.size() && i * RULE_STEP - ruleScroll < list.h(); i++) {
+            rule(parts, row, rules, i, list.y() + i * RULE_STEP - ruleScroll, i == picked, dead[i]);
+        }
+        parts.clip(null);
+        for (int i = 0; i < tags.size(); i++) {
+            com.wrights.logistics.TagChoices.Choice choice = tags.get(i);
+            int at = picked;
+            Component label = Component.translatable("menu.wrights.rule_all_count", world.tagName(choice.tag()), choice.count());
+            parts.add("tag/" + choice.tag(), new Area(LIST.x() + i % 3 * 70, list.y() + list.h() + 4 + i / 3 * 14, 68, 13), (draw, area, hover) -> {
+                draw.button(area.x(), area.y(), area.w(), area.h(), false, hover);
+                draw.centered(draw.cut(label.getString(), area.w() - 4, 0.75F), area.x() + area.w() / 2F, area.y() + 3, area.w() - 4, 0.75F, HoloStyle.TEXT);
+            }).click(() -> {
+                send.accept(StoragePayloads.RuleEdit.toTag(row.pos(), at, choice.tag()));
+                ruleSel = new ChestFilter.Rule(rules.get(at).take(), true, choice.tag());
+            }).tip(Component.translatable("menu.wrights.rule_to_tag_tip", label, world.itemName(rules.get(at).id())));
+        }
+        parts.button("chests", new Area(24, 200, 100, 16), Component.translatable("menu.wrights.rules_back"), false, () -> ruling = false)
+                .tip(Component.translatable("menu.wrights.rules_back_tip"));
+        parts.button("notting", new Area(128, 200, 64, 16), Component.translatable("menu.wrights.rule_not_this"), notting, () -> notting = !notting)
+                .tip(Component.translatable("menu.wrights.rule_not_this_tip"));
+    }
+
+    private void rule(MenuParts parts, StorageBoard.Row row, List<ChestFilter.Rule> rules, int index, int y, boolean on, boolean dead) {
+        ChestFilter.Rule rule = rules.get(index);
+        int x = LIST.x();
+        String id = (rule.tag() ? "#" : "") + rule.id();
+        String name = ruleName(rule);
+        MenuParts.Part line = parts.add("rule/" + id, new Area(x, y, LIST.w() - 2, RULE_STEP - 2), (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
+                    on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+            draw.item(StorageTool.ruleIcon(rule), at.x() + 28, at.y() + 8, 12);
+            draw.text(draw.cut(name, 106, 0.9F), at.x() + 38, at.y() + 4, 106, 0.9F, dead ? HoloStyle.MUTED : HoloStyle.TEXT);
+        }).click(() -> ruleSel = rule);
+        line.tip(dead ? Component.translatable("menu.wrights.rule_never") : Component.translatable(rule.take() ? "menu.wrights.rule_take_tip" : "menu.wrights.rule_not_tip", name));
+        // Green plus: the chest takes it. Red minus: it does not.
+        parts.add("flip/" + id, new Area(x + 3, y + 1, 14, 14), (draw, at, hover) -> {
+            draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
+            draw.centered(Component.literal(rule.take() ? "+" : "-"), at.x() + at.w() / 2F, at.y() + 3, at.w(), 1F, dead ? HoloStyle.MUTED : rule.take() ? MenuParts.GOOD : MenuParts.BAD);
+        }).click(() -> {
+            send.accept(StoragePayloads.RuleEdit.flip(row.pos(), index));
+            ruleSel = rule.flipped();
+        }).onTop().tip(Component.translatable(rule.take() ? "menu.wrights.rule_flip_not_tip" : "menu.wrights.rule_flip_take_tip"));
+        MenuParts.Part up = parts.button("up/" + id, new Area(x + 148, y + 1, 14, 14), Component.literal("\u25B2"), false,
+                () -> send.accept(StoragePayloads.RuleEdit.move(row.pos(), index, index - 1))).onTop();
+        MenuParts.Part down = parts.button("down/" + id, new Area(x + 164, y + 1, 14, 14), Component.literal("\u25BC"), false,
+                () -> send.accept(StoragePayloads.RuleEdit.move(row.pos(), index, index + 1))).onTop();
+        up.lock(index == 0 ? Component.translatable("menu.wrights.rule_first") : null).tip(Component.translatable("menu.wrights.rule_up_tip"));
+        down.lock(index == rules.size() - 1 ? Component.translatable("menu.wrights.rule_last") : null).tip(Component.translatable("menu.wrights.rule_down_tip"));
+        parts.button("drop/" + id, new Area(x + 190, y + 1, 14, 14), Component.literal("x"), false,
+                () -> send.accept(StoragePayloads.RuleEdit.remove(row.pos(), index))).onTop().tip(Component.translatable("menu.wrights.rule_drop_tip", name));
     }
 
     // ------------------------------------------------------------------ everything you have
@@ -390,7 +555,7 @@ final class StoragePage implements MenuPage {
                     Component.translatable(query.isBlank() ? "menu.wrights.storage_empty" : "menu.wrights.storage_no_match"), 0.9F, HoloStyle.MUTED);
             return;
         }
-        boolean picking = picked != null && picked.role() == ChestRole.STORAGE && picked.filter().mode() == ChestFilter.Mode.PICK;
+        boolean picking = ruled(picked);
         int lines = (found.size() + COLUMNS - 1) / COLUMNS;
         int content = lines * CELL_H;
         gridScroll = Mth.clamp(gridScroll, 0, Math.max(0, content - GRID.h()));
@@ -398,11 +563,15 @@ final class StoragePage implements MenuPage {
         for (int i = gridScroll / CELL_H * COLUMNS; i < found.size() && i / COLUMNS * CELL_H - gridScroll < GRID.h(); i++) {
             StorageBoard.Total total = found.get(i);
             boolean requesting = picked != null && picked.role() == ChestRole.REQUEST;
-            boolean on = picking ? picked.filter().items().contains(total.item()) : requesting && picked.filter().wanted().containsKey(total.item());
+            // Lit when the rules take it, whether by its own rule or by a tag. A click adds or removes the item's own rule.
+            boolean own = picking && picked.filter().rules().stream().anyMatch(rule -> !rule.tag() && rule.id().equals(total.item()));
+            boolean on = picking ? picked.filter().match(total.item(), tag -> world.tagItems(tag).contains(total.item())).taken()
+                    : requesting && picked.filter().wanted().containsKey(total.item());
             Area cell = new Area(GRID.x() + i % COLUMNS * CELL_W, GRID.y() + i / COLUMNS * CELL_H - gridScroll, CELL_W - 1, CELL_H - 1);
             String itemName = world.itemName(total.item());
             Component tip = picking
-                    ? Component.translatable(on ? "menu.wrights.storage_item_drop" : "menu.wrights.storage_item_add", itemName, WrightsUi.count(total.count()), rowName(picked))
+                    ? Component.translatable(own ? "menu.wrights.storage_item_drop" : notting ? "menu.wrights.storage_item_not" : "menu.wrights.storage_item_add",
+                            itemName, WrightsUi.count(total.count()), rowName(picked))
                     : requesting ? Component.translatable(on ? "menu.wrights.storage_want_pick" : "menu.wrights.storage_want_add", itemName, WrightsUi.count(total.count()), rowName(picked))
                     : Component.translatable("menu.wrights.storage_item_tip", itemName, WrightsUi.count(total.count()));
             MenuParts.Part part = parts.add("total/" + total.item(), cell, (draw, at, hover) -> {
@@ -416,7 +585,15 @@ final class StoragePage implements MenuPage {
                 });
             }).tip(tip);
             if (picking) {
-                part.click(() -> send.accept(new StoragePayloads.PageToggle(picked.pos(), total.item())));
+                part.click(() -> {
+                    if (own || !notting) {
+                        send.accept(new StoragePayloads.PageToggle(picked.pos(), total.item()));
+                        ruleSel = own ? null : ChestFilter.Rule.take(total.item());
+                    } else {
+                        send.accept(StoragePayloads.RuleEdit.notThis(picked.pos(), total.item()));
+                        ruleSel = ChestFilter.Rule.not(total.item());
+                    }
+                });
             } else if (requesting) {
                 part.click(() -> {
                     wantFor = picked.pos();
@@ -468,8 +645,16 @@ final class StoragePage implements MenuPage {
             request(parts, row, x);
         }
         boolean lined = row.role() == ChestRole.STORAGE || row.role() == ChestRole.REQUEST;
-        parts.wrapped(new Area(x, PANEL.y() + (lined ? 40 : 24), 196, lined ? 16 : 32),
-                Component.translatable(helpKey(row)), 0.75F, HoloStyle.MUTED);
+        if (ruled(row)) {
+            // What the rules come to, and the way to the list of them.
+            Component plain = plain(row.filter());
+            parts.wrapped(new Area(x, PANEL.y() + 40, 150, 16), plain, 0.75F, HoloStyle.TEXT).tip(plain);
+            parts.button("rules", new Area(x + 154, PANEL.y() + 40, 42, 14), Component.translatable("menu.wrights.rules", row.filter().rules().size()), ruling,
+                    () -> ruling = !ruling).tip(Component.translatable("menu.wrights.rules_tip"));
+        } else {
+            parts.wrapped(new Area(x, PANEL.y() + (lined ? 40 : 24), 196, lined ? 16 : 32),
+                    Component.translatable(helpKey(row)), 0.75F, HoloStyle.MUTED);
+        }
         parts.button("show", new Area(x, PANEL.y() + 58, 96, 16), Component.translatable("menu.wrights.storage_show_world"), false, () -> show(row.pos()))
                 .tip(Component.translatable("menu.wrights.storage_show_tip", coords(row.pos())));
         boolean armed = row.pos().equals(removing) && world.now() < removeUntil;
@@ -573,6 +758,21 @@ final class StoragePage implements MenuPage {
         @Override
         public int step() {
             return net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 16 : 1;
+        }
+
+        @Override
+        public String tagName(ResourceLocation tag) {
+            return StorageTool.tagName(tag);
+        }
+
+        @Override
+        public java.util.Set<ResourceLocation> tagItems(ResourceLocation tag) {
+            return StorageTool.tagItems(tag);
+        }
+
+        @Override
+        public List<com.wrights.logistics.TagChoices.Choice> tagsOf(ResourceLocation item) {
+            return StorageTool.tagsOf(item);
         }
 
         @Override

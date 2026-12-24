@@ -56,6 +56,7 @@ final class DevShotStepsChests {
     private static final int BLOCK_SHOTS = 12;
     private static final int RESEARCH_SHOTS = 14;
     private static final int LABEL_SHOTS = 24;
+    private static final int RULE_SHOTS = 25;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -82,6 +83,8 @@ final class DevShotStepsChests {
         }, DevShots::use, () -> DevShots.burst(RESEARCH_SHOTS, TAG_EVERY, DevShotStepsChests::researching)));
         steps.put("chest_labels", new Step(DevShotStepsChests::labelScene, () -> {
         }, () -> DevShots.burst(LABEL_SHOTS, TAG_EVERY, DevShotStepsChests::labels)));
+        steps.put("chest_rules", new Step(DevShotStepsChests::ruleScene, () -> {
+        }, () -> DevShots.burst(RULE_SHOTS, TAG_EVERY, DevShotStepsChests::ruling)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -397,6 +400,176 @@ final class DevShotStepsChests {
         CHESTS.put("untagged", plain);
         player.teleportTo(level, base.getX() + 0.5D, base.getY(), base.getZ() - 2.0D, 0.0F, 8.0F);
         WrightsMod.LOGGER.info("QA labels: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
+    }
+
+    /**
+     * The scene for rules and sorting: a storage barrel that takes all ingots but not gold, one of the mod's own
+     * chests with its stacks scattered about, and a dump chest so that the page has items to pick from. No wrights,
+     * so nothing moves by itself between the pictures.
+     */
+    private static void ruleScene(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        base = player.blockPosition();
+        CHESTS.clear();
+        player.setGameMode(GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        DevShotSteps.research(player, true, ResearchNode.values());
+        level.setDayTime(6000L);
+        level.setWeatherParameters(20000, 0, false, false);
+        for (BlockPos at : BlockPos.betweenClosed(base.offset(-9, -1, -4), base.offset(9, 9, 13))) {
+            level.setBlockAndUpdate(at, (at.getY() < base.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
+        }
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(base).inflate(16.0D), entity -> !(entity instanceof ServerPlayer))
+                .forEach(net.minecraft.world.entity.Entity::discard);
+        // The ports of earlier looks in this test world go too: their wrights would carry this scene's items about.
+        for (BlockPos at : BlockPos.betweenClosed(base.offset(-24, -12, -24), base.offset(24, 12, 24))) {
+            if (level.getBlockState(at).is(ModBlocks.WRIGHTPORT.get())) {
+                level.removeBlockEntity(at);
+                level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            }
+        }
+        // The tags of earlier looks in this test world go, so that the page lists only this scene's chests.
+        var ledger = com.wrights.logistics.StorageLedger.get(level.getServer());
+        for (var old : List.copyOf(ledger.ownedBy(player.getUUID()))) {
+            ledger.remove(old.pos());
+        }
+        BlockPos home = base.offset(-7, 0, 5);
+        level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
+        var north = net.minecraft.core.Direction.NORTH;
+
+        BlockPos metals = base.offset(-2, 0, 3);
+        level.setBlockAndUpdate(metals, Blocks.BARREL.defaultBlockState().setValue(net.minecraft.world.level.block.BarrelBlock.FACING, north));
+        fill(level, metals, new ItemStack(Items.IRON_INGOT, 40), new ItemStack(Items.COPPER_INGOT, 20));
+        StorageNets.tag(player, level, metals, ChestRole.STORAGE, ChestFilter.rules(List.of(ChestFilter.Rule.not(ResourceLocation.parse("minecraft:gold_ingot")),
+                ChestFilter.Rule.takeTag(ResourceLocation.parse("c:ingots")))));
+        named(player, "metals", metals, null, "Metals", ChestLabel.DEFAULT);
+
+        BlockPos messy = base.offset(1, 0, 3);
+        var block = ModBlocks.roleChest(ChestRole.STORAGE).get();
+        level.setBlockAndUpdate(messy, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, north));
+        block.setPlacedBy(level, messy, level.getBlockState(messy), player, new ItemStack(block));
+        Container chest = (Container) level.getBlockEntity(messy);
+        ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
+        worn.setDamageValue(400);
+        chest.setItem(1, new ItemStack(Items.IRON_INGOT, 40));
+        chest.setItem(3, new ItemStack(Items.COBBLESTONE, 50));
+        chest.setItem(4, new ItemStack(Items.DIAMOND_PICKAXE));
+        chest.setItem(8, new ItemStack(Items.IRON_INGOT, 40));
+        chest.setItem(9, new ItemStack(Items.ENDER_PEARL, 9));
+        chest.setItem(13, new ItemStack(Items.COBBLESTONE, 60));
+        chest.setItem(15, new ItemStack(Items.OAK_LOG, 33));
+        chest.setItem(17, worn);
+        chest.setItem(20, new ItemStack(Items.ENDER_PEARL, 12));
+        chest.setItem(22, new ItemStack(Items.BREAD, 5));
+        chest.setItem(24, new ItemStack(Items.OAK_LOG, 40));
+        chest.setItem(26, new ItemStack(Items.APPLE, 3));
+        named(player, "messy", messy, null, "Odds and ends", ChestLabel.DEFAULT);
+
+        BlockPos dump = base.offset(4, 0, 3);
+        level.setBlockAndUpdate(dump, Blocks.BARREL.defaultBlockState().setValue(net.minecraft.world.level.block.BarrelBlock.FACING, north));
+        fill(level, dump, new ItemStack(Items.GOLD_INGOT, 12), new ItemStack(Items.COAL, 30), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIRT, 9));
+        named(player, "dump", dump, ChestRole.DUMP, "Drop here", ChestLabel.DEFAULT);
+
+        // Empty hands, so that a click on the chest opens it. The controller and a few items come after the sorting.
+        player.teleportTo(level, base.getX() + 1.5D, base.getY(), base.getZ() + 1.2D, 0.0F, 22.0F);
+        WrightsMod.LOGGER.info("QA rules: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
+    }
+
+    /** A click on a part of the open menu page by its name, as the mouse would do it. */
+    private static void tapPart(String id) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (!(minecraft.screen instanceof MenuFrame frame)) {
+            WrightsMod.LOGGER.error("QA rules: no menu to click {} in, but {}", id, minecraft.screen);
+            return;
+        }
+        try {
+            var field = MenuFrame.class.getDeclaredField("parts");
+            field.setAccessible(true);
+            for (MenuParts.Part part : ((MenuParts) field.get(frame)).all()) {
+                if (id.endsWith("*") ? part.id().startsWith(id.substring(0, id.length() - 1)) : part.id().equals(id)) {
+                    WrightsMod.LOGGER.info("QA rules: click on {}", part.id());
+                    tap(part.area().x() + part.area().w() / 2.0D, part.area().y() + part.area().h() / 2.0D);
+                    return;
+                }
+            }
+            WrightsMod.LOGGER.error("QA rules: the page has no part {}", id);
+        } catch (ReflectiveOperationException e) {
+            WrightsMod.LOGGER.error("QA rules: could not read the page's parts", e);
+        }
+    }
+
+    /** The open chest sorted in its three ways, then the rule list of the Storage page, then the rules in the quick menu. */
+    private static void ruling(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        ChestLabelBar bar = bar();
+        GlobalPos metals = GlobalPos.of(minecraft.level.dimension(), CHESTS.get("metals"));
+        switch (shot) {
+            case 1 -> open("messy");
+            // Sort by type, then the way changed to name and sorted, then to count and sorted.
+            case 3, 5, 7 -> {
+                if (bar != null) {
+                    press(bar.sortX() + 8, bar.y() + 8);
+                }
+            }
+            case 4, 6 -> {
+                if (bar != null) {
+                    press(bar.modeX() + 8, bar.y() + 8);
+                }
+            }
+            case 8 -> {
+                minecraft.player.closeContainer();
+                DevShots.server((player, pos) -> {
+                    player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+                    player.getInventory().add(new ItemStack(Items.IRON_INGOT, 4));
+                    player.getInventory().add(new ItemStack(Items.GOLD_INGOT, 4));
+                    player.getInventory().add(new ItemStack(Items.COAL, 8));
+                    player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
+                });
+                minecraft.setScreen(MainMenu.at("storage"));
+            }
+            case 9 -> tapPart("chest/" + metals.pos().toShortString());
+            case 10 -> tapPart("rules");
+            case 11 -> tapPart("total/minecraft:coal");
+            case 12 -> tapPart("total/minecraft:cobblestone");
+            case 13 -> tapPart("tag/*");
+            case 14 -> {
+                tapPart("notting");
+                tapPart("total/minecraft:dirt");
+            }
+            case 15 -> tapPart("up/minecraft:coal");
+            case 16 -> tapPart("flip/minecraft:coal");
+            // Iron after all ingots: a rule that is never reached.
+            case 17 -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                    com.wrights.network.StoragePayloads.RuleEdit.add(metals, ChestFilter.Rule.take(ResourceLocation.parse("minecraft:iron_ingot"))));
+            case 18 -> tapPart("rule/minecraft:iron_ingot");
+            case 19 -> tapPart("drop/minecraft:coal");
+            case 20 -> tapPart("chests");
+            case 21 -> {
+                minecraft.setScreen(null);
+                DevShots.server((player, pos) -> {
+                    player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+                });
+            }
+            case 22 -> WrightsClientState.enterStorage();
+            case 23 -> StorageTool.use(CHESTS.get("metals"), true);
+            case 25 -> minecraft.setScreen(null);
+            default -> {
+            }
+        }
+        DevShots.server((player, pos) -> {
+            StringBuilder lay = new StringBuilder();
+            Container chest = (Container) player.serverLevel().getBlockEntity(CHESTS.get("messy"));
+            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                ItemStack stack = chest.getItem(slot);
+                lay.append(stack.isEmpty() ? "." : stack.getCount() + " " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()).append(slot < 26 ? " | " : "");
+            }
+            var tag = StorageNets.tagAt(player.serverLevel(), CHESTS.get("metals"));
+            WrightsMod.LOGGER.info("QA rules: shot {} sort {} rules {}", shot, StorageNets.tagAt(player.serverLevel(), CHESTS.get("messy")).label().sort(), tag.filter().rules());
+            WrightsMod.LOGGER.info("QA rules: shot {} chest {}", shot, lay);
+        });
+        WrightsMod.LOGGER.info("QA rules: shot {} screen {} bar {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName(), ChestLabelOverlay.showing());
     }
 
     private static void fill(ServerLevel level, BlockPos at, ItemStack... stacks) {

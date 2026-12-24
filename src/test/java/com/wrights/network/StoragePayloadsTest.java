@@ -24,6 +24,7 @@ import com.wrights.logistics.StorageBoard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StoragePayloadsTest {
     private static final BlockPos POS = new BlockPos(-12, 70, 345);
@@ -54,6 +55,77 @@ class StoragePayloadsTest {
         assertEquals(label, sent(StoragePayloads.OpenLabel.STREAM_CODEC, label));
         var plain = new StoragePayloads.OpenLabel(0, at(3), ChestRole.STORAGE, "", true, ChestLabel.ROLE_COLOR, Optional.empty(), Optional.empty());
         assertEquals(plain, sent(StoragePayloads.OpenLabel.STREAM_CODEC, plain));
+    }
+
+    @Test
+    void theWayAChestSortsArrivesWithItsLabelAndSoDoesTheAskToSort() {
+        for (var sort : com.wrights.logistics.ChestSort.values()) {
+            var label = new StoragePayloads.OpenLabel(7, at(3), ChestRole.STORAGE, "Ores", true, 2, Optional.empty(), Optional.of(COAL), sort);
+            assertEquals(sort, sent(StoragePayloads.OpenLabel.STREAM_CODEC, label).sort());
+        }
+        assertEquals(new StoragePayloads.SortAsk(at(3), false), sent(StoragePayloads.SortAsk.STREAM_CODEC, new StoragePayloads.SortAsk(at(3), false)));
+        assertEquals(new StoragePayloads.SortAsk(at(3), true), sent(StoragePayloads.SortAsk.STREAM_CODEC, new StoragePayloads.SortAsk(at(3), true)));
+    }
+
+    @Test
+    void everyChangeToARuleArrivesAndAFilterKeepsItsRulesInOrder() {
+        ResourceLocation ingots = ResourceLocation.parse("c:ingots");
+        for (var ask : List.of(StoragePayloads.RuleEdit.add(at(3), ChestFilter.Rule.takeTag(ingots)), StoragePayloads.RuleEdit.add(at(3), ChestFilter.Rule.not(IRON)),
+                StoragePayloads.RuleEdit.notThis(at(3), IRON), StoragePayloads.RuleEdit.remove(at(3), 4), StoragePayloads.RuleEdit.flip(at(3), 0),
+                StoragePayloads.RuleEdit.move(at(3), 5, 2), StoragePayloads.RuleEdit.toTag(at(3), 1, ingots))) {
+            assertEquals(ask, sent(StoragePayloads.RuleEdit.STREAM_CODEC, ask));
+        }
+        ChestFilter ruled = ChestFilter.rules(List.of(ChestFilter.Rule.not(IRON), ChestFilter.Rule.takeTag(ingots), ChestFilter.Rule.notTag(ORES), ChestFilter.Rule.take(COAL)));
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        StoragePayloads.writeFilter(buf, ruled);
+        ChestFilter back = StoragePayloads.readFilter(buf);
+        assertEquals(0, buf.readableBytes());
+        assertEquals(ruled, back);
+        assertEquals(ruled.rules(), back.rules());
+    }
+
+    private static ChestFilter long_(int rules, String prefix) {
+        List<ChestFilter.Rule> list = new java.util.ArrayList<>();
+        for (int i = 0; i < rules; i++) {
+            list.add(i % 7 == 0 ? ChestFilter.Rule.not(ResourceLocation.parse("minecraft:" + prefix + i)) : ChestFilter.Rule.take(ResourceLocation.parse("minecraft:" + prefix + i)));
+        }
+        return ChestFilter.rules(list);
+    }
+
+    @Test
+    void aFilterOfAHundredRulesArrivesWholeAndWhatFollowsItIsStillRead() {
+        ChestFilter filter = long_(100, "item_");
+        StoragePayloads.Tags tags = sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(List.of(
+                new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.STORAGE, filter, 3, "Old chest"),
+                new StoragePayloads.TagView(POS.above(), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, "After it"))));
+        assertEquals(filter.rules(), tags.tags().get(0).filter().rules());
+        assertEquals("Old chest", tags.tags().get(0).name());
+        assertEquals(3, tags.tags().get(0).priority());
+        assertEquals("After it", tags.tags().get(1).name());
+        assertEquals(ChestRole.DUMP, tags.tags().get(1).role());
+    }
+
+    @Test
+    void manyLongFiltersInOneListAreSentInPartFromTheTopAndThePacketStaysSmall() {
+        List<StoragePayloads.TagView> views = new java.util.ArrayList<>();
+        for (int i = 0; i < StoragePayloads.MAX_TAGS; i++) {
+            views.add(new StoragePayloads.TagView(POS.offset(i, 0, 0), Optional.empty(), ChestRole.STORAGE, long_(1500, "some_rather_long_item_name_" + i + "_"), i, "Chest " + i));
+        }
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        StoragePayloads.Tags.STREAM_CODEC.encode(buf, new StoragePayloads.Tags(views));
+        assertTrue(buf.readableBytes() < 1_000_000, "the list is " + buf.readableBytes() + " bytes");
+        StoragePayloads.Tags tags = StoragePayloads.Tags.STREAM_CODEC.decode(buf);
+        assertEquals(0, buf.readableBytes());
+        assertEquals(StoragePayloads.MAX_TAGS, tags.tags().size());
+        int each = StoragePayloads.MAX_WIRE_RULES_IN_ALL / StoragePayloads.MAX_TAGS;
+        assertTrue(each >= ChestFilter.MAX_RULES, "a filter a player can make is always sent whole");
+        for (int i = 0; i < tags.tags().size(); i++) {
+            assertEquals(views.get(i).filter().rules().subList(0, each), tags.tags().get(i).filter().rules(), "chest " + i);
+            assertEquals("Chest " + i, tags.tags().get(i).name());
+        }
+        // One long filter alone is sent up to the limit for one filter.
+        ChestFilter one = sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(views.subList(0, 1))).tags().get(0).filter();
+        assertEquals(views.get(0).filter().rules().subList(0, StoragePayloads.MAX_WIRE_RULES), one.rules());
     }
 
     @Test

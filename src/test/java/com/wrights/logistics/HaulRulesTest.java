@@ -28,6 +28,28 @@ class HaulRulesTest {
     }
 
     @Test
+    void theChestThatNamesTheItemComesBeforeATagThenNotRulesAloneThenAnything() {
+        int exact = HaulRules.targetRank(ChestRole.STORAGE, ChestFilter.Match.EXACT, false, 0);
+        int tag = HaulRules.targetRank(ChestRole.STORAGE, ChestFilter.Match.TAG, false, 0);
+        int rest = HaulRules.targetRank(ChestRole.STORAGE, ChestFilter.Match.REST, true, 0);
+        int holding = HaulRules.targetRank(ChestRole.STORAGE, ChestFilter.Match.ANY, true, 0);
+        int any = HaulRules.targetRank(ChestRole.STORAGE, ChestFilter.Match.ANY, false, 0);
+        int request = HaulRules.targetRank(ChestRole.REQUEST, ChestFilter.Match.EXACT, false, 3);
+        assertTrue(request < exact && exact < tag && tag < rest && rest < holding && holding < any, request + " " + exact + " " + tag + " " + rest + " " + holding + " " + any);
+        assertEquals(HaulRules.NOT_USED, HaulRules.targetRank(ChestRole.STORAGE, ChestFilter.Match.NONE, true, 0));
+        for (ChestFilter.Match match : ChestFilter.Match.values()) {
+            assertEquals(HaulRules.NOT_USED, HaulRules.targetRank(ChestRole.DUMP, match, true, 0));
+            assertEquals(HaulRules.NOT_USED, HaulRules.targetRank(ChestRole.SUPPLY, match, true, 0));
+        }
+        // Priority only orders chests on the same level.
+        record Chest(String name, int rank, int priority) {
+        }
+        var chests = new java.util.ArrayList<>(java.util.List.of(new Chest("any high", any, 9), new Chest("tag", tag, 0), new Chest("exact low", exact, -5), new Chest("exact", exact, 2)));
+        chests.sort(HaulRules.order(Chest::rank, Chest::priority));
+        assertEquals(java.util.List.of("exact", "exact low", "tag", "any high"), chests.stream().map(Chest::name).toList());
+    }
+
+    @Test
     void aFullRequestAndAChestThatDoesNotWantTheItemAreNoTargets() {
         assertEquals(HaulRules.NOT_USED, HaulRules.targetRank(ChestRole.REQUEST, PICK, true, true, 0));
         assertEquals(HaulRules.NOT_USED, HaulRules.targetRank(ChestRole.REQUEST, PICK, false, false, 5));

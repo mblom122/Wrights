@@ -160,6 +160,14 @@
   - Open one of your tagged chests, your own or from any mod, and a bar over it lets you type the name, pick the colour of the text from the sixteen dyes, turn the glow off, and pick the picture by clicking the slot with an item. The item stays in your hand; an empty hand lets the chest pick again.
   - Without a picked picture the plate shows the first item of the chest's filter, or else what the chest holds most of.
   - The floating tag above a chest no longer repeats a name that the plate shows.
+- **Filters as a list of rules.** A storage chest set to Pick now has a list of rules. Each rule is an item or an item tag, marked Take (green plus) or Not (red minus). The rules are read from the top and the first one that fits an item decides. "All ingots, but not Gold Ingot" is a Not rule for Gold Ingot above a Take rule for all ingots.
+  - In the Storage page, pick a chest and click **Rules** to see the list. Click the plus or minus to flip a rule, the arrows to move it, and x to remove it. A click on an item in the grid adds a rule at the bottom; with **Not this** on, it adds a Not rule at the top.
+  - Click a rule for an item to see its item tags with readable names and counts, such as "All ingots (14)". A click on one makes the rule cover the whole tag.
+  - A line in plain words says what the list comes to, such as "Takes all ingots, but not Gold Ingot." A rule that can never be reached is dimmed and says why.
+  - A list with only Not rules takes everything else. An empty list takes nothing.
+  - Wrights bring an item to the chest that names it exactly first, then to one that takes it by a tag, then to one that takes it because it only has Not rules, and last to a chest that takes anything. Priority decides between chests of the same kind.
+  - The quick menu of the Storage tool shows the same rules. Filters from before are kept as Take rules.
+- **Sort a chest.** The bar over an open tagged chest has a **Sort** button and a button for the way it sorts: by type (the order of the creative menu), by name (A-Z), or by count (most first). Sorting merges part stacks and lays them out from the first slot. Nothing leaves the chest and no item is changed. Each chest remembers its way of sorting. Only the owner can sort, and a furnace or other block with slots of their own kind is left alone.
   - As with all research, nothing is locked in creative mode, with a Creative Controller, or when research is switched off. The Scout and Ranger ages each ask for one project more before the next age opens; an age you have opened stays open.
 - A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.

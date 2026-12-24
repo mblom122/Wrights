@@ -37,7 +37,17 @@ public final class WrightsGameTestsCrate {
     }
 
     static ItemStackHandler place(ServerLevel level, BlockPos pos, int slots) {
-        ItemStackHandler items = new ItemStackHandler(slots);
+        return place(level, pos, slots, 64);
+    }
+
+    /** A crate whose slots hold no more than {@code limit} of anything, as some mods' storage does. */
+    static ItemStackHandler place(ServerLevel level, BlockPos pos, int slots, int limit) {
+        ItemStackHandler items = new ItemStackHandler(slots) {
+            @Override
+            public int getSlotLimit(int slot) {
+                return limit;
+            }
+        };
         CRATES.put(GlobalPos.of(level.dimension(), pos.immutable()), items);
         level.setBlockAndUpdate(pos, Blocks.REINFORCED_DEEPSLATE.defaultBlockState());
         level.invalidateCapabilities(pos);

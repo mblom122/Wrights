@@ -247,7 +247,7 @@ public final class StorageTool {
     /** What the chest is for in a few words, or null for a role that needs none. */
     @Nullable
     static Component summary(StoragePayloads.TagView tag) {
-        FilterSummary.Summary summary = FilterSummary.of(tag.role(), tag.filter(), StorageTool::itemName, id -> "#" + id.getPath());
+        FilterSummary.Summary summary = FilterSummary.of(tag.role(), tag.filter(), StorageTool::itemName, StorageTool::allOf);
         if (summary.kind() == FilterSummary.Kind.NONE) {
             return null;
         }
@@ -257,5 +257,46 @@ public final class StorageTool {
 
     static String itemName(ResourceLocation id) {
         return BuiltInRegistries.ITEM.get(id).getDescription().getString();
+    }
+
+    /** A readable name for an item tag, in small letters: "ingots", "iron ingots". The game's own name for it when it has one. */
+    static String tagName(ResourceLocation tag) {
+        String key = "tag.item." + tag.getNamespace() + "." + tag.getPath().replace('/', '.');
+        if (net.minecraft.client.resources.language.I18n.exists(key)) {
+            return net.minecraft.client.resources.language.I18n.get(key).toLowerCase(java.util.Locale.ROOT);
+        }
+        return com.wrights.logistics.TagChoices.nameFromId(tag);
+    }
+
+    /** "all ingots": a tag as it is said in a line of plain words. */
+    static String allOf(ResourceLocation tag) {
+        return Component.translatable("menu.wrights.rule_all", tagName(tag)).getString();
+    }
+
+    /** The items in an item tag, by id. Empty for a tag the game does not know. */
+    static java.util.Set<ResourceLocation> tagItems(ResourceLocation tag) {
+        java.util.Set<ResourceLocation> items = new java.util.LinkedHashSet<>();
+        BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag))
+                .ifPresent(named -> named.forEach(holder -> items.add(BuiltInRegistries.ITEM.getKey(holder.value()))));
+        return items;
+    }
+
+    /** The item tags to offer for an item, the most useful first. */
+    static List<com.wrights.logistics.TagChoices.Choice> tagsOf(ResourceLocation item) {
+        List<com.wrights.logistics.TagChoices.Choice> tags = new java.util.ArrayList<>();
+        BuiltInRegistries.ITEM.get(item).builtInRegistryHolder().tags()
+                .forEach(tag -> tags.add(new com.wrights.logistics.TagChoices.Choice(tag.location(), tagItems(tag.location()).size())));
+        return com.wrights.logistics.TagChoices.offer(tags);
+    }
+
+    /** The picture of a rule: its item, or the first item of its tag. Empty for a tag with nothing in it. */
+    static net.minecraft.world.item.ItemStack ruleIcon(com.wrights.logistics.ChestFilter.Rule rule) {
+        if (!rule.tag()) {
+            return new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(rule.id()));
+        }
+        for (ResourceLocation item : tagItems(rule.id())) {
+            return new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(item));
+        }
+        return net.minecraft.world.item.ItemStack.EMPTY;
     }
 }

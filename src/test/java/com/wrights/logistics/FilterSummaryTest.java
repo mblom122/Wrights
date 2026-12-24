@@ -56,6 +56,18 @@ class FilterSummaryTest {
     }
 
     @Test
+    void rulesSayWhatIsTakenThenWhatIsLeftOut() {
+        ResourceLocation gold = ResourceLocation.parse("minecraft:gold_ingot");
+        ResourceLocation ingots = ResourceLocation.parse("c:ingots");
+        var metals = ChestFilter.rules(List.of(ChestFilter.Rule.not(gold), ChestFilter.Rule.takeTag(ingots)));
+        assertEquals(TAG.apply(ingots) + ", -" + NAME.apply(gold), text(ChestRole.STORAGE, metals));
+        var noGold = ChestFilter.rules(List.of(ChestFilter.Rule.not(gold)));
+        assertEquals(FilterSummary.Kind.ALL_BUT, FilterSummary.of(ChestRole.STORAGE, noGold, NAME, TAG).kind());
+        assertEquals("Anything, -" + NAME.apply(gold), text(ChestRole.STORAGE, noGold));
+        assertEquals("Nothing yet", text(ChestRole.STORAGE, ChestFilter.rules(List.of())));
+    }
+
+    @Test
     void aFilterThatNamesNothingSaysSo() {
         assertEquals("Nothing yet", text(ChestRole.STORAGE, ChestFilter.remember(List.of())));
         assertEquals("Nothing yet", text(ChestRole.STORAGE, ChestFilter.pick(List.of(), List.of())));

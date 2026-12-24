@@ -23,8 +23,13 @@ public final class FilterSummary {
         /** A filter that names nothing yet, or a request with no lines. */
         NOTHING,
         /** Named items, tags or request lines. */
-        LIST
+        LIST,
+        /** Everything but the named items and tags: a list of only "Not" rules. */
+        ALL_BUT
     }
+
+    /** Stands before the name of something a chest does not take. */
+    public static final String NOT = "-";
 
     /**
      * @param parts the names written out, already with a count for a request line
@@ -37,6 +42,7 @@ public final class FilterSummary {
                 case ANYTHING -> anything;
                 case NOTHING -> nothing;
                 case LIST -> String.join(", ", parts) + (more > 0 ? " +" + more : "");
+                case ALL_BUT -> anything + ", " + String.join(", ", parts) + (more > 0 ? " +" + more : "");
             };
         }
     }
@@ -64,8 +70,18 @@ public final class FilterSummary {
                 if (filter.mode() == ChestFilter.Mode.ANY) {
                     return new Summary(Kind.ANYTHING, List.of(), 0);
                 }
-                filter.items().forEach(item -> all.add(itemName.apply(item)));
-                filter.tags().forEach(tag -> all.add(tagName.apply(tag)));
+                if (filter.ruled()) {
+                    // What it takes in the order of its rules, then what it leaves out. A "Not" that changes nothing is not said.
+                    FilterRules.Summary rules = FilterRules.summary(filter.rules(), tag -> java.util.Set.of());
+                    rules.takes().forEach(rule -> all.add((rule.tag() ? tagName : itemName).apply(rule.id())));
+                    rules.nots().forEach(rule -> all.add(NOT + (rule.tag() ? tagName : itemName).apply(rule.id())));
+                    if (rules.kind() == FilterRules.Kind.ALL_BUT) {
+                        int shown = Math.min(SHOWN, all.size());
+                        return new Summary(Kind.ALL_BUT, List.copyOf(all.subList(0, shown)), all.size() - shown);
+                    }
+                } else {
+                    filter.items().forEach(item -> all.add(itemName.apply(item)));
+                }
             }
         }
         if (all.isEmpty()) {

@@ -126,8 +126,10 @@ public final class StorageIndex {
                 continue;
             }
             counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
-            if (stack.isComponentsPatchEmpty() && stack.getCount() < stack.getMaxStackSize()) {
-                room.merge(stack.getItem(), stack.getMaxStackSize() - stack.getCount(), Integer::sum);
+            // The storage's own limit for the slot, which can be less than the item's stack size.
+            int limit = access.limit(slot, stack);
+            if (stack.isComponentsPatchEmpty() && stack.getCount() < limit) {
+                room.merge(stack.getItem(), limit - stack.getCount(), Integer::sum);
             }
             seen.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }

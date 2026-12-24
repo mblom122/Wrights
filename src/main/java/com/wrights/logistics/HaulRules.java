@@ -8,12 +8,16 @@ import java.util.Comparator;
 public final class HaulRules {
     /** A request chest that is short of the item. */
     public static final int TARGET_REQUEST = 0;
-    /** A storage chest set aside for the item, by what it remembers or by what the player picked. */
+    /** A storage chest set aside for the item by name: it remembers it, or a "Take" rule names the item itself. */
     public static final int TARGET_LOCKED = 1;
+    /** A storage chest that takes the item by a rule for an item tag. */
+    public static final int TARGET_TAG = 2;
+    /** A storage chest with only "Not" rules, none of them for the item. */
+    public static final int TARGET_REST = 3;
     /** A storage chest that takes anything and already holds the item. */
-    public static final int TARGET_HOLDING = 2;
+    public static final int TARGET_HOLDING = 4;
     /** A storage chest that takes anything. */
-    public static final int TARGET_ANY = 3;
+    public static final int TARGET_ANY = 5;
     public static final int NOT_USED = -1;
 
     private HaulRules() {
@@ -27,12 +31,29 @@ public final class HaulRules {
      * @param shortOf how many more a request chest wants; ignored for other roles
      */
     public static int targetRank(ChestRole role, ChestFilter.Mode mode, boolean matches, boolean holds, int shortOf) {
-        if (!matches) {
+        return targetRank(role, !matches ? ChestFilter.Match.NONE : mode != ChestFilter.Mode.ANY ? ChestFilter.Match.EXACT : ChestFilter.Match.ANY, holds, shortOf);
+    }
+
+    /**
+     * Where an item may be delivered, by how the chest's filter takes it: the chest that names the item itself
+     * comes before one that takes it by a tag, then one that only says what it does not take, then one that takes anything.
+     *
+     * @param match   how the chest's filter takes the item; for a request chest anything but {@link ChestFilter.Match#NONE} when it asks for it
+     * @param holds   the chest already holds some of the item
+     * @param shortOf how many more a request chest wants; ignored for other roles
+     */
+    public static int targetRank(ChestRole role, ChestFilter.Match match, boolean holds, int shortOf) {
+        if (!match.taken()) {
             return NOT_USED;
         }
         return switch (role) {
             case REQUEST -> shortOf > 0 ? TARGET_REQUEST : NOT_USED;
-            case STORAGE -> mode != ChestFilter.Mode.ANY ? TARGET_LOCKED : holds ? TARGET_HOLDING : TARGET_ANY;
+            case STORAGE -> switch (match) {
+                case EXACT -> TARGET_LOCKED;
+                case TAG -> TARGET_TAG;
+                case REST -> TARGET_REST;
+                default -> holds ? TARGET_HOLDING : TARGET_ANY;
+            };
             case DUMP, SUPPLY -> NOT_USED;
         };
     }

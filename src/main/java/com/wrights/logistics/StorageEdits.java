@@ -100,7 +100,13 @@ public final class StorageEdits {
             case ANY -> ChestFilter.any();
             // Going back to remembering keeps what it had learned; the chest's contents are looked at again below.
             case REMEMBER -> old.filter().mode() == ChestFilter.Mode.REMEMBER ? old.filter() : ChestFilter.remember(List.of());
-            case PICK -> ChestFilter.pick(known(ask.items()), ask.tags());
+            // A chest that already has rules keeps them: this only names the mode, and the rules are changed one at a time.
+            // The screen sends the names it shows. Of a chest that remembered more kinds than a message carries it
+            // was sent a part only, so there the chest's own list is used and none of them is dropped.
+            case PICK -> old.filter().ruled() ? old.filter()
+                    : old.filter().mode() == ChestFilter.Mode.REMEMBER && old.filter().items().size() > StoragePayloads.MAX_NAMES
+                            ? ChestFilter.pick(old.filter().items(), List.of())
+                    : ChestFilter.pick(known(ask.items()), ask.tags());
         };
         return done(player, StorageNets.tag(player, level, ask.pos(), ChestRole.STORAGE, filter));
     }

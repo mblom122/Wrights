@@ -264,8 +264,9 @@ public final class HaulPlanner {
             StorageIndex.Entry held = StorageIndex.of(chest.pos());
             int incoming = Reservation.incoming(ledger.trips(), chest.pos(), item);
             int shortOf = chest.filter().wanted(id) - held.count(item) - incoming;
-            boolean matches = chest.role() == ChestRole.REQUEST ? chest.filter().wanted(id) > 0 : chest.filter().matches(sample);
-            int rank = HaulRules.targetRank(chest.role(), chest.filter().mode(), matches, held.count(item) > 0, shortOf);
+            ChestFilter.Match match = chest.role() != ChestRole.REQUEST ? chest.filter().match(sample)
+                    : chest.filter().wanted(id) > 0 ? ChestFilter.Match.EXACT : ChestFilter.Match.NONE;
+            int rank = HaulRules.targetRank(chest.role(), match, held.count(item) > 0, shortOf);
             if (rank == HaulRules.NOT_USED) {
                 continue;
             }

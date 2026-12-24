@@ -294,6 +294,48 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         rows.add(row);
     }
 
+    /**
+     * One rule of a list that is read from the top: a button that turns it between taking and not taking, its
+     * picture and name, arrows that move it, and a button that removes it. {@code tipKey} may be null.
+     */
+    record RuleLine(ItemStack icon, Component name, boolean take, boolean dimmed, boolean first, boolean last, String tipKey, Runnable flip, Runnable up,
+            Runnable down, Runnable drop) {
+    }
+
+    void rule(RuleLine line) {
+        Row row = new Row(ROW);
+        row.tipKey = line.tipKey();
+        QuickButton flip = new QuickButton(Component.literal(line.take() ? "+" : "-"), Look.PLAIN, line.flip());
+        QuickButton up = new QuickButton(Component.literal("\u25B2"), Look.PLAIN, line.up());
+        QuickButton down = new QuickButton(Component.literal("\u25BC"), Look.PLAIN, line.down());
+        QuickButton drop = new QuickButton(Component.literal("x"), Look.PLAIN, line.drop());
+        flip.spoken = Component.translatable(line.take() ? "menu.wrights.rule_flip_not_tip" : "menu.wrights.rule_flip_take_tip");
+        flip.tipKey = line.take() ? "menu.wrights.rule_flip_not_tip" : "menu.wrights.rule_flip_take_tip";
+        up.spoken = Component.translatable("menu.wrights.rule_up_tip");
+        up.tipKey = "menu.wrights.rule_up_tip";
+        up.active = !line.first();
+        down.spoken = Component.translatable("menu.wrights.rule_down_tip");
+        down.tipKey = "menu.wrights.rule_down_tip";
+        down.active = !line.last();
+        drop.spoken = Component.translatable("menu.wrights.rule_drop_tip", line.name());
+        row.buttons.addAll(List.of(flip, up, down, drop));
+        row.place = area -> {
+            flip.at(new Area(area.x() + 4, area.y(), ROW, ROW));
+            up.at(new Area(area.x() + area.w() - ROW * 3 - 8, area.y(), ROW, ROW));
+            down.at(new Area(area.x() + area.w() - ROW * 2 - 6, area.y(), ROW, ROW));
+            drop.at(new Area(area.x() + area.w() - ROW, area.y(), ROW, ROW));
+        };
+        row.painter = (draw, at, mouseX, mouseY) -> {
+            // Green for what is taken, red for what is not.
+            draw.rect(at.x(), at.y() + 1, 2, ROW - 2, line.dimmed() ? HoloStyle.MUTED : line.take() ? MenuParts.GOOD : MenuParts.BAD);
+            draw.graphics.flush();
+            draw.graphics.renderItem(line.icon(), at.x() + ROW + 8, at.y());
+            int room = at.w() - ROW * 5 - 24;
+            draw.text(draw.cut(line.name().getString(), room, 1F), at.x() + ROW * 2 + 12, at.y() + 4, room, 1F, line.dimmed() ? HoloStyle.MUTED : HoloStyle.TEXT);
+        };
+        rows.add(row);
+    }
+
     /** A line of text. With {@code click} it can be clicked. */
     void info(Component text, String tipKey, Runnable click) {
         Row row = new Row(12);

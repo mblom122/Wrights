@@ -271,11 +271,68 @@ public final class StorageBoards {
         if (tag.role() != ChestRole.STORAGE || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
-        Set<ResourceLocation> items = new LinkedHashSet<>(tag.filter().items());
-        if (!items.remove(ask.item()) && items.size() < StoragePayloads.MAX_NAMES) {
-            items.add(ask.item());
+        // A rule for the item, whichever way it decides, is taken away; without one a "Take" rule goes to the bottom.
+        List<ChestFilter.Rule> rules = tag.filter().rules();
+        ChestFilter.Rule take = ChestFilter.Rule.take(ask.item());
+        int at = -1;
+        for (int i = 0; i < rules.size(); i++) {
+            if (rules.get(i).sameThing(take)) {
+                at = i;
+            }
         }
-        return done(player, put(player, tag.withFilter(ChestFilter.pick(items, tag.filter().tags()))));
+        return done(player, put(player, tag.withFilter(ChestFilter.rules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take)))));
+    }
+
+    /** One change to the rules of a storage chest's picked filter. */
+    public static Result rule(ServerPlayer player, StoragePayloads.RuleEdit ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = found.tag();
+        if (tag.role() != ChestRole.STORAGE || !tag.filter().ruled()) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        List<ChestFilter.Rule> rules = tag.filter().rules();
+        ChestFilter.Rule rule = ask.rule().orElse(null);
+        // An item that is not in the game, or a tag with nothing in it, is not made a rule of.
+        boolean known = rule != null && (rule.tag() ? BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, rule.id())).isPresent()
+                : BuiltInRegistries.ITEM.get(rule.id()) != Items.AIR);
+        List<ChestFilter.Rule> next = switch (ask.action()) {
+            case StoragePayloads.RuleEdit.ADD -> known ? FilterRules.add(rules, rule) : rules;
+            case StoragePayloads.RuleEdit.NOT_THIS -> known && !rule.tag() ? FilterRules.notThis(rules, rule.id()) : rules;
+            case StoragePayloads.RuleEdit.REMOVE -> FilterRules.remove(rules, ask.index());
+            case StoragePayloads.RuleEdit.FLIP -> FilterRules.flip(rules, ask.index());
+            case StoragePayloads.RuleEdit.MOVE -> FilterRules.move(rules, ask.index(), ask.to());
+            case StoragePayloads.RuleEdit.TO_TAG -> known && rule.tag() ? FilterRules.toTag(rules, ask.index(), rule.id()) : rules;
+            default -> rules;
+        };
+        if (next == rules) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        return done(player, put(player, tag.withFilter(ChestFilter.rules(next))));
+    }
+
+    /** Sorts one of the player's tagged chests, or changes the way it sorts. Nothing in it is added, lost or changed. */
+    public static Result sort(ServerPlayer player, StoragePayloads.SortAsk ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = found.tag();
+        if (ask.change()) {
+            return done(player, put(player, tag.withLabel(tag.label().withSort(tag.label().sort().next()))));
+        }
+        ServerLevel level = player.server.getLevel(tag.pos().dimension());
+        ItemAccess access = level == null || !level.isLoaded(tag.pos().pos()) ? null : ItemAccess.at(level, tag.pos().pos());
+        if (access == null) {
+            return done(player, Result.of(Outcome.NOT_STORAGE));
+        }
+        if (!ChestSorter.sort(level, tag.pos().pos(), access, tag.label().sort())) {
+            return done(player, Result.of(Outcome.NOT_SORTED));
+        }
+        StorageIndex.look(player.server, StorageLedger.get(player.server), tag.pos());
+        return done(player, new Result(Outcome.OK, tag));
     }
 
     /** Sets how many of an item a request chest keeps; zero takes the line away. */

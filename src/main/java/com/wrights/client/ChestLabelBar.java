@@ -4,14 +4,15 @@ import java.util.Optional;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 import com.wrights.logistics.ChestLabel;
 import com.wrights.network.StoragePayloads;
 
 /**
- * The label bar that lies over an open chest: a slot for the chest's picture, the field for its name, a button for
- * the colour of the text and one for the glow. Where its parts are and what a click or a key does, without drawing
+ * The label bar that lies over an open chest: a slot for the chest's picture, the field for its name, a button that
+ * sorts the chest and one for the way it sorts, a button for the colour of the text and one for the glow. Where its parts are and what a click or a key does, without drawing
  * anything, so that it can be tested without the game. It never touches the chest's own slots or what is on the cursor.
  *
  * @param x the bar's left edge on the screen
@@ -30,7 +31,7 @@ record ChestLabelBar(int x, int y, int w) {
     static final int ESCAPE = 256;
 
     enum Part {
-        NONE, ICON, NAME, COLOR, GLOW, SWATCH
+        NONE, ICON, NAME, SORT, MODE, COLOR, GLOW, SWATCH
     }
 
     /** What lies under the mouse. {@code swatch} is the place in the colour row, counted from 0, for {@link Part#SWATCH}. */
@@ -76,7 +77,17 @@ record ChestLabelBar(int x, int y, int w) {
     }
 
     int nameWidth() {
-        return colorX() - 2 - nameX();
+        return sortX() - 2 - nameX();
+    }
+
+    /** The button that sorts the chest. */
+    int sortX() {
+        return modeX() - BUTTON - 2;
+    }
+
+    /** The button that changes the way it sorts. */
+    int modeX() {
+        return colorX() - BUTTON - 2;
     }
 
     int colorX() {
@@ -110,6 +121,12 @@ record ChestLabelBar(int x, int y, int w) {
         if (mouseX >= nameX() && mouseX < nameX() + nameWidth()) {
             return new Hit(Part.NAME, 0);
         }
+        if (mouseX >= sortX() && mouseX < sortX() + BUTTON) {
+            return new Hit(Part.SORT, 0);
+        }
+        if (mouseX >= modeX() && mouseX < modeX() + BUTTON) {
+            return new Hit(Part.MODE, 0);
+        }
         if (mouseX >= colorX() && mouseX < colorX() + BUTTON) {
             return new Hit(Part.COLOR, 0);
         }
@@ -130,13 +147,15 @@ record ChestLabelBar(int x, int y, int w) {
      * @param carried the kind of item on the cursor, or null for an empty hand. It is only looked at: the slot is a
      *                picture of an item, and takes nothing
      */
-    static Optional<StoragePayloads.LabelSet> click(StoragePayloads.OpenLabel label, Hit hit, @Nullable ResourceLocation carried) {
+    static Optional<CustomPacketPayload> click(StoragePayloads.OpenLabel label, Hit hit, @Nullable ResourceLocation carried) {
         return switch (hit.part()) {
             case ICON -> carried != null ? Optional.of(StoragePayloads.LabelSet.icon(label.pos(), carried))
                     // An empty hand takes the player's own pick away, when there is one.
                     : label.icon().isPresent() ? Optional.of(StoragePayloads.LabelSet.icon(label.pos(), null)) : Optional.empty();
             case GLOW -> Optional.of(StoragePayloads.LabelSet.glow(label.pos(), !label.glow()));
             case SWATCH -> Optional.of(StoragePayloads.LabelSet.color(label.pos(), colorOf(hit.swatch())));
+            case SORT -> Optional.of(new StoragePayloads.SortAsk(label.pos(), false));
+            case MODE -> Optional.of(new StoragePayloads.SortAsk(label.pos(), true));
             case NONE, NAME, COLOR -> Optional.empty();
         };
     }

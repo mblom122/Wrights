@@ -79,8 +79,27 @@ public abstract class ItemAccess {
     /** Adds to matching stacks first, then to empty slots. Returns what did not fit; use that, not {@code stack}. */
     public abstract ItemStack insert(ItemStack stack);
 
-    /** Puts items back into the slot they came from. Returns what that slot would not take. */
+    /**
+     * Puts items into one slot: the slot they came from, or an empty one. Never more than the slot holds. Returns
+     * what the slot did not take, which may be a part of the stack; use that, not {@code stack}.
+     */
     public abstract ItemStack restore(int slot, ItemStack stack);
+
+    /**
+     * Whether the storage lets this stack lie in this slot: the kind of item, as a furnace lets only fuel into its
+     * fuel slot, and the count, which may be less than the item's own stack size.
+     */
+    public boolean accepts(int slot, ItemStack stack) {
+        return stack.getCount() <= limit(slot, stack);
+    }
+
+    /** The most of this kind of item the slot holds: the storage's own limit or the item's, whichever is less. */
+    public abstract int limit(int slot, ItemStack stack);
+
+    /** Whether everything in the slot can be taken out of it now. */
+    public boolean gives(int slot) {
+        return true;
+    }
 
     /** True when the block behind this storage has been removed. */
     public abstract boolean gone();
@@ -169,20 +188,41 @@ public abstract class ItemAccess {
         }
 
         @Override
+        public boolean accepts(int slot, ItemStack stack) {
+            return container.canPlaceItem(slot, stack) && stack.getCount() <= limit(slot, stack);
+        }
+
+        @Override
+        public int limit(int slot, ItemStack stack) {
+            return Math.min(container.getMaxStackSize(stack), stack.getMaxStackSize());
+        }
+
+        @Override
+        public boolean gives(int slot) {
+            return container.canTakeItem(container, slot, container.getItem(slot));
+        }
+
+        @Override
         public ItemStack restore(int slot, ItemStack stack) {
             ItemStack current = container.getItem(slot);
+            if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, stack)) {
+                return stack;
+            }
+            // Never more than the slot holds: a container cuts a stack that is too large without a word.
+            int move = Math.min(stack.getCount(), limit(slot, stack) - current.getCount());
+            if (move <= 0) {
+                return stack;
+            }
+            ItemStack rest = stack.copy();
+            ItemStack moved = rest.split(move);
             if (current.isEmpty()) {
-                container.setItem(slot, stack);
-                container.setChanged();
-                return ItemStack.EMPTY;
+                container.setItem(slot, moved);
+            } else {
+                current.grow(move);
+                container.setItem(slot, current);
             }
-            int room = container.getMaxStackSize(current) - current.getCount();
-            if (room >= stack.getCount() && ItemStack.isSameItemSameComponents(current, stack)) {
-                current.grow(stack.getCount());
-                container.setChanged();
-                return ItemStack.EMPTY;
-            }
-            return stack;
+            container.setChanged();
+            return rest;
         }
 
         @Override
@@ -256,6 +296,27 @@ public abstract class ItemAccess {
         }
 
         @Override
+        public boolean accepts(int slot, ItemStack stack) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            return part != null && !part.gone() && part.accepts(inner[0], stack);
+        }
+
+        @Override
+        public int limit(int slot, ItemStack stack) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            return part == null ? 0 : part.limit(inner[0], stack);
+        }
+
+        @Override
+        public boolean gives(int slot) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            return part != null && !part.gone() && part.gives(inner[0]);
+        }
+
+        @Override
         public ItemStack restore(int slot, ItemStack stack) {
             int[] inner = new int[1];
             ItemAccess part = part(slot, inner);
@@ -307,6 +368,22 @@ public abstract class ItemAccess {
         @Override
         public ItemStack insert(ItemStack stack) {
             return ItemHandlerHelper.insertItemStacked(handler, stack, false);
+        }
+
+        @Override
+        public boolean accepts(int slot, ItemStack stack) {
+            return handler.isItemValid(slot, stack) && stack.getCount() <= limit(slot, stack);
+        }
+
+        @Override
+        public int limit(int slot, ItemStack stack) {
+            return Math.min(handler.getSlotLimit(slot), stack.getMaxStackSize());
+        }
+
+        @Override
+        public boolean gives(int slot) {
+            ItemStack held = handler.getStackInSlot(slot);
+            return held.isEmpty() || handler.extractItem(slot, held.getCount(), true).getCount() == held.getCount();
         }
 
         @Override

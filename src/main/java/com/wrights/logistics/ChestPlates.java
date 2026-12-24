@@ -114,16 +114,31 @@ public final class ChestPlates {
     public static ResourceLocation proposed(ChestFilter filter, Map<Item, Integer> held) {
         Map<ResourceLocation, Integer> byName = new HashMap<>();
         held.forEach((item, count) -> byName.put(BuiltInRegistries.ITEM.getKey(item), count));
-        return choose(filter, byName);
+        return choose(filter, byName, tag -> BuiltInRegistries.ITEM.getTag(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, tag))
+                .flatMap(named -> named.stream().findFirst()).map(holder -> BuiltInRegistries.ITEM.getKey(holder.value())).orElse(null));
+    }
+
+    @Nullable
+    public static ResourceLocation choose(ChestFilter filter, Map<ResourceLocation, Integer> held) {
+        return choose(filter, held, tag -> null);
     }
 
     /**
-     * The first item a chest is set aside for, by what the player picked, what it remembers or what it asks for, else
+     * The first item a chest is set aside for, by its first "Take" rule, what it remembers or what it asks for, else
      * the item it holds most of. Null when it is set aside for nothing and holds nothing.
+     *
+     * @param firstOfTag the first item of an item tag, or null for a tag with nothing in it
      */
     @Nullable
-    public static ResourceLocation choose(ChestFilter filter, Map<ResourceLocation, Integer> held) {
-        if (filter.mode() != ChestFilter.Mode.ANY) {
+    public static ResourceLocation choose(ChestFilter filter, Map<ResourceLocation, Integer> held, java.util.function.Function<ResourceLocation, ResourceLocation> firstOfTag) {
+        // The first thing the rules take: the item itself, or the first item of the tag.
+        for (ChestFilter.Rule rule : filter.rules()) {
+            ResourceLocation item = !rule.take() ? null : rule.tag() ? firstOfTag.apply(rule.id()) : rule.id();
+            if (item != null) {
+                return item;
+            }
+        }
+        if (filter.mode() != ChestFilter.Mode.ANY && !filter.ruled()) {
             for (ResourceLocation item : filter.items()) {
                 return item;
             }
@@ -186,7 +201,7 @@ public final class ChestPlates {
     private static StoragePayloads.OpenLabel view(ChestTag tag, int container) {
         ResourceLocation picked = tag.label().icon();
         return new StoragePayloads.OpenLabel(container, tag.pos(), tag.role(), tag.name(), tag.label().glow(), tag.label().color(),
-                Optional.ofNullable(picked), Optional.ofNullable(proposed(tag.filter(), StorageIndex.of(tag.pos()).counts())));
+                Optional.ofNullable(picked), Optional.ofNullable(proposed(tag.filter(), StorageIndex.of(tag.pos()).counts())), tag.label().sort());
     }
 
     /** After a change to a tag: the plate for everyone near, and the bar of the owner when they have that chest open. */

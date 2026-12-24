@@ -105,7 +105,7 @@ public final class NetStock {
             }
             long held = access.count(stack.getItem());
             int shortOf = (int) Math.max(0L, chest.filter().wanted(id) - held);
-            int rank = HaulRules.targetRank(chest.role(), chest.filter().mode(), true, held > 0L, shortOf);
+            int rank = HaulRules.targetRank(chest.role(), request ? ChestFilter.Match.EXACT : chest.filter().match(stack), held > 0L, shortOf);
             if (rank != HaulRules.NOT_USED) {
                 places.add(new Place(chest, access, rank, request ? shortOf : Integer.MAX_VALUE));
             }

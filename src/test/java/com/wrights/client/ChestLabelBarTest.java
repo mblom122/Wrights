@@ -55,10 +55,12 @@ class ChestLabelBarTest {
     void thePartsLieSideBySideInsideTheBarWithoutOverlap() {
         ChestLabelBar bar = ChestLabelBar.place(152, 52, 176, 166, 270);
         assertTrue(bar.iconX() + ChestLabelBar.HEIGHT <= bar.nameX());
-        assertTrue(bar.nameX() + bar.nameWidth() <= bar.colorX());
+        assertTrue(bar.nameX() + bar.nameWidth() <= bar.sortX());
+        assertTrue(bar.sortX() + ChestLabelBar.BUTTON <= bar.modeX());
+        assertTrue(bar.modeX() + ChestLabelBar.BUTTON <= bar.colorX());
         assertTrue(bar.colorX() + ChestLabelBar.BUTTON <= bar.glowX());
         assertEquals(bar.x() + bar.w(), bar.glowX() + ChestLabelBar.BUTTON);
-        assertTrue(bar.nameWidth() >= 100, "Room for a name: " + bar.nameWidth());
+        assertTrue(bar.nameWidth() >= 80, "Room for a name: " + bar.nameWidth());
         assertTrue(bar.swatchWidth() * ChestLabelBar.SWATCHES <= bar.w(), "The colour row fits the bar");
     }
 
@@ -68,6 +70,8 @@ class ChestLabelBarTest {
         int y = bar.y() + 5;
         assertEquals(Part.ICON, bar.hit(bar.iconX() + 3, y, false).part());
         assertEquals(Part.NAME, bar.hit(bar.nameX() + 20, y, false).part());
+        assertEquals(Part.SORT, bar.hit(bar.sortX() + 3, y, false).part());
+        assertEquals(Part.MODE, bar.hit(bar.modeX() + 3, y, false).part());
         assertEquals(Part.COLOR, bar.hit(bar.colorX() + 3, y, false).part());
         assertEquals(Part.GLOW, bar.hit(bar.glowX() + 3, y, false).part());
         assertEquals(Hit.NONE, bar.hit(bar.x() - 1, y, false));
@@ -104,6 +108,12 @@ class ChestLabelBarTest {
         assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), new Hit(Part.NAME, 0), IRON));
         assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), new Hit(Part.COLOR, 0), IRON));
         assertEquals(Optional.empty(), ChestLabelBar.click(label(true, null), Hit.NONE, IRON));
+    }
+
+    @Test
+    void theSortButtonSortsAndTheOneBesideItChangesTheWay() {
+        assertEquals(Optional.of(new com.wrights.network.StoragePayloads.SortAsk(POS, false)), ChestLabelBar.click(label(true, null), new Hit(Part.SORT, 0), IRON));
+        assertEquals(Optional.of(new com.wrights.network.StoragePayloads.SortAsk(POS, true)), ChestLabelBar.click(label(true, null), new Hit(Part.MODE, 0), null));
     }
 
     @Test
