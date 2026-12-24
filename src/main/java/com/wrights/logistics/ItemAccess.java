@@ -1,0 +1,329 @@
+package com.wrights.logistics;
+
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
+
+/**
+ * The items in one block, read and changed the same way whatever the block is: a chest (both halves of a
+ * double chest as one), any block that offers the item capability, or a plain vanilla container.
+ * Other mods' chests often have only the capability, so that is asked first.
+ */
+public abstract class ItemAccess {
+    ItemAccess() {
+    }
+
+    /** The storage at {@code pos}, or null when that block holds no items or the chest is blocked. */
+    public static ItemAccess at(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null) {
+            return null;
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock chest) {
+            // Both halves of a double chest, and nothing from a chest that cannot be opened.
+            Container container = ChestBlock.getContainer(chest, state, level, pos, false);
+            return container == null ? null : new Slots(container);
+        }
+        BlockEntity entity = level.getBlockEntity(pos);
+        IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, state, entity, null);
+        if (handler instanceof InvWrapper wrapper) {
+            // NeoForge wraps vanilla containers. Using the container itself keeps slot rules as they were.
+            return new Slots(wrapper.getInv());
+        }
+        if (handler != null && handler.getSlots() > 0) {
+            return new Handler(handler, entity);
+        }
+        if (entity instanceof Container container) {
+            return new Slots(container);
+        }
+        return null;
+    }
+
+    public static ItemAccess of(Container container) {
+        return container == null ? null : new Slots(container);
+    }
+
+    public static ItemAccess of(IItemHandler handler) {
+        return handler == null ? null : new Handler(handler, null);
+    }
+
+    /**
+     * Several storages read as one, slot after slot in the order given.
+     *
+     * @param insertIntoFirst true when {@link #insert} may fill the first one; the others have rules of
+     *                        their own about what goes in, so nothing is ever inserted into them here
+     */
+    public static ItemAccess join(List<ItemAccess> parts, boolean insertIntoFirst) {
+        return new Joined(List.copyOf(parts), insertIntoFirst);
+    }
+
+    public abstract int slots();
+
+    /** The stack in a slot. Never change it: use {@link #extract} and {@link #insert}. */
+    public abstract ItemStack stack(int slot);
+
+    /** Takes up to {@code count} items out of a slot and returns them. */
+    public abstract ItemStack extract(int slot, int count);
+
+    /** Adds to matching stacks first, then to empty slots. Returns what did not fit; use that, not {@code stack}. */
+    public abstract ItemStack insert(ItemStack stack);
+
+    /** Puts items back into the slot they came from. Returns what that slot would not take. */
+    public abstract ItemStack restore(int slot, ItemStack stack);
+
+    /** True when the block behind this storage has been removed. */
+    public abstract boolean gone();
+
+    public abstract void changed();
+
+    public long count(Item item) {
+        long total = 0L;
+        for (int slot = 0; slot < slots(); slot++) {
+            ItemStack stack = stack(slot);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    public boolean hasEmptySlot() {
+        for (int slot = 0; slot < slots(); slot++) {
+            if (stack(slot).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Removes up to {@code count} of {@code item}, whatever their components. Returns how many left. */
+    public int take(Item item, int count) {
+        if (count <= 0) {
+            return 0;
+        }
+        int taken = 0;
+        for (int slot = 0; slot < slots() && taken < count; slot++) {
+            if (stack(slot).is(item)) {
+                taken += extract(slot, count - taken).getCount();
+            }
+        }
+        if (taken > 0) {
+            changed();
+        }
+        return taken;
+    }
+
+    /** A vanilla container, slot by slot. */
+    private static final class Slots extends ItemAccess {
+        private final Container container;
+
+        private Slots(Container container) {
+            this.container = container;
+        }
+
+        @Override
+        public int slots() {
+            return container.getContainerSize();
+        }
+
+        @Override
+        public ItemStack stack(int slot) {
+            return container.getItem(slot);
+        }
+
+        @Override
+        public ItemStack extract(int slot, int count) {
+            return container.removeItem(slot, count);
+        }
+
+        @Override
+        public ItemStack insert(ItemStack stack) {
+            int limit = container.getMaxStackSize(stack);
+            for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
+                ItemStack existing = container.getItem(slot);
+                if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, stack)
+                        && existing.getCount() < limit && container.canPlaceItem(slot, stack)) {
+                    int move = Math.min(stack.getCount(), limit - existing.getCount());
+                    existing.grow(move);
+                    stack.shrink(move);
+                    container.setItem(slot, existing);
+                }
+            }
+            for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
+                if (container.getItem(slot).isEmpty() && container.canPlaceItem(slot, stack)) {
+                    container.setItem(slot, stack.split(Math.min(limit, stack.getCount())));
+                }
+            }
+            return stack;
+        }
+
+        @Override
+        public ItemStack restore(int slot, ItemStack stack) {
+            ItemStack current = container.getItem(slot);
+            if (current.isEmpty()) {
+                container.setItem(slot, stack);
+                container.setChanged();
+                return ItemStack.EMPTY;
+            }
+            int room = container.getMaxStackSize(current) - current.getCount();
+            if (room >= stack.getCount() && ItemStack.isSameItemSameComponents(current, stack)) {
+                current.grow(stack.getCount());
+                container.setChanged();
+                return ItemStack.EMPTY;
+            }
+            return stack;
+        }
+
+        @Override
+        public boolean gone() {
+            return container instanceof BlockEntity block && block.isRemoved();
+        }
+
+        @Override
+        public void changed() {
+            container.setChanged();
+        }
+    }
+
+    /** Several storages as one. A slot number counts through them in order. */
+    private static final class Joined extends ItemAccess {
+        private final List<ItemAccess> parts;
+        private final boolean insertIntoFirst;
+
+        private Joined(List<ItemAccess> parts, boolean insertIntoFirst) {
+            this.parts = parts;
+            this.insertIntoFirst = insertIntoFirst;
+        }
+
+        @Override
+        public int slots() {
+            int total = 0;
+            for (ItemAccess part : parts) {
+                total += part.slots();
+            }
+            return total;
+        }
+
+        /** The part that holds a slot, with the slot's number inside it written to {@code inner[0]}. */
+        private ItemAccess part(int slot, int[] inner) {
+            int left = slot;
+            for (ItemAccess part : parts) {
+                int size = part.slots();
+                if (left < size) {
+                    inner[0] = left;
+                    return part;
+                }
+                left -= size;
+            }
+            return null;
+        }
+
+        @Override
+        public ItemStack stack(int slot) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            return part == null ? ItemStack.EMPTY : part.stack(inner[0]);
+        }
+
+        @Override
+        public ItemStack extract(int slot, int count) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            if (part == null) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack taken = part.extract(inner[0], count);
+            if (!taken.isEmpty()) {
+                part.changed();
+            }
+            return taken;
+        }
+
+        @Override
+        public ItemStack insert(ItemStack stack) {
+            return insertIntoFirst && !parts.isEmpty() ? parts.getFirst().insert(stack) : stack;
+        }
+
+        @Override
+        public ItemStack restore(int slot, ItemStack stack) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            if (part == null || part.gone()) {
+                return stack;
+            }
+            ItemStack left = part.restore(inner[0], stack);
+            part.changed();
+            return left;
+        }
+
+        @Override
+        public boolean gone() {
+            // Asked slot by slot in restore: one chest broken does not make the others gone.
+            return false;
+        }
+
+        @Override
+        public void changed() {
+            // Each part is marked when something is taken from it or put back, so untouched chests stay clean.
+        }
+    }
+
+    /** A block that only offers the item capability. The handler decides what each slot takes. */
+    private static final class Handler extends ItemAccess {
+        private final IItemHandler handler;
+        private final BlockEntity owner;
+
+        private Handler(IItemHandler handler, BlockEntity owner) {
+            this.handler = handler;
+            this.owner = owner;
+        }
+
+        @Override
+        public int slots() {
+            return handler.getSlots();
+        }
+
+        @Override
+        public ItemStack stack(int slot) {
+            return handler.getStackInSlot(slot);
+        }
+
+        @Override
+        public ItemStack extract(int slot, int count) {
+            return handler.extractItem(slot, count, false);
+        }
+
+        @Override
+        public ItemStack insert(ItemStack stack) {
+            return ItemHandlerHelper.insertItemStacked(handler, stack, false);
+        }
+
+        @Override
+        public ItemStack restore(int slot, ItemStack stack) {
+            return handler.insertItem(slot, stack, false);
+        }
+
+        @Override
+        public boolean gone() {
+            return owner != null && owner.isRemoved();
+        }
+
+        @Override
+        public void changed() {
+            if (owner != null) {
+                owner.setChanged();
+            }
+        }
+    }
+}

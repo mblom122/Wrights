@@ -2,19 +2,15 @@ package com.wrights.storage;
 
 import java.util.List;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.blueprint.BlueprintSessions;
+import com.wrights.logistics.ItemAccess;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -57,18 +53,8 @@ public final class ItemSource {
     }
 
     public static int chestCount(ServerPlayer player, GlobalPos chest, Item item) {
-        Container container = container(player, chest);
-        if (container == null) {
-            return 0;
-        }
-        int stored = 0;
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            ItemStack stack = container.getItem(slot);
-            if (stack.is(item)) {
-                stored += stack.getCount();
-            }
-        }
-        return stored;
+        ItemAccess container = access(player, chest);
+        return container == null ? 0 : stored(container, item);
     }
 
     public static long digitalCount(ServerPlayer player, Item item) {
@@ -147,16 +133,16 @@ public final class ItemSource {
         }
         // The network's cached count is not a guarantee. Reserve the deficit first so
         // an offline/partial network never consumes the player's local parts.
-        Container chest = container(player, chestOf(player));
+        ItemAccess chest = access(player, chestOf(player));
         Inventory inventory = player.getInventory();
-        int needed = shortfall(count, inventory.countItem(item), chest == null ? 0 : chest.countItem(item));
+        int needed = shortfall(count, inventory.countItem(item), chest == null ? 0 : stored(chest, item));
         if (needed > 0) {
             DigitalLink link = linkOf(player);
             ServerLevel level = DigitalNetworks.levelOf(player, link == null ? null : link.pos());
             List<ItemStack> pulled = DigitalNetworks.extractStacks(player, level, link, item, needed);
             // A linked chest can also be exposed through the digital network.
             if (pulled.size() != needed || shortfall(count - needed, inventory.countItem(item),
-                    chest == null ? 0 : chest.countItem(item)) > 0) {
+                    chest == null ? 0 : stored(chest, item)) > 0) {
                 for (ItemStack stack : pulled) {
                     if (DigitalNetworks.insert(player, level, link, stack) == 0) {
                         inventory.placeItemBackInInventory(stack);
@@ -168,7 +154,9 @@ public final class ItemSource {
         int local = count - needed;
         int fromPlayer = shrinkPlayer(player, item, local);
         if (fromPlayer < local) {
-            shrinkChest(chest, item, local - fromPlayer);
+            if (chest != null) {
+                chest.take(item, local - fromPlayer);
+            }
         }
         return new Take(Result.OK, needed, 0);
     }
@@ -177,16 +165,8 @@ public final class ItemSource {
         return Math.max(0, Math.max(0, count - inventory) - chest);
     }
 
-    public static long jobSupplyCount(ServerPlayer player, ServerLevel level, Container chest, DigitalLink link, Item item) {
-        long total = 0L;
-        if (chest != null) {
-            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-                ItemStack stack = chest.getItem(slot);
-                if (stack.is(item)) {
-                    total += stack.getCount();
-                }
-            }
-        }
+    public static long jobSupplyCount(ServerPlayer player, ServerLevel level, ItemAccess chest, DigitalLink link, Item item) {
+        long total = chest == null ? 0L : chest.count(item);
         return DigitalNetworks.addStock(total, DigitalNetworks.count(level, link, item));
     }
 
@@ -208,30 +188,12 @@ public final class ItemSource {
         return taken;
     }
 
-    private static int shrinkChest(Container container, Item item, int count) {
-        if (container == null || count <= 0) {
-            return 0;
-        }
-        int taken = 0;
-        for (int slot = 0; slot < container.getContainerSize() && taken < count; slot++) {
-            ItemStack stack = container.getItem(slot);
-            if (!stack.is(item)) {
-                continue;
-            }
-            int used = Math.min(count - taken, stack.getCount());
-            stack.shrink(used);
-            if (stack.isEmpty()) {
-                container.setItem(slot, ItemStack.EMPTY);
-            }
-            taken += used;
-        }
-        if (taken > 0) {
-            container.setChanged();
-        }
-        return taken;
+    private static int stored(ItemAccess chest, Item item) {
+        return (int) Math.min(Integer.MAX_VALUE, chest.count(item));
     }
 
-    public static Container container(ServerPlayer player, GlobalPos chest) {
+    /** The player's bound chest, when they may still open it. */
+    public static ItemAccess access(ServerPlayer player, GlobalPos chest) {
         if (chest == null) {
             return null;
         }
@@ -239,18 +201,6 @@ public final class ItemSource {
         if (level == null || !level.mayInteract(player, chest.pos())) {
             return null;
         }
-        return containerAt(level, chest.pos());
-    }
-
-    public static Container containerAt(ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof ChestBlock chest) {
-            return ChestBlock.getContainer(chest, state, level, pos, false);
-        }
-        BlockEntity entity = level.getBlockEntity(pos);
-        if (entity instanceof Container container) {
-            return container;
-        }
-        return null;
+        return ItemAccess.at(level, chest.pos());
     }
 }

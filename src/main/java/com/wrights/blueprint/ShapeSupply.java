@@ -9,7 +9,6 @@ import java.util.Set;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -18,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.item.ControllerItem;
+import com.wrights.logistics.ItemAccess;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -190,7 +190,7 @@ public final class ShapeSupply {
         return true;
     }
 
-    public static long available(ServerPlayer player, Item item, List<Integer> order, net.minecraft.world.Container chest) {
+    public static long available(ServerPlayer player, Item item, List<Integer> order, ItemAccess chest) {
         if (player == null || item == null) {
             return 0L;
         }
@@ -236,7 +236,7 @@ public final class ShapeSupply {
         return order == null || order.isEmpty() ? parse(DEFAULT_ORDER) : order;
     }
 
-    private static long sourceCount(ServerPlayer player, Item item, int source, net.minecraft.world.Container chest) {
+    private static long sourceCount(ServerPlayer player, Item item, int source, ItemAccess chest) {
         Inventory inv = player.getInventory();
         long total = 0L;
         switch (clamp(source)) {
@@ -257,7 +257,7 @@ public final class ShapeSupply {
             }
             case BOUND_CHEST -> {
                 if (chest != null) {
-                    total += countContainer(chest, item);
+                    total += chest.count(item);
                 } else {
                     total += ItemSource.chestCount(player, item);
                 }
@@ -273,18 +273,19 @@ public final class ShapeSupply {
      * Take a real item and return an action that puts it back if placement fails.
      * Null means no source supplied it. A tower must never fall back to the personal chest.
      */
-    public static Runnable withdraw(ServerPlayer player, Item item, List<Integer> order, Container chest, boolean personal) {
+    public static Runnable withdraw(ServerPlayer player, Item item, List<Integer> order, ItemAccess chest, boolean personal) {
         Inventory inv = player.getInventory();
+        ItemAccess slots = ItemAccess.of(inv);
         for (int source : sources(order)) {
             Runnable refund = switch (source) {
-                case MAIN_HAND -> takeSlot(player, inv, inv.selected, item);
-                case OFFHAND -> takeSlot(player, inv, Inventory.SLOT_OFFHAND, item);
-                case ACTION_BAR -> takeRange(player, inv, 0, 9, inv.selected, item);
-                case INVENTORY -> takeRange(player, inv, 9, inv.items.size(), -1, item);
+                case MAIN_HAND -> takeSlot(player, slots, inv.selected, item);
+                case OFFHAND -> takeSlot(player, slots, Inventory.SLOT_OFFHAND, item);
+                case ACTION_BAR -> takeRange(player, slots, 0, 9, inv.selected, item);
+                case INVENTORY -> takeRange(player, slots, 9, inv.items.size(), -1, item);
                 case BOUND_CHEST -> {
-                    Container bound = chest == null && personal
-                            ? ItemSource.container(player, ItemSource.chestOf(player)) : chest;
-                    yield bound == null ? null : takeRange(player, bound, 0, bound.getContainerSize(), -1, item);
+                    ItemAccess bound = chest == null && personal
+                            ? ItemSource.access(player, ItemSource.chestOf(player)) : chest;
+                    yield bound == null ? null : takeRange(player, bound, 0, bound.slots(), -1, item);
                 }
                 case DIGITAL -> takeDigital(player, item);
                 default -> null;
@@ -317,7 +318,7 @@ public final class ShapeSupply {
         };
     }
 
-    private static Runnable takeRange(ServerPlayer player, Container source, int start, int end, int skip, Item item) {
+    private static Runnable takeRange(ServerPlayer player, ItemAccess source, int start, int end, int skip, Item item) {
         for (int slot = start; slot < end; slot++) {
             if (slot != skip) {
                 Runnable refund = takeSlot(player, source, slot, item);
@@ -329,42 +330,23 @@ public final class ShapeSupply {
         return null;
     }
 
-    private static Runnable takeSlot(ServerPlayer player, Container source, int slot, Item item) {
-        if (slot < 0 || slot >= source.getContainerSize() || !source.getItem(slot).is(item)
+    private static Runnable takeSlot(ServerPlayer player, ItemAccess source, int slot, Item item) {
+        if (slot < 0 || slot >= source.slots() || !source.stack(slot).is(item)
                 || item instanceof ControllerItem) {
             return null;
         }
-        ItemStack removed = source.removeItem(slot, 1);
+        ItemStack removed = source.extract(slot, 1);
         if (removed.isEmpty()) {
             return null;
         }
-        source.setChanged();
+        source.changed();
         return () -> {
-            ItemStack current = source.getItem(slot);
-            if (source instanceof net.minecraft.world.level.block.entity.BlockEntity block && block.isRemoved()) {
-                player.getInventory().placeItemBackInInventory(removed);
-            } else if (current.isEmpty()) {
-                source.setItem(slot, removed);
-                source.setChanged();
-            } else if (ItemStack.isSameItemSameComponents(current, removed)
-                    && current.getCount() < source.getMaxStackSize(current)) {
-                current.grow(removed.getCount());
-                source.setChanged();
-            } else {
-                player.getInventory().placeItemBackInInventory(removed);
+            // Back into the slot it came from. A slot refilled with something else sends it to the player.
+            ItemStack left = source.gone() ? removed : source.restore(slot, removed);
+            if (!left.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(left);
             }
         };
-    }
-
-    private static long countContainer(net.minecraft.world.Container container, Item item) {
-        long total = 0L;
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            ItemStack stack = container.getItem(slot);
-            if (stack.is(item)) {
-                total += stack.getCount();
-            }
-        }
-        return total;
     }
 
 

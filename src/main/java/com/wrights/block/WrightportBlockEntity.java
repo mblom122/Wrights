@@ -500,6 +500,9 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         super.onLoad();
         remember();
         resolveOwnerName();
+        if (level instanceof ServerLevel server) {
+            com.wrights.logistics.StorageNets.portLoaded(server, worldPosition);
+        }
     }
 
     private void resolveOwnerName() {

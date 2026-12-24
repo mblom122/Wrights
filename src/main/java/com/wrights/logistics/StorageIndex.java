@@ -1,0 +1,187 @@
+package com.wrights.logistics;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+
+import com.wrights.WrightsConfig;
+
+/**
+ * What every tagged chest held when it was last looked at. A few chests are looked at each tick, in turn,
+ * and a chest is looked at again right after a wright has touched it. A chest in a chunk that is not loaded
+ * is never opened: it keeps its last count and is marked as out of reach.
+ * The index is a guide for planning. Whoever moves items checks the chest itself.
+ */
+public final class StorageIndex {
+    /**
+     * @param counts     items in the chest, by kind, whatever their components
+     * @param roomInStacks room left in stacks that are not full, by kind, for plain items
+     * @param emptySlots slots with nothing in them
+     * @param reachable  the chest was loaded and could be opened when it was last looked at
+     */
+    public record Entry(Map<Item, Integer> counts, Map<Item, Integer> roomInStacks, int emptySlots, int slots, boolean reachable) {
+        static final Entry UNSEEN = new Entry(Map.of(), Map.of(), 0, 0, false);
+
+        public int count(Item item) {
+            return counts.getOrDefault(item, 0);
+        }
+
+        /** About how many more of a plain item fit. */
+        public long room(Item item) {
+            return roomInStacks.getOrDefault(item, 0) + (long) emptySlots * item.getDefaultMaxStackSize();
+        }
+
+        Entry outOfReach() {
+            return reachable ? new Entry(counts, roomInStacks, emptySlots, slots, false) : this;
+        }
+    }
+
+    private static final Map<GlobalPos, Entry> ENTRIES = new HashMap<>();
+    private static final List<GlobalPos> ROUND = new ArrayList<>();
+    private static int roundVersion = -1;
+    private static int cursor;
+
+    private StorageIndex() {
+    }
+
+    /** Drops the cache so a world opened later in the same session starts clean. */
+    public static void reset() {
+        ENTRIES.clear();
+        ROUND.clear();
+        roundVersion = -1;
+        cursor = 0;
+    }
+
+    /** The last look at a chest. Never null: a chest not looked at yet is empty and out of reach. */
+    public static Entry of(GlobalPos pos) {
+        return ENTRIES.getOrDefault(pos, Entry.UNSEEN);
+    }
+
+    /** Looks at the next few chests. Called once a tick. */
+    public static void tick(MinecraftServer server) {
+        StorageLedger ledger = StorageLedger.get(server);
+        if (roundVersion != ledger.version()) {
+            ROUND.clear();
+            for (ChestTag chest : ledger.all()) {
+                ROUND.add(chest.pos());
+            }
+            ENTRIES.keySet().retainAll(new java.util.HashSet<>(ROUND));
+            roundVersion = ledger.version();
+        }
+        int scans = Math.min(ROUND.size(), WrightsConfig.logisticsScansPerTick());
+        for (int i = 0; i < scans; i++) {
+            if (roundVersion != ledger.version() || ROUND.isEmpty()) {
+                // A look removed or moved a tag. The list is rebuilt next tick.
+                return;
+            }
+            cursor = cursor >= ROUND.size() ? 0 : cursor;
+            look(server, ledger, ROUND.get(cursor++));
+        }
+    }
+
+    /**
+     * Looks at one chest now. Returns the tag as it is afterwards, which is null when the chest is gone,
+     * and may sit at another position when a double chest lost or gained a half.
+     */
+    public static ChestTag look(MinecraftServer server, StorageLedger ledger, GlobalPos pos) {
+        ChestTag chest = ledger.tag(pos);
+        if (chest == null) {
+            ENTRIES.remove(pos);
+            return null;
+        }
+        ServerLevel level = server.getLevel(pos.dimension());
+        if (level == null || !ChestSpots.loaded(level, pos.pos())) {
+            ENTRIES.put(pos, of(pos).outOfReach());
+            return chest;
+        }
+        ItemAccess access = ItemAccess.at(level, pos.pos());
+        if (access == null) {
+            return missing(server, ledger, level, chest);
+        }
+        chest = settle(ledger, level, chest);
+        if (chest == null) {
+            return null;
+        }
+        Map<Item, Integer> counts = new HashMap<>();
+        Map<Item, Integer> room = new HashMap<>();
+        Set<ResourceLocation> seen = new LinkedHashSet<>();
+        int empty = 0;
+        for (int slot = 0; slot < access.slots(); slot++) {
+            ItemStack stack = access.stack(slot);
+            if (stack.isEmpty()) {
+                empty++;
+                continue;
+            }
+            counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            if (stack.isComponentsPatchEmpty() && stack.getCount() < stack.getMaxStackSize()) {
+                room.merge(stack.getItem(), stack.getMaxStackSize() - stack.getCount(), Integer::sum);
+            }
+            seen.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        }
+        ENTRIES.put(chest.pos(), new Entry(counts, room, empty, access.slots(), true));
+        ChestFilter learned = chest.filter().learn(seen);
+        if (learned != chest.filter()) {
+            chest = chest.withFilter(learned);
+            ledger.put(chest);
+        }
+        return chest;
+    }
+
+    /** The block at the tag holds no items any more. */
+    private static ChestTag missing(MinecraftServer server, StorageLedger ledger, ServerLevel level, ChestTag chest) {
+        GlobalPos pos = chest.pos();
+        if (level.getBlockState(pos.pos()).getBlock() instanceof ChestBlock) {
+            // A chest that cannot be opened right now, under a block or a cat. It keeps its tag.
+            ENTRIES.put(pos, of(pos).outOfReach());
+            return chest;
+        }
+        ENTRIES.remove(pos);
+        ledger.remove(pos);
+        BlockPos other = chest.other();
+        if (other != null && level.isLoaded(other) && ItemAccess.at(level, other) != null) {
+            // Half of a double chest was broken. The half that is left keeps the tag.
+            GlobalPos moved = GlobalPos.of(pos.dimension(), other);
+            if (ledger.tag(moved) == null) {
+                ledger.put(chest.at(moved, null));
+                return look(server, ledger, moved);
+            }
+        }
+        return null;
+    }
+
+    /** Keeps the tag on the right half after a chest was joined to another or split. */
+    private static ChestTag settle(StorageLedger ledger, ServerLevel level, ChestTag chest) {
+        BlockPos partner = ChestSpots.partner(level, chest.pos().pos());
+        BlockPos normal = ChestSpots.normal(chest.pos().pos(), partner);
+        if (normal.equals(chest.pos().pos())) {
+            if (!java.util.Objects.equals(partner, chest.other())) {
+                chest = chest.at(chest.pos(), partner);
+                ledger.put(chest);
+            }
+            return chest;
+        }
+        GlobalPos moved = GlobalPos.of(chest.pos().dimension(), normal);
+        ENTRIES.remove(chest.pos());
+        ledger.remove(chest.pos());
+        if (ledger.tag(moved) != null) {
+            // Two tagged chests became one. The tag on the kept half stays.
+            return null;
+        }
+        chest = chest.at(moved, chest.pos().pos());
+        ledger.put(chest);
+        return chest;
+    }
+}

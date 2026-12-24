@@ -1,0 +1,274 @@
+package com.wrights.logistics;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import com.wrights.WrightsConfig;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.ManageLock;
+import com.wrights.drone.Swarm;
+import com.wrights.job.BuildJob;
+import com.wrights.job.WrightFlights;
+import com.wrights.schematic.SchematicLibrary;
+
+/**
+ * Decides what the idle wrights of a placed port carry next. It plans from the chest index, a few hauls a
+ * tick, and leaves the checking of the real chests to the wright that gets there.
+ * <p>
+ * A dump chest is always emptied. A request chest is filled from a dump first, then from storage, then
+ * from supply. Items go to a request that is short, else to storage set aside for them, else to storage
+ * that already holds them, else to storage that takes anything. Nothing is moved from storage to storage.
+ */
+public final class HaulPlanner {
+    /** One haul worth doing. */
+    public record Move(ChestTag source, ChestTag target, Item item, int count) {
+    }
+
+    /** A chest that would take an item, and about how many. */
+    public record Target(ChestTag chest, int room) {
+    }
+
+    /** A net with nothing to do is not asked again for this long. */
+    private static final int REST_TICKS = 20;
+    private static final Map<NetKey, Long> RESTING = new HashMap<>();
+    /** A chest that took nothing from a wright is not planned as a target again for this long. */
+    private static final int REFUSED_TICKS = 1200;
+    private static final Map<GlobalPos, Long> REFUSED = new HashMap<>();
+    private static int cursor;
+
+    private HaulPlanner() {
+    }
+
+    public static void reset() {
+        RESTING.clear();
+        REFUSED.clear();
+        cursor = 0;
+    }
+
+    /** Notes that this chest took nothing from a wright that was sent to it. */
+    static void refused(GlobalPos chest, long now) {
+        REFUSED.put(chest, now + REFUSED_TICKS);
+    }
+
+    private static boolean refusing(ServerLevel level, GlobalPos chest) {
+        Long until = REFUSED.get(chest);
+        if (until != null && until <= level.getGameTime()) {
+            REFUSED.remove(chest);
+            return false;
+        }
+        return until != null;
+    }
+
+    /** Starts at most a few new hauls, taking the ports in turn. Called once a tick. */
+    public static void tick(MinecraftServer server) {
+        StorageLedger ledger = StorageLedger.get(server);
+        List<NetKey> nets = new ArrayList<>();
+        for (NetKey key : ledger.netKeys()) {
+            // Only placed ports haul. A personal net has no wrights standing by it.
+            if (key.isPlaced()) {
+                nets.add(key);
+            }
+        }
+        if (nets.isEmpty()) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        int budget = WrightsConfig.haulTripsPerTick();
+        for (int i = 0; i < nets.size() && budget > 0; i++) {
+            NetKey key = nets.get(Math.floorMod(cursor + i, nets.size()));
+            Long rest = RESTING.get(key);
+            if (rest != null && rest > now) {
+                continue;
+            }
+            if (plan(server, ledger, key)) {
+                budget--;
+            } else {
+                RESTING.put(key, now + REST_TICKS);
+            }
+        }
+        cursor++;
+    }
+
+    /** Sends one idle wright of this port on a haul, when there is one to do. */
+    static boolean plan(MinecraftServer server, StorageLedger ledger, NetKey key) {
+        ServerLevel level = server.getLevel(key.port().dimension());
+        BlockPos home = key.port().pos();
+        if (level == null || !level.isLoaded(home) || !level.isPositionEntityTicking(home)
+                || !(level.getBlockEntity(home) instanceof WrightportBlockEntity port)) {
+            return false;
+        }
+        // A job that waits for wrights does not hold hauling back: it may wait for ever, for supplies or for a
+        // player who is away. The job takes the wright it wants, and that ends the wright's haul at once.
+        Swarm.Unit wright = idleWright(server, ledger, level, port);
+        if (wright == null) {
+            return false;
+        }
+        int carry = WrightsConfig.haulCarry(wright.fabricator());
+        Move move = next(server, ledger, level, ledger.net(key), carry);
+        if (move == null || !port.energyStorage().canPay(WrightsConfig.haulEnergy(move.count()))) {
+            return false;
+        }
+        ledger.addTrip(new HaulTrip(UUID.randomUUID(), key.port(), wright.id(), move.source().pos(), move.target().pos(),
+                move.item(), move.count(), level.getGameTime()));
+        return true;
+    }
+
+    /** The idle wright that carries the most: in the port, whole, and not out on a job, a haul or its way home. */
+    @Nullable
+    static Swarm.Unit idleWright(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {
+        ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
+        Swarm.Unit best = null;
+        for (Swarm.Unit unit : port.swarm().units()) {
+            if (!unit.parts().complete() || Reservation.flying(ledger.trips(), unit.id()) || WrightFlights.isReturning(unit.id())
+                    || onJob(server, port.owner(), unit.id()) || owner != null && ManageLock.blocks(owner, unit.id())) {
+                continue;
+            }
+            if (best == null || WrightsConfig.haulCarry(unit.fabricator()) > WrightsConfig.haulCarry(best.fabricator())) {
+                best = unit;
+            }
+        }
+        return best;
+    }
+
+    /** True when an unfinished job has this wright on its crew. */
+    static boolean onJob(MinecraftServer server, @Nullable UUID owner, UUID unit) {
+        for (BuildJob job : jobs(server, owner)) {
+            if (!job.finished() && !job.awaitingDrones() && job.crewUnits().contains(unit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Collection<BuildJob> jobs(MinecraftServer server, @Nullable UUID owner) {
+        SchematicLibrary library = SchematicLibrary.get(server);
+        return owner == null ? library.jobs() : library.jobsFor(owner);
+    }
+
+    /** The next haul for this net, for a wright that carries {@code carry} items. Null when there is nothing to do. */
+    @Nullable
+    public static Move next(MinecraftServer server, StorageLedger ledger, ServerLevel level, StorageNet net, int carry) {
+        Collection<HaulTrip> trips = ledger.trips();
+        // A request that is short comes first, and may also be filled from storage and supply.
+        for (ChestTag request : ordered(net.withRole(ChestRole.REQUEST))) {
+            if (!usable(level, request) || refusing(level, request.pos())) {
+                continue;
+            }
+            StorageIndex.Entry held = StorageIndex.of(request.pos());
+            for (Map.Entry<ResourceLocation, Integer> line : request.filter().wanted().entrySet()) {
+                Item item = BuiltInRegistries.ITEM.get(line.getKey());
+                if (item == Items.AIR) {
+                    continue;
+                }
+                long shortOf = Math.min(line.getValue() - held.count(item) - Reservation.incoming(trips, request.pos(), item), held.room(item));
+                if (shortOf <= 0) {
+                    continue;
+                }
+                ChestTag source = source(level, net, trips, request, item);
+                if (source != null) {
+                    int there = StorageIndex.of(source.pos()).count(item) - Reservation.taken(trips, source.pos(), item);
+                    return new Move(source, request, item, (int) Math.min(Math.min(shortOf, there), carry));
+                }
+            }
+        }
+        for (ChestTag dump : ordered(net.withRole(ChestRole.DUMP))) {
+            if (!usable(level, dump)) {
+                continue;
+            }
+            for (Map.Entry<Item, Integer> held : StorageIndex.of(dump.pos()).counts().entrySet()) {
+                Item item = held.getKey();
+                int there = held.getValue() - Reservation.taken(trips, dump.pos(), item);
+                if (there <= 0) {
+                    continue;
+                }
+                Target target = target(ledger, level, net, item, Set.of(dump.pos()));
+                if (target != null) {
+                    return new Move(dump, target.chest(), item, Math.min(Math.min(there, target.room()), carry));
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Where a request's item is fetched from: a dump first, then storage, then supply. */
+    @Nullable
+    private static ChestTag source(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag request, Item item) {
+        List<ChestTag> found = new ArrayList<>();
+        for (ChestTag chest : net.chests()) {
+            if (chest.pos().equals(request.pos()) || HaulRules.sourceRank(chest.role(), true) == HaulRules.NOT_USED || !usable(level, chest)) {
+                continue;
+            }
+            if (StorageIndex.of(chest.pos()).count(item) - Reservation.taken(trips, chest.pos(), item) > 0) {
+                found.add(chest);
+            }
+        }
+        found.sort(HaulRules.order(chest -> HaulRules.sourceRank(chest.role(), true), ChestTag::priority));
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    /**
+     * The best chest in the net to deliver this item to, with room left after what is already on its way.
+     *
+     * @param skip chests that must not be chosen: where the items come from, and where delivery was tried
+     */
+    @Nullable
+    public static Target target(StorageLedger ledger, ServerLevel level, StorageNet net, Item item, Set<GlobalPos> skip) {
+        record Ranked(ChestTag chest, int rank, int room) {
+        }
+        ItemStack sample = new ItemStack(item);
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        List<Ranked> found = new ArrayList<>();
+        for (ChestTag chest : net.chests()) {
+            if (skip.contains(chest.pos()) || !usable(level, chest) || refusing(level, chest.pos())) {
+                continue;
+            }
+            StorageIndex.Entry held = StorageIndex.of(chest.pos());
+            int incoming = Reservation.incoming(ledger.trips(), chest.pos(), item);
+            int shortOf = chest.filter().wanted(id) - held.count(item) - incoming;
+            boolean matches = chest.role() == ChestRole.REQUEST ? chest.filter().wanted(id) > 0 : chest.filter().matches(sample);
+            int rank = HaulRules.targetRank(chest.role(), chest.filter().mode(), matches, held.count(item) > 0, shortOf);
+            if (rank == HaulRules.NOT_USED) {
+                continue;
+            }
+            long room = held.room(item) - incoming;
+            if (chest.role() == ChestRole.REQUEST) {
+                room = Math.min(room + incoming, shortOf);
+            }
+            if (room > 0) {
+                found.add(new Ranked(chest, rank, (int) Math.min(Integer.MAX_VALUE, room)));
+            }
+        }
+        found.sort(HaulRules.order(Ranked::rank, ranked -> ranked.chest().priority()));
+        return found.isEmpty() ? null : new Target(found.getFirst().chest(), found.getFirst().room());
+    }
+
+    /** A chest a wright can fly to now: looked at, open, and in a chunk where things move. */
+    static boolean usable(ServerLevel level, ChestTag chest) {
+        BlockPos pos = chest.pos().pos();
+        return chest.pos().dimension().equals(level.dimension()) && StorageIndex.of(chest.pos()).reachable()
+                && ChestSpots.loaded(level, pos) && level.isPositionEntityTicking(pos);
+    }
+
+    private static List<ChestTag> ordered(List<ChestTag> chests) {
+        chests.sort(java.util.Comparator.comparingInt(ChestTag::priority).reversed());
+        return chests;
+    }
+}

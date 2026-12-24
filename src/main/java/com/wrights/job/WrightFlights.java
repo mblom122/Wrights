@@ -222,7 +222,7 @@ public final class WrightFlights {
         }
     }
 
-    static boolean isReturning(UUID unitId) {
+    public static boolean isReturning(UUID unitId) {
         return unitId != null && RETURNING.contains(unitId);
     }
 

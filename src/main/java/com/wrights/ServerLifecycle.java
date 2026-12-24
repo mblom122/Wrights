@@ -68,5 +68,7 @@ public final class ServerLifecycle {
         MirrorLaunch.reset();
         DigitalNetworks.reset();
         com.wrights.power.CableNets.reset();
+        com.wrights.logistics.StorageIndex.reset();
+        com.wrights.logistics.HaulPlanner.reset();
     }
 }

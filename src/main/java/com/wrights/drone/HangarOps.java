@@ -295,15 +295,19 @@ public final class HangarOps {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             takeInto(out, inventory.getItem(slot), count);
         }
-        var chest = ItemSource.container(player, ItemSource.chestOf(player));
+        var chest = ItemSource.access(player, ItemSource.chestOf(player));
         if (chest != null) {
-            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-                ItemStack stack = chest.getItem(slot);
-                if (takeInto(out, stack, count) && stack.isEmpty()) {
-                    chest.setItem(slot, ItemStack.EMPTY);
+            for (int slot = 0; slot < chest.slots() && out.size() < count; slot++) {
+                // One at a time, so each wright keeps its own parts and name.
+                while (out.size() < count && chest.stack(slot).getItem() instanceof WrightItem) {
+                    ItemStack taken = chest.extract(slot, 1);
+                    if (taken.isEmpty()) {
+                        break;
+                    }
+                    out.add(taken);
                 }
             }
-            chest.setChanged();
+            chest.changed();
         }
         int need = count - out.size();
         var link = ItemSource.linkOf(player);

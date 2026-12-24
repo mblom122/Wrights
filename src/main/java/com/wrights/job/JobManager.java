@@ -416,6 +416,7 @@ public final class JobManager {
         if (clear || pos == null) {
             session.setSupply(null, null);
             library.setSupply(player.getUUID(), null);
+            com.wrights.logistics.StorageNets.playerChestBound(player, null);
             BlueprintNetwork.syncSupply(player);
             Messages.actionBar(player, "message.wrights.supply_inventory");
             return;
@@ -428,12 +429,13 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.out_of_range");
             return;
         }
-        if (JobSupply.containerAt(level, pos) == null) {
+        if (com.wrights.logistics.ItemAccess.at(level, pos) == null) {
             Messages.actionBar(player, "message.wrights.supply_not_container");
             return;
         }
         session.setSupply(pos.immutable(), level.dimension());
         library.setSupply(player.getUUID(), net.minecraft.core.GlobalPos.of(level.dimension(), pos));
+        com.wrights.logistics.StorageNets.playerChestBound(player, net.minecraft.core.GlobalPos.of(level.dimension(), pos.immutable()));
         // Running jobs that take from and drop into the player's own inventory use the new chest too,
         // so a mining job halted on a full inventory carries on as soon as a chest is bound.
         for (BuildJob job : library.jobsFor(player.getUUID())) {
@@ -460,10 +462,11 @@ public final class JobManager {
         }
         if (clear || chestPos == null) {
             port.setSupplyChest(null);
+            com.wrights.logistics.StorageNets.portChestBound(level, portPos, null, port.owner());
             Messages.actionBar(player, "message.wrights.port_chest_cleared");
             return;
         }
-        if (!level.mayInteract(player, chestPos) || JobSupply.containerAt(level, chestPos) == null) {
+        if (!level.mayInteract(player, chestPos) || com.wrights.logistics.ItemAccess.at(level, chestPos) == null) {
             Messages.actionBar(player, "message.wrights.supply_not_container");
             return;
         }
@@ -472,6 +475,7 @@ public final class JobManager {
             return;
         }
         port.setSupplyChest(chestPos);
+        com.wrights.logistics.StorageNets.portChestBound(level, portPos, chestPos, port.owner());
         Messages.actionBar(player, "message.wrights.port_chest_bound");
     }
 

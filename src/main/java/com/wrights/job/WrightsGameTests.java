@@ -44,6 +44,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.PortUpgradeItem;
 import com.wrights.item.PortUpgrades;
 import com.wrights.item.WrightItem;
+import com.wrights.logistics.ItemAccess;
 import com.wrights.menu.BasicAssemblerMenu;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -227,10 +228,10 @@ public final class WrightsGameTests {
         var player = FakePlayerFactory.getMinecraft(helper.getLevel());
         List<Integer> fromChest = List.of(ShapeSupply.BOUND_CHEST);
         try (var charge = new JobSupply.Payment()) {
-            helper.assertTrue(charge.reserve(ShapeSupply.withdraw(player, Items.GLASS, fromChest, chest, false)),
+            helper.assertTrue(charge.reserve(ShapeSupply.withdraw(player, Items.GLASS, fromChest, ItemAccess.of(chest), false)),
                     "Could not reserve the glass");
             helper.assertTrue(chest.getItem(0).getCount() == 1, "Expected a single withdrawal");
-            helper.assertTrue(!charge.reserve(ShapeSupply.withdraw(player, Items.STONE, fromChest, chest, false)),
+            helper.assertTrue(!charge.reserve(ShapeSupply.withdraw(player, Items.STONE, fromChest, ItemAccess.of(chest), false)),
                     "Missing extra should cancel payment");
         }
         helper.assertTrue(chest.getItem(0).getCount() == 2, "Rollback lost the glass");

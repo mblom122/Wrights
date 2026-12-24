@@ -103,6 +103,8 @@ public class DroneEntity extends Entity {
     /** Null = personal wrightport (player back). Set = placed wrightport block. */
     @Nullable
     private BlockPos homePort;
+    /** Set while this wright carries items between tagged chests. The haul, not a job, decides where it flies. */
+    private UUID haulTrip;
     /** Server-side haul totals for the cargo icon under the wright (majority / last-picked). */
     private final List<HaulLine> haul = new ArrayList<>();
     private int haulSeq;
@@ -114,6 +116,10 @@ public class DroneEntity extends Entity {
         super(type, level);
         this.noPhysics = true;
         this.setNoGravity(true);
+    }
+
+    public void setHaulTrip(@Nullable UUID trip) {
+        this.haulTrip = trip;
     }
 
     public void setHomePort(@Nullable BlockPos homePort) {
@@ -794,6 +800,12 @@ public class DroneEntity extends Entity {
                 setDockShrink(0.0F);
             }
             this.moveToward(target, returnStep(target, blockHome));
+            return;
+        }
+        if (this.haulTrip != null) {
+            if (!com.wrights.logistics.HaulFleet.flies(serverLevel, this.haulTrip, this.getUUID())) {
+                this.discard();
+            }
             return;
         }
         Optional<UUID> id = jobId();

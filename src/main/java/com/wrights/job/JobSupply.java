@@ -3,6 +3,7 @@ package com.wrights.job;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -13,10 +14,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import com.wrights.blueprint.ShapeSupply;
+import com.wrights.WrightsConfig;
+import com.wrights.logistics.ItemAccess;
+import com.wrights.logistics.NetStock;
+import com.wrights.logistics.StorageNet;
+import com.wrights.logistics.StorageNets;
 import com.wrights.storage.ItemSource;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.drone.WrightHomes;
@@ -26,7 +29,11 @@ import com.wrights.util.BlockFilters;
 
 /**
  * Where a wright gets the items it places and where leftovers go: the player inventory for a personal
- * port, a placed port's own chest, the bound supply container, and the digital store.
+ * port, a placed port's own chest, the bound supply container, the tagged chests of the storage net,
+ * and the digital store.
+ * <p>
+ * The storage net comes right after the bound chest and before the digital store. A build takes from its
+ * supply and storage chests; what is dug up or handed back is sorted into it by the chests' own rules.
  */
 public final class JobSupply {
     private JobSupply() {
@@ -52,9 +59,9 @@ public final class JobSupply {
         DigitalLink link = ItemSource.linkOf(player);
         long have;
         if (hand != null && hand.homePort != null) {
-            have = ItemSource.jobSupplyCount(player, level, portChest(level, hand.homePort), link, item);
+            have = ItemSource.jobSupplyCount(player, level, portStock(level, hand.homePort), link, item);
         } else {
-            Container container = supply(level, player, job);
+            ItemAccess container = personalStock(level, player, job);
             have = ShapeSupply.available(player, item, ShapeSupply.parse(job.supplyOrder()), container);
         }
         if (have >= amount) {
@@ -84,7 +91,7 @@ public final class JobSupply {
         boolean take(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, Item block, List<Item> extras) {
             boolean personal = hand == null || hand.homePort == null;
             List<Integer> order = personal ? ShapeSupply.parse(job.supplyOrder()) : PORT_ORDER;
-            Container chest = personal ? supply(level, player, job) : portChest(level, hand.homePort);
+            ItemAccess chest = personal ? personalStock(level, player, job) : portStock(level, hand.homePort);
             if (block != null && !reserve(ShapeSupply.withdraw(player, block, order, chest, personal))) {
                 return false;
             }
@@ -124,21 +131,59 @@ public final class JobSupply {
 
     /**
      * Personal homes are always ready. A placed port needs its bound chest (still inside the
-     * boundary) or a bound digital network — otherwise hands cannot pay for blocks.
+     * boundary), a supply or storage chest in its net, or a bound digital network — otherwise hands
+     * cannot pay for blocks.
      */
     public static boolean portSupplyReady(ServerLevel level, ServerPlayer player, BlockPos homePort) {
         if (homePort == null) {
             return true;
         }
-        if (portChest(level, homePort) != null) {
+        if (portStock(level, homePort) != null) {
             return true;
         }
         DigitalLink link = ItemSource.linkOf(player);
         return link != null && link.bound() && DigitalNetworks.online(level, link);
     }
 
+    /** What a placed port's wrights build from: its bound chest, then the supply and storage chests of its net. */
+    public static ItemAccess portStock(ServerLevel level, BlockPos portPos) {
+        if (portPos == null || !level.isLoaded(portPos)
+                || !(level.getBlockEntity(portPos) instanceof com.wrights.block.WrightportBlockEntity port)) {
+            return null;
+        }
+        BlockPos chest = port.supplyChest();
+        return NetStock.forBuild(level.getServer(), StorageNets.netOfPort(level, portPos), portChest(level, portPos),
+                chest == null ? null : GlobalPos.of(level.dimension(), chest));
+    }
+
+    /**
+     * What a personal wright builds from besides the player: the job's bound chest, or the player's own when
+     * the job has none, and then the supply and storage chests of the player's personal net.
+     */
+    private static ItemAccess personalStock(ServerLevel level, ServerPlayer player, BuildJob job) {
+        ItemAccess chest = supply(level, player, job);
+        GlobalPos chestPos = null;
+        ServerLevel stored = supplyLevel(level, player, job);
+        if (chest != null && stored != null) {
+            chestPos = GlobalPos.of(stored.dimension(), job.supplyPos());
+        } else {
+            // What ShapeSupply falls back to by itself when it is handed no chest.
+            chestPos = ItemSource.chestOf(player);
+            chest = ItemSource.access(player, chestPos);
+        }
+        StorageNet net = StorageNets.netOfPlayer(player.server, player.getUUID());
+        ItemAccess stock = NetStock.forBuild(player.server, net, chest, chestPos);
+        // Null keeps the old path, where ShapeSupply looks the player's chest up for each item.
+        return stock == chest ? supply(level, player, job) : stock;
+    }
+
+    private static StorageNet netOf(ServerLevel level, ServerPlayer player, BuildJob.Hand hand) {
+        return hand != null && hand.homePort != null ? StorageNets.netOfPort(level, hand.homePort)
+                : StorageNets.netOfPlayer(player.server, player.getUUID());
+    }
+
     /** The chest bound to this port, when it is still inside that port's chunk square. */
-    public static Container portChest(ServerLevel level, BlockPos portPos) {
+    public static ItemAccess portChest(ServerLevel level, BlockPos portPos) {
         if (portPos == null || !level.isLoaded(portPos)) {
             return null;
         }
@@ -152,11 +197,12 @@ public final class JobSupply {
         if (!WrightHomes.portCovers(level.dimension(), portPos, level.dimension(), chestPos)) {
             return null;
         }
-        return containerAt(level, chestPos);
+        return ItemAccess.at(level, chestPos);
     }
 
     /**
-     * Deposit mine / exchange returns into the port chest then digital, else the player.
+     * Deposit mine / exchange returns: sorted into the storage net by its chests' rules, then the bound
+     * chest when it has no tag of its own, then digital, else the player.
      */
     public static void giveReturns(
             ServerLevel level,
@@ -168,15 +214,21 @@ public final class JobSupply {
             return;
         }
         DigitalLink link = ItemSource.linkOf(player);
-        Container chest = hand != null && hand.homePort != null ? portChest(level, hand.homePort) : supply(level, player, job);
+        boolean placed = hand != null && hand.homePort != null;
+        ItemAccess chest = placed ? portChest(level, hand.homePort) : supply(level, player, job);
+        StorageNet net = netOf(level, player, hand);
+        // A bound chest with a tag is one of the net's chests: its tag says what it takes.
+        if (chest != null && WrightsConfig.chestSorting() && boundChestTagged(level, player, job, hand)) {
+            chest = null;
+        }
         for (ItemStack stack : stacks) {
             if (stack == null || stack.isEmpty()) {
                 continue;
             }
-            ItemStack left = stack.copy();
-            if (chest != null) {
-                left = insert(chest, left);
-                chest.setChanged();
+            ItemStack left = NetStock.sortIn(player.server, net, stack.copy());
+            if (chest != null && !left.isEmpty()) {
+                left = chest.insert(left);
+                chest.changed();
             }
             if (!left.isEmpty() && link != null && link.bound()) {
                 long taken = DigitalNetworks.insert(player, level, link, left);
@@ -193,7 +245,7 @@ public final class JobSupply {
 
     /**
      * True when a mining job's drops still have somewhere to go, in the order {@link #giveReturns} tries:
-     * an empty slot in a crew port's chest or the bound chest, a bound digital network that is online,
+     * an empty slot in a crew port's chest, the bound chest or a storage chest of the net, a bound digital network that is online,
      * or an empty slot in the owner's inventory. With none of those, the drops would land on the ground.
      */
     public static boolean roomForDrops(ServerLevel level, ServerPlayer player, BuildJob job) {
@@ -208,8 +260,12 @@ public final class JobSupply {
         if (hasEmptySlot(supply(level, player, job))) {
             return true;
         }
+        if (NetStock.hasEmptySlot(player.server, StorageNets.netOfPlayer(player.server, player.getUUID()))) {
+            return true;
+        }
         for (BuildJob.Hand hand : job.hands()) {
-            if (hand.homePort != null && hasEmptySlot(portChest(level, hand.homePort))) {
+            if (hand.homePort != null && (hasEmptySlot(portChest(level, hand.homePort))
+                    || NetStock.hasEmptySlot(player.server, StorageNets.netOfPort(level, hand.homePort)))) {
                 return true;
             }
         }
@@ -217,16 +273,17 @@ public final class JobSupply {
         return link != null && link.bound() && DigitalNetworks.online(level, link);
     }
 
-    private static boolean hasEmptySlot(Container container) {
-        if (container == null) {
-            return false;
+    private static boolean hasEmptySlot(ItemAccess container) {
+        return container != null && container.hasEmptySlot();
+    }
+
+    private static boolean boundChestTagged(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand) {
+        if (hand != null && hand.homePort != null) {
+            return level.getBlockEntity(hand.homePort) instanceof com.wrights.block.WrightportBlockEntity port
+                    && port.supplyChest() != null && StorageNets.tagAt(level, port.supplyChest()) != null;
         }
-        for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            if (container.getItem(slot).isEmpty()) {
-                return true;
-            }
-        }
-        return false;
+        ServerLevel stored = supplyLevel(level, player, job);
+        return stored != null && job.supplyPos() != null && StorageNets.tagAt(stored, job.supplyPos()) != null;
     }
 
 
@@ -235,10 +292,10 @@ public final class JobSupply {
         BlockPos supplyPos = job.supplyPos();
         if (supplyPos != null) {
             ServerLevel stored = supplyLevel(level, player, job);
-            Container container = stored == null ? null : supply(level, player, job);
+            ItemAccess container = stored == null ? null : supply(level, player, job);
             if (container != null) {
-                stack = insert(container, stack);
-                container.setChanged();
+                stack = container.insert(stack);
+                container.changed();
             }
             if (!stack.isEmpty()) {
                 if (container == null) {
@@ -254,13 +311,13 @@ public final class JobSupply {
         }
     }
 
-    private static Container supply(ServerLevel level, ServerPlayer player, BuildJob job) {
+    private static ItemAccess supply(ServerLevel level, ServerPlayer player, BuildJob job) {
         BlockPos pos = job.supplyPos();
         ServerLevel stored = supplyLevel(level, player, job);
         if (pos == null || stored == null || !stored.mayInteract(player, pos)) {
             return null;
         }
-        return containerAt(stored, pos);
+        return ItemAccess.at(stored, pos);
     }
 
     private static ServerLevel supplyLevel(ServerLevel fallback, ServerPlayer player, BuildJob job) {
@@ -274,36 +331,9 @@ public final class JobSupply {
         return id == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
-    static Container containerAt(ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof ChestBlock chest) {
-            return ChestBlock.getContainer(chest, state, level, pos, false);
-        }
-        BlockEntity entity = level.getBlockEntity(pos);
-        if (entity instanceof Container container) {
-            return container;
-        }
-        return null;
-    }
-
+    /** Fills matching stacks, then empty slots. Returns what did not fit. */
     static ItemStack insert(Container container, ItemStack stack) {
-        int limit = container.getMaxStackSize(stack);
-        for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
-            ItemStack existing = container.getItem(slot);
-            if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, stack)
-                    && existing.getCount() < limit && container.canPlaceItem(slot, stack)) {
-                int move = Math.min(stack.getCount(), limit - existing.getCount());
-                existing.grow(move);
-                stack.shrink(move);
-                container.setItem(slot, existing);
-            }
-        }
-        for (int slot = 0; slot < container.getContainerSize() && !stack.isEmpty(); slot++) {
-            if (container.getItem(slot).isEmpty() && container.canPlaceItem(slot, stack)) {
-                container.setItem(slot, stack.split(Math.min(limit, stack.getCount())));
-            }
-        }
-        return stack;
+        return ItemAccess.of(container).insert(stack);
     }
 
     private static void dropStack(ServerLevel level, BlockPos pos, ItemStack stack) {
@@ -365,13 +395,13 @@ public final class JobSupply {
         if (!(player.level() instanceof ServerLevel level)) {
             return null;
         }
-        Container container = supply(level, player, job);
+        ItemAccess container = supply(level, player, job);
         if (container == null) {
             return null;
         }
-        ItemStack[] slots = new ItemStack[container.getContainerSize()];
+        ItemStack[] slots = new ItemStack[container.slots()];
         for (int slot = 0; slot < slots.length; slot++) {
-            slots[slot] = container.getItem(slot).copy();
+            slots[slot] = container.stack(slot).copy();
         }
         return slots;
     }

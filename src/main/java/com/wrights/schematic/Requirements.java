@@ -11,15 +11,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.ShapeSupply;
+import com.wrights.logistics.ItemAccess;
 import com.wrights.util.BlockFilters;
 
 public final class Requirements {
@@ -114,11 +110,17 @@ public final class Requirements {
         Crew crew = crew(player, jobMin, jobMax);
         boolean chestListed = crew.personal() && ShapeSupply.lists(sources, ShapeSupply.BOUND_CHEST);
         boolean digital = (crew.personal() && ShapeSupply.lists(sources, ShapeSupply.DIGITAL)) || crew.ports();
+        // The tagged chests of the player's own net feed personal wrights together with the bound chest.
+        ResourceKey<Level> supplyDimension = dimension != null ? dimension : player.level().dimension();
+        ItemAccess personalNet = !chestListed ? null : com.wrights.logistics.NetStock.forBuild(player.server,
+                com.wrights.logistics.StorageNets.netOfPlayer(player.server, player.getUUID()), null,
+                supply == null ? null : net.minecraft.core.GlobalPos.of(supplyDimension, supply));
         List<Cost> stocked = new ArrayList<>(costs.size());
         for (Cost cost : costs) {
             Item item = Item.byId(cost.itemId());
             int mine = crew.personal() ? clampInt(ShapeSupply.playerAvailable(player, item, sources)) : 0;
-            long chests = (chestListed ? supplyCount(player, supply, dimension, item) : 0L) + countIn(crew.portChests(), item);
+            long chests = (chestListed ? supplyCount(player, supply, dimension, item) : 0L) + countIn(crew.portChests(), item)
+                    + (personalNet == null ? 0L : personalNet.count(item));
             int network = digital ? digitalCount(player, item) : 0;
             stocked.add(new Cost(cost.itemId(), cost.count(), mine, clampInt(chests), network));
         }
@@ -129,7 +131,7 @@ public final class Requirements {
      * Who would take this job. Your slots and bound chest only feed personal wrights; a placed port spends
      * its own chest and the digital store. With no wright in reach yet the crew counts as personal.
      */
-    private record Crew(boolean personal, boolean ports, List<Container> portChests) {
+    private record Crew(boolean personal, boolean ports, List<ItemAccess> portChests) {
     }
 
     private static Crew crew(ServerPlayer player, BlockPos jobMin, BlockPos jobMax) {
@@ -142,7 +144,7 @@ public final class Requirements {
                 player, level, jobMin, max, near, false, id -> true, Integer.MAX_VALUE);
         boolean personal = free.isEmpty();
         boolean ports = false;
-        List<Container> chests = new ArrayList<>();
+        List<ItemAccess> chests = new ArrayList<>();
         java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
         for (com.wrights.drone.WrightHomes.FreeWright unit : free) {
             if (unit.personal()) {
@@ -153,7 +155,7 @@ public final class Requirements {
             if (!seen.add(unit.homePort())) {
                 continue;
             }
-            Container chest = com.wrights.job.JobSupply.portChest(level, unit.homePort());
+            ItemAccess chest = com.wrights.job.JobSupply.portStock(level, unit.homePort());
             if (chest != null) {
                 chests.add(chest);
             }
@@ -178,15 +180,10 @@ public final class Requirements {
         return stocked;
     }
 
-    private static long countIn(List<Container> chests, Item item) {
+    private static long countIn(List<ItemAccess> chests, Item item) {
         long stored = 0L;
-        for (Container chest : chests) {
-            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-                ItemStack stack = chest.getItem(slot);
-                if (stack.is(item)) {
-                    stored += stack.getCount();
-                }
-            }
+        for (ItemAccess chest : chests) {
+            stored += chest.count(item);
         }
         return stored;
     }
@@ -221,14 +218,9 @@ public final class Requirements {
             level = current;
         }
         if (level != null && supply != null && level.mayInteract(player, supply)) {
-            Container container = containerAt(level, supply);
+            ItemAccess container = ItemAccess.at(level, supply);
             if (container != null) {
-                for (int slot = 0; slot < container.getContainerSize(); slot++) {
-                    ItemStack stack = container.getItem(slot);
-                    if (stack.is(item)) {
-                        stored += stack.getCount();
-                    }
-                }
+                stored = container.count(item);
             }
         }
         return stored > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) stored;
@@ -237,17 +229,5 @@ public final class Requirements {
     public static int digitalCount(ServerPlayer player, Item item) {
         long stored = com.wrights.storage.ItemSource.digitalCount(player, item);
         return stored > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) stored;
-    }
-
-    private static Container containerAt(ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof ChestBlock chest) {
-            return ChestBlock.getContainer(chest, state, level, pos, false);
-        }
-        BlockEntity entity = level.getBlockEntity(pos);
-        if (entity instanceof Container container) {
-            return container;
-        }
-        return null;
     }
 }

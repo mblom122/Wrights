@@ -477,6 +477,36 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue SOLAR_PANEL_BUFFER_SECONDS = BUILDER
             .comment("A Solar Panel holds what it makes in this many seconds of full sun, until a neighbour or a cable takes it.")
             .defineInRange("solarPanelBufferSeconds", 10, 0, 3_600);
+    public static final ModConfigSpec.BooleanValue CHEST_SORTING = BUILDER
+            .comment(
+                    "Chest sorting. Players tag chests as dump, storage, supply or request, and the wrights of a placed",
+                    "wrightport carry items between them. When false, tags are kept but nothing is moved and builds",
+                    "only use the bound chest and the digital store, as before.")
+            .define("chestSorting", true);
+    public static final ModConfigSpec.IntValue LOGISTICS_SCANS_PER_TICK = BUILDER
+            .comment(
+                    "Tagged chests the server looks into each tick to keep its item index fresh. Chests are taken in turn,",
+                    "and one a wright has just used is looked at straight away. Chests in unloaded chunks are never opened.")
+            .defineInRange("logisticsScansPerTick", 2, 1, 64);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> HAUL_CARRY = BUILDER
+            .comment(
+                    "Items one wright carries on a haul between tagged chests, by its fabricator:",
+                    "Basic, Scout, Ranger, Vector, Tempest, Apex.")
+            .defineList("haulCarry", List.of(4, 8, 16, 32, 64, 256), () -> 8, WrightsConfig::haulNumber);
+    public static final ModConfigSpec.IntValue HAUL_ENERGY_TRIP = BUILDER
+            .comment("Forge Energy the wrightport pays for one haul, when the wright picks the items up.")
+            .defineInRange("haulEnergyTrip", 50, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue HAUL_ENERGY_ITEM = BUILDER
+            .comment("Forge Energy added to a haul for each item carried.")
+            .defineInRange("haulEnergyItem", 1, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue HAUL_TRIPS_PER_TICK = BUILDER
+            .comment("Most new hauls the server plans in one tick, over all wrightports.")
+            .defineInRange("haulTripsPerTick", 1, 1, 64);
+    public static final ModConfigSpec.IntValue HAUL_TRIP_SECONDS = BUILDER
+            .comment(
+                    "A haul that is not done after this many seconds is ended. What the wright carries is put in a chest",
+                    "at once, and what it had reserved is free again.")
+            .defineInRange("haulTripSeconds", 120, 10, 3_600);
 
     static {
         BUILDER.pop();
@@ -985,6 +1015,42 @@ public final class WrightsConfig {
         return read(RESEARCH, true);
     }
 
+    /** Tagged chests are used: wrights haul between them and builds draw on them. */
+    public static boolean chestSorting() {
+        return read(CHEST_SORTING, true);
+    }
+
+    public static int logisticsScansPerTick() {
+        return Math.max(1, read(LOGISTICS_SCANS_PER_TICK, 2));
+    }
+
+    /** Items a wright with this fabricator carries on one haul. */
+    public static int haulCarry(int fabricator) {
+        List<? extends Integer> sizes;
+        try {
+            sizes = HAUL_CARRY.get();
+        } catch (IllegalStateException exception) {
+            sizes = List.of(4, 8, 16, 32, 64, 256);
+        }
+        if (sizes.isEmpty()) {
+            return 8;
+        }
+        return Math.max(1, sizes.get(Math.clamp(fabricator, 0, sizes.size() - 1)));
+    }
+
+    /** Forge Energy for a haul of {@code items} items. */
+    public static int haulEnergy(int items) {
+        return read(HAUL_ENERGY_TRIP, 50) + read(HAUL_ENERGY_ITEM, 1) * Math.max(0, items);
+    }
+
+    public static int haulTripsPerTick() {
+        return Math.max(1, read(HAUL_TRIPS_PER_TICK, 1));
+    }
+
+    public static int haulTripTicks() {
+        return Math.max(10, read(HAUL_TRIP_SECONDS, 120)) * 20;
+    }
+
     /** Ticks a Research Lab spends on one sample. */
     public static int researchSampleTicks() {
         return Math.max(1, read(RESEARCH_SAMPLE_SECONDS, 15)) * 20;
@@ -1131,6 +1197,10 @@ public final class WrightsConfig {
             return true;
         }
         return false;
+    }
+
+    private static boolean haulNumber(Object value) {
+        return value instanceof Integer number && number >= 1 && number <= 4096;
     }
 
     private static boolean modId(Object value) {

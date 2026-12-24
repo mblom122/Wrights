@@ -86,6 +86,26 @@
 - **New block: Basic Research Lab.** It is the first lab, and does every project of the Scout and Ranger ages. A chalk board shows the project it works on. The Research Lab is now a project at the end of the Ranger age, is built from a basic one, and is needed from the Vector age on. Labs you already have keep working for every age.
 - **The Research Lab shows its project.** The hologram over it is what it is working on, and goes out when it rests. Its drawer shows one sample when one is left, and two when there are more.
   - Hoppers and pipes can put samples into the Research Lab, but can no longer take them out. The Basic Research Lab works as before.
+- **Storage from other mods can be the supply chest.** A block that holds items the way other mods' chests, crates and drawers do can now be bound as a supply chest, also when it is not a vanilla container.
+- **Chest tags, first part.** A chest can be tagged as dump, storage, supply or request. The tags are kept with the world, so they work on any chest, and a double chest has one tag. There are no menus for it yet. Operators can try it with `/wrights storage tag <pos> dump`, `tag <pos> storage|supply [any|remember|pick <items and #tags>]`, `tag <pos> request <item> <count>`, `want <pos> <item> <count>`, `priority <pos> <number>`, `untag <pos>` and `list`.
+  - A chest joins the net of your nearest placed wrightport that covers it, or your personal net when there is none.
+  - The chest already bound to a wrightport, and your own bound chest, become storage chests that take anything.
+  - Server config: `chestSorting` turns it all off, and `logisticsScansPerTick` sets how many tagged chests the server looks into each tick.
+- **Wrights sort tagged chests.** The idle wrights of a placed wrightport now fly items between its tagged chests. They leave the port, pick the items up at one chest, put them down at the other and fly home.
+  - A dump chest is always emptied. Its items go to a request chest that is short of them, else to a storage chest picked for them, else to one that already holds them, else to one that takes anything.
+  - A request chest is filled to its count and not past it, from dump chests first, then storage, then supply.
+  - Nothing is moved from one storage chest to another, and a chest without a tag is never touched.
+  - Items are never lost. When the chest they were going to is full or gone, they go to another chest that wants them, else back where they came from, else to you, else onto the ground at the port.
+  - Building and digging come first: a wright that a job takes stops hauling at once, and what it carried is put away.
+  - A wright carries more with a better Fabricator: 4 items a trip with the Basic one, then 8, 16, 32, 64 and 256. A trip costs the port 50 FE and 1 FE an item.
+  - Wrights do not fly to chests in chunks that are not loaded.
+  - Server config: `haulCarry`, `haulEnergyTrip`, `haulEnergyItem`, `haulTripsPerTick` and `haulTripSeconds`.
+- **Builds take from tagged chests, and what is dug up is sorted.** This still happens at once, without a flight.
+  - A build takes from the bound chest first, then from the supply chests and then the storage chests of the net, and after that from the digital store. It never takes from a dump or a request chest.
+  - A wrightport with tagged supply or storage chests no longer needs a bound chest to build.
+  - Blocks a wright digs up, and blocks handed back by an undo or an exchange, go to the chest the tags point to: a request chest that is short of them, a storage chest picked for them, one that already holds them, one that takes anything. After that come the digital store and you, as before.
+  - The material list counts the tagged chests too.
+  - A port or player with only the old bound chest works as before.
 
 ### Fixes
 

@@ -1,0 +1,333 @@
+package com.wrights.logistics;
+
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+import com.wrights.WrightsConfig;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightTier;
+import com.wrights.entity.DroneEntity;
+import com.wrights.entity.ModEntities;
+
+/**
+ * Flies the hauls the planner started. A wright leaves its port, takes the items out of the source chest
+ * when it gets there, puts them in the target chest when it gets there, and flies home.
+ * <p>
+ * The chest index is never trusted here: both chests are opened and checked on arrival. Items that a
+ * target will not take go to another chest that wants them, else back to where they came from, else to
+ * the owner, else onto the ground at the port. They are never deleted.
+ */
+public final class HaulFleet {
+    /** How close to the spot above a chest counts as being there. */
+    private static final double ARRIVE_SQR = 0.36D;
+    private static final double HOVER = 1.15D;
+
+    private HaulFleet() {
+    }
+
+    /** True while {@code entity} is the wright flying this haul. A flyer of a haul that is over removes itself. */
+    public static boolean flies(ServerLevel level, UUID trip, UUID entity) {
+        HaulTrip found = StorageLedger.get(level.getServer()).trip(trip);
+        return found != null && entity.equals(found.entityId());
+    }
+
+    /** Moves every haul one step. Called once a tick, also while sorting is off, so open hauls are put away. */
+    public static void tick(MinecraftServer server) {
+        StorageLedger ledger = StorageLedger.get(server);
+        if (ledger.trips().isEmpty()) {
+            return;
+        }
+        for (HaulTrip trip : List.copyOf(ledger.trips())) {
+            step(server, ledger, trip);
+        }
+    }
+
+    private static void step(MinecraftServer server, StorageLedger ledger, HaulTrip trip) {
+        ServerLevel level = server.getLevel(trip.port().dimension());
+        BlockPos home = trip.port().pos();
+        if (level == null || !level.isLoaded(home)) {
+            // The port is not loaded. The trip keeps what it carries until it is.
+            return;
+        }
+        WrightportBlockEntity port = level.getBlockEntity(home) instanceof WrightportBlockEntity found ? found : null;
+        Swarm.Unit wright = port == null ? null : unit(port, trip.unit());
+        if (wright == null || !WrightsConfig.chestSorting() || level.getGameTime() - trip.started() > WrightsConfig.haulTripTicks()
+                || HaulPlanner.onJob(server, port.owner(), trip.unit())) {
+            // The port or the wright is gone, the haul took too long, or a build took the wright.
+            end(server, ledger, level, trip);
+            return;
+        }
+        DroneEntity drone = trip.entityId() != null && level.getEntity(trip.entityId()) instanceof DroneEntity flyer && flyer.isAlive() ? flyer : null;
+        if (drone == null) {
+            launch(level, trip, wright);
+            return;
+        }
+        if (drone.launching()) {
+            return;
+        }
+        GlobalPos chest = trip.phase() == HaulTrip.Phase.TO_TARGET ? trip.target() : trip.source();
+        if (!ChestSpots.loaded(level, chest.pos())) {
+            // Never into a chunk that is not loaded: the chest counts as gone.
+            arrived(server, ledger, level, port, trip, drone);
+            return;
+        }
+        Vec3 above = Vec3.atCenterOf(chest.pos()).add(0.0D, HOVER, 0.0D);
+        double distance = drone.distanceToSqr(above);
+        if (distance > ARRIVE_SQR) {
+            double step = WrightTier.flyClose(drone.rotor());
+            drone.moveToward(above, distance > 64.0D ? step * 2.1D : step);
+            return;
+        }
+        arrived(server, ledger, level, port, trip, drone);
+    }
+
+    private static Swarm.Unit unit(WrightportBlockEntity port, UUID id) {
+        for (Swarm.Unit unit : port.swarm().units()) {
+            if (unit.id().equals(id)) {
+                return unit;
+            }
+        }
+        return null;
+    }
+
+    /** Every haul leaves from the port, also one that carries on after the server was stopped. */
+    private static void launch(ServerLevel level, HaulTrip trip, Swarm.Unit wright) {
+        DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
+        drone.assignUnit(wright.id());
+        drone.setParts(wright.parts());
+        drone.setHaulTrip(trip.id());
+        trip.entityId(drone.getUUID());
+        level.addFreshEntity(drone);
+        GlobalPos first = trip.phase() == HaulTrip.Phase.TO_TARGET ? trip.target() : trip.source();
+        drone.departFromBlock(trip.port().pos(), Vec3.atCenterOf(first.pos()).add(0.0D, HOVER, 0.0D), 0, 1);
+        show(trip, drone);
+    }
+
+    private static void show(HaulTrip trip, DroneEntity drone) {
+        drone.setCarried(trip.cargo().isEmpty() ? ItemStack.EMPTY : trip.cargo().getFirst().copyWithCount(Math.max(1, trip.carried())));
+    }
+
+    private static void arrived(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port,
+            HaulTrip trip, DroneEntity drone) {
+        switch (trip.phase()) {
+            case TO_SOURCE -> {
+                if (!pickUp(server, ledger, level, port, trip)) {
+                    end(server, ledger, level, trip);
+                    return;
+                }
+                // Loaded: on to the chest the haul was planned for.
+                trip.phase(HaulTrip.Phase.TO_TARGET);
+                ledger.setDirty();
+                show(trip, drone);
+                return;
+            }
+            case TO_TARGET -> {
+                deliver(server, ledger, level, trip, trip.target(), true);
+                trip.tried().add(trip.target());
+            }
+            case BACK -> {
+                deliver(server, ledger, level, trip, trip.source(), false);
+                trip.tried().add(trip.source());
+            }
+        }
+        ledger.setDirty();
+        show(trip, drone);
+        if (trip.cargo().isEmpty() || !redirect(ledger, level, trip)) {
+            end(server, ledger, level, trip);
+        }
+    }
+
+    /** Takes the items out of the source chest and pays for the haul. False when there is nothing to carry. */
+    private static boolean pickUp(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
+        ChestTag source = ledger.tag(trip.source());
+        ChestTag target = ledger.tag(trip.target());
+        ItemAccess access = source == null || !ChestSpots.loaded(level, trip.source().pos()) ? null : ItemAccess.at(level, trip.source().pos());
+        // The tags may have changed since the haul was planned. An untagged chest is never opened.
+        if (access == null || target == null
+                || HaulRules.sourceRank(source.role(), target.role() == ChestRole.REQUEST) == HaulRules.NOT_USED) {
+            return false;
+        }
+        int want = trip.count();
+        for (int slot = 0; slot < access.slots() && want > 0; slot++) {
+            if (access.stack(slot).is(trip.item())) {
+                ItemStack taken = access.extract(slot, want);
+                want -= taken.getCount();
+                trip.load(taken);
+            }
+        }
+        if (trip.cargo().isEmpty()) {
+            return false;
+        }
+        if (!port.energyStorage().consume(WrightsConfig.haulEnergy(trip.carried()))) {
+            // The port ran out of energy on the way. Everything goes straight back in.
+            putBack(trip, access);
+        }
+        access.changed();
+        StorageIndex.look(server, ledger, trip.source());
+        return !trip.cargo().isEmpty();
+    }
+
+    private static void putBack(HaulTrip trip, ItemAccess access) {
+        for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
+            if (insert(access, cargo.next(), Integer.MAX_VALUE)) {
+                cargo.remove();
+            }
+        }
+    }
+
+    /**
+     * Puts what the trip carries into a chest, as far as the chest's tag and its room allow.
+     *
+     * @param asTarget true to follow the tag's rules; false to return items to the chest they came from
+     */
+    private static void deliver(MinecraftServer server, StorageLedger ledger, ServerLevel level, HaulTrip trip, GlobalPos pos, boolean asTarget) {
+        ChestTag chest = ledger.tag(pos);
+        if (chest == null || !pos.dimension().equals(level.dimension()) || !ChestSpots.loaded(level, pos.pos())) {
+            return;
+        }
+        ItemAccess access = ItemAccess.at(level, pos.pos());
+        if (access == null) {
+            // Broken or blocked since the haul was planned. Looking again takes it out of the plans.
+            StorageIndex.look(server, ledger, pos);
+            return;
+        }
+        int before = trip.carried();
+        for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
+            ItemStack stack = cargo.next();
+            int allowed = Integer.MAX_VALUE;
+            if (asTarget) {
+                // A request chest takes what its lines ask for; a storage chest what its filter lets in.
+                if (chest.role() == ChestRole.STORAGE && !chest.filter().matches(stack)) {
+                    continue;
+                }
+                allowed = switch (chest.role()) {
+                    // A request is filled to its count and not past it.
+                    case REQUEST -> (int) Math.max(0L, chest.filter().wanted(
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())) - access.count(stack.getItem()));
+                    case STORAGE -> Integer.MAX_VALUE;
+                    case DUMP, SUPPLY -> 0;
+                };
+            }
+            if (insert(access, stack, allowed)) {
+                cargo.remove();
+            }
+        }
+        access.changed();
+        StorageIndex.look(server, ledger, pos);
+        if (asTarget && trip.carried() == before) {
+            // It took nothing though the plan said it would. Left alone for a while, so no wright keeps trying.
+            HaulPlanner.refused(pos, level.getGameTime());
+        }
+    }
+
+    /** Moves up to {@code limit} of the stack into the chest, a stack at a time. True when all of it went in. */
+    private static boolean insert(ItemAccess access, ItemStack stack, int limit) {
+        int left = Math.min(limit, stack.getCount());
+        while (left > 0) {
+            int part = Math.min(left, stack.getMaxStackSize());
+            int rest = access.insert(stack.copyWithCount(part)).getCount();
+            stack.shrink(part - rest);
+            left -= part;
+            if (rest > 0) {
+                break;
+            }
+        }
+        return stack.isEmpty();
+    }
+
+    /** Picks where a wright that still carries items flies next. False when no chest is left to try. */
+    private static boolean redirect(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
+        Set<GlobalPos> skip = new HashSet<>(trip.tried());
+        skip.add(trip.source());
+        HaulPlanner.Target next = HaulPlanner.target(ledger, level, ledger.net(NetKey.placed(trip.port())), trip.item(), skip);
+        if (next != null) {
+            trip.retarget(next.chest().pos());
+            trip.phase(HaulTrip.Phase.TO_TARGET);
+            return true;
+        }
+        if (!trip.tried().contains(trip.source()) && ledger.tag(trip.source()) != null) {
+            trip.phase(HaulTrip.Phase.BACK);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Ends a haul now. Whatever the wright still carries is put away without flying: the target, any other
+     * chest that wants it, the chest it came from, the owner, and last the ground at the port.
+     */
+    private static void end(MinecraftServer server, StorageLedger ledger, ServerLevel level, HaulTrip trip) {
+        BlockPos home = trip.port().pos();
+        WrightportBlockEntity port = level.getBlockEntity(home) instanceof WrightportBlockEntity found ? found : null;
+        ServerPlayer owner = port == null || port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
+        if (!trip.cargo().isEmpty()) {
+            Set<GlobalPos> skip = new HashSet<>(trip.tried());
+            skip.add(trip.source());
+            if (!skip.contains(trip.target())) {
+                deliver(server, ledger, level, trip, trip.target(), true);
+                skip.add(trip.target());
+            }
+            StorageNet net = ledger.net(NetKey.placed(trip.port()));
+            for (int tries = 0; tries < 16 && !trip.cargo().isEmpty(); tries++) {
+                HaulPlanner.Target next = HaulPlanner.target(ledger, level, net, trip.item(), skip);
+                if (next == null) {
+                    break;
+                }
+                deliver(server, ledger, level, trip, next.chest().pos(), true);
+                skip.add(next.chest().pos());
+            }
+            if (!trip.cargo().isEmpty() && !trip.tried().contains(trip.source())) {
+                deliver(server, ledger, level, trip, trip.source(), false);
+            }
+            for (ItemStack stack : trip.cargo()) {
+                handOver(level, owner, home, stack);
+            }
+            trip.cargo().clear();
+        }
+        ledger.removeTrip(trip.id());
+        if (trip.entityId() != null && level.getEntity(trip.entityId()) instanceof DroneEntity drone && drone.isAlive()) {
+            drone.setHaulTrip(null);
+            drone.setCarried(ItemStack.EMPTY);
+            if (port != null && owner != null && owner.level() == level && !HaulPlanner.onJob(server, port.owner(), trip.unit())) {
+                // The same flight home and dock as after a job. A job waits for it before it sends the wright out.
+                drone.flyHome(owner, 0, 1, home);
+            } else {
+                // Nobody to fly home to, or a job has the wright now and sends it out itself.
+
+                drone.discard();
+            }
+        }
+    }
+
+    /** No chest would take it: to the owner when they are here, else onto the ground at the port. */
+    private static void handOver(ServerLevel level, @Nullable ServerPlayer owner, BlockPos home, ItemStack stack) {
+        while (!stack.isEmpty()) {
+            ItemStack part = stack.split(stack.getMaxStackSize());
+            if (owner != null && owner.level() == level) {
+                owner.getInventory().add(part);
+            }
+            if (!part.isEmpty()) {
+                Vec3 at = WrightHomes.lip(home);
+                ItemEntity dropped = new ItemEntity(level, at.x, at.y, at.z, part);
+                dropped.setDeltaMovement(Vec3.ZERO);
+                level.addFreshEntity(dropped);
+            }
+        }
+    }
+}
