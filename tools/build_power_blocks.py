@@ -1,0 +1,197 @@
+"""Builds the game models of the Coal Generator, the Energy Cable and the five Solar Panels from their Blockbench models.
+
+Input (local, under art/, not in the repo; another folder can be given as the first argument):
+  art/models/block/coal_generator.bbmodel
+  art/models/block/energy_cable.bbmodel
+  art/models/block/{scout,ranger,vector,tempest,apex}_solar_panel.bbmodel
+Output:
+  models/block/coal_generator.json                    the machine at rest
+  models/block/coal_generator_fire.json               the fire, drawn over it while it burns
+  models/block/coal_generator_lamp_{1..3}.json        a lit lamp, one for each level of Hotter Burn
+  models/block/energy_cable_core.json, _arm.json      the knuckle, and an arm to the north that the block state turns
+  models/block/energy_cable_arm_on.json               the lit line of an arm
+  textures/block/coal_generator/body.png, fire.png (+ .mcmeta)
+  textures/block/energy_cable/cable.png, line.png (+ .mcmeta)
+  blockstates and models/item for both
+  models/block/<tier>_solar_panel.json, _on.json   a panel at rest, and what glows on it while it makes power
+  textures/block/solar_panel/<tier>.png, <tier>_glow.png (+ .mcmeta), blockstates and models/item for the five
+"""
+import base64
+import io
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "art" / "models" / "block"
+ASSETS = ROOT / "src" / "main" / "resources" / "assets" / "wrights"
+GLOW = {"block_light": 15, "sky_light": 15}
+FACINGS = (("south", 0), ("west", 90), ("north", 180), ("east", 270))
+
+
+def r4(v):
+    v = round(v, 4)
+    return int(v) if v == int(v) else v
+
+
+def element(el, textures, glow):
+    out = {"name": el["name"], "from": [r4(v) for v in el["from"]], "to": [r4(v) for v in el["to"]]}
+    turned = [(axis, angle) for axis, angle in zip("xyz", el.get("rotation", [0, 0, 0])) if angle]
+    if len(turned) > 1 or any(abs(angle) not in (22.5, 45) for _, angle in turned):
+        sys.exit(f"{el['name']} is turned in a way a block model cannot be: {turned}")
+    if turned:
+        out["rotation"] = {"angle": turned[0][1], "axis": turned[0][0], "origin": [r4(v) for v in el["origin"]]}
+    out["faces"] = {}
+    for side, face in el["faces"].items():
+        if face.get("texture") is None:
+            continue
+        out["faces"][side] = {"uv": [r4(v) for v in face["uv"]], "texture": textures[face["texture"]]}
+        if glow:
+            out["faces"][side]["neoforge_data"] = dict(GLOW)
+    if not out["faces"]:
+        sys.exit(f"{el['name']} has no face with a texture")
+    return out
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def load(name):
+    source = SOURCE / f"{name}.bbmodel"
+    if not source.exists():
+        sys.exit(f"missing {source}")
+    model = json.loads(source.read_text(encoding="utf-8"))
+    for el in model["elements"]:
+        if not el["name"].startswith(name + "_"):
+            sys.exit(f"{el['name']} in {source.name} does not start with {name}_")
+    return model
+
+
+def picture(model, name):
+    texture = next(t for t in model["textures"] if t["name"] == name)
+    return Image.open(io.BytesIO(base64.b64decode(texture["source"].split(",")[1]))).convert("RGBA")
+
+
+def save(image, folder, name, frametime=0):
+    path = ASSETS / "textures" / "block" / folder / f"{name}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path)
+    if frametime:
+        if image.height % image.width:
+            sys.exit(f"{name}.png is not a strip of square frames")
+        write(path.with_name(path.name + ".mcmeta"), {"animation": {"frametime": frametime, "interpolate": True}})
+
+
+def model(textures, elements, parent="minecraft:block/block", **more):
+    data = {"parent": parent, "render_type": "minecraft:cutout", "ambientocclusion": False, "textures": textures, "elements": elements}
+    if parent is None:
+        del data["parent"]
+    data.update(more)
+    return data
+
+
+def coal_generator():
+    source = load("coal_generator")
+    P = "coal_generator_"
+    save(picture(source, "coal_generator.png"), "coal_generator", "body")
+    save(picture(source, "coal_generator_fire.png"), "coal_generator", "fire", frametime=2)
+    path = "wrights:block/coal_generator/"
+    keys = {0: "#body", 1: "#fire"}
+    lit = (P + "fire_", P + "lamp_on_")
+    glows = (P + "strip_",) + lit
+    block = ASSETS / "models" / "block"
+    rest = [e for e in source["elements"] if not e["name"].startswith(lit)]
+    write(block / "coal_generator.json", model({"body": path + "body", "particle": path + "body"},
+                                               [element(e, keys, e["name"].startswith(glows)) for e in rest]))
+    fire = [e for e in source["elements"] if e["name"].startswith(P + "fire_")]
+    write(block / "coal_generator_fire.json", model({"fire": path + "fire", "particle": path + "fire"}, [element(e, keys, True) for e in fire], parent=None))
+    for level in (1, 2, 3):
+        lamp = [e for e in source["elements"] if e["name"] == f"{P}lamp_on_{level}"]
+        if len(lamp) != 1:
+            sys.exit(f"lamp {level} is missing")
+        write(block / f"coal_generator_lamp_{level}.json", model({"body": path + "body", "particle": path + "body"}, [element(e, keys, True) for e in lamp], parent=None))
+    parts = []
+    for facing, y in FACINGS:
+        turn = {"y": y} if y else {}
+        parts.append({"when": {"facing": facing}, "apply": {"model": "wrights:block/coal_generator", **turn}})
+        parts.append({"when": {"facing": facing, "lit": "true"}, "apply": {"model": "wrights:block/coal_generator_fire", **turn}})
+        for level, levels in ((1, "1|2|3"), (2, "2|3"), (3, "3")):
+            parts.append({"when": {"facing": facing, "level": levels}, "apply": {"model": f"wrights:block/coal_generator_lamp_{level}", **turn}})
+    write(ASSETS / "blockstates" / "coal_generator.json", {"multipart": parts})
+    write(ASSETS / "models" / "item" / "coal_generator.json", {"parent": "wrights:block/coal_generator"})
+    print(f"coal generator: {len(rest)} parts at rest, {len(fire)} of fire, 3 lamps")
+
+
+def energy_cable():
+    source = load("energy_cable")
+    P = "energy_cable_"
+    save(picture(source, "energy_cable.png"), "energy_cable", "cable")
+    save(picture(source, "energy_cable_line.png"), "energy_cable", "line", frametime=2)
+    path = "wrights:block/energy_cable/"
+    keys = {0: "#cable", 1: "#line"}
+    plain = {"cable": path + "cable", "particle": path + "cable"}
+    block = ASSETS / "models" / "block"
+    by = lambda test: [e for e in source["elements"] if test(e["name"])]
+    core = by(lambda n: n == P + "core")
+    arm = by(lambda n: n.endswith("_north") and "_line_on_" not in n)
+    arm_on = by(lambda n: n == P + "line_on_north")
+    whole = by(lambda n: "_line_on_" not in n)
+    if len(core) != 1 or len(arm) != 3 or len(arm_on) != 1:
+        sys.exit("the cable needs a core, three parts of the north arm and its lit line")
+    glow = lambda e: e["name"].startswith(P + "line_")
+    write(block / "energy_cable_core.json", model(plain, [element(e, keys, False) for e in core]))
+    write(block / "energy_cable_arm.json", model(plain, [element(e, keys, glow(e)) for e in arm], parent=None))
+    write(block / "energy_cable_arm_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in arm_on], parent=None))
+    turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
+    parts = [{"apply": {"model": "wrights:block/energy_cable_core"}}]
+    for side, turn in turns.items():
+        parts.append({"when": {side: "true"}, "apply": {"model": "wrights:block/energy_cable_arm", **turn}})
+        parts.append({"when": {side: "true", "powered": "true"}, "apply": {"model": "wrights:block/energy_cable_arm_on", **turn}})
+    write(ASSETS / "blockstates" / "energy_cable.json", {"multipart": parts})
+    # In the hand and in a slot it is a straight piece, drawn larger than a block would be: it is thin.
+    big = [1.6, 1.6, 1.6]
+    write(ASSETS / "models" / "item" / "energy_cable.json", model(plain, [element(e, keys, False) for e in whole], display={
+        "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": big},
+        "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": big},
+        "ground": {"translation": [0, 2, 0], "scale": [0.6, 0.6, 0.6]},
+        "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
+        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]},
+        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]}}))
+    print(f"energy cable: core, arm of {len(arm)} parts, item of {len(whole)}")
+
+
+def solar_panel(tier):
+    name = f"{tier}_solar_panel"
+    source = load(name)
+    P = name + "_"
+    save(picture(source, name + ".png"), "solar_panel", tier)
+    save(picture(source, name + "_glow.png"), "solar_panel", tier + "_glow", frametime=3)
+    path = "wrights:block/solar_panel/" + tier
+    keys = {0: "#panel", 1: "#glow"}
+    glows = (P + "strip", P + "crystal_", P + "cells_on")
+    block = ASSETS / "models" / "block"
+    rest = [e for e in source["elements"] if e["name"] != P + "cells_on"]
+    on = [e for e in source["elements"] if e["name"] == P + "cells_on"]
+    if len(on) != 1:
+        sys.exit(f"{name} needs one {P}cells_on")
+    write(block / f"{name}.json", model({"panel": path, "particle": path}, [element(e, keys, e["name"].startswith(glows)) for e in rest]))
+    write(block / f"{name}_on.json", model({"glow": path + "_glow", "particle": path + "_glow"}, [element(e, keys, True) for e in on], parent=None))
+    parts = []
+    for facing, y in FACINGS:
+        turn = {"y": y} if y else {}
+        parts.append({"when": {"facing": facing}, "apply": {"model": f"wrights:block/{name}", **turn}})
+        parts.append({"when": {"facing": facing, "lit": "true"}, "apply": {"model": f"wrights:block/{name}_on", **turn}})
+    write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
+    write(ASSETS / "models" / "item" / f"{name}.json", {"parent": f"wrights:block/{name}"})
+    print(f"{name}: {len(rest)} parts at rest")
+
+
+if __name__ == "__main__":
+    coal_generator()
+    energy_cable()
+    for tier in ("scout", "ranger", "vector", "tempest", "apex"):
+        solar_panel(tier)

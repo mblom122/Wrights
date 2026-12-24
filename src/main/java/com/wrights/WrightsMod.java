@@ -97,6 +97,23 @@ public class WrightsMod {
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.CRYSTAL_GROWER.get(),
                 (grower, side) -> grower.power());
+        // A power source hands its power on by itself. Cables of other mods may also take it.
+        event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK,
+                ModBlockEntities.COAL_GENERATOR.get(),
+                (generator, side) -> generator.buffer());
+        event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK,
+                ModBlockEntities.COAL_GENERATOR.get(),
+                (generator, side) -> generator.pipes());
+        event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK,
+                ModBlockEntities.SOLAR_PANEL.get(),
+                (panel, side) -> panel.buffer());
+        event.registerBlock(
+                Capabilities.EnergyStorage.BLOCK,
+                (level, pos, state, be, side) -> com.wrights.power.EnergyCableBlock.socket(level, pos, side),
+                ModBlocks.ENERGY_CABLE.get());
         event.registerItem(
                 Capabilities.EnergyStorage.ITEM,
                 (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),

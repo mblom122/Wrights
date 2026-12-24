@@ -6,6 +6,13 @@
     "wrights:basic_research_lab",
     "wrights:basic_assembler",
     "wrights:advanced_assembler",
-    "wrights:crystal_grower"
+    "wrights:crystal_grower",
+    "wrights:coal_generator",
+    "wrights:energy_cable",
+    "wrights:scout_solar_panel",
+    "wrights:ranger_solar_panel",
+    "wrights:vector_solar_panel",
+    "wrights:tempest_solar_panel",
+    "wrights:apex_solar_panel"
   ]
 }

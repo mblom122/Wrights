@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PRP"
+  ],
+  "key": {
+    "P": {
+      "item": "wrights:copper_plating"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "wrights:energy_cable",
+    "count": 6
+  }
+}

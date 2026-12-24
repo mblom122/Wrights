@@ -1,0 +1,80 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "cable": "wrights:block/energy_cable/cable",
+  "particle": "wrights:block/energy_cable/cable"
+ },
+ "elements": [
+  {
+   "name": "energy_cable_core",
+   "from": [
+    6.8,
+    6.8,
+    6.8
+   ],
+   "to": [
+    9.2,
+    9.2,
+    9.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "east": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "south": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "up": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "down": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    }
+   }
+  }
+ ]
+}

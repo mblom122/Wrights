@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PXP",
+    "PSP"
+  ],
+  "key": {
+    "P": {
+      "item": "wrights:gold_plating"
+    },
+    "X": {
+      "item": "wrights:swarm_thread"
+    },
+    "S": {
+      "item": "wrights:ranger_solar_panel"
+    }
+  },
+  "result": {
+    "id": "wrights:vector_solar_panel",
+    "count": 1
+  }
+}

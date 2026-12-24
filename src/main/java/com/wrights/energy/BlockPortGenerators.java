@@ -44,19 +44,20 @@ public final class BlockPortGenerators {
                     capacity - stored);
         }
         if (fuel) {
-            made += burn(port, ticks, capacity - stored - made);
+            made += burn(port, ticks, capacity - stored - made, com.wrights.power.HotterBurn.level(level.getServer(), port.owner()));
         }
         if (made > 0) {
             port.refundEnergy(made);
         }
     }
 
-    private static int burn(WrightportBlockEntity port, int ticks, int room) {
+    /** {@code level}: the owner's Hotter Burn research, 0 to 3. */
+    private static int burn(WrightportBlockEntity port, int ticks, int room, int level) {
         ItemStack stack = port.modules().getItem(PortItems.FUEL);
         boolean usable = PortItems.isFuel(stack);
-        int burnTime = usable ? stack.getBurnTime(RecipeType.SMELTING) : 0;
+        int burnTime = usable ? com.wrights.power.HotterBurn.moduleBurnTime(stack.getBurnTime(RecipeType.SMELTING), level) : 0;
         GeneratorMath.Burned burned = GeneratorMath.burn(port.burnLeft(), usable ? stack.getCount() : 0, burnTime,
-                WrightsConfig.fuelEnergy(), ticks, Math.max(0, room));
+                com.wrights.power.HotterBurn.moduleRate(level), ticks, Math.max(0, room));
         if (burned.lit() > 0) {
             ItemStack left = stack.hasCraftingRemainingItem() ? stack.getCraftingRemainingItem() : ItemStack.EMPTY;
             ItemStack next = stack.copy();

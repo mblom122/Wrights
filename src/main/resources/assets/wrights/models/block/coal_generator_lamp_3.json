@@ -1,0 +1,90 @@
+{
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "body": "wrights:block/coal_generator/body",
+  "particle": "wrights:block/coal_generator/body"
+ },
+ "elements": [
+  {
+   "name": "coal_generator_lamp_on_3",
+   "from": [
+    10.77,
+    12.97,
+    12.57
+   ],
+   "to": [
+    12.03,
+    13.73,
+    13.83
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.3125,
+      5.1875,
+      8.5625,
+      5.3125
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      8.3125,
+      5.1875,
+      8.5625,
+      5.3125
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      8.3125,
+      5.1875,
+      8.5625,
+      5.3125
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      8.3125,
+      5.1875,
+      8.5625,
+      5.3125
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      8.625,
+      5.1875,
+      8.875,
+      5.4375
+     ],
+     "texture": "#body",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  }
+ ]
+}

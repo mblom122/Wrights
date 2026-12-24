@@ -158,6 +158,7 @@ public class WrightsClient {
         event.register(ModMenus.BASIC_ASSEMBLER.get(), BasicAssemblerScreen::new);
         event.register(ModMenus.ADVANCED_ASSEMBLER.get(), AdvancedAssemblerScreen::new);
         event.register(ModMenus.CRYSTAL_GROWER.get(), CrystalGrowerScreen::new);
+        event.register(ModMenus.COAL_GENERATOR.get(), CoalGeneratorScreen::new);
     }
 
     @SubscribeEvent

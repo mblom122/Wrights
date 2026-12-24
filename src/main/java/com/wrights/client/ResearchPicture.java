@@ -33,6 +33,8 @@ record ResearchPicture(String tool, String item) {
             case FUSION_CORE -> item("fusion_core_module");
             case ENERGY_UPGRADE_1, ENERGY_UPGRADE_2, ENERGY_UPGRADE_3 -> item("energy_upgrade");
             case BAY_UPGRADE_1, BAY_UPGRADE_2, BAY_UPGRADE_3 -> item("bay_upgrade");
+            case HOTTER_BURN_1, HOTTER_BURN_2, HOTTER_BURN_3 -> item("coal_generator");
+            case RANGER_SOLAR_PANEL, VECTOR_SOLAR_PANEL, TEMPEST_SOLAR_PANEL, APEX_SOLAR_PANEL -> item(node.id());
             case CHASSIS_RANGER, CHASSIS_VECTOR, CHASSIS_TEMPEST, CHASSIS_APEX -> item("chassis_mk" + node.tier());
             case ROTOR_RANGER, ROTOR_VECTOR, ROTOR_TEMPEST, ROTOR_APEX -> item("rotor_mk" + node.tier());
             case FABRICATOR_RANGER, FABRICATOR_VECTOR, FABRICATOR_TEMPEST, FABRICATOR_APEX -> item("fabricator_mk" + node.tier());
@@ -63,10 +65,16 @@ record ResearchPicture(String tool, String item) {
             String part = item.substring(0, mark);
             return com.wrights.research.Ages.id(item.charAt(mark + 3) - '0') + "_" + (part.equals("chassis") ? DroneMeshes.KIT : part);
         }
+        if (item.endsWith("_solar_panel")) {
+            // The Solar Panels are block models without a mesh. The Solar Module stands in over the lab.
+            return "solar_module";
+        }
         return switch (item) {
             case "personal_wrightport" -> "personal_port";
             case "basic_assembler" -> DroneMeshes.ASSEMBLER_BASIC;
             case "advanced_assembler" -> DroneMeshes.ASSEMBLER_ADVANCED;
+            // The Coal Generator is a block model without a mesh. The module that burns the same fuel stands in over the lab.
+            case "coal_generator" -> "fuel_module";
             default -> item;
         };
     }

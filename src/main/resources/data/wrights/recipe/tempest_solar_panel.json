@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PXP",
+    "PSP"
+  ],
+  "key": {
+    "P": {
+      "item": "wrights:obsidian_plating"
+    },
+    "X": {
+      "item": "wrights:resonance_crystal"
+    },
+    "S": {
+      "item": "wrights:vector_solar_panel"
+    }
+  },
+  "result": {
+    "id": "wrights:tempest_solar_panel",
+    "count": 1
+  }
+}

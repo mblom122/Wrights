@@ -1,0 +1,78 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel"
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel_on"
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel_on",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel_on",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/vector_solar_panel_on",
+    "y": 270
+   }
+  }
+ ]
+}

@@ -84,6 +84,10 @@ public class WrightsJeiPlugin implements IModPlugin {
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing()));
         registration.addRecipes(ComponentCategory.TYPE, com.wrights.recipe.AssemblerRecipe.all(net.minecraft.client.Minecraft.getInstance().level));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.COAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.coal_generator"));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.ENERGY_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.energy_cable"));
+        registration.addIngredientInfo(ModBlocks.SOLAR_PANEL_ITEMS.stream().map(panel -> new ItemStack(panel.get())).toList(), VanillaTypes.ITEM_STACK,
+                Component.translatable("jei.wrights.solar_panel"));
         for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
             Component text = Component.translatable(tier <= AssemblyPlan.BASIC_TOP ? "jei.wrights.upgrade" : "jei.wrights.upgrade_advanced", Component.translatable(WrightTier.nameKey(tier)),
                     Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));

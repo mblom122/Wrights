@@ -1,0 +1,278 @@
+{
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "fire": "wrights:block/coal_generator/fire",
+  "particle": "wrights:block/coal_generator/fire"
+ },
+ "elements": [
+  {
+   "name": "coal_generator_fire_bed",
+   "from": [
+    4.2,
+    2.6,
+    14.25
+   ],
+   "to": [
+    11.8,
+    8,
+    14.27
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      8
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "coal_generator_fire_bar_1",
+   "from": [
+    4.88,
+    3.28,
+    14.18
+   ],
+   "to": [
+    11.12,
+    4.22,
+    14.57
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      0,
+      8,
+      2,
+      10.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      0,
+      8,
+      16,
+      10.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      0,
+      8,
+      2,
+      10.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      0,
+      8,
+      16,
+      10.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      0,
+      8,
+      16,
+      10.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "coal_generator_fire_bar_2",
+   "from": [
+    4.88,
+    4.88,
+    14.18
+   ],
+   "to": [
+    11.12,
+    5.82,
+    14.57
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      0,
+      10.5,
+      2,
+      13
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      0,
+      10.5,
+      16,
+      13
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      0,
+      10.5,
+      2,
+      13
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      0,
+      10.5,
+      16,
+      13
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      0,
+      10.5,
+      16,
+      13
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "coal_generator_fire_bar_3",
+   "from": [
+    4.88,
+    6.48,
+    14.18
+   ],
+   "to": [
+    11.12,
+    7.42,
+    14.57
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      0,
+      13,
+      2,
+      15.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      0,
+      13,
+      16,
+      15.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      0,
+      13,
+      2,
+      15.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      0,
+      13,
+      16,
+      15.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      0,
+      13,
+      16,
+      15.5
+     ],
+     "texture": "#fire",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  }
+ ]
+}

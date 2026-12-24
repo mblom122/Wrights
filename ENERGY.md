@@ -47,6 +47,61 @@ Placed ports generate every eight game ticks. Carried or worn personal ports gen
 
 Put furnace fuel in the Fuel slot. The generator pauses when the buffer fills or you remove the module. With a lava bucket, the empty bucket stays in the slot.
 
+Hotter Burn research also lifts the Fuel Generator Module: it burns as fast and gets as much from each coal as a Coal Generator of the same level, measured against `fuelEnergyPerTick`. Set `hotterBurnFuelModule` to `false` to leave the module as it is.
+
+## Coal Generator
+
+A **Coal Generator** is a block that burns furnace fuel and makes Forge Energy. It needs no research. Craft it from a furnace, 4 Copper Plating, 3 iron ingots and 1 redstone. Right-click it to put fuel in its one slot. Hoppers and pipes can fill it from every side, and take out the bucket a lava bucket leaves.
+
+It gives its power to every block that touches it and takes Forge Energy: a Wrightport, a Crystal Grower, an Advanced Assembler, an Energy Cable, or a machine or cable of another mod. All of them get equal shares. Generators that touch each other pass power along, so a row of them works as one.
+
+It holds 100,000 FE (`coalGeneratorCapacity`). When that is full it stops and burns nothing until there is room again. While it burns, the fire in its front glows and flickers, smoke rises from the chimney, and it gives light. A generator you break drops its fuel, and the power it held is lost.
+
+**Hotter Burn I, II and III** in the Research Lab make it burn faster and get more from each coal. The research belongs to the player, so it reaches the generators that player has already placed within a second. The lamps on the front show the level.
+
+| Level | Research | Age | FE per tick | FE from one coal | Config keys |
+| --- | --- | --- | ---: | ---: | --- |
+| 0 | None | Scout | 40 | 64,000 | `coalGeneratorFePerTick`, `coalGeneratorFePerCoal` |
+| 1 | Hotter Burn I | Ranger | 80 | 80,000 | `hotterBurn1FePerTick`, `hotterBurn1FePerCoal` |
+| 2 | Hotter Burn II | Vector | 160 | 100,000 | `hotterBurn2FePerTick`, `hotterBurn2FePerCoal` |
+| 3 | Hotter Burn III | Tempest | 320 | 125,000 | `hotterBurn3FePerTick`, `hotterBurn3FePerCoal` |
+
+Other fuels give by their burn time: a block of coal ten times a coal, a lava bucket 12.5 times, a stick a sixteenth. A generator works for the player who placed it. With research switched off on the server, every generator is at level 3.
+
+## Solar Panels
+
+A **Solar Panel** is a block that makes Forge Energy from daylight. There are five, one for each age. It works when it is day and nothing is above it. Rain or thunder halves what it makes. At night, under a roof, and in the Nether and the End it makes nothing.
+
+| Panel | Research | Age | FE per tick | In rain | Holds | Config key |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| Scout Solar Panel | Solar Module | Scout | 10 | 5 | 2,000 | `scoutSolarPanelFePerTick` |
+| Ranger Solar Panel | Ranger Solar Panel | Ranger | 25 | 12.5 | 5,000 | `rangerSolarPanelFePerTick` |
+| Vector Solar Panel | Vector Solar Panel | Vector | 60 | 30 | 12,000 | `vectorSolarPanelFePerTick` |
+| Tempest Solar Panel | Tempest Solar Panel | Tempest | 150 | 75 | 30,000 | `tempestSolarPanelFePerTick` |
+| Apex Solar Panel | Apex Solar Panel | Apex | 400 | 200 | 80,000 | `apexSolarPanelFePerTick` |
+
+The Solar Module's research opens the Scout panel as well. Each later panel has its own project in the Power part of the research map, and needs the one before it.
+
+| Panel | Recipe |
+| --- | --- |
+| Scout | 3 glass, 2 Copper Plating, 1 daylight detector, 1 redstone |
+| Ranger | 1 Scout Solar Panel, 4 Iron Plating, 1 Lift Coil |
+| Vector | 1 Ranger Solar Panel, 4 Gold Plating, 1 Swarm Thread |
+| Tempest | 1 Vector Solar Panel, 4 Obsidian Plating, 1 Resonance Crystal |
+| Apex | 1 Tempest Solar Panel, 4 Netherite Plating, 1 Resonance Crystal |
+
+A panel gives its power to every block that touches it, the same way a Coal Generator does: a Wrightport, a machine, an Energy Cable, or a machine or cable of another mod. Panels that touch each other pass power along, so a field of them needs only one cable. A panel holds what it makes in 10 seconds of full sun (`solarPanelBufferSeconds`) and stops when that is full.
+
+The lines between its cells glow and pulse while the sky gives it power, and go dark at night or under a roof. Click a panel to see what it makes now, or why it makes nothing. Jade shows the same. Setting a panel's rate to 0 switches that panel off.
+
+## Energy Cable
+
+An **Energy Cable** carries Forge Energy. It needs no research. Craft 6 from 2 Copper Plating and 1 redstone. It joins by itself to other cables and to every block beside it that has Forge Energy.
+
+A run of cables holds no power. What goes in at one end is handed to the machines at the other ends in the same tick, in equal shares, and what they cannot take is never accepted. So nothing is lost on the way, whatever the length. A run moves up to 10,000 FE per tick in all (`energyCableTransfer`). A run can be up to 4,096 cables; more than that are left out. Loops are fine.
+
+The line along a cable pulses while power goes through it, and is steady and dim two seconds after the power stops.
+
 ## Fusion Core
 
 A Fusion Core goes in a module slot of a Personal Wrightport. A placed Wrightport does not take it. It needs its own research project in the Apex age.

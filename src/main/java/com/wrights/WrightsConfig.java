@@ -433,6 +433,51 @@ public final class WrightsConfig {
                     "When false, a Fusion Core does nothing and says so.")
             .define("fusionCore", true);
 
+    public static final ModConfigSpec.IntValue COAL_GENERATOR_FE_PER_TICK = BUILDER
+            .comment("Forge Energy per tick a Coal Generator makes while it burns, without research.")
+            .defineInRange("coalGeneratorFePerTick", 40, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue COAL_GENERATOR_FE_PER_COAL = BUILDER
+            .comment("Forge Energy a Coal Generator gets from one coal, without research. Other fuels give more or less by how long they burn in a furnace.")
+            .defineInRange("coalGeneratorFePerCoal", 64_000, 1, 100_000_000);
+    public static final ModConfigSpec.IntValue HOTTER_BURN_1_FE_PER_TICK = BUILDER
+            .comment("The same two for an owner who has researched Hotter Burn I.")
+            .defineInRange("hotterBurn1FePerTick", 80, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue HOTTER_BURN_1_FE_PER_COAL = BUILDER
+            .defineInRange("hotterBurn1FePerCoal", 80_000, 1, 100_000_000);
+    public static final ModConfigSpec.IntValue HOTTER_BURN_2_FE_PER_TICK = BUILDER
+            .comment("The same two for Hotter Burn II.")
+            .defineInRange("hotterBurn2FePerTick", 160, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue HOTTER_BURN_2_FE_PER_COAL = BUILDER
+            .defineInRange("hotterBurn2FePerCoal", 100_000, 1, 100_000_000);
+    public static final ModConfigSpec.IntValue HOTTER_BURN_3_FE_PER_TICK = BUILDER
+            .comment("The same two for Hotter Burn III.")
+            .defineInRange("hotterBurn3FePerTick", 320, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue HOTTER_BURN_3_FE_PER_COAL = BUILDER
+            .defineInRange("hotterBurn3FePerCoal", 125_000, 1, 100_000_000);
+    public static final ModConfigSpec.IntValue COAL_GENERATOR_CAPACITY = BUILDER
+            .comment("Forge Energy a Coal Generator can hold. It stops burning while this is full.")
+            .defineInRange("coalGeneratorCapacity", 100_000, 1_000, 1_000_000_000);
+    public static final ModConfigSpec.BooleanValue HOTTER_BURN_FUEL_MODULE = BUILDER
+            .comment("Hotter Burn research also lifts the Fuel Generator Module of a wrightport, by as much as it lifts a Coal Generator.")
+            .define("hotterBurnFuelModule", true);
+    public static final ModConfigSpec.IntValue ENERGY_CABLE_TRANSFER = BUILDER
+            .comment("Forge Energy one run of Energy Cables carries each tick.")
+            .defineInRange("energyCableTransfer", 10_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue SCOUT_SOLAR_PANEL_FE_PER_TICK = BUILDER
+            .comment("Forge Energy per tick a Solar Panel of each age makes in daylight under open sky. Rain halves it. 0 switches that panel off.")
+            .defineInRange("scoutSolarPanelFePerTick", 10, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue RANGER_SOLAR_PANEL_FE_PER_TICK = BUILDER
+            .defineInRange("rangerSolarPanelFePerTick", 25, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue VECTOR_SOLAR_PANEL_FE_PER_TICK = BUILDER
+            .defineInRange("vectorSolarPanelFePerTick", 60, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue TEMPEST_SOLAR_PANEL_FE_PER_TICK = BUILDER
+            .defineInRange("tempestSolarPanelFePerTick", 150, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue APEX_SOLAR_PANEL_FE_PER_TICK = BUILDER
+            .defineInRange("apexSolarPanelFePerTick", 400, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue SOLAR_PANEL_BUFFER_SECONDS = BUILDER
+            .comment("A Solar Panel holds what it makes in this many seconds of full sun, until a neighbour or a cable takes it.")
+            .defineInRange("solarPanelBufferSeconds", 10, 0, 3_600);
+
     static {
         BUILDER.pop();
     }
@@ -611,6 +656,59 @@ public final class WrightsConfig {
     /** Whether Fusion Cores work on this server. */
     public static boolean fusionCore() {
         return read(FUSION_CORE, true);
+    }
+
+    /** Forge Energy per tick a Coal Generator makes at a research level, 0 (none) to 3 (Hotter Burn III). */
+    public static int coalGeneratorPerTick(int level) {
+        if (!read(ENERGY, true)) {
+            return 0;
+        }
+        return switch (com.wrights.power.CoalBurn.level(level)) {
+            case 1 -> read(HOTTER_BURN_1_FE_PER_TICK, 80);
+            case 2 -> read(HOTTER_BURN_2_FE_PER_TICK, 160);
+            case 3 -> read(HOTTER_BURN_3_FE_PER_TICK, 320);
+            default -> read(COAL_GENERATOR_FE_PER_TICK, 40);
+        };
+    }
+
+    /** Forge Energy one coal gives in a Coal Generator at a research level. */
+    public static int coalGeneratorPerCoal(int level) {
+        return switch (com.wrights.power.CoalBurn.level(level)) {
+            case 1 -> read(HOTTER_BURN_1_FE_PER_COAL, 80_000);
+            case 2 -> read(HOTTER_BURN_2_FE_PER_COAL, 100_000);
+            case 3 -> read(HOTTER_BURN_3_FE_PER_COAL, 125_000);
+            default -> read(COAL_GENERATOR_FE_PER_COAL, 64_000);
+        };
+    }
+
+    public static int coalGeneratorCapacity() {
+        return read(COAL_GENERATOR_CAPACITY, 100_000);
+    }
+
+    public static boolean hotterBurnFuelModule() {
+        return read(HOTTER_BURN_FUEL_MODULE, true);
+    }
+
+    public static int energyCableTransfer() {
+        return read(ENERGY_CABLE_TRANSFER, 10_000);
+    }
+
+    /** Forge Energy per tick a Solar Panel of that tier makes in full sun. 0 when energy is switched off. */
+    public static int solarPanelPerTick(com.wrights.power.SolarTier tier) {
+        if (!read(ENERGY, true)) {
+            return 0;
+        }
+        return read(switch (tier) {
+            case SCOUT -> SCOUT_SOLAR_PANEL_FE_PER_TICK;
+            case RANGER -> RANGER_SOLAR_PANEL_FE_PER_TICK;
+            case VECTOR -> VECTOR_SOLAR_PANEL_FE_PER_TICK;
+            case TEMPEST -> TEMPEST_SOLAR_PANEL_FE_PER_TICK;
+            case APEX -> APEX_SOLAR_PANEL_FE_PER_TICK;
+        }, tier.standard);
+    }
+
+    public static int solarPanelBufferSeconds() {
+        return read(SOLAR_PANEL_BUFFER_SECONDS, 10);
     }
 
     /** 0 when it needs none, as when energy is switched off for the whole mod. What it really uses is in {@link com.wrights.block.GrowerPrice}. */

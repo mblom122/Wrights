@@ -25,6 +25,8 @@ Research has five ages: Scout, Ranger, Vector, Tempest and Apex. Each age has it
 
 A **Crystal Grower** grows **Resonance Crystals** for the Advanced Assembler and the platings and cores it makes. Research the Advanced Assembler or a Tempest part to make one; it takes 4 diamonds, one for each laser. Right-click it with 4 Amethyst Shards and 2 Swarm Thread, and give it power: place it right beside your own Wrightport, or connect a cable. It leaves half of the port's power for your wrights. By default a crystal takes 5 minutes and 6,000,000 FE, or 1,200,000 FE when no mod that makes power is installed (`crystalGrowSeconds`, `crystalGrowerFePerTick` and `crystalGrowerPrice`). Without power it waits and goes on later. Hoppers and pipes can fill it and take the crystals out.
 
+A **Coal Generator** burns furnace fuel and makes power for what touches it, and **Energy Cables** carry it further. Both can be crafted from the start. **Hotter Burn** research makes the generator, and the Fuel Generator Module of your ports, burn faster and get more from each coal. See [ENERGY.md](ENERGY.md).
+
 - **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
 - **Mining** unlocks Quarry, Tunnel and Stairs. Research Mining and Controller Modules before Scanning to find and mine ores with a Scanning Module.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.

@@ -148,9 +148,10 @@ public final class PortGenerators {
         NonNullList<ItemStack> items = PortItems.read(port);
         ItemStack fuel = items.get(PortItems.FUEL);
         boolean usable = PortItems.isFuel(fuel);
-        int burnTime = usable ? fuel.getBurnTime(RecipeType.SMELTING) : 0;
+        int level = com.wrights.power.HotterBurn.level(player);
+        int burnTime = usable ? com.wrights.power.HotterBurn.moduleBurnTime(fuel.getBurnTime(RecipeType.SMELTING), level) : 0;
         GeneratorMath.Burned burned = GeneratorMath.burn(
-                burn.left(), usable ? fuel.getCount() : 0, burnTime, WrightsConfig.fuelEnergy(), WINDOW, room);
+                burn.left(), usable ? fuel.getCount() : 0, burnTime, com.wrights.power.HotterBurn.moduleRate(level), WINDOW, room);
         if (burned.lit() > 0) {
             ItemStack left = fuel.hasCraftingRemainingItem() ? fuel.getCraftingRemainingItem() : ItemStack.EMPTY;
             fuel.shrink(burned.lit());

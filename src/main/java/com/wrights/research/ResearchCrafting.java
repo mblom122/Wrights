@@ -60,6 +60,15 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
+        if (item instanceof net.minecraft.world.item.BlockItem block && block.getBlock() instanceof com.wrights.power.SolarPanelBlock panel) {
+            return switch (panel.tier()) {
+                case SCOUT -> ResearchNode.SOLAR;
+                case RANGER -> ResearchNode.RANGER_SOLAR_PANEL;
+                case VECTOR -> ResearchNode.VECTOR_SOLAR_PANEL;
+                case TEMPEST -> ResearchNode.TEMPEST_SOLAR_PANEL;
+                case APEX -> ResearchNode.APEX_SOLAR_PANEL;
+            };
+        }
         if (item == ModItems.FUSION_CORE_MODULE.get()) {
             return ResearchNode.FUSION_CORE;
         }

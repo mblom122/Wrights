@@ -76,11 +76,22 @@ public enum ResearchNode {
     ASSEMBLER_HYPER("assembler_hyper", Branch.WRIGHTS, 5, Group.TOOLS, 0, 24, ADVANCED_ASSEMBLER, CHASSIS_APEX),
 
     /** The Fusion Core for the Personal Wrightport ({@code FusionCore}). */
-    FUSION_CORE("fusion_core", Branch.PORTS, 5, Group.PORT_MODULE, 0, 64, SOLAR, KINETIC, ENERGY_UPGRADE_3, CORE_APEX);
+    FUSION_CORE("fusion_core", Branch.PORTS, 5, Group.PORT_MODULE, 0, 64, SOLAR, KINETIC, ENERGY_UPGRADE_3, CORE_APEX),
+
+    /** How much a Coal Generator and a Fuel Generator Module make, and how much they get from their fuel: level 1 to 3. */
+    HOTTER_BURN_1("hotter_burn_1", Branch.POWER, 2, Group.GENERATOR, 1, 6),
+    HOTTER_BURN_2("hotter_burn_2", Branch.POWER, 3, Group.GENERATOR, 2, 12, HOTTER_BURN_1),
+    HOTTER_BURN_3("hotter_burn_3", Branch.POWER, 4, Group.GENERATOR, 3, 20, HOTTER_BURN_2),
+
+    /** The Solar Panels after the first, which the Solar Module's project opens: one for each age. */
+    RANGER_SOLAR_PANEL("ranger_solar_panel", Branch.POWER, 2, Group.SOLAR_PANEL, 2, 6, SOLAR),
+    VECTOR_SOLAR_PANEL("vector_solar_panel", Branch.POWER, 3, Group.SOLAR_PANEL, 3, 12, RANGER_SOLAR_PANEL),
+    TEMPEST_SOLAR_PANEL("tempest_solar_panel", Branch.POWER, 4, Group.SOLAR_PANEL, 4, 20, VECTOR_SOLAR_PANEL),
+    APEX_SOLAR_PANEL("apex_solar_panel", Branch.POWER, 5, Group.SOLAR_PANEL, 5, 32, TEMPEST_SOLAR_PANEL);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE;
+        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {

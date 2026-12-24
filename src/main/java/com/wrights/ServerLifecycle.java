@@ -71,5 +71,6 @@ public final class ServerLifecycle {
         DockRecovery.reset();
         MirrorLaunch.reset();
         DigitalNetworks.reset();
+        com.wrights.power.CableNets.reset();
     }
 }

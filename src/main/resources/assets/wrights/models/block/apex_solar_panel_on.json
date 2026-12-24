@@ -1,0 +1,47 @@
+{
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "glow": "wrights:block/solar_panel/apex_glow",
+  "particle": "wrights:block/solar_panel/apex_glow"
+ },
+ "elements": [
+  {
+   "name": "apex_solar_panel_cells_on",
+   "from": [
+    1.5,
+    7.12,
+    2
+   ],
+   "to": [
+    14.5,
+    7.14,
+    14
+   ],
+   "rotation": {
+    "angle": 22.5,
+    "axis": "x",
+    "origin": [
+     8,
+     7,
+     8
+    ]
+   },
+   "faces": {
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#glow",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  }
+ ]
+}

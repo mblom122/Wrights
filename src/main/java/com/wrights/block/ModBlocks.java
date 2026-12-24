@@ -46,6 +46,30 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> CRYSTAL_GROWER_ITEM = ModItems.ITEMS.register("crystal_grower",
             () -> new BlockItem(CRYSTAL_GROWER.get(), new Item.Properties()));
 
+    public static final DeferredBlock<com.wrights.power.CoalGeneratorBlock> COAL_GENERATOR = BLOCKS.register("coal_generator",
+            () -> new com.wrights.power.CoalGeneratorBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> COAL_GENERATOR_ITEM = ModItems.ITEMS.register("coal_generator",
+            () -> new BlockItem(COAL_GENERATOR.get(), new Item.Properties()));
+
+    public static final DeferredBlock<com.wrights.power.EnergyCableBlock> ENERGY_CABLE = BLOCKS.register("energy_cable",
+            () -> new com.wrights.power.EnergyCableBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> ENERGY_CABLE_ITEM = ModItems.ITEMS.register("energy_cable",
+            () -> new BlockItem(ENERGY_CABLE.get(), new Item.Properties()));
+
+    /** The Solar Panels, in the order of {@link com.wrights.power.SolarTier}, and their items. */
+    public static final java.util.List<DeferredBlock<com.wrights.power.SolarPanelBlock>> SOLAR_PANELS = java.util.Arrays.stream(com.wrights.power.SolarTier.values())
+            .map(tier -> BLOCKS.register(tier.id(), () -> new com.wrights.power.SolarPanelBlock(tier, BlockBehaviour.Properties.of()))).toList();
+    public static final java.util.List<DeferredItem<BlockItem>> SOLAR_PANEL_ITEMS = SOLAR_PANELS.stream()
+            .map(block -> ModItems.ITEMS.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties()))).toList();
+
+    public static DeferredBlock<com.wrights.power.SolarPanelBlock> solarPanel(com.wrights.power.SolarTier tier) {
+        return SOLAR_PANELS.get(tier.ordinal());
+    }
+
+    public static DeferredItem<BlockItem> solarPanelItem(com.wrights.power.SolarTier tier) {
+        return SOLAR_PANEL_ITEMS.get(tier.ordinal());
+    }
+
     private ModBlocks() {
     }
 }

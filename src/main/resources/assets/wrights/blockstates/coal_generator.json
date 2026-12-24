@@ -1,0 +1,195 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator"
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_fire"
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "level": "1|2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_1"
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "level": "2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_2"
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "level": "3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_3"
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_fire",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "level": "1|2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_1",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "level": "2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_2",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "level": "3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_3",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_fire",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "level": "1|2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_1",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "level": "2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_2",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "level": "3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_3",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "lit": "true"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_fire",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "level": "1|2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_1",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "level": "2|3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_2",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "level": "3"
+   },
+   "apply": {
+    "model": "wrights:block/coal_generator_lamp_3",
+    "y": 270
+   }
+  }
+ ]
+}

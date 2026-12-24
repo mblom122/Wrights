@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PXP",
+    "PSP"
+  ],
+  "key": {
+    "P": {
+      "item": "wrights:iron_plating"
+    },
+    "X": {
+      "item": "wrights:lift_coil"
+    },
+    "S": {
+      "item": "wrights:scout_solar_panel"
+    }
+  },
+  "result": {
+    "id": "wrights:ranger_solar_panel",
+    "count": 1
+  }
+}
