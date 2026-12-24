@@ -41,7 +41,7 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
     private static final int TEAL = 0x3CF0E6;
     private static final int WELD_LIGHT = 14;
     /** Share of the way in in which the arms get ready, and of the way out after which they rest. */
-    private static final float READY = 0.35F;
+    static final float READY = 0.35F;
     /** Size of an item on the plate. */
     private static final float ITEM = 5.0F;
     private static final float SPIN_DEGREES = 1400.0F;
@@ -121,7 +121,7 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
     }
 
     @Nullable
-    private static CellPlan plan(@Nullable Order job, boolean hyper) {
+    static CellPlan plan(@Nullable Order job, boolean hyper) {
         if (job == null) {
             return null;
         }

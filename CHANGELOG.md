@@ -31,6 +31,7 @@
 
 - **New block: Basic Assembler.** Put in the parts of a new wright, or a wright and the parts of its next tier, and press Assemble. The arm fetches one part at a time and solders it on, and turns the wright over to put its Fabricator Head on last. A desk lamp lights the bench while it works. One press builds one wright after another until the parts run out. It builds up to Vector, keeps the wright's name and hands back the old parts. Faster Assembly I and II in the Research Lab speed it up.
 - **New block: Advanced Assembler.** Four arms work at once and build all five tiers. It keeps its own stock of parts and a queue of up to 16 wrights, runs on FE, and can be filled by hand, by pipes and hoppers, or from AE2 or Refined Storage, where it also orders what runs out. Research it in the Tempest age. Hyper Assembly in the Apex age makes it faster.
+- **The Advanced Assembler has sounds of its own.** You hear the arms, the welding and the ring, and no motor. They follow the arms at every speed.
 - **Tempest and Apex cores, Obsidian Plating and Netherite Plating are made in the Advanced Assembler.** Open its Components tab, pick one and press Make. They can no longer be crafted by hand. Platings come four at a time, and each batch and each core takes a Resonance Crystal.
   - If a component needs another one that is missing, that one is put in the queue first.
   - Ingredients can be put in by hand, by pipes and hoppers, or come from AE2 or Refined Storage. Finished platings come out below, and finished cores go to the parts stock.

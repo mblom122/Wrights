@@ -1,7 +1,10 @@
 package com.wrights.client;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +24,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import com.wrights.WrightsMod;
+import com.wrights.block.AdvancedAssemblerBlockEntity;
 import com.wrights.block.BasicAssemblerBlockEntity;
 import com.wrights.block.CrystalDisplay;
 import com.wrights.block.CrystalGrowerBlockEntity;
@@ -54,30 +58,12 @@ public final class WorkSounds {
     /** Listens to one block. */
     private abstract static class Ear {
         final BlockEntity block;
-        private final SoundEvent hum;
-        private final float volume;
-        private final BooleanSupplier working;
-        @Nullable
-        private BlockWorkSound sound;
-        private int retryAt;
 
-        Ear(BlockEntity block, SoundEvent hum, float volume, BooleanSupplier working) {
+        Ear(BlockEntity block) {
             this.block = block;
-            this.hum = hum;
-            this.volume = volume;
-            this.working = working;
         }
 
-        final void tick() {
-            var sounds = Minecraft.getInstance().getSoundManager();
-            if (sound != null && (sound.isStopped() || ticks >= retryAt && !sounds.isActive(sound))) {
-                sound = null;
-            }
-            if (sound == null && working.getAsBoolean()) {
-                sound = new BlockWorkSound(hum, block, working, volume);
-                retryAt = ticks + RETRY_TICKS;
-                sounds.play(sound);
-            }
+        void tick() {
             listen();
         }
 
@@ -94,7 +80,78 @@ public final class WorkSounds {
         }
     }
 
-    private static final class BenchEar extends Ear {
+    /** Listens to a block that also hums while it works. */
+    private abstract static class HumEar extends Ear {
+        private final SoundEvent hum;
+        private final float volume;
+        private final BooleanSupplier working;
+        @Nullable
+        private BlockWorkSound sound;
+        private int retryAt;
+
+        HumEar(BlockEntity block, SoundEvent hum, float volume, BooleanSupplier working) {
+            super(block);
+            this.hum = hum;
+            this.volume = volume;
+            this.working = working;
+        }
+
+        @Override
+        final void tick() {
+            var sounds = Minecraft.getInstance().getSoundManager();
+            if (sound != null && (sound.isStopped() || ticks >= retryAt && !sounds.isActive(sound))) {
+                sound = null;
+            }
+            if (sound == null && working.getAsBoolean()) {
+                sound = new BlockWorkSound(hum, block, working, volume);
+                retryAt = ticks + RETRY_TICKS;
+                sounds.play(sound);
+            }
+            listen();
+        }
+    }
+
+    /** The Advanced Assembler: only its arms and the ring, and no hum. */
+    private static final class CellEar extends Ear {
+        private final AdvancedAssemblerBlockEntity assembler;
+        private final CellCues cues;
+        private final List<BlockCueSound> playing = new ArrayList<>();
+
+        CellEar(AdvancedAssemblerBlockEntity assembler) {
+            super(assembler);
+            this.assembler = assembler;
+            cues = new CellCues(assembler.mode(), job(), assembler.progress(0.0F));
+        }
+
+        @Nullable
+        private UUID job() {
+            return assembler.job() == null ? null : assembler.job().id();
+        }
+
+        @Override
+        void listen() {
+            var job = assembler.job();
+            CellCues.Heard heard = cues.tick(ticks, assembler.mode(), job(), assembler.progress(0.0F), job != null && job.component() != null,
+                    AdvancedAssemblerRenderer.plan(job, assembler.hyper()));
+            if (heard.stopped()) {
+                playing.forEach(BlockCueSound::end);
+            }
+            var sounds = Minecraft.getInstance().getSoundManager();
+            playing.removeIf(sound -> sound.isStopped() || !sounds.isActive(sound));
+            for (CellCues.Cue cue : heard.cues()) {
+                BlockCueSound sound = new BlockCueSound(switch (cue) {
+                    case ARM -> ModSounds.ADVANCED_ASSEMBLER_ARM.get();
+                    case WELD -> ModSounds.ADVANCED_ASSEMBLER_WELD.get();
+                    case TELEPORT -> ModSounds.ADVANCED_ASSEMBLER_TELEPORT.get();
+                    case DONE -> ModSounds.ADVANCED_ASSEMBLER_DONE.get();
+                }, assembler, cue.volume);
+                playing.add(sound);
+                sounds.play(sound);
+            }
+        }
+    }
+
+    private static final class BenchEar extends HumEar {
         private final BasicAssemblerBlockEntity bench;
         private boolean worked;
         private int made;
@@ -137,7 +194,7 @@ public final class WorkSounds {
         }
     }
 
-    private static final class LabEar extends Ear {
+    private static final class LabEar extends HumEar {
         private final ResearchLabBlockEntity lab;
         private final boolean chalk;
         @Nullable
@@ -165,7 +222,7 @@ public final class WorkSounds {
         }
     }
 
-    private static final class GrowerEar extends Ear {
+    private static final class GrowerEar extends HumEar {
         /** How the crystal rings at 25, 50 and 75 percent. */
         private static final float[] PITCH = {0.9F, 1.0F, 1.12F};
         private final CrystalGrowth crystal;
@@ -212,6 +269,9 @@ public final class WorkSounds {
     private static Ear ear(BlockEntity block) {
         if (block instanceof CrystalGrowerBlockEntity grower) {
             return new GrowerEar(grower);
+        }
+        if (block instanceof AdvancedAssemblerBlockEntity assembler) {
+            return new CellEar(assembler);
         }
         if (block instanceof BasicAssemblerBlockEntity bench) {
             return new BenchEar(bench);

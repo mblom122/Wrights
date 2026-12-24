@@ -28,8 +28,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -632,7 +630,6 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 if (job.component() == null) {
                     old(job).forEach(this::store);
                 }
-                sound(SoundEvents.SMITHING_TABLE_USE, 1.2F);
                 enter(Mode.LEAVING);
             }
             default -> {
@@ -661,7 +658,6 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         ticks = AssemblyPlan.advancedTicks(hyper);
         job = order;
         enter(Mode.ARRIVING);
-        sound(SoundEvents.BEACON_ACTIVATE, 1.8F);
     }
 
     /** Takes up to that many of an item out of the slots from {@code first} on, and returns how many it got. */
@@ -716,12 +712,6 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         job = null;
         paid = 0;
         product = ItemStack.EMPTY;
-    }
-
-    private void sound(net.minecraft.sounds.SoundEvent sound, float pitch) {
-        if (level != null) {
-            level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, 0.4F, pitch);
-        }
     }
 
     /** Sends a wright home, or puts it with the finished ones. */

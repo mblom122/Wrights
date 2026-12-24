@@ -101,6 +101,8 @@ final class CellPlan {
     final List<Weld> welds = new ArrayList<>();
     /** For each arm: time, turn about the shoulder, distance from it, height, pitch, twist. */
     private final List<List<float[]>> ways = new ArrayList<>();
+    @Nullable
+    private List<Float> moves;
     /** When the wright is turned over and back: begins, lasts. */
     private float[] over;
     private float[] back;
@@ -574,6 +576,38 @@ final class CellPlan {
             turn = way.getLast()[1] + CellArm.near(turn - way.getLast()[1]);
         }
         way.add(new float[] {time, turn, (float) Math.hypot(tip[0] - it.shoulder().x, tip[2] - it.shoulder().z), tip[1], tip[3], tip[4]});
+    }
+
+    /** When an arm sets off after it stood still, or lifts the wright to turn it. In no order. */
+    List<Float> moves() {
+        if (moves == null) {
+            List<Float> found = new ArrayList<>();
+            for (List<float[]> way : ways) {
+                boolean moving = false;
+                for (int i = 1; i < way.size(); i++) {
+                    float[] a = way.get(i - 1);
+                    float[] b = way.get(i);
+                    if (b[0] - a[0] < 1.0E-6F) {
+                        continue;
+                    }
+                    boolean moved = false;
+                    for (int c = 1; c < 6; c++) {
+                        moved |= Math.abs(b[c] - a[c]) > 0.01F;
+                    }
+                    if (moved && !moving) {
+                        found.add(a[0]);
+                    }
+                    moving = moved;
+                }
+            }
+            for (float[] turn : List.of(over, back)) {
+                if (turn[0] < 1.0F) {
+                    found.add(turn[0] + AssemblyPlan.GRIPPED * turn[1]);
+                }
+            }
+            moves = found;
+        }
+        return moves;
     }
 
     private float[] way(int arm, float time) {
