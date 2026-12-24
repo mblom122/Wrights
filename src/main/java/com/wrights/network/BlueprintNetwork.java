@@ -51,6 +51,7 @@ public final class BlueprintNetwork {
         // 4: A tagged chest is sent with its name.
         PayloadRegistrar registrar = event.registrar("4");
         CarryPayloads.register(registrar);
+        ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
         registrar.playToServer(BlueprintPayloads.LibraryMove.TYPE, BlueprintPayloads.LibraryMove.STREAM_CODEC, BlueprintNetwork::libraryMove);
         registrar.playToServer(BlueprintPayloads.ShelfEdit.TYPE, BlueprintPayloads.ShelfEdit.STREAM_CODEC, BlueprintNetwork::shelf);

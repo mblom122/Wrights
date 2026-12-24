@@ -146,6 +146,12 @@ public class ControllerItem extends Item {
 
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        // The tool of the controller has used this click, with the controller in either hand.
+        if (event.getEntity() instanceof ServerPlayer player && com.wrights.network.ControllerClicks.taken(player, event.getPos()) && isHeld(player)) {
+            event.setUseBlock(TriState.FALSE);
+            event.setUseItem(TriState.FALSE);
+            return;
+        }
         if (!(event.getItemStack().getItem() instanceof ControllerItem)) {
             return;
         }

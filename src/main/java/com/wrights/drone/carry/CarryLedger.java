@@ -137,7 +137,8 @@ public final class CarryLedger extends SavedData {
      * lifts it: a second one would give a second block after a stop. Null when the player holds one already.
      */
     @Nullable
-    public Change lift(UUID owner, @Nullable UUID unit, Spot at, BlockState state, @Nullable CompoundTag data) {
+    public Change lift(UUID owner, @Nullable UUID unit, Spot at, BlockState state, @Nullable CompoundTag data,
+            @Nullable CompoundTag mark) {
         if (of(owner).isPresent()) {
             return null;
         }
@@ -149,7 +150,7 @@ public final class CarryLedger extends SavedData {
         }
         long number = number();
         CarryTrail trail = (before == null ? CarryTrail.START : before.trail()).lift(number, at);
-        CarryEntry entry = new CarryEntry(before == null ? UUID.randomUUID() : before.id(), owner, unit, NbtUtils.writeBlockState(state), data, trail);
+        CarryEntry entry = new CarryEntry(before == null ? UUID.randomUUID() : before.id(), owner, unit, NbtUtils.writeBlockState(state), data, mark, trail);
         last(entry);
         return new Change(entry, before, number);
     }
@@ -170,6 +171,15 @@ public final class CarryLedger extends SavedData {
             entries.put(change.before().id(), change.before());
         }
         setDirty();
+    }
+
+    /** The tag of the chest this drop set down is safe in the storage list, or lost. From here that list alone knows it. */
+    void forgetMark(UUID id, long drop) {
+        CarryEntry entry = entries.get(id);
+        if (entry != null && entry.mark() != null && entry.trail().endsWith(drop)) {
+            entries.put(id, entry.marked(null));
+            setDirty();
+        }
     }
 
     /** Random, so a number in a chunk from a backup or a copied world never means a move of this one. */
@@ -221,18 +231,36 @@ public final class CarryLedger extends SavedData {
     void settle(ServerLevel level, LevelChunk chunk) {
         Area area = area(level, chunk);
         Set<Long> numbers = CarryStamps.of(chunk);
-        for (CarryEntry entry : entries()) {
+        for (CarryEntry saved : entries()) {
+            CarryEntry entry = saved;
             if (!open(entry, area)) {
                 continue;
             }
             Settled settled = entry.trail().settle(area, numbers);
             unsettled.removeAll(entry.trail().in(area));
+            if (settled.returned()) {
+                // The storage list may be newer than the chunk and have the tag already.
+                CompoundTag mark = CarryMarks.takeFrom(level, entry.trail().moves().getLast().at());
+                entry = mark == null ? entry : entry.marked(mark);
+            }
             for (Spot stale : settled.stale()) {
                 BlockPos pos = new BlockPos(stale.x(), stale.y(), stale.z());
                 // Its contents may be older than what the wright has. Any other kind of block is somebody's own.
                 if (entry.is(level.getBlockState(pos).getBlock())) {
                     CarryWorld.take(level, pos);
                 }
+            }
+            Spot landed = entry.trail().landed(settled.reached()).orElse(null);
+            for (Spot spot : entry.trail().spots(area)) {
+                if (!spot.equals(landed)) {
+                    CarryMarks.lookAt(level, spot);
+                }
+            }
+            if (landed != null && entry.mark() != null && entry.is(level.getBlockState(new BlockPos(landed.x(), landed.y(), landed.z())).getBlock())) {
+                CarryMarks.putAfterStop(level, landed, entry.mark());
+            }
+            if (landed != null) {
+                entry = entry.marked(null);
             }
             if (!settled.reached().isEmpty()) {
                 lingering.computeIfAbsent(area, a -> new HashSet<>()).addAll(settled.reached());

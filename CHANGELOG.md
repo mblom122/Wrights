@@ -48,6 +48,7 @@
   - Research Carry in the Tempest age and make a **Carry Module** in the Advanced Assembler. Hold it and right-click to fit it to a wright in the port you wear. Sneak and right-click takes it back.
   - Carry is under Wrights in the Shift menu. Right-click lifts a block and right-click sets it down. A preview shows where and how it will stand, and Ctrl+scroll turns it.
   - The wright stays behind you and to one side, out of your view and out of walls.
+  - A tagged chest keeps its tag, with role, filter, priority, name and owner, and joins the net of the place where you set it down. Lift half of a double chest, and the tag stays with the other half.
   - A carried block is kept safe through logout, death and a crash. It waits until you wear a port with a wright that can carry it.
   - A lift costs 500,000 FE by default. Servers can change `carryEnergy` or turn Carry off with `carryEnabled`, and packs can add blocks to the block tag `wrights:never_carry`.
 - **Wrights have module slots.** A wright keeps its modules when it is upgraded, made whole, sent between ports or called home. The Carry Module is the first one.
@@ -138,7 +139,7 @@
   - It holds 27 stacks and never joins into a double chest. Hoppers, pipes and comparators work as with a chest.
   - The role cannot be changed and the tag cannot be removed while the chest stands. What it takes, its request, its priority and its name are set as on any tagged chest.
   - Black, with thin cyan lines and a glowing band and diamond in the colour of its role.
-- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
+- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings. The other tools use the click themselves: with Carry it lifts the chest or sets a block down against it.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.
 - **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Wrights > Storage in the menu.
   - Your chests: one row for each tagged chest of the net, with its role, its name, what it takes and how full it is. The bar turns red when a storage chest is nearly full. Show closes the menu and lights the chest up in the world.

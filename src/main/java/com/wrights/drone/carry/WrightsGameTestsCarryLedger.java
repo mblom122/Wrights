@@ -44,7 +44,7 @@ public final class WrightsGameTestsCarryLedger {
     }
 
     private static Change lift(GameTestHelper helper, CarryLedger ledger, BlockPos at, Block block) {
-        return ledger.lift(OWNER, WRIGHT, spot(helper, at), block.defaultBlockState(), null);
+        return ledger.lift(OWNER, WRIGHT, spot(helper, at), block.defaultBlockState(), null, null);
     }
 
     /** Reads the list as after a start, and loads the chunk with these numbers in it. */
@@ -92,6 +92,95 @@ public final class WrightsGameTestsCarryLedger {
         helper.assertTrue(read.entries().equals(ledger.entries()), "dropping is saved");
         ledger.confirm(spot(helper, B).area(), Set.of(drop.number()));
         helper.assertTrue(ledger.entries().isEmpty(), "nothing left to remember");
+        helper.succeed();
+    }
+
+    /** Written to a file and read again. */
+    static CarryLedger throughDisk(GameTestHelper helper, CarryLedger ledger) {
+        var registries = helper.getLevel().registryAccess();
+        var folder = helper.getLevel().getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        var file = folder.resolve("carry_disk_" + UUID.randomUUID() + ".dat");
+        ledger.setDirty();
+        ledger.save(file.toFile(), registries);
+        try {
+            CompoundTag read = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            java.nio.file.Files.delete(file);
+            return CarryLedger.load(read.getCompound("data"), registries);
+        } catch (java.io.IOException failed) {
+            throw new java.io.UncheckedIOException(failed);
+        }
+    }
+
+    /** Lifted, held and set down again, with the list on the disk each time. */
+    private static void everyPhaseThroughDisk(GameTestHelper helper, Block block, CompoundTag mark, java.util.function.Consumer<CompoundTag> check) {
+        CompoundTag data = helper.getBlockEntity(A).saveWithFullMetadata(helper.getLevel().registryAccess());
+        CarryLedger ledger = new CarryLedger();
+        Change lift = ledger.lift(OWNER, WRIGHT, spot(helper, A), block.defaultBlockState(), data.copy(), mark);
+        for (Phase phase : new Phase[] {Phase.LIFTING, Phase.HELD, Phase.DROPPING}) {
+            if (phase == Phase.HELD) {
+                ledger.confirm(spot(helper, A).area(), Set.of(lift.number()));
+            } else if (phase == Phase.DROPPING) {
+                ledger.drop(held(helper, ledger), spot(helper, B));
+            }
+            CarryLedger read = throughDisk(helper, ledger);
+            phase(helper, read, phase);
+            helper.assertTrue(read.entries().equals(ledger.entries()), phase + ": the list changed on the disk");
+            CarryEntry entry = read.entries().getFirst();
+            helper.assertTrue(entry.is(block) && data.equals(entry.data()), phase + ": the contents changed on the disk");
+            helper.assertTrue(java.util.Objects.equals(mark, entry.mark()), phase + ": the tag changed on the disk: " + entry.mark());
+            check.accept(entry.data());
+            // The next phase goes on from what was read.
+            ledger = read;
+        }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void carriedContentsAreOnTheDiskInEveryPhase(GameTestHelper helper) {
+        var registries = helper.getLevel().registryAccess();
+        helper.setBlock(A, Blocks.CHEST);
+        ChestBlockEntity chest = helper.getBlockEntity(A);
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = slot % 3 == 0 ? new ItemStack(Items.DIAMOND_PICKAXE) : new ItemStack(Items.COBBLESTONE, slot + 1);
+            if (slot % 3 == 0) {
+                stack.setDamageValue(100 + slot);
+            }
+            if (slot % 2 == 0) {
+                stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Nr. " + slot));
+            }
+            chest.setItem(slot, stack);
+        }
+        List<ItemStack> before = new java.util.ArrayList<>();
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            before.add(chest.getItem(slot).copy());
+        }
+        CompoundTag mark = new CompoundTag();
+        mark.putInt("v", 1);
+        mark.putString("name", "Tools");
+        for (CompoundTag tag : new CompoundTag[] {null, mark}) {
+            everyPhaseThroughDisk(helper, Blocks.CHEST, tag, data -> {
+                ChestBlockEntity read = new ChestBlockEntity(helper.absolutePos(A), Blocks.CHEST.defaultBlockState());
+                read.loadWithComponents(data, registries);
+                for (int slot = 0; slot < before.size(); slot++) {
+                    helper.assertTrue(ItemStack.matches(before.get(slot), read.getItem(slot)), "slot " + slot + ": " + before.get(slot) + " became " + read.getItem(slot));
+                }
+            });
+        }
+        chest.clearContent();
+        helper.setBlock(A, Blocks.SPAWNER);
+        ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) helper.getBlockEntity(A)).setEntityId(net.minecraft.world.entity.EntityType.BLAZE, helper.getLevel().random);
+        everyPhaseThroughDisk(helper, Blocks.SPAWNER, null, data ->
+                helper.assertTrue(data.getCompound("SpawnData").getCompound("entity").getString("id").equals("minecraft:blaze"), "not a blaze: " + data));
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void carryListFromBeforeTagsLoads(GameTestHelper helper) {
+        CarryLedger ledger = new CarryLedger();
+        lift(helper, ledger, A, Blocks.CHEST);
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag saved = ledger.save(new CompoundTag(), registries);
+        helper.assertFalse(saved.getList("blocks", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).contains("mark"), "without a tag the entry is as it was before");
+        helper.assertTrue(CarryLedger.load(saved, registries).entries().equals(ledger.entries()), "an old entry loads");
         helper.succeed();
     }
 
@@ -156,7 +245,7 @@ public final class WrightsGameTestsCarryLedger {
         Change drop = ledger.drop(held(helper, ledger), spot(helper, B));
         // By another player, too.
         UUID other = UUID.randomUUID();
-        Change second = ledger.lift(other, null, spot(helper, B), Blocks.SPAWNER.defaultBlockState(), null);
+        Change second = ledger.lift(other, null, spot(helper, B), Blocks.SPAWNER.defaultBlockState(), null, null);
         helper.assertTrue(ledger.entries().size() == 1 && second.entry().id().equals(first.entry().id()), "the same entry goes on");
         helper.assertTrue(ledger.of(OWNER).isEmpty() && ledger.of(other).isPresent(), "it is the other player's now");
 
@@ -228,7 +317,7 @@ public final class WrightsGameTestsCarryLedger {
         data.putInt("heat", 7);
         CompoundTag list = new CompoundTag();
         var blocks = new net.minecraft.nbt.ListTag();
-        blocks.add(new CarryEntry(UUID.randomUUID(), OWNER, WRIGHT, state, data, new CarryTrail(List.of(), true)).save());
+        blocks.add(new CarryEntry(UUID.randomUUID(), OWNER, WRIGHT, state, data, null, new CarryTrail(List.of(), true)).save());
         CompoundTag broken = new CompoundTag();
         broken.putString("what", "ever");
         blocks.add(broken);

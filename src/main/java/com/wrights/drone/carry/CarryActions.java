@@ -51,9 +51,16 @@ import com.wrights.schematic.SchematicLibrary;
 
 /** Lifting a block and setting it down. The server checks everything itself; the client only says where. */
 public final class CarryActions {
-    /** @param reason why not, or null */
-    public record Result(@Nullable Component reason) {
-        static final Result OK = new Result(null);
+    /**
+     * @param reason why not, or null
+     * @param note something to say although it was done, or null
+     */
+    public record Result(@Nullable Component reason, @Nullable Component note) {
+        static final Result OK = new Result(null, null);
+
+        Result(Component reason) {
+            this(reason, null);
+        }
 
         public boolean ok() {
             return reason == null;
@@ -116,6 +123,8 @@ public final class CarryActions {
         if (!PortEnergy.spend(player, cost)) {
             return Result.no("carry_no_energy", PortEnergy.fe(cost));
         }
+        // Before the contents are read: hauls to and from the chest end here.
+        CarryMarks.Taken mark = CarryMarks.take(level, pos);
         BlockEntity entity = level.getBlockEntity(pos);
         CompoundTag data;
         try {
@@ -123,20 +132,23 @@ public final class CarryActions {
         } catch (RuntimeException broken) {
             // Without its data it would be an empty block afterwards.
             WrightsMod.LOGGER.warn("{} at {} cannot be carried: its data could not be read", state, pos, broken);
+            mark.giveBack(level);
             PortEnergy.refund(level, player, null, cost);
             return Result.no("carry_failed");
         }
         // From here the block is in the list, on the disk, before it leaves the world.
-        Change change = ledger.lift(player.getUUID(), unit, CarryLedger.spot(level, pos), alone(state), data);
+        Change change = ledger.lift(player.getUUID(), unit, CarryLedger.spot(level, pos), alone(state), data, mark.data());
         if (change == null || !ledger.write(server)) {
             if (change != null) {
                 ledger.undo(change);
             }
+            mark.giveBack(level);
             PortEnergy.refund(level, player, null, cost);
             return Result.no("carry_failed");
         }
         CarryWorld.take(level, pos);
         CarryStamps.add(level.getChunkAt(pos), change.number());
+        mark.gone(level, pos);
         outOfJobs(level, pos);
         level.gameEvent(player, GameEvent.BLOCK_DESTROY, pos);
         CarryFollow.lifted(player, pos);
@@ -203,6 +215,9 @@ public final class CarryActions {
         var sound = state.getSoundType(level, pos, player);
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         CarryFollow.setDown(player, pos);
+        if (entry.mark() != null && !CarryMarks.put(level, pos, change)) {
+            return new Result(null, Component.translatable("message.wrights.carry_tag_lost"));
+        }
         return Result.OK;
     }
 

@@ -78,6 +78,8 @@ public final class CarryPayloads {
     private static void tell(ServerPlayer player, CarryActions.Result result) {
         if (!result.ok()) {
             Messages.actionBar(player, result.reason());
+        } else if (result.note() != null) {
+            Messages.actionBar(player, result.note());
         }
     }
 }

@@ -140,7 +140,7 @@ public final class WrightsGameTestsCarry {
     static final int PRICE = 500_000;
 
     /** In survival, with a controller and a worn port with one wright and this much energy in it. */
-    static ServerPlayer carrier(GameTestHelper helper, int energy) {
+    public static ServerPlayer carrier(GameTestHelper helper, int energy) {
         return equip(helper, player(helper, GameType.SURVIVAL), energy);
     }
 
@@ -161,7 +161,7 @@ public final class WrightsGameTestsCarry {
         return player;
     }
 
-    static void done(GameTestHelper helper, Result result) {
+    public static void done(GameTestHelper helper, Result result) {
         helper.assertTrue(result.ok(), "refused: " + result.reason());
     }
 
@@ -171,11 +171,11 @@ public final class WrightsGameTestsCarry {
                 "expected " + key + ", got " + result.reason());
     }
 
-    static Result up(GameTestHelper helper, ServerPlayer player, BlockPos at) {
+    public static Result up(GameTestHelper helper, ServerPlayer player, BlockPos at) {
         return CarryActions.pickUp(player, helper.absolutePos(at));
     }
 
-    static Result down(GameTestHelper helper, ServerPlayer player) {
+    public static Result down(GameTestHelper helper, ServerPlayer player) {
         return CarryActions.drop(player, helper.absolutePos(FLOOR), Direction.UP, 0);
     }
 
@@ -193,7 +193,7 @@ public final class WrightsGameTestsCarry {
     }
 
     /** Research is on in the test world, so carrying is open for the length of one call only. */
-    static void open(Runnable test) {
+    public static void open(Runnable test) {
         boolean research = WrightsConfig.RESEARCH.getAsBoolean();
         WrightsConfig.RESEARCH.set(false);
         try {

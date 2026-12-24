@@ -25,8 +25,10 @@ import com.wrights.drone.carry.CarryTrail.Spot;
  * @param unit the wright that has it, or null while none does
  * @param state the block state as saved. Kept raw, so a block of a mod that is gone for now is not lost
  * @param data everything its block entity had, or null
+ * @param mark the storage tag the chest had, as the storage list gave it, until it is safe there again; or null
  */
-public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag state, @Nullable CompoundTag data, CarryTrail trail) {
+public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag state, @Nullable CompoundTag data, @Nullable CompoundTag mark,
+        CarryTrail trail) {
     public enum Phase {
         /** Taken by a wright; the chunk it came from is not on the disk yet. */
         LIFTING,
@@ -56,11 +58,15 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
     }
 
     CarryEntry with(CarryTrail next) {
-        return new CarryEntry(id, owner, unit, state, data, next);
+        return new CarryEntry(id, owner, unit, state, data, mark, next);
     }
 
     CarryEntry by(@Nullable UUID wright) {
-        return new CarryEntry(id, owner, wright, state, data, trail);
+        return new CarryEntry(id, owner, wright, state, data, mark, trail);
+    }
+
+    CarryEntry marked(@Nullable CompoundTag next) {
+        return new CarryEntry(id, owner, unit, state, data, next, trail);
     }
 
     CompoundTag save() {
@@ -73,6 +79,9 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
         tag.put("state", state);
         if (data != null) {
             tag.put("data", data);
+        }
+        if (mark != null) {
+            tag.put("mark", mark);
         }
         tag.putBoolean("held", trail.held());
         ListTag moves = new ListTag();
@@ -106,6 +115,7 @@ public record CarryEntry(UUID id, UUID owner, @Nullable UUID unit, CompoundTag s
         }
         return new CarryEntry(tag.getUUID("id"), tag.getUUID("owner"), tag.hasUUID("unit") ? tag.getUUID("unit") : null,
                 tag.getCompound("state"), tag.contains("data", Tag.TAG_COMPOUND) ? tag.getCompound("data") : null,
+                tag.contains("mark", Tag.TAG_COMPOUND) ? tag.getCompound("mark") : null,
                 new CarryTrail(moves, tag.getBoolean("held")));
     }
 }

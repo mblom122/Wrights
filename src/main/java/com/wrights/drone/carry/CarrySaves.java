@@ -84,7 +84,7 @@ public final class CarrySaves {
         CarryLedger.get(server).wash(server);
         for (Written written = WRITTEN.poll(); written != null; written = WRITTEN.poll()) {
             Written chunk = written;
-            onDisk(chunk.level()).thenRunAsync(() -> {
+            onDisk(chunk.level()).thenCombine(CarryMarks.onDisk(), (chunks, marks) -> null).thenRunAsync(() -> {
                         // After a stop this would run on the disk's own thread.
                         if (server.isSameThread() && server.isRunning()) {
                             CarryLedger.get(server).confirm(chunk.area(), chunk.numbers());

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -75,6 +76,29 @@ public record CarryTrail(List<Move> moves, boolean held) {
         return drop != null && drop.at().equals(at);
     }
 
+    /** Set down there by this move, unless a wright has taken it since. */
+    public boolean endsWith(long number) {
+        Move drop = openDrop();
+        return drop != null && drop.number() == number;
+    }
+
+    /** Where the block stands, when the drop that put it there is one of these. */
+    public Optional<Spot> landed(Set<Long> reached) {
+        Move drop = openDrop();
+        return drop != null && reached.contains(drop.number()) ? Optional.of(drop.at()) : Optional.empty();
+    }
+
+    /** Every place in this chunk it was lifted from or set down at. */
+    public Set<Spot> spots(Area area) {
+        Set<Spot> spots = new LinkedHashSet<>();
+        for (Move move : moves) {
+            if (move.at().area().equals(area)) {
+                spots.add(move.at());
+            }
+        }
+        return spots;
+    }
+
     /** The drop that ended the way, when it is not known to be on the disk. Once it is, an older lift may still be open. */
     private Move openDrop() {
         return held || moves.isEmpty() || moves.getLast().lift() ? null : moves.getLast();
@@ -115,13 +139,7 @@ public record CarryTrail(List<Move> moves, boolean held) {
         boolean dropHere = last != null && last.at().area().equals(area);
         boolean placed = dropHere && reached.contains(last.number());
         List<Spot> stale = new ArrayList<>();
-        Set<Spot> spots = new LinkedHashSet<>();
-        for (Move move : moves) {
-            if (move.at().area().equals(area)) {
-                spots.add(move.at());
-            }
-        }
-        for (Spot spot : spots) {
+        for (Spot spot : spots(area)) {
             if (onDisk(spot, reached) && !(placed && spot.equals(last.at()))) {
                 stale.add(spot);
             }

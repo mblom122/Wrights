@@ -483,6 +483,15 @@ public final class WrightsInput {
         }
     }
 
+    /** After every tool: a click that one of them used is still sent to the server, which would open the chest. */
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onBlockTaken(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide() && event.isCanceled() && com.wrights.item.ControllerItem.isHeld(event.getEntity())
+                && com.wrights.item.ControllerItem.opens(event.getLevel(), event.getPos())) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.ControllerClicks.Taken(event.getPos()));
+        }
+    }
+
     @SubscribeEvent
     public static void onItem(PlayerInteractEvent.RightClickItem event) {
         if (!event.getLevel().isClientSide()) {
