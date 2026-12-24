@@ -35,7 +35,6 @@ import com.wrights.client.ToolView.Category;
 import com.wrights.client.ToolView.Pick;
 import com.wrights.client.WrightsClientState.CaptureStyle;
 import com.wrights.energy.PortEnergy;
-import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.util.ExchangeFamilies;
 
@@ -731,7 +730,7 @@ final class ToolViews {
             }
             case MineTool.SCAN -> {
                 about = "scan";
-                int cost = FreeWork.of(player()) ? 0 : WrightsConfig.scanEnergy();
+                int cost = com.wrights.blueprint.OreScan.cost(player());
                 simple.add(new Line("pulse", cost > 0 ? Component.translatable("menu.wrights.mine_scan_pulse", PortEnergy.fe(cost), WrightsConfig.scanRadius())
                         : Component.translatable("menu.wrights.mine_scan_pulse_free", WrightsConfig.scanRadius()), 3, HoloStyle.TEXT, null, null));
                 simple.add(marks());

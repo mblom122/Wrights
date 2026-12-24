@@ -60,6 +60,9 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
+        if (item == ModItems.FUSION_CORE_MODULE.get()) {
+            return ResearchNode.FUSION_CORE;
+        }
         if (item == com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()) {
             return ResearchNode.ADVANCED_ASSEMBLER;
         }

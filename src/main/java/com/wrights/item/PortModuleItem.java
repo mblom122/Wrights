@@ -9,10 +9,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import com.wrights.WrightsConfig;
+import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
 import com.wrights.research.ResearchNode;
 
-/** A generator module for a personal wrightport. It charges the port's own buffer while the port is carried. */
+/** A module for a wrightport. The generators charge the port's own buffer; the Fusion Core makes the work free. */
 public class PortModuleItem extends Item {
     public enum Kind {
         /** Daylight under open sky. */
@@ -20,7 +21,14 @@ public class PortModuleItem extends Item {
         /** Burns furnace fuel from the port's fuel slot. */
         FUEL,
         /** Every block the player moves. */
-        KINETIC
+        KINETIC,
+        /** The Fusion Core: makes no energy, but lets the port's wrights work for free. See {@link FusionCore}. */
+        FUSION;
+
+        /** Whether it only works in a port someone carries, so a placed port does not take it. */
+        public boolean carriedOnly() {
+            return this == KINETIC || this == FUSION;
+        }
     }
 
     private final Kind kind;
@@ -41,6 +49,7 @@ public class PortModuleItem extends Item {
             case SOLAR -> ResearchNode.SOLAR;
             case FUEL -> null;
             case KINETIC -> ResearchNode.KINETIC;
+            case FUSION -> ResearchNode.FUSION_CORE;
         };
     }
 
@@ -58,6 +67,17 @@ public class PortModuleItem extends Item {
             case KINETIC -> {
                 tooltip.add(Component.translatable("item.wrights.kinetic_module.use").withStyle(ChatFormatting.GRAY));
                 tooltip.add(Component.translatable("item.wrights.port_module.per_block", PortEnergy.fe(WrightsConfig.kineticEnergy())).withStyle(ChatFormatting.GRAY));
+            }
+            case FUSION -> {
+                tooltip.add(Component.translatable("item.wrights.fusion_core_module.start").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("item.wrights.fusion_core_module.use").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("item.wrights.fusion_core_module.only").withStyle(ChatFormatting.GRAY));
+                if (!WrightsConfig.fusionCore()) {
+                    tooltip.add(FusionCore.line(FusionCore.State.OFF));
+                }
+                tooltip.add(Component.translatable("item.wrights.fusion_core_module.hint").withStyle(ChatFormatting.DARK_GRAY));
+                com.wrights.recipe.AssemblerRecipe.hint(this, context.level(), tooltip);
+                return;
             }
         }
         tooltip.add(Component.translatable("item.wrights.port_module.hint").withStyle(ChatFormatting.DARK_GRAY));

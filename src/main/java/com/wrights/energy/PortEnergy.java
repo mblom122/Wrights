@@ -41,7 +41,16 @@ public final class PortEnergy {
     public static IEnergyStorage itemStorage(ItemStack stack) {
         int cap = itemCapacity(stack);
         int rate = WrightsConfig.portEnergyTransfer();
-        return new ComponentEnergyStorage(stack, ModDataComponents.PORT_ENERGY.get(), cap, rate, rate);
+        return new ComponentEnergyStorage(stack, ModDataComponents.PORT_ENERGY.get(), cap, rate, rate) {
+            @Override
+            public int receiveEnergy(int amount, boolean simulate) {
+                int received = super.receiveEnergy(amount, simulate);
+                if (!simulate && received > 0) {
+                    FusionCore.ignite(stack);
+                }
+                return received;
+            }
+        };
     }
 
     public static int itemStored(ItemStack stack) {
@@ -57,6 +66,7 @@ public final class PortEnergy {
             return;
         }
         stack.set(ModDataComponents.PORT_ENERGY.get(), Mth.clamp(energy, 0, itemCapacity(stack)));
+        FusionCore.ignite(stack);
     }
 
     /** Always {@code stored / capacity}, including {@code 0 / max} for new and JEI stacks. */
@@ -67,6 +77,10 @@ public final class PortEnergy {
         int stored = itemStored(stack);
         int capacity = itemCapacity(stack);
         tooltip.add(fePair(stored, capacity));
+        FusionCore.State core = FusionCore.state(stack);
+        if (core != FusionCore.State.NONE) {
+            tooltip.add(FusionCore.line(core));
+        }
     }
 
     /** Amount + {@code FE} in white for tooltips. */
@@ -81,7 +95,7 @@ public final class PortEnergy {
 
     /** Lit bars on a wrightport item's charge gauge. */
     public static int itemBars(ItemStack stack) {
-        return EnergyBars.lit(itemStored(stack), itemCapacity(stack));
+        return FusionCore.running(stack) ? EnergyBars.BARS : EnergyBars.lit(itemStored(stack), itemCapacity(stack));
     }
 
     public static boolean itemBarVisible(ItemStack stack) {
@@ -89,10 +103,14 @@ public final class PortEnergy {
     }
 
     public static int itemBarWidth(ItemStack stack) {
-        return EnergyBars.itemWidth(itemStored(stack), itemCapacity(stack));
+        int capacity = itemCapacity(stack);
+        return EnergyBars.itemWidth(FusionCore.running(stack) ? capacity : itemStored(stack), capacity);
     }
 
     public static int itemBarColor(ItemStack stack) {
+        if (FusionCore.running(stack)) {
+            return 0xFFFFFFFF;
+        }
         int capacity = itemCapacity(stack);
         int stored = itemStored(stack);
         if (capacity <= 0 || stored <= 0) {
@@ -314,8 +332,15 @@ public final class PortEnergy {
         }
     }
 
-    /** The configured {@code base} cost of one block for this wright's rotor and Power Core; Basic without a hand. */
-    public static int costFor(BuildJob.Hand hand, int base) {
+    /**
+     * The configured {@code base} cost of one block for this wright's rotor and Power Core; Basic without a hand.
+     * Nothing when a Fusion Core pays: every price of a job goes through here, so what costs nothing is
+     * never held to {@code personalEnergyRate} or refunded either.
+     */
+    public static int costFor(ServerPlayer player, BuildJob job, BuildJob.Hand hand, int base) {
+        if (base <= 0 || FusionCore.pays(player, job, hand)) {
+            return 0;
+        }
         return hand == null ? base : hand.energyCost(base);
     }
 
@@ -358,10 +383,10 @@ public final class PortEnergy {
             return true;
         }
         if (job == null || job.hands().isEmpty()) {
-            return player != null && available(player) >= base;
+            return player != null && (FusionCore.pays(player, job, null) || available(player) >= base);
         }
         for (BuildJob.Hand hand : job.hands()) {
-            int cost = hand.energyCost(base);
+            int cost = costFor(player, job, hand, base);
             if (hand.homePort != null) {
                 // tryPay never falls back to carried batteries for a docked hand.
                 if (level == null || !level.isLoaded(hand.homePort)) {
@@ -373,7 +398,7 @@ public final class PortEnergy {
                 }
                 continue;
             }
-            if (player != null && available(player) >= cost) {
+            if (cost <= 0 || player != null && available(player) >= cost) {
                 return true;
             }
         }

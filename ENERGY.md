@@ -41,9 +41,23 @@ Both hangars have three module slots and a fuel slot. Fit one of each supported 
 | Fuel Generator Module | Both ports | `fuelEnergyPerTick` | 40 FE per burning tick, up to 64,000 FE from one coal |
 | Kinetic Charger Module | Personal only | `kineticEnergyPerBlock` | 25 FE per whole block travelled on foot, in water or in the air |
 
+The same slots take a Fusion Core in a personal port. It makes no energy, see below.
+
 Placed ports generate every eight game ticks. Carried or worn personal ports generate every 20 ticks. Solar runs first, then kinetic where available, then fuel. Riding, spectator movement and steps over ten blocks in one tick do not count toward kinetic charging.
 
 Put furnace fuel in the Fuel slot. The generator pauses when the buffer fills or you remove the module. With a lava bucket, the empty bucket stays in the slot.
+
+## Fusion Core
+
+A Fusion Core goes in a module slot of a Personal Wrightport. A placed Wrightport does not take it. It needs its own research project in the Apex age.
+
+1. Fill the port completely once. The core starts, and the charge stays in the port.
+2. From then on, everything the wrights of that port do costs 0 FE: placing, digging, voiding, swapping, Fortune, Silk Touch and ore scans. The port can be empty, and `personalEnergyRate` does not hold them back.
+3. Take the core out and it stops. Put it back and the port must be full once more.
+
+It stays started through saving, dropping and moving the port. It only takes the price away: it never fills the port, and gives nothing to other items, cables or modules. Wrights from a placed port still use that port's own store.
+
+`fusionCore` in the server config turns it off. A core that had started goes on when it is turned on again.
 
 ## Crystal Grower
 

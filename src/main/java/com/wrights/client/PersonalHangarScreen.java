@@ -15,6 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
+import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
@@ -32,6 +33,8 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
     private static final int LCD_X = CX - 16;
     private static final int LCD_Y = CY + 58;
     private static final int LCD_W = 32;
+    private static final int FUSION_Y = LCD_Y + 12;
+    private static final int FUSION_W = 110;
     private static final int AREA_X = 266;
     private static final int AREA_Y = 168;
 
@@ -86,14 +89,39 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         double t = EnergyCell.seconds();
         float level = EnergyCell.level(PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
         drawSweep(graphics, t);
-        EnergyCell.ring(graphics, leftPos + CX, topPos + CY, RING_R0, RING_R1, level, t);
-        EnergyCell.readout(graphics, font, leftPos + LCD_X, topPos + LCD_Y, LCD_W, level);
+        FusionCore.State fusion = FusionCore.state(port);
+        if (fusion == FusionCore.State.RUNNING) {
+            EnergyCell.fusionRing(graphics, leftPos + CX, topPos + CY, RING_R0, RING_R1, t);
+            EnergyCell.fusionReadout(graphics, font, leftPos + LCD_X, topPos + LCD_Y, LCD_W);
+        } else {
+            EnergyCell.ring(graphics, leftPos + CX, topPos + CY, RING_R0, RING_R1, level, t);
+            EnergyCell.readout(graphics, font, leftPos + LCD_X, topPos + LCD_Y, LCD_W, level);
+        }
+        drawFusion(graphics, fusion);
         drawStatus(graphics);
         boolean live = !manage.dialogOpen();
         PortItemsPanel.draw(graphics, font, leftPos, topPos, port, mouseX, mouseY, live);
         HangarSpec.tool(graphics, leftPos + AREA_X, topPos + AREA_Y, 0, true, WrightportBounds.personalShowing(),
                 live && overArea(mouseX, mouseY));
         manage.render(this, graphics, mouseX, mouseY);
+    }
+
+    /** What the Fusion Core is doing, under the charge ring. */
+    private void drawFusion(GuiGraphics graphics, FusionCore.State state) {
+        if (state == FusionCore.State.NONE) {
+            return;
+        }
+        Component line = FusionCore.line(state);
+        if (state == FusionCore.State.RUNNING) {
+            graphics.drawString(font, line, leftPos + CX - font.width(line) / 2, topPos + FUSION_Y + 2, PixelUi.WHITE, false);
+            return;
+        }
+        // The small letters, in two lines: there is no more room above the help line.
+        int y = topPos + FUSION_Y;
+        for (String part : PixelUi.wrap(line.getString(), FUSION_W, 2)) {
+            PixelUi.centered(graphics, leftPos + CX, y, part, state == FusionCore.State.OFF ? PixelUi.RED : PixelUi.AMBER, PixelUi.SHADOW);
+            y += 6;
+        }
     }
 
     /** The porthole's radar sweep, a faint line turning once every four seconds. */
@@ -155,6 +183,10 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         java.util.List<Component> lines = PortItemsPanel.hoverLines(leftPos, topPos, port, mouseX, mouseY);
         if (lines.isEmpty() && overEnergy(mouseX, mouseY)) {
             lines = EnergyCell.tooltip(PortEnergy.itemStored(port), PortEnergy.itemCapacity(port));
+            FusionCore.State fusion = FusionCore.state(port);
+            if (fusion != FusionCore.State.NONE) {
+                lines.add(FusionCore.line(fusion));
+            }
         }
         if (!lines.isEmpty()) {
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);

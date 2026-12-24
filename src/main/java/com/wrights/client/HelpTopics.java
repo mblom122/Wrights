@@ -237,6 +237,8 @@ public final class HelpTopics {
                     line("H", "help.wrights.ports.h_gen"),
                     line("P", "help.wrights.ports.p_gen"),
                     line("P", "help.wrights.ports.p_gen2"),
+                    line("H2", "help.wrights.ports.h_fusion"),
+                    line("P", "help.wrights.ports.p_fusion"),
                     line("H", "help.wrights.ports.h2"),
                     line("P", "help.wrights.ports.p2"),
                     line("P", "help.wrights.ports.p3"),

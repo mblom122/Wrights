@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
 import com.wrights.energy.EnergyBars;
+import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
 
 import net.minecraft.client.model.EntityModel;
@@ -35,6 +36,7 @@ public class PersonalWrightportRenderer implements ICurioRenderer {
     private static final int ENERGY_RED = 0xFFE23428;
     private static final int ENERGY_YELLOW = 0xFFF6C42C;
     private static final int ENERGY_GREEN = 0xFF3CDC5C;
+    private static final int ENERGY_FUSION = 0xFFFFFFFF;
 
     @Override
     public <T extends LivingEntity, M extends EntityModel<T>> void render(
@@ -78,17 +80,19 @@ public class PersonalWrightportRenderer implements ICurioRenderer {
         gauge(mesh, pose, stack);
         mesh.draw(draw, poseStack, pose, light);
         PackPortal.effects(entity, draw, poseStack, partialTicks);
-        poseStack.popPose();
         draw.flush(buffer);
+        FusionCoreWorn.draw(stack, entity, poseStack, buffer, light, PackPortal.seconds(entity, partialTicks));
+        poseStack.popPose();
     }
 
     /**
      * Side strips: one lit cell per energy bar, counted from the bottom, in the placed wrightport's colours: red up
-     * to two bars, yellow up to four, then green. The grey cells behind show the rest.
+     * to two bars, yellow up to four, then green. The grey cells behind show the rest. With a running Fusion Core all are white.
      */
     static void gauge(DroneMesh mesh, DroneMesh.Pose pose, ItemStack stack) {
-        int lit = PortEnergy.itemBars(stack);
-        int color = lit <= 2 ? ENERGY_RED : lit <= 4 ? ENERGY_YELLOW : ENERGY_GREEN;
+        boolean fusion = FusionCore.running(stack);
+        int lit = fusion ? EnergyBars.BARS : PortEnergy.itemBars(stack);
+        int color = fusion ? ENERGY_FUSION : lit <= 2 ? ENERGY_RED : lit <= 4 ? ENERGY_YELLOW : ENERGY_GREEN;
         for (int bar = 1; bar <= EnergyBars.BARS; bar++) {
             int bone = mesh.bone("Energy_" + bar);
             if (bar > lit) {

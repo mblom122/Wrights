@@ -27,6 +27,7 @@ final class DevShotSteps {
 
     static {
         DevShotAssembler.add(STEPS);
+        DevShotStepsFusion.add(STEPS);
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
         STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
@@ -643,7 +644,7 @@ final class DevShotSteps {
         com.wrights.network.BlueprintNetwork.syncLibrary(player);
     }
 
-    private static void wear(ServerPlayer player, BlockPos pos) {
+    static void wear(ServerPlayer player, BlockPos pos) {
         personal(player, pos);
         ItemStack port = player.getItemInHand(InteractionHand.MAIN_HAND).copy();
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

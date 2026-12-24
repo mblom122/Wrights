@@ -211,12 +211,20 @@ final class ResearchMapLayout {
                 }
                 // What builds on something follows it before anything new takes the lane.
                 here.removeIf(this::follow);
+                // A lane that ends in a project with more needs waits: it lies beside those, and a plain chain takes the free lane.
+                here.sort(Comparator.comparing(this::shared));
                 for (Project project : here) {
                     start(project);
                 }
             }
             untangle();
             turns = turns();
+        }
+
+        /** Something of a later age needs it and more, or needs what builds on it and more. */
+        private boolean shared(Project project) {
+            return projects.stream().anyMatch(other -> other.age() > project.age() && other.needs().contains(project.id())
+                    && (other.needs().size() > 1 || shared(other)));
         }
 
         private boolean follow(Project project) {

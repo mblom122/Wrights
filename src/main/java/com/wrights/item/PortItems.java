@@ -11,12 +11,13 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.RecipeType;
 
 import com.wrights.drone.WrightportPlaces;
+import com.wrights.energy.FusionCore;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.research.Research;
 import com.wrights.util.Messages;
 
 /**
- * What a wrightport holds besides wrights: three generator module slots, one fuel slot, and one
+ * What a wrightport holds besides wrights: three module slots, one fuel slot, and one
  * upgrade slot per {@link PortUpgrades.Kind}. A personal wrightport keeps these on the item, and
  * every change is made on the item itself, so the hangar screen never works on a copy that can go
  * stale. A placed Wrightport keeps the same layout in its block entity.
@@ -59,9 +60,10 @@ public final class PortItems {
         } else {
             port.remove(ModDataComponents.PORT_ITEMS.get());
         }
+        FusionCore.changed(port);
     }
 
-    /** The generator kinds this port runs. */
+    /** The kinds of module this port has. */
     public static Set<PortModuleItem.Kind> kinds(ItemStack port) {
         Set<PortModuleItem.Kind> kinds = EnumSet.noneOf(PortModuleItem.Kind.class);
         if (port == null || port.isEmpty() || !port.has(ModDataComponents.PORT_ITEMS.get())) {
@@ -124,6 +126,7 @@ public final class PortItems {
                 return false;
             }
             items.set(slot, ItemStack.EMPTY);
+            FusionCore.removed(port, fitted);
             Messages.actionBar(player, TIP_TAKE, "message.wrights.port_module_removed", fitted.getHoverName());
             hand(player, menu, fitted, shift);
             player.playNotifySound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, player.getSoundSource(), 0.8F, 1.2F);
@@ -147,6 +150,7 @@ public final class PortItems {
                 return false;
             }
             items.set(slot, carried.copy());
+            FusionCore.removed(port, fitted);
             menu.setCarried(fitted);
         } else {
             items.set(slot, carried.split(1));

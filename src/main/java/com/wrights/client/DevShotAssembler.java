@@ -46,7 +46,7 @@ final class DevShotAssembler {
                 Minecraft.getInstance().resizeDisplay();
             }, NOTHING));
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             int index = i;
             steps.put("component_menu_" + index, componentMenu(index, (player, at) -> supply(at, 64)));
             steps.put("component_run_" + index, new Step((player, pos) -> supply(build(player, at(player), 1, false, 6000L), 64), NOTHING, () -> {
@@ -252,7 +252,7 @@ final class DevShotAssembler {
         });
     }
 
-    private static void supply(AdvancedAssemblerBlockEntity bench, int count) {
+    static void supply(AdvancedAssemblerBlockEntity bench, int count) {
         for (int slot = 0; slot < AdvancedAssemblerBlockEntity.SUPPLIES; slot++) {
             var item = bench.supplies().belongs(slot);
             if (item != null) {
@@ -358,7 +358,7 @@ final class DevShotAssembler {
         return bench;
     }
 
-    private static AdvancedAssemblerBlockEntity place(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time, Direction facing) {
+    static AdvancedAssemblerBlockEntity place(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time, Direction facing) {
         var level = player.serverLevel();
         ResearchNode[] nodes = java.util.Arrays.stream(ResearchNode.values()).filter(node -> hyper || node != ResearchNode.ASSEMBLER_HYPER).toArray(ResearchNode[]::new);
         DevShotSteps.research(player, true, nodes);

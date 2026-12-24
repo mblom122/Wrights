@@ -68,6 +68,10 @@ public final class ModItems {
             .stacksTo(16)
             .rarity(Rarity.UNCOMMON), PortModuleItem.Kind.KINETIC));
 
+    public static final DeferredItem<PortModuleItem> FUSION_CORE_MODULE = ITEMS.register("fusion_core_module", () -> new PortModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.EPIC), PortModuleItem.Kind.FUSION));
+
     /** What a Research Lab works through, one at a time: a kind for each age. The Scout sample keeps the name it had before there were ages. */
     public static final List<DeferredItem<ResearchSampleItem>> SAMPLES = samples();
 

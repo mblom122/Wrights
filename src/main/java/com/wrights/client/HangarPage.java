@@ -23,6 +23,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightportPlaces;
+import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.network.BlueprintPayloads;
@@ -32,7 +33,11 @@ import com.wrights.network.BlueprintPayloads.PlacedPort;
 /** The ports a player carries and those they have placed, and the wrights in the chosen one. */
 final class HangarPage implements MenuPage {
     /** A port the player carries. */
-    record Carried(int kind, int index, Component name, Component where, Swarm swarm, long energy, long capacity) {
+    record Carried(int kind, int index, Component name, Component where, Swarm swarm, long energy, long capacity, FusionCore.State core) {
+        Carried(int kind, int index, Component name, Component where, Swarm swarm, long energy, long capacity) {
+            this(kind, index, name, where, swarm, energy, capacity, FusionCore.State.NONE);
+        }
+
     }
 
     private static final Area LIST = new Area(24, 38, 206, 184);
@@ -76,7 +81,7 @@ final class HangarPage implements MenuPage {
                 ItemStack stack = WrightportPlaces.stack(player, spot.kind(), spot.index());
                 Component name = stack.isEmpty() ? Component.translatable("item.wrights.personal_wrightport") : stack.getHoverName();
                 ports.add(new Carried(spot.kind(), spot.index(), name, WrightportPlaces.where(spot), stack.getItem() instanceof PersonalWrightportItem ? Swarm.from(stack) : Swarm.EMPTY,
-                        PortEnergy.itemStored(stack), PortEnergy.itemCapacity(stack)));
+                        PortEnergy.itemStored(stack), PortEnergy.itemCapacity(stack), FusionCore.state(stack)));
             }
         }
         return ports;
@@ -277,9 +282,11 @@ final class HangarPage implements MenuPage {
     private void own(MenuParts parts, Carried port) {
         parts.text(new Area(248, 46, 200, 14), port.name(), 1.3F, HoloStyle.TEXT);
         int percent = port.capacity() <= 0 ? 0 : (int) Math.min(100, port.energy() * 100 / port.capacity());
-        parts.text(new Area(248, 68, 96, 9), Component.translatable("menu.wrights.front_energy", percent + "%"), 0.9F, HoloStyle.LIGHT_CYAN);
-        parts.add("energy", new Area(248, 79, 96, 7), (draw, at, hover) -> draw.bar(at.x(), at.y(), at.w(), at.h(), 10, percent / 100F, HoloStyle.CYAN))
-                .tip(Component.literal(String.format(java.util.Locale.ROOT, "%,d / %,d FE", port.energy(), port.capacity())));
+        boolean free = port.core() == FusionCore.State.RUNNING;
+        Component stored = Component.literal(String.format(java.util.Locale.ROOT, "%,d / %,d FE", port.energy(), port.capacity()));
+        parts.text(new Area(248, 68, 96, 9), Component.translatable("menu.wrights.front_energy", free ? "\u221E" : percent + "%"), 0.9F, free ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+        parts.add("energy", new Area(248, 79, 96, 7), (draw, at, hover) -> draw.bar(at.x(), at.y(), at.w(), at.h(), 10, free ? 1F : percent / 100F, free ? 0xFFFFFFFF : HoloStyle.CYAN))
+                .tip(port.core() == FusionCore.State.NONE ? stored : FusionCore.line(port.core()));
         parts.toggle("range", new Area(354, 72, 96, 16), Component.translatable("menu.wrights.hangar_range"), WrightportBounds.personalShowing(), WrightportBounds::togglePersonal)
                 .tip(Component.translatable("menu.wrights.hangar_range_tip"));
         wrights(parts, port.swarm());

@@ -161,7 +161,7 @@ public final class CellPlacement {
             return skipCell(player, job, entry);
         }
         if (!freePlace(player)) {
-            int cost = com.wrights.energy.PortEnergy.costFor(hand, WrightsConfig.energyCost(job, false, false));
+            int cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, WrightsConfig.energyCost(job, false, false));
             if (cost > 0 && !com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
                 return PlaceResult.ENERGY;
             }
@@ -357,7 +357,7 @@ public final class CellPlacement {
         List<ItemStack> drops = List.of();
         try (JobSupply.Payment charge = new JobSupply.Payment()) {
             if (!free) {
-                int cost = com.wrights.energy.PortEnergy.costFor(hand, WrightsConfig.energyCost(job, clearFirst, mirrorPlace(job)));
+                int cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, WrightsConfig.energyCost(job, clearFirst, mirrorPlace(job)));
                 if (cost > 0) {
                     if (!com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
                         return PlaceResult.ENERGY;

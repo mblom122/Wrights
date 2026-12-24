@@ -100,7 +100,7 @@ public class WrightportMenu extends AbstractContainerMenu {
 
     /**
      * A generator module place, the fuel place or an upgrade place. A module goes in once per port; a
-     * Kinetic Charger only works carried, and an unresearched module is refused. An upgrade place takes
+     * Kinetic Charger and a Fusion Core only work carried, and an unresearched module is refused. An upgrade place takes
      * its own kind, as many as the player's research allows.
      */
     private final class ModuleSlot extends Slot {
@@ -137,7 +137,7 @@ public class WrightportMenu extends AbstractContainerMenu {
                 return com.wrights.item.PortItems.isFuel(stack);
             }
             if (!(stack.getItem() instanceof com.wrights.item.PortModuleItem module)
-                    || module.kind() == com.wrights.item.PortModuleItem.Kind.KINETIC) {
+                    || module.kind().carriedOnly()) {
                 return false;
             }
             if (!com.wrights.research.Research.has(player, com.wrights.item.PortModuleItem.research(module.kind()))) {

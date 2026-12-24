@@ -71,6 +71,11 @@ public final class OreScan {
         return state.is(Tags.Blocks.ORES);
     }
 
+    /** Forge Energy a pulse costs this player now. Nothing in creative mode or with a running Fusion Core. */
+    public static int cost(net.minecraft.world.entity.player.Player player) {
+        return FreeWork.of(player) || com.wrights.energy.FusionCore.pays(player) ? 0 : WrightsConfig.scanEnergy();
+    }
+
     public static void scan(ServerPlayer player) {
         if (player == null || WrightsConfig.refuse(player, WrightsConfig.allowScan())
                 || com.wrights.research.Research.refuse(player, com.wrights.research.ResearchNode.SCANNING)) {
@@ -87,7 +92,7 @@ public final class OreScan {
             Messages.actionBar(player, "message.wrights.scan_wait");
             return;
         }
-        int cost = FreeWork.of(player) ? 0 : WrightsConfig.scanEnergy();
+        int cost = cost(player);
         if (!PortEnergy.spend(player, cost)) {
             Messages.actionBar(player, "message.wrights.scan_no_energy", PortEnergy.fe(cost));
             return;

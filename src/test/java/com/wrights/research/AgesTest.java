@@ -24,7 +24,7 @@ class AgesTest {
                 EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2),
                 EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
                         ADVANCED_ASSEMBLER),
-                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER));
+                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE));
         int all = 0;
         for (int age = 1; age <= Ages.LAST; age++) {
             assertEquals(ages.get(age - 1), new HashSet<>(ofAge(age)), "age " + age);
@@ -58,7 +58,8 @@ class AgesTest {
     void aProjectOpensTheOnesThatNeedIt() {
         assertEquals(List.of(CHASSIS_VECTOR, ASSEMBLER_FAST_1), CHASSIS_RANGER.opens());
         assertEquals(List.of(SCANNING), MINING.opens());
-        assertTrue(CORE_APEX.opens().isEmpty());
+        assertEquals(List.of(FUSION_CORE), CORE_APEX.opens());
+        assertTrue(FUSION_CORE.opens().isEmpty());
     }
 
     @Test
@@ -80,7 +81,8 @@ class AgesTest {
         assertEquals(34, RESEARCH_LAB.ordinal());
         assertEquals(35, ADVANCED_ASSEMBLER.ordinal());
         assertEquals(36, ASSEMBLER_HYPER.ordinal());
-        assertEquals(count() - 1, ASSEMBLER_HYPER.ordinal());
+        assertEquals(37, FUSION_CORE.ordinal());
+        assertEquals(count() - 1, FUSION_CORE.ordinal());
         assertEquals(0, SHAPE.ordinal());
         assertEquals(7, CHASSIS_RANGER.ordinal());
         assertEquals(25, PERSONAL_PORT.ordinal());

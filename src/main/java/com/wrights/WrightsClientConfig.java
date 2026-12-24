@@ -371,6 +371,12 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.BooleanValue MENU_RETURN = BUILDER
             .comment("The menu key opens the page you had open last, instead of the front page")
             .define("menuReturn", false);
+    public static final ModConfigSpec.BooleanValue FUSION_CORE_WORN = BUILDER
+            .comment("Show the Fusion Core on the chest of players who wear a Personal Wrightport with one.")
+            .define("fusionCoreWorn", true);
+    public static final ModConfigSpec.IntValue FUSION_CORE_DISTANCE = BUILDER
+            .comment("How many pixels further out from the chest the Fusion Core sits. It moves out by itself over a chestplate. Raise this if other armor covers it.")
+            .defineInRange("fusionCoreDistance", 0, 0, 4);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 

@@ -10,7 +10,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.energy.PortEnergy;
-import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
 
 /**
@@ -47,7 +46,7 @@ public class MineTweakScreen extends QuickEditScreen {
                 stepper("menu.wrights.mine_headroom", 3, 9, WrightsClientConfig::stairsHeight, WrightsClientConfig::setStairsHeight);
             }
             case MineTool.SCAN -> {
-                int cost = FreeWork.of(this.minecraft.player) ? 0 : WrightsConfig.scanEnergy();
+                int cost = com.wrights.blueprint.OreScan.cost(this.minecraft.player);
                 info(cost > 0
                         ? Component.translatable("menu.wrights.mine_scan_pulse", PortEnergy.fe(cost), WrightsConfig.scanRadius())
                         : Component.translatable("menu.wrights.mine_scan_pulse_free", WrightsConfig.scanRadius()), null, null);

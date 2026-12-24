@@ -41,6 +41,7 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.SOLAR_MODULE.get());
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());
+                output.accept(ModItems.FUSION_CORE_MODULE.get());
                 output.accept(ModBlocks.WRIGHTPORT_ITEM.get());
                 output.accept(ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
                 output.accept(ModBlocks.RESEARCH_LAB_ITEM.get());

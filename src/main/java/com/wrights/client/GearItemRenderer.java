@@ -16,6 +16,8 @@ import net.minecraft.world.item.ItemStack;
 public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
     /** Bone that turns: the kinetic module's flywheel and the scanning module's sensor arm. */
     private static final String SPIN = "Spin";
+    /** What the Fusion Core plays, as the Apex Power Core does. The other meshes have no animation by that name. */
+    private static final String PULSE = "pulse";
     private static final float SPIN_DEGREES_PER_SECOND = 60.0F;
     /** Bones of the blueprint and the folder: their plans with and without anything stored. */
     private static final String EMPTY = "Empty";
@@ -42,9 +44,10 @@ public final class GearItemRenderer extends BlockEntityWithoutLevelRenderer {
         draw.flush(buffers);
     }
 
-    /** Its turning part where the clock says, and only the plans and lamps that belong to its state. */
+    /** Its turning part and its pulse where the clock says, and only the plans and lamps that belong to its state. */
     static void rest(DroneMesh mesh, DroneMesh.Pose p, boolean filled, double seconds) {
         p.rotate(mesh.bone(SPIN), 0.0F, (float) (seconds * SPIN_DEGREES_PER_SECOND % 360.0), 0.0F);
+        mesh.animate(p, PULSE, seconds, 1.0F);
         p.hide(mesh.bone(filled ? EMPTY : FILLED));
         p.hide(mesh.bone(BasicAssemblerRenderer.BONE + "lamp_lit"));
         BasicLabRenderer.lamp(mesh, p, false);

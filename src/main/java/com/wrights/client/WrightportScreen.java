@@ -225,6 +225,7 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
             case SOLAR -> "sun";
             case FUEL -> "flame";
             case KINETIC -> "kinetic";
+            case FUSION -> "fusion";
         };
     }
 
@@ -233,6 +234,7 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
             case SOLAR -> PixelUi.YELLOW;
             case FUEL -> PixelUi.ORANGE;
             case KINETIC -> PixelUi.GREEN;
+            case FUSION -> PixelUi.CYAN;
         };
     }
 
@@ -241,6 +243,7 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
             case SOLAR -> "SOLAR";
             case FUEL -> "FUEL";
             case KINETIC -> "KINETIC";
+            case FUSION -> "FUSION";
         };
     }
 

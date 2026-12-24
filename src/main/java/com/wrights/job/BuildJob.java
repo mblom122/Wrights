@@ -419,6 +419,13 @@ public final class BuildJob {
         return List.copyOf(crewUnits);
     }
 
+    /** The wright, by its id in its port, that this hand is; null when it is not known. */
+    @Nullable
+    public UUID unitOf(Hand hand) {
+        int at = hands.indexOf(hand);
+        return at >= 0 && at < crewUnits.size() ? crewUnits.get(at) : null;
+    }
+
     public void setCrewUnits(List<UUID> ids) {
         crewUnits.clear();
         if (ids != null) {

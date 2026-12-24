@@ -73,7 +73,10 @@ public enum ResearchNode {
 
     /** The Advanced Assembler, and how fast it works. */
     ADVANCED_ASSEMBLER("advanced_assembler", Branch.WRIGHTS, 4, Group.TOOLS, 0, 16, CHASSIS_VECTOR),
-    ASSEMBLER_HYPER("assembler_hyper", Branch.WRIGHTS, 5, Group.TOOLS, 0, 24, ADVANCED_ASSEMBLER, CHASSIS_APEX);
+    ASSEMBLER_HYPER("assembler_hyper", Branch.WRIGHTS, 5, Group.TOOLS, 0, 24, ADVANCED_ASSEMBLER, CHASSIS_APEX),
+
+    /** The Fusion Core for the Personal Wrightport ({@code FusionCore}). */
+    FUSION_CORE("fusion_core", Branch.PORTS, 5, Group.PORT_MODULE, 0, 64, SOLAR, KINETIC, ENERGY_UPGRADE_3, CORE_APEX);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {

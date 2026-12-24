@@ -43,6 +43,12 @@
   - An Upgrade Kit no longer takes the kit of the tier below.
   - The new items open together with the parts they are used in. Copper Plating is open from the start.
   - Parts, kits and wrights you already have work as before.
+- **New module: Fusion Core.** Put it in your Personal Wrightport and fill the port once. The core starts, uses none of the charge, and from then on the wrights from that port build, mine and scan for free.
+  - It is made in the Advanced Assembler, in the Components tab.
+  - Research it in the Apex age. It takes 64 Apex samples, and needs the Solar Module, the Kinetic Charger, Energy Upgrades III and the Apex Power Core first.
+  - You wear it on your chest, with straps and cables to the port. It is dark until it starts. Over a chestplate it moves out by itself. `fusionCoreWorn` hides it and `fusionCoreDistance` moves it further out.
+  - Take the core out and it stops. Fill the port again to start it again. It never charges the port, items or machines, and a placed Wrightport does not take it.
+  - Servers can turn it off with `fusionCore`.
 - **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it. When the strips turn violet it is ready: right-click with an empty hand to take it.
   - Research the Advanced Assembler or a Tempest part to make it.
   - It takes power from your own Wrightport when it stands right beside it, but always leaves half for your wrights. A cable works too.

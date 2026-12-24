@@ -30,6 +30,7 @@ record ResearchPicture(String tool, String item) {
             case PERSONAL_PORT -> item("personal_wrightport");
             case SOLAR -> item("solar_module");
             case KINETIC -> item("kinetic_module");
+            case FUSION_CORE -> item("fusion_core_module");
             case ENERGY_UPGRADE_1, ENERGY_UPGRADE_2, ENERGY_UPGRADE_3 -> item("energy_upgrade");
             case BAY_UPGRADE_1, BAY_UPGRADE_2, BAY_UPGRADE_3 -> item("bay_upgrade");
             case CHASSIS_RANGER, CHASSIS_VECTOR, CHASSIS_TEMPEST, CHASSIS_APEX -> item("chassis_mk" + node.tier());

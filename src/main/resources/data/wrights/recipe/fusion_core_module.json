@@ -1,0 +1,42 @@
+{
+  "type": "wrights:advanced_assembler",
+  "tier": 5,
+  "ingredients": [
+    {
+      "id": "wrights:core_mk5",
+      "count": 1
+    },
+    {
+      "id": "wrights:solar_module",
+      "count": 1
+    },
+    {
+      "id": "wrights:fuel_module",
+      "count": 1
+    },
+    {
+      "id": "wrights:kinetic_module",
+      "count": 1
+    },
+    {
+      "id": "wrights:netherite_plating",
+      "count": 4
+    },
+    {
+      "id": "wrights:lift_coil",
+      "count": 4
+    },
+    {
+      "id": "wrights:resonance_crystal",
+      "count": 4
+    },
+    {
+      "id": "minecraft:nether_star",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "wrights:fusion_core_module",
+    "count": 1
+  }
+}

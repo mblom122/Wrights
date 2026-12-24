@@ -16,6 +16,8 @@ import net.minecraft.network.chat.Component;
 final class EnergyCell {
     private static final int EMPTY = PixelUi.rgb(14, 24, 28);
     private static final int BASE = PixelUi.rgb(10, 20, 24);
+    private static final int FUSION = PixelUi.rgb(206, 226, 234);
+    static final String INFINITY = "\u221E";
     private static final int RING_CELLS = 27;
     private static final double RING_START = 135.0D;
     private static final double RING_SWEEP = 270.0D;
@@ -118,6 +120,16 @@ final class EnergyCell {
         }
     }
 
+    /** The ring with a running Fusion Core: every cell lit in white, with the shine still going round. */
+    static void fusionRing(GuiGraphics graphics, int cx, int cy, int r0, int r1, double t) {
+        int[] pixels = ringPixels(r0, r1);
+        for (int i = 0; i < pixels.length; i += 3) {
+            int x = cx + pixels[i];
+            int y = cy + pixels[i + 1];
+            graphics.fill(x, y, x + 1, y + 1, fill(FUSION, 1.0F, pixels[i + 2] / (float) (RING_CELLS - 1), t));
+        }
+    }
+
     private static int[] ringPixels(int r0, int r1) {
         if (r0 == ringR0 && r1 == ringR1) {
             return ringPixels;
@@ -162,6 +174,11 @@ final class EnergyCell {
         String text = Math.round(level * 100.0F) + "%";
         int color = color(level, 1.0F);
         graphics.drawString(font, text, x + (w - font.width(text)) / 2 + 1, y + 2, color, false);
+    }
+
+    /** An infinity sign on the LCD instead of the percent. */
+    static void fusionReadout(GuiGraphics graphics, Font font, int x, int y, int w) {
+        graphics.drawString(font, INFINITY, x + (w - font.width(INFINITY)) / 2 + 1, y + 2, PixelUi.WHITE, false);
     }
 
     static List<Component> tooltip(int stored, int capacity) {

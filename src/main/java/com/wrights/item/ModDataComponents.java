@@ -96,6 +96,12 @@ public final class ModDataComponents {
                     .persistent(PortBurn.CODEC)
                     .networkSynchronized(PortBurn.STREAM_CODEC));
 
+    /** On a personal wrightport whose Fusion Core has started. Gone again when the core is taken out. See {@link com.wrights.energy.FusionCore}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> FUSION_LIT =
+            DATA_COMPONENTS.registerComponentType("fusion_lit", builder -> builder
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL));
+
     private ModDataComponents() {
     }
 }

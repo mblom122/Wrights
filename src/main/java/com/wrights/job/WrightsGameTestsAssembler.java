@@ -1065,7 +1065,7 @@ public final class WrightsGameTestsAssembler {
                 ModItems.RESONANCE_CRYSTAL.get(), 4, PartSlot.CORE.item(3), 1);
     }
 
-    /** Each of the four from what a player Shift-clicks in, ordered with the screen's own buttons. */
+    /** Each of them from what a player Shift-clicks in, ordered with the screen's own buttons. */
     @GameTest(template = "test_empty")
     public static void everyComponentIsMadeByHand(GameTestHelper helper) {
         online(helper, player -> {
@@ -1171,10 +1171,10 @@ public final class WrightsGameTestsAssembler {
             new AssemblerRecipe.Serializer().streamCodec().encode(buffer, eight);
             var sent = new AssemblerRecipe.Serializer().streamCodec().decode(buffer);
             helper.assertTrue(sent.takes().size() == 8 && sent.needs().equals(eight.needs()) && ItemStack.matches(sent.makes(), eight.makes()), "Changed on the way to the player");
-            feed(helper, assembler, Items.NETHER_STAR, 1);
+            feed(helper, assembler, Items.CLOCK, 1);
             recipes.replaceRecipes(before);
             run(assembler, 25);
-            helper.assertTrue(AdvancedAssemblerBlockEntity.count(assembler.wrights(), Items.NETHER_STAR) == 1, "A material of a recipe that is gone did not come out");
+            helper.assertTrue(AdvancedAssemblerBlockEntity.count(assembler.wrights(), Items.CLOCK) == 1, "A material of a recipe that is gone did not come out");
         } finally {
             recipes.replaceRecipes(before);
         }

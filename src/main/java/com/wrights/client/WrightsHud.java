@@ -655,7 +655,7 @@ public final class WrightsHud {
                 return Component.translatable("hud.wrights.mine_ores_none");
             }
             Minecraft minecraft = Minecraft.getInstance();
-            int cost = com.wrights.item.FreeWork.of(minecraft.player) ? 0 : WrightsConfig.scanEnergy();
+            int cost = com.wrights.blueprint.OreScan.cost(minecraft.player);
             return Component.translatable("hud.wrights.mine_scan_ready", com.wrights.energy.PortEnergy.fe(cost), WrightsConfig.scanRadius());
         }
         if (MineTool.stairs()) {

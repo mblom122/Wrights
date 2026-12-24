@@ -5,8 +5,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -28,6 +31,8 @@ public final class DroneMesh {
     public static final int UNSHADED = 4;
     /** Added on top of what is behind it (light), with alpha already multiplied into the texture. */
     public static final int ADDITIVE = 8;
+    /** Soft light: drawn after everything else, full bright, and never hides what is behind it. */
+    public static final int LIGHT = 16;
     /** Floats per quad: the normal, then four corners of x, y, z, u, v. */
     static final int QUAD = 23;
 
@@ -92,6 +97,16 @@ public final class DroneMesh {
             for (int i = 0; i < 3; i++) {
                 this.scale[bone * 3 + i] *= factor;
             }
+        }
+
+        /** Moves the bone and its children, in pixels. */
+        public void move(int bone, float x, float y, float z) {
+            if (bone < 0) {
+                return;
+            }
+            this.position[bone * 3] += x;
+            this.position[bone * 3 + 1] += y;
+            this.position[bone * 3 + 2] += z;
         }
 
         /** Multiplies the bone's own quads, not its children's, by an ARGB colour. */
@@ -201,6 +216,42 @@ public final class DroneMesh {
             }
             this.animations.put(entry.getKey(), new Animation(a.get("length").getAsFloat(), a.get("loop").getAsBoolean(), channels));
         }
+    }
+
+    private DroneMesh(DroneMesh from, Bone[] bones) {
+        this.textures = from.textures;
+        this.frames = from.frames;
+        this.bones = bones;
+        this.roots = from.roots;
+        this.boneIndex.putAll(from.boneIndex);
+        this.animations.putAll(from.animations);
+    }
+
+    /** A copy with every corner of the bones called {@code names} moved by {@code bend}, which changes the point it is given. */
+    DroneMesh bent(Set<String> names, Consumer<Vector3f> bend) {
+        Bone[] out = this.bones.clone();
+        Vector3f point = new Vector3f();
+        for (int i = 0; i < out.length; i++) {
+            Bone bone = out[i];
+            if (!names.contains(bone.name())) {
+                continue;
+            }
+            Batch[] batches = new Batch[bone.batches().length];
+            for (int b = 0; b < batches.length; b++) {
+                float[] quads = bone.batches()[b].quads().clone();
+                for (int at = 0; at < quads.length; at += QUAD) {
+                    for (int corner = at + 3; corner < at + QUAD; corner += 5) {
+                        bend.accept(point.set(quads[corner], quads[corner + 1], quads[corner + 2]));
+                        quads[corner] = point.x;
+                        quads[corner + 1] = point.y;
+                        quads[corner + 2] = point.z;
+                    }
+                }
+                batches[b] = new Batch(bone.batches()[b].texture(), bone.batches()[b].layer(), quads);
+            }
+            out[i] = new Bone(bone.name(), bone.parent(), bone.px(), bone.py(), bone.pz(), bone.rx(), bone.ry(), bone.rz(), bone.children(), batches);
+        }
+        return new DroneMesh(this, out);
     }
 
     /** A name with a folder in it is another model's texture, as "block/research_lab/body". */

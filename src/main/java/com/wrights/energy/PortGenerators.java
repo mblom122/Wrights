@@ -74,7 +74,9 @@ public final class PortGenerators {
             }
             // A port from when ports had tiers gets the upgrades its tier stood for, in its slots.
             boolean migrated = PortUpgrades.migrate(port);
-            if (run(player, port, moved) || migrated) {
+            // Filling it lights the core at once; this is for a port that was full before the core could start.
+            boolean lit = FusionCore.ignite(port);
+            if (run(player, port, moved) || migrated || lit) {
                 WrightportPlaces.touch(player, spot.kind(), spot.index());
             }
         }

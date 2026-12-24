@@ -44,7 +44,8 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     static final String ASSEMBLER_ADVANCED = "assembler_advanced";
     /** Items with a mesh of their own, named by item id (art/tools/export_items.py). */
     private static final List<String> GEAR = List.of("fuel_module", "solar_module", "kinetic_module", "scanning_module",
-            "energy_upgrade", "bay_upgrade", "blueprint", "blueprint_folder", "research_lab", "basic_research_lab");
+            "energy_upgrade", "bay_upgrade", "blueprint", "blueprint_folder", "research_lab", "basic_research_lab", "fusion_core_module",
+            FusionCoreWorn.MESH);
     /** File prefix per tier, Scout to Apex. */
     private static final String[] TIERS = {"scout", "ranger", "vector", "tempest", "apex"};
 

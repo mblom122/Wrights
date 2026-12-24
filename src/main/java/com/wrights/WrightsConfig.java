@@ -427,6 +427,11 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue KINETIC_ENERGY = BUILDER
             .comment("Forge Energy a Kinetic Charger Module makes for each block the player moves.")
             .defineInRange("kineticEnergyPerBlock", 25, 0, 1_000_000);
+    public static final ModConfigSpec.BooleanValue FUSION_CORE = BUILDER
+            .comment(
+                    "A Fusion Core in a personal wrightport starts when the port is full, and from then on the wrights of that port work without Forge Energy.",
+                    "When false, a Fusion Core does nothing and says so.")
+            .define("fusionCore", true);
 
     static {
         BUILDER.pop();
@@ -601,6 +606,11 @@ public final class WrightsConfig {
 
     public static int kineticEnergy() {
         return read(ENERGY, true) ? read(KINETIC_ENERGY, 25) : 0;
+    }
+
+    /** Whether Fusion Cores work on this server. */
+    public static boolean fusionCore() {
+        return read(FUSION_CORE, true);
     }
 
     /** 0 when it needs none, as when energy is switched off for the whole mod. What it really uses is in {@link com.wrights.block.GrowerPrice}. */

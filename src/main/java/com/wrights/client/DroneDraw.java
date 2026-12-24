@@ -20,7 +20,7 @@ import net.minecraft.util.FastColor;
 
 /**
  * Collects the quads of one drone draw and sends them grouped by texture: first all solid and cut-out quads,
- * then the translucent ones and last the additive light, so glow and beams blend over the finished hull. Animated textures (vertical strips
+ * then the translucent ones, the additive light and last the soft light, so glow and beams blend over the finished hull. Animated textures (vertical strips
  * of square frames) play at 20 frames a second, as in Blockbench. A {@link #hologram} draw sends every quad see-through and full bright
  * in one colour instead, on {@link HoloTextures} copies that outline every face, for the Research Lab's projector.
  */
@@ -30,13 +30,18 @@ public final class DroneDraw {
     private static final int SOLID_PASS = 0;
     private static final int TRANSLUCENT_PASS = 1;
     private static final int ADDITIVE_PASS = 2;
-    private static final int HOLOGRAM_PASS = 3;
+    private static final int LIGHT_PASS = 3;
+    private static final int HOLOGRAM_PASS = 4;
+    /** What is left of a glowing part that is switched off. */
+    private static final int UNLIT = 0xFF56616B;
 
     private record Key(ResourceLocation texture, int pass) {
         RenderType type() {
             return switch (this.pass) {
                 case TRANSLUCENT_PASS -> RenderType.entityTranslucent(this.texture);
                 case ADDITIVE_PASS -> RenderType.eyes(this.texture);
+                // Writes no depth, so what lies behind the light still shows.
+                case LIGHT_PASS -> RenderType.entityTranslucentEmissive(this.texture);
                 case HOLOGRAM_PASS -> RenderType.entityTranslucentEmissive(HoloTextures.texture(this.texture));
                 default -> RenderType.entityCutoutNoCull(this.texture);
             };
@@ -52,6 +57,7 @@ public final class DroneDraw {
     /** Multiplies each bone's own tint: -1 (white) for a normal draw, the glow colour for a hologram. */
     private final int color;
     private final boolean hologram;
+    private boolean unlit;
 
     /** @param seconds clock for animated textures */
     public DroneDraw(double seconds) {
@@ -69,19 +75,28 @@ public final class DroneDraw {
         return new DroneDraw(seconds, argb, true);
     }
 
+    /** Draws the glowing parts dark, in the light of the place, like a lamp that is off. */
+    public DroneDraw unlit() {
+        this.unlit = true;
+        return this;
+    }
+
     void add(DroneMesh mesh, DroneMesh.Batch batch, PoseStack.Pose pose, int light, int color) {
         int layer = batch.layer();
         int frames = mesh.frames[batch.texture()];
         int frame = frames > 1 ? (int) Math.floorMod((long) Math.floor(this.seconds * FRAMES_PER_SECOND), (long) frames) : 0;
         int pass = this.hologram ? HOLOGRAM_PASS
-                : (layer & DroneMesh.ADDITIVE) != 0 ? ADDITIVE_PASS : (layer & DroneMesh.TRANSLUCENT) != 0 ? TRANSLUCENT_PASS : SOLID_PASS;
+                : (layer & DroneMesh.LIGHT) != 0 ? LIGHT_PASS : (layer & DroneMesh.ADDITIVE) != 0 ? ADDITIVE_PASS : (layer & DroneMesh.TRANSLUCENT) != 0 ? TRANSLUCENT_PASS : SOLID_PASS;
         if (this.hologram) {
             HoloTextures.trace(mesh.textures[batch.texture()], frames, batch.quads());
         }
+        boolean glow = (layer & DroneMesh.GLOW) != 0;
+        boolean dark = this.unlit && glow;
         Key key = new Key(mesh.textures[batch.texture()], pass);
         this.buckets.computeIfAbsent(key, k -> new ArrayList<>()).add(new Entry(new Matrix4f(pose.pose()), new Matrix3f(pose.normal()),
-                batch.quads(), (layer & DroneMesh.GLOW) != 0 ? PartModels.FULL_BRIGHT : light,
-                (layer & DroneMesh.UNSHADED) != 0, (float) frame / frames, 1.0F / frames, color));
+                batch.quads(), glow && !dark ? PartModels.FULL_BRIGHT : light,
+                (layer & DroneMesh.UNSHADED) != 0, (float) frame / frames, 1.0F / frames,
+                dark ? FastColor.ARGB32.multiply(color, UNLIT) : color));
     }
 
     /** Sends everything queued so far and empties the queue. */
