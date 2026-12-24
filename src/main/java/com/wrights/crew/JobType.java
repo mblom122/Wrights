@@ -8,7 +8,8 @@ import com.wrights.schematic.Schematic;
 
 /**
  * The kinds of job a player can choose wrights for. A new kind of job is one more line here, with its test for which
- * jobs are of that kind, and its name and picture under {@code menu.wrights.crew_job_<id>} and in CrewArt.
+ * jobs are of that kind, and its name and picture under {@code menu.wrights.crew_job_<id>} and
+ * in CrewWrights.icon. The page lists what is in {@link #SHOWN}.
  * The first line a job fits is its kind. The id is what is saved, so it never changes.
  */
 public enum JobType {

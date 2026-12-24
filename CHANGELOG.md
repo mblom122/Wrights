@@ -50,6 +50,7 @@
   - A job for only some wrights waits when they are away, and says who it waits for.
   - Turn on Ask me each time to pick when a job starts. A job that is going has its own choice under Who does it.
   - Wrights without a name now have a short one, so you can tell them apart. Renaming works as before.
+  - When a digging job is done it also says how many blocks were already gone, so the numbers add up.
   - A Wrightport without a chest no longer stops a job that wrights from another port can do.
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.

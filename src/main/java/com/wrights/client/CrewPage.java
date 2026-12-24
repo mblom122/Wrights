@@ -38,6 +38,11 @@ final class CrewPage implements MenuPage {
     private static final int NAME_W = 104;
     private static final int COLUMN_W = 53;
     private static final int TABLE_ROW = 20;
+    /** So many kinds of job at a time in the table. A click shows the next ones. */
+    private static final int COLUMNS = 6;
+    private static final Area KINDS = new Area(24, 56, 162, 166);
+    private static final int KIND_ROW = 28;
+    private static final Area MAY = new Area(272, 138, 172, 60);
     private static final int ROW = 24;
     private static final int MOVE_ROW = 19;
 
@@ -50,9 +55,14 @@ final class CrewPage implements MenuPage {
     private int scroll;
     private int moveScroll;
     private int tableScroll;
+    private int kindScroll;
+    private int mayScroll;
+    private int tablePage;
     /** What was looked at last, also after the page has been closed. */
     private static View view = View.WRIGHTS;
     private static JobType kind = JobType.BUILD;
+    /** Tests and pictures put more in, to see that there is room for them. */
+    static List<JobType> kinds = JobType.SHOWN;
     /** The wright's card shows what it may do, or where it can go now. */
     private boolean goes;
     private final CrewPicker picker = new CrewPicker();
@@ -101,11 +111,18 @@ final class CrewPage implements MenuPage {
     // ------------------------------------------------------------------ who does which kind of job
 
     private void jobs(MenuParts parts) {
-        for (int i = 0; i < JobType.SHOWN.size(); i++) {
-            JobType type = JobType.SHOWN.get(i);
+        int content = kinds.size() * KIND_ROW - 2;
+        kindScroll = Mth.clamp(kindScroll, 0, Math.max(0, content - KINDS.h()));
+        parts.scroll(KINDS, content, kindScroll, KIND_ROW, value -> kindScroll = value);
+        for (int i = 0; i < kinds.size(); i++) {
+            int y = KINDS.y() + i * KIND_ROW - kindScroll;
+            if (y + KIND_ROW <= KINDS.y() || y >= KINDS.y() + KINDS.h()) {
+                continue;
+            }
+            JobType type = kinds.get(i);
             CrewChoice choice = CrewState.choice(type);
             Component brief = CrewPicker.brief(choice);
-            parts.add("job/" + type.id(), new Area(24, 56 + i * 28, 162, 26), (draw, at, hover) -> {
+            parts.add("job/" + type.id(), new Area(KINDS.x(), y, KINDS.w(), KIND_ROW - 2), (draw, at, hover) -> {
                 draw.button(at.x(), at.y(), at.w(), at.h(), type == kind, hover);
                 draw.icon(CrewWrights.icon(type) + "_c", at.x() + 4, at.y() + 3, 24, 20, type == kind ? 1.3F : 1F);
                 draw.text(CrewWrights.name(type), at.x() + 33, at.y() + 4, at.w() - 48, 0.95F, HoloStyle.TEXT);
@@ -116,6 +133,7 @@ final class CrewPage implements MenuPage {
                 picker.reset();
             }).tip(brief);
         }
+        parts.clip(null);
         CrewChoice now = CrewState.choice(kind);
         parts.text(new Area(PICK.x(), 58, PICK.w(), 10), CrewWrights.question(kind), 1.1F, HoloStyle.TEXT);
         picker.parts(parts, PICK, now, choice -> set(kind, choice), lock.get());
@@ -127,7 +145,7 @@ final class CrewPage implements MenuPage {
 
     private void table(MenuParts parts) {
         Set<UUID> also = new LinkedHashSet<>();
-        for (JobType type : JobType.SHOWN) {
+        for (JobType type : kinds) {
             also.addAll(CrewState.choice(type).chosen());
             also.addAll(CrewState.choice(type).never());
         }
@@ -136,8 +154,15 @@ final class CrewPage implements MenuPage {
             parts.centered(new Area(24, 120, 432, 10), Component.translatable("menu.wrights.front_none"), 1F, HoloStyle.MUTED);
             return;
         }
-        for (int i = 0; i < JobType.SHOWN.size(); i++) {
-            JobType type = JobType.SHOWN.get(i);
+        int pages = Math.ceilDiv(kinds.size(), COLUMNS);
+        tablePage = Mth.clamp(tablePage, 0, pages - 1);
+        List<JobType> shown = kinds.subList(tablePage * COLUMNS, Math.min(kinds.size(), (tablePage + 1) * COLUMNS));
+        if (pages > 1) {
+            boolean last = tablePage == pages - 1;
+            parts.button("more", new Area(24, 54, NAME_W - 8, 20), Component.translatable(last ? "menu.wrights.crew_table_first" : "menu.wrights.crew_table_more"), false, () -> tablePage = last ? 0 : tablePage + 1);
+        }
+        for (int i = 0; i < shown.size(); i++) {
+            JobType type = shown.get(i);
             parts.add("head/" + type.id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, 54, COLUMN_W - 2, 23), (draw, at, hover) -> {
                 draw.icon(CrewWrights.icon(type) + "_c", at.x() + at.w() / 2F - 8, at.y(), 16, 13, 1F);
                 draw.centered(CrewWrights.name(type), at.x() + at.w() / 2F, at.y() + 14, at.w(), 0.8F, HoloStyle.LIGHT_CYAN);
@@ -155,8 +180,8 @@ final class CrewPage implements MenuPage {
             parts.add("name/" + member.id(), new Area(TABLE.x(), y + 5, NAME_W - 6, 9), (draw, at, hover) ->
                     draw.text(draw.cut(member.name().getString(), at.w(), 0.9F), at.x(), at.y(), at.w(), 0.9F, member.here() ? HoloStyle.TEXT : HoloStyle.MUTED))
                     .tip(member.here() ? member.name() : member.name().copy().append("\n").append(Component.translatable("menu.wrights.crew_away")));
-            for (int i = 0; i < JobType.SHOWN.size(); i++) {
-                box(parts, "box/" + member.id() + "/" + JobType.SHOWN.get(i).id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, y, COLUMN_W - 4, TABLE_ROW - 2), member.id(), JobType.SHOWN.get(i), null);
+            for (int i = 0; i < shown.size(); i++) {
+                box(parts, "box/" + member.id() + "/" + shown.get(i).id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, y, COLUMN_W - 4, TABLE_ROW - 2), member.id(), shown.get(i), null);
             }
         }
         parts.clip(null);
@@ -223,7 +248,7 @@ final class CrewPage implements MenuPage {
             draw.graphics.flush();
             AgePage.wright(draw.graphics, Math.max(1, wright.tier()), 301, 87, 44, LightTexture.FULL_BRIGHT);
         });
-        parts.name(new Area(336, 60, 114, 10), wright.name().getString(), 1F, HoloStyle.TEXT).tip(wright.name());
+        parts.name(new Area(336, 60, 114, 10), wright.name(), 1F, HoloStyle.TEXT).tip(wright.name());
         if (wright.tierName() != null) {
             parts.text(new Area(336, 71, 114, 9), wright.tierName(), 0.9F, HoloStyle.MUTED);
         }
@@ -252,15 +277,22 @@ final class CrewPage implements MenuPage {
         }
     }
 
-    /** Its six kinds of job, and one click for all of them. */
+    /** Its kinds of job, and one click for all of them. */
     private void may(MenuParts parts, UUID wright) {
-        for (int i = 0; i < JobType.SHOWN.size(); i++) {
-            JobType type = JobType.SHOWN.get(i);
-            box(parts, "may/" + type.id(), new Area(272 + i % 2 * 87, 138 + i / 2 * 20, 85, 18), wright, type, CrewWrights.name(type));
+        int content = Math.ceilDiv(kinds.size(), 2) * 20 - 2;
+        mayScroll = Mth.clamp(mayScroll, 0, Math.max(0, content - MAY.h()));
+        parts.scroll(MAY, content, mayScroll, 20, value -> mayScroll = value);
+        for (int i = 0; i < kinds.size(); i++) {
+            int y = MAY.y() + i / 2 * 20 - mayScroll;
+            if (y + 18 > MAY.y() && y < MAY.y() + MAY.h()) {
+                JobType type = kinds.get(i);
+                box(parts, "may/" + type.id(), new Area(MAY.x() + i % 2 * 87, y, 85, 18), wright, type, CrewWrights.name(type));
+            }
         }
-        boolean all = JobType.SHOWN.stream().allMatch(type -> CrewState.choice(type).first(wright));
+        parts.clip(null);
+        boolean all = kinds.stream().allMatch(type -> CrewState.choice(type).first(wright));
         parts.button("all", new Area(272, 200, 172, 18), Component.translatable("menu.wrights.crew_all"), all, () -> {
-            for (JobType type : JobType.SHOWN) {
+            for (JobType type : kinds) {
                 CrewChoice choice = CrewState.choice(type);
                 if (all || !choice.first(wright)) {
                     set(type, choice.withPart(wright, all ? CrewChoice.Part.HELP : choice.works() == CrewChoice.Mode.ONLY ? CrewChoice.Part.ONLY : CrewChoice.Part.FIRST));

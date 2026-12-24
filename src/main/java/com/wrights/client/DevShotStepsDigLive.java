@@ -32,7 +32,7 @@ import com.wrights.schematic.Schematic;
 
 /** Wrights that really dig a small wall, a row of pictures of each way, with what is left and what the chest got in the log. */
 final class DevShotStepsDigLive {
-    /** One picture each half second, for eleven seconds. */
+    /** One picture each half second, for eleven seconds or until the job is done. */
     private static final int SHOTS = 22;
     private static final int EVERY = 10;
 
@@ -104,6 +104,7 @@ final class DevShotStepsDigLive {
     }
 
     private static void note(ServerPlayer player, String name, int shot) {
+        DevShots.burstHolds = com.wrights.schematic.SchematicLibrary.get(player.getServer()).jobsFor(player.getUUID()).stream().anyMatch(job -> job.mining() && !job.finished());
         ServerLevel level = player.serverLevel();
         long left = wall.stream().filter(cell -> !level.getBlockState(cell).isAir()).count();
         String got = "no chest";

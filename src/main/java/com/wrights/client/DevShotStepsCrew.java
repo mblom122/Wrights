@@ -30,11 +30,30 @@ final class DevShotStepsCrew {
             DevShotSteps.jobPage(new JobChoicePage(JOB, payload -> {
             }, () -> null), 3);
         });
+        nine(steps, "crew_nine_jobs", CrewPage.View.JOBS, false);
+        nine(steps, "crew_nine_table", CrewPage.View.TABLE, false);
+        nine(steps, "crew_nine_table_more", CrewPage.View.TABLE, true);
+        nine(steps, "crew_nine_wright", CrewPage.View.WRIGHTS, true);
         put(steps, "crew_wright", () -> {
             CrewPage page = page(CrewPage.View.WRIGHTS, JobType.BUILD);
             MenuParts parts = new MenuParts();
             page.parts(parts);
             parts.all().stream().filter(part -> part.id().startsWith("wright/")).findFirst().ifPresent(part -> part.click().run());
+        });
+    }
+
+    /** With three kinds of job more than there are. */
+    private static void nine(Map<String, Step> steps, String name, CrewPage.View view, boolean click) {
+        put(steps, name, () -> {
+            List<JobType> nine = new java.util.ArrayList<>(JobType.SHOWN);
+            nine.addAll(List.of(JobType.ORES, JobType.BUILD, JobType.QUARRY));
+            CrewPage.kinds = nine;
+            CrewPage page = page(view, JobType.BUILD);
+            if (click) {
+                MenuParts parts = new MenuParts();
+                page.parts(parts);
+                parts.all().stream().filter(part -> part.id().equals("more") || part.id().startsWith("wright/")).findFirst().ifPresent(part -> part.click().run());
+            }
         });
     }
 

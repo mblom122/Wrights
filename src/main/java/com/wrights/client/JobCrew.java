@@ -41,7 +41,7 @@ final class JobCrew {
 
     static List<Wright> all() {
         List<Wright> wrights = new ArrayList<>();
-        List<Swarm.Unit> units = swarm().units();
+        List<Swarm.Unit> units = worn.get().units();
         for (int i = 0; i < units.size(); i++) {
             Swarm.Unit unit = units.get(i);
             wrights.add(new Wright(unit.id(), unit.title(i + 1), WrightTier.clamp(unit.rotor()), jobOf(unit.id())));
@@ -55,6 +55,9 @@ final class JobCrew {
         return job.crew().stream().map(id -> mine.stream().filter(wright -> wright.id.equals(id)).findFirst()
                 .orElseGet(() -> new Wright(id, Component.translatable("screen.wrights.drone_missing"), 0, job))).toList();
     }
+
+    /** The wrights the player has. A test puts in its own. */
+    static java.util.function.Supplier<Swarm> worn = JobCrew::swarm;
 
     private static Swarm swarm() {
         Minecraft game = Minecraft.getInstance();

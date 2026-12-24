@@ -461,6 +461,55 @@ public final class WrightsGameTestsDig {
         helper.succeed();
     }
 
+    /** The wall of 30 from the test game, with one Scout. */
+    private static Site wall(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE);
+        site.entries.clear();
+        for (BlockPos pos : BlockPos.betweenClosed(site.first, site.first.offset(4, 2, 1))) {
+            site.level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+            BlockPos at = pos.subtract(site.first);
+            site.entries.add(new Schematic.Entry((short) at.getX(), (short) at.getY(), (short) at.getZ(), Blocks.STONE.defaultBlockState(), false));
+        }
+        Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 5, 3, 2, site.entries, site.first, site.first.offset(4, 2, 1),
+                site.level.dimension().location().toString(), 0, 0, 0, true);
+        site.check(JobManager.startMine(site.player, schematic, site.first, true, DigMode.KEEP, "Mine - Quarry", 0), "It did not start");
+        site.job = SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()).getFirst();
+        return site;
+    }
+
+    private static List<BlockPos> standing(Site site) {
+        return BlockPos.betweenClosedStream(site.first, site.first.offset(4, 2, 1)).map(BlockPos::immutable).filter(pos -> !site.level.getBlockState(pos).isAir()).toList();
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aScoutDigsAWholeWall(GameTestHelper helper) {
+        var site = wall(helper);
+        site.run(() -> {
+            if (site.job.finished()) {
+                site.check(standing(site).isEmpty() && site.job.placed() == 30 && site.job.skipped() == 0 && site.got(Items.COBBLESTONE) == 30,
+                        "Mined " + site.job.placed() + ", standing " + standing(site).size() + ", got " + site.got(Items.COBBLESTONE));
+                helper.succeed();
+            }
+        });
+    }
+
+    /** What the job did not take itself is told, or a block seems to be lost. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void blocksThatWereGoneAreTold(GameTestHelper helper) {
+        var site = wall(helper);
+        site.run(() -> {
+            var left = standing(site);
+            if (!site.job.finished() && left.size() == 1) {
+                site.level.setBlockAndUpdate(left.getFirst(), Blocks.AIR.defaultBlockState());
+            } else if (site.job.finished()) {
+                site.check(site.job.placed() == 29 && site.got(Items.COBBLESTONE) == 29, "Mined " + site.job.placed() + ", got " + site.got(Items.COBBLESTONE));
+                String told = JobManager.minedDetail(site.job).toString();
+                site.check(told.contains("done_gone"), "It says " + told);
+                helper.succeed();
+            }
+        });
+    }
+
     /** Writing the file while the server runs makes the loader read it again half a second later, and that undoes what was set since. */
     @GameTest(template = "test_empty", timeoutTicks = 1_000_000)
     public static void movingPricesDoesNotUndoLaterSettings(GameTestHelper helper) {

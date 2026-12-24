@@ -44,6 +44,8 @@ public final class DevShots {
     private static int burstShot;
     @org.jetbrains.annotations.Nullable
     private static java.util.function.IntConsumer burstMove;
+    /** While this is true the row of pictures goes on, up to 80 of them, so that the next step does not clear away what still runs. */
+    static volatile boolean burstHolds;
 
     private DevShots() {
     }
@@ -128,7 +130,10 @@ public final class DevShots {
                 String name = String.format("qa_%s_%02d.png", current, burstShot++);
                 Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(), message -> {
                 });
-                if (--burst == 0) {
+                if (--burst == 0 && burstHolds && burstShot < 80) {
+                    burst = 1;
+                }
+                if (burst == 0) {
                     burstMove = null;
                     current = null;
                 } else if (burstMove != null) {
@@ -154,6 +159,7 @@ public final class DevShots {
         burst = shots;
         burstEvery = every;
         burstShot = 0;
+        burstHolds = false;
     }
 
     /** Runs {@code work} on the server thread with the player and the block two ahead of them. */

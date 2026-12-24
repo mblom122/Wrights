@@ -1887,10 +1887,13 @@ public final class JobManager {
         JobAnnouncements.announce(player, library, job, null, JobAnnouncements.withOperations(withLeft(detail, job), job));
     }
 
-    private static Component minedDetail(BuildJob job) {
-        return job.tooHard() > 0
+    static Component minedDetail(BuildJob job) {
+        Component detail = job.tooHard() > 0
                 ? Component.translatable("hud.wrights.done_mined_hard", job.placed(), job.skipped() + job.leftOut(), job.tooHard())
                 : Component.translatable("hud.wrights.done_mined", job.placed(), job.skipped() + job.leftOut());
+        // Dug by someone else, or fallen, before a wright got to them. Without a word they would seem lost.
+        int gone = job.total() - job.placed() - job.skipped();
+        return gone <= 0 ? detail : gone == 1 ? Component.translatable("hud.wrights.done_gone_one", detail) : Component.translatable("hud.wrights.done_gone", detail, gone);
     }
 
     static boolean silkTouch(MinecraftServer server, ItemStack tool) {

@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CrewPageTest {
     private static final Supplier<List<Swarm.Unit>> REAL = CrewWrights.nearby;
+    private static final Supplier<Swarm> WORN = JobCrew.worn;
     private final List<CustomPacketPayload> sent = new ArrayList<>();
     private Component lock;
     private CrewPage page;
@@ -45,6 +46,8 @@ class CrewPageTest {
     @AfterEach
     void putBack() {
         CrewWrights.nearby = REAL;
+        CrewPage.kinds = JobType.SHOWN;
+        JobCrew.worn = WORN;
         CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of()));
         page.on(CrewPage.View.WRIGHTS, JobType.BUILD);
     }
@@ -59,6 +62,7 @@ class CrewPageTest {
             units.add(new Swarm.Unit(wright(i), Loadout.SCOUT, "Wright with a very long name number " + i));
         }
         CrewWrights.nearby = () -> units;
+        JobCrew.worn = () -> new Swarm(units, 0);
     }
 
     private MenuParts parts(CrewPage.View view, JobType kind) {
@@ -81,6 +85,59 @@ class CrewPageTest {
                 }
             }
         }
+    }
+
+    /** There are six now. More are coming, so nine have to fit, and every one can be reached. */
+    @Test
+    void thereIsRoomForNineKinds() {
+        List<JobType> nine = new ArrayList<>(JobType.SHOWN);
+        nine.addAll(List.of(JobType.ORES, JobType.BUILD, JobType.QUARRY));
+        for (int count : new int[] {1, 40}) {
+            wrights(count);
+            CrewPage.kinds = nine;
+            assertEquals(9, seen(CrewPage.View.JOBS, "job/", 24));
+            assertEquals(9, seen(CrewPage.View.WRIGHTS, "may/", 18));
+            // The table goes on with a click.
+            MenuParts first = parts(CrewPage.View.TABLE, JobType.BUILD);
+            MenuChecks.page(first.all());
+            part(first, "more").click().run();
+            MenuParts second = parts(CrewPage.View.TABLE, JobType.BUILD);
+            MenuChecks.page(second.all());
+            assertEquals(6, heads(first));
+            assertEquals(3, heads(second));
+            part(second, "more").click().run();
+            assertEquals(6, heads(parts(CrewPage.View.TABLE, JobType.BUILD)));
+            CrewPage.kinds = JobType.SHOWN;
+            assertTrue(parts(CrewPage.View.TABLE, JobType.BUILD).all().stream().noneMatch(part -> part.id().equals("more")), "Six need no button");
+        }
+    }
+
+    private static long heads(MenuParts parts) {
+        return parts.all().stream().filter(part -> part.id().startsWith("head/")).count();
+    }
+
+    /** How many different places in a list can be seen in full, from its top to its end. */
+    private int seen(CrewPage.View view, String id, int height) {
+        parts(view, JobType.BUILD).all().stream().filter(part -> part.id().startsWith("wright/")).findFirst().ifPresent(part -> part.click().run());
+        Set<Integer> seen = new java.util.HashSet<>();
+        int columns = view == CrewPage.View.WRIGHTS ? 2 : 1;
+        // From the top, wherever it was left.
+        parts(view, JobType.BUILD).scrolls().forEach(list -> list.set().accept(0));
+        for (int down = 0; down < 300; down++) {
+            MenuParts parts = parts(view, JobType.BUILD);
+            MenuChecks.page(parts.all());
+            var list = view == CrewPage.View.JOBS ? parts.scrolls().getFirst() : parts.scrolls().getLast();
+            for (MenuParts.Part part : parts.all()) {
+                if (part.id().startsWith(id) && part.area().y() >= list.view().y() && part.area().y() + height <= list.view().y() + list.view().h()) {
+                    seen.add((part.area().y() + list.now() - list.view().y()) * columns + (part.area().x() - list.view().x()) / 80);
+                }
+            }
+            if (list.now() + list.view().h() >= list.content()) {
+                break;
+            }
+            list.set().accept(list.now() + 1);
+        }
+        return seen.size();
     }
 
     @Test

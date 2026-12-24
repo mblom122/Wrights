@@ -255,7 +255,11 @@ final class MenuParts {
 
     /** A name of any length. A long one is cut instead of getting too small to read. */
     Part name(Area area, String text, float scale, int color) {
-        return add("text", area, (draw, at, hover) -> draw.text(draw.cut(text, at.w(), scale), at.x(), at.y(), at.w(), scale, color));
+        return name(area, Component.literal(text), scale, color);
+    }
+
+    Part name(Area area, Component text, float scale, int color) {
+        return add("text", area, (draw, at, hover) -> draw.text(draw.cut(text.getString(), at.w(), scale), at.x(), at.y(), at.w(), scale, color));
     }
 
     Part centered(Area area, Component text, float scale, int color) {
