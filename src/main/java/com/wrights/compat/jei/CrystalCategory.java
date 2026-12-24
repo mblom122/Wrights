@@ -11,15 +11,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.CrystalGrowth;
+import com.wrights.block.GrowerPrice;
 import com.wrights.block.ModBlocks;
 import com.wrights.item.ModItems;
 
 /** JEI's page for the Resonance Crystal: three ingredients, the time it takes, and the crystal. */
 final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> {
-    /** The one thing on the page: what this server is set to. */
-    record Growing(int ticks, int fePerTick) {
+    /** The one thing on the page. Time and power are read when it is opened, because the server may tell them after JEI has started. */
+    record Growing() {
     }
 
     static final RecipeType<Growing> TYPE = RecipeType.create(WrightsMod.MOD_ID, "crystal", Growing.class);
@@ -75,12 +77,12 @@ final class CrystalCategory implements IRecipeCategory<CrystalCategory.Growing> 
     @Override
     public void createRecipeExtras(IRecipeExtrasBuilder builder, Growing recipe, IFocusGroup focuses) {
         builder.addAnimatedRecipeArrow(200).setPosition(ARROW_X, 5);
-        int seconds = recipe.ticks() / 20;
+        int seconds = WrightsConfig.crystalGrowTicks() / 20;
         Component time = seconds % 60 == 0 ? Component.translatable("jei.wrights.crystal_minutes", seconds / 60)
                 : Component.translatable("jei.wrights.crystal_seconds", seconds);
         builder.addText(time, getWidth(), 10).setPosition(0, 30).setColor(0xFF404040);
-        if (recipe.fePerTick() > 0) {
-            builder.addText(Component.translatable("jei.wrights.crystal_power", String.format(java.util.Locale.ROOT, "%,d", (long) recipe.ticks() * recipe.fePerTick())), getWidth(), 10)
+        if (GrowerPrice.shown() > 0) {
+            builder.addText(Component.translatable("jei.wrights.crystal_power", String.format(java.util.Locale.ROOT, "%,d", GrowerPrice.shownForOne())), getWidth(), 10)
                     .setPosition(0, 41).setColor(0xFF404040);
         }
     }

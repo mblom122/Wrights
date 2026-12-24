@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
 import com.wrights.client.AdvancedAssemblerScreen;
@@ -83,7 +82,7 @@ public class WrightsJeiPlugin implements IModPlugin {
     /** Only a Scout has a recipe. The tiers above it have a text that says which assembler makes them, and how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing(WrightsConfig.crystalGrowTicks(), WrightsConfig.crystalGrowerFePerTick())));
+        registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing()));
         registration.addRecipes(ComponentCategory.TYPE, com.wrights.recipe.AssemblerRecipe.all(net.minecraft.client.Minecraft.getInstance().level));
         for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
             Component text = Component.translatable(tier <= AssemblyPlan.BASIC_TOP ? "jei.wrights.upgrade" : "jei.wrights.upgrade_advanced", Component.translatable(WrightTier.nameKey(tier)),

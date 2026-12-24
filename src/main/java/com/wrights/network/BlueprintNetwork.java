@@ -130,6 +130,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
+        registrar.playToClient(GrowerPriceSync.TYPE, GrowerPriceSync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> com.wrights.block.GrowerPrice.hear(payload.perTick())));
         registrar.playToClient(PortEnergySync.TYPE, PortEnergySync.STREAM_CODEC, BlueprintNetwork::clientPortEnergy);
         registrar.playToClient(BlueprintPayloads.DigitalSync.TYPE, BlueprintPayloads.DigitalSync.STREAM_CODEC, BlueprintNetwork::clientDigital);
         registrar.playToClient(BlueprintPayloads.DigitalInfoSync.TYPE, BlueprintPayloads.DigitalInfoSync.STREAM_CODEC, BlueprintNetwork::clientDigitalInfo);

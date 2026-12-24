@@ -35,6 +35,8 @@ import com.wrights.block.CrystalGrowerBlock;
 import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.CrystalGrowth;
 import com.wrights.block.CrystalGrowth.State;
+import com.wrights.block.GrowerPrice;
+import com.wrights.block.GrowerPrice.Mode;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.PortPower;
 import com.wrights.block.WrightportBlock;
@@ -109,6 +111,16 @@ public final class WrightsGameTestsGrower {
         }
     }
 
+    /** Runs with one of the two prices, whatever mods the test has. */
+    private static void at(Mode price, Runnable test) {
+        WrightsConfig.GROWER_PRICE.set(price);
+        try {
+            test.run();
+        } finally {
+            WrightsConfig.GROWER_PRICE.set(Mode.AUTO);
+        }
+    }
+
     private static int total() {
         return WrightsConfig.crystalGrowTicks();
     }
@@ -143,18 +155,111 @@ public final class WrightsGameTestsGrower {
     // ------------------------------------------------------------------ power
 
     @GameTest(template = "test_empty")
-    public static void oneCrystalCostsSixMillion(GameTestHelper helper) {
-        helper.assertTrue(total() == 6000 && WrightsConfig.crystalGrowerFePerTick() == 1000, "Not the standard settings");
-        var grower = grower(helper);
-        fill(grower, 2);
-        long given = 0;
-        for (int i = 0; i < 6000; i++) {
-            grower.power().set(grower.power().getEnergyStored() + 1000);
-            given += 1000;
-            tick(grower);
+    public static void oneCrystalCostsSixMillionOrAFifthOfIt(GameTestHelper helper) {
+        costs(helper, Mode.FULL, 1000, 6_000_000);
+        costs(helper, Mode.LOW, 200, 1_200_000);
+        helper.succeed();
+    }
+
+    private static void costs(GameTestHelper helper, Mode mode, int perTick, int all) {
+        at(mode, () -> {
+            helper.assertTrue(total() == 6000 && GrowerPrice.perTick() == perTick, mode + " costs " + GrowerPrice.perTick());
+            var grower = grower(helper);
+            fill(grower, 2);
+            long given = 0;
+            for (int i = 0; i < 6000; i++) {
+                holds(helper, grower, "8 2 4 0", mode + " after " + i + " ticks");
+                grower.power().set(grower.power().getEnergyStored() + perTick);
+                given += perTick;
+                tick(grower);
+            }
+            holds(helper, grower, "4 1 2 1", mode + " after 6,000 ticks");
+            helper.assertTrue(given == all && grower.power().getEnergyStored() == 0 && grown(grower) == 0, "Left over " + grower.power().getEnergyStored());
+        });
+    }
+
+    /** The tests run with Mekanism and AE2. Neither makes power. */
+    @GameTest(template = "test_empty")
+    public static void thePriceFollowsTheModsOnTheServer(GameTestHelper helper) {
+        var standard = WrightsConfig.crystalGrowerPowerMods();
+        helper.assertTrue(GrowerPrice.perTick() == 200, "Without a mod that makes power it costs " + GrowerPrice.perTick());
+        WrightsConfig.GROWER_POWER_MODS.set(java.util.List.of("not_there", "minecraft"));
+        try {
+            helper.assertTrue(GrowerPrice.perTick() == 1000, "With one it costs " + GrowerPrice.perTick());
+            at(Mode.LOW, () -> helper.assertTrue(GrowerPrice.perTick() == 200, "LOW does not win over the mods"));
+        } finally {
+            WrightsConfig.GROWER_POWER_MODS.set(standard);
         }
-        holds(helper, grower, "4 1 2 1", "After 6,000 ticks");
-        helper.assertTrue(given == 6_000_000 && grower.power().getEnergyStored() == 0 && grown(grower) == 0, "Left over " + grower.power().getEnergyStored());
+        at(Mode.FULL, () -> helper.assertTrue(GrowerPrice.perTick() == 1000, "FULL does not win over the mods"));
+        helper.assertTrue(GrowerPrice.perTick() == 200, "The price did not come back");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aCrystalKeepsItsProgressWhenThePriceChanges(GameTestHelper helper) {
+        var grower = grower(helper);
+        fill(grower, 1);
+        grower.power().set(1_000_000);
+        at(Mode.FULL, () -> {
+            for (int i = 0; i < 500; i++) {
+                tick(grower);
+            }
+        });
+        helper.assertTrue(grown(grower) == 500 && grower.power().getEnergyStored() == 500_000, "At the full price it grew " + grown(grower));
+        at(Mode.LOW, () -> {
+            for (int i = 0; i < 2500; i++) {
+                tick(grower);
+            }
+        });
+        helper.assertTrue(grown(grower) == 3000 && grower.power().getEnergyStored() == 0, "At the low price it came to " + grown(grower));
+        at(Mode.FULL, () -> {
+            tick(grower);
+            helper.assertTrue(grown(grower) == 3000, "Half a crystal became " + grown(grower));
+            work(grower, 3000);
+        });
+        holds(helper, grower, "0 0 0 1", "After 6,000 ticks at both prices");
+        helper.succeed();
+    }
+
+    /** Counted in ticks, not in time: a port with both generators makes 50 FE each tick. */
+    @GameTest(template = "test_empty")
+    public static void aPortAloneGrowsACrystalInTwentyMinutes(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.CORE_TEMPEST);
+        var grower = grower(helper, AT, owner);
+        var port = port(helper, AT.east(), owner.getUUID(), 0);
+        int half = port.energyCapacity() / 2;
+        port.energyStorage().loadAmount(half - 4000);
+        fill(grower, 1);
+        // The whole loop is one tick of the game, and so much may come in during each.
+        WrightsConfig.GROWER_MAX_INPUT.set(1_000_000_000);
+        try {
+            at(Mode.LOW, () -> {
+                int made = 0;
+                int ticks = 0;
+                int first = 0;
+                while (grower.crystal().items().getStackInSlot(CrystalGrowth.RESULT).isEmpty() && ticks < 30_000) {
+                    if (++ticks % 8 == 0) {
+                        port.refundEnergy(400);
+                        made += 400;
+                    }
+                    tick(grower);
+                    if (first == 0 && grown(grower) > 0) {
+                        first = ticks;
+                    }
+                    if (first == 0) {
+                        state(helper, grower, State.NO_POWER);
+                        helper.assertTrue(ticks < 2 || grower.ports() == PortPower.Ports.LOW, "While the port charges it is " + grower.ports());
+                    }
+                }
+                helper.assertTrue(first == 88, "The port is over half after 88 ticks, but it began after " + first);
+                helper.assertTrue(made == 4000 + 1_200_000, "It took " + made + " FE");
+                helper.assertTrue(ticks - 80 >= 23_990 && ticks - 80 <= 24_010, "It took " + (ticks - 80) + " ticks");
+                helper.assertTrue(port.energyStored() == half, "The port has " + port.energyStored());
+            });
+        } finally {
+            WrightsConfig.GROWER_MAX_INPUT.set(10_000);
+        }
+        clear(helper);
         helper.succeed();
     }
 
@@ -166,9 +271,11 @@ public final class WrightsGameTestsGrower {
         state(helper, grower, State.NO_POWER);
         helper.assertTrue(glow(helper) == CrystalGrowerBlock.DARK && grown(grower) == 0, "It started without power");
         grower.power().set(250_000);
-        for (int i = 0; i < 400; i++) {
-            tick(grower);
-        }
+        at(Mode.FULL, () -> {
+            for (int i = 0; i < 400; i++) {
+                tick(grower);
+            }
+        });
         helper.assertTrue(grown(grower) == 250 && grower.power().getEnergyStored() == 0, "It grew " + grown(grower) + " ticks");
         state(helper, grower, State.NO_POWER);
         helper.assertTrue(!client(grower).shown().growing() && client(grower).shownStage(9000) == 0, "Clients let it grow on");
@@ -181,22 +288,24 @@ public final class WrightsGameTestsGrower {
 
     @GameTest(template = "test_empty")
     public static void aWeakSupplyGrowsItSlowlyWithoutFlicker(GameTestHelper helper) {
-        var grower = grower(helper);
-        fill(grower, 1);
-        grower.power().set(1000);
-        int sent = 0;
-        for (int i = 0; i < 800; i++) {
-            grower.power().set(grower.power().getEnergyStored() + 250);
-            sent += grower.crystal().tick() ? 1 : 0;
-            state(helper, grower, State.GROWING);
-        }
-        helper.assertTrue(grown(grower) >= 200 && grown(grower) <= 202, "A quarter of the power grew " + grown(grower) + " of 800 ticks");
-        helper.assertTrue(sent <= 32, "Clients were told " + sent + " times in 800 ticks");
-        grower.power().set(999);
-        for (int i = 0; i < 39; i++) {
-            tick(grower);
-        }
-        helper.assertTrue(grower.power().getEnergyStored() == 999, "Less than a tick's worth was used up");
+        at(Mode.FULL, () -> {
+            var grower = grower(helper);
+            fill(grower, 1);
+            grower.power().set(1000);
+            int[] sent = {0};
+            for (int i = 0; i < 800; i++) {
+                grower.power().set(grower.power().getEnergyStored() + 250);
+                sent[0] += grower.crystal().tick() ? 1 : 0;
+                state(helper, grower, State.GROWING);
+            }
+            helper.assertTrue(grown(grower) >= 200 && grown(grower) <= 202, "A quarter of the power grew " + grown(grower) + " of 800 ticks");
+            helper.assertTrue(sent[0] <= 32, "Clients were told " + sent[0] + " times in 800 ticks");
+            grower.power().set(999);
+            for (int i = 0; i < 39; i++) {
+                tick(grower);
+            }
+            helper.assertTrue(grower.power().getEnergyStored() == 999, "Less than a tick's worth was used up");
+        });
         helper.succeed();
     }
 
@@ -355,7 +464,7 @@ public final class WrightsGameTestsGrower {
             });
         }
         helper.runAtTickTime(410, () -> {
-            helper.assertTrue(grown(grower) == 20 && grower.power().getEnergyStored() == 0, "20,000 FE grew " + grown(grower) + " ticks");
+            helper.assertTrue(grown(grower) == 100 && grower.power().getEnergyStored() == 0, "20,000 FE grew " + grown(grower) + " ticks");
             helper.assertTrue(port.energyStored() == half, "The port has " + port.energyStored());
             clear(helper);
             helper.succeed();

@@ -20,7 +20,7 @@ public final class GrowerPower implements IEnergyStorage {
 
     /** Uses one tick's worth, or only looks whether it could. Less than a whole tick's worth is left alone. */
     boolean pay(boolean simulate) {
-        int need = WrightsConfig.crystalGrowerFePerTick();
+        int need = GrowerPrice.perTick();
         if (stored < need) {
             return false;
         }
@@ -82,6 +82,6 @@ public final class GrowerPower implements IEnergyStorage {
     /** With the power need turned off there is nothing to fill it for. */
     @Override
     public boolean canReceive() {
-        return WrightsConfig.crystalGrowerFePerTick() > 0;
+        return GrowerPrice.perTick() > 0;
     }
 }

@@ -44,9 +44,9 @@
 - **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards, 1 Diamond and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it. When the strips turn violet it is ready: right-click with an empty hand to take it.
   - Research the Advanced Assembler or a Tempest part to make it.
   - It takes power from your own Wrightport when it stands right beside it, but always leaves half for your wrights. A cable works too.
-  - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
+  - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. When no mod that makes power is installed, it takes 1,200,000 FE: 200 FE each tick. A Wrightport with both generators can then grow one in about 20 minutes. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
   - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.
-  - Servers can change `crystalGrowerFePerTick` (0 means no power), `crystalGrowerCapacity` and `crystalGrowerMaxInput`.
+  - Servers can change `crystalGrowerFePerTick` (0 means no power), `crystalGrowerPrice` (which of the two prices it uses), `crystalGrowerPowerMods` (the mods that count as making power), `crystalGrowerCapacity` and `crystalGrowerMaxInput`.
   - Resonance Crystals can no longer be crafted. The ones you have still work. JEI shows how to grow them, and servers can change the time with `crystalGrowSeconds`.
 - **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging and Ports are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.
   - Turn the wheel to zoom freely, from the whole map to a close look. Hold the mouse over a slice to see what it is for and how much is ready.

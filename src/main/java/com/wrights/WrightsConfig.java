@@ -372,9 +372,22 @@ public final class WrightsConfig {
             .comment("Forge Energy a wrightport item or placed port can accept or emit per transfer, for cables, batteries, and wireless item chargers.")
             .defineInRange("portEnergyTransfer", 10_000, 1, 1_000_000_000);
     public static final ModConfigSpec.IntValue GROWER_FE_PER_TICK = BUILDER
-            .comment("Forge Energy a Crystal Grower uses each tick while a crystal grows. 0 turns the power need off.",
-                    "With the standard 1,000 and 300 seconds a crystal costs 6,000,000.")
+            .comment("Forge Energy a Crystal Grower uses each tick while a crystal grows, at the full price. 0 turns the power need off.",
+                    "With the standard 1,000 and 300 seconds a crystal costs 6,000,000. The low price is a fifth of it: 200 and 1,200,000.")
             .defineInRange("crystalGrowerFePerTick", 1_000, 0, 1_000_000);
+    public static final ModConfigSpec.EnumValue<com.wrights.block.GrowerPrice.Mode> GROWER_PRICE = BUILDER
+            .comment("Which price a Crystal Grower uses.",
+                    "AUTO: the full price when a mod from crystalGrowerPowerMods is installed on the server, and the low price when none is.",
+                    "FULL: always the full price. LOW: always the low price.")
+            .defineEnum("crystalGrowerPrice", com.wrights.block.GrowerPrice.Mode.AUTO);
+    /** Ids checked in each mod's own source for Minecraft 1.21.1. Only mods that make power, not those that store or move it. */
+    private static final List<String> POWER_MODS = List.of("powah", "mekanismgenerators", "immersiveengineering", "enderio", "bigreactors",
+            "industrialforegoing", "draconicevolution", "solarflux", "generatorgalore", "rftoolspower", "oritech", "actuallyadditions",
+            "createaddition", "create_new_age", "modern_industrialization");
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> GROWER_POWER_MODS = BUILDER
+            .comment("Ids of mods that make Forge Energy. One of them is enough for the full price. Add others your pack has.",
+                    "bigreactors is Extreme Reactors.")
+            .defineListAllowEmpty("crystalGrowerPowerMods", POWER_MODS, () -> "", WrightsConfig::modId);
     public static final ModConfigSpec.IntValue GROWER_CAPACITY = BUILDER
             .comment("Forge Energy a Crystal Grower can store.")
             .defineInRange("crystalGrowerCapacity", 1_000_000, 1_000, 1_000_000_000);
@@ -590,14 +603,30 @@ public final class WrightsConfig {
         return read(ENERGY, true) ? read(KINETIC_ENERGY, 25) : 0;
     }
 
-    /** 0 when it needs none, as when energy is switched off for the whole mod. */
-    public static int crystalGrowerFePerTick() {
+    /** 0 when it needs none, as when energy is switched off for the whole mod. What it really uses is in {@link com.wrights.block.GrowerPrice}. */
+    public static int crystalGrowerFullPrice() {
         return read(ENERGY, true) ? read(GROWER_FE_PER_TICK, 1_000) : 0;
+    }
+
+    public static com.wrights.block.GrowerPrice.Mode crystalGrowerPrice() {
+        try {
+            return GROWER_PRICE.get();
+        } catch (IllegalStateException exception) {
+            return com.wrights.block.GrowerPrice.Mode.AUTO;
+        }
+    }
+
+    public static List<? extends String> crystalGrowerPowerMods() {
+        try {
+            return GROWER_POWER_MODS.get();
+        } catch (IllegalStateException exception) {
+            return POWER_MODS;
+        }
     }
 
     /** Never less than one tick needs, or it could not grow at all. */
     public static int crystalGrowerCapacity() {
-        return Math.max(read(GROWER_CAPACITY, 1_000_000), crystalGrowerFePerTick());
+        return Math.max(read(GROWER_CAPACITY, 1_000_000), crystalGrowerFullPrice());
     }
 
     public static int crystalGrowerMaxInput() {

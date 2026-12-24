@@ -1,5 +1,14 @@
 package com.wrights.client;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
+
+import net.minecraft.network.chat.Component;
+
+import com.wrights.WrightsConfig;
+import com.wrights.block.GrowerPrice;
+
 /**
  * Help topics for the Help menu. Content lives in lang under {@code help.wrights.*}.
  * Line kinds: {@code H} heading, {@code P} body, {@code K} key chips (pipe-separated), {@code T} tip.
@@ -39,7 +48,19 @@ public final class HelpTopics {
             new Topic("keys", "help.wrights.nav.keys")
     };
 
+    private static final String GROWER_PRICE = "help.wrights.research.p_grower_price";
+
     private HelpTopics() {
+    }
+
+    /** The words of a line. What a crystal costs depends on the server. */
+    static Component words(String key) {
+        if (!GROWER_PRICE.equals(key)) {
+            return Component.translatable(key);
+        }
+        String minutes = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.ROOT)).format(WrightsConfig.crystalGrowTicks() / 1200.0);
+        return GrowerPrice.shown() <= 0 ? Component.translatable("help.wrights.research.p_grower_free", minutes)
+                : Component.translatable(key, minutes, String.format(Locale.ROOT, "%,d", GrowerPrice.shownForOne()));
     }
 
     public static Line[] lines(String id) {
@@ -75,6 +96,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.research.p1"),
                     line("P", "help.wrights.research.p2"),
                     line("P", "help.wrights.research.p_grower"),
+                    line("P", GROWER_PRICE),
                     line("H", "help.wrights.research.h2"),
                     line("P", "help.wrights.research.p_map"),
                     line("P", "help.wrights.research.p_queue"),

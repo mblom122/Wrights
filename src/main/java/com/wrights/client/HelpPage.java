@@ -129,7 +129,7 @@ final class HelpPage implements MenuPage {
                     draw.rect(at.x(), y, 2, end - y, 0xFFF2C14E);
                     y = end + 6;
                 }
-                default -> y = lines(draw, Component.translatable(line.text()), at.x(), y, at.w(), HoloStyle.TEXT) + 5;
+                default -> y = lines(draw, HelpTopics.words(line.text()), at.x(), y, at.w(), HoloStyle.TEXT) + 5;
             }
         }
         return Math.round(y - top) + 4;

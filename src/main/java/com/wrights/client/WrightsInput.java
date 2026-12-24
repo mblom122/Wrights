@@ -70,6 +70,7 @@ public final class WrightsInput {
         WrightsClientState.resetSession(Minecraft.getInstance());
         MainMenu.forget();
         LearnState.forget();
+        com.wrights.block.GrowerPrice.forget();
         SelectionRenderer.releasePreview();
         boundThisClick = swallowUse = mineSent = false;
         mineWatch = null;

@@ -47,9 +47,18 @@ Put furnace fuel in the Fuel slot. The generator pauses when the buffer fills or
 
 ## Crystal Grower
 
-A Crystal Grower uses 1,000 FE per tick while a crystal grows (`crystalGrowerFePerTick`), 6,000,000 FE for one crystal by default. It stores 1,000,000 FE (`crystalGrowerCapacity`) and takes in up to 10,000 FE per tick (`crystalGrowerMaxInput`). Cables fill it from every side.
+A crystal takes at least 5 minutes. What it costs depends on the mods on the server:
 
-It also takes power from a placed Wrightport that touches it and has the same owner. It takes only what the port holds above half. With both generators in the port, 50 FE per tick, one crystal takes 100 minutes.
+| Mods on the server | FE per tick | FE for one crystal |
+| --- | ---: | ---: |
+| Another mod that makes power | 1,000 | 6,000,000 |
+| None | 200 | 1,200,000 |
+
+The full price is `crystalGrowerFePerTick`, and the low price is a fifth of it. 0 means it needs no power. The mods that count are in `crystalGrowerPowerMods`; add others your pack has. The generators of Wrights itself do not count. Set `crystalGrowerPrice` to `FULL` or `LOW` to always use that price. A crystal that has begun keeps its progress when the price changes.
+
+A Crystal Grower stores 1,000,000 FE (`crystalGrowerCapacity`) and takes in up to 10,000 FE per tick (`crystalGrowerMaxInput`). Cables fill it from every side.
+
+It also takes power from a placed Wrightport that touches it and has the same owner. It takes only what the port holds above half. With an empty port it begins as soon as the port is over half full. With both generators in the port, 50 FE per tick, one crystal takes about 20 minutes at the low price and 100 minutes at the full price.
 
 ## Cost per action
 

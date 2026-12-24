@@ -117,7 +117,8 @@ class PlayerGuideTest {
         for (int i = 0; i < names.length; i++) {
             assertTrue(paragraph.contains(com.wrights.block.CrystalGrowth.INGREDIENTS.get(i).count() + " " + names[i]), names[i]);
         }
-        assertTrue(paragraph.contains(com.wrights.WrightsConfig.crystalGrowTicks() / 1200 + " minutes"));
+        String price = text("help.wrights.research.p_grower_price");
+        assertEquals(2, price.split("%s", -1).length - 1, "the time and the power");
         assertTrue(paragraph.contains(text("research.wrights.core_tempest")));
     }
 

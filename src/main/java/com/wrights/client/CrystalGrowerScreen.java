@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsConfig;
 import com.wrights.block.CrystalGrowth;
+import com.wrights.block.GrowerPrice;
 import com.wrights.block.PortPower;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.item.ModItems;
@@ -144,7 +145,7 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
 
     /** What it holds and uses. Nothing is said when it needs no power. */
     private void power(HoloDraw draw, boolean empty) {
-        int use = WrightsConfig.crystalGrowerFePerTick();
+        int use = GrowerPrice.shown();
         if (use <= 0) {
             return;
         }
