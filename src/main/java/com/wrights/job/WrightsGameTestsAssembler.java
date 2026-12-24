@@ -1098,6 +1098,94 @@ public final class WrightsGameTestsAssembler {
         });
     }
 
+    /** Ticks from when a job is begun until it is out. */
+    private static int lasts(AdvancedAssemblerBlockEntity assembler) {
+        run(assembler, 1);
+        var job = assembler.job();
+        int ticks = 0;
+        while (job != null && assembler.job() == job && ticks < 1000) {
+            run(assembler, 1);
+            ticks++;
+        }
+        return ticks;
+    }
+
+    /** A material takes half of what anything else does, all of the way: 4 seconds, not 8, and with Hyper Assembly 2.5, not 5. */
+    @GameTest(template = "test_empty")
+    public static void materialsTakeHalfTheTime(GameTestHelper helper) {
+        for (boolean hyper : new boolean[] {false, true}) {
+            var player = fake(helper);
+            for (ResearchNode node : ResearchNode.values()) {
+                if (hyper || node != ResearchNode.ASSEMBLER_HYPER) {
+                    ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
+                }
+            }
+            for (AssemblerRecipe recipe : AssemblerRecipe.all(helper.getLevel())) {
+                Item made = recipe.makes().getItem();
+                boolean material = ModItems.PLATINGS.stream().anyMatch(each -> each.get() == made) || made == ModItems.LIFT_COIL.get() || made == ModItems.SWARM_THREAD.get();
+                int expected = (hyper ? 100 : 160) / (material ? 2 : 1);
+                var assembler = assembler(helper, null);
+                assembler.own(player.getUUID());
+                charge(assembler, FULL);
+                recipe.needs().forEach((item, count) -> feed(helper, assembler, item, count));
+                assembler.order(recipe, 1);
+                int ticks = lasts(assembler);
+                helper.assertTrue(ticks == expected && holds(assembler, made) == recipe.makes().getCount(), made + " took " + ticks + " ticks, not " + expected);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The same when it makes the plating by itself for a wright, and when a storage network brings the iron. A wright keeps its time. */
+    @GameTest(template = "test_empty")
+    public static void materialsAreAsQuickForWrightsAndNetworks(GameTestHelper helper) {
+        AssemblerRecipe plating = component(helper, ModItems.PLATINGS.get(1).get());
+        var own = assembler(helper, fake(helper));
+        charge(own, FULL);
+        plating.needs().forEach((item, count) -> feed(helper, own, item, count));
+        put(own, WrightItem.tierStack(1));
+        own.order(2, 1);
+        run(own, 1);
+        helper.assertTrue(own.job() != null && own.job().own() && own.job().component() == plating, "It does not make the plating: " + own.job());
+        helper.assertTrue(lasts(own) == 49, "Its own plating takes another time");
+        var network = assembler(helper, fake(helper));
+        charge(network, FULL);
+        helper.assertTrue(network.bring(plating.needs(), made -> true, false), "The network's iron was refused");
+        helper.assertTrue(lasts(network) == 50, "The network's plating takes another time");
+        var wright = assembler(helper, fake(helper));
+        charge(wright, FULL);
+        load(wright, 1, 1);
+        wright.order(1, 1);
+        helper.assertTrue(lasts(wright) == 100, "A wright takes another time");
+        helper.succeed();
+    }
+
+    /** A plating from a world saved when it took twice as long is finished once, wherever in the job it was. */
+    @GameTest(template = "test_empty")
+    public static void aJobBegunWithAnotherLengthIsFinished(GameTestHelper helper) {
+        var level = helper.getLevel();
+        AssemblerRecipe plating = component(helper, ModItems.PLATINGS.get(1).get());
+        int[][] saved = {{1, 5}, {1, 29}, {21, 99}, {41, 5}, {41, 29}};
+        for (int[] at : saved) {
+            var assembler = assembler(helper, fake(helper));
+            charge(assembler, FULL);
+            plating.needs().forEach((item, count) -> feed(helper, assembler, item, count));
+            assembler.order(plating, 1);
+            run(assembler, at[0]);
+            var tag = assembler.saveWithFullMetadata(level.registryAccess());
+            tag.putInt("Ticks", 100);
+            tag.putInt("Elapsed", at[1]);
+            BlockPos pos = assembler.getBlockPos();
+            level.removeBlockEntity(pos);
+            level.setBlockEntity(BlockEntity.loadStatic(pos, level.getBlockState(pos), tag, level.registryAccess()));
+            var loaded = (AdvancedAssemblerBlockEntity) level.getBlockEntity(pos);
+            helper.assertTrue(loaded.job() != null && loaded.progress(1.0F) <= 1.0F, "The job is gone");
+            run(loaded, 165);
+            helper.assertTrue(loaded.job() == null && holds(loaded, plating.makes().getItem()) == 6 && holds(loaded, Items.IRON_INGOT) == 0, "Not finished once from " + loaded.mode() + " " + at[1]);
+        }
+        helper.succeed();
+    }
+
     /** One click on an Apex Core with nothing but raw things: all four are made, in order, even with a pipe that empties the output. */
     @GameTest(template = "test_empty")
     public static void whatAComponentNeedsIsMadeFirst(GameTestHelper helper) {
@@ -1206,7 +1294,7 @@ public final class WrightsGameTestsAssembler {
         charge(assembler, FULL);
         raw().forEach((item, count) -> feed(helper, assembler, item, count));
         assembler.order(component(helper, PartSlot.CORE.item(5)), 1);
-        run(assembler, 50);
+        run(assembler, 25);
         helper.assertTrue(assembler.job() != null && holds(assembler, Items.OBSIDIAN) == 0, "Did not begin");
         while (!assembler.orders().isEmpty()) {
             assembler.cancel(assembler.orders().getFirst().id());
@@ -1221,13 +1309,13 @@ public final class WrightsGameTestsAssembler {
     @GameTest(template = "test_empty")
     public static void breakingDropsTheComponentOrItsIngredients(GameTestHelper helper) {
         AssemblerRecipe recipe = component(helper, ModItems.PLATINGS.get(3).get());
-        for (int ticks : new int[] {0, 10, 60, AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 10, whole()}) {
+        for (int ticks : new int[] {0, 5, 25, (AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks()) / 2 + 5, whole()}) {
             var assembler = assembler(helper, fake(helper));
             charge(assembler, FULL);
             recipe.needs().forEach((item, count) -> feed(helper, assembler, item, 2 * count));
             assembler.order(recipe, 1);
             run(assembler, ticks);
-            boolean made = ticks > AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks();
+            boolean made = ticks > (AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks()) / 2;
             Map<String, Integer> expected = new HashMap<>(Map.of("wrights:advanced_assembler", 1));
             recipe.needs().forEach((item, count) -> expected.put(id(item), made ? count : 2 * count));
             if (made) {
@@ -1247,7 +1335,7 @@ public final class WrightsGameTestsAssembler {
         charge(assembler, FULL);
         raw().forEach((item, count) -> feed(helper, assembler, item, count));
         assembler.order(component(helper, PartSlot.CORE.item(5)), 1);
-        run(assembler, 70);
+        run(assembler, 25);
         var tag = assembler.saveWithFullMetadata(level.registryAccess());
         BlockPos pos = assembler.getBlockPos();
         level.removeBlockEntity(pos);

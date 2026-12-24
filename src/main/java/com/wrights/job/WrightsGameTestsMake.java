@@ -191,6 +191,58 @@ public final class WrightsGameTestsMake {
         helper.succeed();
     }
 
+    /** Materials take 10, 6 and 3 seconds, and parts as long as a wright: 20, 12 and 8. */
+    @GameTest(template = "test_empty")
+    public static void materialsAreQuickerThanParts(GameTestHelper helper) {
+        int[] materials = {200, 120, 60};
+        int[] parts = {400, 240, 160};
+        for (int speed = 0; speed < 3; speed++) {
+            var player = novice(helper);
+            for (ResearchNode node : ResearchNode.values()) {
+                if (node != ResearchNode.ASSEMBLER_FAST_2 && node != ResearchNode.ASSEMBLER_FAST_1 || speed == 2 || speed == 1 && node == ResearchNode.ASSEMBLER_FAST_1) {
+                    WrightsGameTestsParts.finish(helper, player, node);
+                }
+            }
+            for (AssemblerRecipe recipe : AssemblerRecipe.basic(helper.getLevel())) {
+                Item made = recipe.makes().getItem();
+                int ticks = (made instanceof WrightPartItem ? parts : materials)[speed];
+                var bench = bench(helper);
+                bench.make().choose(recipe);
+                fill(bench.make().boxes(), recipe);
+                helper.assertTrue(bench.make(player), "Did not start on " + recipe);
+                run(bench, ticks - 1);
+                helper.assertTrue(bench.make().finished(made) == 0, made + " was done before " + ticks + " ticks, at speed " + speed);
+                run(bench, 1);
+                helper.assertTrue(bench.make().finished(made) == recipe.makes().getCount(), made + " was not done after " + ticks + " ticks, at speed " + speed + ", but takes " + bench.ticks());
+                helper.setBlock(AT, Blocks.AIR);
+                helper.killAllEntities();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A batch from a world saved when it took another time goes on for that time, and is made once. */
+    @GameTest(template = "test_empty")
+    public static void aBatchBegunWithAnotherLengthIsFinished(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var bench = bench(helper);
+        AssemblerRecipe recipe = recipe(helper, ModItems.LIFT_COIL.get());
+        bench.make().choose(recipe);
+        recipe.takes().forEach(each -> bench.make().boxes().setStackInSlot(recipe.takes().indexOf(each), each.copy()));
+        helper.assertTrue(bench.make(player(helper)), "Did not start");
+        var tag = bench.saveWithoutMetadata(level.registryAccess());
+        tag.putInt("Ticks", 250);
+        tag.putInt("Progress", 230);
+        var restored = new BasicAssemblerBlockEntity(bench.getBlockPos(), bench.getBlockState());
+        restored.loadWithComponents(tag, level.registryAccess());
+        restored.setLevel(level);
+        run(restored, 19);
+        helper.assertTrue(restored.working() && restored.make().finished(ModItems.LIFT_COIL.get()) == 0, "Done too early");
+        run(restored, 1);
+        helper.assertTrue(!restored.running() && restored.make().finished(ModItems.LIFT_COIL.get()) == 6, "Not finished");
+        helper.succeed();
+    }
+
     /** A stop, another choice and a save lose nothing, and a broken bench drops it all. */
     @GameTest(template = "test_empty")
     public static void nothingIsLostOnTheMakePage(GameTestHelper helper) {

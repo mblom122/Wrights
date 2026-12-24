@@ -341,8 +341,17 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue ASSEMBLER_FAST_2_TICKS = BUILDER
             .comment("The same for a player who has researched Faster Assembly II.")
             .defineInRange("assemblerFast2Ticks", 160, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_MATERIAL_TICKS = BUILDER
+            .comment("Ticks the Basic Assembler takes to make a batch of a material: a plating, Lift Coils or Swarm Thread. A wright part takes as long as a wright.")
+            .defineInRange("assemblerMaterialTicks", 200, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_MATERIAL_FAST_1_TICKS = BUILDER
+            .comment("The same for a player who has researched Faster Assembly I.")
+            .defineInRange("assemblerMaterialFast1Ticks", 120, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_MATERIAL_FAST_2_TICKS = BUILDER
+            .comment("The same for a player who has researched Faster Assembly II.")
+            .defineInRange("assemblerMaterialFast2Ticks", 60, 20, 72_000);
     public static final ModConfigSpec.IntValue ASSEMBLER_ADVANCED_TICKS = BUILDER
-            .comment("Ticks the Advanced Assembler takes to build or upgrade a wright.")
+            .comment("Ticks the Advanced Assembler works on a wright, a part or a module. A material takes half of it.")
             .defineInRange("assemblerAdvancedTicks", 100, 20, 72_000);
     public static final ModConfigSpec.IntValue ASSEMBLER_HYPER_TICKS = BUILDER
             .comment("The same for an owner who has researched Hyper Assembly.")
@@ -1197,6 +1206,18 @@ public final class WrightsConfig {
 
     public static int assemblerFast2Ticks() {
         return Math.max(1, read(ASSEMBLER_FAST_2_TICKS, 160));
+    }
+
+    public static int assemblerMaterialTicks() {
+        return Math.max(1, read(ASSEMBLER_MATERIAL_TICKS, 200));
+    }
+
+    public static int assemblerMaterialFast1Ticks() {
+        return Math.max(1, read(ASSEMBLER_MATERIAL_FAST_1_TICKS, 120));
+    }
+
+    public static int assemblerMaterialFast2Ticks() {
+        return Math.max(1, read(ASSEMBLER_MATERIAL_FAST_2_TICKS, 60));
     }
 
     public static int assemblerAdvancedTicks() {

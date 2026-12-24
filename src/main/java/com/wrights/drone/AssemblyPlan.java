@@ -251,4 +251,12 @@ public final class AssemblyPlan {
         }
         return done.test(ResearchNode.ASSEMBLER_FAST_1) ? WrightsConfig.assemblerFast1Ticks() : WrightsConfig.assemblerTicks();
     }
+
+    /** The same for a batch of a material. */
+    public static int materialTicks(Predicate<ResearchNode> done) {
+        if (done.test(ResearchNode.ASSEMBLER_FAST_2)) {
+            return WrightsConfig.assemblerMaterialFast2Ticks();
+        }
+        return done.test(ResearchNode.ASSEMBLER_FAST_1) ? WrightsConfig.assemblerMaterialFast1Ticks() : WrightsConfig.assemblerMaterialTicks();
+    }
 }

@@ -226,6 +226,9 @@ class AssemblyPlanTest {
         assertEquals(400, AssemblyPlan.ticks(node -> false));
         assertEquals(240, AssemblyPlan.ticks(Set.of(ResearchNode.ASSEMBLER_FAST_1)::contains));
         assertEquals(160, AssemblyPlan.ticks(node -> true));
+        assertEquals(200, AssemblyPlan.materialTicks(node -> false));
+        assertEquals(120, AssemblyPlan.materialTicks(Set.of(ResearchNode.ASSEMBLER_FAST_1)::contains));
+        assertEquals(60, AssemblyPlan.materialTicks(node -> true));
     }
 
     @Test

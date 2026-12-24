@@ -86,6 +86,9 @@
   - An assembler gives more materials than a Crafting Table: 6 Copper, Iron or Gold Plating or Lift Coils for what 4 cost, and 12 Swarm Thread for what 8 cost.
   - Parts from Ranger and up are now made only in an assembler and cost the same as before. Four rotors are one job, enough for one wright. Scout parts are still made in a Crafting Table.
   - When a wright waits for parts, the Advanced Assembler makes the missing ones by itself, all the way from raw materials. It cannot make Scout parts: put them in, or let AE2 or Refined Storage bring them.
+  - It leaves alone the materials that something you ordered in the Make tab is about to use. If your order lacks something that is not on its way, the wright goes first.
+  - In the Basic Assembler a part takes 20 seconds, as long as a wright, and a batch of a material 10. Faster Assembly I makes that 12 and 6 seconds, and Faster Assembly II 8 and 3. Servers can change it for materials with `assemblerMaterialTicks`, `assemblerMaterialFast1Ticks` and `assemblerMaterialFast2Ticks`.
+  - The Advanced Assembler makes a material in half the time of a part: 4 seconds, not 8, and with Hyper Assembly 2.5, not 5. The energy is the same.
   - The Crafting Table recipes for the materials are still there.
   - AE2 and Refined Storage can have all of it made. Put a Pattern Provider or an Autocrafter beside the Advanced Assembler, with a processing pattern for exactly one batch, and lead what comes out below back to the network. A network can fill half of the queue, so there is always room for your own orders.
   - JEI shows which assembler can make each thing, and an item's tooltip says it too.

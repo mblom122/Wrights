@@ -78,6 +78,8 @@ import com.wrights.storage.ItemSource;
 public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuProvider {
     /** Ticks a wright takes to come down out of the teleport, and to leave through it. */
     public static final int MOVE_TICKS = 30;
+    /** All of a job is this many times as fast when it makes a material. */
+    private static final int MATERIAL_SPEED = 2;
     public static final int TIERS = WrightTier.APEX;
     /** One slot of the stock for each part type and tier. */
     public static final int STOCK = PartSlot.values().length * TIERS;
@@ -248,6 +250,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     /** What it is to make by itself for the wrights in line, first things first. Found anew whenever something has changed. */
     private List<AssemblerRecipe> own = List.of();
     private boolean stale = true;
+    /** What orders in line are to use, so it is not for what it makes by itself. Found together with {@link #own}. */
+    private Map<Item, Integer> kept = Map.of();
 
     @Nullable
     private UUID owner;
@@ -315,10 +319,19 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return Math.max(1, ticks);
     }
 
+    /** Ticks this job takes to come, and to leave. */
+    public int moveTicks() {
+        return speed(job, MOVE_TICKS);
+    }
+
+    private static int speed(@Nullable Order job, int ticks) {
+        return job != null && job.component() != null && job.component().material() ? Math.max(1, ticks / MATERIAL_SPEED) : ticks;
+    }
+
     /** Ticks until the job is done, or 0 when none is being worked on. */
     public int ticksLeft() {
         return switch (mode) {
-            case ARRIVING -> MOVE_TICKS - elapsed + ticks();
+            case ARRIVING -> moveTicks() - elapsed + ticks();
             case WORKING -> Math.max(0, ticks() - elapsed);
             default -> 0;
         };
@@ -326,7 +339,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /** How far this mode has come, 0 to 1. */
     public float progress(float partialTick) {
-        int of = mode == Mode.WORKING ? ticks() : MOVE_TICKS;
+        int of = mode == Mode.WORKING ? ticks() : moveTicks();
         return mode == Mode.IDLE ? 0F : Math.min(1F, (elapsed + partialTick) / of);
     }
 
@@ -619,12 +632,55 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         stale = false;
         boolean lacking = queue.orders().stream().anyMatch(order -> order.component() == null && !missing(order).isEmpty());
         own = lacking ? plan().orders().stream().distinct().toList() : List.of();
+        kept = own.isEmpty() ? Map.of() : kept();
+    }
+
+    /**
+     * What the components in line are to use. One that lacks something keeps the rest only while that is on its way: from the
+     * job, from one before it that can be made, or from the storage network. If it lacks what only the player can bring it keeps
+     * nothing, so it and a wright in line never wait for each other.
+     */
+    private Map<Item, Integer> kept() {
+        Map<Item, Integer> out = new HashMap<>();
+        Map<Item, Integer> made = new HashMap<>();
+        makes(job, made);
+        for (Order order : queue.orders()) {
+            if (order.component() != null && missing(order).entrySet().stream()
+                    .allMatch(each -> made.getOrDefault(each.getKey(), 0) >= each.getValue() || fetching(each.getKey(), each.getValue() - made.getOrDefault(each.getKey(), 0)))) {
+                order.wants().forEach((item, count) -> out.merge(item, count, Integer::sum));
+                makes(order, made);
+            }
+        }
+        return out;
+    }
+
+    private static void makes(@Nullable Order order, Map<Item, Integer> made) {
+        if (order != null && order.component() != null && !order.network()) {
+            made.merge(order.component().makes().getItem(), order.component().makes().getCount(), Integer::sum);
+        }
+    }
+
+    /** Whether the owner's network holds that many, which are fetched within a second, or is making them. */
+    private boolean fetching(Item item, int count) {
+        ServerPlayer player = ownerOnline();
+        DigitalLink link = network(player);
+        if (link == null) {
+            return false;
+        }
+        ServerLevel at = DigitalNetworks.levelOf(player, link.pos());
+        return DigitalNetworks.counts(at, link, List.of(item)).getOrDefault(item, 0L) >= count || DigitalNetworks.crafting(at, link, item);
+    }
+
+    /** Whether there is enough for that beside what orders in line are to use. */
+    private boolean spares(Order own) {
+        return own.wants().entrySet().stream().allMatch(each -> !kept.containsKey(each.getKey())
+                || count(each.getKey() instanceof WrightPartItem ? stock : supplies, each.getKey()) - kept.get(each.getKey()) >= each.getValue());
     }
 
     /** The first thing it can make by itself now, or null. */
     @Nullable
     private Order nextOwn() {
-        return own.stream().map(each -> new Order(UUID.randomUUID(), null, null, 0, each, AssemblyQueue.From.ASSEMBLER)).filter(order -> waits(order) == null).findFirst().orElse(null);
+        return own.stream().map(each -> new Order(UUID.randomUUID(), null, null, 0, each, AssemblyQueue.From.ASSEMBLER)).filter(order -> waits(order) == null && spares(order)).findFirst().orElse(null);
     }
 
     /** How many of an item lie finished and wait for no network. When some have been taken out, those that are left are the network's. */
@@ -730,7 +786,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         }
         elapsed++;
         setChanged();
-        if (elapsed < (mode == Mode.WORKING ? ticks() : MOVE_TICKS)) {
+        if (elapsed < (mode == Mode.WORKING ? ticks() : moveTicks())) {
             return;
         }
         switch (mode) {
@@ -767,7 +823,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         paid = energy(order);
         energy.set(energy.getEnergyStored() - paid);
         hyper = researched(ResearchNode.ASSEMBLER_HYPER);
-        ticks = AssemblyPlan.advancedTicks(hyper);
+        ticks = speed(order, AssemblyPlan.advancedTicks(hyper));
         job = order;
         enter(Mode.ARRIVING);
     }
@@ -1088,7 +1144,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, AdvancedAssemblerBlockEntity assembler) {
-        int of = assembler.mode == Mode.WORKING ? assembler.ticks() : MOVE_TICKS;
+        int of = assembler.mode == Mode.WORKING ? assembler.ticks() : assembler.moveTicks();
         if (assembler.mode != Mode.IDLE && assembler.elapsed < of - 1) {
             assembler.elapsed++;
         }

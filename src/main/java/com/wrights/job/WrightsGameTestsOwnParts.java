@@ -142,7 +142,7 @@ public final class WrightsGameTestsOwnParts {
             feed(helper, first, Items.IRON_INGOT, 8);
             put(first, WrightItem.tierStack(1));
             first.order(2, 1);
-            run(first, 40);
+            run(first, 25);
             helper.assertTrue(first.job() != null && first.job().own() && holds(first, Items.IRON_INGOT) == 0, "It did not begin the plating: " + first.job());
             helper.assertFalse(first.cancel(first.job().id()), "What it makes by itself was cancelled");
             var tag = first.saveWithFullMetadata(level.registryAccess());
@@ -166,6 +166,141 @@ public final class WrightsGameTestsOwnParts {
             Map<String, Integer> found = drops(helper, pos);
             helper.assertTrue(found.getOrDefault("minecraft:iron_ingot", 0) == 1 && found.getOrDefault("minecraft:amethyst_shard", 0) == 2 && found.getOrDefault("wrights:fabricator_mk1", 0) == 1
                     && found.getOrDefault("wrights:iron_plating", 0) == 6 && !found.containsKey("wrights:fabricator_mk2") && found.size() == 6, "It dropped " + found);
+        });
+    }
+
+    private static void order(GameTestHelper helper, AdvancedAssemblerBlockEntity assembler, Item item) {
+        helper.assertTrue(assembler.order(AssemblerRecipe.making(AssemblerRecipe.all(helper.getLevel()), item), 1) == 1, "Not ordered: " + item);
+    }
+
+    private static boolean makes(AdvancedAssemblerBlockEntity assembler, Item item, boolean own) {
+        return assembler.job() != null && assembler.job().component() != null && assembler.job().component().makes().is(item) && assembler.job().own() == own;
+    }
+
+    /** The only two shards are for the Vector Head the player ordered, which waits for energy. The Ranger's own head is cheaper, but does not get them. */
+    @GameTest(template = "test_empty")
+    public static void itLeavesWhatAnOrderWaitsToUse(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            Map.of(Items.AMETHYST_SHARD, 2, Items.GOLD_INGOT, 1, ModItems.SWARM_THREAD.get(), 2, Items.IRON_INGOT, 1).forEach((item, count) -> feed(helper, assembler, item, count));
+            feed(helper, assembler, PartSlot.FABRICATOR.item(1), 1);
+            feed(helper, assembler, PartSlot.FABRICATOR.item(2), 1);
+            order(helper, assembler, PartSlot.FABRICATOR.item(3));
+            // The Ranger wants the head the order takes, too.
+            put(assembler, WrightItem.tierStack(1));
+            assembler.order(2, 1);
+            int needs = AdvancedAssemblerBlockEntity.energy(assembler.orders().getFirst());
+            charge(assembler, needs - 1);
+            run(assembler, 45);
+            helper.assertTrue(assembler.job() == null && holds(assembler, Items.AMETHYST_SHARD) == 2, "It took them for " + assembler.job());
+            charge(assembler, 1);
+            run(assembler, 1);
+            helper.assertTrue(makes(assembler, PartSlot.FABRICATOR.item(3), false), "The order did not begin: " + assembler.job());
+            charge(assembler, FULL);
+            run(assembler, 2 * whole());
+            helper.assertTrue(assembler.job() == null && stock(assembler, PartSlot.FABRICATOR, 3) == 1, "The order is not done");
+            feed(helper, assembler, Items.AMETHYST_SHARD, 2);
+            run(assembler, whole() + 25);
+            helper.assertTrue(stock(assembler, PartSlot.FABRICATOR, 2) == 1, "The wright's own head is not made after that");
+        });
+    }
+
+    /** An order with no room for what it makes keeps its iron, but only its own: with 8 more the wright's plating is made. */
+    @GameTest(template = "test_empty")
+    public static void itUsesWhatIsLeftBesideAnOrder(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            for (int slot = AdvancedAssemblerBlockEntity.OUT; slot < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; slot++) {
+                assembler.wrights().setStackInSlot(slot, WrightItem.stack(Loadout.SCOUT, "Full " + slot, 1));
+            }
+            Map.of(Items.IRON_INGOT, 8, Items.COPPER_INGOT, 16, Items.REDSTONE, 8).forEach((item, count) -> feed(helper, assembler, item, count));
+            order(helper, assembler, ModItems.LIFT_COIL.get());
+            put(assembler, WrightItem.tierStack(1));
+            assembler.order(2, 1);
+            run(assembler, 45);
+            helper.assertTrue(assembler.job() == null && holds(assembler, Items.IRON_INGOT) == 8, "It took the iron for " + assembler.job());
+            feed(helper, assembler, Items.IRON_INGOT, 8);
+            run(assembler, 25);
+            helper.assertTrue(makes(assembler, ModItems.PLATINGS.get(1).get(), true) && holds(assembler, Items.IRON_INGOT) == 8, "It does not use the other iron: " + assembler.job());
+            assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.OUT, ItemStack.EMPTY);
+            run(assembler, 2 * whole());
+            helper.assertTrue(holds(assembler, ModItems.LIFT_COIL.get()) == 6, "The order was not made when there was room");
+        });
+    }
+
+    /** An order that lacks what only the player can bring keeps nothing, or it and the wright could wait for each other for ever. */
+    @GameTest(template = "test_empty")
+    public static void anOrderThatCannotBeMadeHoldsUpNoWright(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            // The Ranger Core lacks a Scout Core, and that is on the wright: it comes off when the Ranger is done.
+            Map.of(ModItems.PLATINGS.get(1).get(), 1, Items.GLOWSTONE_DUST, 2, Items.IRON_INGOT, 40).forEach((item, count) -> feed(helper, assembler, item, count));
+            order(helper, assembler, PartSlot.CORE.item(2));
+            Map.of(Items.COPPER_INGOT, 16, Items.REDSTONE, 64, Items.AMETHYST_SHARD, 2).forEach((item, count) -> feed(helper, assembler, item, count));
+            feed(helper, assembler, PartSlot.ROTOR.item(1), 4);
+            feed(helper, assembler, PartSlot.FABRICATOR.item(1), 1);
+            feed(helper, assembler, PartSlot.CORE.item(2), 1);
+            // Another that lacks its string, and one behind it that waits for that one's thread.
+            order(helper, assembler, ModItems.PLATINGS.get(2).get());
+            put(assembler, WrightItem.tierStack(1));
+            assembler.order(2, 1);
+            for (int i = 0; i < 9; i++) {
+                charge(assembler, FULL);
+                run(assembler, whole());
+            }
+            helper.assertTrue(assembler.done().stream().anyMatch(each -> each.getItem() instanceof WrightItem && WrightItem.parts(each).equals(new Loadout(2, 2, 2, 2))),
+                    "No Ranger; job " + assembler.job() + ", in line " + assembler.orders().stream().map(assembler::missing).toList());
+            helper.assertTrue(stock(assembler, PartSlot.CORE, 2) == 1, "The core that came off was not used for the order");
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 700)
+    public static void itLeavesWhatAnOrderFetchesTheRestForFromAe2(GameTestHelper helper) {
+        if (!DigitalNetworks.ae2Loaded()) {
+            helper.succeed();
+            return;
+        }
+        fetches(helper, DigitalLink.Kind.AE2, pos -> WrightsGameTestsAe2Network.build(helper, pos, new ItemStack(Items.STONE), new ItemStack(PartSlot.CHASSIS.item(2))));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 700)
+    public static void itLeavesWhatAnOrderFetchesTheRestForFromRefinedStorage(GameTestHelper helper) {
+        if (!DigitalNetworks.rsLoaded()) {
+            helper.succeed();
+            return;
+        }
+        fetches(helper, DigitalLink.Kind.RS, pos -> WrightsGameTestsRsNetwork.build(helper, pos, new ItemStack(Items.STONE), new ItemStack(PartSlot.CHASSIS.item(2))));
+    }
+
+    /** The iron is there and the rest of a coil is in the network, from where it comes once a second. The wright's plating does not get in between. */
+    private static void fetches(GameTestHelper helper, DigitalLink.Kind kind, Consumer<BlockPos> network) {
+        var level = helper.getLevel();
+        var player = login(helper);
+        var assembler = assembler(helper, player);
+        BlockPos pos = helper.absolutePos(new BlockPos(5, 1, 5));
+        network.accept(pos);
+        var link = new DigitalLink(kind, GlobalPos.of(level.dimension(), pos));
+        SchematicLibrary.get(level.getServer()).setDigital(player.getUUID(), link);
+        helper.runAfterDelay(60, () -> {
+            into(player, link, new ItemStack(Items.COPPER_INGOT, 16));
+            into(player, link, new ItemStack(Items.REDSTONE, 8));
+        });
+        helper.runAfterDelay(70, () -> {
+            // No energy until both are in line, and then right after the network was last asked.
+            order(helper, assembler, ModItems.LIFT_COIL.get());
+            put(assembler, WrightItem.tierStack(1));
+            assembler.order(2, 1);
+            feed(helper, assembler, Items.IRON_INGOT, 8);
+            charge(assembler, FULL);
+            run(assembler, 1);
+            boolean taken = assembler.job() != null && assembler.job().own();
+            run(assembler, 25);
+            boolean coil = makes(assembler, ModItems.LIFT_COIL.get(), false);
+            logout(player);
+            helper.assertTrue(!taken && coil, "The iron went to the wright; job " + assembler.job());
+            helper.succeed();
         });
     }
 

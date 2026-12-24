@@ -31,6 +31,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 
 import com.wrights.drone.WrightTier;
+import com.wrights.item.PartMaterialItem;
 import com.wrights.item.WrightPartItem;
 
 /**
@@ -119,6 +120,11 @@ public record AssemblerRecipe(int tier, Maker maker, List<ItemStack> takes, Item
             String how = !craftable(level, item) ? "made_in_" : item instanceof WrightPartItem ? "can_be_made_in_" : "more_in_";
             tooltip.add(Component.translatable("item.wrights." + how + recipe.maker.getSerializedName()).withStyle(ChatFormatting.GOLD));
         }
+    }
+
+    /** Whether it makes something that parts are made of. That is quicker than a part or a module. */
+    public boolean material() {
+        return makes.getItem() instanceof PartMaterialItem;
     }
 
     public Map<Item, Integer> needs() {

@@ -175,7 +175,7 @@ public final class WrightsGameTestsNetworkOrders {
             // Begun and not begun.
             loaded.bring(iron, made -> true, false);
             loaded.bring(iron, made -> true, false);
-            run(loaded, 40);
+            run(loaded, 25);
             helper.assertTrue(loaded.job() != null && loaded.job().network(), "The network's order did not begin");
             loaded.cancel(loaded.job().id());
             loaded.cancel(loaded.orders().getLast().id());

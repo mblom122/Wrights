@@ -63,8 +63,6 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     public static final int ROOM_PARTS = 2;
     /** Something it makes has no room; see {@link BenchMaking}. */
     public static final int ROOM_MADE = 3;
-    /** A batch has this many steps when it takes as long as a wright: one for each ingredient, and one to finish. */
-    private static final int WRIGHT_STEPS = 8;
 
     /** The bench's slots. The finished wright and the old parts can only be taken out. */
     public static class Items extends ItemStackHandler {
@@ -323,9 +321,9 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         return true;
     }
 
-    /** Ticks one batch takes, with that research: the arm needs as long for an ingredient as for a part of a wright. */
+    /** Ticks one batch takes, with that research: a part as long as a wright, and a material less. */
     public static int ticks(AssemblerRecipe recipe, java.util.function.Predicate<com.wrights.research.ResearchNode> done) {
-        return Math.max(1, AssemblyPlan.ticks(done) * (recipe.takes().size() + 1) / WRIGHT_STEPS);
+        return recipe.material() ? AssemblyPlan.materialTicks(done) : AssemblyPlan.ticks(done);
     }
 
     /** Starts making the chosen part or material, batch after batch, with that player's research. False when something is missing. */
