@@ -10,10 +10,15 @@ import java.util.function.Predicate;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import com.wrights.block.AdvancedAssemblerBlockEntity;
 import com.wrights.item.WrightItem;
@@ -30,6 +35,43 @@ public final class AssemblyTransfers {
 
         public String key() {
             return "message.wrights.upgrade_" + name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /** How far a wright has come that was sent to an assembler. */
+    public enum Stage {
+        QUEUED, WORKING, LEAVING, WAITING_FOR_PORT;
+
+        /** Whether it can still be called back. */
+        public boolean recallable() {
+            return this == QUEUED || this == WORKING;
+        }
+    }
+
+    /**
+     * A wright that is in an assembler.
+     *
+     * @param wright as it was sent while it can be called back, and after that as it comes home
+     * @param target the tier it is to become, or 0 when that is done
+     * @param ticksLeft until it is built, or 0 unless it is being worked on
+     */
+    public record Away(UUID id, ItemStack wright, int target, Stage stage, int ticksLeft) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Away> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, Away::id, ItemStack.STREAM_CODEC, Away::wright, ByteBufCodecs.VAR_INT, Away::target,
+                NeoForgeStreamCodecs.enumCodec(Stage.class), Away::stage, ByteBufCodecs.VAR_INT, Away::ticksLeft, Away::new);
+    }
+
+    /** The wrights of one port that are in assemblers. {@code incomplete} when an assembler of the player's is not running, so there may be more. */
+    public record AwayList(List<Away> wrights, boolean incomplete) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, AwayList> STREAM_CODEC = StreamCodec.composite(
+                Away.STREAM_CODEC.apply(ByteBufCodecs.list()), AwayList::wrights, ByteBufCodecs.BOOL, AwayList::incomplete, AwayList::new);
+    }
+
+    public enum Recall {
+        RECALLED, TOO_LATE, NOT_LOADED, NOT_FOUND;
+
+        public String key() {
+            return "message.wrights.recall_" + name().toLowerCase(java.util.Locale.ROOT);
         }
     }
 
@@ -206,6 +248,63 @@ public final class AssemblyTransfers {
         }
         homes.removeIf(home -> home == null);
         return homes;
+    }
+
+    /** The wrights that were sent from that port and are still in the player's assemblers. Ordered Scouts are none before they are built. */
+    public static AwayList away(ServerPlayer player, CraftDeliveries.Hangar home) {
+        List<Away> out = new ArrayList<>();
+        boolean incomplete = false;
+        for (GlobalPos place : AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+            AdvancedAssemblerBlockEntity assembler = at(player, place);
+            if (assembler == null) {
+                // One that turned out to be gone has just been forgotten.
+                incomplete |= AssemblerPlaces.get(player.getServer()).of(player.getUUID()).contains(place);
+                continue;
+            }
+            assembler.homeward().stream().filter(each -> from(player, home, each.home()))
+                    .forEach(each -> out.add(new Away(each.id(), each.wright().copy(), 0, Stage.WAITING_FOR_PORT, 0)));
+            AssemblyQueue.Order job = assembler.job();
+            if (job != null && job.wright() != null && from(player, home, job.home())) {
+                boolean built = !assembler.product().isEmpty();
+                out.add(new Away(job.id(), (built ? assembler.product() : job.wright()).copy(), built ? 0 : job.target(),
+                        built ? Stage.LEAVING : Stage.WORKING, assembler.ticksLeft()));
+            }
+            assembler.orders().stream().filter(order -> order.wright() != null && from(player, home, order.home()))
+                    .forEach(order -> out.add(new Away(order.id(), order.wright().copy(), order.target(), Stage.QUEUED, 0)));
+        }
+        return new AwayList(List.copyOf(out), incomplete);
+    }
+
+    /** Whether a wright with that home belongs to the port. Those whose personal port has been moved belong to any the player carries. */
+    private static boolean from(ServerPlayer player, CraftDeliveries.Hangar port, @Nullable CraftDeliveries.Hangar home) {
+        return home != null && player.getUUID().equals(port.owner())
+                && (home.equals(port) || !home.placed() && !port.placed() && CraftDeliveries.swarmAt(player, home) == null);
+    }
+
+    /** Calls a wright back from the assembler before it is built. It flies home as it was sent, and no parts or energy are used. */
+    public static Recall recall(ServerPlayer player, CraftDeliveries.Hangar home, UUID id) {
+        AwayList away = away(player, home);
+        Away wright = away.wrights().stream().filter(each -> each.id().equals(id)).findFirst().orElse(null);
+        if (wright == null) {
+            return away.incomplete() ? Recall.NOT_LOADED : Recall.NOT_FOUND;
+        }
+        if (!wright.stage().recallable()) {
+            return Recall.TOO_LATE;
+        }
+        for (GlobalPos place : AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+            AdvancedAssemblerBlockEntity assembler = at(player, place);
+            if (assembler != null && assembler.cancel(id)) {
+                return Recall.RECALLED;
+            }
+        }
+        return Recall.NOT_FOUND;
+    }
+
+    /** {@link #recall}, and tells the player how it went. */
+    public static Recall recallAndTell(ServerPlayer player, CraftDeliveries.Hangar home, UUID id) {
+        Recall answer = recall(player, home, id);
+        Messages.actionBar(player, answer == Recall.RECALLED ? 0xFF6FCF97 : 0xFFFF5555, answer.key());
+        return answer;
     }
 
     /** The player's assembler there, or null when its chunk is not running. One that is gone is forgotten. */

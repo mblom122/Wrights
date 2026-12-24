@@ -46,6 +46,13 @@ public final class PlacedPortManage {
         sendSwarm(player, dimension, pos, false, port.swarm());
     }
 
+    /** What is in that port of the player's, or null when it is gone or someone else's. */
+    @javax.annotation.Nullable
+    static Swarm owned(ServerPlayer player, String dimension, BlockPos pos) {
+        WrightportBlockEntity port = ownedPort(player, dimension, pos);
+        return port == null ? null : port.swarm();
+    }
+
     public static void edit(ServerPlayer player, String dimension, BlockPos pos, int action, int unit) {
         WrightportBlockEntity port = ownedPort(player, dimension, pos);
         if (port == null) {

@@ -70,11 +70,6 @@ public final class HangarOps {
             return;
         }
         Swarm swarm = Swarm.from(stack);
-        if (targetsUnit(action) && awayUnit(player, swarm, unit)) {
-            Messages.actionBar(player, TIP_WARN, "message.wrights.wright_away");
-            ManageLock.hold(player, kind, index);
-            return;
-        }
         CraftDeliveries.push(CraftDeliveries.Hangar.personal(player.getUUID(), kind, index));
         try {
             storePort(player, kind, index, swarm, edit(player, swarm, action, unit));
@@ -170,11 +165,11 @@ public final class HangarOps {
         return true;
     }
 
-    static boolean targetsUnit(int action) {
+    private static boolean targetsUnit(int action) {
         return action == REMOVE || action == UP || action == DOWN || action == TAKE;
     }
 
-    static boolean awayUnit(ServerPlayer player, Swarm swarm, int unit) {
+    private static boolean awayUnit(ServerPlayer player, Swarm swarm, int unit) {
         return unit >= 0 && unit < swarm.units().size() && ManageLock.away(player, swarm.units().get(unit).id());
     }
 
@@ -206,6 +201,10 @@ public final class HangarOps {
     }
 
     public static Swarm editOwned(ServerPlayer player, UUID owner, Swarm swarm, int action, int index) {
+        if (targetsUnit(action) && awayUnit(player, swarm, index)) {
+            Messages.actionBar(player, TIP_WARN, "message.wrights.wright_away");
+            return swarm;
+        }
         return switch (action) {
             case REMOVE -> swarm.removeUnit(index);
             case ASSIGN -> swarm.withAssign(index);
@@ -335,40 +334,29 @@ public final class HangarOps {
         return any;
     }
 
+    /** Takes wrights from the last bay on. Those that are out stay. */
     private static Swarm extract(ServerPlayer player, Swarm swarm, int mode) {
-        return takeFrom(player, swarm, swarm.units().size() - 1, wanted(mode, swarm.units().size()), true);
-    }
-
-    private static Swarm take(ServerPlayer player, Swarm swarm, int index) {
-        return takeFrom(player, swarm, index, 1, false);
-    }
-
-    private static Swarm takeFrom(ServerPlayer player, Swarm swarm, int start, int count, boolean backward) {
-        if (swarm.units().isEmpty() || count <= 0) {
+        if (swarm.units().isEmpty()) {
             Messages.actionBar(player, "message.wrights.no_wrights");
             return swarm;
         }
+        int[] home = homeUnits(player, swarm, java.util.stream.IntStream.range(0, swarm.units().size()).toArray());
+        if (home.length == 0) {
+            Messages.actionBar(player, TIP_WARN, "message.wrights.wright_away");
+            return swarm;
+        }
+        int count = wanted(mode, home.length);
         Swarm next = swarm;
         int taken = 0;
-        boolean blocked = false;
-        if (backward) {
-            for (int i = 0; i < count && !next.units().isEmpty(); i++) {
-                int index = next.units().size() - 1;
-                if (!giveUnit(player, next.units().get(index))) {
-                    blocked = true;
-                    break;
-                }
-                next = next.removeUnit(index);
-                taken++;
+        while (taken < count) {
+            int index = home[home.length - 1 - taken];
+            if (!giveUnit(player, next.units().get(index))) {
+                break;
             }
-        } else if (start >= 0 && start < next.units().size()) {
-            if (!giveUnit(player, next.units().get(start))) {
-                Messages.actionBar(player, "message.wrights.inv_no_space");
-                return swarm;
-            }
-            next = next.removeUnit(start);
-            taken = 1;
+            next = next.removeUnit(index);
+            taken++;
         }
+        boolean blocked = taken < count;
         if (blocked && taken == 0) {
             Messages.actionBar(player, "message.wrights.inv_no_space");
         } else if (taken > 0) {
@@ -378,6 +366,19 @@ public final class HangarOps {
             }
         }
         return next;
+    }
+
+    private static Swarm take(ServerPlayer player, Swarm swarm, int index) {
+        if (index < 0 || index >= swarm.units().size()) {
+            Messages.actionBar(player, "message.wrights.no_wrights");
+            return swarm;
+        }
+        if (!giveUnit(player, swarm.units().get(index))) {
+            Messages.actionBar(player, "message.wrights.inv_no_space");
+            return swarm;
+        }
+        Messages.actionBar(player, TIP_TAKE, "message.wrights.wrights_removed", 1);
+        return swarm.removeUnit(index);
     }
 
     private static Swarm takeMarked(ServerPlayer player, Swarm swarm, int[] units) {

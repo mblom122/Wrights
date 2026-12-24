@@ -147,28 +147,36 @@ public final class DroneFleet {
         drone.strand(unit, hand.wrightName, hand.wrightExtra);
     }
 
-    /** Wrights that are out from this dock stay out. They are recovered when they fly home. */
+    /**
+     * The crew from this dock is kept on its jobs, and recovered from there. A wright that was taken out of the dock before is
+     * somewhere else now, so its job lets go of it.
+     */
     public static Set<UUID> strandFromDock(ServerLevel level, BlockPos pos) {
         Set<UUID> away = new HashSet<>();
         if (level == null || pos == null || level.getServer() == null) {
             return away;
         }
         SchematicLibrary library = SchematicLibrary.get(level.getServer());
+        Swarm docked = level.getBlockEntity(pos) instanceof WrightportBlockEntity port ? port.swarm() : null;
         boolean dirty = false;
         for (BuildJob job : library.jobs()) {
             if (job.finished() || !level.dimension().equals(job.dimension())) {
                 continue;
             }
             List<UUID> units = job.crewUnits();
-            for (int i = 0; i < units.size() && i < job.hands().size(); i++) {
+            for (int i = Math.min(units.size(), job.hands().size()) - 1; i >= 0; i--) {
                 BuildJob.Hand hand = job.hands().get(i);
                 if (hand.homePort == null || !hand.homePort.equals(pos)) {
                     continue;
                 }
+                if (docked != null && !hand.stranded && !docked.contains(units.get(i))) {
+                    retire(level.getServer(), library, job, i);
+                    continue;
+                }
                 away.add(units.get(i));
                 hand.stranded = true;
-                if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
-                    for (Swarm.Unit unit : port.swarm().units()) {
+                if (docked != null) {
+                    for (Swarm.Unit unit : docked.units()) {
                         if (unit.id().equals(units.get(i))) {
                             hand.wrightName = unit.name();
                             hand.wrightExtra = unit.extra();
@@ -228,9 +236,15 @@ public final class DroneFleet {
             if (!gone) {
                 continue;
             }
+            Swarm.Unit carried = home == null ? WrightportPlaces.unit(player, id) : null;
+            if (home == null && !hand.stranded && carried == null) {
+                // Taken out, or its personal port was put away with the wright in it. It is there, so there is none to recover.
+                retire(level.getServer(), library, job, i);
+                continue;
+            }
             String name = hand.wrightName == null ? "" : hand.wrightName;
             if (player != null) {
-                Swarm.Unit known = WrightHomes.findUnit(player, id);
+                Swarm.Unit known = carried != null ? carried : WrightHomes.findUnit(player, id);
                 if (known != null) {
                     if (!known.name().isBlank()) {
                         name = known.name();

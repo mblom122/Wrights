@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -97,6 +99,13 @@ public final class WrightportPlaces {
             }
         }
         return null;
+    }
+
+    /** That wright, in whichever personal port this player is carrying has it, or null. */
+    @Nullable
+    public static Swarm.Unit unit(Player player, UUID id) {
+        return list(player).stream().flatMap(spot -> Swarm.from(stack(player, spot.kind(), spot.index())).units().stream())
+                .filter(unit -> unit.id().equals(id)).findFirst().orElse(null);
     }
 
     /** Takes one wright out of every personal port this player is carrying. */

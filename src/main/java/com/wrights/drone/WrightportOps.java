@@ -25,10 +25,6 @@ public final class WrightportOps {
             return;
         }
         Swarm swarm = port.swarm();
-        if (HangarOps.targetsUnit(action) && HangarOps.awayUnit(player, swarm, index)) {
-            Messages.actionBar(player, 0xFFFF5555, "message.wrights.wright_away");
-            return;
-        }
         if (port.owner() == null) {
             port.assignOwner(player.getUUID(), player.getGameProfile().getName());
         }

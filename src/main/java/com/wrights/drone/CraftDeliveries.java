@@ -6,6 +6,9 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -115,6 +118,29 @@ public final class CraftDeliveries {
     }
 
     public record Hangar(UUID owner, int kind, int index, ResourceKey<Level> dimension, BlockPos pos) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Hangar> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeUUID(value.owner);
+                    buf.writeBoolean(value.placed());
+                    if (value.placed()) {
+                        buf.writeResourceKey(value.dimension);
+                        buf.writeBlockPos(value.pos);
+                    } else {
+                        buf.writeVarInt(value.kind);
+                        buf.writeVarInt(value.index);
+                    }
+                },
+                buf -> {
+                    UUID owner = buf.readUUID();
+                    return buf.readBoolean() ? placed(owner, buf.readResourceKey(Registries.DIMENSION), buf.readBlockPos())
+                            : personal(owner, buf.readVarInt(), buf.readVarInt());
+                });
+
+        /** The same port, as that player's. */
+        public Hangar of(UUID player) {
+            return new Hangar(player, kind, index, dimension, pos);
+        }
+
         public static Hangar personal(UUID owner, int kind, int index) {
             return new Hangar(owner, kind, index, null, null);
         }

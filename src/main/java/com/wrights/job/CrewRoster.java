@@ -542,13 +542,13 @@ public final class CrewRoster {
         return false;
     }
 
-    /** True when this wright has a live flyer on any unfinished job (on site or heading home). */
+    /** True when this wright has a live flyer on any unfinished job (on site or heading home), whoever the job's owner is. */
     public static boolean isOutOnJob(ServerPlayer player, UUID unitId) {
         if (player == null || unitId == null || player.getServer() == null) {
             return false;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        for (BuildJob job : library.jobsFor(player.getUUID())) {
+        for (BuildJob job : library.jobs()) {
             if (!job.finished() && unitIsOut(player, job, unitId)) {
                 return true;
             }

@@ -85,6 +85,11 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.PortItemClick.TYPE, BlueprintPayloads.PortItemClick.STREAM_CODEC, BlueprintNetwork::portItemClick);
         registrar.playToServer(BlueprintPayloads.PlacedPortsAsk.TYPE, BlueprintPayloads.PlacedPortsAsk.STREAM_CODEC, BlueprintNetwork::placedPortsAsk);
         registrar.playToServer(UpgradePayloads.Ask.TYPE, UpgradePayloads.Ask.STREAM_CODEC, BlueprintNetwork::upgradeAsk);
+        registrar.playToServer(UpgradePayloads.AwayAsk.TYPE, UpgradePayloads.AwayAsk.STREAM_CODEC, BlueprintNetwork::awayAsk);
+        registrar.playToServer(UpgradePayloads.RecallAsk.TYPE, UpgradePayloads.RecallAsk.STREAM_CODEC, BlueprintNetwork::recallAsk);
+        registrar.playToServer(UpgradePayloads.WrightAct.TYPE, UpgradePayloads.WrightAct.STREAM_CODEC, BlueprintNetwork::wrightAct);
+        registrar.playToServer(UpgradePayloads.WrightName.TYPE, UpgradePayloads.WrightName.STREAM_CODEC, BlueprintNetwork::wrightName);
+        registrar.playToServer(UpgradePayloads.WrightsTake.TYPE, UpgradePayloads.WrightsTake.STREAM_CODEC, BlueprintNetwork::wrightsTake);
         registrar.playToServer(BlueprintPayloads.PlacedSwarmAsk.TYPE, BlueprintPayloads.PlacedSwarmAsk.STREAM_CODEC, BlueprintNetwork::placedSwarmAsk);
         registrar.playToServer(BlueprintPayloads.PlacedVisit.TYPE, BlueprintPayloads.PlacedVisit.STREAM_CODEC, BlueprintNetwork::placedVisit);
         registrar.playToServer(BlueprintPayloads.PlacedEdit.TYPE, BlueprintPayloads.PlacedEdit.STREAM_CODEC, BlueprintNetwork::placedEdit);
@@ -129,6 +134,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.PlacedPorts.TYPE, BlueprintPayloads.PlacedPorts.STREAM_CODEC, BlueprintNetwork::clientPlacedPorts);
         registrar.playToClient(BlueprintPayloads.PortGlow.TYPE, BlueprintPayloads.PortGlow.STREAM_CODEC, BlueprintNetwork::clientPortGlow);
         registrar.playToClient(UpgradePayloads.Answer.TYPE, UpgradePayloads.Answer.STREAM_CODEC, BlueprintNetwork::clientUpgradeAnswer);
+        registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
@@ -610,6 +616,46 @@ public final class BlueprintNetwork {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> PacketDistributor.sendToPlayer(player,
                 new UpgradePayloads.Answer(payload.unit(), com.wrights.drone.AssemblyTransfers.check(player, payload.parts()))));
+    }
+
+    private static void awayAsk(UpgradePayloads.AwayAsk payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> sendAway(player, payload.home()));
+    }
+
+    private static void recallAsk(UpgradePayloads.RecallAsk payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            com.wrights.drone.AssemblyTransfers.recallAndTell(player, payload.home().of(player.getUUID()), payload.id());
+            sendAway(player, payload.home());
+        });
+    }
+
+    private static void wrightAct(UpgradePayloads.WrightAct payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.drone.WrightActions.act(player, payload.home().of(player.getUUID()), payload.wright(), payload.action()));
+    }
+
+    private static void wrightName(UpgradePayloads.WrightName payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.drone.WrightActions.rename(player, payload.home().of(player.getUUID()), payload.wright(), payload.name()));
+    }
+
+    private static void wrightsTake(UpgradePayloads.WrightsTake payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.drone.WrightActions.takeMarked(player, payload.home().of(player.getUUID()), payload.wrights()));
+    }
+
+    private static void sendAway(ServerPlayer player, com.wrights.drone.CraftDeliveries.Hangar home) {
+        PacketDistributor.sendToPlayer(player,
+                new UpgradePayloads.AwayAnswer(home, com.wrights.drone.AssemblyTransfers.away(player, home.of(player.getUUID()))));
+    }
+
+    private static void clientAwayAnswer(UpgradePayloads.AwayAnswer payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.AwayWrights.accept(payload.home(), payload.list()));
     }
 
     private static void clientUpgradeAnswer(UpgradePayloads.Answer payload, IPayloadContext context) {

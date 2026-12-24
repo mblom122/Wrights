@@ -280,12 +280,26 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return job;
     }
 
+    /** The finished wright or component on its way out, or empty. */
+    public ItemStack product() {
+        return product;
+    }
+
     public boolean hyper() {
         return hyper;
     }
 
     public int ticks() {
         return Math.max(1, ticks);
+    }
+
+    /** Ticks until the job is done, or 0 when none is being worked on. */
+    public int ticksLeft() {
+        return switch (mode) {
+            case ARRIVING -> MOVE_TICKS - elapsed + ticks();
+            case WORKING -> Math.max(0, ticks() - elapsed);
+            default -> 0;
+        };
     }
 
     /** How far this mode has come, 0 to 1. */
