@@ -100,7 +100,6 @@ public final class JobManager {
 
     public static void tick(MinecraftServer server) {
         DigitalNetworks.tickCrafts(server);
-        com.wrights.drone.HangarDock.tick(server);
         WrightFlights.sweepReturns();
         SchematicLibrary library = SchematicLibrary.get(server);
         // Snapshot active jobs before a completion prunes history or launches another job.

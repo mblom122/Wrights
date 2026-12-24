@@ -53,13 +53,6 @@ public class PersonalHangarScreen extends PixelContainerScreen<PersonalHangarMen
         super.init();
         this.leftPos = JeiPreview.left(this.width, this.imageWidth);
         this.topPos = Math.max(4, (this.height - this.imageHeight) / 3);
-        if (WrightsClientState.dockWaiting()) {
-            if (getMinecraft().player != null) {
-                getMinecraft().player.displayClientMessage(Component.translatable("message.wrights.dock_wait_busy"), true);
-            }
-            onClose();
-            return;
-        }
         manage.setActive(true);
         PacketDistributor.sendToServer(new BlueprintPayloads.PortHold(menu.kind(), menu.index(), true));
     }

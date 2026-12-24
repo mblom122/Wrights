@@ -202,7 +202,10 @@ final class DevShotSteps {
                 frame.open(new BlueprintMorePage(page.shelf(), page.doing()));
             }
         }));
-        STEPS.put("menu_learn", new Step(DevShotSteps::menuPlayer, () -> menuPage("learn"), () -> lessons(3, -1, -1)));
+        STEPS.put("menu_learn", new Step(DevShotSteps::menuPlayer, () -> menuPage("learn"), () -> {
+            lessons(3, -1, -1);
+            press("lesson/PARTS");
+        }));
         STEPS.put("menu_learn_going", new Step(DevShotSteps::menuPlayer, () -> {
             lessons(3, com.wrights.learn.Lesson.SHAPE.ordinal(), -1);
             menuPage("learn");
@@ -261,8 +264,6 @@ final class DevShotSteps {
         }, () -> menuPage("settings"), () -> press("category/MESSAGES")));
         STEPS.put("menu_set_screen", new Step((player, pos) -> {
         }, () -> menuPage("settings"), () -> press("category/SCREEN")));
-        STEPS.put("menu_set_modules", new Step((player, pos) -> {
-        }, () -> menuPage("settings"), () -> press("category/MODULES")));
         STEPS.put("menu_set_all", new Step((player, pos) -> {
         }, () -> menuPage("settings"), () -> press("all")));
         STEPS.put("menu_set_modes", new Step((player, pos) -> {
@@ -598,7 +599,7 @@ final class DevShotSteps {
     /** Clicks a part of the page that is open. */
     /** Shows lessons as if the server had told of them. */
     private static void lessons(int done, int active, int finished) {
-        LearnState.accept(new com.wrights.network.LearnPayloads.LessonSync(done, active, 8, finished, finished < 0 ? 0 : 8));
+        LearnState.accept(new com.wrights.network.LearnPayloads.LessonSync(done, active, done, 100, finished, finished < 0 ? 0 : 10));
     }
 
     private static void press(String id) {

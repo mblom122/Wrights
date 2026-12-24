@@ -30,13 +30,14 @@
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
   - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
   - Scrolling goes round within a row instead of on into the next main mode. Ctrl+Shift+scroll still changes main mode, now in the order Build, Jobs, Info, Link / Bind, Mining.
-- **The menu on B is new.** Build, Wrights and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Hangar, Learn and Settings are below. Everything the old menu could do is still there.
+- **The menu on B is new.** Build, Wrights and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Ports, Learn and Settings are below. Everything the old menu could do is still there.
   - Each page shows the settings you use most, and More settings has the rest. Locked tools say which research they need.
   - Escape closes the menu and Backspace goes back one page. The menu opens on the front page. Settings > Screen can make it open the page you used last.
   - Research shows the whole map wherever you are. Projects are still started at a lab.
-  - Hangar shows the ports you carry and the ones you have placed, and the wrights in them, on one page.
-- **New: Learn.** Six short lessons show you one thing at a time while you play: wake a wright, build a bridge, a shape, a copy, dig, and fit new parts. A card at the top left says what to do next. Each lesson gives 8 Scout Samples the first time. Servers can change that with `lessonSamples`, and 0 gives none.
+  - Ports shows the ports you carry and the ones you have placed, and the wrights in them, on one page.
+- **New: Learn.** Six short lessons show you one thing at a time while you play: get your first wright, build a bridge, build a shape, copy a building, dig a hole, and fit new parts. A card at the top left says what to do next. Each lesson gives experience the first time. Servers can change how much with `lessonExperiencePercent`, and 0 gives none. A number on Learn tells how many new lessons you can take.
   - The help pages are under Learn > Look something up, and can be searched.
+- **Docking leaves your view alone.** The game no longer switches to third person when new wrights fly in, and the hangar stays open. The setting Watch docking is gone.
 - **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
 
 - **New block: Coal Generator.** It burns furnace fuel and makes 40 FE per tick, 64,000 FE from one coal. Craft it from a furnace, Copper Plating, iron and redstone. It needs no research. It gives power to every machine, port and cable that touches it, and generators in a row work as one. The fire glows and smoke rises while it burns.

@@ -1,11 +1,13 @@
 package com.wrights.client;
 
 import java.util.function.BiPredicate;
+import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
 import com.wrights.block.BasicAssemblerBlockEntity;
@@ -22,7 +24,9 @@ public final class LearnState {
     static final int PRAISE = 7000;
 
     static int done;
-    static int samples;
+    /** The lessons the player has looked at. */
+    static int seen;
+    static int percent = 100;
     @Nullable
     static Lesson active;
     /** The step to do now, 0 to 2. It never goes back while the lesson lasts. */
@@ -42,7 +46,8 @@ public final class LearnState {
             step = 0;
         }
         done = sync.done();
-        samples = sync.samples();
+        seen = sync.seen();
+        percent = sync.percent();
         active = now;
         if (sync.finished() >= 0) {
             finished = Lesson.at(sync.finished());
@@ -52,13 +57,23 @@ public final class LearnState {
     }
 
     static void forget() {
-        done = step = got = 0;
+        done = seen = step = got = 0;
         active = finished = null;
         praiseUntil = 0;
     }
 
     static boolean done(Lesson lesson) {
         return (done & 1 << lesson.ordinal()) != 0;
+    }
+
+    /** The lessons that can be taken and have not been looked at, one bit each. */
+    static int news(Function<Lesson, Component> lock) {
+        int news = 0;
+        for (Lesson lesson : Lesson.values()) {
+            int bit = 1 << lesson.ordinal();
+            news |= ((done | seen) & bit) == 0 && lock.apply(lesson) == null ? bit : 0;
+        }
+        return news;
     }
 
     static boolean praising() {

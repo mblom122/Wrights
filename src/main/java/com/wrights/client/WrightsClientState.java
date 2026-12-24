@@ -13,7 +13,6 @@ import java.util.UUID;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 
-import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -849,10 +848,8 @@ public final class WrightsClientState {
         captureStyle = styles[Math.clamp(style, 0, styles.length - 1)];
     }
 
-    /** Release server-owned data even when the player disconnects during a preview or dock fly-in. */
+    /** Release server-owned data even when the player disconnects during a preview. */
     static void resetSession(Minecraft minecraft) {
-        endDockCamera(minecraft);
-        dockWaitRemaining = 0;
         Research.resetClient();
         MineTool.stop();
         OreMap.clear();
@@ -1151,14 +1148,6 @@ public final class WrightsClientState {
     }
 
     public static void enterManage() {
-        if (dockWaiting()) {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.player != null) {
-                minecraft.player.displayClientMessage(
-                        net.minecraft.network.chat.Component.translatable("message.wrights.dock_wait_busy"), true);
-            }
-            return;
-        }
         leaveCapture();
         mode = Mode.MANAGE;
         clearBuildAims();
@@ -1792,60 +1781,6 @@ public final class WrightsClientState {
             return;
         }
         dockNotice = new DockNotice(toast);
-    }
-
-    /** Hangar-add fly-ins still in the air. Hangar stays closed until this hits zero. */
-    public static int dockWaitRemaining;
-    /** Camera type before a hangar-add dock fly-in forced third-person back. */
-    private static CameraType dockSavedCamera;
-    private static boolean dockCameraActive;
-
-    public static boolean dockWaiting() {
-        return dockWaitRemaining > 0;
-    }
-
-    public static void dockWait(com.wrights.network.BlueprintPayloads.DockWait payload) {
-        if (payload == null) {
-            return;
-        }
-        int next = Math.max(0, payload.remaining());
-        dockWaitRemaining = next;
-        Minecraft minecraft = Minecraft.getInstance();
-        boolean watch = WrightsClientConfig.DOCK_WATCH.get();
-        if (next > 0) {
-            if (watch) {
-                if (minecraft.screen instanceof PersonalHangarScreen || minecraft.screen instanceof WrightportScreen) {
-                    minecraft.setScreen(null);
-                }
-                beginDockCamera(minecraft);
-            }
-            return;
-        }
-        endDockCamera(minecraft);
-        // Server reopens the personal/placed hangar after the fly-in.
-    }
-
-    private static void beginDockCamera(Minecraft minecraft) {
-        if (minecraft == null || minecraft.options == null) {
-            return;
-        }
-        if (!dockCameraActive) {
-            dockSavedCamera = minecraft.options.getCameraType();
-            dockCameraActive = true;
-        }
-        minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-    }
-
-    private static void endDockCamera(Minecraft minecraft) {
-        if (!dockCameraActive) {
-            return;
-        }
-        dockCameraActive = false;
-        CameraType restore = dockSavedCamera;
-        dockSavedCamera = null;
-        if (minecraft != null && minecraft.options != null && restore != null) {
-            minecraft.options.setCameraType(restore);
-        }
     }
 
     public static void applyDeploy() {

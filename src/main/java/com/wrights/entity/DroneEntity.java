@@ -63,7 +63,6 @@ public class DroneEntity extends Entity {
 
     private boolean stranded;
     /** Cosmetic Manage-add fly-in; not a job crew member. */
-    private boolean manageDock;
     private int returnTicks;
     private int returnLimit;
     /** Ticks to stay at the hatch after spawn so a launch is visible before the cruise. */
@@ -290,7 +289,6 @@ public class DroneEntity extends Entity {
      */
     public void dockIn(ServerPlayer player, @Nullable BlockPos port, int slot, int count) {
         setReturning(true);
-        this.manageDock = true;
         this.returnTicks = 0;
         this.dockPhase = 0;
         this.dockSettleTicks = 0;
@@ -383,10 +381,6 @@ public class DroneEntity extends Entity {
 
     @Override
     public void remove(RemovalReason reason) {
-        if (this.manageDock && this.ownerId != null && this.level() instanceof ServerLevel server) {
-            this.manageDock = false;
-            com.wrights.drone.HangarDock.arrived(server, this.ownerId, this.getUUID());
-        }
         if (reason.shouldDestroy() && this.unitId != null && this.level() instanceof ServerLevel) {
             com.wrights.job.WrightFlights.releaseReturn(this.unitId);
         }
@@ -924,10 +918,6 @@ public class DroneEntity extends Entity {
                     com.wrights.job.DroneFleet.noteReleased(level.getServer(), this.unitId);
                 }
             }
-        }
-        if (this.manageDock && this.ownerId != null) {
-            this.manageDock = false;
-            com.wrights.drone.HangarDock.arrived(level, this.ownerId, this.getUUID());
         }
         this.discard();
     }

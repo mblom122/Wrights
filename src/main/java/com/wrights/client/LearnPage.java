@@ -7,13 +7,10 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.world.item.ItemStack;
 
 import com.wrights.client.QuickEditLayout.Area;
-import com.wrights.item.ModItems;
 import com.wrights.learn.Lesson;
 import com.wrights.network.LearnPayloads;
-import com.wrights.research.Ages;
 
 /** The lessons on a path, and the chosen one at the right. */
 final class LearnPage implements MenuPage {
@@ -27,6 +24,8 @@ final class LearnPage implements MenuPage {
     private final Function<Lesson, Component> lock;
     private final Runnable close;
     private Lesson chosen;
+    /** What was new when the page was opened. It says so until the page is closed. */
+    private final int news;
     @Nullable
     private MenuFrame frame;
 
@@ -34,6 +33,7 @@ final class LearnPage implements MenuPage {
         this.send = send;
         this.lock = lock;
         this.close = close;
+        news = LearnState.news(lock);
         chosen = LearnState.active != null ? LearnState.active : next();
     }
 
@@ -60,6 +60,9 @@ final class LearnPage implements MenuPage {
     @Override
     public void opened(MenuFrame frame) {
         this.frame = frame;
+        if (news != 0) {
+            send.accept(new LearnPayloads.LessonsSeen());
+        }
     }
 
     private boolean going() {
@@ -107,6 +110,8 @@ final class LearnPage implements MenuPage {
                 draw.centered(name, at[0] + (why != null ? 5 : 0), y, why != null ? 61 : 72, 0.9F, why != null ? HoloStyle.MUTED : lit ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
                 if (LearnState.done(lesson)) {
                     draw.tick(at[0] + 24, at[1] - 34, MenuParts.GOOD);
+                } else if ((news & 1 << lesson.ordinal()) != 0) {
+                    draw.centered(Component.translatable("menu.wrights.learn_new"), at[0] + 24, at[1] - 36, 22, 0.8F, FrontPage.NEWS);
                 }
             }).click(() -> chosen = lesson).tip(why);
         }
@@ -151,9 +156,9 @@ final class LearnPage implements MenuPage {
             parts.wrapped(new Area(x, 190, w, 22), why, 0.9F, HoloStyle.MUTED);
         } else if (LearnState.done(chosen)) {
             parts.text(new Area(x, 199, w, 9), Component.translatable("menu.wrights.learn_finished"), 0.9F, MenuParts.GOOD);
-        } else if (LearnState.samples > 0) {
-            parts.add("reward", new Area(x, 192, 18, 18), (draw, at, hover) -> draw.item(new ItemStack(ModItems.sample(Ages.FIRST)), at.x() + 8, at.y() + 9, 16));
-            parts.text(new Area(x + 22, 198, w - 22, 9), Component.translatable("menu.wrights.learn_reward", LearnState.samples), 0.9F, 0xFFF08A3C);
+        } else if (chosen.experience(LearnState.percent) > 0) {
+            parts.add("reward", new Area(x, 192, 18, 18), (draw, at, hover) -> draw.experience(at.x(), at.y() + 1, 16));
+            parts.text(new Area(x + 22, 198, w - 22, 9), Component.translatable("menu.wrights.learn_reward", chosen.experience(LearnState.percent)), 0.9F, 0xFF9CF23C);
         }
     }
 }

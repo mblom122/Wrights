@@ -36,7 +36,6 @@ class HangarPageTest {
         WrightsClientState.placedKnown = false;
         WrightsClientState.placedMissing = false;
         WrightsClientState.markedPorts.clear();
-        WrightsClientState.dockWaitRemaining = 0;
     }
 
     private static Swarm swarm(int count) {
@@ -117,12 +116,5 @@ class HangarPageTest {
         assertTrue(WrightsClientState.portMarked(WORLD, port.pos()));
         part(parts(page), "unmark").click().run();
         assertFalse(WrightsClientState.portMarked(WORLD, port.pos()));
-    }
-
-    @Test
-    void nothingCanBeDoneWhileWrightsAreDocking() {
-        mine = List.of(carried(9, 1));
-        WrightsClientState.dockWaitRemaining = 2;
-        assertEquals(List.of("back"), parts(page).all().stream().filter(part -> part.click() != null).map(MenuParts.Part::id).toList());
     }
 }

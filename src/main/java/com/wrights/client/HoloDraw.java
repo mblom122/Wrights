@@ -92,6 +92,21 @@ final class HoloDraw {
         RenderSystem.disableBlend();
     }
 
+    /** A green experience orb, as it lies in the world. */
+    void experience(float x, float y, float size) {
+        graphics.flush();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.setColor(0.55F, 1F, 0.2F, fade);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0F);
+        graphics.pose().scale(size / 16F, size / 16F, 1F);
+        graphics.blit(ResourceLocation.withDefaultNamespace("textures/entity/experience_orb.png"), 0, 0, 0F, 16F, 16, 16, 64, 64);
+        graphics.pose().popPose();
+        graphics.setColor(1F, 1F, 1F, 1F);
+        RenderSystem.disableBlend();
+    }
+
     /** Light from the controller's screen, {@code bottom} up to {@code top}. */
     void beam(float x, float bottomHalf, float bottom, float topHalf, float top) {
         int none = alpha(HoloStyle.CYAN, 0F);

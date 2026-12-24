@@ -9,9 +9,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -22,7 +20,6 @@ import com.wrights.WrightsMod;
 import com.wrights.block.BasicAssemblerBlockEntity;
 import com.wrights.block.ModBlocks;
 import com.wrights.drone.PartSlot;
-import com.wrights.item.ModItems;
 import com.wrights.learn.Lesson;
 import com.wrights.learn.Lessons;
 import com.wrights.research.ResearchLedger;
@@ -42,8 +39,13 @@ public final class WrightsGameTestsLearn {
         return player;
     }
 
-    private static int samples(ServerPlayer player) {
-        return player.getInventory().countItem(ModItems.sample(1));
+    private static int reward(Lesson lesson) {
+        return lesson.experience(WrightsConfig.lessonExperiencePercent());
+    }
+
+    private static void take(ServerPlayer player, Lesson lesson) {
+        Lessons.start(player, lesson);
+        Lessons.did(player, lesson);
     }
 
     @GameTest(template = "test_empty")
@@ -51,31 +53,117 @@ public final class WrightsGameTestsLearn {
         ServerPlayer one = player(helper);
         ServerPlayer two = player(helper);
         Lessons.did(one, Lesson.WAKE);
-        helper.assertTrue(samples(one) == 0, "Paid for a lesson that was not started");
+        helper.assertTrue(one.totalExperience == 0, "Paid for a lesson that was not started");
         for (int time = 0; time < 2; time++) {
             Lessons.start(one, Lesson.WAKE);
             Lessons.did(one, Lesson.WAKE);
             Lessons.did(one, Lesson.WAKE);
-            helper.assertTrue(samples(one) == WrightsConfig.lessonSamples(), "The first player has " + samples(one));
+            helper.assertTrue(one.totalExperience == reward(Lesson.WAKE), "The first player has " + one.totalExperience);
         }
         Lessons.start(two, Lesson.WAKE);
         Lessons.did(two, Lesson.WAKE);
-        helper.assertTrue(samples(two) == WrightsConfig.lessonSamples(), "The second player has " + samples(two));
+        helper.assertTrue(two.totalExperience == reward(Lesson.WAKE), "The second player has " + two.totalExperience);
         helper.succeed();
     }
 
     @GameTest(template = "test_empty")
-    public static void aFullInventoryDropsTheSamples(GameTestHelper helper) {
+    public static void allLessonsTogetherDoNotPayForTheNextAge(GameTestHelper helper) {
         ServerPlayer player = player(helper);
-        for (int i = 0; i < player.getInventory().items.size(); i++) {
-            player.getInventory().items.set(i, new ItemStack(Items.DIRT, 64));
+        for (ResearchNode node : new ResearchNode[] {ResearchNode.SHAPE, ResearchNode.BLUEPRINTS, ResearchNode.MINING}) {
+            ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
         }
-        Lessons.start(player, Lesson.BRIDGE);
-        Lessons.did(player, Lesson.BRIDGE);
-        int lying = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3)).stream()
-                .filter(item -> item.getItem().is(ModItems.sample(1))).mapToInt(item -> item.getItem().getCount()).sum();
-        helper.assertTrue(lying == WrightsConfig.lessonSamples(), lying + " samples at the feet");
+        take(player, Lesson.WAKE);
+        helper.assertTrue(player.experienceLevel == 1, "The first lesson gave level " + player.experienceLevel);
+        for (Lesson lesson : Lesson.values()) {
+            take(player, lesson);
+            helper.assertTrue(Lessons.get(player.getServer()).done(player.getUUID(), lesson), lesson + " did not end");
+        }
+        helper.assertTrue(player.experienceLevel == WrightsConfig.ageLevels(1) - 1, "All of them gave level " + player.experienceLevel);
         helper.succeed();
+    }
+
+    /** The death screen takes away what is given to a dead player. */
+    @GameTest(template = "test_empty")
+    public static void aDeadPlayerIsPaidWhenTheyAreBack(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        Lessons.start(player, Lesson.BRIDGE);
+        player.setHealth(0);
+        Lessons.did(player, Lesson.BRIDGE);
+        helper.assertTrue(player.totalExperience == 0, "Paid while dead");
+        player.setHealth(20);
+        for (int time = 0; time < 2; time++) {
+            Lessons.onRespawn(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent(player, false));
+            helper.assertTrue(player.totalExperience == reward(Lesson.BRIDGE), "Got " + player.totalExperience);
+        }
+        helper.succeed();
+    }
+
+    /** What was learned before lessons gave experience is paid for, and gives nothing again. */
+    @GameTest(template = "test_empty")
+    public static void whatWasLearnedBeforeGivesNothingAgain(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        CompoundTag old = new CompoundTag();
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        CompoundTag entry = new CompoundTag();
+        entry.putUUID("id", player.getUUID());
+        entry.putInt("done", 1);
+        entry.putInt("owed", 0);
+        entry.putInt("active", -1);
+        list.add(entry);
+        old.put("players", list);
+        Lessons loaded = Lessons.load(old, helper.getLevel().registryAccess());
+        helper.assertTrue(loaded.done(player.getUUID(), Lesson.WAKE), "The old lesson is gone");
+        take(player, Lesson.WAKE);
+        int first = player.totalExperience;
+        take(player, Lesson.WAKE);
+        helper.assertTrue(player.totalExperience == first, "Paid twice");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void onlyOpenLessonsAreSeenAndALaterOneIsNew(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        Lessons.see(player);
+        int seen = seen(helper, player);
+        int dig = 1 << Lesson.DIG.ordinal();
+        helper.assertTrue((seen & 1) != 0 && (seen & dig) == 0, "Seen " + seen);
+        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.MINING);
+        helper.assertTrue((seen(helper, player) & dig) == 0, "Seen without a look");
+        Lessons.see(player);
+        helper.assertTrue((seen(helper, player) & dig) != 0, "Still new after a look");
+        helper.succeed();
+    }
+
+    /** As it is written to the save. */
+    private static int seen(GameTestHelper helper, ServerPlayer player) {
+        for (net.minecraft.nbt.Tag tag : Lessons.get(player.getServer()).save(new CompoundTag(), helper.getLevel().registryAccess()).getList("players", 10)) {
+            if (tag instanceof CompoundTag entry && entry.getUUID("id").equals(player.getUUID())) {
+                return entry.getInt("seen");
+            }
+        }
+        return 0;
+    }
+
+    /** The wright is in its bay at once, the flight ends by itself, and no screen opens afterwards. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void dockingNeedsNothingFromThePlayer(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 2, 1);
+        helper.setBlock(pos, ModBlocks.WRIGHTPORT.get());
+        com.wrights.block.WrightportBlockEntity port = helper.getBlockEntity(pos);
+        ServerPlayer player = player(helper);
+        port.assignOwner(player.getUUID(), "Pupil");
+        port.setSwarm(port.swarm().addUnit(com.wrights.drone.Loadout.SCOUT, "One"));
+        com.wrights.drone.HangarDock.show(player, com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(pos)),
+                java.util.List.of(com.wrights.drone.Loadout.SCOUT));
+        var around = player.getBoundingBox().inflate(60, 200, 60);
+        java.util.function.IntSupplier flying = () -> (int) helper.getLevel().getEntitiesOfClass(com.wrights.entity.DroneEntity.class, around).stream()
+                .filter(drone -> player.getUUID().equals(drone.ownerId())).count();
+        helper.assertTrue(flying.getAsInt() == 1, "In flight: " + flying.getAsInt());
+        helper.succeedWhen(() -> {
+            helper.assertTrue(flying.getAsInt() == 0, "Still in flight");
+            helper.assertTrue(port.swarm().units().size() == 1, "In the port: " + port.swarm().units().size());
+            helper.assertTrue(player.containerMenu == player.inventoryMenu, "A screen was opened");
+        });
     }
 
     @GameTest(template = "test_empty")

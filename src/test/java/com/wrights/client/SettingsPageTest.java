@@ -65,7 +65,7 @@ class SettingsPageTest {
             }
         }
         for (String id : List.of("wall/0", "wall_clear/bar", "wall_clear/value", "edge/0", "edge_strength/bar", "queue/0", "place/0", "ghosts/bar", "corners", "instant", "crew/less",
-                "crew/more", "crew_all", "queue", "port_order/0", "port_order/1", "build_menu", "dock_watch", "place_x/value", "place_y/value", "place_z/value", "shape_air/value",
+                "crew/more", "crew_all", "queue", "port_order/0", "port_order/1", "build_menu", "place_x/value", "place_y/value", "place_z/value", "shape_air/value",
                 "source/0/later", "source/0/out", "done/less", "done/more", "move_messages", "move_modes", "key_hints", "menu_return", "intro")) {
             assertTrue(ids.contains(id), id);
         }

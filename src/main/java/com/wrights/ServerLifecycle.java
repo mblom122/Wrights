@@ -13,7 +13,6 @@ import com.wrights.blueprint.OreScan;
 import com.wrights.energy.PortGenerators;
 import com.wrights.drone.CraftDeliveries;
 import com.wrights.drone.DockRecovery;
-import com.wrights.drone.HangarDock;
 import com.wrights.drone.ManageLock;
 import com.wrights.job.WrightFlights;
 import com.wrights.schematic.GlobalBlueprintStore;
@@ -45,7 +44,6 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            HangarDock.cancel(player, false);
             ManageLock.clear(player);
             DockRecovery.clear(player.getUUID());
             DigitalNetworks.disconnect(player.getUUID());
@@ -55,7 +53,6 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onDimensionChange(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            HangarDock.cancel(player, true);
             ManageLock.clear(player);
         }
     }
@@ -66,7 +63,6 @@ public final class ServerLifecycle {
         PortGenerators.reset();
         WrightFlights.reset();
         CraftDeliveries.reset();
-        HangarDock.reset();
         ManageLock.reset();
         DockRecovery.reset();
         MirrorLaunch.reset();

@@ -30,8 +30,8 @@ class ResearchMapLayoutTest {
         plan(more, new Project("fortune_1", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
         plan(more, new Project("silk_touch", Branch.DIGGING, 2, List.of("keep_blocks", "modules")));
         plan(more, new Project("fortune_2", Branch.DIGGING, 3, List.of("fortune_1")));
-        plan(more, new Project("tool_slot", Branch.DIGGING, 4, List.of("fortune_2", "silk_touch")));
         plan(more, new Project("fortune_3", Branch.DIGGING, 5, List.of("fortune_2")));
+        plan(more, new Project("tool_slot", Branch.DIGGING, 5, List.of("fortune_3", "silk_touch")));
         return more;
     }
 

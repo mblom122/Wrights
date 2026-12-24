@@ -70,13 +70,6 @@ public class WrightportScreen extends PixelContainerScreen<WrightportMenu> imple
         // Leave a JEI lane on the right; sit a bit higher so hangar + inventory clear the hotbar.
         this.leftPos = JeiPreview.left(this.width, this.imageWidth);
         this.topPos = Math.max(4, (this.height - this.imageHeight) / 3);
-        if (WrightsClientState.dockWaiting()) {
-            if (getMinecraft().player != null) {
-                getMinecraft().player.displayClientMessage(Component.translatable("message.wrights.dock_wait_busy"), true);
-            }
-            onClose();
-            return;
-        }
         manage.setActive(true);
     }
 

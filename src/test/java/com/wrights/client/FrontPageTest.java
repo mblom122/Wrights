@@ -17,7 +17,8 @@ class FrontPageTest {
     private final List<String> went = new ArrayList<>();
     private Status status = new Status(true, 6, 5, 84, 3, new Job(Component.literal("House"), 42, "2m"));
     private List<HoldMenu.Entry> tools = List.of(tool("build", null), tool("wrights", null), tool("dig", null));
-    private final FrontPage page = new FrontPage(() -> status, () -> tools, went::add);
+    private int news;
+    private final FrontPage page = new FrontPage(() -> status, () -> tools, () -> news, went::add);
 
     private static HoldMenu.Entry tool(String id, String lock) {
         List<HoldMenu.Entry> inside = id.equals("build") ? List.of(new HoldMenu.Entry("copy", "hud.wrights.hold_copy", "copy", lock, false, () -> {
@@ -99,5 +100,16 @@ class FrontPageTest {
         assertEquals("menu.wrights.front_hint", key(FrontPage.line(status, null)));
         assertEquals("menu.wrights.front_dig", key(FrontPage.line(status, "dig")));
         assertEquals("menu.wrights.front_no_controller", key(FrontPage.line(new Status(false, 1, 0, 50, 1, null), null)));
+    }
+
+    @Test
+    void theLearnButtonTellsOfNewLessons() {
+        assertNull(part(parts(), "learn").tip());
+        news = 1;
+        assertEquals("menu.wrights.front_news_one", key(part(parts(), "learn").tip()));
+        news = 3;
+        assertEquals("menu.wrights.front_news", key(part(parts(), "learn").tip()));
+        assertNull(part(parts(), "settings").tip());
+        MenuChecks.page(parts().all());
     }
 }

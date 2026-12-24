@@ -68,6 +68,7 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.JobControl.TYPE, BlueprintPayloads.JobControl.STREAM_CODEC, BlueprintNetwork::control);
         registrar.playToServer(BlueprintPayloads.SetPace.TYPE, BlueprintPayloads.SetPace.STREAM_CODEC, BlueprintNetwork::pace);
         registrar.playToServer(LearnPayloads.LessonStart.TYPE, LearnPayloads.LessonStart.STREAM_CODEC, BlueprintNetwork::lessonStart);
+        registrar.playToServer(LearnPayloads.LessonsSeen.TYPE, LearnPayloads.LessonsSeen.STREAM_CODEC, BlueprintNetwork::lessonsSeen);
         registrar.playToClient(LearnPayloads.LessonSync.TYPE, LearnPayloads.LessonSync.STREAM_CODEC, BlueprintNetwork::clientLessons);
         registrar.playToServer(BlueprintPayloads.SetPortOrder.TYPE, BlueprintPayloads.SetPortOrder.STREAM_CODEC, BlueprintNetwork::portOrder);
         registrar.playToServer(BlueprintPayloads.SetAssign.TYPE, BlueprintPayloads.SetAssign.STREAM_CODEC, BlueprintNetwork::assign);
@@ -141,7 +142,6 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.JobDone.TYPE, BlueprintPayloads.JobDone.STREAM_CODEC, BlueprintNetwork::clientJobDone);
         registrar.playToClient(BlueprintPayloads.HistorySync.TYPE, BlueprintPayloads.HistorySync.STREAM_CODEC, BlueprintNetwork::clientHistory);
         registrar.playToClient(BlueprintPayloads.DockToast.TYPE, BlueprintPayloads.DockToast.STREAM_CODEC, BlueprintNetwork::clientDockToast);
-        registrar.playToClient(BlueprintPayloads.DockWait.TYPE, BlueprintPayloads.DockWait.STREAM_CODEC, BlueprintNetwork::clientDockWait);
         registrar.playToClient(BlueprintPayloads.BlueprintItemList.TYPE, BlueprintPayloads.BlueprintItemList.STREAM_CODEC, BlueprintNetwork::clientBlueprintItems);
         registrar.playToClient(BlueprintPayloads.FolderItemList.TYPE, BlueprintPayloads.FolderItemList.STREAM_CODEC, BlueprintNetwork::clientFolderItems);
         registrar.playToClient(BlueprintPayloads.ClipboardOffer.TYPE, BlueprintPayloads.ClipboardOffer.STREAM_CODEC, BlueprintNetwork::clientClipboardOffer);
@@ -491,6 +491,11 @@ public final class BlueprintNetwork {
     private static void lessonStart(LearnPayloads.LessonStart payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.learn.Lessons.start(player, com.wrights.learn.Lesson.at(payload.lesson())));
+    }
+
+    private static void lessonsSeen(LearnPayloads.LessonsSeen payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.learn.Lessons.see(player));
     }
 
     private static void clientLessons(LearnPayloads.LessonSync payload, IPayloadContext context) {
@@ -859,13 +864,6 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.showDockToast(payload));
-    }
-
-    private static void clientDockWait(BlueprintPayloads.DockWait payload, IPayloadContext context) {
-        if (FMLEnvironment.dist != Dist.CLIENT) {
-            return;
-        }
-        context.enqueueWork(() -> com.wrights.client.WrightsClientState.dockWait(payload));
     }
 
     public static void dockToast(ServerPlayer player, int docked, BlockPos dock, String port, int digital, BlockPos storage, int dropped, BlockPos ground) {

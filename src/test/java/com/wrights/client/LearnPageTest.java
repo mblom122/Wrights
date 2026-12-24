@@ -32,7 +32,7 @@ class LearnPageTest {
     }
 
     private static void server(int done, int active, int finished, int got) {
-        LearnState.accept(new LearnPayloads.LessonSync(done, active, 8, finished, got));
+        LearnState.accept(new LearnPayloads.LessonSync(done, active, 63, 100, finished, got));
     }
 
     private LearnPage page() {
@@ -117,5 +117,46 @@ class LearnPageTest {
         MenuChecks.page(parts(page).all());
         page.find("");
         assertEquals(Arrays.asList(HelpTopics.TOPICS), page.found());
+    }
+
+    private static final java.util.function.Function<Lesson, Component> LOCK = lesson -> lesson == Lesson.DIG ? Component.literal("research") : null;
+
+    private static void seen(int done, int seen, int percent) {
+        LearnState.accept(new LearnPayloads.LessonSync(done, -1, seen, percent, -1, 0));
+    }
+
+    @Test
+    void newLessonsAreThoseThatCanBeTakenAndWereNotLookedAt() {
+        seen(1 << Lesson.WAKE.ordinal(), 1 << Lesson.BRIDGE.ordinal(), 100);
+        assertEquals(1 << Lesson.SHAPE.ordinal() | 1 << Lesson.COPY.ordinal() | 1 << Lesson.PARTS.ordinal(), LearnState.news(LOCK), "dig is locked");
+        assertNotEquals(0, LearnState.news(lesson -> null) & 1 << Lesson.DIG.ordinal(), "and new once it is open");
+    }
+
+    @Test
+    void theServerHearsOnceThatTheyWereSeen() {
+        seen(0, 0, 100);
+        page().opened(null);
+        assertEquals(List.of(new LearnPayloads.LessonsSeen()), sent);
+        seen(0, 63, 100);
+        page().opened(null);
+        assertEquals(1, sent.size());
+    }
+
+    @Test
+    void theRewardIsShownUnlessTheServerGivesNone() {
+        seen(0, 63, 100);
+        assertNotNull(part(parts(page()), "reward"));
+        seen(0, 63, 0);
+        assertTrue(parts(page()).all().stream().noneMatch(part -> part.id().equals("reward")));
+    }
+
+    @Test
+    void everyLessonHasAPictureOfItsOwn() {
+        assertEquals(Lesson.values().length, Arrays.stream(Lesson.values()).map(Lesson::icon).distinct().count());
+        for (Lesson lesson : Lesson.values()) {
+            for (String look : List.of("a", "c", "g")) {
+                assertNotNull(LearnPageTest.class.getResource("/assets/wrights/textures/gui/holdmenu/" + lesson.icon() + "_" + look + ".png"), lesson + " " + look);
+            }
+        }
     }
 }

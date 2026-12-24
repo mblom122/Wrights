@@ -28,7 +28,7 @@ import com.wrights.network.BlueprintPayloads;
 /** What {@link SettingsPage} shows, made from the settings as they are now. */
 final class SettingsViews {
     enum Category {
-        LOOK, BUILDING, SUPPLY, MESSAGES, SCREEN, MODULES;
+        LOOK, BUILDING, SUPPLY, MESSAGES, SCREEN;
 
         String key() {
             return "menu.wrights.set_" + name().toLowerCase(Locale.ROOT);
@@ -76,7 +76,6 @@ final class SettingsViews {
                             })),
                     List.of(note("menu.wrights.set_places", 1), new MenuSetting.Places(false, () -> show.accept(ModePlaceScreen::new))),
                     reset(WrightsClientConfig.KEY_HINTS, WrightsClientConfig.MENU_RETURN, WrightsClientConfig.HUD_MODE, WrightsClientConfig.HUD_MODE_X, WrightsClientConfig.HUD_MODE_Y));
-            case MODULES -> new View(List.of(note("menu.wrights.set_modules_how", 1), new MenuSetting.Modules()), List.of(note("menu.wrights.set_modules_fit", 6)), null);
         };
     }
 
@@ -116,7 +115,6 @@ final class SettingsViews {
         left.add(new Switch("instant", "menu.wrights.set_instant", "menu.wrights.build_speed_hint", may && WrightsClientConfig.INSTANT_JOBS.get(),
                 may ? null : Component.translatable("menu.wrights.set_instant_locked"), () -> instant(!WrightsClientConfig.INSTANT_JOBS.get())));
         left.add(flip("build_menu", "menu.wrights.set_ask", "menu.wrights.open_build_menu_hint", WrightsClientConfig.BUILD_MENU));
-        left.add(flip("dock_watch", "menu.wrights.dock_watch", "menu.wrights.dock_watch_hint", WrightsClientConfig.DOCK_WATCH));
         List<MenuSetting> right = List.of(
                 new Line("air", Component.translatable("menu.wrights.set_air"), 1, HoloStyle.TEXT, Component.translatable("menu.wrights.place_hint"), null),
                 number("place_x", "menu.wrights.set_air_x", "menu.wrights.place_axes", -32, 32, WrightsClientConfig.PLACE_X::get, value -> offset(0, value)),
@@ -124,7 +122,7 @@ final class SettingsViews {
                 number("place_z", "menu.wrights.set_air_z", "menu.wrights.place_axes", -32, 32, WrightsClientConfig.PLACE_Z::get, value -> offset(2, value)),
                 number("shape_air", "menu.wrights.set_shape_air", "menu.wrights.shape_air_offset_hint", 0, 32, WrightsClientConfig.SHAPE_AIR_OFFSET::get, WrightsClientConfig::setShapeAirOffset));
         Runnable reset = reset(WrightsClientConfig.DRONE_COUNT, WrightsClientConfig.DRONE_MAX, WrightsClientConfig.QUEUE_JOBS, WrightsClientConfig.PORT_PLAYER_FIRST,
-                WrightsClientConfig.INSTANT_JOBS, WrightsClientConfig.BUILD_MENU, WrightsClientConfig.DOCK_WATCH, WrightsClientConfig.PLACE_X, WrightsClientConfig.PLACE_Y,
+                WrightsClientConfig.INSTANT_JOBS, WrightsClientConfig.BUILD_MENU, WrightsClientConfig.PLACE_X, WrightsClientConfig.PLACE_Y,
                 WrightsClientConfig.PLACE_Z, WrightsClientConfig.SHAPE_AIR_OFFSET);
         return new View(left, right, () -> {
             reset.run();

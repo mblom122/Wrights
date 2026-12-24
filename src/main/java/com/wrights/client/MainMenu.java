@@ -4,9 +4,11 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
+import com.wrights.learn.Lesson;
 
 /** Makes the main menu and knows which page each name opens. */
 final class MainMenu {
@@ -20,7 +22,7 @@ final class MainMenu {
     /** What the menu key opens. */
     static Screen key() {
         if (!WrightsClientConfig.menuIntroSeen()) {
-            FrontPage front = new FrontPage(FrontPage::look, HoldMenuTree::build, MainMenu::open);
+            FrontPage front = frontPage();
             return new MenuFrame(front, new OfferPage(() -> {
                 if (Minecraft.getInstance().screen instanceof MenuFrame frame) {
                     frame.swap(page("learn"));
@@ -39,6 +41,16 @@ final class MainMenu {
         last = null;
     }
 
+    private static FrontPage frontPage() {
+        return new FrontPage(FrontPage::look, HoldMenuTree::build, () -> Integer.bitCount(LearnState.news(MainMenu::lock)), MainMenu::open);
+    }
+
+    /** Why the player cannot take that lesson yet, or null. */
+    @Nullable
+    private static Component lock(Lesson lesson) {
+        return lesson.lock(Minecraft.getInstance().player);
+    }
+
     private static SettingsPage settings() {
         SettingsViews views = new SettingsViews(PacketDistributor::sendToServer, () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getAbilities().instabuild
                 && !Minecraft.getInstance().player.isSpectator(),
@@ -47,13 +59,13 @@ final class MainMenu {
     }
 
     static MenuFrame front() {
-        FrontPage front = new FrontPage(FrontPage::look, HoldMenuTree::build, MainMenu::open);
+        FrontPage front = frontPage();
         return new MenuFrame(front, front);
     }
 
     /** Opened on that page; Back goes to the front page. */
     static Screen at(String page) {
-        FrontPage front = new FrontPage(FrontPage::look, HoldMenuTree::build, MainMenu::open);
+        FrontPage front = frontPage();
         MenuPage next = page(page);
         return new MenuFrame(front, next == null ? front : next);
     }
@@ -99,7 +111,7 @@ final class MainMenu {
             case "settings" -> settings();
             case "research" -> new ResearchPage(ResearchPage::found);
             case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::holds);
-            case "learn" -> new LearnPage(PacketDistributor::sendToServer, lesson -> lesson.lock(Minecraft.getInstance().player), () -> Minecraft.getInstance().setScreen(null));
+            case "learn" -> new LearnPage(PacketDistributor::sendToServer, MainMenu::lock, () -> Minecraft.getInstance().setScreen(null));
             default -> null;
         };
     }

@@ -25,7 +25,6 @@ class ClientSessionTest {
         WrightsClientState.selected = UUID.randomUUID();
         WrightsClientState.generation = 500;
         WrightsClientState.markedJobs.add(UUID.randomUUID());
-        WrightsClientState.dockWaitRemaining = 17;
         WrightsClientState.editGhosts = List.of(cell(1, 2, 3));
         WrightsClientState.showCapturePreview(List.of(cell(4, 5, 6)), true);
         addJob("overworld");
@@ -40,7 +39,6 @@ class ClientSessionTest {
         assertTrue(WrightsClientState.activeBuilds.isEmpty());
         assertTrue(WrightsClientState.activeCellsIn("overworld").isEmpty());
         assertTrue(WrightsClientState.markedJobs.isEmpty());
-        assertFalse(WrightsClientState.dockWaiting());
         assertTrue(WrightsClientState.editGhosts.isEmpty());
         assertTrue(WrightsClientState.captureGhosts.isEmpty());
         assertFalse(WrightsClientState.captureConcealed);

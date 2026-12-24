@@ -13,19 +13,15 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
-import com.wrights.item.ModItems;
 import com.wrights.network.LearnPayloads;
-import com.wrights.research.Ages;
 
 /** Every player's lessons, kept with the world. Only what really happens here ends a lesson. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -45,7 +41,7 @@ public final class Lessons extends SavedData {
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
             if (entry.hasUUID("id")) {
-                lessons.players.put(entry.getUUID("id"), new LearnProgress(entry.getInt("done"), entry.getInt("owed"), entry.contains("active") ? entry.getInt("active") : -1));
+                lessons.players.put(entry.getUUID("id"), new LearnProgress(entry.getInt("done"), entry.getInt("owed"), entry.contains("active") ? entry.getInt("active") : -1, entry.getInt("seen")));
             }
         }
         return lessons;
@@ -60,6 +56,7 @@ public final class Lessons extends SavedData {
             entry.putInt("done", progress.done());
             entry.putInt("owed", progress.owed());
             entry.putInt("active", progress.active());
+            entry.putInt("seen", progress.seen());
             list.add(entry);
         });
         tag.put("players", list);
@@ -79,6 +76,19 @@ public final class Lessons extends SavedData {
             lessons.setDirty();
         }
         sync(player, null, 0);
+    }
+
+    /** The player has the lessons in front of them, so those they can take are not new any more. */
+    public static void see(ServerPlayer player) {
+        int open = 0;
+        for (Lesson lesson : Lesson.values()) {
+            open |= lesson.lock(player) == null ? 1 << lesson.ordinal() : 0;
+        }
+        Lessons lessons = get(player.getServer());
+        if (lessons.players.computeIfAbsent(player.getUUID(), id -> new LearnProgress()).see(open)) {
+            lessons.setDirty();
+            sync(player, null, 0);
+        }
     }
 
     /** This player just did what the lesson is about, also when they have left the game meanwhile. */
@@ -115,33 +125,42 @@ public final class Lessons extends SavedData {
         player.playNotifySound(SoundEvents.PLAYER_LEVELUP, player.getSoundSource(), 0.6F, 1.3F);
     }
 
-    /** Hands over the samples for what is finished and not paid for. What does not fit falls at the player's feet. */
+    /** Gives the experience for what is finished and not paid for. Someone who is dead gets it when they are back, or it would be lost. */
     private static int pay(ServerPlayer player) {
         Lessons lessons = get(player.getServer());
         LearnProgress progress = lessons.players.get(player.getUUID());
-        int samples = progress == null ? 0 : progress.pay() * WrightsConfig.lessonSamples();
-        lessons.setDirty();
-        for (int left = samples; left > 0; left -= 64) {
-            ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(ModItems.sample(Ages.FIRST), Math.min(64, left)));
+        if (progress == null || progress.owed() == 0 || !player.isAlive()) {
+            return 0;
         }
-        return samples;
+        int owed = progress.pay();
+        int points = 0;
+        for (Lesson lesson : Lesson.values()) {
+            points += (owed & 1 << lesson.ordinal()) != 0 ? lesson.experience(WrightsConfig.lessonExperiencePercent()) : 0;
+        }
+        lessons.setDirty();
+        player.giveExperiencePoints(points);
+        return points;
     }
 
     /** @param finished the lesson that just ended, or null */
     private static void sync(ServerPlayer player, @Nullable Lesson finished, int got) {
         LearnProgress progress = get(player.getServer()).players.getOrDefault(player.getUUID(), new LearnProgress());
-        PacketDistributor.sendToPlayer(player, new LearnPayloads.LessonSync(progress.done(), progress.active(), WrightsConfig.lessonSamples(),
+        PacketDistributor.sendToPlayer(player, new LearnPayloads.LessonSync(progress.done(), progress.active(), progress.seen(), WrightsConfig.lessonExperiencePercent(),
                 finished == null ? -1 : finished.ordinal(), got));
     }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            LearnProgress progress = get(player.getServer()).players.get(player.getUUID());
-            if (progress != null && progress.owed() != 0) {
-                pay(player);
-            }
+            pay(player);
             sync(player, null, 0);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            pay(player);
         }
     }
 }

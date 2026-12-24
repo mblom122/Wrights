@@ -39,7 +39,6 @@ public final class WrightsHud {
         if (minecraft.player == null || minecraft.options.hideGui) {
             return;
         }
-        drawDockWait(event.getGuiGraphics(), minecraft);
         drawJobNotices(event.getGuiGraphics(), minecraft);
         LessonCard.draw(event.getGuiGraphics(), minecraft);
         drawCenterTip(event.getGuiGraphics(), minecraft);
@@ -1049,21 +1048,6 @@ public final class WrightsHud {
                 BoxEdits.span(WrightsClientState.cornerA, WrightsClientState.cornerB, 2),
                 BoxEdits.volume(WrightsClientState.cornerA, WrightsClientState.cornerB),
                 WrightsClientState.solidSelection());
-    }
-
-    private static void drawDockWait(GuiGraphics graphics, Minecraft minecraft) {
-        int left = WrightsClientState.dockWaitRemaining;
-        if (left <= 0) {
-            return;
-        }
-        Component line = left == 1
-                ? Component.translatable("hud.wrights.dock_wait_one")
-                : Component.translatable("hud.wrights.dock_wait", left);
-        int width = minecraft.font.width(line);
-        int x = (minecraft.getWindow().getGuiScaledWidth() - width) / 2;
-        int y = minecraft.getWindow().getGuiScaledHeight() / 2 - 12;
-        graphics.fill(x - 8, y - 6, x + width + 8, y + 14, 0xAA060C14);
-        graphics.drawString(minecraft.font, line, x, y, 0xFFE8DCC8, false);
     }
 
     /** Short white mid-screen line for no-op tips (nothing to exchange, already built, …). */

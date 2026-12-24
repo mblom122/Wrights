@@ -208,8 +208,7 @@ final class HangarPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        Component closed = !WrightsConfig.allowManage() ? Component.translatable("menu.wrights.learn_off")
-                : WrightsClientState.dockWaiting() ? Component.translatable("message.wrights.dock_wait_busy") : null;
+        Component closed = !WrightsConfig.allowManage() ? Component.translatable("menu.wrights.learn_off") : null;
         if (closed != null) {
             if (name != null) {
                 name.visible = false;

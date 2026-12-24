@@ -2,6 +2,7 @@ package com.wrights.client;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +31,8 @@ final class FrontPage implements MenuPage {
     record Status(boolean held, int wrights, int busy, int energy, int tier, @Nullable Job job) {
     }
 
+    /** The colour of what is new. */
+    static final int NEWS = 0xFFFFA62B;
     private static final int[] PLATFORM_X = {212, 310, 408};
     private static final int PLATFORM_Y = 140;
     private static final Area CREW = new Area(24, 154, 124, 10);
@@ -40,12 +43,15 @@ final class FrontPage implements MenuPage {
 
     private final Supplier<Status> status;
     private final Supplier<List<HoldMenu.Entry>> tools;
+    /** How many new lessons there are. */
+    private final IntSupplier lessons;
     /** Opens a page by its name. */
     private final Consumer<String> open;
 
-    FrontPage(Supplier<Status> status, Supplier<List<HoldMenu.Entry>> tools, Consumer<String> open) {
+    FrontPage(Supplier<Status> status, Supplier<List<HoldMenu.Entry>> tools, IntSupplier lessons, Consumer<String> open) {
         this.status = status;
         this.tools = tools;
+        this.lessons = lessons;
         this.open = open;
     }
 
@@ -127,14 +133,21 @@ final class FrontPage implements MenuPage {
             Area at = new Area(24 + i * 87, 226, 84, 24);
             String icon = ICONS[i];
             boolean locked = id.equals("blueprints") && copy.locked();
+            int news = id.equals("learn") ? lessons.getAsInt() : 0;
             parts.add(id, at, (draw, area, hover) -> {
                 draw.button(area.x(), area.y(), area.w(), area.h(), false, hover && !locked);
                 draw.icon(icon + (locked ? "_g" : "_c"), area.x() + 4, area.y() + 4, 20, 16, 1F);
-                draw.text(Component.translatable("menu.wrights.front_" + id), area.x() + 27, area.y() + 8, area.w() - (locked ? 41 : 31), 0.95F, locked ? HoloStyle.MUTED : HoloStyle.TEXT);
+                draw.text(Component.translatable("menu.wrights.front_" + id), area.x() + 27, area.y() + 8, area.w() - (locked || news > 0 ? 45 : 31), 0.95F, locked ? HoloStyle.MUTED : HoloStyle.TEXT);
                 if (locked) {
                     draw.lock(area.x() + area.w() - 11, area.y() + 8);
                 }
-            }).click(() -> open.accept(id)).lock(locked ? Component.translatable(copy.lockedKey()) : null);
+                if (news > 0) {
+                    draw.framed(area.x() + area.w() - 17, area.y() + 6, 13, 12, 3, NEWS, NEWS, NEWS);
+                    draw.graphics.flush();
+                    draw.centered(Component.literal(Integer.toString(news)), area.x() + area.w() - 10.2F, area.y() + 8, 11, 1F, 0xFF10161E);
+                }
+            }).click(() -> open.accept(id)).lock(locked ? Component.translatable(copy.lockedKey()) : null)
+                    .tip(news > 0 ? Component.translatable(news == 1 ? "menu.wrights.front_news_one" : "menu.wrights.front_news", news) : null);
         }
     }
 
