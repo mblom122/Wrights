@@ -152,7 +152,7 @@ final class AgePage {
     }
 
     /** The wright of a tier as it flies, turning slowly. */
-    private static void wright(GuiGraphics graphics, int tier, float x, float y, float size, int light) {
+    static void wright(GuiGraphics graphics, int tier, float x, float y, float size, int light) {
         wright(graphics, tier, x, y, size, light, null);
     }
 

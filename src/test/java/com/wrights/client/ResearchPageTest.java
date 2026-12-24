@@ -1,0 +1,190 @@
+package com.wrights.client;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.wrights.TestConfigs;
+import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.research.Ages;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
+import com.wrights.research.ResearchNode.Branch;
+
+import static com.wrights.client.ToolPageTest.part;
+import static com.wrights.client.ToolPageTest.parts;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ResearchPageTest {
+    private final ResearchPage page = new ResearchPage(() -> new ResearchMapRules(0, 1, null, List.of(), true, 0, Ages.LAST));
+
+    @BeforeEach
+    void fresh() {
+        TestConfigs.fresh();
+    }
+
+    private void click(double x, double y) {
+        part(parts(page), "map").drag().to(x, y, true);
+        page.released(x, y);
+        page.map().tick(100);
+    }
+
+    @Test
+    void everythingFits() {
+        MenuChecks.page(parts(page).all());
+        for (ResearchNode node : ResearchNode.values()) {
+            page.show(node);
+            page.map().tick(100);
+            MenuChecks.page(parts(page).all());
+            assertTrue(ResearchPage.MAP.has(page.map().sx(node), page.map().sy(node)) && !ResearchPage.CARD.has(page.map().sx(node), page.map().sy(node)), node + " is hidden");
+        }
+    }
+
+    @Test
+    void aSliceOpensAndClosesFromItsName() {
+        for (Branch branch : Branch.values()) {
+            part(parts(page), "slice/" + branch).click().run();
+            assertEquals(branch, page.map().slice());
+            part(parts(page), "slice/" + branch).click().run();
+            assertTrue(page.map().whole());
+        }
+    }
+
+    @Test
+    void aClickPicksAProjectAndADragDoesNot() {
+        parts(page);
+        page.map().open(ResearchNode.MINING, 0, true);
+        double x = page.map().sx(ResearchNode.MINING);
+        double y = page.map().sy(ResearchNode.MINING);
+        click(x, y);
+        assertEquals(ResearchNode.MINING, page.selected());
+        part(parts(page), "close").click().run();
+        assertNull(page.selected());
+        x = page.map().sx(ResearchNode.MINING);
+        y = page.map().sy(ResearchNode.MINING);
+        MenuParts.Drag drag = part(parts(page), "map").drag();
+        drag.to(x, y, true);
+        drag.to(x + 20, y, false);
+        page.released(x + 20, y);
+        assertNull(page.selected(), "that was a drag");
+    }
+
+    @Test
+    void theWheelBelongsToTheMapButNotOverTheCard() {
+        parts(page);
+        Area card = ResearchPage.CARD;
+        page.show(ResearchNode.MINING);
+        assertFalse(page.wheel(card.x() + 5, card.y() + 5, 1));
+        assertTrue(page.wheel(60, 100, 1));
+        assertFalse(page.wheel(5, 5, 1), "outside the map");
+    }
+
+    @Test
+    void whatTheServerToldIsShown() {
+        try {
+            Research.acceptClient(1L << ResearchNode.MINING.ordinal(), 2);
+            ResearchMapRules rules = ResearchPage.found();
+            assertEquals(1L << ResearchNode.MINING.ordinal(), rules.mask());
+            assertEquals(2, rules.age());
+        } finally {
+            Research.acceptClient(0, 1);
+        }
+    }
+
+    /** Whether a project and its longest name are in the part of the map that nothing covers. */
+    private boolean read(ResearchNode node) {
+        double x = page.map().sx(node);
+        double y = page.map().sy(node);
+        var name = MapMarks.name(x, y, 1.08, 1, 500);
+        Area map = ResearchPage.MAP;
+        return name.left() >= map.x() && name.right() <= map.x() + map.w() && y - 32 >= map.y() - 2 && name.bottom() <= map.y() + map.h() - 20;
+    }
+
+    @Test
+    void aSliceOpensWhereNamesCanBeRead() {
+        for (Branch branch : Branch.values()) {
+            for (int age = 1; age <= Ages.LAST; age++) {
+                long mask = 0;
+                for (ResearchNode node : ResearchNode.values()) {
+                    mask |= node.age() < age ? node.bit() : 0;
+                }
+                var rules = new ResearchMapRules(mask, age, null, List.of(), true, 0, Ages.LAST);
+                parts(page);
+                page.map().open(branch, rules, true);
+                assertEquals(1F, page.map().names(), branch + " in age " + age);
+                List<ResearchNode> ready = java.util.Arrays.stream(ResearchNode.values()).filter(node -> node.branch() == branch && rules.ready(node)).toList();
+                if (!ready.isEmpty()) {
+                    long seen = ready.stream().filter(this::read).count();
+                    long most = 0;
+                    for (int x = -444; x < 444; x += 12) {
+                        for (int y = -188; y < 188; y += 12) {
+                            page.map().open(branch, rules, true);
+                            page.map().drag(x, y);
+                            most = Math.max(most, ready.stream().filter(this::read).count());
+                        }
+                    }
+                    assertTrue(seen >= 1 && seen >= most, branch + " in age " + age + " shows " + seen + " and could show " + most + " of " + ready);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theHintToDragGoesWhenTheMapIsMoved() {
+        parts(page);
+        page.map().open(Branch.DIGGING, ResearchPage.found(), true);
+        page.map().drag(5, 5);
+        assertFalse(com.wrights.WrightsClientConfig.mapMoved(), "all of it was seen");
+        page.map().open(Branch.WRIGHTS, ResearchPage.found(), true);
+        page.map().drag(5, 5);
+        assertTrue(com.wrights.WrightsClientConfig.mapMoved());
+    }
+
+    @Test
+    void zoomingFreelyChoosesNoSlice() {
+        parts(page);
+        page.map().open(Branch.WRIGHTS, ResearchPage.found(), true);
+        assertTrue(page.wheel(60, 100, 1));
+        assertNull(page.map().slice());
+        assertFalse(page.map().whole());
+        page.wheel(60, 100, -50);
+        assertTrue(page.map().whole(), "all the way out is the whole map");
+    }
+
+    @Test
+    void theWheelGoesInFromTheWholeMapWithoutChoosing() {
+        parts(page);
+        page.wheel(200, 100, 1);
+        page.map().tick(100);
+        assertFalse(page.map().whole());
+        assertNull(page.map().slice());
+    }
+
+    @Test
+    void namesDependOnTheZoomAlone() {
+        parts(page);
+        float before = -1;
+        for (int i = 0; i < 30; i++) {
+            float names = page.map().names();
+            for (int k = 0; k < 5; k++) {
+                page.map().drag(k * 31 - 60, 40 - k * 17);
+                assertEquals(names, page.map().names());
+            }
+            assertTrue(names >= before);
+            before = names;
+            page.wheel(200, 100, 1);
+            page.map().tick(100);
+        }
+        assertEquals(1F, before);
+    }
+
+    @Test
+    void everySliceTellsWhatItIsFor() {
+        for (Branch branch : Branch.values()) {
+            var tip = ResearchMap.tip(branch, ResearchPage.found(), false);
+            assertEquals(4, tip.size());
+            assertEquals(ResearchMap.color(branch) & 0xFFFFFF, tip.get(0).getStyle().getColor().getValue());
+        }
+    }
+}

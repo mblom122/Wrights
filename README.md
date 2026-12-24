@@ -7,7 +7,7 @@ A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Ma
 1. Craft a **Wright Controller**, a **Wrightport** and a **Scout** wright. The crafting grid below uses four matching Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head.
 2. Place the two-block Wrightport and right-click either half to open the hangar. Put the wright in a free bay. Supply Forge Energy through either half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
 3. With the controller in hand, open the hangar, choose **Bind Chest** and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
-4. Hold the controller and press **B**. Start with **Place** inside the port's boundary. The Help page under Options covers the controls for each tool.
+4. Hold the controller and press **B**. Start with **Place** inside the port's boundary. **Learn** in the menu has six short lessons and explains the controls for each tool.
 
 | Left | Middle | Right |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Creative mode and a Creative Wright Controller bypass research. The server can a
 
 ## Controller
 
-With the controller in hand, **Ctrl + Shift + scroll** switches between Build, Jobs, Info, Link / Bind and Mining. Hold **Shift** for the tool menu: scroll to pick a tool, click to see its modes, right-click to go back, and let go to use it. **Shift + right-click** opens quick settings for the tool. **B** opens the menu.
+With the controller in hand, **Ctrl + Shift + scroll** switches between Build, Jobs, Info, Link / Bind and Mining. Hold **Shift** for the tool menu: scroll to pick a tool, click to see its modes, right-click to go back, and let go to use it. **Shift + right-click** opens quick settings for the tool. **B** opens the menu, with Build, Wrights and Dig on the front and Blueprints, Research, Hangar, Learn and Settings under them.
 
 **New template** marks a blueprint. Select two corners or drag a box. Move lets you reposition the box before saving. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
 

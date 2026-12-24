@@ -74,6 +74,79 @@ public final class BlueprintList {
         return rows;
     }
 
+    /** Anything in the library, wherever it lies, or null. Its index is not known. */
+    static Row row(UUID id) {
+        BlueprintPayloads.FolderLine folder = folder(id);
+        if (folder != null) {
+            return new Row(id, true, 0, 0, root(folder.parent()) ? Util.NIL_UUID : folder.parent(), folder.name(), false, folder.favorite(), null);
+        }
+        BlueprintPayloads.Summary summary = summary(id);
+        return summary == null ? null : new Row(id, false, 0, 0, root(summary.folder()) ? Util.NIL_UUID : summary.folder(), summary.name(), false, summary.favorite(), summary);
+    }
+
+    /** Every blueprint, also those in folders. */
+    static List<Row> all(String query) {
+        String needle = needle(query);
+        int key = WrightsClientConfig.sortKey(Tab.ALL.ordinal());
+        List<Row> rows = new ArrayList<>();
+        if (key == SortKey.MANUAL.ordinal()) {
+            below(Util.NIL_UUID, 0, needle, false, rows);
+            return rows;
+        }
+        List<BlueprintPayloads.Summary> summaries = new ArrayList<>(WrightsClientState.library.stream().filter(summary -> matches(summary.name(), needle)).toList());
+        sortSummaries(summaries, Tab.ALL, key, WrightsClientConfig.sortAscending(Tab.ALL.ordinal()));
+        for (int index = 0; index < summaries.size(); index++) {
+            BlueprintPayloads.Summary summary = summaries.get(index);
+            rows.add(new Row(summary.id(), false, 0, index, root(summary.folder()) ? Util.NIL_UUID : summary.folder(), summary.name(), false, summary.favorite(), summary));
+        }
+        return rows;
+    }
+
+    /** What lies in one folder. A search looks through every folder. */
+    static List<Row> inside(UUID folder, String query) {
+        String needle = needle(query);
+        List<Row> rows = new ArrayList<>();
+        if (needle.isEmpty()) {
+            addAll(folder, rows);
+        } else {
+            below(Util.NIL_UUID, 0, needle, true, rows);
+        }
+        return rows;
+    }
+
+    private static void addAll(UUID folder, List<Row> rows) {
+        List<Item> items = children(folder, WrightsClientConfig.sortKey(Tab.ALL.ordinal()), WrightsClientConfig.sortAscending(Tab.ALL.ordinal()));
+        for (int index = 0; index < items.size(); index++) {
+            Item item = items.get(index);
+            BlueprintPayloads.Summary summary = item.folder ? null : summary(item.id);
+            rows.add(new Row(item.id, item.folder, 0, index, root(folder) ? Util.NIL_UUID : folder, item.name, false, summary != null && summary.favorite(), summary));
+        }
+    }
+
+    private static void below(UUID folder, int depth, String needle, boolean folders, List<Row> out) {
+        if (depth > 16) {
+            return;
+        }
+        List<Row> rows = new ArrayList<>();
+        addAll(folder, rows);
+        for (Row row : rows) {
+            if (matches(row.name(), needle) && (folders || !row.folder())) {
+                out.add(row);
+            }
+            if (row.folder()) {
+                below(row.id(), depth + 1, needle, folders, out);
+            }
+        }
+    }
+
+    private static String needle(String query) {
+        return query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean matches(String name, String needle) {
+        return needle.isEmpty() || name.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
     public static int childCount(UUID folder) {
         return children(folder).size();
     }
@@ -259,7 +332,7 @@ public final class BlueprintList {
         return id == null || id.equals(Util.NIL_UUID);
     }
 
-    private static BlueprintPayloads.FolderLine folder(UUID id) {
+    static BlueprintPayloads.FolderLine folder(UUID id) {
         for (BlueprintPayloads.FolderLine folder : WrightsClientState.folders) {
             if (folder.id().equals(id)) {
                 return folder;

@@ -66,6 +66,8 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.SaveSession.TYPE, BlueprintPayloads.SaveSession.STREAM_CODEC, BlueprintNetwork::saveSession);
         registrar.playToServer(BlueprintPayloads.JobControl.TYPE, BlueprintPayloads.JobControl.STREAM_CODEC, BlueprintNetwork::control);
         registrar.playToServer(BlueprintPayloads.SetPace.TYPE, BlueprintPayloads.SetPace.STREAM_CODEC, BlueprintNetwork::pace);
+        registrar.playToServer(LearnPayloads.LessonStart.TYPE, LearnPayloads.LessonStart.STREAM_CODEC, BlueprintNetwork::lessonStart);
+        registrar.playToClient(LearnPayloads.LessonSync.TYPE, LearnPayloads.LessonSync.STREAM_CODEC, BlueprintNetwork::clientLessons);
         registrar.playToServer(BlueprintPayloads.SetPortOrder.TYPE, BlueprintPayloads.SetPortOrder.STREAM_CODEC, BlueprintNetwork::portOrder);
         registrar.playToServer(BlueprintPayloads.SetAssign.TYPE, BlueprintPayloads.SetAssign.STREAM_CODEC, BlueprintNetwork::assign);
         registrar.playToServer(BlueprintPayloads.DeployAsk.TYPE, BlueprintPayloads.DeployAsk.STREAM_CODEC, BlueprintNetwork::deployAsk);
@@ -111,6 +113,8 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.LibrarySync.TYPE, BlueprintPayloads.LibrarySync.STREAM_CODEC, BlueprintNetwork::clientLibrary);
         registrar.playToClient(BlueprintPayloads.CaptureSync.TYPE, BlueprintPayloads.CaptureSync.STREAM_CODEC, BlueprintNetwork::clientCapture);
         registrar.playToClient(BlueprintPayloads.Preview.TYPE, BlueprintPayloads.Preview.STREAM_CODEC, BlueprintNetwork::clientPreview);
+        registrar.playToServer(BlueprintPayloads.StockRequest.TYPE, BlueprintPayloads.StockRequest.STREAM_CODEC, BlueprintNetwork::stockRequest);
+        registrar.playToClient(BlueprintPayloads.Stock.TYPE, BlueprintPayloads.Stock.STREAM_CODEC, BlueprintNetwork::clientStock);
         registrar.playToClient(BlueprintPayloads.Materials.TYPE, BlueprintPayloads.Materials.STREAM_CODEC, BlueprintNetwork::clientMaterials);
         registrar.playToClient(BlueprintPayloads.CaptureFinished.TYPE, BlueprintPayloads.CaptureFinished.STREAM_CODEC, BlueprintNetwork::clientFinished);
         registrar.playToClient(BlueprintPayloads.JobHologram.TYPE, BlueprintPayloads.JobHologram.STREAM_CODEC, BlueprintNetwork::clientJobHologram);
@@ -306,6 +310,24 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> BlueprintActions.previewBlueprint(player, payload.id()));
     }
 
+    private static void stockRequest(BlueprintPayloads.StockRequest payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> PacketDistributor.sendToPlayer(player, stock(player, payload)));
+    }
+
+    /** What the wrights that would take a job where the player stands can fetch, counted as for a real job. */
+    public static BlueprintPayloads.Stock stock(ServerPlayer player, BlueprintPayloads.StockRequest payload) {
+        List<Requirements.Cost> asked = payload.items().stream().distinct().limit(BlueprintPayloads.StockRequest.MOST).map(item -> new Requirements.Cost(item, 0)).toList();
+        com.wrights.blueprint.BlueprintSessions.BlueprintSession session = com.wrights.blueprint.BlueprintSessions.get(player);
+        return new BlueprintPayloads.Stock(Requirements.stocked(player, asked, session.supplyPos(), session.supplyDimension(), player.blockPosition(), player.blockPosition(),
+                com.wrights.blueprint.ShapeSupply.parse(payload.supplyOrder())).stream()
+                .map(cost -> new BlueprintPayloads.StockLine(cost.itemId(), (long) cost.player() + cost.supply() + cost.digital())).toList());
+    }
+
+    private static void clientStock(BlueprintPayloads.Stock payload, IPayloadContext context) {
+        context.enqueueWork(() -> com.wrights.client.MenuStock.received(payload));
+    }
+
     private static void materialsRequest(BlueprintPayloads.MaterialsRequest payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> BlueprintActions.sendMaterials(
@@ -462,6 +484,18 @@ public final class BlueprintNetwork {
     private static void control(BlueprintPayloads.JobControl payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> JobManager.control(player, payload.id(), payload.action()));
+    }
+
+    private static void lessonStart(LearnPayloads.LessonStart payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.learn.Lessons.start(player, com.wrights.learn.Lesson.at(payload.lesson())));
+    }
+
+    private static void clientLessons(LearnPayloads.LessonSync payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.LearnState.accept(payload));
     }
 
     private static void portOrder(BlueprintPayloads.SetPortOrder payload, IPayloadContext context) {
@@ -1115,6 +1149,7 @@ public final class BlueprintNetwork {
     public static void syncDigital(ServerPlayer player) {
         com.wrights.storage.DigitalLink link = BlueprintSessions.get(player).digitalLink();
         boolean online = false;
+        var trouble = com.wrights.storage.DigitalAccess.Trouble.NONE;
         BlockPos pos = BlockPos.ZERO;
         String dim = "";
         int kind = com.wrights.storage.DigitalLink.Kind.NONE.ordinal();
@@ -1124,13 +1159,15 @@ public final class BlueprintNetwork {
             dim = link.pos().dimension().location().toString();
             var level = com.wrights.storage.DigitalNetworks.levelOf(player, link.pos());
             online = level != null && com.wrights.storage.DigitalNetworks.online(level, link);
+            trouble = com.wrights.storage.DigitalNetworks.trouble(level, link);
         }
-        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.DigitalSync(kind, online, pos, dim));
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.DigitalSync(kind, online, trouble, pos, dim));
     }
 
     public static void syncDigitalInfo(ServerPlayer player) {
         com.wrights.storage.DigitalLink link = com.wrights.storage.ItemSource.linkOf(player);
         boolean online = false;
+        var trouble = com.wrights.storage.DigitalAccess.Trouble.NONE;
         BlockPos pos = BlockPos.ZERO;
         String dim = "";
         int kind = com.wrights.storage.DigitalLink.Kind.NONE.ordinal();
@@ -1141,6 +1178,7 @@ public final class BlueprintNetwork {
             dim = link.pos().dimension().location().toString();
             var level = com.wrights.storage.DigitalNetworks.levelOf(player, link.pos());
             online = level != null && com.wrights.storage.DigitalNetworks.online(level, link);
+            trouble = com.wrights.storage.DigitalNetworks.trouble(level, link);
             if (level != null && online) {
                 var items = com.wrights.storage.DigitalCatalog.items();
                 var counts = com.wrights.storage.DigitalNetworks.counts(level, link, items);
@@ -1151,7 +1189,7 @@ public final class BlueprintNetwork {
                 }
             }
         }
-        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.DigitalInfoSync(kind, online, pos, dim, lines));
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.DigitalInfoSync(kind, online, trouble, pos, dim, lines));
     }
 
     public static void jobDone(ServerPlayer player, net.minecraft.network.chat.Component name, net.minecraft.network.chat.Component detail, int seconds) {

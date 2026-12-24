@@ -130,6 +130,12 @@ final class HoloDraw {
         graphics.flush();
     }
 
+    /** The text, cut so that it need not shrink below three quarters to fit. */
+    Component cut(String text, float room, float scale) {
+        int most = (int) (room / (scale * 0.75F));
+        return Component.literal(font.width(text) <= most ? text : font.plainSubstrByWidth(text, most - font.width("...")).stripTrailing() + "...");
+    }
+
     /** Text with its middle at {@code x}, made smaller when it is wider than {@code room}. */
     void centered(Component text, float x, float y, float room, float scale, int color) {
         text(text, x - Math.min(room, font.width(text) * scale) / 2, y, room, scale, color);
@@ -310,6 +316,11 @@ final class HoloDraw {
 
     void rect(float x, float y, float w, float h, int color) {
         quad(x, y, x, y + h, x + w, y + h, x + w, y, color, color, color, color);
+    }
+
+    /** A flat shape with four corners, in order around it. */
+    void face(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int color) {
+        quad(x1, y1, x2, y2, x3, y3, x4, y4, color, color, color, color);
     }
 
     private void hex(float x, float y, float r, float half, int color) {

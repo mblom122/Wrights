@@ -1,0 +1,59 @@
+package com.wrights.client;
+
+import org.junit.jupiter.api.Test;
+import org.lwjgl.glfw.GLFW;
+
+import com.wrights.client.MenuFrame.Press;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MenuFrameTest {
+    @Test
+    void escapeClosesFromEveryPage() {
+        assertEquals(Press.CLOSE, MenuFrame.press(GLFW.GLFW_KEY_ESCAPE, false, false));
+        assertEquals(Press.CLOSE, MenuFrame.press(GLFW.GLFW_KEY_ESCAPE, false, true));
+    }
+
+    @Test
+    void escapeFirstLeavesANumberThatIsBeingTyped() {
+        assertEquals(Press.DROP, MenuFrame.press(GLFW.GLFW_KEY_ESCAPE, true, false));
+    }
+
+    @Test
+    void backspaceGoesBackOnlyWhenNothingIsBeingWritten() {
+        assertEquals(Press.BACK, MenuFrame.press(GLFW.GLFW_KEY_BACKSPACE, false, false));
+        assertEquals(Press.ERASE, MenuFrame.press(GLFW.GLFW_KEY_BACKSPACE, true, false));
+        assertEquals(Press.NOTHING, MenuFrame.press(GLFW.GLFW_KEY_BACKSPACE, false, true));
+    }
+
+    @Test
+    void enterKeepsTheTypedNumber() {
+        assertEquals(Press.KEEP, MenuFrame.press(GLFW.GLFW_KEY_ENTER, true, false));
+        assertEquals(Press.KEEP, MenuFrame.press(GLFW.GLFW_KEY_KP_ENTER, true, false));
+        assertEquals(Press.NOTHING, MenuFrame.press(GLFW.GLFW_KEY_ENTER, false, false));
+    }
+
+    @Test
+    void otherKeysDoNothingHere() {
+        assertEquals(Press.NOTHING, MenuFrame.press(GLFW.GLFW_KEY_A, false, false));
+        assertEquals(Press.NOTHING, MenuFrame.press(GLFW.GLFW_KEY_A, true, false));
+    }
+
+    @Test
+    void aMessageFromTheGameShowsUnlessTheMenuSaysSomethingItself() {
+        MenuPage page = new OfferPage(() -> {
+        }, () -> {
+        });
+        MenuFrame frame = new MenuFrame(page, page);
+        long now = System.currentTimeMillis();
+        try {
+            WrightsClientState.showNotice(net.minecraft.network.chat.Component.literal("from the server"));
+            assertEquals("from the server", frame.notice(0, now).getString());
+            assertNull(frame.notice(0, now + 60_000));
+            frame.say(net.minecraft.network.chat.Component.literal("from the menu"));
+            assertEquals("from the menu", frame.notice(0, now).getString());
+        } finally {
+            WrightsClientState.showNotice(null);
+        }
+    }
+}

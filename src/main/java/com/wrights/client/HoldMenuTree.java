@@ -88,6 +88,11 @@ final class HoldMenuTree {
                         leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)))));
     }
 
+    /** The Build tool used last. */
+    static String lastBuild() {
+        return GAME.last("build");
+    }
+
     private static List<HoldMenu.Entry> shapes(Source source) {
         List<HoldMenu.Entry> kinds = new ArrayList<>();
         for (Shapes.Kind kind : ShapeTweakScreen.shapeKindOrder()) {

@@ -97,6 +97,9 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     private ItemStack started = ItemStack.EMPTY;
     /** Wrights this run has finished. */
     private int made;
+    /** Who started the run, or null. */
+    @org.jetbrains.annotations.Nullable
+    private java.util.UUID starter;
     /** What must be emptied before the next wright is begun, or 0. */
     private int waiting;
     /** Client side: how far the arm is raised from its rest, 0 to 1, now and a tick ago; and when sparks last flew. */
@@ -301,6 +304,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         made = 0;
         waiting = 0;
         started = items.getStackInSlot(WRIGHT).copyWithCount(1);
+        starter = player.getUUID();
         changed();
         return true;
     }
@@ -380,6 +384,9 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
             level.playSound(null, worldPosition, com.wrights.sound.ModSounds.BASIC_ASSEMBLER_DONE.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
         }
         made++;
+        if (level != null) {
+            com.wrights.learn.Lessons.did(level.getServer(), starter, com.wrights.learn.Lesson.PARTS);
+        }
         if (ready()) {
             begin();
         } else {
@@ -449,6 +456,9 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         tag.putInt("Ticks", ticks);
         tag.putInt("Made", made);
         tag.putInt("Waiting", waiting);
+        if (starter != null) {
+            tag.putUUID("Starter", starter);
+        }
         if (!started.isEmpty()) {
             tag.put("Started", started.save(registries));
         }
@@ -463,6 +473,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         progress = Math.clamp(tag.getInt("Progress"), 0, ticks);
         made = Math.max(0, tag.getInt("Made"));
         waiting = Math.clamp(tag.getInt("Waiting"), 0, ROOM_PARTS);
+        starter = tag.hasUUID("Starter") ? tag.getUUID("Starter") : null;
         started = tag.contains("Started") ? ItemStack.parseOptional(registries, tag.getCompound("Started")) : ItemStack.EMPTY;
     }
 

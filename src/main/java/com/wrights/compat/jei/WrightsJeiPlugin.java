@@ -15,7 +15,7 @@ import com.wrights.client.CrystalGrowerScreen;
 import com.wrights.client.PersonalHangarScreen;
 import com.wrights.client.PlacementScreen;
 import com.wrights.client.WrightportScreen;
-import com.wrights.client.WrightsMenuScreen;
+import com.wrights.client.MenuFrame;
 import com.wrights.item.ModItems;
 
 import com.wrights.drone.AssemblyPlan;
@@ -116,7 +116,7 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addGuiScreenHandler(BlockPickerScreen.class, WrightsJeiScreens::area);
         // Plain Screen + hangars (custom render / GUI scale) need explicit handlers so JEI
         // keeps the ingredient list open in the right-hand lane.
-        registration.addGuiScreenHandler(WrightsMenuScreen.class, WrightsJeiScreens::area);
+        registration.addGuiScreenHandler(MenuFrame.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(WrightportScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(PersonalHangarScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(AdvancedAssemblerScreen.class, WrightsJeiScreens::area);

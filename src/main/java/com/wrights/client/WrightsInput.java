@@ -68,6 +68,8 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         WrightsClientState.resetSession(Minecraft.getInstance());
+        MainMenu.forget();
+        LearnState.forget();
         SelectionRenderer.releasePreview();
         boundThisClick = swallowUse = mineSent = false;
         mineWatch = null;
@@ -98,6 +100,7 @@ public final class WrightsInput {
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.SetPortOrder(com.wrights.WrightsClientConfig.PORT_PLAYER_FIRST.get()));
             paceSent = true;
         }
+        LearnState.tick();
         boolean held = com.wrights.item.ControllerItem.isHeld(minecraft.player);
         if (held) {
             if (resumeDelay > 0) {
@@ -148,7 +151,7 @@ public final class WrightsInput {
                 continue;
             }
             if (minecraft.screen == null) {
-                minecraft.setScreen(new WrightsMenuScreen());
+                minecraft.setScreen(MainMenu.key());
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                         new com.wrights.network.BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
                 // One press can leave an extra click queued (focus/restart). Drain so
@@ -164,12 +167,9 @@ public final class WrightsInput {
                     || minecraft.screen instanceof ShapeAnchorScreen) {
                 // Return to the parent edit screen, or discard the edit cleanly.
                 minecraft.screen.onClose();
-            } else if (minecraft.screen instanceof WrightsMenuScreen
+            } else if (minecraft.screen instanceof MenuFrame
                     || minecraft.screen instanceof BlueprintAdjustScreen
                     || minecraft.screen instanceof PlacementScreen
-                    || minecraft.screen instanceof JobActionScreen
-                    || minecraft.screen instanceof JobDroneScreen
-                    || minecraft.screen instanceof DroneRosterScreen
                     || minecraft.screen instanceof ShapeLookSnapScreen
                     || minecraft.screen instanceof ShapeTweakScreen
                     || minecraft.screen instanceof PlaceTweakScreen
@@ -600,7 +600,7 @@ public final class WrightsInput {
     }
 
     private static void openToolMenu() {
-        Minecraft.getInstance().setScreen(new WrightsMenuScreen());
+        Minecraft.getInstance().setScreen(MainMenu.key());
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
     }
@@ -791,7 +791,7 @@ public final class WrightsInput {
     private static void openAimedJob() {
         BlueprintPayloads.JobLine job = WrightsClientState.jobAimed();
         if (job != null) {
-            Minecraft.getInstance().setScreen(new JobActionScreen(job.id()));
+            Minecraft.getInstance().setScreen(MainMenu.job(job.id()));
         }
     }
 

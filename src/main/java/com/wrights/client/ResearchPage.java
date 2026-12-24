@@ -1,0 +1,300 @@
+package com.wrights.client;
+
+import java.util.List;
+import java.util.function.Supplier;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
+
+import com.wrights.WrightsConfig;
+import com.wrights.block.ModBlocks;
+import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.client.ResearchMapRules.Look;
+import com.wrights.research.Ages;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
+import com.wrights.research.ResearchNode.Branch;
+import com.wrights.sound.ModSounds;
+
+/** The research map for looking. Projects are chosen at a Research Lab. */
+final class ResearchPage implements MenuPage, ResearchMap.Host {
+    static final Area MAP = new Area(18, 34, 444, 188);
+    static final Area CARD = new Area(296, 40, 160, 176);
+    private static final float OVER_MAP = 140;
+    private static final int PLATE_W = 96;
+    private static final int PLATE_H = 24;
+
+    private final ResearchMap map = new ResearchMap();
+    private final Supplier<ResearchMapRules> known;
+    @Nullable
+    private ResearchArt art;
+    @Nullable
+    private ItemStack lab;
+    @Nullable
+    private MenuFrame frame;
+    @Nullable
+    private ResearchNode selected;
+    private double pixel;
+    private long lastFrame = Util.getMillis();
+    private boolean pressed;
+    private double dragged;
+    private double lastX;
+    private double lastY;
+
+    ResearchPage(Supplier<ResearchMapRules> known) {
+        this.known = known;
+    }
+
+    /** What this player has found, as the server last told. With research off everything is found. */
+    static ResearchMapRules found() {
+        long mask = 0;
+        for (ResearchNode node : ResearchNode.values()) {
+            mask |= Research.knownToClient(node) ? 1L << node.ordinal() : 0;
+        }
+        return new ResearchMapRules(mask, WrightsConfig.research() ? Research.clientAge() : Ages.LAST, null, List.of(), true, 0, Ages.LAST);
+    }
+
+    @Override
+    public Component title() {
+        return Component.translatable("menu.wrights.front_research");
+    }
+
+    @Override
+    public void opened(MenuFrame frame) {
+        this.frame = frame;
+        pixel = 0;
+    }
+
+    @Nullable
+    ResearchNode selected() {
+        return selected;
+    }
+
+    ResearchMap map() {
+        return map;
+    }
+
+    // ------------------------------------------------------------------ what the map asks for
+
+    @Override
+    public void clip(GuiGraphics graphics, Area area) {
+        frame.clip(graphics, area);
+    }
+
+    @Override
+    public void picture(HoloDraw draw, ResearchNode node, float x, float y, float size, boolean bright, boolean grey) {
+        art.picture(draw, node, x, y, size, bright, grey);
+    }
+
+    @Override
+    public float progressOf(ResearchNode node) {
+        return 0F;
+    }
+
+    // ------------------------------------------------------------------ the page
+
+    @Override
+    public void parts(MenuParts parts) {
+        double now = frame == null ? 1 : frame.pixel();
+        if (now != pixel) {
+            pixel = now;
+            map.place(MAP, now);
+        }
+        ResearchMapRules rules = known.get();
+        boolean onMap = MAP.has(parts.mouseX(), parts.mouseY()) && !(selected != null && CARD.has(parts.mouseX(), parts.mouseY()));
+        ResearchNode over = onMap ? map.nodeAt(parts.mouseX(), parts.mouseY()) : null;
+        Branch slice = onMap && map.on(parts.mouseX(), parts.mouseY()) ? map.sliceAt(parts.mouseX(), parts.mouseY()) : null;
+        MenuParts.Part shown = parts.add("map", MAP, (draw, at, hover) -> {
+            long time = Util.getMillis();
+            map.tick(Math.min(0.25, (time - lastFrame) / 1000.0));
+            lastFrame = time;
+            if (art == null) {
+                art = new ResearchArt();
+                lab = new ItemStack(ModBlocks.RESEARCH_LAB.get());
+            }
+            draw.graphics.flush();
+            map.draw(draw, this, rules, lab, selected, hover ? over : null, hover ? slice : null, List.of(), time);
+        }).drag((x, y, start) -> {
+            if (start) {
+                pressed = true;
+                dragged = 0;
+            } else if (pressed) {
+                dragged += Math.hypot(x - lastX, y - lastY);
+                if (dragged > 3) {
+                    map.drag(x - lastX, y - lastY);
+                }
+            }
+            lastX = x;
+            lastY = y;
+        });
+        if (over != null) {
+            shown.tip(rules.look(over) == Look.UNKNOWN ? text("unknown") : Research.name(over).copy().append("\n").append(where(over)));
+        } else if (slice != null && slice != map.slice() && !(pressed && dragged > 3)) {
+            shown.tip(tip(slice, rules));
+        }
+        for (Branch branch : Branch.values()) {
+            slice(parts, rules, branch);
+        }
+        if (!map.whole()) {
+            parts.button("all", new Area(24, 200, 76, 17), text("all_slices"), false, () -> {
+                selected = null;
+                map.showAll(false);
+            }).onTop();
+            double x = MAP.x() + MAP.w() / 2.0;
+            double y = MAP.y() + MAP.h() / 2.0;
+            parts.button("out", new Area(104, 200, 17, 17), Component.literal("-"), false, () -> zoom(false, x, y)).onTop();
+            parts.button("in", new Area(124, 200, 17, 17), Component.literal("+"), false, () -> zoom(true, x, y)).onTop();
+        }
+        if (selected != null) {
+            card(parts, rules, selected);
+        }
+    }
+
+    /** The name of a slice: in its corner of the whole map, and in the top row when one is open. */
+    private void slice(MenuParts parts, ResearchMapRules rules, Branch branch) {
+        boolean whole = map.whole();
+        int left = MAP.x() + 6;
+        int right = MAP.x() + MAP.w() - PLATE_W - 6;
+        Area at = whole ? new Area(ResearchMapLayout.left(branch) ? left : right, ResearchMapLayout.up(branch) ? MAP.y() + 6 : MAP.y() + MAP.h() - PLATE_H - 6, PLATE_W, PLATE_H)
+                : new Area(166 + branch.ordinal() * 73, 13, 71, 17);
+        int color = ResearchMap.color(branch);
+        parts.add("slice/" + branch, at, (draw, area, hover) -> over(draw, () -> {
+            boolean on = branch == map.slice();
+            draw.framed(area.x(), area.y(), area.w(), area.h(), 3, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, hover || on ? HoloStyle.TEXT : color);
+            draw.graphics.flush();
+            art.branch(draw, branch, area.x() + 12, area.y() + area.h() / 2F, whole ? 16 : 12);
+            draw.text(Component.translatable(branch.nameKey()), area.x() + 23, area.y() + (whole ? 4 : 5), area.w() - 27, whole ? 1F : 0.85F, color);
+            if (whole) {
+                int ready = rules.ready(branch);
+                draw.text(text("ready", ready), area.x() + 23, area.y() + 14, area.w() - 27, 0.8F, ready > 0 ? HoloStyle.TEXT : HoloStyle.MUTED);
+            }
+        })).click(() -> {
+            selected = null;
+            if (branch == map.slice()) {
+                map.showAll(false);
+            } else {
+                map.open(branch, rules, false);
+            }
+        }).tip(tip(branch, rules)).onTop();
+    }
+
+    private Component tip(Branch branch, ResearchMapRules rules) {
+        return ComponentUtils.formatList(ResearchMap.tip(branch, rules, branch == map.slice()), Component.literal("\n"));
+    }
+
+    private void card(MenuParts parts, ResearchMapRules rules, ResearchNode node) {
+        Look look = rules.look(node);
+        boolean unknown = look == Look.UNKNOWN;
+        int x = CARD.x() + 8;
+        int w = CARD.w() - 16;
+        parts.add("card", CARD, (draw, at, hover) -> over(draw, () -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 4, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
+            draw.graphics.flush();
+            draw.platform(x + 17, at.y() + 32, 17, false, unknown || look == Look.LATER);
+            if (unknown) {
+                draw.centered(Component.literal("?"), x + 17, at.y() + 25, 20, 1.5F, HoloStyle.MUTED);
+            } else {
+                art.picture(draw, node, x + 17, at.y() + 25, 28, false, look == Look.LATER);
+            }
+            AgePage.lines(draw, unknown ? text("unknown") : Research.name(node), x + 40, at.y() + 10, w - 52, 2);
+            draw.text(where(node), x + 40, at.y() + 34, w - 40, 0.85F, Ages.color(node.age()));
+            Component about = unknown ? needsFirst(rules, node) : Component.translatable(node.textKey());
+            AgePage.lines(draw, about, x, at.y() + 52, w, 10);
+            if (look != Look.FOUND) {
+                draw.text(text("samples_cost", Research.cost(node), Component.translatable(com.wrights.drone.WrightTier.nameKey(node.age()))), x, at.y() + 138, w, 0.85F, HoloStyle.TEXT);
+            }
+            Component foot = look == Look.FOUND ? text("found") : look == Look.LATER ? text("later_age", Component.translatable(Ages.nameKey(node.age()))) : text("go_lab");
+            draw.framed(x, at.y() + 151, w, 18, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.INNER_EDGE);
+            draw.centered(foot, x + w / 2F, at.y() + 156, w - 8, 0.9F, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN);
+        })).click(() -> {
+        }).onTop();
+        parts.button("close", new Area(CARD.x() + CARD.w() - 18, CARD.y() + 4, 14, 14), Component.literal("x"), false, () -> selected = null).onTop();
+    }
+
+    /** Over the names on the map, which are over its pictures. */
+    private static void over(HoloDraw draw, Runnable paint) {
+        draw.graphics.flush();
+        draw.graphics.pose().pushPose();
+        draw.graphics.pose().translate(0F, 0F, OVER_MAP);
+        paint.run();
+        draw.graphics.flush();
+        draw.graphics.pose().popPose();
+    }
+
+    private static MutableComponent text(String key, Object... values) {
+        return Component.translatable("screen.wrights.lab_" + key, values);
+    }
+
+    private static MutableComponent where(ResearchNode node) {
+        return text("where", Component.translatable(node.branch().nameKey()), Component.translatable(Ages.nameKey(node.age())));
+    }
+
+    private static Component needsFirst(ResearchMapRules rules, ResearchNode node) {
+        MutableComponent needs = Component.empty();
+        for (ResearchNode need : rules.missing(node)) {
+            needs.append(needs.getSiblings().isEmpty() ? "" : ", ").append(Research.name(need));
+        }
+        return text("find_first", needs);
+    }
+
+    // ------------------------------------------------------------------ the mouse
+
+    private void zoom(boolean closer, double x, double y) {
+        map.zoom(closer, x, y);
+        if (map.whole()) {
+            selected = null;
+        }
+    }
+
+    @Override
+    public boolean wheel(double x, double y, double turned) {
+        if (!MAP.has(x, y) || selected != null && CARD.has(x, y)) {
+            return false;
+        }
+        map.wheel(turned, x, y);
+        if (map.whole()) {
+            selected = null;
+        }
+        return true;
+    }
+
+    void show(ResearchNode node) {
+        selected = node;
+        map.show(node, CARD.x() - 30, CARD.w() / 2.0);
+    }
+
+    private void sound() {
+        if (frame != null) {
+            UiSounds.play(ModSounds.UI_CLICK);
+        }
+    }
+
+    /** A press that did not drag the map is a click on what is under it. */
+    @Override
+    public void released(double x, double y) {
+        if (!pressed) {
+            return;
+        }
+        pressed = false;
+        if (dragged > 3) {
+            return;
+        }
+        ResearchNode node = map.nodeAt(x, y);
+        if (node != null) {
+            sound();
+            show(node);
+        } else {
+            selected = null;
+            if (map.on(x, y) && map.sliceAt(x, y) != map.slice()) {
+                sound();
+                map.open(map.sliceAt(x, y), known.get(), false);
+            }
+        }
+    }
+}

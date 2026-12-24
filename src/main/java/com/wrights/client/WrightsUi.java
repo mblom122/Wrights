@@ -108,6 +108,9 @@ public final class WrightsUi {
      * 1 · Ctrl 5 · Shift 10 · Alt 50 · Ctrl+Shift 100.
      */
     public static int nudgeStep() {
+        if (net.minecraft.client.Minecraft.getInstance() == null) {
+            return 1;
+        }
         boolean control = net.minecraft.client.gui.screens.Screen.hasControlDown();
         boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
         boolean alt = net.minecraft.client.gui.screens.Screen.hasAltDown();

@@ -243,7 +243,7 @@ public final class OreMap {
     /** The marks to draw: none while the player is in another dimension. */
     public static List<Mark> shown() {
         Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.level != null && here(minecraft.level) ? marks : List.of();
+        return minecraft != null && minecraft.level != null && here(minecraft.level) ? marks : List.of();
     }
 
     public static int count() {

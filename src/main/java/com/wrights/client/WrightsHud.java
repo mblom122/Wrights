@@ -41,6 +41,7 @@ public final class WrightsHud {
         }
         drawDockWait(event.getGuiGraphics(), minecraft);
         drawJobNotices(event.getGuiGraphics(), minecraft);
+        LessonCard.draw(event.getGuiGraphics(), minecraft);
         drawCenterTip(event.getGuiGraphics(), minecraft);
         if (minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
             return;
@@ -1268,8 +1269,20 @@ public final class WrightsHud {
         return width;
     }
 
+    /** Every entry of the Shift menu in its order: the group it is in, or null, and the entry. Only Build is shown open. */
+    private static List<HoldMenu.Entry[]> sampleModes() {
+        List<HoldMenu.Entry[]> rows = new ArrayList<>();
+        for (HoldMenu.Entry group : HoldMenuTree.build()) {
+            rows.add(new HoldMenu.Entry[] {null, group});
+            if (group.id().equals("build")) {
+                group.children().forEach(entry -> rows.add(new HoldMenu.Entry[] {group, entry}));
+            }
+        }
+        return rows;
+    }
+
     static int sampleModeMenuHeight(Minecraft minecraft) {
-        return 36 + 18 * 10 + 28;
+        return 36 + 18 * sampleModes().size() + 28;
     }
 
     static void drawSampleModeMenu(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width, int height) {
@@ -1280,17 +1293,12 @@ public final class WrightsHud {
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
         graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
-        graphics.fill(x + 14, y + 50, x + width - 10, y + 36 + 18 * 6 - 6, 0x55101822);
-        drawShiftRow(graphics, minecraft, x, y + 36, width, 0, true, true, Component.translatable("hud.wrights.main_build"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 54, width, 1, true, true, Component.translatable("hud.wrights.group_shape_place"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 72, width, 2, true, true, Component.translatable("hud.wrights.tool_shape"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 90, width, 1, false, true, Component.translatable("hud.wrights.mode_blueprint"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 108, width, 1, false, true, Component.translatable("hud.wrights.tool_exchange"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 126, width, 1, false, true, Component.translatable("hud.wrights.tool_mirror"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 144, width, 0, false, true, Component.translatable("hud.wrights.main_mine"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 162, width, 0, false, true, Component.translatable("hud.wrights.main_jobs"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 180, width, 0, false, true, Component.translatable("hud.wrights.main_info"), selected, null);
-        drawShiftRow(graphics, minecraft, x, y + 198, width, 0, false, true, Component.translatable("hud.wrights.main_link"), selected, null);
+        int row = y + 36;
+        for (HoldMenu.Entry[] entry : sampleModes()) {
+            boolean inside = entry[0] != null;
+            drawShiftRow(graphics, minecraft, x, row, width, inside ? 1 : 0, false, !entry[1].locked(), Component.translatable(entry[1].labelKey()), selected, null);
+            row += 18;
+        }
         drawFooter(graphics, minecraft, how, x + 12, y + height - 20, width - 24, WrightsUi.MUTED);
     }
     private static boolean hasName(WrightsClientState.JobNotice notice) {

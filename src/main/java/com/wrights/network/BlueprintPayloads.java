@@ -482,6 +482,69 @@ public final class BlueprintPayloads {
         }
     }
 
+    /**
+     * The menu asks how many of these blocks a job right here could take.
+     *
+     * @param supplyOrder the same order Build sends
+     */
+    public record StockRequest(List<Integer> items, String supplyOrder) implements CustomPacketPayload {
+        public static final int MOST = 64;
+        public static final Type<StockRequest> TYPE = payloadType("stock_request");
+        public static final StreamCodec<RegistryFriendlyByteBuf, StockRequest> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    int count = Math.min(MOST, value.items.size());
+                    buf.writeVarInt(count);
+                    for (int i = 0; i < count; i++) {
+                        buf.writeVarInt(value.items.get(i));
+                    }
+                    buf.writeUtf(value.supplyOrder, 64);
+                },
+                buf -> {
+                    int count = buf.readVarInt();
+                    if (count < 0 || count > MOST) {
+                        throw new io.netty.handler.codec.DecoderException("Too many items: " + count);
+                    }
+                    List<Integer> items = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        items.add(buf.readVarInt());
+                    }
+                    return new StockRequest(items, buf.readUtf(64));
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record StockLine(int itemId, long count) {
+    }
+
+    public record Stock(List<StockLine> lines) implements CustomPacketPayload {
+        public static final Type<Stock> TYPE = payloadType("stock");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Stock> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeVarInt(value.lines.size());
+                    for (StockLine line : value.lines) {
+                        buf.writeVarInt(line.itemId());
+                        buf.writeVarLong(line.count());
+                    }
+                },
+                buf -> {
+                    int count = buf.readVarInt();
+                    List<StockLine> lines = new ArrayList<>();
+                    for (int i = 0; i < count; i++) {
+                        lines.add(new StockLine(buf.readVarInt(), buf.readVarLong()));
+                    }
+                    return new Stock(lines);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record FinishEdit(boolean keep, boolean placeFluids, boolean placeNbt, boolean placeSettings, boolean placeAll) implements CustomPacketPayload {
         public static final Type<FinishEdit> TYPE = payloadType("finish_edit");
         public static final StreamCodec<RegistryFriendlyByteBuf, FinishEdit> STREAM_CODEC = StreamCodec.of(
@@ -2110,16 +2173,18 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record DigitalSync(int kind, boolean online, BlockPos pos, String dim) implements CustomPacketPayload {
+    /** {@code trouble}: what the player has to put right before the network works. */
+    public record DigitalSync(int kind, boolean online, com.wrights.storage.DigitalAccess.Trouble trouble, BlockPos pos, String dim) implements CustomPacketPayload {
         public static final Type<DigitalSync> TYPE = payloadType("digital_sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, DigitalSync> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeByte(value.kind);
                     buf.writeBoolean(value.online);
+                    buf.writeEnum(value.trouble);
                     buf.writeBlockPos(value.pos == null ? BlockPos.ZERO : value.pos);
                     buf.writeUtf(value.dim == null ? "" : value.dim, 128);
                 },
-                buf -> new DigitalSync(buf.readByte(), buf.readBoolean(), buf.readBlockPos(), buf.readUtf(128)));
+                buf -> new DigitalSync(buf.readByte(), buf.readBoolean(), buf.readEnum(com.wrights.storage.DigitalAccess.Trouble.class), buf.readBlockPos(), buf.readUtf(128)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -2149,12 +2214,13 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record DigitalInfoSync(int kind, boolean online, BlockPos pos, String dim, java.util.List<DigitalInfoLine> lines) implements CustomPacketPayload {
+    public record DigitalInfoSync(int kind, boolean online, com.wrights.storage.DigitalAccess.Trouble trouble, BlockPos pos, String dim, java.util.List<DigitalInfoLine> lines) implements CustomPacketPayload {
         public static final Type<DigitalInfoSync> TYPE = payloadType("digital_info_sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, DigitalInfoSync> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeByte(value.kind);
                     buf.writeBoolean(value.online);
+                    buf.writeEnum(value.trouble);
                     buf.writeBlockPos(value.pos == null ? BlockPos.ZERO : value.pos);
                     buf.writeUtf(value.dim == null ? "" : value.dim, 128);
                     java.util.List<DigitalInfoLine> lines = value.lines == null ? java.util.List.of() : value.lines;
@@ -2166,6 +2232,7 @@ public final class BlueprintPayloads {
                 buf -> {
                     int kind = buf.readByte();
                     boolean online = buf.readBoolean();
+                    var trouble = buf.readEnum(com.wrights.storage.DigitalAccess.Trouble.class);
                     BlockPos pos = buf.readBlockPos();
                     String dim = buf.readUtf(128);
                     int count = buf.readVarInt();
@@ -2173,7 +2240,7 @@ public final class BlueprintPayloads {
                     for (int i = 0; i < count; i++) {
                         lines.add(DigitalInfoLine.read(buf));
                     }
-                    return new DigitalInfoSync(kind, online, pos, dim, lines);
+                    return new DigitalInfoSync(kind, online, trouble, pos, dim, lines);
                 });
 
         @Override

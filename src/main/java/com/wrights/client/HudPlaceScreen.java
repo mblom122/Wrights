@@ -22,8 +22,12 @@ public class HudPlaceScreen extends WrightsScaledScreen {
     private int toastY;
     private int toastW;
 
-    public HudPlaceScreen() {
+    private final net.minecraft.client.gui.screens.Screen from;
+
+    /** Goes back to {@code from} afterwards. */
+    public HudPlaceScreen(net.minecraft.client.gui.screens.Screen from) {
         super(Component.translatable("screen.wrights.hud_place_title"));
+        this.from = from;
     }
 
     @Override
@@ -142,7 +146,7 @@ public class HudPlaceScreen extends WrightsScaledScreen {
     public void onClose() {
         WrightsClientConfig.save();
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new WrightsMenuScreen());
+            this.minecraft.setScreen(from);
             return;
         }
         super.onClose();

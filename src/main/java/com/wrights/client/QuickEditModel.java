@@ -29,7 +29,7 @@ import com.wrights.blueprint.Shapes;
 final class QuickEditModel {
     /** Seen from a little above, the same angle the platforms are drawn at. */
     private static final float PITCH = 25F;
-    private static final float DEGREES_PER_SECOND = 14F;
+    static final float DEGREES_PER_SECOND = 14F;
     /** A small shape stays a small shape instead of filling the platform. */
     private static final float MAX_BLOCK = 16F;
     /** To me has no length of its own; it runs from the player to the block aimed at. */
@@ -51,21 +51,84 @@ final class QuickEditModel {
 
     /** Full size of the current Shape or Swap form. */
     static Shapes.Bounds shapeBounds(Shapes.Kind kind) {
+        return shapeBounds(kind, 0);
+    }
+
+    /** @param turn quarter turns */
+    static Shapes.Bounds shapeBounds(Shapes.Kind kind, int turn) {
         return Shapes.bounds(kind, BlockPos.ZERO, WrightsClientConfig.SHAPE_SIZE.get(), WrightsClientConfig.SHAPE_HEIGHT.get(),
-                WrightsClientConfig.SHAPE_THICKNESS.get(), hollow(), WrightsClientConfig.SHAPE_PLANE.get(), 0);
+                WrightsClientConfig.SHAPE_THICKNESS.get(), hollow(), WrightsClientConfig.SHAPE_PLANE.get(), Shapes.clampYaw(turn));
     }
 
     /** The current Shape or Swap form, or null when no materials are chosen. */
     static QuickEditModel shape(Shapes.Kind kind) {
-        Shapes.Bounds full = shapeBounds(kind);
+        return shape(kind, 0);
+    }
+
+    static QuickEditModel shape(Shapes.Kind kind, int turn) {
+        Shapes.Bounds full = shapeBounds(kind, turn);
         int longest = Math.max(full.sizeX(), Math.max(full.sizeY(), full.sizeZ()));
         int size = QuickEditPreview.cap(WrightsClientConfig.SHAPE_SIZE.get(), longest);
         int height = QuickEditPreview.cap(WrightsClientConfig.SHAPE_HEIGHT.get(), longest);
         int thickness = QuickEditPreview.cap(WrightsClientConfig.SHAPE_THICKNESS.get(), longest);
         boolean hollow = hollow();
         int plane = WrightsClientConfig.SHAPE_PLANE.get();
-        return of(List.of(kind, size, height, thickness, hollow, plane), false,
-                () -> Shapes.blocks(kind, BlockPos.ZERO, size, height, thickness, hollow, plane, 0));
+        int yaw = Shapes.clampYaw(turn);
+        return of(List.of(kind, size, height, thickness, hollow, plane, yaw), false,
+                () -> Shapes.blocks(kind, BlockPos.ZERO, size, height, thickness, hollow, plane, yaw));
+    }
+
+    private static List<Object> countedKey;
+    private static long counted;
+
+    /** Blocks in the shape at its full size, or -1 when it is too big to count for each change. */
+    static long count(Shapes.Kind kind, int turn) {
+        int size = Shapes.clampSize(WrightsClientConfig.SHAPE_SIZE.get());
+        int height = Shapes.clampHeight(WrightsClientConfig.SHAPE_HEIGHT.get());
+        int thickness = Shapes.clampHeight(WrightsClientConfig.SHAPE_THICKNESS.get());
+        int plane = WrightsClientConfig.SHAPE_PLANE.get();
+        List<Object> key = List.of(kind, size, height, thickness, hollow(), plane, turn);
+        if (!key.equals(countedKey)) {
+            counted = Shapes.scanVolume(kind, size, height, thickness) > WrightsConfig.shapePreviewListCap() ? -1
+                    : Shapes.blocks(kind, BlockPos.ZERO, size, height, thickness, hollow(), plane, Shapes.clampYaw(turn)).size();
+            countedKey = key;
+        }
+        return counted;
+    }
+
+    /** The rock that is dug out, as a solid piece. */
+    static QuickEditModel dug(int width, int height, int depth) {
+        int longest = Math.max(width, Math.max(height, depth));
+        int w = QuickEditPreview.cap(width, longest);
+        int h = QuickEditPreview.cap(height, longest);
+        int d = QuickEditPreview.cap(depth, longest);
+        return of(List.of("dug", w, h, d), true, () -> box(new ArrayList<>(), 0, w, h, 0, d), rock(), ShapeMaterials.FillMode.RANDOM, 1);
+    }
+
+    static QuickEditModel dugStairs(int steps, int width, int height, boolean up) {
+        int shown = Math.min(steps, QuickEditPreview.CAP);
+        return of(List.of("dug_stairs", shown, width, height, up), true, () -> {
+            List<BlockPos> cells = new ArrayList<>();
+            for (int step = 0; step < shown; step++) {
+                box(cells, up ? step : -step, width, height, step, step + 1);
+            }
+            return cells;
+        }, rock(), ShapeMaterials.FillMode.RANDOM, 1);
+    }
+
+    private static List<ShapeMaterials.Entry> rock() {
+        return List.of(new ShapeMaterials.Entry(net.minecraft.world.item.Items.STONE, 1));
+    }
+
+    private static List<BlockPos> box(List<BlockPos> cells, int floor, int width, int height, int from, int to) {
+        for (int z = from; z < to; z++) {
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    cells.add(new BlockPos(x, floor + y, z));
+                }
+            }
+        }
+        return cells;
     }
 
     /** Bridge or Stairs, or null when no materials are chosen. */
@@ -103,8 +166,11 @@ final class QuickEditModel {
         if (materials.isEmpty()) {
             return null;
         }
-        ShapeMaterials.FillMode fill = WrightsClientConfig.shapeFillMode();
-        int batch = WrightsClientConfig.SHAPE_ORDER_BATCH.get();
+        return of(form, listOrder, cells, materials, WrightsClientConfig.shapeFillMode(), WrightsClientConfig.SHAPE_ORDER_BATCH.get());
+    }
+
+    private static QuickEditModel of(List<Object> form, boolean listOrder, Supplier<List<BlockPos>> cells, List<ShapeMaterials.Entry> materials,
+            ShapeMaterials.FillMode fill, int batch) {
         List<Object> key = List.of(form, materials, fill, batch);
         if (!key.equals(shownKey)) {
             shown = build(cells.get(), listOrder, materials, fill, batch);
@@ -136,6 +202,15 @@ final class QuickEditModel {
         return new QuickEditModel(ghosts, faces, new Shapes.Bounds(Shapes.origin(cells), Shapes.extent(cells)));
     }
 
+    /** A saved blueprint, or null when there is nothing to see. */
+    static QuickEditModel stored(List<WrightsClientState.Ghost> ghosts) {
+        if (ghosts.isEmpty()) {
+            return null;
+        }
+        List<BlockPos> cells = ghosts.stream().map(ghost -> new BlockPos(ghost.x(), ghost.y(), ghost.z())).toList();
+        return new QuickEditModel(ghosts, List.of(), new Shapes.Bounds(Shapes.origin(cells), Shapes.extent(cells)));
+    }
+
     /** Corners of one block side, counter-clockwise seen from outside. */
     private static float[] face(BlockPos cell, Direction side) {
         boolean out = side.getAxisDirection() == Direction.AxisDirection.POSITIVE;
@@ -155,13 +230,16 @@ final class QuickEditModel {
 
     /** Stands on the platform at {@code x, floor}, no wider than {@code radius} each way and no taller than {@code room}. */
     void draw(GuiGraphics graphics, float x, float floor, float radius, float room) {
+        draw(graphics, x, floor, radius, room, (Util.getMillis() % 360000L) / 1000F * DEGREES_PER_SECOND % 360F);
+    }
+
+    void draw(GuiGraphics graphics, float x, float floor, float radius, float room, float yaw) {
         float around = (float) Math.hypot(box.sizeX(), box.sizeZ()) / 2F;
         double pitch = Math.toRadians(PITCH);
         float tall = (float) (box.sizeY() * Math.cos(pitch) + around * Math.sin(pitch));
         float scale = Math.min(MAX_BLOCK, Math.min(radius / around, room / tall));
-        float yaw = (Util.getMillis() % 360000L) / 1000F * DEGREES_PER_SECOND % 360F;
         // A rim of light: the outline a little to every side, behind the blocks.
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < (faces.isEmpty() ? 0 : 16); i++) {
             float away = i < 8 ? 2.6F : 1.3F;
             double angle = i * Math.PI / 4;
             outline(graphics, x + (float) Math.cos(angle) * away, floor + (float) Math.sin(angle) * away, 20F + i, scale, yaw,

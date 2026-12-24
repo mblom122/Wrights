@@ -159,6 +159,8 @@ public final class WrightsClientState {
     public static long shapeGlowUntil;
     public static int digitalKind;
     public static boolean digitalOnline;
+    /** Why the bound network gives nothing, for the player to put right, or NONE. */
+    public static com.wrights.storage.DigitalAccess.Trouble digitalTrouble = com.wrights.storage.DigitalAccess.Trouble.NONE;
     public static boolean digitalBound;
     public static BlockPos digitalPos;
     public static String digitalDim = "";
@@ -1497,9 +1499,6 @@ public final class WrightsClientState {
             selected = null;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof WrightsMenuScreen menu) {
-            menu.refresh();
-        }
     }
 
     public static void setLibraryScope(boolean global) {
@@ -1617,9 +1616,6 @@ public final class WrightsClientState {
         if (minecraft.screen instanceof BlueprintAdjustScreen adjust) {
             adjust.refresh();
         }
-        if (minecraft.screen instanceof WrightsMenuScreen menu) {
-            menu.refresh();
-        }
     }
 
     public static void applyPreview(BlueprintPayloads.Preview payload) {
@@ -1645,6 +1641,9 @@ public final class WrightsClientState {
                     channel(rgb, 8),
                     channel(rgb, 0),
                     bit.stateId()));
+        }
+        if (PlanPictures.received(payload, parsed)) {
+            return;
         }
         editGhosts = parsed;
         boolean switching = editId == null || !payload.id().equals(editId);
@@ -1712,12 +1711,9 @@ public final class WrightsClientState {
                 minecraft.setScreen(new BlueprintEditScreen());
             }
         } else if (payload.forBuild() && minecraft.screen instanceof BlueprintAdjustScreen) {
-            // Menu Build already closes itself. Do not dismiss WrightsMenuScreen here —
+            // Menu Build already closes itself. Do not dismiss the main menu here —
             // silent Resume after join would slam shut a menu the player just opened with B.
             minecraft.setScreen(null);
-        }
-        if (minecraft.screen instanceof WrightsMenuScreen menu) {
-            menu.refresh();
         }
         if (minecraft.screen instanceof BlueprintEditScreen editor) {
             editor.refresh();
@@ -1905,9 +1901,9 @@ public final class WrightsClientState {
     }
 
     /** Best fabricator tier among free wrights the client can see. Apex when none are loaded. */
-    private static int bestFreeFabricator() {
+    static int bestFreeFabricator() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
+        if (minecraft == null || minecraft.player == null) {
             return com.wrights.drone.WrightTier.APEX;
         }
         return com.wrights.drone.WrightHomes.bestFabricator(minecraft.player, WrightsClientState::wrightFree);
@@ -1918,7 +1914,7 @@ public final class WrightsClientState {
             return poolFree;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
+        if (minecraft == null || minecraft.player == null) {
             return 0;
         }
         return com.wrights.drone.WrightHomes.countUnits(minecraft.player, WrightsClientState::wrightFree);
@@ -1935,7 +1931,7 @@ public final class WrightsClientState {
         return com.wrights.drone.WrightHomes.countUnits(minecraft.player, id -> true);
     }
 
-    private static boolean wrightFree(java.util.UUID id) {
+    static boolean wrightFree(java.util.UUID id) {
         for (BlueprintPayloads.JobLine job : jobs) {
             if (!job.finished() && !job.saving() && job.crew().contains(id)) {
                 return false;
@@ -3152,13 +3148,10 @@ public final class WrightsClientState {
     public static void applyDigital(BlueprintPayloads.DigitalSync payload) {
         digitalKind = payload.kind();
         digitalOnline = payload.online();
+        digitalTrouble = payload.trouble();
         digitalBound = payload.kind() != com.wrights.storage.DigitalLink.Kind.NONE.ordinal();
         digitalPos = digitalBound ? payload.pos() : null;
         digitalDim = payload.dim() == null ? "" : payload.dim();
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof WrightsMenuScreen menu) {
-            menu.refreshDigital();
-        }
     }
 
     public static void showDigitalUse(List<BlueprintPayloads.DigitalUseLine> lines) {
@@ -3195,17 +3188,17 @@ public final class WrightsClientState {
     }
 
     public static void applyDigitalInfo(BlueprintPayloads.DigitalInfoSync payload) {
-        applyDigital(new BlueprintPayloads.DigitalSync(payload.kind(), payload.online(), payload.pos(), payload.dim()));
+        applyDigital(new BlueprintPayloads.DigitalSync(payload.kind(), payload.online(), payload.trouble(), payload.pos(), payload.dim()));
         digitalLines = payload.lines() == null ? List.of() : List.copyOf(payload.lines());
         digitalInfoAt = System.currentTimeMillis();
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof WrightsMenuScreen menu) {
-            menu.refreshDigital();
-        }
     }
 
     public static void openUndoPrompt(BlueprintPayloads.UndoPrompt payload) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof MenuFrame frame) {
+            frame.open(new UndoPage(payload));
+            return;
+        }
         minecraft.setScreen(new UndoConfirmScreen(payload.id(), payload.extra(), payload.drop(), minecraft.screen));
     }
 
@@ -3637,7 +3630,7 @@ public final class WrightsClientState {
         clearBuildAims();
         clearCapturePreview();
         updateFlags();
-        Minecraft.getInstance().setScreen(new WrightsMenuScreen());
+        Minecraft.getInstance().setScreen(MainMenu.front());
         ensureMode();
     }
 

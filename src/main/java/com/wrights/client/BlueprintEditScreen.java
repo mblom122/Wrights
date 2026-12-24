@@ -161,8 +161,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
                     WrightsClientState.keepStoredSettings(),
                     WrightsClientState.keepStoredAll()));
         }
-        WrightsMenuScreen.preferBlueprintsStrip();
-        this.minecraft.setScreen(new WrightsMenuScreen());
+        this.minecraft.setScreen(MainMenu.at("blueprints"));
     }
 
     public void refresh() {

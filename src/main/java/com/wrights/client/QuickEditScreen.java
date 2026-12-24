@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -231,7 +232,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
     /** The chosen blocks and the button that changes them. */
     void materials(String labelKey) {
         Row row = labelled(labelKey);
-        QuickButton change = new QuickButton(Component.translatable("screen.wrights.shape_tweak_change"), Look.PLAIN, this::pickMaterials);
+        QuickButton change = new QuickButton(Component.translatable("screen.wrights.shape_tweak_change"), Look.PLAIN, QuickEditScreen::pickMaterials);
         row.buttons.add(change);
         row.place = area -> change.at(new Area(area.x() + area.w() - 56, area.y(), 56, ROW));
         row.painter = (draw, at, mouseX, mouseY) -> {
@@ -458,7 +459,8 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         return true;
     }
 
-    private void pickMaterials() {
+    /** Opens the block picker over the open screen. */
+    static void pickMaterials() {
         List<BlockState> initial = new ArrayList<>();
         for (ShapeMaterials.Entry entry : WrightsClientConfig.shapeMaterials()) {
             BlockState state = entry.state();
@@ -467,7 +469,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             }
         }
         // The picker comes back to this screen, which lists its rows again.
-        BlockPickerScreen.openBlocks(this, initial, QuickEditScreen::applyMaterials);
+        BlockPickerScreen.openBlocks(Minecraft.getInstance().screen, initial, QuickEditScreen::applyMaterials);
     }
 
     private static void applyMaterials(List<BlockState> states) {

@@ -39,8 +39,13 @@ import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 
 public final class BlueprintModelView {
-    private static List<WrightsClientState.Ghost> bakedFor;
-    private static ModelMesh baked = ModelMesh.EMPTY;
+    /** Enough for every card that shows at once. */
+    private static final int KEPT = 16;
+    /** The meshes used last, newest first. */
+    private static final java.util.ArrayDeque<Baked> BAKED = new java.util.ArrayDeque<>();
+
+    private record Baked(List<WrightsClientState.Ghost> ghosts, ModelMesh mesh) {
+    }
 
     private BlueprintModelView() {
     }
@@ -343,14 +348,18 @@ public final class BlueprintModelView {
 
     /** Every block stays on its real coordinate. The mesh is built once so turning it stays cheap. */
     private static ModelMesh meshFor(List<WrightsClientState.Ghost> ghosts) {
-        if (ghosts == bakedFor) {
-            return baked;
+        for (Baked baked : BAKED) {
+            if (baked.ghosts == ghosts) {
+                BAKED.remove(baked);
+                BAKED.addFirst(baked);
+                return baked.mesh;
+            }
         }
-        ModelMesh next = ModelMesh.build(ghosts);
-        baked.close();
-        bakedFor = ghosts;
-        baked = next;
-        return baked;
+        BAKED.addFirst(new Baked(ghosts, ModelMesh.build(ghosts)));
+        while (BAKED.size() > KEPT) {
+            BAKED.removeLast().mesh.close();
+        }
+        return BAKED.getFirst().mesh;
     }
 
     /** Water and lava have no block model, so the preview draws the fluid texture as a cube. */

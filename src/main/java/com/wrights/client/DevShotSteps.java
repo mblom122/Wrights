@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
@@ -55,6 +56,17 @@ final class DevShotSteps {
             labScreen(null, ResearchNode.Branch.WRIGHTS, false, false, false);
             DevShots.burst(24, 3, shot -> dragMap(shot % 8 == 0, shot % 2 == 0 ? 31 : -17, shot % 4 < 2 ? 13 : -9));
         }));
+        // Free zoom, this many notches in from the whole map.
+        for (int notches : new int[] {3, 6, 9, 12, 16}) {
+            STEPS.put("lab_zoom_" + notches, new Step(DevShotSteps::lab, DevShots::use, () -> {
+                labScreen(null, null, false, false, false);
+                if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
+                    double x = screen.width * 0.62;
+                    double y = screen.height * 0.38;
+                    screen.mouseScrolled(x, y, 0, notches);
+                }
+            }));
+        }
         STEPS.put("lab_fly", new Step(DevShotSteps::lab, DevShots::use, () -> {
             labScreen(null, null, false, false, false);
             DevShots.burst(30, 1, shot -> {
@@ -139,8 +151,162 @@ final class DevShotSteps {
             research(player, true, ResearchNode.MINING);
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
         },
-                () -> net.minecraft.client.Minecraft.getInstance().setScreen(new WrightsMenuScreen()), () -> {
+                () -> net.minecraft.client.Minecraft.getInstance().setScreen(MainMenu.front()), () -> {
                 }));
+        // Fills a world for someone to try the mod in. Run it once, then keep the world.
+        STEPS.put("fill_world", new Step(DevShotSteps::fillWorld, () -> {
+        }, () -> {
+        }));
+        // The pages as they are in the open world, which these do not change.
+        for (String name : new String[] {"build", "dig", "blueprints", "jobs", "learn", "settings", "hangar", "research"}) {
+            STEPS.put("see_" + name, new Step((player, pos) -> {
+            }, () -> menuPage(name), () -> {
+            }));
+        }
+        STEPS.put("see_front", new Step((player, pos) -> {
+        }, () -> net.minecraft.client.Minecraft.getInstance().setScreen(MainMenu.front()), () -> {
+        }));
+        STEPS.put("see_lab", new Step((player, pos) -> {
+        }, () -> {
+            // The controller would mark a corner instead.
+            net.minecraft.client.Minecraft.getInstance().player.getInventory().selected = 5;
+            DevShots.use();
+        }, () -> {
+        }));
+        STEPS.put("menu_front", new Step((player, pos) -> {
+            wear(player, pos);
+            research(player, true, ResearchNode.MINING, ResearchNode.SHAPE);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+        }, () -> net.minecraft.client.Minecraft.getInstance().setScreen(MainMenu.front()), () -> {
+        }));
+        // The menu key itself, and then the Build platform.
+        STEPS.put("menu_key", new Step(DevShotSteps::menuPlayer, () -> net.minecraft.client.KeyMapping.click(WrightsInput.MENU.getKey()), () -> {
+        }));
+        STEPS.put("menu_key_build", new Step(DevShotSteps::menuPlayer, () -> net.minecraft.client.KeyMapping.click(WrightsInput.MENU.getKey()), () -> MainMenu.open("build")));
+        for (String tool : List.of("shape", "place", "copy", "swap", "mirror", "quarry", "stairs_down", "mine_ores")) {
+            STEPS.put("menu_" + tool, new Step(DevShotSteps::menuPlayer, () -> menuPage(toolPage(tool)), () -> {
+            }));
+        }
+        STEPS.put("menu_shapes", new Step(DevShotSteps::menuPlayer, () -> menuPage(new ShapesPage(() -> {
+        })), () -> {
+        }));
+        for (ToolView.Category category : ToolView.Category.values()) {
+            String tool = category == ToolView.Category.DIG ? "mirror" : "shape";
+            STEPS.put("menu_more_" + category.name().toLowerCase(java.util.Locale.ROOT), new Step(DevShotSteps::menuPlayer,
+                    () -> menuPage(new MorePage(toolPage(tool)::view, category)), () -> {
+                    }));
+        }
+        STEPS.put("menu_plans", new Step(DevShotSteps::plans, () -> menuPage("blueprints"), () -> WrightsClientState.selected = null));
+        STEPS.put("menu_plans_one", new Step(DevShotSteps::plans, () -> menuPage("blueprints"), () -> choosePlan(1)));
+        STEPS.put("menu_plans_short", new Step(DevShotSteps::plans, () -> menuPage("blueprints"), () -> choosePlan(3)));
+        STEPS.put("menu_plans_folders", new Step(DevShotSteps::plans, () -> menuPage("blueprints"), () -> {
+            PlanShelf.view = PlanShelf.View.FOLDERS;
+            choosePlan(100);
+        }));
+        STEPS.put("menu_plans_more", new Step(DevShotSteps::plans, () -> menuPage("blueprints"), () -> {
+            choosePlan(2);
+            if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof BlueprintsPage page) {
+                page.shelf().select(new java.util.UUID(7, 2), false, false);
+                frame.open(new BlueprintMorePage(page.shelf(), page.doing()));
+            }
+        }));
+        STEPS.put("menu_learn", new Step(DevShotSteps::menuPlayer, () -> menuPage("learn"), () -> lessons(3, -1, -1)));
+        STEPS.put("menu_learn_going", new Step(DevShotSteps::menuPlayer, () -> {
+            lessons(3, com.wrights.learn.Lesson.SHAPE.ordinal(), -1);
+            menuPage("learn");
+        }, () -> {
+        }));
+        STEPS.put("menu_learn_locked", new Step((player, pos) -> {
+            menuPlayer(player, pos);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            research(player, true);
+        }, () -> menuPage("learn"), () -> {
+            lessons(3, -1, -1);
+            press("lesson/COPY");
+        }));
+        STEPS.put("menu_help", new Step(DevShotSteps::menuPlayer, () -> menuPage(new HelpPage(key -> net.minecraft.network.chat.Component.translatable(key).getString())), () -> {
+        }));
+        STEPS.put("menu_offer", new Step(DevShotSteps::menuPlayer, () -> menuPage(new OfferPage(() -> {
+        }, () -> {
+        })), () -> {
+        }));
+        STEPS.put("lesson_card", new Step(DevShotSteps::menuPlayer, () -> lessons(0, com.wrights.learn.Lesson.SHAPE.ordinal(), -1), () -> {
+        }));
+        STEPS.put("lesson_card_done", new Step(DevShotSteps::menuPlayer, () -> {
+        }, () -> lessons(4, -1, com.wrights.learn.Lesson.SHAPE.ordinal())));
+        STEPS.put("menu_research", new Step((player, pos) -> {
+            menuPlayer(player, pos);
+            research(player, true, ResearchNode.MINING, ResearchNode.SHAPE, ResearchNode.CHASSIS_RANGER);
+            ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 2);
+            Research.sync(player);
+        }, () -> menuPage("research"), () -> {
+        }));
+        STEPS.put("menu_research_slice", new Step((player, pos) -> {
+        }, () -> menuPage("research"), () -> press("slice/WRIGHTS")));
+        STEPS.put("menu_research_one", new Step((player, pos) -> {
+        }, () -> {
+            menuPage("research");
+            press("slice/WRIGHTS");
+        }, () -> {
+            if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof ResearchPage page) {
+                page.show(ResearchNode.ROTOR_RANGER);
+            }
+        }));
+        STEPS.put("menu_hangar", new Step(DevShotSteps::plans, () -> menuPage("hangar"), () -> {
+        }));
+        STEPS.put("menu_hangar_placed", new Step(DevShotSteps::plans, () -> menuPage("hangar"), () -> {
+            if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof HangarPage page && !WrightsClientState.placedPorts.isEmpty()) {
+                page.choose(WrightsClientState.placedPorts.getFirst());
+            }
+        }));
+        STEPS.put("menu_set_look", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("category/LOOK")));
+        STEPS.put("menu_set_building", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("category/BUILDING")));
+        STEPS.put("menu_set_supply", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("category/SUPPLY")));
+        STEPS.put("menu_set_messages", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("category/MESSAGES")));
+        STEPS.put("menu_set_screen", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("category/SCREEN")));
+        STEPS.put("menu_set_modules", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("category/MODULES")));
+        STEPS.put("menu_set_all", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> press("all")));
+        STEPS.put("menu_set_modes", new Step((player, pos) -> {
+        }, () -> menuPage("settings"), () -> net.minecraft.client.Minecraft.getInstance().setScreen(new ModePlaceScreen(null))));
+        STEPS.put("menu_jobs", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> jobPage(JobsPage.live(), 3)));
+        STEPS.put("menu_jobs_many", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> jobPage(JobsPage.live(), 9)));
+        STEPS.put("menu_job", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> {
+            jobPage(JobsPage.live().page(new java.util.UUID(8, 0)), 3);
+        }));
+        STEPS.put("menu_crew", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> {
+            jobs(3);
+            CrewPage page = new CrewPage(payload -> {
+            }, () -> null);
+            jobPage(page, 3);
+            MenuParts parts = new MenuParts();
+            page.parts(parts);
+            parts.all().stream().filter(part -> part.id().startsWith("wright/")).findFirst().ifPresent(part -> part.click().run());
+        }));
+        STEPS.put("menu_stock", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> {
+            WrightsClientState.digitalBound = true;
+            WrightsClientState.digitalOnline = true;
+            WrightsClientState.digitalInfoAt = 0L;
+            WrightsClientState.digitalLines = java.util.stream.Stream.of(net.minecraft.world.item.Items.STONE_BRICKS, net.minecraft.world.item.Items.OAK_PLANKS, net.minecraft.world.item.Items.GLASS)
+                    .map(item -> new com.wrights.network.BlueprintPayloads.DigitalInfoLine(net.minecraft.world.item.Item.getId(item), 1234, item == net.minecraft.world.item.Items.GLASS)).toList();
+            jobPage(new StockPage());
+        }));
+        STEPS.put("menu_link", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> {
+            WrightsClientState.digitalBound = false;
+            jobPage(new LinkPage(payload -> {
+            }, () -> null));
+        }));
+        STEPS.put("menu_history", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> {
+            WrightsClientState.history = java.util.stream.IntStream.range(0, 8).mapToObj(i -> new com.wrights.network.BlueprintPayloads.HistoryLine(i, "Small house " + i, i % 2 == 0 ? "" : "You stopped it",
+                    "Overworld at 12, 64, -30", 0L, 9, 6, 7, 240, 75)).toList();
+            jobPage(new HistoryPage());
+        }));
         STEPS.put("hangar", new Step(DevShotSteps::hangar, DevShots::use, () -> {
         }));
         STEPS.put("personal", new Step(DevShotSteps::personal, DevShotSteps::openPersonal, () -> {
@@ -351,6 +517,142 @@ final class DevShotSteps {
     }
 
     /** Puts a filled personal port on the player's back, on cleared ground near spawn. */
+    /** Everything researched, and some blocks to build with. */
+    private static void menuPlayer(ServerPlayer player, BlockPos pos) {
+        wear(player, pos);
+        research(player, true, ResearchNode.values());
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+        player.getInventory().add(new ItemStack(net.minecraft.world.item.Items.STONE_BRICKS, 64));
+    }
+
+    private static ToolPage toolPage(String tool) {
+        boolean dig = !List.of("shape", "place", "copy", "swap", "mirror").contains(tool);
+        com.wrights.WrightsClientConfig.setShapeMaterials(List.of(new com.wrights.blueprint.ShapeMaterials.Entry(net.minecraft.world.item.Items.STONE_BRICKS, 1)));
+        return new ToolPage(dig ? "dig" : "build", tool, HoldMenuTree::build, MainMenu::open);
+    }
+
+    static void menuPage(MenuPage page) {
+        MenuFrame frame = MainMenu.front();
+        net.minecraft.client.Minecraft.getInstance().setScreen(frame);
+        frame.open(page);
+    }
+
+    private static void menuPage(String name) {
+        PlanShelf.view = PlanShelf.View.ALL;
+        net.minecraft.client.Minecraft.getInstance().setScreen(MainMenu.at(name));
+    }
+
+    private static void jobPage(MenuPage page) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame) {
+            frame.open(page);
+        }
+    }
+
+    /** Keeps made-up jobs in the list; the server sends the real ones all the time. */
+    private static void jobPage(MenuPage page, int running) {
+        jobPage(new MenuPage() {
+            @Override
+            public net.minecraft.network.chat.Component title() {
+                return page.title();
+            }
+
+            @Override
+            public net.minecraft.network.chat.Component corner() {
+                return page.corner();
+            }
+
+            @Override
+            public void parts(MenuParts parts) {
+                if (WrightsClientState.jobs.stream().noneMatch(job -> job.id().getMostSignificantBits() == 8)) {
+                    jobs(running);
+                }
+                page.parts(parts);
+            }
+        });
+    }
+
+    /** Pretends some jobs run: the first ones run, then two wait, then the rest is finished. */
+    private static void jobs(int running) {
+        String[] called = {"Small bridge", "Round tower", "The long name of my very big castle wall"};
+        var hand = new com.wrights.network.BlueprintPayloads.CrewHand(new java.util.UUID(9, 1), com.wrights.entity.DroneEntity.WAIT_ITEMS, false, true, 0, 2, new BlockPos(3, 64, 5), new BlockPos(4, 64, 5),
+                new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS));
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        List<java.util.UUID> crew = new java.util.ArrayList<>(com.wrights.drone.Wrightports.swarm(player).units().stream().map(com.wrights.drone.Swarm.Unit::id).limit(1).toList());
+        crew.add(new java.util.UUID(9, 1));
+        List<com.wrights.network.BlueprintPayloads.JobLine> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < running + 5; i++) {
+            boolean waits = i >= running && i < running + 2;
+            boolean finished = i >= running + 2;
+            java.util.UUID id = new java.util.UUID(8, i);
+            lines.add(new com.wrights.network.BlueprintPayloads.JobLine(id, called[i % 3], finished ? 300 : 40 + i * 30, 300, 0, 0, i == 1, false, finished, finished && i % 2 == 0, false, i == running + 3, i == running + 4,
+                    "minecraft:overworld", new BlockPos(120, 64, -30), new BlockPos(120, 64, -30), 9, 6, 7, i == 1 ? 0 : 2, i == 0 ? crew : List.of(), 2400, i == 1 ? com.wrights.job.BuildJob.HOLD_MANUAL : com.wrights.job.BuildJob.HOLD_NONE,
+                    i == running ? com.wrights.job.BuildJob.WAIT_ITEMS : com.wrights.job.BuildJob.WAIT_NONE, 1, BlockPos.ZERO, false, i == running + 1, 2, 5, "", false, List.of(hand)));
+            if (!finished) {
+                var bits = new java.util.ArrayList<com.wrights.network.BlueprintPayloads.Bit>();
+                var kinds = com.wrights.blueprint.Shapes.Kind.values();
+                List<BlockPos> cells = com.wrights.blueprint.Shapes.blocks(kinds[i % kinds.length], new BlockPos(20, 20, 20), 7, 5, 5, false, 0, 0);
+                BlockPos min = com.wrights.blueprint.Shapes.origin(cells);
+                for (BlockPos cell : cells) {
+                    BlockPos at = cell.subtract(min);
+                    var block = at.getY() % 2 == 0 ? net.minecraft.world.level.block.Blocks.OAK_PLANKS : net.minecraft.world.level.block.Blocks.STONE_BRICKS;
+                    bits.add(new com.wrights.network.BlueprintPayloads.Bit((short) at.getX(), (short) at.getY(), (short) at.getZ(), net.minecraft.world.level.block.Block.getId(block.defaultBlockState())));
+                }
+                WrightsClientState.applyJobHologram(new com.wrights.network.BlueprintPayloads.JobHologram(id, BlockPos.ZERO, 64, 64, 64, false, bits, "minecraft:overworld", false));
+            }
+        }
+        WrightsClientState.jobs = lines;
+    }
+
+    /** Clicks a part of the page that is open. */
+    /** Shows lessons as if the server had told of them. */
+    private static void lessons(int done, int active, int finished) {
+        LearnState.accept(new com.wrights.network.LearnPayloads.LessonSync(done, active, 8, finished, finished < 0 ? 0 : 8));
+    }
+
+    private static void press(String id) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame) {
+            MenuParts parts = new MenuParts();
+            frame.page().parts(parts);
+            parts.all().stream().filter(part -> part.id().equals(id)).findFirst().ifPresent(part -> part.click().run());
+        }
+    }
+
+    private static void choosePlan(int n) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof BlueprintsPage page) {
+            page.shelf().select(new java.util.UUID(7, n), false, false);
+        }
+    }
+
+    /** Some blueprints of many forms, and two folders. */
+    private static void plans(ServerPlayer player, BlockPos pos) {
+        menuPlayer(player, pos);
+        var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        var names = new java.util.HashMap<java.util.UUID, String>();
+        library.shelf().createFolder(new java.util.UUID(7, 100), net.minecraft.Util.NIL_UUID, "Houses", names);
+        library.shelf().createFolder(new java.util.UUID(7, 101), new java.util.UUID(7, 100), "Towers", names);
+        String[] called = {"Small bridge", "Round tower", "The long name of my very big castle wall", "Glass dome", "Pyramid", "Ring", "Pillar", "Garden floor", "Cube"};
+        var kinds = com.wrights.blueprint.Shapes.Kind.values();
+        var blocks = List.of(net.minecraft.world.level.block.Blocks.STONE_BRICKS, net.minecraft.world.level.block.Blocks.OAK_PLANKS, net.minecraft.world.level.block.Blocks.WHITE_CONCRETE,
+                net.minecraft.world.level.block.Blocks.GLASS, net.minecraft.world.level.block.Blocks.SANDSTONE);
+        for (int i = 0; i < called.length; i++) {
+            java.util.List<com.wrights.schematic.Schematic.Entry> entries = new java.util.ArrayList<>();
+            java.util.List<BlockPos> cells = com.wrights.blueprint.Shapes.blocks(kinds[i % kinds.length], new BlockPos(20, 20, 20), 5 + i, 4, 3, false, 0, 0);
+            BlockPos min = com.wrights.blueprint.Shapes.origin(cells);
+            BlockPos size = com.wrights.blueprint.Shapes.extent(cells);
+            for (BlockPos cell : cells) {
+                BlockPos at = cell.subtract(min);
+                entries.add(new com.wrights.schematic.Schematic.Entry((short) at.getX(), (short) at.getY(), (short) at.getZ(), blocks.get((i + at.getY() / 2) % blocks.size()).defaultBlockState(), false));
+            }
+            java.util.UUID id = new java.util.UUID(7, i + 1);
+            names.put(id, called[i]);
+            library.putSchematic(new com.wrights.schematic.Schematic(id, called[i], size.getX(), size.getY(), size.getZ(), entries, BlockPos.ZERO, BlockPos.ZERO, "minecraft:overworld"));
+            if (i % 4 == 1 && !library.shelf().favorite(player.getUUID(), id)) {
+                library.shelf().toggleFavorite(player.getUUID(), id);
+            }
+        }
+        com.wrights.network.BlueprintNetwork.syncLibrary(player);
+    }
+
     private static void wear(ServerPlayer player, BlockPos pos) {
         personal(player, pos);
         ItemStack port = player.getItemInHand(InteractionHand.MAIN_HAND).copy();
@@ -858,5 +1160,64 @@ final class DevShotSteps {
         com.wrights.drone.Swarm.write(port, crew());
         com.wrights.energy.PortEnergy.writeItem(port, com.wrights.energy.PortEnergy.itemCapacity(port) * 46 / 100);
         player.setItemInHand(InteractionHand.MAIN_HAND, port);
+    }
+
+    /** Projects open in every slice, blueprints, two jobs, blocks and power, all where the player stands. */
+    private static void fillWorld(ServerPlayer player, BlockPos pos) {
+        var level = player.serverLevel();
+        var from = player.position();
+        BlockPos at = player.blockPosition();
+        player.getInventory().clearContent();
+        plans(player, pos);
+        BlockPos platform = level.getSharedSpawnPos().offset(-12, 0, -12).atY(259);
+        for (BlockPos floor : BlockPos.betweenClosed(platform.offset(-5, 0, -5), platform.offset(5, 0, 5))) {
+            level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
+        }
+        player.teleportTo(level, from.x, from.y, from.z, 0.0F, 25.0F);
+        player.getInventory().selected = 0;
+        player.getInventory().clearContent();
+        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).flatMap(handler -> handler.findFirstCurio(ModItems.PERSONAL_WRIGHTPORT.get()))
+                .ifPresent(found -> com.wrights.energy.PortEnergy.writeItem(found.stack(), com.wrights.energy.PortEnergy.itemCapacity(found.stack())));
+        player.getInventory().setItem(0, new ItemStack(ModItems.CONTROLLER.get()));
+        for (int age = 1; age <= 3; age++) {
+            player.getInventory().setItem(age, new ItemStack(ModItems.sample(age), 64));
+        }
+        var blocks = List.of(net.minecraft.world.item.Items.STONE_BRICKS, net.minecraft.world.item.Items.OAK_PLANKS, net.minecraft.world.item.Items.WHITE_CONCRETE,
+                net.minecraft.world.item.Items.GLASS, net.minecraft.world.item.Items.SANDSTONE);
+        for (int slot = 9; slot < 34; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(slot < 25 ? blocks.get(0) : blocks.get(slot % 5), 64));
+        }
+        research(player, true, ResearchNode.BLUEPRINTS, ResearchNode.SHAPE, ResearchNode.MINING, ResearchNode.MODULES, ResearchNode.CHASSIS_RANGER, ResearchNode.ROTOR_RANGER,
+                ResearchNode.CORE_RANGER, ResearchNode.FABRICATOR_RANGER, ResearchNode.RESEARCH_LAB, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR);
+        ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 3);
+        Research.sync(player);
+        level.setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
+        if (level.getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+            lab.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            lab.samples().insertItem(0, new ItemStack(ModItems.sample(3), 32), false);
+            lab.pick(ResearchNode.CHASSIS_VECTOR);
+            lab.toggleQueue(ResearchNode.EXCHANGE);
+            lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);
+        }
+        var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        int[][] sizes = {{16, 6, 10}, {8, 8, 8}};
+        String[] called = {"Big stone hall", "Stone cube"};
+        for (int i = 0; i < 2; i++) {
+            java.util.List<com.wrights.schematic.Schematic.Entry> entries = new java.util.ArrayList<>();
+            for (BlockPos cell : BlockPos.betweenClosed(0, 0, 0, sizes[i][0] - 1, sizes[i][1] - 1, sizes[i][2] - 1)) {
+                entries.add(new com.wrights.schematic.Schematic.Entry((short) cell.getX(), (short) cell.getY(), (short) cell.getZ(), Blocks.STONE_BRICKS.defaultBlockState(), false));
+            }
+            java.util.UUID id = new java.util.UUID(7, 50 + i);
+            library.putSchematic(new com.wrights.schematic.Schematic(id, called[i], sizes[i][0], sizes[i][1], sizes[i][2], entries, BlockPos.ZERO, BlockPos.ZERO, "minecraft:overworld"));
+            BlockPos origin = i == 0 ? at.offset(-8, 8, 8) : at.offset(10, 6, -4);
+            boolean started = com.wrights.job.JobManager.startBlueprintBuild(player, id, origin, sizes[i][0], sizes[i][1], sizes[i][2], i == 0 ? 2 : 1);
+            com.wrights.WrightsMod.LOGGER.info("QA: {} started: {}", called[i], started);
+            if (i == 1) {
+                library.jobsFor(player.getUUID()).stream().filter(job -> id.equals(job.schematicId())).findFirst()
+                        .ifPresent(job -> com.wrights.job.JobManager.control(player, job.id(), com.wrights.network.BlueprintPayloads.JobControl.PAUSE));
+            }
+        }
+        com.wrights.network.BlueprintNetwork.syncLibrary(player);
+        com.wrights.network.BlueprintNetwork.syncJobs(player);
     }
 }

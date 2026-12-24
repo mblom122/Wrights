@@ -18,6 +18,13 @@
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
   - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
   - Scrolling goes round within a row instead of on into the next main mode. Ctrl+Shift+scroll still changes main mode, now in the order Build, Jobs, Info, Link / Bind, Mining.
+- **The menu on B is new.** Build, Wrights and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Hangar, Learn and Settings are below. Everything the old menu could do is still there.
+  - Each page shows the settings you use most, and More settings has the rest. Locked tools say which research they need.
+  - Escape closes the menu and Backspace goes back one page. The menu opens on the front page. Settings > Screen can make it open the page you used last.
+  - Research shows the whole map wherever you are. Projects are still started at a lab.
+  - Hangar shows the ports you carry and the ones you have placed, and the wrights in them, on one page.
+- **New: Learn.** Six short lessons show you one thing at a time while you play: wake a wright, build a bridge, a shape, a copy, dig, and fit new parts. A card at the top left says what to do next. Each lesson gives 8 Scout Samples the first time. Servers can change that with `lessonSamples`, and 0 gives none.
+  - The help pages are under Learn > Look something up, and can be searched.
 - **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
 
 - **New block: Basic Assembler.** Put in the parts of a new wright, or a wright and the parts of its next tier, and press Assemble. The arm fetches one part at a time and solders it on, and turns the wright over to put its Fabricator Head on last. A desk lamp lights the bench while it works. One press builds one wright after another until the parts run out. It builds up to Vector, keeps the wright's name and hands back the old parts. Faster Assembly I and II in the Research Lab speed it up.
@@ -42,6 +49,7 @@
   - Hoppers and pipes can fill the lab and take finished crystals out. They can no longer take samples out of the Research Lab. The Basic Research Lab works as before.
   - Resonance Crystals can no longer be crafted. The ones you have still work. JEI shows how to grow them, and servers can change the time with `crystalGrowSeconds`.
 - **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging and Ports are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.
+  - Turn the wheel to zoom freely, from the whole map to a close look. Hold the mouse over a slice to see what it is for and how much is ready.
   - Each age has its own sample. A sample also works for earlier ages. A lab with samples that are too weak waits and says so.
   - The next age opens when your wrights have built enough blocks, you have flown a full wright of your age and you have researched most of its projects. It costs a wright core, some metal and levels. Mirror, Scanning and the Kinetic Charger now belong to the Ranger age.
   - Server config: `ageBlocks`, `ageLevels` and `ageResearchPercent` set the goals. Operators can use `/wrights research age <players> <1-5>`.

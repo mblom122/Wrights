@@ -64,6 +64,9 @@ public final class HangarDock {
     }
 
     public static void show(ServerPlayer player, @Nullable CraftDeliveries.Hangar hangar, List<Loadout> tiers) {
+        if (player != null && tiers != null && !tiers.isEmpty()) {
+            com.wrights.learn.Lessons.did(player, com.wrights.learn.Lesson.WAKE);
+        }
         if (player == null || hangar == null || tiers == null || tiers.isEmpty()) {
             return;
         }

@@ -317,6 +317,9 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue CRYSTAL_GROW_SECONDS = BUILDER
             .comment("Seconds a Research Lab takes to grow one Resonance Crystal.")
             .defineInRange("crystalGrowSeconds", 300, 1, 3_600);
+    public static final ModConfigSpec.IntValue LESSON_SAMPLES = BUILDER
+            .comment("Scout Samples a player gets the first time they finish each lesson on the Learn page. 0 gives none.")
+            .defineInRange("lessonSamples", 8, 0, 64);
     public static final ModConfigSpec.IntValue RESEARCH_COST_PERCENT = BUILDER
             .comment("Scales how many Research Samples every project needs. 100 is the normal cost, 50 is half, 200 is double.")
             .defineInRange("researchCostPercent", 100, 1, 10_000);
@@ -853,6 +856,10 @@ public final class WrightsConfig {
     /** Ticks a Research Lab takes to grow one Resonance Crystal. */
     public static int crystalGrowTicks() {
         return Math.max(1, read(CRYSTAL_GROW_SECONDS, 300)) * 20;
+    }
+
+    public static int lessonSamples() {
+        return Math.max(0, read(LESSON_SAMPLES, 8));
     }
 
     public static int researchCostPercent() {

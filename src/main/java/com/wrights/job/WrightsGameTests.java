@@ -1346,4 +1346,19 @@ public final class WrightsGameTests {
         helper.assertTrue(shown(lab).project() == null && shown(lab).samples() == 2, "A sample too weak counts as running");
         helper.succeed();
     }
+
+    /** The menu says how many blocks there are: those on the player, and none of what the player does not have. */
+    @GameTest(template = "test_empty")
+    public static void theMenuCountsTheBlocksOfThePlayer(GameTestHelper helper) {
+        var player = benchPlayer(helper);
+        player.getInventory().add(new ItemStack(Items.STONE, 64));
+        player.getInventory().add(new ItemStack(Items.STONE, 6));
+        int stone = net.minecraft.world.item.Item.getId(Items.STONE);
+        int dirt = net.minecraft.world.item.Item.getId(Items.DIRT);
+        var stock = com.wrights.network.BlueprintNetwork.stock(player, new com.wrights.network.BlueprintPayloads.StockRequest(List.of(stone, dirt), ""));
+        helper.assertTrue(stock.lines().size() == 2 && stock.lines().get(0).itemId() == stone && stock.lines().get(0).count() == 70
+                && stock.lines().get(1).count() == 0, "Counted " + stock.lines());
+        helper.assertTrue(player.getInventory().countItem(Items.STONE) == 70, "Counting took blocks");
+        helper.succeed();
+    }
 }

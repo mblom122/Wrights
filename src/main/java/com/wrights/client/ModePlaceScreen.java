@@ -17,8 +17,12 @@ public class ModePlaceScreen extends WrightsScaledScreen {
     private int boxW;
     private int boxH;
 
-    public ModePlaceScreen() {
+    private final net.minecraft.client.gui.screens.Screen from;
+
+    /** Goes back to {@code from} afterwards. */
+    public ModePlaceScreen(net.minecraft.client.gui.screens.Screen from) {
         super(Component.translatable("screen.wrights.mode_place_title"));
+        this.from = from;
     }
 
     @Override
@@ -121,7 +125,7 @@ public class ModePlaceScreen extends WrightsScaledScreen {
     public void onClose() {
         WrightsClientConfig.save();
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new WrightsMenuScreen());
+            this.minecraft.setScreen(from);
             return;
         }
         super.onClose();

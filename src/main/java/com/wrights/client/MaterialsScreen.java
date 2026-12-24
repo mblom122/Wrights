@@ -119,6 +119,9 @@ public class MaterialsScreen extends WrightsScaledScreen {
             screen.apply(payload);
             return;
         }
+        if (PlanNeeds.received(payload)) {
+            return;
+        }
         Screen parent = payload.shortage() ? null : minecraft.screen;
         MaterialsScreen screen = new MaterialsScreen(payload.id(), parent);
         screen.apply(payload);

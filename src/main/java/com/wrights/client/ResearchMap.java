@@ -1,13 +1,17 @@
 package com.wrights.client;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import org.jetbrains.annotations.Nullable;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
+import com.wrights.WrightsClientConfig;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapLayout.Box;
 import com.wrights.client.ResearchMapRules.Look;
@@ -20,19 +24,39 @@ import com.wrights.research.ResearchNode.Branch;
 
 /**
  * The map on the lab's screen: the lab in the middle, a ring for each age and a slice for each category.
- * It shows either all of it, with a small hexagon for each project, or one slice close up with names.
+ * It can be seen at any size. From far away a project is a small hexagon that grows into a platform with its
+ * picture, and close up all of them have names. Which of it shows depends on the zoom alone.
  */
 final class ResearchMap {
+    /** The screen or page the map is on. */
+    interface Host {
+        /** Draws only inside the area until the scissor is taken off. */
+        void clip(GuiGraphics graphics, Area area);
+
+        /** What a project unlocks, with its middle at x, y. */
+        void picture(HoloDraw draw, ResearchNode node, float x, float y, float size, boolean bright, boolean grey);
+
+        /** How far a project is, 0 to 1. */
+        float progressOf(ResearchNode node);
+    }
+
     private static final int SPACE = 0xFF060C13;
     private static final int GRID = 0xFF0F2A35;
     static final int OUTLINE = 0xC0040810;
     private static final int WARNING = 0xFFFFA62B;
     private static final int READY = 0xFFF4FBFF;
     private static final int DARK = 0xFF16222E;
-    /** From this zoom on projects have names and pictures. In between is only passed in a flight. */
-    private static final double NEAR = 0.6;
-    /** Lifts what a slice opens on above the buttons at the bottom of the map. */
+    /** Between these the hexagons turn into platforms with pictures. */
+    private static final double FAR = 0.25;
+    private static final double NEAR = 0.33;
+    /** The closest look at the map, and at a slice that opens. */
+    private static final double CLOSEST = 2;
+    /** From the zoom where names begin to show to where they are all there. */
+    private static final double NAMES_IN = 1.08;
+    private static final double SLICE_CLOSEST = 1.25;
+    /** For the buttons at the bottom of the map. */
     private static final double BUTTON_ROW = 24;
+    private static final double SLICE_RIM = 8;
     private static final float R = (float) ResearchMapLayout.R;
     private static final float R_SELECTED = 24;
     /** Slices that are not looked at. */
@@ -42,19 +66,23 @@ final class ResearchMap {
     private static final float[] TO_COME = {0.10F, 0.10F, 0.08F, 0.06F, 0.05F};
     /** Names go over the pictures, which stand up to 60 out of the screen. */
     private static final float OVER_ITEMS = 70;
-    /** How far outside a slice its view can be dragged. */
-    private static final double AROUND = 60;
+    /** How fast slices light up and go dim, per second. */
+    private static final double LIGHT_SPEED = 9;
 
     private static final Branch[] BRANCHES = Branch.values();
     private static final ResearchNode[] NODES = ResearchNode.values();
 
     private final ResearchMapLayout places = ResearchMapLayout.build(List.of(NODES));
+    private final double namesFrom = places.namesFrom();
     private final MapView view = new MapView();
+    private final float[] lights = {1F, 1F, 1F, 1F};
     private Area area = new Area(0, 0, 1, 1);
-    /** The slice looked at, or null for the whole map. */
+    /** The slice that was chosen with a click, or null when all of them are lit. */
     @Nullable
     private Branch slice;
-    private double wheel;
+    private boolean placed;
+    /** The open slice goes on outside the window. */
+    private boolean more;
 
     static int color(Branch branch) {
         return switch (branch) {
@@ -68,10 +96,14 @@ final class ResearchMap {
     // ------------------------------------------------------------------ where it is looked at
 
     void place(Area map, double pixel) {
+        boolean whole = !placed || view.whole();
+        placed = true;
         area = map;
         view.pixel(pixel);
         view.place(map.x(), map.y(), map.w(), map.h());
-        if (slice == null) {
+        double least = view.fit(places.bounds());
+        view.keepIn(places.bounds(), least, Math.max(CLOSEST, least * 2));
+        if (whole) {
             showAll(true);
         }
     }
@@ -82,56 +114,77 @@ final class ResearchMap {
     }
 
     boolean whole() {
-        return slice == null;
+        return view.whole();
     }
 
     void showAll(boolean atOnce) {
         slice = null;
-        view.keepIn(places.bounds());
         go(0, 0, view.fit(places.bounds()), atOnce);
-    }
-
-    /** Close up on a slice, with that point of the map in the middle. */
-    void open(Branch branch, double x, double y, boolean atOnce) {
-        double zoom = slice == null || view.zoom() < NEAR ? MapView.STEPS[0] : MapView.step(view.zoom() - 0.01, true);
-        slice = branch;
-        var part = places.slice(branch);
-        view.keepIn(new ResearchMapLayout.Bounds(part.left() - AROUND, part.top() - AROUND, part.right() + AROUND, part.bottom() + AROUND));
-        go(x, y, zoom, atOnce);
     }
 
     /** Close up on a project, {@code aside} screen units left of the middle to make room for its card. */
     void open(ResearchNode node, double aside, boolean atOnce) {
         var at = places.at(node);
-        open(node.branch(), at.x() + aside, at.y(), atOnce);
+        double zoom = Math.max(view.whole() ? 0 : view.zoom(), Math.max(1, namesFrom * NAMES_IN));
+        slice = node.branch();
+        go(at.x() + aside / zoom, at.y(), zoom, atOnce);
     }
 
-    /** Close up on what there is to do in a slice, or else on what is nearest the lab. */
+    /** Goes to a project only when it cannot be seen well from here, as when it is behind its card. */
+    void show(ResearchNode node, double right, double aside) {
+        boolean seen = view.zoom() >= NEAR && sx(node) < right && area.has(sx(node), sy(node));
+        if (!seen || slice != null && slice != node.branch()) {
+            open(node, aside, false);
+        }
+    }
+
+    /**
+     * Close up on a slice, where the names of its projects show: on all of it when it fits, and else on the
+     * part with most to do now, with the side nearest the lab at the edge.
+     */
     void open(Branch branch, ResearchMapRules rules, boolean atOnce) {
-        int age = Ages.LAST + 1;
-        for (int pass = 0; pass < 2 && age > Ages.LAST; pass++) {
-            for (ResearchNode node : NODES) {
-                if (node.branch() == branch && (pass == 1 || rules.ready(node) || node == rules.target())) {
-                    age = Math.min(age, node.age());
-                }
-            }
+        slice = branch;
+        double wide = area.w() - 2 * SLICE_RIM;
+        double high = area.h() - SLICE_RIM - BUTTON_ROW;
+        double close = namesFrom * NAMES_IN;
+        var all = places.projects(branch);
+        double fits = Math.min(wide / (all.right() - all.left()), high / (all.bottom() - all.top()));
+        double zoom = Math.max(close, Math.min(SLICE_CLOSEST, fits));
+        more = fits < zoom;
+        if (more) {
+            all = places.part(branch, now(branch, rules), wide / zoom, high / zoom);
         }
-        double x = 0;
-        double y = 0;
-        int count = 0;
-        for (ResearchNode node : NODES) {
-            if (node.branch() == branch && node.age() == age) {
-                x += places.at(node).x();
-                y += places.at(node).y();
-                count++;
-            }
+        go((all.left() + all.right()) / 2, (all.top() + all.bottom()) / 2 + (BUTTON_ROW - SLICE_RIM) / 2 / zoom, zoom, atOnce);
+    }
+
+    /** What the player can do in a slice now, or else the first of what is left, or else all of it. */
+    private static List<ResearchNode> now(Branch branch, ResearchMapRules rules) {
+        List<ResearchNode> here = Arrays.stream(NODES).filter(node -> node.branch() == branch).toList();
+        List<ResearchNode> now = here.stream().filter(node -> rules.ready(node) || node == rules.target()).toList();
+        if (now.isEmpty()) {
+            List<ResearchNode> left = here.stream().filter(node -> !node.done(rules.mask())).toList();
+            int first = left.stream().mapToInt(ResearchNode::age).min().orElse(Ages.LAST);
+            now = left.stream().filter(node -> node.age() == first).toList();
         }
-        open(branch, x / Math.max(1, count), y / Math.max(1, count) + BUTTON_ROW, atOnce);
+        return now.isEmpty() ? here : now;
+    }
+
+    /** A slice is open that goes on outside the window, and the player has never moved the map. */
+    private boolean hint() {
+        return more && slice != null && !WrightsClientConfig.mapMoved();
+    }
+
+    private void moved() {
+        if (more) {
+            more = false;
+            WrightsClientConfig.setMapMoved(true);
+        }
     }
 
     private void go(double x, double y, double zoom, boolean atOnce) {
         if (atOnce) {
             view.jumpTo(x, y, zoom);
+            light(1);
         } else {
             view.flyTo(x, y, zoom);
         }
@@ -139,41 +192,51 @@ final class ResearchMap {
 
     void tick(double seconds) {
         view.tick(seconds);
+        light(1 - Math.exp(-LIGHT_SPEED * seconds));
+    }
+
+    private void light(double part) {
+        for (Branch branch : BRANCHES) {
+            float to = slice == null || slice == branch ? 1F : DIM;
+            lights[branch.ordinal()] += (float) ((to - lights[branch.ordinal()]) * part);
+        }
     }
 
     void drag(double x, double y) {
-        if (slice != null) {
-            view.pan(x, y);
-        }
+        moved();
+        view.pan(x, y);
     }
 
-    /** One step closer or further away. The last step away shows the whole map. */
+    /** One notch closer or further away. */
     void zoom(boolean closer, double mouseX, double mouseY) {
-        if (view.flying()) {
-            return;
-        }
-        if (slice == null) {
-            if (closer) {
-                open(sliceAt(mouseX, mouseY), view.toMapX(mouseX), view.toMapY(mouseY), false);
-            }
-            return;
-        }
-        double next = MapView.step(view.zoom(), closer);
-        if (next != view.zoom()) {
-            view.zoom(next, mouseX, mouseY);
-        } else if (!closer) {
-            showAll(false);
-        }
+        wheel(closer ? 1 : -1, mouseX, mouseY);
     }
 
+    /** Zooms freely, with no slice chosen. A touchpad turns it a little at a time. */
     void wheel(double turned, double mouseX, double mouseY) {
-        // A touchpad turns it a little at a time.
-        wheel = wheel * turned < 0 ? turned : wheel + turned;
-        if (Math.abs(wheel) >= 1) {
-            boolean closer = wheel > 0;
-            wheel = 0;
-            zoom(closer, mouseX, mouseY);
-        }
+        moved();
+        slice = null;
+        view.zoomBy(turned, mouseX, mouseY);
+    }
+
+    /** How much of the names shows, 0 to 1. They all come at once, where there is room for every one of them. */
+    float names() {
+        return part(namesFrom, namesFrom * NAMES_IN);
+    }
+
+    private float part(double from, double to) {
+        return (float) Math.clamp((view.zoom() - from) / (to - from), 0, 1);
+    }
+
+    /** What a slice is for and what there is to do in it. */
+    static List<Component> tip(Branch branch, ResearchMapRules rules, boolean chosen) {
+        int ready = rules.ready(branch);
+        boolean all = Arrays.stream(NODES).filter(node -> node.branch() == branch).allMatch(node -> node.done(rules.mask()));
+        return List.of(Component.translatable(branch.nameKey()).withColor(color(branch) & 0xFFFFFF),
+                Component.translatable("screen.wrights.lab_about_" + branch.name().toLowerCase(Locale.ROOT)),
+                (all ? Component.translatable("screen.wrights.lab_ready_all") : ready == 0 ? Component.translatable("screen.wrights.lab_ready_none")
+                        : Component.translatable("screen.wrights.lab_ready_tip", ready)).withStyle(ChatFormatting.GRAY),
+                Component.translatable(chosen ? "screen.wrights.lab_click_all" : "screen.wrights.lab_click_open").withStyle(ChatFormatting.GRAY));
     }
 
     Branch sliceAt(double mouseX, double mouseY) {
@@ -196,7 +259,7 @@ final class ResearchMap {
     ResearchNode nodeAt(double mouseX, double mouseY) {
         ResearchNode best = null;
         double nearest = Double.MAX_VALUE;
-        boolean near = view.zoom() >= NEAR;
+        boolean near = part(FAR, NEAR) >= 0.5F;
         for (ResearchNode node : NODES) {
             double dx = mouseX - sx(node);
             double dy = mouseY - sy(node);
@@ -212,11 +275,11 @@ final class ResearchMap {
     }
 
     float sx(ResearchNode node) {
-        return (float) view.toScreenX(places.at(node).x());
+        return (float) view.dotX(places.at(node).x());
     }
 
     float sy(ResearchNode node) {
-        return (float) view.toScreenY(places.at(node).y());
+        return (float) view.dotY(places.at(node).y());
     }
 
     float selectedRadius() {
@@ -226,7 +289,7 @@ final class ResearchMap {
     // ------------------------------------------------------------------ drawing
 
     /** @param fresh projects that just opened, to point out */
-    void draw(HoloDraw draw, ResearchLabScreen screen, ResearchMapRules rules, ItemStack lab, @Nullable ResearchNode selected,
+    void draw(HoloDraw draw, Host screen, ResearchMapRules rules, ItemStack lab, @Nullable ResearchNode selected,
             @Nullable ResearchNode over, @Nullable Branch overSlice, List<ResearchNode> fresh, long now) {
         GuiGraphics graphics = draw.graphics;
         screen.clip(graphics, area);
@@ -234,8 +297,10 @@ final class ResearchMap {
         float x = (float) view.toScreenX(0);
         float y = (float) view.toScreenY(0);
         float zoom = (float) view.zoom();
-        boolean near = zoom >= NEAR;
-        if (near) {
+        float near = part(FAR, NEAR);
+        float names = names();
+        if (near > 0F) {
+            draw.fade = near;
             for (float at = area.x() + (float) Math.IEEEremainder(x - area.x(), 14); at < area.x() + area.w(); at += 14) {
                 draw.rect(at, area.y(), 1, area.h(), GRID);
             }
@@ -245,7 +310,7 @@ final class ResearchMap {
         }
         for (Branch branch : BRANCHES) {
             draw.fade = light(branch);
-            slice(draw, branch, x, y, zoom, rules.age(), slice == null && branch == overSlice);
+            slice(draw, branch, x, y, zoom, rules.age(), near, branch != slice && branch == overSlice);
         }
         draw.fade = 1F;
         for (var line : places.lines()) {
@@ -254,13 +319,16 @@ final class ResearchMap {
         draw.fade = 1F;
         graphics.flush();
 
-        if (near) {
-            draw.platform(x, y, R_SELECTED * zoom, false, false);
-            draw.item(lab, x, y - 9 * zoom, 30 * zoom);
-        } else {
-            draw.hexagon(x, y, 6.5F, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
-            draw.item(lab, x, y, 9);
+        if (near < 1F) {
+            draw.fade = 1F - near;
+            draw.hexagon(x, y, R_SELECTED * zoom, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
         }
+        if (near > 0F) {
+            draw.fade = near;
+            draw.platform(x, y, R_SELECTED * zoom, false, false);
+        }
+        draw.fade = 1F;
+        draw.item(lab, x, y - 9 * zoom * near, 30 * zoom);
         for (ResearchNode node : NODES) {
             float nx = sx(node);
             float ny = sy(node);
@@ -268,11 +336,13 @@ final class ResearchMap {
             if (nx < area.x() - reach || nx > area.x() + area.w() + reach || ny < area.y() - reach || ny > area.y() + area.h() + reach) {
                 continue;
             }
-            draw.fade = light(node.branch());
-            if (near) {
-                project(draw, screen, rules, node, nx, ny, zoom, node == selected, node == over, fresh.contains(node), now);
-            } else {
+            if (near < 1F) {
+                draw.fade = light(node.branch()) * (1F - near);
                 hexagon(draw, rules, node, nx, ny, zoom, node == over, fresh.contains(node));
+            }
+            if (near > 0F) {
+                draw.fade = light(node.branch()) * near;
+                project(draw, screen, rules, node, nx, ny, zoom, near, node == selected, node == over, fresh.contains(node), now);
             }
         }
         draw.fade = 1F;
@@ -280,13 +350,25 @@ final class ResearchMap {
         graphics.pose().pushPose();
         graphics.pose().translate(0F, 0F, OVER_ITEMS);
         ageNames(draw, rules, x, y, zoom, near);
-        if (near) {
-            label(draw, lab.getHoverName(), x, y + 15 * zoom, 90 * zoom, zoom, HoloStyle.LIGHT_CYAN);
+        if (names > 0F) {
+            draw.fade = names;
+            label(draw, lab.getHoverName(), x, y + 15 * zoom, 84, 1F, HoloStyle.LIGHT_CYAN);
             for (ResearchNode node : NODES) {
-                if (light(node.branch()) == 1F && rules.look(node) != Look.UNKNOWN) {
+                if (rules.look(node) != Look.UNKNOWN) {
+                    draw.fade = names * light(node.branch());
                     name(draw, screen, rules, node, zoom);
                 }
             }
+            draw.fade = 1F;
+        }
+        if (hint()) {
+            Component text = Component.translatable("screen.wrights.lab_drag");
+            float middle = area.x() + area.w() / 2F;
+            float width = Math.min(140, draw.font.width(text)) + 12;
+            // Solid, so a name under it does not shine through.
+            draw.framed(middle - width / 2, area.y() + area.h() - 19, width, 15, 3, 0xFF0B1622, 0xFF0B1622, HoloStyle.TEXT);
+            draw.graphics.flush();
+            draw.centered(text, middle, area.y() + area.h() - 15, 140, 1F, HoloStyle.TEXT);
         }
         graphics.flush();
         graphics.pose().popPose();
@@ -294,13 +376,13 @@ final class ResearchMap {
     }
 
     private float light(Branch branch) {
-        return slice == null || slice == branch ? 1F : DIM;
+        return lights[branch.ordinal()];
     }
 
-    private void slice(HoloDraw draw, Branch branch, float x, float y, float zoom, int age, boolean hover) {
+    private void slice(HoloDraw draw, Branch branch, float x, float y, float zoom, int age, float near, boolean hover) {
         float sideX = ResearchMapLayout.left(branch) ? -1 : 1;
         float sideY = ResearchMapLayout.up(branch) ? -1 : 1;
-        float gap = zoom >= NEAR ? 4 : 1.5F;
+        float gap = 1.5F + 2.5F * near;
         float cx = x + sideX * gap;
         float cy = y + sideY * gap;
         int color = color(branch);
@@ -324,13 +406,13 @@ final class ResearchMap {
 
     /** Thin and calm, but for the lines of the project the player looks at. */
     private void line(HoloDraw draw, ResearchMapRules rules, ResearchNode need, ResearchNode node, @Nullable ResearchNode selected,
-            @Nullable ResearchNode over, boolean near, long now) {
-        boolean lit = near && (node == selected || need == selected || node == over || need == over);
+            @Nullable ResearchNode over, float near, long now) {
+        boolean lit = near > 0F && (node == selected || need == selected || node == over || need == over);
         boolean done = node.done(rules.mask());
         int color = HoloDraw.alpha(color(node.branch()), lit ? 1F : done ? 0.5F : 0.3F);
         draw.fade = light(node.branch());
-        float width = lit ? 2F : near ? 1F : 0.7F;
-        if (done || !near) {
+        float width = lit ? 2F : 0.7F + 0.3F * near;
+        if (done || near < 0.5F) {
             draw.line(sx(need), sy(need), sx(node), sy(node), width, color);
         } else {
             boolean working = lit && node == rules.target() && rules.waits() == Wait.NOTHING;
@@ -340,7 +422,7 @@ final class ResearchMap {
 
     /** From far away: filled when researched, white when it can be started, dark when it comes later. */
     private static void hexagon(HoloDraw draw, ResearchMapRules rules, ResearchNode node, float x, float y, float zoom, boolean hover, boolean fresh) {
-        float r = Math.clamp(R * zoom, 4F, 12F);
+        float r = Math.max(R * zoom, 4F);
         int color = color(node.branch());
         boolean running = node == rules.target();
         if (fresh || running || hover) {
@@ -350,11 +432,11 @@ final class ResearchMap {
         draw.hexagon(x, y, r, fill, fill == DARK ? HoloDraw.alpha(color, 0.55F) : fill);
     }
 
-    private void project(HoloDraw draw, ResearchLabScreen screen, ResearchMapRules rules, ResearchNode node, float x, float y, float zoom,
-            boolean on, boolean hover, boolean fresh, long now) {
+    private void project(HoloDraw draw, Host screen, ResearchMapRules rules, ResearchNode node, float x, float y, float zoom,
+            float near, boolean on, boolean hover, boolean fresh, long now) {
         Look look = rules.look(node);
         boolean unknown = look == Look.UNKNOWN;
-        boolean lit = light(node.branch()) == 1F;
+        float light = light(node.branch());
         float r = (on ? R_SELECTED : unknown ? R * 0.75F : R) * zoom;
         if (fresh) {
             draw.halo(x, y, r, AgePage.GOOD, 0.6F + 0.3F * (float) Math.sin(now / 180.0));
@@ -371,20 +453,24 @@ final class ResearchMap {
             over(draw, () -> draw.centered(Component.literal("?"), x, y - 6 * zoom, 30, 1.5F * zoom, on ? HoloStyle.TEXT : HoloStyle.MUTED));
             return;
         }
-        if (!lit) {
-            draw.graphics.setColor(DIM, DIM, DIM, 1F);
+        if (light < 1F) {
+            draw.graphics.setColor(light, light, light, 1F);
         }
-        screen.picture(draw, node, x, y - r * 0.5F, r * 1.75F, on, look == Look.LATER);
+        // Items cannot be seen through, so they grow out of the platform instead of fading in.
+        screen.picture(draw, node, x, y - r * 0.5F * near, r * 1.75F * near, on, look == Look.LATER);
         draw.graphics.flush();
         draw.graphics.setColor(1F, 1F, 1F, 1F);
-        if (lit) {
-            over(draw, () -> marks(draw, rules, node, look, x, y, zoom));
-        }
+        over(draw, () -> {
+            // Drawn at zoom 1 and scaled as one, so a sign stays in the middle of its box.
+            draw.graphics.pose().translate(x, y, 0F);
+            draw.graphics.pose().scale(zoom, zoom, 1F);
+            marks(draw, rules, node, look);
+        });
     }
 
-    private static void marks(HoloDraw draw, ResearchMapRules rules, ResearchNode node, Look look, float x, float y, float zoom) {
+    private static void marks(HoloDraw draw, ResearchMapRules rules, ResearchNode node, Look look) {
         if (look == Look.FOUND || look == Look.LATER) {
-            Box at = MapMarks.state(x, y, zoom);
+            Box at = MapMarks.state(0, 0, 1);
             float left = (float) at.left();
             float top = (float) at.top();
             float size = (float) at.w();
@@ -398,42 +484,48 @@ final class ResearchMap {
         }
         int queued = rules.queue().indexOf(node) + 1;
         if (queued > 0) {
-            Box at = MapMarks.queue(x, y, zoom);
+            Box at = MapMarks.queue(0, 0, 1);
             draw.framed((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, HoloStyle.ON_FILL, HoloStyle.ON_FILL, HoloStyle.CYAN);
             draw.graphics.flush();
-            draw.centered(Component.literal(String.valueOf(queued)), (float) (at.left() + at.w() / 2), (float) at.top() + 2 * zoom, 10 * zoom, 0.85F * zoom, HoloStyle.TEXT);
+            draw.centered(Component.literal(String.valueOf(queued)), (float) (at.left() + at.w() / 2), (float) at.top() + 2, 10, 0.85F, HoloStyle.TEXT);
         }
     }
 
-    private void name(HoloDraw draw, ResearchLabScreen screen, ResearchMapRules rules, ResearchNode node, float zoom) {
+    private void name(HoloDraw draw, Host screen, ResearchMapRules rules, ResearchNode node, float zoom) {
         Component name = Research.name(node);
         Look look = rules.look(node);
-        Box at = MapMarks.name(sx(node), sy(node), zoom, draw.font.width(name));
+        Box at = MapMarks.name(sx(node), sy(node), zoom, view.pixel(), draw.font.width(name));
         float left = (float) at.left();
         float top = (float) at.top();
-        float side = (float) MapMarks.SIDE * zoom;
+        float side = (float) MapMarks.SIDE;
         draw.box(left, top, (float) at.w(), (float) at.h(), 2, OUTLINE, OUTLINE);
         draw.graphics.flush();
         int color = look == Look.LATER ? HoloStyle.MUTED : look == Look.FOUND ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT;
-        draw.text(name, left + side, top + (float) MapMarks.RIM * zoom, (float) at.w() - 2 * side + 0.01F, MapMarks.SCALE * zoom, color);
+        draw.text(name, left + side, top + (float) MapMarks.RIM, (float) at.w() - 2 * side + 0.01F, MapMarks.SCALE, color);
         if (look == Look.RUNNING) {
-            draw.bar(sx(node) - 20 * zoom, (float) at.bottom() + 1.5F * zoom, 40 * zoom, 3 * zoom, 8, screen.progressOf(node),
+            draw.bar(sx(node) - 20, (float) at.bottom() + 1.5F, 40, 3, 8, screen.progressOf(node),
                     rules.waits() == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
         }
     }
 
-    /** Down the middle on the whole map, and along the level side of a slice. */
-    private void ageNames(HoloDraw draw, ResearchMapRules rules, float x, float y, float zoom, boolean near) {
+    /** Down the middle, and close up along the level side of the slices too. They keep their size. */
+    private void ageNames(HoloDraw draw, ResearchMapRules rules, float x, float y, float zoom, float near) {
         for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
             int color = HoloDraw.alpha(Ages.color(age), age <= rules.age() ? 1F : 0.65F);
             float row = (float) places.row(age) * zoom;
-            if (!near) {
-                label(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(zoom) - 6, 0.6F, color);
-            } else if (slice != null) {
-                label(draw, Component.translatable(Ages.nameKey(age)), x + (ResearchMapLayout.left(slice) ? -row : row),
-                        y + (ResearchMapLayout.up(slice) ? -14 : 6) * zoom, 60 * zoom, 0.85F * zoom, color);
+            draw.fade = 1F;
+            label(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(zoom) - 6, 0.6F, color);
+            if (near > 0F) {
+                draw.fade = near;
+                boolean up = slice == null || ResearchMapLayout.up(slice);
+                for (int side = -1; side <= 1; side += 2) {
+                    if (slice == null || ResearchMapLayout.left(slice) == side < 0) {
+                        label(draw, Component.translatable(Ages.nameKey(age)), x + side * row, y + (up ? -10.5F : 5.5F), 60 * zoom, 0.75F, color);
+                    }
+                }
             }
         }
+        draw.fade = 1F;
     }
 
     /** Half the width of an age's name down the middle of the whole map. In a small window the names are smaller. */

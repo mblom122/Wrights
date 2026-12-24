@@ -25,6 +25,10 @@ public final class UiSounds {
     private UiSounds() {
     }
 
+    private static boolean ours(Screen screen) {
+        return screen instanceof QuickEditScreen || screen instanceof MenuFrame;
+    }
+
     static void play(Supplier<SoundEvent> sound) {
         play(sound, VOLUME);
     }
@@ -33,7 +37,7 @@ public final class UiSounds {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.get(), 1.0F, volume));
     }
 
-    /** The quick settings open from the world and close back to it. A picker on top of them is neither. */
+    /** The menu and the quick settings open from the world and close back to it. A picker on top of them is neither. */
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -43,9 +47,9 @@ public final class UiSounds {
         if (now == before || minecraft.player == null) {
             return;
         }
-        if (before == null && now instanceof QuickEditScreen) {
+        if (before == null && ours(now)) {
             play(ModSounds.UI_OPEN);
-        } else if (now == null && before instanceof QuickEditScreen) {
+        } else if (now == null && ours(before)) {
             play(ModSounds.UI_CLOSE);
         }
     }

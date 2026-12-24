@@ -358,12 +358,19 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.ConfigValue<String> MENU_FOLDS = BUILDER
             .comment("Menu groups the player has opened, as a comma-separated list of ids. Groups not listed stay folded away.")
             .define("menuFolds", "options.building");
+    public static final ModConfigSpec.BooleanValue MAP_MOVED = BUILDER
+            .comment("Whether you have moved the research map. The hint about it shows until then.")
+            .define("mapMoved", false);
+
     public static final ModConfigSpec.BooleanValue MENU_INTRO_SEEN = BUILDER
             .comment("False until the 'Start here' card on the menu has been dismissed once.")
             .define("menuIntroSeen", false);
     public static final ModConfigSpec.BooleanValue KEY_HINTS = BUILDER
             .comment("When true, a small list of controller hotkeys shows while you hold the controller.")
             .define("keyHints", true);
+    public static final ModConfigSpec.BooleanValue MENU_RETURN = BUILDER
+            .comment("The menu key opens the page you had open last, instead of the front page")
+            .define("menuReturn", false);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
@@ -687,6 +694,17 @@ public final class WrightsClientConfig {
         }
         MENU_FOLDS.set(kept.toString());
         save();
+    }
+
+    public static boolean mapMoved() {
+        return MAP_MOVED.get();
+    }
+
+    public static void setMapMoved(boolean moved) {
+        if (MAP_MOVED.get() != moved) {
+            MAP_MOVED.set(moved);
+            save();
+        }
     }
 
     public static boolean menuIntroSeen() {

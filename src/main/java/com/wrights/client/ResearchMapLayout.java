@@ -30,8 +30,9 @@ final class ResearchMapLayout {
     private static final double NAME_TOP = 14;
     /** With the bar of the project the lab is on. */
     private static final double NAME_BOTTOM = 31;
-    private static final double PICTURE_TOP = 30;
-    private static final double PICTURE_BOTTOM = 13;
+    /** How far a picture goes over the middle of its platform, and the platform under it. */
+    static final double OVER = 30;
+    static final double UNDER = 13;
     /** The lab in the middle, with its name. */
     static final Box LAB = new Box(-46, -32, 92, 60);
     /** Between a project and the sides of its slice. The names of the ages stand along them. */
@@ -75,7 +76,7 @@ final class ResearchMapLayout {
     record Spot(double x, double y) {
         /** The platform and the picture on it. */
         Box picture() {
-            return new Box(x - R, y - PICTURE_TOP, 2 * R, PICTURE_TOP + PICTURE_BOTTOM);
+            return new Box(x - R, y - OVER, 2 * R, OVER + UNDER);
         }
 
         /** The room of the name under it. */
@@ -98,6 +99,12 @@ final class ResearchMapLayout {
     record Bounds(double left, double top, double right, double bottom) {
         boolean has(double x, double y) {
             return x >= left && x <= right && y >= top && y <= bottom;
+        }
+
+        /** All of a project, its picture and its name. A hair of it may be outside. */
+        boolean has(Spot spot) {
+            Box all = spot.picture().with(spot.name());
+            return has(all.left() + 0.01, all.top() + 0.01) && has(all.right() - 0.01, all.bottom() - 0.01);
         }
     }
 
@@ -384,7 +391,7 @@ final class ResearchMapLayout {
         }
 
         private double besideRow() {
-            return AGE_NAME + CLEAR + (up(branch) ? NAME_BOTTOM : PICTURE_TOP);
+            return AGE_NAME + CLEAR + (up(branch) ? NAME_BOTTOM : OVER);
         }
 
         private boolean wideEnough(double row) {
@@ -436,6 +443,73 @@ final class ResearchMapLayout {
     /** How far out along the wide way the projects of an age are. */
     double row(int age) {
         return rows[Ages.clamp(age)];
+    }
+
+    /**
+     * The zoom from which no name can touch another name or a picture. Names keep their size while the
+     * places move apart, so when a pair is clear of each other it stays so at every closer zoom.
+     */
+    double namesFrom() {
+        double wide = MapMarks.ROOM + 2 * MapMarks.SIDE + 1;
+        // With the bar of the project the lab is on, and the pixel a name may be moved.
+        double high = MapMarks.HIGH + 5.5;
+        double from = 0;
+        for (Spot name : spots.values()) {
+            for (Spot other : spots.values()) {
+                if (name == other) {
+                    continue;
+                }
+                double aside = Math.abs(name.x() - other.x());
+                double below = other.y() - name.y();
+                double clearOfName = Math.min(wide / aside, high / Math.abs(below));
+                double clearOfPicture = below <= 0 ? 0 : Math.min(from(wide / 2, aside - R), from(high + MapMarks.GAP, below - OVER - UNDER));
+                from = Math.max(from, Math.max(clearOfName, clearOfPicture));
+            }
+        }
+        return from;
+    }
+
+    private static double from(double needed, double apart) {
+        return apart <= 0 ? Double.MAX_VALUE : needed / apart;
+    }
+
+    /** Around everything in a slice, or all of the slice when it is empty. */
+    Bounds projects(Branch branch) {
+        Box all = null;
+        for (Spot spot : spots.values()) {
+            if (left(branch) == spot.x() < 0 && up(branch) == spot.y() < 0) {
+                Box here = spot.picture().with(spot.name());
+                all = all == null ? here : all.with(here);
+            }
+        }
+        return all == null ? slice(branch) : new Bounds(all.left(), all.top(), all.right(), all.bottom());
+    }
+
+    /**
+     * A window of that size in a slice with as many of the wanted projects in it as can be, names and all.
+     * Its sides towards the lab lie along the first of them, so what comes later has the room.
+     */
+    Bounds part(Branch branch, List<ResearchNode> wanted, double w, double h) {
+        Bounds best = null;
+        int most = 0;
+        double nearest = 0;
+        for (ResearchNode first : wanted) {
+            for (ResearchNode second : wanted) {
+                Box a = at(first).picture().with(at(first).name());
+                Box b = at(second).picture().with(at(second).name());
+                double x = left(branch) ? a.right() - w : a.left();
+                double y = up(branch) ? b.bottom() - h : b.top();
+                Bounds here = new Bounds(x, y, x + w, y + h);
+                int count = (int) wanted.stream().filter(node -> here.has(at(node))).count();
+                double away = Math.hypot(x + w / 2, y + h / 2);
+                if (count > most || count == most && away < nearest) {
+                    best = here;
+                    most = count;
+                    nearest = away;
+                }
+            }
+        }
+        return best == null ? projects(branch) : best;
     }
 
     Bounds bounds() {

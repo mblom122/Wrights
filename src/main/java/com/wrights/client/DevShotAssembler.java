@@ -140,14 +140,13 @@ final class DevShotAssembler {
             network(player, bench.getBlockPos(), 3);
             player.serverLevel().setBlockAndUpdate(bench.getBlockPos().offset(-3, 0, 4), Blocks.AIR.defaultBlockState());
         }));
-        // The storage page of the Shift menu with that access point.
+        // The storage page of the menu with that access point.
         steps.put("info_unwired", new Step((player, pos) -> {
             alone.accept(player, build(player, at(player), 3, false, 6000L));
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
         }, () -> {
             com.wrights.WrightsClientConfig.setMenuIntroSeen(true);
-            WrightsClientState.mode = WrightsClientState.Mode.INFO;
-            Minecraft.getInstance().setScreen(new WrightsMenuScreen());
+            DevShotSteps.menuPage(new StockPage());
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.DigitalInfoRequest());
         }, NOTHING));
         // The mouse on UPGRADE in both ports: of a Vector the kit is missing, and three rotors have to be made. Needs ae2_network before it.

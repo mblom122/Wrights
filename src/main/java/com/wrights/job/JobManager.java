@@ -1356,6 +1356,9 @@ public final class JobManager {
         if (player == null) {
             return;
         }
+        if (job.resultSchematicId() != null && library.schematic(job.resultSchematicId()).isPresent()) {
+            com.wrights.learn.Lessons.did(player, com.wrights.learn.Lesson.COPY);
+        }
         if (job.resultSchematicId() == null) {
             if (job.skippedSpecial() > 0) {
                 JobAnnouncements.announce(player, library, job, "hud.wrights.task_save", Component.translatable("message.wrights.copy_empty_skipped", job.skippedSpecial()));
@@ -1782,6 +1785,13 @@ public final class JobManager {
         }
     }
 
+    /** The lesson this kind of job is about, or null. */
+    @org.jetbrains.annotations.Nullable
+    static com.wrights.learn.Lesson lesson(BuildJob job) {
+        return job.mining() ? com.wrights.learn.Lesson.DIG : job.placeTool() ? com.wrights.learn.Lesson.BRIDGE
+                : job.kind() == BuildJob.Kind.SHAPE && !job.exchangeJob() ? com.wrights.learn.Lesson.SHAPE : null;
+    }
+
     static void finishPaste(MinecraftServer server, SchematicLibrary library, ServerPlayer player, BuildJob job) {
         ServerLevel finishLevel = server.getLevel(job.dimension());
         if (finishLevel != null && !job.mining()) {
@@ -1792,6 +1802,10 @@ public final class JobManager {
         int placed = job.placed();
         int skipped = job.skipped();
         archive(library, job, false);
+        com.wrights.learn.Lesson learned = lesson(job);
+        if (learned != null && placed > 0) {
+            com.wrights.learn.Lessons.did(player, learned);
+        }
         Component detail;
         if (job.mining()) {
             BlueprintNetwork.clearJobHologram(player, job.id());
