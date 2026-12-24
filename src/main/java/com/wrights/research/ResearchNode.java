@@ -103,11 +103,15 @@ public enum ResearchNode {
     /** Tagging chests with the Storage task, and the Storage page. Chests tagged before it was a project keep working. */
     CHEST_TAGS("chest_tags", Branch.STORAGE, 1, Group.STORAGE, 0, 4),
     /** The mod's own chests, with their role built in: making them, and the tag they get when placed. */
-    WRIGHTS_CHESTS("wrights_chests", Branch.STORAGE, 2, Group.STORAGE, 0, 6, CHEST_TAGS);
+    WRIGHTS_CHESTS("wrights_chests", Branch.STORAGE, 2, Group.STORAGE, 0, 6, CHEST_TAGS),
+    /** One more row of slots in each of the mod's own chests, for each of them: 36, 45 and 54 slots. */
+    CHEST_SPACE_1("chest_space_1", Branch.STORAGE, 3, Group.CHEST_SPACE, 1, 12, WRIGHTS_CHESTS),
+    CHEST_SPACE_2("chest_space_2", Branch.STORAGE, 4, Group.CHEST_SPACE, 2, 20, CHEST_SPACE_1),
+    CHEST_SPACE_3("chest_space_3", Branch.STORAGE, 5, Group.CHEST_SPACE, 3, 32, CHEST_SPACE_2);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE;
+        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE, CHEST_SPACE;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {

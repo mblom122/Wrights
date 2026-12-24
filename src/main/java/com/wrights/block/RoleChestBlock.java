@@ -14,7 +14,6 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -47,7 +46,7 @@ import com.wrights.logistics.StorageSync;
 /**
  * A chest of the mod's own with its role built in: a Dump, Storage, Supply or Request Chest. Placing one tags it
  * for the player who placed it, and breaking it takes the tag away. It holds 27 stacks, like a single chest, and
- * never joins a neighbour into a double chest.
+ * up to 54 with research; it never joins a neighbour into a double chest.
  */
 public class RoleChestBlock extends BaseEntityBlock {
     /** The side with the latch. The model is built with it to the south. */
@@ -132,6 +131,9 @@ public class RoleChestBlock extends BaseEntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level instanceof ServerLevel server && placer instanceof ServerPlayer player) {
+            if (level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest) {
+                chest.placedBy(player.getUUID());
+            }
             tagFor(server, pos, player);
         }
     }
@@ -183,6 +185,6 @@ public class RoleChestBlock extends BaseEntityBlock {
 
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
-        return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
+        return level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest ? chest.signal() : 0;
     }
 }

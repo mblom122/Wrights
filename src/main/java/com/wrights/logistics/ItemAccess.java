@@ -101,6 +101,14 @@ public abstract class ItemAccess {
         return true;
     }
 
+    /**
+     * False for a slot that takes nothing in at all, whatever the item: a row of one of the mod's own chests that
+     * research has not opened. What lies in such a slot can still be taken out, and put back where it was.
+     */
+    public boolean open(int slot) {
+        return true;
+    }
+
     /** True when the block behind this storage has been removed. */
     public abstract boolean gone();
 
@@ -119,7 +127,7 @@ public abstract class ItemAccess {
 
     public boolean hasEmptySlot() {
         for (int slot = 0; slot < slots(); slot++) {
-            if (stack(slot).isEmpty()) {
+            if (stack(slot).isEmpty() && open(slot)) {
                 return true;
             }
         }
@@ -200,6 +208,11 @@ public abstract class ItemAccess {
         @Override
         public boolean gives(int slot) {
             return container.canTakeItem(container, slot, container.getItem(slot));
+        }
+
+        @Override
+        public boolean open(int slot) {
+            return !(container instanceof com.wrights.block.RoleChestBlockEntity chest) || chest.open(slot);
         }
 
         @Override
@@ -300,6 +313,13 @@ public abstract class ItemAccess {
             int[] inner = new int[1];
             ItemAccess part = part(slot, inner);
             return part != null && !part.gone() && part.accepts(inner[0], stack);
+        }
+
+        @Override
+        public boolean open(int slot) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            return part != null && part.open(inner[0]);
         }
 
         @Override

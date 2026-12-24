@@ -119,21 +119,28 @@ public final class StorageIndex {
         Map<Item, Integer> room = new HashMap<>();
         Set<ResourceLocation> seen = new LinkedHashSet<>();
         int empty = 0;
+        // A row that research has not opened is no room: it counts as a slot only while something lies in it.
+        int slots = 0;
         for (int slot = 0; slot < access.slots(); slot++) {
             ItemStack stack = access.stack(slot);
+            boolean open = access.open(slot);
             if (stack.isEmpty()) {
-                empty++;
+                if (open) {
+                    empty++;
+                    slots++;
+                }
                 continue;
             }
+            slots++;
             counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
             // The storage's own limit for the slot, which can be less than the item's stack size.
             int limit = access.limit(slot, stack);
-            if (stack.isComponentsPatchEmpty() && stack.getCount() < limit) {
+            if (open && stack.isComponentsPatchEmpty() && stack.getCount() < limit) {
                 room.merge(stack.getItem(), limit - stack.getCount(), Integer::sum);
             }
             seen.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }
-        ENTRIES.put(chest.pos(), new Entry(counts, room, empty, access.slots(), true));
+        ENTRIES.put(chest.pos(), new Entry(counts, room, empty, slots, true));
         ChestFilter learned = chest.filter().learn(seen);
         if (learned != chest.filter()) {
             chest = chest.withFilter(learned);

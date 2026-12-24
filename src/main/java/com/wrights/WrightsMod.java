@@ -75,7 +75,7 @@ public class WrightsMod {
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.ROLE_CHEST.get(),
-                (chest, side) -> new net.neoforged.neoforge.items.wrapper.InvWrapper(chest));
+                (chest, side) -> chest.pipes());
         // Hoppers and pipes can feed a lab from any side.
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,

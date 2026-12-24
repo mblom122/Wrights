@@ -57,6 +57,7 @@ final class DevShotStepsChests {
     private static final int RESEARCH_SHOTS = 14;
     private static final int LABEL_SHOTS = 24;
     private static final int RULE_SHOTS = 25;
+    private static final int SPACE_SHOTS = 15;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -85,6 +86,8 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(LABEL_SHOTS, TAG_EVERY, DevShotStepsChests::labels)));
         steps.put("chest_rules", new Step(DevShotStepsChests::ruleScene, () -> {
         }, () -> DevShots.burst(RULE_SHOTS, TAG_EVERY, DevShotStepsChests::ruling)));
+        steps.put("chest_space", new Step(DevShotStepsChests::spaceScene, () -> {
+        }, () -> DevShots.burst(SPACE_SHOTS, TAG_EVERY, DevShotStepsChests::spacing)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -496,6 +499,110 @@ final class DevShotStepsChests {
             WrightsMod.LOGGER.error("QA rules: the page has no part {}", id);
         } catch (ReflectiveOperationException e) {
             WrightsMod.LOGGER.error("QA rules: could not read the page's parts", e);
+        }
+    }
+
+    /** A lab, and beside it a Storage Chest of a player who has the chests and none of the Chest Space projects yet. */
+    private static void spaceScene(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        CHESTS.clear();
+        DevShotSteps.lab(player, pos);
+        player.setGameMode(GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        var research = com.wrights.research.ResearchLedger.get(level.getServer());
+        research.finish(player.getUUID(), ResearchNode.CHEST_TAGS);
+        research.finish(player.getUUID(), ResearchNode.WRIGHTS_CHESTS);
+        research.setAge(player.getUUID(), com.wrights.research.Ages.LAST);
+        var ledger = com.wrights.logistics.StorageLedger.get(level.getServer());
+        for (var old : List.copyOf(ledger.ownedBy(player.getUUID()))) {
+            ledger.remove(old.pos());
+        }
+        BlockPos at = pos.east(2);
+        var block = ModBlocks.roleChest(ChestRole.STORAGE).get();
+        level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, block.defaultBlockState());
+        block.setPlacedBy(level, at, level.getBlockState(at), player, new ItemStack(block));
+        Container chest = (Container) level.getBlockEntity(at);
+        net.minecraft.world.item.Item[] things = {Items.IRON_INGOT, Items.COPPER_INGOT, Items.GOLD_INGOT, Items.COAL, Items.COBBLESTONE, Items.OAK_LOG, Items.BREAD};
+        for (int slot = 0; slot < 21; slot++) {
+            chest.setItem(slot, new ItemStack(things[slot % things.length], 8 + slot * 2));
+        }
+        named(player, "space", at, null, "Metals and more", ChestLabel.DEFAULT);
+        com.wrights.research.Research.sync(player);
+        WrightsMod.LOGGER.info("QA space: chest at {}, open {}", at.toShortString(), ((com.wrights.block.RoleChestBlockEntity) chest).open());
+    }
+
+    /** Moves the game's own pointer over a slot of the open chest, so that the picture shows what the slot says. */
+    private static void pointAt(int slot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (!(minecraft.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) {
+            WrightsMod.LOGGER.error("QA space: no chest is open");
+            return;
+        }
+        try {
+            var window = minecraft.getWindow();
+            var at = screen.getMenu().slots.get(slot);
+            double x = (screen.getGuiLeft() + at.x + 8.0D) * window.getScreenWidth() / window.getGuiScaledWidth();
+            double y = (screen.getGuiTop() + at.y + 8.0D) * window.getScreenHeight() / window.getGuiScaledHeight();
+            for (String name : new String[] {"xpos", "ypos"}) {
+                var field = net.minecraft.client.MouseHandler.class.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setDouble(minecraft.mouseHandler, name.equals("xpos") ? x : y);
+            }
+        } catch (ReflectiveOperationException e) {
+            WrightsMod.LOGGER.error("QA space: no pointer", e);
+        }
+    }
+
+    private static void space(ResearchNode... more) {
+        DevShots.server((player, pos) -> {
+            var research = com.wrights.research.ResearchLedger.get(player.getServer());
+            for (ResearchNode node : List.of(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3)) {
+                research.forget(player.getUUID(), node);
+            }
+            for (ResearchNode node : more) {
+                research.finish(player.getUUID(), node);
+            }
+            com.wrights.research.Research.sync(player);
+        });
+    }
+
+    /** The open chest with three, four, five and six rows, what a locked slot says, a stack left in a locked row, and the three projects on the map. */
+    private static void spacing(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 1 -> open("space");
+            case 2 -> pointAt(31);
+            case 3 -> pointAt(49);
+            case 4 -> {
+                pointAt(60);
+                space(ResearchNode.CHEST_SPACE_1);
+            }
+            case 5 -> space(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2);
+            case 6 -> space(ResearchNode.CHEST_SPACE_1, ResearchNode.CHEST_SPACE_2, ResearchNode.CHEST_SPACE_3);
+            case 7 -> DevShots.server((player, pos) -> {
+                Container chest = (Container) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+                for (int slot = 27; slot < 54; slot += 2) {
+                    chest.setItem(slot, new ItemStack(Items.DIAMOND, slot));
+                }
+            });
+            // The owner has one project only, in a world where the chest was filled with all three.
+            case 8 -> space(ResearchNode.CHEST_SPACE_1);
+            case 9 -> pointAt(47);
+            case 10 -> pointAt(46);
+            case 11 -> {
+                minecraft.player.closeContainer();
+                space();
+            }
+            case 12 -> DevShots.use();
+            case 13 -> DevShotSteps.labScreen(null, ResearchNode.Branch.STORAGE, false, false, false);
+            case 14 -> DevShotSteps.labScreen(ResearchNode.CHEST_SPACE_1, null, false, false, false);
+            case 15 -> DevShotSteps.labScreen(ResearchNode.CHEST_SPACE_3, null, false, false, false);
+        }
+        if (minecraft.screen instanceof RoleChestScreen screen) {
+            WrightsMod.LOGGER.info("QA space: shot {} open {} top {} of {} bar {}", shot, screen.getMenu().open(), screen.getGuiTop(), screen.height, bar() != null);
+        } else {
+            WrightsMod.LOGGER.info("QA space: shot {} screen {}", shot, minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
         }
     }
 

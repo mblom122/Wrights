@@ -110,9 +110,9 @@ public final class WrightsGameTestsChests {
         helper.assertTrue(ledger.tag(at(helper, SECOND.above(2))) == null, "A chest nobody placed has a tag");
 
         var chest = (RoleChestBlockEntity) level.getBlockEntity(helper.absolutePos(FIRST));
-        // It opens as a chest of three rows: its own 27 slots and the player's 36.
+        // It opens as a chest of six rows, three of them open without more research: its own 54 slots and the player's 36.
         var menu = chest.createMenu(1, owner.getInventory(), owner);
-        helper.assertTrue(menu instanceof net.minecraft.world.inventory.ChestMenu rows && rows.getRowCount() == 3 && menu.slots.size() == 63,
+        helper.assertTrue(menu instanceof com.wrights.menu.RoleChestMenu rows && rows.open() == 27 && menu.slots.size() == 90,
                 "The chest opens as " + menu);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 7));
         chest.setItem(26, new ItemStack(Items.COAL, 2));

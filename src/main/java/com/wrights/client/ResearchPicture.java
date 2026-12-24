@@ -25,7 +25,7 @@ record ResearchPicture(String tool, String item) {
             case SCANNING -> tool("ore");
             case CARRY -> item("carry_module");
             case CHEST_TAGS -> tool("box");
-            case WRIGHTS_CHESTS -> item("storage_chest");
+            case WRIGHTS_CHESTS, CHEST_SPACE_1, CHEST_SPACE_2, CHEST_SPACE_3 -> item("storage_chest");
             case MODULES -> item("controller");
             case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> item("basic_assembler");
             case RESEARCH_LAB -> item("research_lab");

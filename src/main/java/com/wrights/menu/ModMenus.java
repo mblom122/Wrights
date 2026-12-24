@@ -42,6 +42,10 @@ public final class ModMenus {
             "coal_generator",
             () -> IMenuTypeExtension.create((id, inventory, buffer) -> new CoalGeneratorMenu(id, inventory)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<RoleChestMenu>> ROLE_CHEST = MENUS.register(
+            "role_chest",
+            () -> IMenuTypeExtension.create(RoleChestMenu::new));
+
     private ModMenus() {
     }
 }

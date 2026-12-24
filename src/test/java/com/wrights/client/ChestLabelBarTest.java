@@ -127,4 +127,28 @@ class ChestLabelBarTest {
         assertEquals(Key.SAVE, ChestLabelBar.key(ChestLabelBar.KEYPAD_ENTER, true));
         assertEquals(Key.SAVE, ChestLabelBar.key(ChestLabelBar.ESCAPE, true), "Escape leaves the field, and only the next one closes the chest");
     }
+
+    /** The screen of the mod's own chests, six rows high, has the bar above it in every window the game can have. */
+    @Test
+    void theSixRowChestOfTheModLeavesRoomForTheBar() {
+        assertEquals(212, RoleChestLayout.HEIGHT);
+        // The game never makes its screen less than 320 by 240.
+        for (int[] window : new int[][] {{480, 270}, {384, 240}, {320, 240}, {427, 240}, {640, 360}, {320, 255}}) {
+            int left = (window[0] - RoleChestLayout.WIDTH) / 2;
+            int top = RoleChestLayout.top(window[1]);
+            String size = window[0] + " by " + window[1];
+            assertTrue(left >= 0 && left + RoleChestLayout.WIDTH <= window[0], size);
+            assertTrue(top >= ChestLabelBar.ROOM && top + RoleChestLayout.HEIGHT <= window[1], size + ": the chest is at " + top);
+            ChestLabelBar bar = ChestLabelBar.place(left, top, RoleChestLayout.WIDTH, RoleChestLayout.HEIGHT, window[1]);
+            assertTrue(bar != null, size + ": no bar");
+            assertTrue(bar.y() >= 0 && bar.y() + ChestLabelBar.HEIGHT <= top, size + ": the bar is at " + bar.y() + " and the chest at " + top);
+            assertTrue(bar.nameWidth() >= 80, size + ": the name has " + bar.nameWidth());
+        }
+        // In a tall window it stands in the middle, as every chest does.
+        assertEquals((360 - 212) / 2, RoleChestLayout.top(360));
+        assertEquals(ChestLabelBar.ROOM, RoleChestLayout.top(240));
+        // The rows of the picture that are left out lie between the chest's slots and the player's.
+        assertEquals(com.wrights.menu.RoleChestMenu.CHEST_Y + 6 * 18 + 1, RoleChestLayout.CUT_FROM);
+        assertEquals(222 - RoleChestLayout.CUT, RoleChestLayout.HEIGHT);
+    }
 }

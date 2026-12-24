@@ -400,6 +400,22 @@ class ResearchProgressTest {
         assertEquals(1, ResearchLedger.load(oldWorld(player, "mirror"), null).age(player));
     }
 
+    /** An age has more projects now, so the next one asks for more of them. Whoever was past it already stays past it. */
+    @Test
+    void aPlayerWhoReachedAnAgeBeforeItGotMoreProjectsKeepsThatAge() {
+        var player = java.util.UUID.randomUUID();
+        for (int age = 1; age <= 5; age++) {
+            // Seven of the Vector age's projects were enough before Chest Space I; eight are asked for now.
+            var tag = oldWorld(player, "chassis_vector", "rotor_vector", "fabricator_vector", "core_vector", "energy_upgrade_2", "bay_upgrade_2", "assembler_fast_2");
+            tag.getList("players", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0).putInt("age", age);
+            ResearchLedger ledger = ResearchLedger.load(tag, null);
+            assertEquals(age, ledger.age(player), "age " + age);
+            assertEquals(age, ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), null), null).age(player), "age " + age + " after saving");
+            assertFalse(ledger.has(player, ResearchNode.CHEST_SPACE_1));
+            assertEquals(age >= 3, ResearchNode.CHEST_SPACE_1.available(ledger.mask(player).with(ResearchNode.CHEST_TAGS).with(ResearchNode.WRIGHTS_CHESTS), ledger.age(player)));
+        }
+    }
+
     @Test
     void aPlayerFromBeforeTheBasicLabKeepsTheResearchLab() {
         var player = java.util.UUID.randomUUID();
