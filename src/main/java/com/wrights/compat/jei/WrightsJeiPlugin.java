@@ -7,6 +7,7 @@ import java.util.List;
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
+import com.wrights.client.AdvancedAssemblerScreen;
 import com.wrights.client.BlockPickerScreen;
 import com.wrights.client.BlueprintEditScreen;
 import com.wrights.client.BlueprintMapScreen;
@@ -79,12 +80,12 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.RESEARCH_LAB_ITEM.get()), CrystalCategory.TYPE);
     }
 
-    /** Only a Scout has a recipe. The tiers above it that the Basic Assembler builds have a text that says how. */
+    /** Only a Scout has a recipe. The tiers above it have a text that says which assembler makes them, and how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing(WrightsConfig.crystalGrowTicks(), WrightsConfig.crystalGrowerFePerTick())));
-        for (int tier = WrightTier.RANGER; tier <= AssemblyPlan.BASIC_TOP; tier++) {
-            Component text = Component.translatable("jei.wrights.upgrade", Component.translatable(WrightTier.nameKey(tier)),
+        for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {
+            Component text = Component.translatable(tier <= AssemblyPlan.BASIC_TOP ? "jei.wrights.upgrade" : "jei.wrights.upgrade_advanced", Component.translatable(WrightTier.nameKey(tier)),
                     Component.translatable(WrightTier.nameKey(tier - 1)), Component.translatable(PartSlot.CHASSIS.fittedKey(tier)));
             registration.addIngredientInfo(List.of(WrightItem.tierStack(tier), new ItemStack(PartSlot.CHASSIS.item(tier))), VanillaTypes.ITEM_STACK, text);
         }
@@ -118,6 +119,7 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addGuiScreenHandler(WrightsMenuScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(WrightportScreen.class, WrightsJeiScreens::area);
         registration.addGuiScreenHandler(PersonalHangarScreen.class, WrightsJeiScreens::area);
+        registration.addGuiScreenHandler(AdvancedAssemblerScreen.class, WrightsJeiScreens::area);
         registration.addGhostIngredientHandler(BlueprintEditScreen.class, new PreviewGhostHandler<>());
         registration.addGhostIngredientHandler(PlacementScreen.class, new PreviewGhostHandler<>());
         registration.addGhostIngredientHandler(BlueprintMapScreen.class, new PreviewGhostHandler<>());

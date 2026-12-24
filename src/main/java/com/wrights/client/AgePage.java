@@ -153,18 +153,23 @@ final class AgePage {
 
     /** The wright of a tier as it flies, turning slowly. */
     private static void wright(GuiGraphics graphics, int tier, float x, float y, float size, int light) {
+        wright(graphics, tier, x, y, size, light, null);
+    }
+
+    /** The same, or standing still when it is turned to {@code still} degrees. */
+    static void wright(GuiGraphics graphics, int tier, float x, float y, float size, int light, @Nullable Float still) {
         graphics.flush();
         Loadout parts = WrightItem.parts(WrightItem.tierStack(tier));
         double seconds = net.minecraft.Util.getMillis() / 1000.0;
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate(x, y + Math.sin(seconds * 2 + tier) * 1.2, 80F);
+        pose.translate(x, y + (still == null ? Math.sin(seconds * 2 + tier) * 1.2 : 0), 80F);
         pose.scale(size, -size, size);
         pose.mulPose(Axis.XP.rotationDegrees(22F));
-        pose.mulPose(Axis.YP.rotationDegrees((float) (seconds * 24 % 360) + tier * 40));
+        pose.mulPose(Axis.YP.rotationDegrees(still == null ? (float) (seconds * 24 % 360) + tier * 40 : still));
         pose.translate(-0.5F, -0.35F, -0.5F);
         Lighting.setupFor3DItems();
-        WrightModel.render(pose, graphics.bufferSource(), parts, WrightModel.State.idle((float) (seconds * ROTOR_SPIN % 360)), light);
+        WrightModel.render(pose, graphics.bufferSource(), parts, WrightModel.State.idle(still == null ? (float) (seconds * ROTOR_SPIN % 360) : 0F), light);
         graphics.flush();
         pose.popPose();
     }

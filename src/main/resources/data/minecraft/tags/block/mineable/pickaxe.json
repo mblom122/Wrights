@@ -5,6 +5,7 @@
     "wrights:research_lab",
     "wrights:basic_research_lab",
     "wrights:basic_assembler",
+    "wrights:advanced_assembler",
     "wrights:crystal_grower"
   ]
 }

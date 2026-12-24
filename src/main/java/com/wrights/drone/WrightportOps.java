@@ -32,6 +32,11 @@ public final class WrightportOps {
         if (port.owner() == null) {
             port.assignOwner(player.getUUID(), player.getGameProfile().getName());
         }
+        if (action == HangarOps.SEND) {
+            AssemblyTransfers.sendBay(player, CraftDeliveries.Hangar.placed(port.owner(), level.dimension(), menu.pos()), index);
+            open.broadcastChanges();
+            return;
+        }
         CraftDeliveries.push(CraftDeliveries.Hangar.placed(port.owner(), level.dimension(), menu.pos()));
         Swarm next;
         try {

@@ -140,65 +140,75 @@ public final class CraftDeliveries {
     }
 
     private static int deliver(ServerPlayer player, Delivery delivery) {
-        if (delivery.hangar.placed()) {
-            return deliverPlaced(player, delivery);
+        Hangar hangar = delivery.hangar;
+        if (!loaded(player.getServer(), hangar)) {
+            return 0;
         }
-        return deliverPersonal(player, delivery);
+        Swarm swarm = swarmAt(player, hangar);
+        if (swarm == null) {
+            return CANCELLED;
+        }
+        int room = room(player, hangar.owner, swarm);
+        if (room <= 0) {
+            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
+            return CANCELLED;
+        }
+        List<ItemStack> delivered = pull(player, delivery, Math.min(room, delivery.remaining));
+        if (delivered.isEmpty()) {
+            return 0;
+        }
+        dockAt(player, hangar, delivered);
+        HangarDock.show(player, hangar, delivered.stream().map(WrightItem::parts).toList());
+        Messages.actionBar(player, "message.wrights.wrights_added", delivered.size());
+        return delivered.size();
     }
 
-    private static int deliverPersonal(ServerPlayer player, Delivery delivery) {
-        Hangar hangar = delivery.hangar;
+    /** False for a placed port whose chunk is not loaded. */
+    static boolean loaded(MinecraftServer server, Hangar hangar) {
+        ServerLevel level = hangar.placed() ? server.getLevel(hangar.dimension) : null;
+        return level == null || level.isLoaded(hangar.pos);
+    }
+
+    /** What is in that port now, or null when it is gone, not loaded or someone else's. */
+    @Nullable
+    static Swarm swarmAt(ServerPlayer player, Hangar hangar) {
+        if (hangar.placed()) {
+            WrightportBlockEntity port = portAt(player, hangar);
+            return port == null ? null : port.swarm();
+        }
         ItemStack stack = WrightportPlaces.stack(player, hangar.kind, hangar.index);
-        if (!(stack.getItem() instanceof PersonalWrightportItem)) {
-            return CANCELLED;
-        }
-        Swarm swarm = Swarm.from(stack);
-        int room = room(player, hangar.owner, swarm);
-        if (room <= 0) {
-            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
-            return CANCELLED;
-        }
-        List<ItemStack> delivered = pull(player, delivery, Math.min(room, delivery.remaining));
-        if (delivered.isEmpty()) {
-            return 0;
-        }
-        Swarm next = dock(swarm, delivered);
-        WrightportPlaces.write(player, hangar.kind, hangar.index, next);
-        ManageLock.hold(player, hangar.kind, hangar.index);
-        HangarDock.show(player, hangar, delivered.stream().map(WrightItem::parts).toList());
-        Messages.actionBar(player, "message.wrights.wrights_added", delivered.size());
-        return delivered.size();
+        return stack.getItem() instanceof PersonalWrightportItem ? Swarm.from(stack) : null;
     }
 
-    private static int deliverPlaced(ServerPlayer player, Delivery delivery) {
-        Hangar hangar = delivery.hangar;
+    @Nullable
+    private static WrightportBlockEntity portAt(ServerPlayer player, Hangar hangar) {
         ServerLevel level = player.getServer().getLevel(hangar.dimension);
-        if (level == null) {
-            return CANCELLED;
+        return level != null && level.isLoaded(hangar.pos) && level.getBlockEntity(hangar.pos) instanceof WrightportBlockEntity port
+                && java.util.Objects.equals(hangar.owner, port.owner()) ? port : null;
+    }
+
+    /** Puts these wrights in the port, as many as it has room for. Returns how many that were. */
+    static int dockAt(ServerPlayer player, Hangar hangar, List<ItemStack> wrights) {
+        Swarm swarm = swarmAt(player, hangar);
+        int count = swarm == null ? 0 : Math.min(wrights.size(), room(player, hangar.owner, swarm));
+        if (count > 0) {
+            write(player, hangar, dock(swarm, wrights.subList(0, count)));
         }
-        if (!level.isLoaded(hangar.pos)) {
-            return 0;
+        return count;
+    }
+
+    /** Changes what is in a port that {@link #swarmAt} found. */
+    static void write(ServerPlayer player, Hangar hangar, Swarm swarm) {
+        if (hangar.placed()) {
+            WrightportBlockEntity port = portAt(player, hangar);
+            if (port != null) {
+                port.setSwarm(swarm);
+                PlacedPortManage.swarm(player, hangar.dimension.location().toString(), hangar.pos);
+            }
+        } else {
+            WrightportPlaces.write(player, hangar.kind, hangar.index, swarm);
+            ManageLock.hold(player, hangar.kind, hangar.index);
         }
-        if (!(level.getBlockEntity(hangar.pos) instanceof WrightportBlockEntity port)
-                || !java.util.Objects.equals(hangar.owner, port.owner())) {
-            return CANCELLED;
-        }
-        Swarm swarm = port.swarm();
-        int room = room(player, hangar.owner, swarm);
-        if (room <= 0) {
-            Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
-            return CANCELLED;
-        }
-        List<ItemStack> delivered = pull(player, delivery, Math.min(room, delivery.remaining));
-        if (delivered.isEmpty()) {
-            return 0;
-        }
-        Swarm next = dock(swarm, delivered);
-        port.setSwarm(next);
-        PlacedPortManage.swarm(player, hangar.dimension.location().toString(), hangar.pos);
-        HangarDock.show(player, hangar, delivered.stream().map(WrightItem::parts).toList());
-        Messages.actionBar(player, "message.wrights.wrights_added", delivered.size());
-        return delivered.size();
     }
 
     private static int room(ServerPlayer player, UUID owner, Swarm swarm) {

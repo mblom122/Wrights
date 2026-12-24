@@ -81,6 +81,17 @@ public final class HangarDock {
         spawn(player, level, hangar, null, tiers);
     }
 
+    /** Lets one wright fly in to its port, without opening the hangar afterwards. */
+    public static void flyIn(ServerPlayer player, CraftDeliveries.Hangar hangar, Loadout parts) {
+        ServerLevel level = hangar.placed() ? player.getServer().getLevel(hangar.dimension()) : player.serverLevel();
+        if (level != null) {
+            DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
+            drone.setParts(parts);
+            drone.dockIn(player, hangar.pos(), 0, 1);
+            level.addFreshEntity(drone);
+        }
+    }
+
     private static void spawn(ServerPlayer player, ServerLevel level, CraftDeliveries.Hangar hangar,
             @Nullable BlockPos port, List<Loadout> tiers) {
         REOPEN.remove(player.getUUID());

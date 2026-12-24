@@ -75,6 +75,15 @@ public class WrightsMod {
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.RESEARCH_LAB.get(),
                 (lab, side) -> lab.pipes());
+        // New parts go in and finished wrights come out, by pipe or hopper.
+        event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK,
+                ModBlockEntities.ADVANCED_ASSEMBLER.get(),
+                (assembler, side) -> assembler.pipes(side));
+        event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK,
+                ModBlockEntities.ADVANCED_ASSEMBLER.get(),
+                (assembler, side) -> assembler.energy());
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.BASIC_RESEARCH_LAB.get(),

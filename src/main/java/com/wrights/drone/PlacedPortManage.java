@@ -56,6 +56,12 @@ public final class PlacedPortManage {
         if (port.owner() == null) {
             port.assignOwner(player.getUUID(), player.getGameProfile().getName());
         }
+        if (action == HangarOps.SEND) {
+            AssemblyTransfers.sendBay(player, CraftDeliveries.Hangar.placed(port.owner(), port.getLevel().dimension(), pos), unit);
+            sendSwarm(player, dimension, pos, false, port.swarm());
+            sync(player);
+            return;
+        }
         CraftDeliveries.push(CraftDeliveries.Hangar.placed(port.owner(), port.getLevel().dimension(), pos));
         Swarm next;
         try {

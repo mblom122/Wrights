@@ -69,7 +69,11 @@ public enum ResearchNode {
     BAY_UPGRADE_3("bay_upgrade_3", Branch.PORTS, 4, Group.BAY_UPGRADE, 3, 20, BAY_UPGRADE_2),
 
     /** The Research Lab, which projects from the Vector age on are done in. Last, so the others keep their places in the done mask. */
-    RESEARCH_LAB("research_lab", Branch.WRIGHTS, 2, Group.TOOLS, 0, 12, FABRICATOR_RANGER, CORE_RANGER);
+    RESEARCH_LAB("research_lab", Branch.WRIGHTS, 2, Group.TOOLS, 0, 12, FABRICATOR_RANGER, CORE_RANGER),
+
+    /** The Advanced Assembler, and how fast it works. */
+    ADVANCED_ASSEMBLER("advanced_assembler", Branch.WRIGHTS, 4, Group.TOOLS, 0, 16, CHASSIS_VECTOR),
+    ASSEMBLER_HYPER("assembler_hyper", Branch.WRIGHTS, 5, Group.TOOLS, 0, 24, ADVANCED_ASSEMBLER, CHASSIS_APEX);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {

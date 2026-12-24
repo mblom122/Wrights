@@ -1,0 +1,99 @@
+package com.wrights.client;
+
+import com.wrights.drone.WrightTier;
+import com.wrights.menu.AdvancedAssemblerMenu;
+
+/**
+ * Where things are on the Advanced Assembler's screen. The slots in the middle have one size, so on a small window the wright
+ * and the heights give way first, and then the columns beside it.
+ */
+record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep, int tierHeight, Area queue, Area view, int tilesY, int statusY) {
+    private static final int WIDTH = 448;
+    private static final int LEAST_WIDTH = 316;
+    private static final int LEAST_HEIGHT = 234;
+    static final int TILE_W = 47;
+    static final int TILE_H = 50;
+    static final int STATUS_H = 44;
+    static final int TAB_W = 59;
+    static final int TAB_H = 18;
+    static final int TABS_Y = 23;
+    static final int RUNNING_H = 47;
+    static final int WAITING_H = 37;
+    static final int CARD_GAP = 3;
+    static final int QUEUE_HEAD = 15;
+
+    record Area(int x, int y, int w, int h) {
+        boolean has(double px, double py) {
+            return px >= x && py >= y && px < x + w && py < y + h;
+        }
+
+        int right() {
+            return x + w;
+        }
+
+        int bottom() {
+            return y + h;
+        }
+    }
+
+    static AdvancedAssemblerLayout of(int width, int height) {
+        int w = Math.clamp(width - 4, LEAST_WIDTH, WIDTH);
+        int h = Math.clamp(height - 4, LEAST_HEIGHT, AdvancedAssemblerMenu.HEIGHT);
+        int x = (width - w) / 2;
+        int y = (height - h) / 2;
+        float wide = (float) (w - LEAST_WIDTH) / (WIDTH - LEAST_WIDTH);
+        int edge = 5 + Math.round(10 * wide);
+        int gap = 4 + Math.round(5 * wide);
+        int end = 5 + Math.round(11 * wide);
+        int sides = w - AdvancedAssemblerMenu.WIDTH - edge - 2 * gap - end;
+        int left = Math.round(sides * 0.465F);
+        int middle = x + edge + left + gap;
+        int right = middle + AdvancedAssemblerMenu.WIDTH + gap;
+        int tierHeight = Math.min(34, (h - 42 - 14) / WrightTier.APEX - 4);
+        int status = y + h - 16 - STATUS_H;
+        int tiles = status - 5 - TILE_H;
+        int buttons = y + h - 66;
+        return new AdvancedAssemblerLayout(new Area(x, y, w, h), middle, new Area(x + edge, y + 42, left, h - 56), tierHeight + 4, tierHeight,
+                new Area(right, y + 26, x + w - end - right, buttons - 6 - y - 26),
+                new Area(middle, y + TABS_Y + TAB_H + 4, AdvancedAssemblerMenu.WIDTH, tiles - 3 - (y + TABS_Y + TAB_H + 4)), tiles, status);
+    }
+
+    Area tier(int tier) {
+        return new Area(tiers.x, tiers.y + (tier - 1) * tierStep, tiers.w, tierHeight);
+    }
+
+    Area tab(int index) {
+        return new Area(middle + index * (TAB_W + 3), panel.y + TABS_Y, TAB_W, TAB_H);
+    }
+
+    Area tile(int index) {
+        return new Area(middle + index * (AdvancedAssemblerMenu.WIDTH - TILE_W) / 3, tilesY, TILE_W, TILE_H);
+    }
+
+    /** The finished wright that an upgrade needs. */
+    Area below() {
+        return new Area(middle, view.y, 48, 40);
+    }
+
+    Area status() {
+        return new Area(middle, statusY, AdvancedAssemblerMenu.WIDTH, STATUS_H);
+    }
+
+    Area fewer() {
+        return new Area(queue.x, queue.bottom() + 6, Math.min(29, queue.w / 4), 21);
+    }
+
+    Area more() {
+        Area fewer = fewer();
+        return new Area(queue.right() - fewer.w, fewer.y, fewer.w, fewer.h);
+    }
+
+    Area build() {
+        return new Area(queue.x, fewer().bottom() + 5, queue.w, 26);
+    }
+
+    /** What the cards of the queue scroll in. */
+    Area cards() {
+        return new Area(queue.x + 5, queue.y + QUEUE_HEAD, queue.w - 10, queue.h - QUEUE_HEAD - 3);
+    }
+}

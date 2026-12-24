@@ -20,6 +20,25 @@ public interface DigitalAccess {
 
     boolean online(ServerLevel level, GlobalPos pos);
 
+    /** What is wrong with a link that the player has to put right in the world. */
+    enum Trouble {
+        NONE,
+        /** An access point that is joined to nothing. */
+        UNWIRED,
+        /** A network that gets no power, so its storage is shut. */
+        UNPOWERED;
+
+        /** End of the text keys for it. */
+        public String key() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /** What is wrong there, or NONE when it works or is gone. It is not {@link #online} with any of these. */
+    default Trouble trouble(ServerLevel level, GlobalPos pos) {
+        return Trouble.NONE;
+    }
+
     /** Visits stored item variants once. Does not include fluids or craftable-only entries. */
     void forEachStored(ServerLevel level, GlobalPos pos, ObjLongConsumer<Item> visitor);
 
@@ -35,6 +54,9 @@ public interface DigitalAccess {
     }
 
     boolean craftable(ServerLevel level, GlobalPos pos, Item item);
+
+    /** Whether the network is making some of the item now, or planning to. */
+    boolean crafting(ServerLevel level, GlobalPos pos, Item item);
 
     /** Asks the network to autocraft {@code amount} of the item into storage. */
     boolean requestCraft(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, long amount);

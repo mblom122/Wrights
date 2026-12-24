@@ -1,0 +1,539 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import com.wrights.drone.AssemblyPlan;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.UpgradePlan;
+
+/**
+ * Who does what, and when, while the Advanced Assembler builds a wright or takes one up a tier: the way of each of the four
+ * arms, the parts they carry and the welds. All times are shares of the job, so the two speeds differ only in the order.
+ * New parts come down out of the teleport over the wright, and old ones leave up through it. In the model's pixels.
+ */
+final class CellPlan {
+    /** Size of a wright against its chassis model, and the point it is worked on and turned about: on the line from its tail to its nose. */
+    private static final float SCALE = 0.4F;
+    static final Vector3f MIDDLE = new Vector3f(8.0F, 9.66F, 8.9F);
+    private static final Vector3f AXIS = new Vector3f(8.0F, 6.8F, 8.0F);
+    /** Its ends, in chassis pixels. The second arm takes the tail and the fourth the nose. */
+    static final Vector3f TAIL = new Vector3f(8.0F, 6.8F, 12.0F);
+    static final Vector3f NOSE = new Vector3f(8.0F, 6.8F, 4.0F);
+    /** It lies along the line between those two arms. */
+    private static final float YAW = (float) Math.toDegrees(Math.atan2(
+            CellArm.ARMS.get(1).shoulder().x - CellArm.ARMS.get(3).shoulder().x, CellArm.ARMS.get(1).shoulder().z - CellArm.ARMS.get(3).shoulder().z));
+    private static final float LIFT = 5.0F;
+    static final AssemblyPlan.Turn ON_ITS_FEET = new AssemblyPlan.Turn(0.0F, 0.0F);
+    static final AssemblyPlan.Turn ON_ITS_BACK = new AssemblyPlan.Turn(1.0F, 0.0F);
+
+    /** Where parts change between the teleport and a hand, how high the teleport is, and where the first arm holds a part that must wait. */
+    private static final float HAND_OVER = 13.0F;
+    static final float TELEPORT = 21.6F;
+    private static final Vector3f ASIDE = new Vector3f(3.6F, 12.5F, 15.2F);
+    private static final float CLEAR = 1.4F;
+    /** The core sinks into the chassis; the hand holds it this far over its top. */
+    private static final float CORE_HELD = 0.25F;
+    /** Gap between a part and the tip that solders it, and how that hand is held. */
+    private static final float BESIDE = 0.35F;
+    private static final float FOOT = 0.6F;
+    private static final float SLANTED = 140.0F;
+    private static final float SWAY = 0.12F;
+
+    enum Kind {
+        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD;
+
+        boolean old() {
+            return this == OLD_BODY || this == OLD_CORE || this == OLD_HEAD;
+        }
+    }
+
+    /**
+     * A part on its way on or off.
+     *
+     * @param grip where the hand holds it while it is in its place on the wright
+     * @param first when a new part comes into the teleport, or an old one is taken by the hand
+     * @param second when the hand has a new part, or lets go of an old one
+     * @param third when a new part is in its place, or an old one is gone
+     * @param meets where the hand and the teleport meet: the grip point there
+     */
+    record Piece(Kind kind, int rotor, int arm, Vector3f grip, float first, float second, float third, Vector3f meets) {
+        AssemblyPlan.Turn held() {
+            return kind == Kind.HEAD || kind == Kind.OLD_HEAD ? ON_ITS_BACK : ON_ITS_FEET;
+        }
+
+        boolean on(float progress) {
+            return kind.old() ? progress < first : progress >= third;
+        }
+
+        boolean loose(float progress) {
+            return progress >= first && progress < third;
+        }
+    }
+
+    /** An arm soldering at a point. */
+    record Weld(int arm, float begins, float ends, Vector3f at) {
+    }
+
+    private record Key(int old, int tier, boolean hyper) {
+    }
+
+    private static final Map<Key, CellPlan> PLANS = new HashMap<>();
+
+    final int old;
+    final int tier;
+    final List<Piece> pieces = new ArrayList<>();
+    final List<Weld> welds = new ArrayList<>();
+    /** For each arm: time, turn about the shoulder, distance from it, height, pitch, twist. */
+    private final List<List<float[]>> ways = new ArrayList<>();
+    /** When the wright is turned over and back: begins, lasts. */
+    private float[] over;
+    private float[] back;
+    /** Built from this mesh; another one means that resources were reloaded. */
+    private final DroneMesh body;
+
+    /** What an arm takes to get out of the way. */
+    private final float away;
+
+    private CellPlan(int old, int tier, boolean hyper, DroneMesh body) {
+        this.away = hyper ? 0.05F : 0.035F;
+        this.old = old;
+        this.tier = tier;
+        this.body = body;
+        for (CellArm arm : CellArm.ARMS) {
+            ways.add(new ArrayList<>());
+            add(ways.size() - 1, 0.0F, arm.waiting());
+        }
+        if (old > 0) {
+            upgrade(hyper);
+        } else {
+            build(hyper);
+        }
+        for (int arm = 0; arm < ways.size(); arm++) {
+            if (last(arm) < 1.0F) {
+                add(arm, Math.min(1.0F, last(arm) + away), CellArm.ARMS.get(arm).waiting());
+                waits(arm, 1.0F);
+            }
+        }
+    }
+
+    /** The plan for a job; {@code old} is 0 for a new wright. Null until resources load. */
+    @Nullable
+    static CellPlan of(int old, int tier, boolean hyper) {
+        DroneMesh body = DroneMeshes.get(tier, DroneMeshes.BODY);
+        if (body == null) {
+            return null;
+        }
+        Key key = new Key(old, tier, hyper);
+        CellPlan plan = PLANS.get(key);
+        if (plan == null || plan.body != body) {
+            plan = new CellPlan(old, tier, hyper, body);
+            PLANS.put(key, plan);
+        }
+        return plan;
+    }
+
+    // ------------------------------------------------------------------ the two jobs
+
+    private void build(boolean hyper) {
+        if (hyper) {
+            rotorsTogether(0.204F, 0.219F);
+            fit(core(), 2, 3, 0.43F, 0.18F);
+            Piece head = fetchAside(Kind.HEAD, 0.555F, 0.07F, 0.672F, 0.204F);
+            turnOver(0.606F, 0.146F);
+            fitHead(head, 0.672F, 0.204F);
+            turnBack(0.854F, 0.146F);
+            return;
+        }
+        fit(rotor(0), 0, 3, 0.151F, 0.134F);
+        fit(rotor(3), 2, 1, 0.252F, 0.134F);
+        fit(rotor(2), 0, 1, 0.353F, 0.134F);
+        fit(rotor(1), 2, 3, 0.454F, 0.134F);
+        fit(core(), 2, 3, 0.584F, 0.112F);
+        Piece head = fetchAside(Kind.HEAD, 0.655F, 0.055F, 0.752F, 0.135F);
+        turnOver(0.689F, 0.126F);
+        fitHead(head, 0.752F, 0.135F);
+        turnBack(0.874F, 0.126F);
+    }
+
+    private void upgrade(boolean hyper) {
+        // The first arm holds the new core ready while the third lifts the old skin off.
+        Piece core = fetchAside(Kind.CORE, 0.005F, 0.085F, 0.2F, 0.095F);
+        takeOff(Kind.OLD_BODY, 2, 0.065F, 0.105F);
+        takeOff(Kind.OLD_CORE, 1, 0.155F, 0.09F);
+        place(core, 0.2F, 0.095F, 2);
+        // Both side panels at once, each soldered by an arm of its own, and the hood over them.
+        fit(panel(Kind.LEFT), 0, 1, 0.295F, 0.11F);
+        fit(panel(Kind.RIGHT), 2, 3, 0.295F, 0.11F);
+        fit(panel(Kind.HOOD), 2, 3, 0.4F, 0.09F);
+        if (hyper) {
+            rotorsTogether(0.485F, 0.13F);
+        } else {
+            fit(rotor(0), 0, 3, 0.463F, 0.082F);
+            fit(rotor(3), 2, 1, 0.49F, 0.085F);
+            fit(rotor(2), 0, 1, 0.545F, 0.082F);
+            fit(rotor(1), 2, 3, 0.575F, 0.085F);
+        }
+        Piece head = fetchAside(Kind.HEAD, 0.63F, 0.062F, 0.82F, 0.085F);
+        turnOver(0.67F, 0.115F);
+        takeOff(Kind.OLD_HEAD, 2, 0.77F, 0.09F);
+        fitHead(head, 0.82F, 0.085F);
+        turnBack(0.895F, 0.105F);
+    }
+
+    // ------------------------------------------------------------------ where things are
+
+    /** From a wright's chassis pixels to the block's. */
+    static Matrix4f matrix(AssemblyPlan.Turn turn) {
+        return new Matrix4f().translate(MIDDLE.x, MIDDLE.y + turn.lift() * LIFT, MIDDLE.z).rotateY((float) Math.toRadians(YAW))
+                .rotateZ((float) Math.PI * turn.over()).scale(SCALE).translate(-AXIS.x, -AXIS.y, -AXIS.z);
+    }
+
+    AssemblyPlan.Turn turn(float progress) {
+        if (progress < back[0]) {
+            return AssemblyPlan.turning(Math.clamp((progress - over[0]) / over[1], 0.0F, 1.0F));
+        }
+        AssemblyPlan.Turn turn = AssemblyPlan.turning(Math.clamp((progress - back[0]) / back[1], 0.0F, 1.0F));
+        return new AssemblyPlan.Turn(1.0F - turn.over(), turn.lift());
+    }
+
+    /** Whether the second and the fourth arm hold the wright. */
+    boolean gripped(float progress) {
+        return gripped(progress, over) || gripped(progress, back);
+    }
+
+    private static boolean gripped(float progress, float[] turn) {
+        float step = (progress - turn[0]) / turn[1];
+        return step >= AssemblyPlan.GRIPPED && step <= AssemblyPlan.RELEASED;
+    }
+
+    float[] tip(int arm, float progress) {
+        float[] tip = way(arm, progress);
+        if (arm % 2 == 1 && gripped(progress)) {
+            tip[1] += turn(progress).lift() * LIFT;
+        }
+        for (Weld weld : welds) {
+            if (weld.arm == arm && progress > weld.begins && progress < weld.ends) {
+                float t = (progress - weld.begins) / (weld.ends - weld.begins);
+                float sway = SWAY * (float) Math.sin(Math.PI * t);
+                tip[0] += sway * (float) Math.sin(t * 18.0F);
+                tip[2] += sway * (float) Math.cos(t * 13.0F);
+            }
+        }
+        return tip;
+    }
+
+    /** Degrees a hand is rolled round its own length: with the wright it turns, or so that what it holds keeps facing one way. */
+    float roll(int arm, float progress) {
+        if (arm % 2 == 1) {
+            return (arm == 1 ? -180.0F : 180.0F) * turn(progress).over();
+        }
+        CellArm it = CellArm.ARMS.get(arm);
+        float[] tip = tip(arm, progress);
+        float[] waiting = it.waiting();
+        return CellArm.near(it.bearing(tip[0], tip[2]) - it.bearing(waiting[0], waiting[2]));
+    }
+
+    /** From chassis pixels to the block's for a part on its way. */
+    Matrix4f loose(Piece piece, float progress) {
+        float through = 0.0F;
+        Vector3f at;
+        if (piece.kind.old() ? progress < piece.second : progress >= piece.second) {
+            at = CellArm.point(tip(piece.arm, progress));
+        } else {
+            float t = piece.kind.old() ? (progress - piece.second) / (piece.third - piece.second)
+                    : 1.0F - arrived(piece, progress);
+            through = ease(t);
+            at = new Vector3f(piece.meets).lerp(new Vector3f(MIDDLE.x, TELEPORT, MIDDLE.z), through);
+        }
+        float size = Math.clamp((1.0F - through) * 4.0F, 0.02F, 1.0F);
+        return new Matrix4f().translate(at).scale(size).translate(-piece.grip.x, -piece.grip.y, -piece.grip.z).mul(matrix(piece.held()));
+    }
+
+    /** A new part is down before the hand comes over it. */
+    private static float arrived(Piece piece, float progress) {
+        return Math.clamp((progress - piece.first) / (piece.second - piece.first) / 0.75F, 0.0F, 1.0F);
+    }
+
+    /** 0 to 1: how much passes through the teleport now. */
+    float teleporting(float progress) {
+        float most = 0.0F;
+        for (Piece piece : pieces) {
+            float from = piece.kind.old() ? piece.second : piece.first;
+            float to = piece.kind.old() ? piece.third : piece.second;
+            if (progress > from && progress < to) {
+                most = Math.max(most, (float) Math.sin(Math.PI * (progress - from) / (to - from)));
+            }
+        }
+        return most;
+    }
+
+    // ------------------------------------------------------------------ parts and where they are held
+
+    /** A part before it is known who carries it when: where it is held, and where and from which side it is soldered. */
+    private record Part(Kind kind, int rotor, Vector3f grip, float[] box) {
+    }
+
+    private Part rotor(int rotor) {
+        return part(Kind.ROTOR, PartSlot.ROTOR, tier, rotor, ON_ITS_FEET);
+    }
+
+    private Part core() {
+        return part(Kind.CORE, PartSlot.CORE, tier, 0, ON_ITS_FEET);
+    }
+
+    private static Part part(Kind kind, PartSlot slot, int tier, int rotor, AssemblyPlan.Turn turn) {
+        float[] box = WrightModel.partBounds(slot, tier, rotor);
+        Vector3f grip = BenchLayout.top(BenchLayout.box(box, matrix(turn)), slot == PartSlot.CORE);
+        return new Part(kind, rotor, grip, box);
+    }
+
+    private Part panel(Kind kind) {
+        int piece = kind.ordinal() - Kind.LEFT.ordinal();
+        return new Part(kind, piece, matrix(ON_ITS_FEET).transformPosition(new Vector3f(BenchUpgrade.GRIPS[piece])), null);
+    }
+
+    private Part known(Kind kind) {
+        return switch (kind) {
+            case CORE -> core();
+            case HEAD -> part(kind, PartSlot.FABRICATOR, tier, 0, ON_ITS_BACK);
+            case OLD_CORE -> part(kind, PartSlot.CORE, old, 0, ON_ITS_FEET);
+            case OLD_HEAD -> part(kind, PartSlot.FABRICATOR, old, 0, ON_ITS_BACK);
+            default -> new Part(kind, 0, matrix(ON_ITS_FEET).transformPosition(new Vector3f(BenchUpgrade.BODY_GRIP)), null);
+        };
+    }
+
+    /** Where arm {@code by} solders a part: on the side of it that faces that arm. */
+    private Vector3f seam(Part part, int by) {
+        // The panels are soldered at the end of the body that this arm is at.
+        if (part.box == null) {
+            float x = part.kind == Kind.LEFT ? 6.0F : part.kind == Kind.RIGHT ? 10.0F : 8.0F;
+            return matrix(ON_ITS_FEET).transformPosition(new Vector3f(x, 7.75F, by == 1 ? 12.6F : 3.6F));
+        }
+        if (part.kind == Kind.CORE) {
+            // At its foot: from the nose, or from the side for the third arm.
+            float beside = BESIDE / SCALE;
+            float y = part.box[1] + FOOT / SCALE;
+            return matrix(ON_ITS_FEET).transformPosition(by == 2 ? new Vector3f(part.box[3] + beside, y, 8.0F) : new Vector3f(8.0F, y, part.box[2] - beside));
+        }
+        boolean head = part.kind == Kind.HEAD;
+        Matrix4f on = matrix(head ? ON_ITS_BACK : ON_ITS_FEET);
+        Vector3f middle = on.transformPosition(new Vector3f((part.box[0] + part.box[3]) / 2.0F, (part.box[1] + part.box[4]) / 2.0F, (part.box[2] + part.box[5]) / 2.0F));
+        Vector3f shoulder = CellArm.ARMS.get(by).shoulder();
+        Vector3f out = new Vector3f(shoulder.x - middle.x, 0.0F, shoulder.z - middle.z)
+                .normalize((part.box[5] - part.box[2]) / 2.0F * SCALE + BESIDE);
+        return middle.add(out);
+    }
+
+    // ------------------------------------------------------------------ what the arms do
+
+    /** Arm {@code arm} fetches a part from the teleport and sets it in its place, where {@code by} solders it on. */
+    private void fit(Part part, int arm, int by, float begins, float lasts) {
+        Vector3f meets = part.box == null || arm == by ? new Vector3f(part.grip.x, HAND_OVER, part.grip.z) : new Vector3f(MIDDLE.x, HAND_OVER, MIDDLE.z);
+        fetch(arm, meets, begins, lasts);
+        place(new Piece(part.kind, part.rotor, arm, part.grip, begins - 0.1F * lasts, begins + 0.24F * lasts, 0.0F, meets), begins, lasts, by, part);
+    }
+
+    private void rotorsTogether(float begins, float lasts) {
+        int[] arms = {0, 3, 1, 2};
+        for (int rotor = 0; rotor < arms.length; rotor++) {
+            fit(rotor(rotor), arms[rotor], arms[rotor], begins, lasts);
+            if (arms[rotor] % 2 == 1) {
+                // The first or the third fetches the next part, and needs the room.
+                add(arms[rotor], begins + lasts + 0.035F, CellArm.ARMS.get(arms[rotor]).waiting());
+            }
+        }
+    }
+
+    /** The hand comes over the part when that is down, and takes hold of it. */
+    private void fetch(int arm, Vector3f meets, float begins, float lasts) {
+        waits(arm, begins);
+        go(arm, begins + 0.17F * lasts, meets.x, meets.y + 0.9F, meets.z);
+        go(arm, begins + 0.24F * lasts, meets);
+        go(arm, begins + 0.28F * lasts, meets);
+    }
+
+    /** The first arm fetches a part before there is room for it, and holds it out of the way. */
+    private Piece fetchAside(Kind kind, float begins, float lasts, float fitted, float fitting) {
+        Part part = known(kind);
+        Vector3f meets = new Vector3f(MIDDLE.x, HAND_OVER, MIDDLE.z);
+        waits(0, begins);
+        go(0, begins + 0.38F * lasts, meets.x, meets.y + 0.9F, meets.z);
+        go(0, begins + 0.5F * lasts, meets);
+        go(0, begins + 0.55F * lasts, meets);
+        go(0, begins + lasts, ASIDE);
+        go(0, Math.max(begins + lasts, fitted + 0.2F * fitting), ASIDE);
+        return new Piece(kind, 0, 0, part.grip, Math.max(0.001F, begins - 0.1F * lasts), begins + 0.5F * lasts, 0.0F, meets);
+    }
+
+    private void place(Piece piece, float begins, float lasts, int by) {
+        place(piece, begins, lasts, by, known(piece.kind));
+    }
+
+    /** From wherever the hand holds the part to its place; it lets go when the part is soldered on. */
+    private void place(Piece piece, float begins, float lasts, int by, Part part) {
+        Vector3f grip = piece.grip;
+        float sits = begins + 0.62F * lasts;
+        float soldered = begins + 0.9F * lasts;
+        go(piece.arm, begins + 0.5F * lasts, grip.x, grip.y + CLEAR, grip.z);
+        go(piece.arm, sits, grip);
+        pieces.add(new Piece(piece.kind, piece.rotor, piece.arm, grip, piece.first, piece.second, sits, piece.meets));
+        if (piece.kind == Kind.CORE) {
+            // It sinks into the body and stays there, so the hand makes room for the one that solders.
+            go(piece.arm, begins + 0.65F * lasts, grip);
+            go(piece.arm, begins + 0.74F * lasts, grip.x, grip.y + CLEAR, grip.z);
+            add(piece.arm, begins + 0.82F * lasts, CellArm.ARMS.get(piece.arm).waiting());
+            solder(by, seam(part, by), CellArm.DOWN, begins + 0.83F * lasts, begins + 0.95F * lasts, lasts);
+            return;
+        }
+        if (by == piece.arm) {
+            welds.add(new Weld(by, sits, soldered, grip));
+        } else {
+            solder(by, seam(part, by), SLANTED, begins + 0.64F * lasts, soldered, lasts);
+        }
+        go(piece.arm, soldered, grip);
+        if (piece.kind == Kind.HEAD) {
+            // The wright is lifted right after this.
+            add(piece.arm, soldered + away, CellArm.ARMS.get(piece.arm).waiting());
+        } else {
+            go(piece.arm, begins + lasts, grip.x, grip.y + CLEAR, grip.z);
+        }
+    }
+
+    private void fitHead(Piece head, float begins, float lasts) {
+        place(head, begins, lasts, 2);
+    }
+
+    private void solder(int arm, Vector3f at, float pitch, float begins, float ends, float lasts) {
+        CellArm it = CellArm.ARMS.get(arm);
+        Vector3f off = ArmReach.along(new Vector3f(at), it.bearing(at.x, at.z), pitch, -1.6F);
+        waits(arm, begins - 0.3F * lasts);
+        add(arm, begins - 0.08F * lasts, off, pitch, 0.0F);
+        add(arm, begins, at, pitch, 0.0F);
+        add(arm, ends, at, pitch, 0.0F);
+        add(arm, ends + 0.08F * lasts, off, pitch, 0.0F);
+        welds.add(new Weld(arm, begins, ends, at));
+    }
+
+    /** An old part is lifted off into the teleport, which draws it up. */
+    private void takeOff(Kind kind, int arm, float begins, float lasts) {
+        Part part = known(kind);
+        Vector3f grip = part.grip;
+        Vector3f meets = new Vector3f(grip.x, HAND_OVER, grip.z);
+        waits(arm, begins);
+        go(arm, begins + 0.25F * lasts, grip.x, grip.y + CLEAR, grip.z);
+        go(arm, begins + 0.35F * lasts, grip);
+        go(arm, begins + 0.4F * lasts, grip);
+        go(arm, begins + 0.65F * lasts, meets);
+        go(arm, begins + 0.68F * lasts, meets);
+        add(arm, begins + lasts, CellArm.ARMS.get(arm).waiting());
+        pieces.add(new Piece(kind, 0, arm, grip, begins + 0.4F * lasts, begins + 0.65F * lasts, begins + lasts, meets));
+    }
+
+    private void turnOver(float begins, float lasts) {
+        over = new float[] {begins, lasts};
+        turns(begins, lasts);
+    }
+
+    private void turnBack(float begins, float lasts) {
+        back = new float[] {begins, lasts};
+        turns(begins, lasts);
+    }
+
+    /** The second and the fourth arm take one end each, level and along the wright, and let go again. */
+    private void turns(float begins, float lasts) {
+        for (int arm = 1; arm < 4; arm += 2) {
+            Vector3f grip = matrix(ON_ITS_FEET).transformPosition(new Vector3f(arm == 1 ? TAIL : NOSE));
+            float along = arm == 1 ? YAW + 180.0F : YAW;
+            Vector3f behind = ArmReach.along(new Vector3f(grip), along, CellArm.LEVEL, -1.3F);
+            Vector3f above = new Vector3f(behind).add(0.0F, 1.6F, 0.0F);
+            waits(arm, begins);
+            level(arm, begins + 0.15F * lasts, above, along);
+            level(arm, begins + 0.2F * lasts, behind, along);
+            level(arm, begins + AssemblyPlan.GRIPPED * lasts, grip, along);
+            level(arm, begins + AssemblyPlan.RELEASED * lasts, grip, along);
+            level(arm, begins + 0.86F * lasts, behind, along);
+            level(arm, begins + 0.91F * lasts, above, along);
+            add(arm, begins + lasts, CellArm.ARMS.get(arm).waiting());
+        }
+    }
+
+    // ------------------------------------------------------------------ the ways of the arms
+
+    private void level(int arm, float time, Vector3f at, float yaw) {
+        add(arm, time, at, CellArm.LEVEL, CellArm.near(yaw - CellArm.ARMS.get(arm).bearing(at.x, at.z)));
+    }
+
+    private void go(int arm, float time, Vector3f at) {
+        add(arm, time, at, CellArm.DOWN, 0.0F);
+    }
+
+    private void go(int arm, float time, float x, float y, float z) {
+        go(arm, time, new Vector3f(x, y, z));
+    }
+
+    private void add(int arm, float time, Vector3f at, float pitch, float twist) {
+        add(arm, time, new float[] {at.x, at.y, at.z, pitch, twist});
+    }
+
+    private float last(int arm) {
+        return ways.get(arm).getLast()[0];
+    }
+
+    /** Until {@code time} an arm has nothing to do: it goes to where it waits if there is time for that, and else stays where it is. */
+    private void waits(int arm, float time) {
+        if (time - last(arm) > 1.5F * away) {
+            add(arm, last(arm) + away, CellArm.ARMS.get(arm).waiting());
+        }
+        if (time > last(arm)) {
+            float[] at = ways.get(arm).getLast().clone();
+            at[0] = time;
+            ways.get(arm).add(at);
+        }
+    }
+
+    private void add(int arm, float time, float[] tip) {
+        CellArm it = CellArm.ARMS.get(arm);
+        List<float[]> way = ways.get(arm);
+        float turn = it.bearing(tip[0], tip[2]);
+        if (!way.isEmpty()) {
+            if (time < last(arm) - 1.0E-5F) {
+                throw new IllegalStateException("Arm " + (arm + 1) + " is busy at " + time + " until " + last(arm));
+            }
+            turn = way.getLast()[1] + CellArm.near(turn - way.getLast()[1]);
+        }
+        way.add(new float[] {time, turn, (float) Math.hypot(tip[0] - it.shoulder().x, tip[2] - it.shoulder().z), tip[1], tip[3], tip[4]});
+    }
+
+    private float[] way(int arm, float time) {
+        List<float[]> way = ways.get(arm);
+        int i = 0;
+        while (i < way.size() - 2 && time >= way.get(i + 1)[0]) {
+            i++;
+        }
+        float[] a = way.get(i);
+        float[] b = way.get(i + 1);
+        float t = b[0] - a[0] < 1.0E-6F ? 1.0F : Math.clamp((time - a[0]) / (b[0] - a[0]), 0.0F, 1.0F);
+        // Across the wright it goes up first and down last.
+        boolean straight = Math.abs(b[1] - a[1]) / 20.0F + Math.abs(b[2] - a[2]) < 1.7F;
+        float height = straight ? t : b[3] > a[3] ? t * 2.0F : t * 2.0F - 1.0F;
+        float[] at = new float[6];
+        for (int c = 1; c < 6; c++) {
+            at[c] = a[c] + (b[c] - a[c]) * ease(c == 3 ? height : t);
+        }
+        Vector3f shoulder = CellArm.ARMS.get(arm).shoulder();
+        double turn = Math.toRadians(at[1]);
+        return new float[] {shoulder.x + at[2] * (float) Math.sin(turn), at[3], shoulder.z + at[2] * (float) Math.cos(turn), at[4], at[5]};
+    }
+
+    private static float ease(float t) {
+        float at = Math.clamp(t, 0.0F, 1.0F);
+        return at * at * (3.0F - 2.0F * at);
+    }
+}

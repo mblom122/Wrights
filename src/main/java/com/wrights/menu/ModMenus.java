@@ -26,6 +26,10 @@ public final class ModMenus {
             "basic_assembler",
             () -> IMenuTypeExtension.create((id, inventory, buffer) -> new BasicAssemblerMenu(id, inventory)));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<AdvancedAssemblerMenu>> ADVANCED_ASSEMBLER = MENUS.register(
+            "advanced_assembler",
+            () -> IMenuTypeExtension.create((id, inventory, buffer) -> new AdvancedAssemblerMenu(id, inventory, buffer.readBlockPos())));
+
     public static final DeferredHolder<MenuType<?>, MenuType<CrystalGrowerMenu>> CRYSTAL_GROWER = MENUS.register(
             "crystal_grower",
             () -> IMenuTypeExtension.create((id, inventory, buffer) -> new CrystalGrowerMenu(id, inventory)));

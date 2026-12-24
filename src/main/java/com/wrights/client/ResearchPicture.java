@@ -26,6 +26,7 @@ record ResearchPicture(String tool, String item) {
             case MODULES -> item("controller");
             case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> item("basic_assembler");
             case RESEARCH_LAB -> item("research_lab");
+            case ADVANCED_ASSEMBLER, ASSEMBLER_HYPER -> item("advanced_assembler");
             case PERSONAL_PORT -> item("personal_wrightport");
             case SOLAR -> item("solar_module");
             case KINETIC -> item("kinetic_module");
@@ -64,6 +65,7 @@ record ResearchPicture(String tool, String item) {
         return switch (item) {
             case "personal_wrightport" -> "personal_port";
             case "basic_assembler" -> DroneMeshes.ASSEMBLER_BASIC;
+            case "advanced_assembler" -> DroneMeshes.ASSEMBLER_ADVANCED;
             default -> item;
         };
     }

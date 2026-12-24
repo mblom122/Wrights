@@ -73,6 +73,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
     private boolean queueOpen;
     private int queueScroll;
 
+    /** A project another screen asked for, shown when the next lab opens. */
+    @Nullable
+    private static ResearchNode asked;
+
     private boolean started;
     private long knownMask;
     private int knownAge;
@@ -139,6 +143,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             if (rules.target() != null) {
                 map.open(rules.target(), 0, true);
             }
+            show(asked);
+            asked = null;
         } else {
             List<ResearchNode> found = ResearchMapRules.fresh(knownMask, knownAge, rules.mask(), rules.reach());
             if (!found.isEmpty()) {
@@ -1016,6 +1022,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> {
             showSamples(false);
             click();
         }
+    }
+
+    static void openAt(@Nullable ResearchNode node) {
+        asked = node;
     }
 
     /** Goes to a project and opens its card. */

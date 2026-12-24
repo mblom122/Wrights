@@ -225,11 +225,11 @@ final class ResearchMapLayout {
             return false;
         }
 
-        /** In a lane where nothing more comes, or else a new one. */
+        /** In a lane where nothing more comes, or else a new one. What needs other projects only goes after one that builds on the same. */
         private void start(Project project) {
-            if (project.needs().isEmpty()) {
-                for (List<Project> lane : lanes) {
-                    Project last = lane.get(lane.size() - 1);
+            for (List<Project> lane : lanes) {
+                Project last = lane.get(lane.size() - 1);
+                if (project.needs().isEmpty() || last.needs().stream().anyMatch(project.needs()::contains)) {
                     if (last.age() < project.age() && projects.stream().noneMatch(other -> other.needs().contains(last.id()))) {
                         lane.add(project);
                         return;

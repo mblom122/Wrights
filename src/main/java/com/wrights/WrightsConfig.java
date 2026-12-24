@@ -338,6 +338,18 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue ASSEMBLER_FAST_2_TICKS = BUILDER
             .comment("The same for a player who has researched Faster Assembly II.")
             .defineInRange("assemblerFast2Ticks", 160, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_ADVANCED_TICKS = BUILDER
+            .comment("Ticks the Advanced Assembler takes to build or upgrade a wright.")
+            .defineInRange("assemblerAdvancedTicks", 100, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_HYPER_TICKS = BUILDER
+            .comment("The same for an owner who has researched Hyper Assembly.")
+            .defineInRange("assemblerHyperTicks", 40, 20, 72_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_ENERGY = BUILDER
+            .comment("Forge Energy the Advanced Assembler uses on a wright, for each tier: a Scout costs it once, an Apex five times.")
+            .defineInRange("assemblerEnergy", 10_000, 0, 10_000_000);
+    public static final ModConfigSpec.IntValue ASSEMBLER_ENERGY_STORE = BUILDER
+            .comment("Forge Energy the Advanced Assembler holds.")
+            .defineInRange("assemblerEnergyStore", 1_000_000, 1, Integer.MAX_VALUE);
     public static final ModConfigSpec.IntValue SCAN_RADIUS = BUILDER
             .comment("How far a scan pulse reaches from the player, in blocks.")
             .defineInRange("scanRadius", 24, 4, 48);
@@ -890,6 +902,23 @@ public final class WrightsConfig {
 
     public static int assemblerFast2Ticks() {
         return Math.max(1, read(ASSEMBLER_FAST_2_TICKS, 160));
+    }
+
+    public static int assemblerAdvancedTicks() {
+        return Math.max(1, read(ASSEMBLER_ADVANCED_TICKS, 100));
+    }
+
+    public static int assemblerHyperTicks() {
+        return Math.max(1, read(ASSEMBLER_HYPER_TICKS, 40));
+    }
+
+    /** What a wright of that tier costs the Advanced Assembler. */
+    public static int assemblerEnergy(int tier) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) read(ASSEMBLER_ENERGY, 10_000) * Math.max(0, tier));
+    }
+
+    public static int assemblerEnergyStore() {
+        return Math.max(1, read(ASSEMBLER_ENERGY_STORE, 1_000_000));
     }
 
     public static int scanRadius() {

@@ -26,10 +26,10 @@ final class BenchUpgrade {
     private static final float[] KIT_LEFT = {1.0F, 0.85F, 0.65F, 0.0F};
 
     /** In chassis pixels: where the hand holds the old body and each new piece (left, right, hood), and where it solders those. */
-    private static final Vector3f BODY_GRIP = new Vector3f(8.0F, 8.1F, 10.6F);
-    private static final Vector3f[] GRIPS = {new Vector3f(6.05F, 7.45F, 10.2F), new Vector3f(9.95F, 7.45F, 10.2F), BODY_GRIP};
+    static final Vector3f BODY_GRIP = new Vector3f(8.0F, 8.1F, 10.6F);
+    static final Vector3f[] GRIPS = {new Vector3f(6.05F, 7.45F, 10.2F), new Vector3f(9.95F, 7.45F, 10.2F), BODY_GRIP};
     private static final Vector3f[] SEAMS = {new Vector3f(6.0F, 7.5F, 11.6F), new Vector3f(10.0F, 7.5F, 11.6F), new Vector3f(8.0F, 7.75F, 12.0F)};
-    private static final String[] PIECES = {WrightSkin.LEFT, WrightSkin.RIGHT, WrightSkin.HOOD};
+    static final String[] PIECES = {WrightSkin.LEFT, WrightSkin.RIGHT, WrightSkin.HOOD};
 
     private BenchUpgrade() {
     }
@@ -50,7 +50,7 @@ final class BenchUpgrade {
         return new BenchLayout.Place(box, grip, lying, on.transformPosition(new Vector3f(SEAMS[piece])));
     }
 
-    private static DroneMesh.Pose only(DroneMesh skin, String piece) {
+    static DroneMesh.Pose only(DroneMesh skin, String piece) {
         DroneMesh.Pose pose = skin.pose();
         for (String other : PIECES) {
             if (!other.equals(piece)) {
@@ -136,7 +136,7 @@ final class BenchUpgrade {
     }
 
     /** A whole body with its rotors. */
-    private static void body(DroneDraw draw, PoseStack pose, int tier, double seconds, int light) {
+    static void body(DroneDraw draw, PoseStack pose, int tier, double seconds, int light) {
         DroneMesh body = DroneMeshes.get(tier, DroneMeshes.BODY);
         if (body != null) {
             body.draw(draw, pose, body.pose(), light);

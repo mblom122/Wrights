@@ -1,0 +1,182 @@
+package com.wrights.drone;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import com.wrights.block.AdvancedAssemblerBlockEntity;
+import com.wrights.item.WrightItem;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
+import com.wrights.storage.DigitalLink;
+import com.wrights.storage.DigitalNetworks;
+import com.wrights.util.Messages;
+
+/** Wrights on their way from a port to an Advanced Assembler and back. Any screen can use it; it knows of none. */
+public final class AssemblyTransfers {
+    public enum Send {
+        SENT, AWAY, NOT_RESEARCHED, NO_ASSEMBLER, NOT_LOADED, QUEUE_FULL, NOTHING_TO_DO;
+
+        public String key() {
+            return "message.wrights.upgrade_" + name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    private AssemblyTransfers() {
+    }
+
+    /** The tier the assembler would make of it, or 0. */
+    public static int target(Loadout parts) {
+        return AssemblyPlan.target(parts, 0);
+    }
+
+    /** The project that is missing before a wright with these parts can be sent, or null. */
+    @Nullable
+    public static ResearchNode missingResearch(Loadout parts, Predicate<ResearchNode> done) {
+        if (!done.test(ResearchNode.ADVANCED_ASSEMBLER)) {
+            return ResearchNode.ADVANCED_ASSEMBLER;
+        }
+        int target = target(parts);
+        return AssemblyPlan.missingResearch(target, AssemblyPlan.needs(parts, target), done);
+    }
+
+    /** What stops a docked wright from being sent that both sides can tell, or null. Whether an assembler takes it only {@link #send} knows. */
+    @Nullable
+    public static Send refusal(Loadout parts, boolean away, Predicate<ResearchNode> done) {
+        if (away) {
+            return Send.AWAY;
+        }
+        if (target(parts) == 0) {
+            return Send.NOTHING_TO_DO;
+        }
+        return missingResearch(parts, done) == null ? null : Send.NOT_RESEARCHED;
+    }
+
+    /** Moves a docked wright from its port into the queue of the player's least busy assembler, to come back a tier higher. */
+    public static Send send(ServerPlayer player, CraftDeliveries.Hangar home, UUID id) {
+        Swarm swarm = CraftDeliveries.swarmAt(player, home);
+        Swarm.Unit unit = swarm == null || !player.getUUID().equals(home.owner()) ? null : swarm.units().stream().filter(each -> each.id().equals(id)).findFirst().orElse(null);
+        if (unit == null) {
+            return Send.NOTHING_TO_DO;
+        }
+        Send refusal = refusal(unit.parts(), ManageLock.away(player, id), node -> Research.has(player, node));
+        if (refusal != null) {
+            return refusal;
+        }
+        AdvancedAssemblerBlockEntity assembler = assembler(player);
+        if (assembler == null) {
+            return unreachable(player);
+        }
+        if (!assembler.add(new AssemblyQueue.Order(id, WrightItem.stack(unit), home, target(unit.parts())))) {
+            return Send.QUEUE_FULL;
+        }
+        CraftDeliveries.write(player, home, swarm.without(Set.of(id)));
+        return Send.SENT;
+    }
+
+    /** The player's least busy assembler that is running, or null. */
+    @Nullable
+    private static AdvancedAssemblerBlockEntity assembler(ServerPlayer player) {
+        return AssemblerPlaces.get(player.getServer()).of(player.getUUID()).stream().map(place -> at(player, place)).filter(java.util.Objects::nonNull)
+                .min(Comparator.comparingInt(AdvancedAssemblerBlockEntity::load)).orElse(null);
+    }
+
+    /** Why {@link #assembler} found none. */
+    private static Send unreachable(ServerPlayer player) {
+        return AssemblerPlaces.get(player.getServer()).of(player.getUUID()).isEmpty() ? Send.NO_ASSEMBLER : Send.NOT_LOADED;
+    }
+
+    /**
+     * What a wright with these parts lacks for its next tier: the parts that are neither in the assembler it would go to nor
+     * in the player's storage network, after those that the orders before it in line will use. Changes nothing.
+     */
+    public static UpgradeCheck check(ServerPlayer player, Loadout parts) {
+        int target = target(parts);
+        int[] missing = new int[PartSlot.values().length];
+        int[] ordered = new int[missing.length];
+        AdvancedAssemblerBlockEntity assembler = assembler(player);
+        Send refusal = refusal(parts, false, node -> Research.has(player, node));
+        if (refusal == null) {
+            refusal = assembler == null ? unreachable(player) : assembler.full() ? Send.QUEUE_FULL : null;
+        }
+        if (target > 0) {
+            int[] needs = AssemblyPlan.needs(parts, target);
+            DigitalLink link = AdvancedAssemblerBlockEntity.network(player);
+            ServerLevel at = link == null ? null : DigitalNetworks.levelOf(player, link.pos());
+            var held = DigitalNetworks.counts(at, link, java.util.Arrays.stream(PartSlot.values()).map(part -> part.item(target)).toList());
+            for (PartSlot part : PartSlot.values()) {
+                int i = part.ordinal();
+                long have = held.get(part.item(target));
+                if (assembler != null) {
+                    have += assembler.stock().getStackInSlot(AdvancedAssemblerBlockEntity.slot(part, target)).getCount();
+                    for (AssemblyQueue.Order order : assembler.orders()) {
+                        have -= order.target() == target ? AssemblyPlan.needs(AdvancedAssemblerBlockEntity.parts(order), target)[i] : 0;
+                    }
+                }
+                int lacks = (int) Math.clamp(needs[i] - have, 0L, needs[i]);
+                (lacks > 0 && DigitalNetworks.craftable(at, link, part.item(target)) ? ordered : missing)[i] = lacks;
+            }
+        }
+        return new UpgradeCheck(refusal, target, java.util.Arrays.stream(missing).boxed().toList(), java.util.Arrays.stream(ordered).boxed().toList());
+    }
+
+    /** {@link #send} for the wright in that bay, and tells the player how it went. */
+    public static Send sendBay(ServerPlayer player, CraftDeliveries.Hangar home, int bay) {
+        if (!player.getUUID().equals(home.owner())) {
+            Messages.actionBar(player, 0xFFFF5555, "message.wrights.port_chest_owner");
+            return Send.NOTHING_TO_DO;
+        }
+        Swarm swarm = CraftDeliveries.swarmAt(player, home);
+        if (swarm == null || bay < 0 || bay >= swarm.units().size()) {
+            return Send.NOTHING_TO_DO;
+        }
+        Swarm.Unit unit = swarm.units().get(bay);
+        Send answer = send(player, home, unit.id());
+        Component text = switch (answer) {
+            case SENT -> Component.translatable(answer.key(), Component.translatable(WrightTier.nameKey(target(unit.parts()))));
+            case NOT_RESEARCHED -> Research.needs(missingResearch(unit.parts(), node -> Research.has(player, node)));
+            default -> Component.translatable(answer.key());
+        };
+        Messages.actionBar(player, answer == Send.SENT ? 0xFF6FCF97 : 0xFFFF5555, text);
+        return answer;
+    }
+
+    /** The player's assembler there, or null when its chunk is not running. One that is gone is forgotten. */
+    @Nullable
+    private static AdvancedAssemblerBlockEntity at(ServerPlayer player, GlobalPos place) {
+        ServerLevel level = player.getServer().getLevel(place.dimension());
+        if (level == null || !level.isLoaded(place.pos()) || !level.shouldTickBlocksAt(place.pos())) {
+            return null;
+        }
+        if (level.getBlockEntity(place.pos()) instanceof AdvancedAssemblerBlockEntity assembler && player.getUUID().equals(assembler.owner())) {
+            return assembler;
+        }
+        AssemblerPlaces.get(player.getServer()).forget(place);
+        return null;
+    }
+
+    /** Lets a wright fly home. False while its port is full, gone or not loaded. */
+    public static boolean home(ServerPlayer player, CraftDeliveries.Hangar home, ItemStack wright) {
+        CraftDeliveries.Hangar port = home;
+        if (!home.placed() && CraftDeliveries.swarmAt(player, home) == null) {
+            // The player has moved the personal port since. Any they carry with room will do.
+            port = WrightportPlaces.list(player).stream().map(spot -> CraftDeliveries.Hangar.personal(home.owner(), spot.kind(), spot.index()))
+                    .filter(each -> CraftDeliveries.swarmAt(player, each).room() > 0).findFirst().orElse(home);
+        }
+        if (CraftDeliveries.dockAt(player, port, List.of(wright)) == 0) {
+            return false;
+        }
+        HangarDock.flyIn(player, port, WrightItem.parts(wright));
+        return true;
+    }
+}

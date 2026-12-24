@@ -14,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import com.wrights.drone.AssemblyTransfers;
 import com.wrights.drone.HangarOps;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
@@ -23,6 +24,7 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.Research;
 
 /**
  * The hangar part of a wrightport screen: the seven part sockets laid out like the drone (four rotors,
@@ -77,6 +79,7 @@ final class WrightManagePanel {
         if (active) {
             if (!open) {
                 open = true;
+                UpgradeNeeds.reset();
                 expanded = 0;
                 dialog = NONE;
                 checked.clear();
@@ -242,8 +245,33 @@ final class WrightManagePanel {
             case HangarSpec.ACTION_BUILD -> swarm.room() > 0;
             case HangarSpec.ACTION_TAKE, HangarSpec.ACTION_BEST -> marked > 0 || selected;
             case HangarSpec.ACTION_MARK -> swarm.units().size() - awayCount(screen, swarm) > 0;
+            case HangarSpec.ACTION_SEND -> selected && refusal(screen, swarm) == null;
             default -> false;
         };
+    }
+
+    /** Why the selected wright cannot go to the Advanced Assembler, or null. */
+    private AssemblyTransfers.Send refusal(ManageHost screen, Swarm swarm) {
+        return AssemblyTransfers.refusal(swarm.units().get(expanded).parts(), away(screen, swarm, expanded),
+                node -> Research.has(screen.minecraft().player, node));
+    }
+
+    /** The selected wright when it can be sent, or null. */
+    private Swarm.Unit sendable(ManageHost screen, Swarm swarm) {
+        return actionEnabled(screen, swarm, HangarSpec.ACTION_SEND) ? swarm.units().get(expanded) : null;
+    }
+
+    private Component sendHelp(ManageHost screen, Swarm swarm) {
+        if (expanded < 0 || expanded >= swarm.units().size()) {
+            return Component.translatable("screen.wrights.help_upgrade_none");
+        }
+        AssemblyTransfers.Send refusal = refusal(screen, swarm);
+        Loadout parts = swarm.units().get(expanded).parts();
+        if (refusal == AssemblyTransfers.Send.NOT_RESEARCHED) {
+            return Research.needs(AssemblyTransfers.missingResearch(parts, node -> Research.has(screen.minecraft().player, node)));
+        }
+        return refusal != null ? Component.translatable(refusal.key())
+                : Component.translatable("screen.wrights.help_upgrade", Component.translatable(WrightTier.nameKey(AssemblyTransfers.target(parts))));
     }
 
     private void drawActions(GuiGraphics graphics, ManageHost screen, Swarm swarm, int mouseX, int mouseY) {
@@ -256,6 +284,14 @@ final class WrightManagePanel {
             int x = panelX + a[0];
             int y = panelY + a[1];
             boolean enabled = actionEnabled(screen, swarm, k);
+            if (k == HangarSpec.ACTION_SEND) {
+                graphics.fill(x, y, x + a[2], y + a[3], 0xFF1D242B);
+                Swarm.Unit unit = sendable(screen, swarm);
+                boolean lacks = unit != null && UpgradeNeeds.lacks(UpgradeNeeds.of(unit));
+                PixelUi.box(graphics, x, y, a[2], a[3], lacks ? PixelUi.AMBER : enabled ? PixelUi.GREEN : 0xFF3A444D);
+                PixelUi.centered(graphics, x + a[2] / 2, y + (a[3] - 8) / 2, Component.translatable("screen.wrights.upgrade_send").getString(),
+                        PixelUi.TEXT, 0);
+            }
             if (!enabled) {
                 graphics.fill(x, y, x + a[2], y + a[3], 0x99101418);
             } else if (hover == k) {
@@ -289,6 +325,9 @@ final class WrightManagePanel {
     private Component helpAt(ManageHost screen, int mouseX, int mouseY) {
         HangarSpec spec = screen.spec();
         int action = spec.actionAt(panelX, panelY, mouseX, mouseY);
+        if (action == HangarSpec.ACTION_SEND) {
+            return sendHelp(screen, screen.swarm());
+        }
         if (action >= 0) {
             return Component.translatable(switch (action) {
                 case HangarSpec.ACTION_BUILD -> "screen.wrights.help_build";
@@ -335,6 +374,11 @@ final class WrightManagePanel {
             return;
         }
         if (drawPartTooltip(graphics, screen, swarm, mouseX, mouseY)) {
+            return;
+        }
+        Swarm.Unit unit = screen.spec().actionAt(panelX, panelY, mouseX, mouseY) == HangarSpec.ACTION_SEND ? sendable(screen, swarm) : null;
+        if (unit != null) {
+            graphics.renderComponentTooltip(screen.font(), UpgradeNeeds.tooltip(AssemblyTransfers.target(unit.parts()), UpgradeNeeds.of(unit)), mouseX, mouseY);
             return;
         }
         int bay = screen.spec().bayAt(panelX, panelY, mouseX, mouseY);
@@ -458,6 +502,11 @@ final class WrightManagePanel {
                 }
             }
             case HangarSpec.ACTION_MARK -> toggleAll(screen, swarm);
+            case HangarSpec.ACTION_SEND -> {
+                if (screen.requireTool()) {
+                    screen.edit(HangarOps.SEND, expanded);
+                }
+            }
             default -> {
             }
         }

@@ -1,0 +1,64 @@
+package com.wrights.job;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+
+import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
+import com.refinedmods.refinedstorage.common.autocrafting.PatternState;
+import com.refinedmods.refinedstorage.common.autocrafting.ProcessingPatternState;
+import com.refinedmods.refinedstorage.common.autocrafting.patterngrid.PatternType;
+import com.refinedmods.refinedstorage.common.content.DataComponents;
+import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
+
+/** A small Refined Storage network that can make things in a chest. Loaded only when that mod is. */
+final class WrightsGameTestsRsNetwork {
+    private WrightsGameTestsRsNetwork() {
+    }
+
+    /** Builds it with the controller at {@code pos}. What the machine should get lands in the chest two blocks above it. */
+    static void build(GameTestHelper helper, BlockPos pos, ItemStack in, ItemStack out) {
+        var level = helper.getLevel();
+        WrightsGameTestsAssembler.place(helper, pos, "refinedstorage:creative_controller");
+        WrightsGameTestsAssembler.place(helper, pos.south(), "refinedstorage:1k_storage_block");
+        WrightsGameTestsAssembler.place(helper, pos.above(2), "minecraft:chest");
+        ItemStack pattern = new ItemStack(WrightsGameTestsAssembler.item("refinedstorage:pattern"));
+        pattern.set(DataComponents.INSTANCE.getPatternState(), new PatternState(UUID.randomUUID(), PatternType.PROCESSING));
+        pattern.set(DataComponents.INSTANCE.getProcessingPatternState(), new ProcessingPatternState(
+                List.of(Optional.of(new ProcessingPatternState.ProcessingIngredient(amount(in), List.of()))), List.of(Optional.of(amount(out)))));
+        WrightsGameTestsAssembler.place(helper, pos.above(), "refinedstorage:autocrafter");
+        BlockState state = level.getBlockState(pos.above());
+        for (Property<?> property : state.getProperties()) {
+            if (property.getName().equals("direction")) {
+                state = turned(state, property, Direction.UP);
+            }
+        }
+        level.setBlockAndUpdate(pos.above(), state);
+        // Its pattern slots are not open to others, so the pattern goes in as if it was loaded.
+        var crafter = level.getBlockEntity(pos.above());
+        CompoundTag tag = crafter.saveWithFullMetadata(level.registryAccess());
+        CompoundTag patterns = new CompoundTag();
+        patterns.put("i0", pattern.save(level.registryAccess()));
+        tag.put("patterns", patterns);
+        level.removeBlockEntity(pos.above());
+        var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos.above(), state, tag, level.registryAccess());
+        level.setBlockEntity(loaded);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> BlockState turned(BlockState state, Property<T> property, Object value) {
+        return state.setValue(property, (T) value);
+    }
+
+    private static ResourceAmount amount(ItemStack stack) {
+        return new ResourceAmount(ItemResource.ofItemStack(stack), stack.getCount());
+    }
+}

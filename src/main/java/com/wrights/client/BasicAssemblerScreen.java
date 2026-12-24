@@ -159,9 +159,9 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
             return Component.translatable(reason.key(), reason.count(), Component.translatable(reason.slot().fittedKey(target)));
         }
         if (reason.key().equals(AssemblyText.RESEARCH)) {
-            ResearchNode node = BasicAssemblerBlockEntity.missingResearch(target,
+            ResearchNode node = AssemblyPlan.missingResearch(target,
                     AssemblyPlan.needs(BasicAssemblerBlockEntity.current(menu.items()), target), done -> Research.has(minecraft.player, done));
-            return Component.translatable(reason.key(), node == null ? Component.empty() : Component.translatable(node.nameKey()));
+            return Component.translatable(reason.key(), node == null ? Component.empty() : Research.name(node));
         }
         return Component.translatable(reason.key());
     }

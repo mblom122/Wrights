@@ -22,8 +22,9 @@ class AgesTest {
                 EnumSet.of(MIRROR, SCANNING, CHASSIS_RANGER, ROTOR_RANGER, FABRICATOR_RANGER, CORE_RANGER, KINETIC,
                         ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB),
                 EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2),
-                EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3),
-                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX));
+                EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
+                        ADVANCED_ASSEMBLER),
+                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER));
         int all = 0;
         for (int age = 1; age <= Ages.LAST; age++) {
             assertEquals(ages.get(age - 1), new HashSet<>(ofAge(age)), "age " + age);
@@ -75,8 +76,11 @@ class AgesTest {
 
     /** Worlds and packets from before the project was added hold the others at these places. */
     @Test
-    void theResearchLabProjectComesAfterAllTheOthers() {
-        assertEquals(count() - 1, RESEARCH_LAB.ordinal());
+    void newProjectsComeAfterAllTheOthers() {
+        assertEquals(34, RESEARCH_LAB.ordinal());
+        assertEquals(35, ADVANCED_ASSEMBLER.ordinal());
+        assertEquals(36, ASSEMBLER_HYPER.ordinal());
+        assertEquals(count() - 1, ASSEMBLER_HYPER.ordinal());
         assertEquals(0, SHAPE.ordinal());
         assertEquals(7, CHASSIS_RANGER.ordinal());
         assertEquals(25, PERSONAL_PORT.ordinal());
@@ -99,7 +103,7 @@ class AgesTest {
         assertEquals(6, Ages.needed(1, 75));
         assertEquals(9, Ages.needed(2, 75));
         assertEquals(6, Ages.needed(3, 75));
-        assertEquals(5, Ages.needed(4, 75));
+        assertEquals(6, Ages.needed(4, 75));
         assertEquals(7, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));
         assertEquals(7, Ages.needed(1, 400));

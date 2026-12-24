@@ -38,6 +38,10 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> BASIC_ASSEMBLER_ITEM = ModItems.ITEMS.register("basic_assembler",
             () -> new BlockItem(BASIC_ASSEMBLER.get(), new Item.Properties()));
 
+    public static final DeferredBlock<AdvancedAssemblerBlock> ADVANCED_ASSEMBLER = BLOCKS.register("advanced_assembler", () -> new AdvancedAssemblerBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> ADVANCED_ASSEMBLER_ITEM = ModItems.ITEMS.register("advanced_assembler",
+            () -> new BlockItem(ADVANCED_ASSEMBLER.get(), new Item.Properties()));
+
     public static final DeferredBlock<CrystalGrowerBlock> CRYSTAL_GROWER = BLOCKS.register("crystal_grower", () -> new CrystalGrowerBlock(BlockBehaviour.Properties.of()));
     public static final DeferredItem<BlockItem> CRYSTAL_GROWER_ITEM = ModItems.ITEMS.register("crystal_grower",
             () -> new BlockItem(CRYSTAL_GROWER.get(), new Item.Properties()));

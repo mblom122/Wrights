@@ -95,6 +95,12 @@ public final class DigitalNetworks {
         return access != null && access.online(level, link.pos());
     }
 
+    /** Why a link that is there gives nothing, for the player to put right, or NONE. */
+    public static DigitalAccess.Trouble trouble(ServerLevel level, DigitalLink link) {
+        DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
+        return access == null ? DigitalAccess.Trouble.NONE : access.trouble(level, link.pos());
+    }
+
     public static long count(ServerLevel level, DigitalLink link, Item item) {
         DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
         if (access == null) {
@@ -167,6 +173,14 @@ public final class DigitalNetworks {
         }
         DigitalAccess access = access(link.kind());
         return level != null && access != null && access.craftable(level, link.pos(), item);
+    }
+
+    public static boolean crafting(ServerLevel level, DigitalLink link, Item item) {
+        if (link == null || !link.bound()) {
+            return false;
+        }
+        DigitalAccess access = access(link.kind());
+        return level != null && access != null && access.crafting(level, link.pos(), item);
     }
 
     /** Clears the "a craft failure was already told to the player" flag for this action. */

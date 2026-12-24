@@ -207,7 +207,9 @@ public final class WrightsGameTestsCrystal {
             var lab = lab(helper, player(helper, node), ModBlocks.RESEARCH_LAB.get());
             fill(lab, 1);
             work(lab, 40);
-            boolean may = node == ResearchNode.CORE_TEMPEST || node == ResearchNode.CORE_APEX;
+            boolean may = node == ResearchNode.CORE_TEMPEST || node == ResearchNode.CORE_APEX
+                    // Made with a crystal too, and its project needs no core project.
+                    || node == ResearchNode.ADVANCED_ASSEMBLER;
             helper.assertTrue(progress(lab) > 0 == may, "With only " + node + " it is at " + progress(lab));
             state(helper, lab, may ? CrystalGrowth.State.GROWING : CrystalGrowth.State.LOCKED);
         }

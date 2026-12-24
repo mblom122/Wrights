@@ -60,6 +60,9 @@ public final class ResearchCrafting {
         if (item == ModItems.KINETIC_MODULE.get()) {
             return ResearchNode.KINETIC;
         }
+        if (item == com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()) {
+            return ResearchNode.ADVANCED_ASSEMBLER;
+        }
         if (item == com.wrights.block.ModBlocks.RESEARCH_LAB_ITEM.get()) {
             return ResearchNode.RESEARCH_LAB;
         }
@@ -151,6 +154,10 @@ public final class ResearchCrafting {
                     any.add(Research.partNode(slot, tier));
                 }
             }
+        }
+        if (item == ModItems.RESONANCE_CRYSTAL.get()) {
+            // The Advanced Assembler is made with one too, and its project needs no core project.
+            any.add(ResearchNode.ADVANCED_ASSEMBLER);
         }
         return any;
     }

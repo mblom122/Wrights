@@ -25,6 +25,7 @@ final class DevShotSteps {
     private static final Map<String, Step> STEPS = new HashMap<>();
 
     static {
+        DevShotAssembler.add(STEPS);
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
         STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
@@ -142,11 +143,8 @@ final class DevShotSteps {
                 }));
         STEPS.put("hangar", new Step(DevShotSteps::hangar, DevShots::use, () -> {
         }));
-        STEPS.put("personal", new Step(DevShotSteps::personal,
-                () -> DevShots.server((player, pos) -> com.wrights.drone.PersonalHangars.open(player,
-                        new com.wrights.drone.WrightportPlaces.Spot(com.wrights.drone.WrightportPlaces.MAIN, player.getInventory().selected))),
-                () -> {
-                }));
+        STEPS.put("personal", new Step(DevShotSteps::personal, DevShotSteps::openPersonal, () -> {
+        }));
         STEPS.put("worn", new Step(DevShotSteps::wear, () -> view(35.0F, 30, false), () -> {
         }));
         STEPS.put("worn_sneak", new Step(DevShotSteps::wear, () -> view(35.0F, 30, true), () -> {
@@ -493,7 +491,7 @@ final class DevShotSteps {
         player.serverLevel().setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
     }
 
-    private static ResearchLabBlockEntity placeLab(ServerPlayer player, BlockPos pos) {
+    static ResearchLabBlockEntity placeLab(ServerPlayer player, BlockPos pos) {
         clearSpot(player, pos);
         player.serverLevel().setBlockAndUpdate(pos, ModBlocks.RESEARCH_LAB.get().defaultBlockState());
         if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
@@ -503,7 +501,7 @@ final class DevShotSteps {
         return null;
     }
 
-    private static void research(ServerPlayer player, boolean on, ResearchNode... nodes) {
+    static void research(ServerPlayer player, boolean on, ResearchNode... nodes) {
         ResearchLedger ledger = ResearchLedger.get(player.getServer());
         for (ResearchNode node : ResearchNode.values()) {
             ledger.forget(player.getUUID(), node);
@@ -516,7 +514,7 @@ final class DevShotSteps {
         Research.sync(player);
     }
 
-    private static void lab(ServerPlayer player, BlockPos pos) {
+    static void lab(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.MINING, ResearchNode.MODULES, ResearchNode.CHASSIS_RANGER,
                 ResearchNode.ROTOR_RANGER, ResearchNode.CORE_RANGER, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR);
         ResearchLedger ledger = ResearchLedger.get(player.getServer());
@@ -547,7 +545,7 @@ final class DevShotSteps {
         }
     }
 
-    private static void labScreen(ResearchNode node, ResearchNode.Branch slice, boolean samples, boolean ages, boolean queue) {
+    static void labScreen(ResearchNode node, ResearchNode.Branch slice, boolean samples, boolean ages, boolean queue) {
         if (net.minecraft.client.Minecraft.getInstance().screen instanceof ResearchLabScreen screen) {
             screen.pose(node, slice, samples, ages, queue);
         }
@@ -588,7 +586,7 @@ final class DevShotSteps {
         return swarm;
     }
 
-    private static void hangar(ServerPlayer player, BlockPos pos) {
+    static void hangar(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.MODULES, ResearchNode.SOLAR, ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1);
         clearSpot(player, pos);
         player.serverLevel().setBlockAndUpdate(pos, ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -841,7 +839,12 @@ final class DevShotSteps {
         }
     }
 
-    private static void personal(ServerPlayer player, BlockPos pos) {
+    static void openPersonal() {
+        DevShots.server((player, pos) -> com.wrights.drone.PersonalHangars.open(player,
+                new com.wrights.drone.WrightportPlaces.Spot(com.wrights.drone.WrightportPlaces.MAIN, player.getInventory().selected)));
+    }
+
+    static void personal(ServerPlayer player, BlockPos pos) {
         research(player, true, ResearchNode.PERSONAL_PORT, ResearchNode.ENERGY_UPGRADE_1, ResearchNode.BAY_UPGRADE_1,
                 ResearchNode.SOLAR, ResearchNode.KINETIC);
         clearSpot(player, pos);

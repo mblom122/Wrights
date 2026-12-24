@@ -27,6 +27,8 @@ final class HangarSpec {
     static final int ACTION_TAKE = 1;
     static final int ACTION_BEST = 2;
     static final int ACTION_MARK = 3;
+    /** To the Advanced Assembler. Drawn by the panel, as it is not in the art. */
+    static final int ACTION_SEND = 4;
 
     static final HangarSpec BLOCK = block();
     static final HangarSpec PERSONAL = personal();
@@ -38,7 +40,7 @@ final class HangarSpec {
     final int[][] sockets = new int[SOCKETS][];
     final int baySize = 22;
     final int[][] bays = new int[com.wrights.drone.Swarm.HANGAR_SLOTS][];
-    final int[][] actions = new int[4][];
+    final int[][] actions = new int[5][];
     /** Where the help text starts, and how wide it may run. */
     int helpX;
     int helpY;
@@ -72,6 +74,7 @@ final class HangarSpec {
         for (int k = 0; k < 4; k++) {
             spec.actions[k] = new int[] {305 + (k % 2) * 42, 172 + (k / 2) * 28, 41, 22};
         }
+        spec.actions[ACTION_SEND] = new int[] {305, 227, 83, 13};
         spec.helpX = 109;
         spec.helpY = 243;
         spec.helpW = 192;
@@ -94,6 +97,7 @@ final class HangarSpec {
         for (int k = 0; k < 4; k++) {
             spec.actions[k] = new int[] {170 + (k % 2) * 46, 168 + (k / 2) * 20, 44, 18};
         }
+        spec.actions[ACTION_SEND] = new int[] {262, 168, 38, 38};
         spec.helpX = 41;
         spec.helpY = 219;
         spec.helpW = 240;

@@ -28,6 +28,7 @@ import com.refinedmods.refinedstorage.api.autocrafting.task.TaskPlanCraftingCalc
 import com.refinedmods.refinedstorage.api.network.Network;
 import com.refinedmods.refinedstorage.api.network.autocrafting.AutocraftingNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.autocrafting.PatternProvider;
+import com.refinedmods.refinedstorage.api.network.energy.EnergyNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.impl.node.patternprovider.PatternProviderNetworkNode;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.core.Action;
@@ -35,6 +36,7 @@ import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import com.refinedmods.refinedstorage.api.storage.Actor;
 import com.refinedmods.refinedstorage.common.api.storage.PlayerActor;
+import com.refinedmods.refinedstorage.common.Platform;
 import com.refinedmods.refinedstorage.common.api.support.network.item.NetworkItemTargetBlockEntity;
 import com.refinedmods.refinedstorage.common.controller.ControllerBlockEntity;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
@@ -146,6 +148,13 @@ public final class RsDigitalAccess implements DigitalAccess {
     public boolean craftable(ServerLevel level, GlobalPos pos, Item item) {
         Network network = network(level, pos);
         return network != null && craftKey(network.getComponent(AutocraftingNetworkComponent.class), item) != null;
+    }
+
+    @Override
+    public boolean crafting(ServerLevel level, GlobalPos pos, Item item) {
+        Network network = network(level, pos);
+        return network != null && network.getComponent(AutocraftingNetworkComponent.class).getStatuses().stream()
+                .anyMatch(task -> task.info().resource() instanceof ItemResource resource && resource.item() == item);
     }
 
     @Override
@@ -344,7 +353,24 @@ public final class RsDigitalAccess implements DigitalAccess {
         return null;
     }
 
+    /** The network there while it works, or null. */
     private static Network network(ServerLevel level, GlobalPos pos) {
+        Network network = networkAt(level, pos);
+        return network == null || !powered(network) ? null : network;
+    }
+
+    /** Without energy every storage of the network is shut, unless the server has turned that off. */
+    private static boolean powered(Network network) {
+        return !Platform.INSTANCE.getConfig().isRequireEnergy() || network.getComponent(EnergyNetworkComponent.class).getStored() > 0L;
+    }
+
+    @Override
+    public Trouble trouble(ServerLevel level, GlobalPos pos) {
+        Network network = networkAt(level, pos);
+        return network == null || powered(network) ? Trouble.NONE : Trouble.UNPOWERED;
+    }
+
+    private static Network networkAt(ServerLevel level, GlobalPos pos) {
         if (level == null || pos == null) {
             return null;
         }

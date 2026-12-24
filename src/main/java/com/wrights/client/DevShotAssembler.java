@@ -1,0 +1,337 @@
+package com.wrights.client;
+
+import java.util.Map;
+
+import com.wrights.block.AdvancedAssemblerBlock;
+import com.wrights.block.AdvancedAssemblerBlockEntity;
+import com.wrights.block.ModBlocks;
+import com.wrights.client.DevShotSteps.Step;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.Swarm;
+import com.wrights.item.ModItems;
+import com.wrights.item.WrightItem;
+import com.wrights.research.ResearchNode;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+
+/** The pictures of the Advanced Assembler. Development only, see {@link DevShots}. */
+final class DevShotAssembler {
+    private static final Runnable NOTHING = () -> {
+    };
+
+    private DevShotAssembler() {
+    }
+
+    static void add(Map<String, Step> steps) {
+        for (int i = 1; i <= 5; i++) {
+            int tier = i;
+            steps.put("advanced_run_" + tier, run(tier, false, 6000L, 3, 50));
+            steps.put("advanced_night_" + tier, run(tier, false, 18000L, 3, 50));
+            steps.put("advanced_hyper_" + tier, run(tier, true, 6000L, 2, 46));
+            steps.put("advanced_menu_ready_" + tier, menu(tier, false, (player, at) -> {
+            }));
+        }
+        for (int i = 1; i <= 4; i++) {
+            int scale = i;
+            steps.put("scale_" + scale, new Step((player, pos) -> {
+            }, () -> {
+                Minecraft.getInstance().options.guiScale().set(scale);
+                Minecraft.getInstance().resizeDisplay();
+            }, NOTHING));
+        }
+        steps.put("advanced_idle", new Step((player, pos) -> build(player, at(player), 1, false, 6000L), NOTHING, () -> DevShots.burst(8, 12)));
+        steps.put("advanced_menu_parts", menu(3, true, (player, at) -> at.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 2), ItemStack.EMPTY)));
+        steps.put("advanced_menu_missing", menu(3, false, (player, at) -> at.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.ROTOR, 3),
+                new ItemStack(PartSlot.ROTOR.item(3), 2))));
+        steps.put("advanced_menu_wright", menu(3, false, (player, at) -> at.wrights().setStackInSlot(0, ItemStack.EMPTY)));
+        steps.put("advanced_menu_locked", menu(5, false, (player, at) -> DevShotSteps.research(player, true, ResearchNode.ADVANCED_ASSEMBLER, ResearchNode.CORE_RANGER,
+                ResearchNode.ROTOR_RANGER, ResearchNode.CHASSIS_RANGER, ResearchNode.FABRICATOR_RANGER)));
+        steps.put("advanced_menu_queue", menu(4, false, (player, at) -> {
+            at.order(4, 1);
+            for (int tier = 1; tier <= 3; tier++) {
+                at.wrights().setStackInSlot(0, tier == 1 ? ItemStack.EMPTY : WrightItem.tierStack(tier - 1));
+                at.order(tier, 1);
+            }
+            at.wrights().setStackInSlot(0, WrightItem.tierStack(3));
+        }));
+        steps.put("advanced_row", new Step((player, pos) -> {
+            for (int i = 0; i < 10; i++) {
+                var bench = build(player, at(player).offset(i % 5 * 2 - 4, 0, -i / 5 * 2), 1 + i % 5, i > 4, 6000L);
+                bench.order(1 + i % 5, 1);
+            }
+            player.teleportTo(player.serverLevel(), at(player).getX() + 0.5D, at(player).getY() + 1, at(player).getZ() + 4.5D, 180.0F, 30.0F);
+        }, NOTHING, () -> DevShots.burst(6, 20)));
+        for (boolean unlocked : new boolean[] {false, true}) {
+            String end = unlocked ? "_open" : "_locked";
+            Runnable pick = () -> DevShots.server((player, pos) -> {
+                if (unlocked) {
+                    DevShotSteps.research(player, true, ResearchNode.values());
+                }
+            });
+            steps.put("send_hangar" + end, new Step(DevShotSteps::hangar, DevShots::use, pick));
+            steps.put("send_personal" + end, new Step(DevShotSteps::personal, DevShotSteps::openPersonal, pick));
+        }
+        for (ResearchNode node : new ResearchNode[] {ResearchNode.ADVANCED_ASSEMBLER, ResearchNode.ASSEMBLER_HYPER}) {
+            steps.put("card_" + node.name().toLowerCase(java.util.Locale.ROOT), new Step(DevShotSteps::lab, DevShots::use, () -> DevShotSteps.labScreen(node, null, false, false, false)));
+        }
+        steps.put("card_hyper_open", new Step((player, pos) -> {
+            DevShotSteps.lab(player, pos);
+            DevShotSteps.research(player, true, java.util.Arrays.stream(ResearchNode.values()).filter(node -> node != ResearchNode.ASSEMBLER_HYPER).toArray(ResearchNode[]::new));
+        }, DevShots::use, () -> DevShotSteps.labScreen(ResearchNode.ASSEMBLER_HYPER, null, false, false, false)));
+        // With a lab in reach the text of a tier that is not researched is a link to it.
+        java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> labBeside = (player, at) -> {
+            DevShotSteps.placeLab(player, at.getBlockPos().east(2));
+            DevShotSteps.research(player, true, ResearchNode.ADVANCED_ASSEMBLER);
+        };
+        steps.put("advanced_menu_lab", menu(3, false, labBeside));
+        Step linked = menu(3, false, labBeside);
+        steps.put("advanced_menu_link", new Step(linked.setup(), linked.open(), () -> {
+            linked.after().run();
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                var link = screen.link();
+                float factor = WrightsGuiScale.factor();
+                double x = (link.x() + 20 - screen.width / 2.0) * factor + screen.width / 2.0;
+                double y = (link.y() + 6 - screen.height / 2.0) * factor + screen.height / 2.0;
+                screen.mouseClicked(x, y, 0);
+            }
+        }));
+        // With an AE2 network: all in it, rotors that it has to make, and a core it has not got and cannot make.
+        // The network needs a few seconds to start, so it is a step of its own before each of these.
+        steps.put("ae2_network", new Step((player, old) -> {
+            // Away from the networks and assemblers of the other pictures.
+            BlockPos pos = beside(player);
+            for (BlockPos floor : BlockPos.betweenClosed(pos.offset(-5, -1, -4), pos.offset(4, -1, 5))) {
+                player.serverLevel().setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+            }
+            player.teleportTo(player.serverLevel(), pos.getX() + 0.5D, pos.getY(), pos.getZ() - 1.5D, 0.0F, 30.0F);
+            place(player, pos, 3, false, 6000L, Direction.NORTH);
+            network(player, pos, 3);
+        }, NOTHING, NOTHING));
+        steps.put("advanced_ae2_ready", stored(PartSlot.values().length, 4));
+        steps.put("advanced_ae2_makes", stored(PartSlot.values().length, 1));
+        steps.put("advanced_ae2_lacks", stored(PartSlot.CORE.ordinal(), 4));
+        steps.put("advanced_ae2_run", new Step((player, pos) -> {
+            build(player, at(player), 4, false, 6000L);
+            network(player, at(player), 4);
+        }, () -> DevShots.server((player, pos) -> fill(player, at(player), 4, PartSlot.values().length, 4)), () -> {
+            DevShots.server((player, pos) -> ((AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player))).order(4, 1));
+            DevShots.burst(40, 4);
+        }));
+        // Someone else's: it can be looked at, but not used.
+        steps.put("advanced_menu_stranger", menu(3, false, (player, bench) -> bench.own(java.util.UUID.randomUUID())));
+        // An access point that touches no network, in the assembler's screen and when the controller is put in it.
+        java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> alone = (player, bench) -> {
+            BlockPos point = bench.getBlockPos().offset(-2, 0, 1);
+            com.wrights.job.WrightsGameTestsAe2Network.accessPoint(player.serverLevel(), point);
+            com.wrights.storage.DigitalBinder.bindLinked(player, net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), point));
+            bench.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 3), ItemStack.EMPTY);
+        };
+        steps.put("advanced_menu_unwired", menu(3, false, alone));
+        steps.put("bind_unwired", new Step((player, pos) -> build(player, at(player), 3, false, 6000L), NOTHING,
+                () -> DevShots.server((player, pos) -> alone.accept(player, (AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player))))));
+        steps.put("advanced_menu_unpowered", menu(3, false, (player, bench) -> {
+            network(player, bench.getBlockPos(), 3);
+            player.serverLevel().setBlockAndUpdate(bench.getBlockPos().offset(-3, 0, 4), Blocks.AIR.defaultBlockState());
+        }));
+        // The storage page of the Shift menu with that access point.
+        steps.put("info_unwired", new Step((player, pos) -> {
+            alone.accept(player, build(player, at(player), 3, false, 6000L));
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+        }, () -> {
+            com.wrights.WrightsClientConfig.setMenuIntroSeen(true);
+            WrightsClientState.mode = WrightsClientState.Mode.INFO;
+            Minecraft.getInstance().setScreen(new WrightsMenuScreen());
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.DigitalInfoRequest());
+        }, NOTHING));
+        // The mouse on UPGRADE in both ports: of a Vector the kit is missing, and three rotors have to be made. Needs ae2_network before it.
+        for (boolean personal : new boolean[] {false, true}) {
+            steps.put(personal ? "upgrade_personal" : "upgrade_hangar", new Step((player, pos) -> {
+                fill(player, beside(player), 3, PartSlot.CHASSIS.ordinal(), 1);
+                // The port takes the place in front of the player, so the only assembler goes to one side, with an empty stock.
+                for (var place : com.wrights.drone.AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+                    player.serverLevel().removeBlockEntity(place.pos());
+                    player.serverLevel().setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
+                    com.wrights.drone.AssemblerPlaces.get(player.getServer()).forget(place);
+                }
+                var stock = place(player, beside(player).east(3), 3, false, 6000L, Direction.NORTH).stock();
+                for (int slot = 0; slot < stock.getSlots(); slot++) {
+                    stock.setStackInSlot(slot, ItemStack.EMPTY);
+                }
+                Swarm crew = Swarm.EMPTY.addUnit(new Loadout(2, 2, 2, 2), "Berta").addUnit(Loadout.SCOUT, "Carl");
+                if (personal) {
+                    DevShotSteps.personal(player, pos);
+                    Swarm.write(player.getMainHandItem(), crew);
+                } else {
+                    DevShotSteps.hangar(player, pos);
+                    ((com.wrights.block.WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(crew);
+                }
+                DevShotSteps.research(player, true, ResearchNode.values());
+            }, personal ? DevShotSteps::openPersonal : DevShots::use, () -> {
+                if (Minecraft.getInstance().screen instanceof ManageHost host) {
+                    int[] button = host.spec().actions[HangarSpec.ACTION_SEND];
+                    point(Minecraft.getInstance().screen, new AdvancedAssemblerLayout.Area(host.areaX() + button[0], host.areaY() + button[1], button[2], button[3]));
+                }
+            }));
+        }
+        // From a port in view to the assembler and back.
+        steps.put("send_round", new Step((player, pos) -> {
+            BlockPos at = at(player);
+            var level = player.serverLevel();
+            // Only one assembler may be left, or the wright goes to another.
+            for (BlockPos each : BlockPos.betweenClosed(at.offset(-12, -2, -12), at.offset(12, 4, 12))) {
+                if (level.getBlockEntity(each) instanceof AdvancedAssemblerBlockEntity) {
+                    level.setBlockAndUpdate(each, Blocks.AIR.defaultBlockState());
+                }
+            }
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(16)).forEach(net.minecraft.world.entity.Entity::discard);
+            build(player, at, 2, false, 6000L);
+            BlockPos home = at.offset(-2, 0, 0);
+            level.setBlockAndUpdate(home, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+            if (level.getBlockEntity(home) instanceof com.wrights.block.WrightportBlockEntity port) {
+                port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                port.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "Berta"));
+            }
+            player.teleportTo(level, at.getX() - 0.5D, at.getY(), at.getZ() + 2.6D, 180.0F, 30.0F);
+        }, () -> DevShots.server((player, pos) -> com.wrights.drone.AssemblyTransfers.sendBay(player,
+                com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), player.serverLevel().dimension(), at(player).offset(-2, 0, 0)), 0)),
+                () -> DevShots.burst(50, 4)));
+    }
+
+    private static Step run(int tier, boolean hyper, long time, int every, int shots) {
+        return new Step((player, pos) -> build(player, at(player), tier, hyper, time), () -> {
+        }, () -> {
+            DevShots.server((player, pos) -> {
+                if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+                    bench.order(tier, 1);
+                }
+            });
+            DevShots.burst(shots, every);
+        });
+    }
+
+    private static Step menu(int tier, boolean parts, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
+        return new Step((player, pos) -> {
+            change.accept(player, place(player, pos, tier, false, 6000L, Direction.NORTH));
+        }, DevShots::use, () -> {
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                screen.pose(tier, parts);
+            }
+        });
+    }
+
+    /** The menu of an assembler with an empty stock beside an AE2 network without the part {@code none}, and with so many rotors. */
+    private static Step stored(int none, int rotors) {
+        return new Step((player, pos) -> {
+            fill(player, beside(player), 3, none, rotors);
+        }, () -> {
+            DevShots.use();
+        }, () -> {
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                screen.pose(3, false);
+                // The mouse over the first tile, for what it says.
+                point(screen, screen.tile(0));
+            }
+        });
+    }
+
+    private static void point(net.minecraft.client.gui.screens.Screen screen, AdvancedAssemblerLayout.Area over) {
+        try {
+            var window = Minecraft.getInstance().getWindow();
+            float factor = WrightsGuiScale.factor();
+            double x = ((over.x() + over.w() / 2.0 - screen.width / 2.0) * factor + screen.width / 2.0) * window.getScreenWidth() / window.getGuiScaledWidth();
+            double y = ((over.y() + over.h() / 2.0 - screen.height / 2.0) * factor + screen.height / 2.0) * window.getScreenHeight() / window.getGuiScaledHeight();
+            for (String name : new String[] {"xpos", "ypos"}) {
+                var field = net.minecraft.client.MouseHandler.class.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setDouble(Minecraft.getInstance().mouseHandler, name.equals("xpos") ? x : y);
+            }
+        } catch (ReflectiveOperationException e) {
+            com.wrights.WrightsMod.LOGGER.error("QA: no mouse", e);
+        }
+    }
+
+    private static com.wrights.storage.DigitalLink link(ServerPlayer player, BlockPos assembler) {
+        return new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2,
+                net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), assembler.offset(-3, 0, 3)));
+    }
+
+    /** Links the player to a new AE2 network that makes rotors of that tier, and empties the assembler's stock. */
+    private static void network(ServerPlayer player, BlockPos assembler, int tier) {
+        com.wrights.job.WrightsGameTestsAe2Network.build(player.serverLevel(), assembler.offset(-3, 0, 3), new ItemStack(net.minecraft.world.item.Items.STONE),
+                new ItemStack(PartSlot.ROTOR.item(tier)));
+        com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link(player, assembler));
+        com.wrights.blueprint.BlueprintSessions.get(player).setDigitalLink(link(player, assembler));
+        var stock = ((AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(assembler)).stock();
+        for (int slot = 0; slot < stock.getSlots(); slot++) {
+            stock.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+    }
+
+    private static void fill(ServerPlayer player, BlockPos assembler, int tier, int none, int rotors) {
+        for (PartSlot part : PartSlot.values()) {
+            com.wrights.storage.DigitalNetworks.extract(player, player.serverLevel(), link(player, assembler), part.item(tier), 10_000);
+            if (part.ordinal() != none) {
+                com.wrights.storage.DigitalNetworks.insert(player, player.serverLevel(), link(player, assembler),
+                        new ItemStack(part.item(tier), part == PartSlot.ROTOR ? rotors : 2));
+            }
+        }
+        com.wrights.storage.DigitalNetworks.insert(player, player.serverLevel(), link(player, assembler), new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+    }
+
+    /** Where the assembler of ae2_network stands. */
+    private static BlockPos beside(ServerPlayer player) {
+        return at(player).offset(48, 0, 48);
+    }
+
+    private static BlockPos at(ServerPlayer player) {
+        return player.serverLevel().getSharedSpawnPos().offset(-24, 0, 12).atY(262);
+    }
+
+    /** An Advanced Assembler with full power, every part and the wright that tier begins with, the player in front of it. */
+    private static AdvancedAssemblerBlockEntity build(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time) {
+        for (BlockPos floor : BlockPos.betweenClosed(at.offset(-3, -1, -2), at.offset(2, -1, 5))) {
+            player.serverLevel().setBlockAndUpdate(floor, Blocks.SMOOTH_STONE.defaultBlockState());
+        }
+        var bench = place(player, at, tier, hyper, time, Direction.SOUTH);
+        player.teleportTo(player.serverLevel(), at.getX() + 0.85D, at.getY(), at.getZ() + 1.9D, 168.0F, 32.0F);
+        return bench;
+    }
+
+    private static AdvancedAssemblerBlockEntity place(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time, Direction facing) {
+        var level = player.serverLevel();
+        ResearchNode[] nodes = java.util.Arrays.stream(ResearchNode.values()).filter(node -> hyper || node != ResearchNode.ASSEMBLER_HYPER).toArray(ResearchNode[]::new);
+        DevShotSteps.research(player, true, nodes);
+        level.removeBlockEntity(at);
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, ModBlocks.ADVANCED_ASSEMBLER.get().defaultBlockState().setValue(AdvancedAssemblerBlock.FACING, facing));
+        var bench = (AdvancedAssemblerBlockEntity) level.getBlockEntity(at);
+        bench.own(player.getUUID());
+        while (bench.energy().receiveEnergy(Integer.MAX_VALUE, false) > 0) {
+            continue;
+        }
+        for (PartSlot part : PartSlot.values()) {
+            for (int i = 1; i <= 5; i++) {
+                if (part.item(i) != null) {
+                    bench.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(part, i), new ItemStack(part.item(i), 4 * part.perWright()));
+                }
+            }
+        }
+        if (tier > 1) {
+            bench.wrights().setStackInSlot(0, WrightItem.tierStack(tier - 1));
+        }
+        level.setDayTime(time);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.getInventory().setItem(1, new ItemStack(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()));
+        player.getInventory().setItem(2, new ItemStack(ModItems.CONTROLLER.get()));
+        return bench;
+    }
+}

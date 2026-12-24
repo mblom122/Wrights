@@ -100,7 +100,7 @@ public class WrightsClient {
             }
         }, ModItems.FUEL_MODULE.get(), ModItems.SOLAR_MODULE.get(), ModItems.KINETIC_MODULE.get(), ModItems.SCANNING_MODULE.get(),
                 ModItems.ENERGY_UPGRADE.get(), ModItems.BAY_UPGRADE.get(), ModItems.BLUEPRINT.get(), ModItems.BLUEPRINT_FOLDER.get(),
-                ModBlocks.BASIC_ASSEMBLER_ITEM.get(), ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
+                ModBlocks.BASIC_ASSEMBLER_ITEM.get(), ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), ModBlocks.BASIC_RESEARCH_LAB_ITEM.get());
 
         IClientItemExtensions parts = new IClientItemExtensions() {
             private PartItemRenderer renderer;
@@ -127,6 +127,7 @@ public class WrightsClient {
         event.registerBlockEntityRenderer(ModBlockEntities.RESEARCH_LAB.get(), ResearchLabRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_RESEARCH_LAB.get(), BasicLabRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_ASSEMBLER.get(), BasicAssemblerRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.ADVANCED_ASSEMBLER.get(), AdvancedAssemblerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRYSTAL_GROWER.get(), CrystalGrowerRenderer::new);
         // Curios copies this map at the end of AddLayers. Registering there is too late, so the back model never draws.
         CuriosRendererRegistry.register(ModItems.PERSONAL_WRIGHTPORT.get(), PersonalWrightportRenderer::new);
@@ -155,6 +156,7 @@ public class WrightsClient {
         event.register(ModMenus.PERSONAL_HANGAR.get(), PersonalHangarScreen::new);
         event.register(ModMenus.RESEARCH_LAB.get(), ResearchLabScreen::new);
         event.register(ModMenus.BASIC_ASSEMBLER.get(), BasicAssemblerScreen::new);
+        event.register(ModMenus.ADVANCED_ASSEMBLER.get(), AdvancedAssemblerScreen::new);
         event.register(ModMenus.CRYSTAL_GROWER.get(), CrystalGrowerScreen::new);
     }
 

@@ -40,6 +40,8 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     private static final String CONTROLLER_CREATIVE = "controller_creative";
     /** The Basic Assembler block and item (art/tools/export_assembler.py). */
     static final String ASSEMBLER_BASIC = "assembler_basic";
+    /** The Advanced Assembler with its four arms (art/tools/export_advanced.py). */
+    static final String ASSEMBLER_ADVANCED = "assembler_advanced";
     /** Items with a mesh of their own, named by item id (art/tools/export_items.py). */
     private static final List<String> GEAR = List.of("fuel_module", "solar_module", "kinetic_module", "scanning_module",
             "energy_upgrade", "bay_upgrade", "blueprint", "blueprint_folder", "research_lab", "basic_research_lab");
@@ -77,9 +79,18 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
         return meshes.get(ASSEMBLER_BASIC);
     }
 
+    /** The Advanced Assembler. Null until resources load. */
+    public static DroneMesh advancedAssembler() {
+        return meshes.get(ASSEMBLER_ADVANCED);
+    }
+
     /** The mesh of a module, the blueprint or the blueprint folder by item id. Null until resources load. */
     public static DroneMesh gear(String id) {
-        return meshes.get("basic_assembler".equals(id) ? ASSEMBLER_BASIC : id);
+        return meshes.get(switch (id) {
+            case "basic_assembler" -> ASSEMBLER_BASIC;
+            case "advanced_assembler" -> ASSEMBLER_ADVANCED;
+            default -> id;
+        });
     }
 
     /** The mesh with that file name. Null until resources load. */
@@ -106,7 +117,7 @@ public final class DroneMeshes extends SimplePreparableReloadListener<Map<String
     }
 
     static List<String> names() {
-        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER, CONTROLLER_CREATIVE, ASSEMBLER_BASIC, FRAME));
+        List<String> names = new ArrayList<>(List.of(PORT, PORT_FX, CONTROLLER, CONTROLLER_CREATIVE, ASSEMBLER_BASIC, ASSEMBLER_ADVANCED, FRAME));
         names.addAll(GEAR);
         for (String tier : TIERS) {
             for (String part : PARTS) {

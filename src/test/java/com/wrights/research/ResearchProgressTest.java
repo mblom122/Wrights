@@ -67,6 +67,16 @@ class ResearchProgressTest {
     }
 
     @Test
+    void theAdvancedAssemblerComesAfterVectorAndHyperSpeedAfterApex() {
+        long below = ResearchNode.CHASSIS_RANGER.bit();
+        assertFalse(ResearchNode.ADVANCED_ASSEMBLER.available(below));
+        assertTrue(ResearchNode.ADVANCED_ASSEMBLER.available(below | ResearchNode.CHASSIS_VECTOR.bit()));
+        assertFalse(ResearchNode.ASSEMBLER_HYPER.available(ResearchNode.ADVANCED_ASSEMBLER.bit()));
+        assertFalse(ResearchNode.ASSEMBLER_HYPER.available(ResearchNode.CHASSIS_APEX.bit()));
+        assertTrue(ResearchNode.ASSEMBLER_HYPER.available(ResearchNode.ADVANCED_ASSEMBLER.bit() | ResearchNode.CHASSIS_APEX.bit()));
+    }
+
+    @Test
     void aFinishedProjectIsNoLongerOnOffer() {
         assertFalse(ResearchNode.MINING.available(ResearchNode.MINING.bit()));
         assertFalse(ResearchNode.MINING.available(ResearchNode.all()));

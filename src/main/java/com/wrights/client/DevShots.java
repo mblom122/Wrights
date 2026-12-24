@@ -128,7 +128,7 @@ public final class DevShots {
                 }
             }
         } else if (stepTick == 80) {
-            String name = "qa_" + current + ".png";
+            String name = "qa_" + current + "_s" + minecraft.options.guiScale().get() + ".png";
             Screenshot.grab(minecraft.gameDirectory, name, minecraft.getMainRenderTarget(),
                     message -> WrightsMod.LOGGER.info("QA: {}", message.getString()));
             current = null;

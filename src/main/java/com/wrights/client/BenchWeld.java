@@ -51,6 +51,11 @@ final class BenchWeld {
      * @param quarters how the bench is turned, to face the glow to the eye
      */
     static void draw(PoseStack pose, MultiBufferSource buffers, Vector3f at, float time, float lasts, int quarters) {
+        draw(pose, buffers, at, time, lasts, quarters, BenchArm.MAT);
+    }
+
+    /** @param floor how high the surface is that its light falls on */
+    static void draw(PoseStack pose, MultiBufferSource buffers, Vector3f at, float time, float lasts, int quarters, float floor) {
         var minecraft = Minecraft.getInstance();
         int count = switch (minecraft.options.particles().get()) {
             case ALL -> SPARKS;
@@ -70,7 +75,7 @@ final class BenchWeld {
         }
         float flicker = flicker(time);
         VertexConsumer light = buffers.getBuffer(BenchLamp.LIGHT);
-        BenchLamp.disc(light, pose.last(), new Vector3f(at.x, BenchArm.MAT + 0.04F, at.z), POOL_RADIUS, POOL_ALPHA * flicker, OUTER);
+        BenchLamp.disc(light, pose.last(), new Vector3f(at.x, floor + 0.04F, at.z), POOL_RADIUS, POOL_ALPHA * flicker, OUTER);
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(quarters * 90.0F));

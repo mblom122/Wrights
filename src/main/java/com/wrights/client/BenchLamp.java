@@ -77,7 +77,7 @@ final class BenchLamp extends RenderType {
         return in * in;
     }
 
-    private static void wall(VertexConsumer out, PoseStack.Pose pose, Vector3f from, float fromRadius, float fromAlpha, Vector3f to, float toRadius, float toAlpha,
+    static void wall(VertexConsumer out, PoseStack.Pose pose, Vector3f from, float fromRadius, float fromAlpha, Vector3f to, float toRadius, float toAlpha,
             int color) {
         for (int i = 0; i < SIDES; i++) {
             float a = Mth.TWO_PI * i / SIDES;

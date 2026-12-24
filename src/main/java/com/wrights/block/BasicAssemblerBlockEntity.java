@@ -1,7 +1,5 @@
 package com.wrights.block;
 
-import java.util.function.Predicate;
-
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
@@ -34,7 +32,6 @@ import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.BasicAssemblerMenu;
 import com.wrights.research.Research;
-import com.wrights.research.ResearchNode;
 
 /**
  * A Basic Assembler. A player puts in wrights, or the parts of new ones, and starts it once; it then works on its own,
@@ -201,18 +198,6 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         return have;
     }
 
-    /** The project this player still has to do for the parts of a build, or null. */
-    @Nullable
-    public static ResearchNode missingResearch(int target, int[] needs, Predicate<ResearchNode> done) {
-        for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
-            ResearchNode node = Research.partNode(slot, target);
-            if (needs[slot.ordinal()] > 0 && node != null && !done.test(node)) {
-                return node;
-            }
-        }
-        return null;
-    }
-
     /** What stops this player from starting, or null. */
     @Nullable
     public static AssemblyText.Reason reason(IItemHandler items, Player player) {
@@ -228,7 +213,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         }
         int[] needs = AssemblyPlan.needs(current, target);
         return AssemblyText.reason(target, current != null, have(items, target), needs,
-                missingResearch(target, needs, node -> Research.has(player, node)) == null, roomKey(full(items, target)));
+                AssemblyPlan.missingResearch(target, needs, node -> Research.has(player, node)) == null, roomKey(full(items, target)));
     }
 
     /** How many wrights the slots hold everything for. */

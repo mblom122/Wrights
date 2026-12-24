@@ -195,13 +195,14 @@ public final class WrightsGameTestsParts {
             case "lift_coil" -> 2;
             case "swarm_thread" -> 3;
             case "resonance_crystal" -> 4;
+            case "advanced_assembler" -> 4;
             default -> PLATINGS.contains(id) ? PLATINGS.indexOf(id) + 1
                     : item instanceof com.wrights.item.WrightPartItem part ? part.tier() : 0;
         };
     }
 
     /** Adds the item after everything it is made of. Fails on a loop, a missing recipe, or an ingredient of a later tier. */
-    private static void walk(GameTestHelper helper, Item item, Set<Item> path, Set<Item> done) {
+    static void walk(GameTestHelper helper, Item item, Set<Item> path, Set<Item> done) {
         if (done.contains(item)) {
             return;
         }
@@ -352,11 +353,12 @@ public final class WrightsGameTestsParts {
         // The Apex Core is made with Lift Coils, and its project asks for no rotor project.
         opens(helper, "lift_coil", ResearchNode.ROTOR_RANGER, EnumSet.of(ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR,
                 ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX));
-        opens(helper, "resonance_crystal", ResearchNode.CORE_TEMPEST, EnumSet.of(ResearchNode.CORE_TEMPEST, ResearchNode.CORE_APEX));
+        opens(helper, "resonance_crystal", ResearchNode.CORE_TEMPEST, EnumSet.of(ResearchNode.CORE_TEMPEST, ResearchNode.CORE_APEX,
+                ResearchNode.ADVANCED_ASSEMBLER));
         helper.succeed();
     }
 
-    private static void finish(GameTestHelper helper, ServerPlayer player, ResearchNode node) {
+    static void finish(GameTestHelper helper, ServerPlayer player, ResearchNode node) {
         node.needs().forEach(need -> finish(helper, player, need));
         ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
     }

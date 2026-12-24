@@ -53,14 +53,26 @@ public final class DigitalBinder {
             return;
         }
         DigitalLink link = new DigitalLink(kind, GlobalPos.of(level.dimension(), pos.immutable()));
-        if (!DigitalNetworks.online(level, link)) {
+        // One without power is linked all the same, with a word about it, as an AE2 network is.
+        if (!DigitalNetworks.online(level, link) && DigitalNetworks.trouble(level, link) == DigitalAccess.Trouble.NONE) {
             Messages.actionBar(player, "message.wrights.digital_offline");
             return;
         }
         session.setDigitalLink(link);
         library.setDigital(player.getUUID(), link);
         BlueprintNetwork.syncDigital(player);
-        Messages.actionBar(player, "message.wrights.digital_bound_rs");
+        tellBound(player, level, link);
+    }
+
+    private static void tellBound(ServerPlayer player, ServerLevel level, DigitalLink link) {
+        DigitalAccess.Trouble trouble = DigitalNetworks.trouble(level, link);
+        if (trouble != DigitalAccess.Trouble.NONE) {
+            Messages.actionBar(player, 0xFFFF5555, "message.wrights.digital_" + trouble.key());
+            return;
+        }
+        Messages.actionBar(player, link.kind() == DigitalLink.Kind.AE2
+                ? "message.wrights.digital_bound_ae2"
+                : "message.wrights.digital_bound_rs");
     }
 
     /**
@@ -84,8 +96,6 @@ public final class DigitalBinder {
         BlueprintSessions.get(player).setDigitalLink(link);
         SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link);
         BlueprintNetwork.syncDigital(player);
-        Messages.actionBar(player, kind == DigitalLink.Kind.AE2
-                ? "message.wrights.digital_bound_ae2"
-                : "message.wrights.digital_bound_rs");
+        tellBound(player, level, link);
     }
 }

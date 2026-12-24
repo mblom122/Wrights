@@ -6,6 +6,7 @@ import java.util.function.Predicate;
 import org.jetbrains.annotations.Nullable;
 
 import com.wrights.WrightsConfig;
+import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 /**
@@ -78,7 +79,7 @@ public final class AssemblyPlan {
     }
 
     /** Lifted clear first, then turned, then set down: all of it while the arm holds the wright. */
-    static Turn turning(float t) {
+    public static Turn turning(float t) {
         return new Turn(ease((t - 0.38F) / 0.28F), Math.min(ease((t - GRIPPED) / 0.16F), ease((RELEASED - t) / 0.16F)));
     }
 
@@ -131,6 +132,18 @@ public final class AssemblyPlan {
             out[slot.ordinal()] = slot.perWright() - (keeps ? current.count(slot) : 0);
         }
         return out;
+    }
+
+    /** The project this player still has to do for the parts of a build, or null. */
+    @Nullable
+    public static ResearchNode missingResearch(int target, int[] needs, Predicate<ResearchNode> done) {
+        for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
+            ResearchNode node = Research.partNode(slot, target);
+            if (needs[slot.ordinal()] > 0 && node != null && !done.test(node)) {
+                return node;
+            }
+        }
+        return null;
     }
 
     /** Part items of the wright's old tiers it hands back. */
@@ -218,6 +231,11 @@ public final class AssemblyPlan {
             return new Fitting(PartSlot.ROTOR, index, step);
         }
         return new Fitting(index == Loadout.ROTORS ? PartSlot.CORE : PartSlot.FABRICATOR, -1, step);
+    }
+
+    /** Ticks the Advanced Assembler takes, with or without Hyper Assembly. */
+    public static int advancedTicks(boolean hyper) {
+        return hyper ? WrightsConfig.assemblerHyperTicks() : WrightsConfig.assemblerAdvancedTicks();
     }
 
     /** Ticks the Basic Assembler takes for a player with that research. */

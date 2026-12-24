@@ -1,0 +1,378 @@
+package com.wrights.menu;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
+
+import com.wrights.block.AdvancedAssemblerBlockEntity;
+import com.wrights.block.AdvancedAssemblerBlockEntity.Network;
+import com.wrights.block.ModBlocks;
+import com.wrights.drone.AssemblyQueue;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.WrightTier;
+import com.wrights.research.ResearchNode;
+import com.wrights.storage.DigitalAccess;
+import com.wrights.storage.DigitalLink;
+
+/**
+ * The Advanced Assembler's screen: its stock of parts, the wrights to upgrade and the finished ones. The queue and the
+ * job the client reads from the block itself. Slots are placed from the corner of the screen's middle column.
+ */
+public class AdvancedAssemblerMenu extends AbstractContainerMenu {
+    /** The middle column. */
+    public static final int WIDTH = 196;
+    public static final int HEIGHT = 250;
+    public static final int STOCK_X = 5;
+    public static final int STOCK_Y = 57;
+    public static final int STOCK_ROW = 30;
+    /** Between the two part types in a row. */
+    public static final int STOCK_GAP = 6;
+    public static final int WRIGHT_Y = 117;
+    public static final int WRIGHT_X = 8;
+    public static final int OUT_X = 98;
+    public static final int INV_X = 17;
+    public static final int INV_Y = 152;
+    public static final int HOTBAR_Y = 210;
+    /** The part types of the stock in reading order: rotors and kits, cores and heads. */
+    private static final PartSlot[] ORDER = {PartSlot.ROTOR, PartSlot.CHASSIS, PartSlot.CORE, PartSlot.FABRICATOR};
+
+    /** Button ids. First {@link #order} for each tier and count, then the job, the queue and the wrights that wait for their port. */
+    private static final int CANCEL_JOB = WrightTier.APEX * AssemblyQueue.MAX;
+    private static final int CANCEL = CANCEL_JOB + 1;
+    private static final int RESEARCH = CANCEL + AssemblyQueue.MAX;
+    private static final int TAKE = RESEARCH + 1;
+
+    private static final int DATA_LOCKED = 0;
+    private static final int DATA_ENERGY = DATA_LOCKED + WrightTier.APEX;
+    private static final int DATA_PERCENT = DATA_ENERGY + 3;
+    private static final int DATA_NETWORK = DATA_PERCENT + 1;
+    private static final int DATA_ONLINE = DATA_NETWORK + 1;
+    private static final int DATA_HELD = DATA_ONLINE + 1;
+    private static final int DATA_CRAFTABLE = DATA_HELD + AdvancedAssemblerBlockEntity.STOCK;
+    private static final int DATA_MINE = DATA_CRAFTABLE + 2;
+    private static final int DATA_COUNT = DATA_MINE + 1;
+    /** Numbers are sent as 16 bits with a sign. */
+    private static final int BITS = 15;
+    private static final int LOOK_TICKS = 20;
+    private static final int LAB_REACH = 9;
+
+    private static final int WRIGHTS = AdvancedAssemblerBlockEntity.STOCK;
+    private static final int INV_START = WRIGHTS + AdvancedAssemblerBlockEntity.WRIGHT_SLOTS;
+    private static final int HOTBAR_START = INV_START + 27;
+    private static final int END = HOTBAR_START + 9;
+
+    private final ItemStackHandler stock;
+    private final ItemStackHandler wrights;
+    private final ContainerData data;
+    private final ContainerLevelAccess access;
+    private final BlockPos pos;
+    @Nullable
+    private final AdvancedAssemblerBlockEntity assembler;
+    private Network network = Network.NONE;
+    private int looked;
+    /** Client side: whether the slots are on screen. */
+    private boolean slotsShown = true;
+
+    /** Client side. */
+    public AdvancedAssemblerMenu(int id, Inventory inventory, BlockPos pos) {
+        this(id, inventory, new AdvancedAssemblerBlockEntity.Stock(), new AdvancedAssemblerBlockEntity.Wrights(), pos, ContainerLevelAccess.NULL, null);
+    }
+
+    /** Server side. */
+    public AdvancedAssemblerMenu(int id, Inventory inventory, AdvancedAssemblerBlockEntity assembler) {
+        this(id, inventory, assembler.stock(), assembler.wrights(), assembler.getBlockPos(),
+                ContainerLevelAccess.create(assembler.getLevel(), assembler.getBlockPos()), assembler);
+    }
+
+    private AdvancedAssemblerMenu(int id, Inventory inventory, ItemStackHandler stock, ItemStackHandler wrights, BlockPos pos, ContainerLevelAccess access,
+            @Nullable AdvancedAssemblerBlockEntity assembler) {
+        super(ModMenus.ADVANCED_ASSEMBLER.get(), id);
+        this.stock = stock;
+        this.wrights = wrights;
+        this.pos = pos;
+        this.access = access;
+        this.assembler = assembler;
+        this.data = assembler == null ? new SimpleContainerData(DATA_COUNT) : serverData(inventory.player);
+        if (assembler != null) {
+            network = assembler.look();
+        }
+        for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK; i++) {
+            addSlot(new Paged(stock, i, stockX(i), stockY(i)));
+        }
+        for (int i = 0; i < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; i++) {
+            addSlot(new Paged(wrights, i, i == 0 ? WRIGHT_X : OUT_X + (i - 1) * 18, WRIGHT_Y));
+        }
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new PagedPlayer(inventory, col + (row + 1) * 9, INV_X + col * 18, INV_Y + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new PagedPlayer(inventory, col, INV_X + col * 18, HOTBAR_Y));
+        }
+        addDataSlots(data);
+    }
+
+    private static int place(int slot) {
+        PartSlot part = PartSlot.values()[slot / AdvancedAssemblerBlockEntity.TIERS];
+        return java.util.List.of(ORDER).indexOf(part);
+    }
+
+    public static int stockX(int slot) {
+        return STOCK_X + place(slot) % 2 * (AdvancedAssemblerBlockEntity.TIERS * 18 + STOCK_GAP) + slot % AdvancedAssemblerBlockEntity.TIERS * 18;
+    }
+
+    public static int stockY(int slot) {
+        return STOCK_Y + place(slot) / 2 * STOCK_ROW;
+    }
+
+    private final class Paged extends SlotItemHandler {
+        private Paged(ItemStackHandler items, int index, int x, int y) {
+            super(items, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return slotsShown;
+        }
+    }
+
+    private final class PagedPlayer extends Slot {
+        private PagedPlayer(Inventory inventory, int index, int x, int y) {
+            super(inventory, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return slotsShown;
+        }
+    }
+
+    public void showSlots(boolean shown) {
+        slotsShown = shown;
+    }
+
+    private ContainerData serverData(Player viewer) {
+        return new ContainerData() {
+            @Override
+            public int get(int index) {
+                if (index < DATA_ENERGY) {
+                    ResearchNode node = assembler.missingResearch(index - DATA_LOCKED + 1);
+                    return node == null ? 0 : node.ordinal() + 1;
+                }
+                if (index < DATA_PERCENT) {
+                    return assembler.energy().getEnergyStored() >> (index - DATA_ENERGY) * BITS & (1 << BITS) - 1;
+                }
+                if (index == DATA_PERCENT) {
+                    return (int) (assembler.energy().getEnergyStored() * 100L / Math.max(1, assembler.energy().getMaxEnergyStored()));
+                }
+                if (index == DATA_NETWORK) {
+                    return network.kind().ordinal();
+                }
+                if (index == DATA_ONLINE) {
+                    return network.online() ? -1 : network.trouble().ordinal();
+                }
+                if (index < DATA_CRAFTABLE) {
+                    return network.held()[index - DATA_HELD];
+                }
+                if (index == DATA_MINE) {
+                    return assembler.mayUse(viewer) ? 1 : 0;
+                }
+                int bits = 0;
+                int half = AdvancedAssemblerBlockEntity.STOCK / 2;
+                for (int i = 0; i < half; i++) {
+                    bits |= network.craftable()[(index - DATA_CRAFTABLE) * half + i] ? 1 << i : 0;
+                }
+                return bits;
+            }
+
+            @Override
+            public void set(int index, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return DATA_COUNT;
+            }
+        };
+    }
+
+    @Override
+    public void broadcastChanges() {
+        if (assembler != null && ++looked % LOOK_TICKS == 0) {
+            network = assembler.look();
+        }
+        super.broadcastChanges();
+    }
+
+    // ------------------------------------------------------------------ what the screen reads
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    public ItemStackHandler stock() {
+        return stock;
+    }
+
+    public ItemStackHandler wrights() {
+        return wrights;
+    }
+
+    /** The project missing before that tier can be made, or null. */
+    @Nullable
+    public ResearchNode missingResearch(int tier) {
+        return ResearchNode.at(data.get(DATA_LOCKED + tier - 1) - 1);
+    }
+
+    public int energy() {
+        return data.get(DATA_ENERGY) | data.get(DATA_ENERGY + 1) << BITS | data.get(DATA_ENERGY + 2) << 2 * BITS;
+    }
+
+    public int energyPercent() {
+        return data.get(DATA_PERCENT);
+    }
+
+    /** Whether the player may give it orders. Only its owner may: what it lacks comes from their storage. */
+    public boolean mine() {
+        return data.get(DATA_MINE) != 0;
+    }
+
+    public DigitalLink.Kind network() {
+        return DigitalLink.Kind.values()[Math.clamp(data.get(DATA_NETWORK), 0, DigitalLink.Kind.values().length - 1)];
+    }
+
+    public boolean networkOnline() {
+        return data.get(DATA_ONLINE) < 0;
+    }
+
+    /** What the player has to put right before the linked network works. */
+    public DigitalAccess.Trouble networkTrouble() {
+        DigitalAccess.Trouble[] all = DigitalAccess.Trouble.values();
+        return all[Math.clamp(data.get(DATA_ONLINE), 0, all.length - 1)];
+    }
+
+    /** Parts like that in the stock alone: put in by hand or by pipe, or fetched already. */
+    public int inStock(PartSlot part, int tier) {
+        return stock.getStackInSlot(AdvancedAssemblerBlockEntity.slot(part, tier)).getCount();
+    }
+
+    /** Parts like that in the stock and the network together. */
+    public int have(PartSlot part, int tier) {
+        int slot = AdvancedAssemblerBlockEntity.slot(part, tier);
+        return stock.getStackInSlot(slot).getCount() + data.get(DATA_HELD + slot);
+    }
+
+    /** Whether the network can make that part. */
+    public boolean craftable(PartSlot part, int tier) {
+        int slot = AdvancedAssemblerBlockEntity.slot(part, tier);
+        int half = AdvancedAssemblerBlockEntity.STOCK / 2;
+        return (data.get(DATA_CRAFTABLE + slot / half) >> slot % half & 1) != 0;
+    }
+
+    // ------------------------------------------------------------------ buttons and clicks
+
+    public static int order(int tier, int count) {
+        return (tier - 1) * AssemblyQueue.MAX + count - 1;
+    }
+
+    public static int cancelJob() {
+        return CANCEL_JOB;
+    }
+
+    public static int cancel(int index) {
+        return CANCEL + index;
+    }
+
+    public static int openResearch() {
+        return RESEARCH;
+    }
+
+    /** A Research Lab the player can reach from where they stand, or null. */
+    @Nullable
+    public static BlockPos lab(Player player) {
+        for (BlockPos at : BlockPos.withinManhattan(player.blockPosition(), LAB_REACH, LAB_REACH, LAB_REACH)) {
+            if (player.level().getBlockState(at).getBlock() instanceof com.wrights.block.ResearchLabBlock && player.canInteractWithBlock(at, 4.0)) {
+                return at.immutable();
+            }
+        }
+        return null;
+    }
+
+    private static boolean openLab(Player player) {
+        BlockPos at = lab(player);
+        return at != null && player.level().getBlockState(at).useWithoutItem(player.level(), player,
+                new net.minecraft.world.phys.BlockHitResult(at.getCenter(), net.minecraft.core.Direction.UP, at, false)).consumesAction();
+    }
+
+    public static int take(int index) {
+        return TAKE + index;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (assembler == null || id < 0) {
+            return false;
+        }
+        if (id == RESEARCH) {
+            return openLab(player);
+        }
+        if (!assembler.mayUse(player)) {
+            return false;
+        }
+        if (id < CANCEL_JOB) {
+            return assembler.order(id / AssemblyQueue.MAX + 1, id % AssemblyQueue.MAX + 1) > 0;
+        }
+        if (id == CANCEL_JOB) {
+            return assembler.job() != null && assembler.cancel(assembler.job().id());
+        }
+        if (id < TAKE) {
+            return id - CANCEL < assembler.orders().size() && assembler.cancel(assembler.orders().get(id - CANCEL).id());
+        }
+        return id - TAKE < assembler.homeward().size() && assembler.take(player, assembler.homeward().get(id - TAKE).id());
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return stillValid(access, player, ModBlocks.ADVANCED_ASSEMBLER.get());
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        ItemStack before = slot.getItem().copy();
+        // Moved as a copy, so the assembler's slots are always changed through their handlers.
+        ItemStack left = before.copy();
+        if (index < INV_START) {
+            moveItemStackTo(left, INV_START, END, true);
+        } else {
+            for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK && !left.isEmpty(); i++) {
+                left = stock.insertItem(i, left, false);
+            }
+            left = wrights.insertItem(0, left, false);
+            if (left.getCount() == before.getCount()) {
+                boolean hotbar = index >= HOTBAR_START;
+                moveItemStackTo(left, hotbar ? INV_START : HOTBAR_START, hotbar ? HOTBAR_START : END, false);
+            }
+        }
+        if (left.getCount() == before.getCount()) {
+            return ItemStack.EMPTY;
+        }
+        slot.setByPlayer(left);
+        slot.onTake(player, left);
+        return ItemStack.EMPTY;
+    }
+}

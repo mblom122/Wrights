@@ -179,7 +179,7 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
         return t * t * (3.0F - 2.0F * t);
     }
 
-    private static int quarterTurns(Direction facing) {
+    static int quarterTurns(Direction facing) {
         return switch (facing) {
             case WEST -> 1;
             case NORTH -> 2;

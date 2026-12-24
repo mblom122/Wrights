@@ -158,6 +158,14 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public boolean crafting(ServerLevel level, GlobalPos pos, Item item) {
+        IGrid grid = grid(level, pos);
+        AEItemKey key = grid == null ? null : craftKey(grid, item);
+        return key != null && (grid.getCraftingService().isRequesting(key)
+                || PENDING.keySet().stream().anyMatch(each -> each.item == item && each.pos.equals(pos)));
+    }
+
+    @Override
     public boolean requestCraft(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, long amount) {
         IGrid grid = grid(level, pos);
         if (grid == null || amount <= 0L) {
@@ -561,7 +569,21 @@ public final class Ae2DigitalAccess implements DigitalAccess {
 
     private static IGrid grid(ServerLevel level, GlobalPos pos) {
         IGridNode node = actionNode(level, pos);
-        return node == null ? null : node.getGrid();
+        return node == null || trouble(level, pos, node) != Trouble.NONE ? null : node.getGrid();
+    }
+
+    private static Trouble trouble(ServerLevel level, GlobalPos pos, IGridNode node) {
+        // An access point that touches nothing has a grid too, with only itself on it.
+        if (node.getGrid().size() <= 1 && level.getServer().getLevel(pos.dimension()).getBlockEntity(pos.pos()) instanceof IWirelessAccessPoint) {
+            return Trouble.UNWIRED;
+        }
+        return node.getGrid().getEnergyService().isNetworkPowered() ? Trouble.NONE : Trouble.UNPOWERED;
+    }
+
+    @Override
+    public Trouble trouble(ServerLevel level, GlobalPos pos) {
+        IGridNode node = actionNode(level, pos);
+        return node == null ? Trouble.NONE : trouble(level, pos, node);
     }
 
     /** The linked controller or access point. AE2 will not read patterns without this node. */

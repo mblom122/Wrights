@@ -423,7 +423,7 @@ public final class WrightsGameTestsGrower {
     public static void theCrystalsResearchOpensTheGrower(GameTestHelper helper) {
         var item = new ItemStack(ModBlocks.CRYSTAL_GROWER.get());
         for (ResearchNode node : ResearchNode.values()) {
-            boolean may = node == ResearchNode.CORE_TEMPEST || node == ResearchNode.CORE_APEX;
+            boolean may = node == ResearchNode.CORE_TEMPEST || node == ResearchNode.CORE_APEX || node == ResearchNode.ADVANCED_ASSEMBLER;
             var player = player(helper, node);
             helper.assertTrue(ResearchCrafting.lockedFor(player, item, null) == null == may, "With only " + node);
             var grower = grower(helper, AT, player);

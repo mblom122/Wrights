@@ -50,6 +50,8 @@ public final class HangarOps {
     private static final int PART_FIT = 40;
 
     /** Hangar tip strip: fitted / added. */
+    /** Sends the wright to the player's Advanced Assembler ({@link AssemblyTransfers}). */
+    public static final int SEND = 60;
     private static final int TIP_ADD = 0xFF6FCF97;
     /** Hangar tip strip: took out a part or wright. */
     private static final int TIP_TAKE = 0xFFC47A3A;
@@ -87,6 +89,10 @@ public final class HangarOps {
         ItemStack stack = WrightportPlaces.stack(player, kind, index);
         if (!(stack.getItem() instanceof PersonalWrightportItem)) {
             Messages.actionBar(player, "message.wrights.manage_missing");
+            return;
+        }
+        if (action == SEND) {
+            AssemblyTransfers.sendBay(player, CraftDeliveries.Hangar.personal(player.getUUID(), kind, index), unit);
             return;
         }
         Swarm swarm = Swarm.from(stack);
