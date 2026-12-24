@@ -1,0 +1,27 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 3,
+  "ingredients": [
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 1
+    },
+    {
+      "id": "minecraft:amethyst_shard",
+      "count": 2
+    },
+    {
+      "id": "wrights:fabricator_mk2",
+      "count": 1
+    },
+    {
+      "id": "wrights:swarm_thread",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "wrights:fabricator_mk3",
+    "count": 1
+  }
+}

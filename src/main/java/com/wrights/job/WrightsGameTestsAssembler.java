@@ -309,7 +309,7 @@ public final class WrightsGameTestsAssembler {
         return BuiltInRegistries.ITEM.getKey(item).toString();
     }
 
-    private static Map<String, Integer> drops(GameTestHelper helper, BlockPos pos) {
+    static Map<String, Integer> drops(GameTestHelper helper, BlockPos pos) {
         Map<String, Integer> found = new HashMap<>();
         for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(3))) {
             ItemStack stack = entity.getItem();
@@ -580,7 +580,7 @@ public final class WrightsGameTestsAssembler {
     }
 
     /** Counts by {@link PartSlot}: rotors, kits, cores and heads. */
-    private static boolean lacks(List<Integer> counts, int rotors, int kits, int cores, int heads) {
+    static boolean lacks(List<Integer> counts, int rotors, int kits, int cores, int heads) {
         return counts.get(PartSlot.ROTOR.ordinal()) == rotors && counts.get(PartSlot.CHASSIS.ordinal()) == kits
                 && counts.get(PartSlot.CORE.ordinal()) == cores && counts.get(PartSlot.FABRICATOR.ordinal()) == heads;
     }
@@ -961,7 +961,7 @@ public final class WrightsGameTestsAssembler {
         });
     }
 
-    private static void into(ServerPlayer player, DigitalLink link, ItemStack stack) {
+    static void into(ServerPlayer player, DigitalLink link, ItemStack stack) {
         DigitalNetworks.insert(player, player.serverLevel(), link, stack);
     }
 
@@ -1045,16 +1045,16 @@ public final class WrightsGameTestsAssembler {
     }
 
     /** One whole job, and a little more. */
-    private static int whole() {
+    static int whole() {
         return 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 5;
     }
 
-    private static int holds(AdvancedAssemblerBlockEntity assembler, Item item) {
+    static int holds(AdvancedAssemblerBlockEntity assembler, Item item) {
         return AdvancedAssemblerBlockEntity.count(assembler.stock(), item) + AdvancedAssemblerBlockEntity.count(assembler.supplies(), item)
                 + AdvancedAssemblerBlockEntity.count(assembler.wrights(), item);
     }
 
-    private static void feed(GameTestHelper helper, AdvancedAssemblerBlockEntity assembler, Item item, int count) {
+    static void feed(GameTestHelper helper, AdvancedAssemblerBlockEntity assembler, Item item, int count) {
         ItemStack left = ItemHandlerHelper.insertItem(assembler.stock(), new ItemStack(item, count), false);
         helper.assertTrue(ItemHandlerHelper.insertItem(assembler.supplies(), left, false).isEmpty(), "No room for " + item);
     }
@@ -1070,7 +1070,7 @@ public final class WrightsGameTestsAssembler {
     public static void everyComponentIsMadeByHand(GameTestHelper helper) {
         online(helper, player -> {
             List<AssemblerRecipe> all = AssemblerRecipe.all(helper.getLevel());
-            helper.assertTrue(all.size() <= AssemblerRecipe.SHOWN && AssemblerRecipe.materials(helper.getLevel()).size() <= AdvancedAssemblerBlockEntity.SUPPLIES, "No room for all");
+            helper.assertTrue(AssemblerRecipe.materials(helper.getLevel()).size() <= AdvancedAssemblerBlockEntity.SUPPLIES, "No room for all");
             for (int i = 0; i < all.size(); i++) {
                 AssemblerRecipe recipe = all.get(i);
                 var assembler = assembler(helper, player);
@@ -1188,6 +1188,9 @@ public final class WrightsGameTestsAssembler {
         AssemblerRecipe tempest = component(helper, PartSlot.CORE.item(4));
         Item plating = ModItems.PLATINGS.get(3).get();
         feed(helper, assembler, plating, 1);
+        // Enough of what else the assembler could make by itself.
+        feed(helper, assembler, PartSlot.CORE.item(3), 64);
+        feed(helper, assembler, ModItems.SWARM_THREAD.get(), 64);
         helper.assertTrue(assembler.order(tempest, 1) == 1 && assembler.orders().size() == 1, "It has a plating for the first");
         helper.assertTrue(assembler.order(tempest, 1) == 1 && assembler.orders().size() == 3 && assembler.orders().get(1).component().makes().is(plating), "The second needs platings");
         helper.assertTrue(assembler.order(tempest, 1) == 1 && assembler.orders().size() == 4, "Three platings of that batch are to spare");
@@ -1295,7 +1298,8 @@ public final class WrightsGameTestsAssembler {
         AssemblerRecipe apex = component(helper, PartSlot.CORE.item(5));
         ledger.finish(player.getUUID(), ResearchNode.ADVANCED_ASSEMBLER);
         for (AssemblerRecipe each : AssemblerRecipe.all(helper.getLevel())) {
-            helper.assertTrue(assembler.missingResearch(each) != null && assembler.order(each, 1) == 0, "Not locked: " + each);
+            // Copper Plating is for Scouts, which need no research.
+            helper.assertTrue(each.tier() == 1 || assembler.missingResearch(each) != null && assembler.order(each, 1) == 0, "Not locked: " + each);
         }
         ledger.finish(player.getUUID(), ResearchNode.ROTOR_TEMPEST);
         helper.assertTrue(assembler.order(obsidian, 1) == 1 && assembler.order(tempest, 1) == 0, "A rotor project opens the plating and not the core");
@@ -1482,5 +1486,32 @@ public final class WrightsGameTestsAssembler {
         for (int i = 0; i < ticks; i++) {
             AdvancedAssemblerBlockEntity.serverTick(assembler.getLevel(), assembler.getBlockPos(), assembler.getBlockState(), assembler);
         }
+    }
+
+    /** For a Spectator the game opens the menu itself, without going through the block. The client must still get all that its menu reads. */
+    @GameTest(template = "test_empty")
+    public static void aSpectatorCanOpenBothAssemblers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        BlockPos at = new BlockPos(1, 1, 1);
+        for (var block : List.of(com.wrights.block.ModBlocks.BASIC_ASSEMBLER.get(), com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER.get())) {
+            helper.setBlock(at, block);
+            BlockPos pos = helper.absolutePos(at);
+            var provider = level.getBlockState(pos).getMenuProvider(level, pos);
+            helper.assertTrue(provider != null, "No menu for " + block);
+            var menu = provider.createMenu(1, player.getInventory(), player);
+            var sent = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess());
+            provider.writeClientSideData(menu, sent);
+            // As in the game: when nothing is written, the client's menu gets no data at all.
+            String wrong = "";
+            try {
+                menu.getType().create(1, player.getInventory(), sent.isReadable() ? sent : null);
+            } catch (RuntimeException e) {
+                wrong = e.toString();
+            }
+            helper.assertTrue(wrong.isEmpty() && !sent.isReadable(), "The client cannot open " + block + ": " + wrong + ", unread " + sent.readableBytes());
+            helper.setBlock(at, net.minecraft.world.level.block.Blocks.AIR);
+        }
+        helper.succeed();
     }
 }

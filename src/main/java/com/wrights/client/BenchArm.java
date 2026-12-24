@@ -128,6 +128,14 @@ final class BenchArm {
         return between(keys, in);
     }
 
+    /** The tip of the arm on its way back to {@link #home}. */
+    static float[] homeTip(float step, float[] from) {
+        List<float[]> keys = new ArrayList<>();
+        key(keys, 0F, from);
+        key(keys, 1F, HOME);
+        return between(keys, step);
+    }
+
     /** How high an old part is carried off the wright, and over the place where it is put away. */
     private static final float OFF_HIGH = 16.4F;
     private static final float OFF_ACROSS = 14.6F;

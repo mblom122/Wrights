@@ -75,8 +75,11 @@ class PlayerGuideTest {
                 text(key);
                 String id = key.substring("item.wrights.".length());
                 text(slot.onWrightKey(tier));
-                assertEquals("wrights:" + id, resource("/data/wrights/recipe/" + id + ".json")
-                        .getAsJsonObject("result").get("id").getAsString());
+                String table = "/data/wrights/recipe/" + id + ".json", assembler = "/data/wrights/recipe/assembler/" + id + ".json";
+                var recipe = resource(PlayerGuideTest.class.getResource(assembler) == null ? table : assembler);
+                assertEquals("wrights:" + id, recipe.getAsJsonObject("result").get("id").getAsString());
+                assertEquals(tier == WrightTier.SCOUT ? "minecraft:crafting_shaped" : "wrights:advanced_assembler", recipe.get("type").getAsString(), id);
+                assertTrue(PlayerGuideTest.class.getResource(assembler) == null || PlayerGuideTest.class.getResource(table) == null, id + " is made in two places");
                 resource("/assets/wrights/models/item/" + id + ".json");
             }
         }

@@ -29,6 +29,11 @@ public final class WrightsGameTestsAe2Network {
     }
 
     public static boolean build(net.minecraft.server.level.ServerLevel level, BlockPos pos, ItemStack in, ItemStack out) {
+        return build(level, pos, java.util.Map.of(out, List.of(in)));
+    }
+
+    /** With a pattern for each of the keys. */
+    static boolean build(net.minecraft.server.level.ServerLevel level, BlockPos pos, java.util.Map<ItemStack, List<ItemStack>> patterns) {
         WrightsGameTestsAssembler.place(level, pos, "ae2:controller");
         WrightsGameTestsAssembler.place(level, pos.south(), "ae2:creative_energy_cell");
         WrightsGameTestsAssembler.place(level, pos.east(), "ae2:drive");
@@ -38,8 +43,10 @@ public final class WrightsGameTestsAe2Network {
         var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, pos.east(), Direction.UP);
         boolean cell = drive.insertItem(0, new ItemStack(WrightsGameTestsAssembler.item("ae2:item_storage_cell_1k")), false).isEmpty();
         var provider = (PatternProviderBlockEntity) level.getBlockEntity(pos.above());
-        ItemStack pattern = PatternDetailsHelper.encodeProcessingPattern(List.of(GenericStack.fromItemStack(in)), List.of(GenericStack.fromItemStack(out)));
-        cell &= provider.getLogic().getPatternInv().addItems(pattern).isEmpty();
+        for (var each : patterns.entrySet()) {
+            ItemStack pattern = PatternDetailsHelper.encodeProcessingPattern(each.getValue().stream().map(GenericStack::fromItemStack).toList(), List.of(GenericStack.fromItemStack(each.getKey())));
+            cell &= provider.getLogic().getPatternInv().addItems(pattern).isEmpty();
+        }
         provider.getLogic().updatePatterns();
         return cell;
     }

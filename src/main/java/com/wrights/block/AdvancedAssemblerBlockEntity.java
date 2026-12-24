@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
@@ -80,8 +81,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     public static final int TIERS = WrightTier.APEX;
     /** One slot of the stock for each part type and tier. */
     public static final int STOCK = PartSlot.values().length * TIERS;
-    /** One slot for each material that components are made of. */
-    public static final int SUPPLIES = 18;
+    /** One slot for each material that components are made of, with room for many more recipes. Those without a material are not shown. */
+    public static final int SUPPLIES = 54;
     /** What is fetched from a storage network: the parts first, then the materials. */
     public static final int FETCHED = STOCK + SUPPLIES;
     /** Making a component takes this share of the energy of a wright. */
@@ -131,6 +132,20 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         /** The recipes that {@link #items} was read from. Pipes ask for it all the time. */
         private List<RecipeHolder<AssemblerRecipe>> read = List.of();
         private List<Item> items = List.of();
+
+        /** How many slots have a material. */
+        public int used() {
+            belongs(0);
+            return Math.min(SUPPLIES, items.size());
+        }
+
+        /** Keeps its size when it was saved with fewer slots. */
+        @Override
+        public void deserializeNBT(net.minecraft.core.HolderLookup.Provider registries, CompoundTag tag) {
+            CompoundTag sized = tag.copy();
+            sized.putInt("Size", Math.max(SUPPLIES, tag.getInt("Size")));
+            super.deserializeNBT(registries, sized);
+        }
 
         public Supplies(Supplier<Level> level) {
             super(SUPPLIES);
@@ -224,8 +239,15 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     /** Finished wrights and old parts that fit nowhere yet. Nothing new is begun while there are any. */
     private final List<ItemStack> spill = new ArrayList<>();
     private final List<Homeward> homeward = new ArrayList<>();
+    /** Like {@link #spill}, but for a storage network: only to go out, not into the stock. */
+    private final List<ItemStack> outward = new ArrayList<>();
+    /** What of the finished things was made for a storage network. It waits for it, so nothing else is made from that. */
+    private final Map<Item, Integer> owed = new HashMap<>();
     /** What the network has been asked for, and when. */
     private final Map<Item, Long> ordered = new HashMap<>();
+    /** What it is to make by itself for the wrights in line, first things first. Found anew whenever something has changed. */
+    private List<AssemblerRecipe> own = List.of();
+    private boolean stale = true;
 
     @Nullable
     private UUID owner;
@@ -316,6 +338,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     /** Everything that is finished and not yet taken or home. */
     public List<ItemStack> done() {
         List<ItemStack> out = new ArrayList<>(spill);
+        out.addAll(outward);
         for (int slot = OUT; slot < WRIGHT_SLOTS; slot++) {
             if (!wrights.getStackInSlot(slot).isEmpty()) {
                 out.add(wrights.getStackInSlot(slot));
@@ -423,9 +446,9 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return WrightsConfig.assemblerEnergy(component.tier()) / COMPONENT_ENERGY;
     }
 
-    /** Whether that finished component finds room: a part in the stock, and the rest with the finished wrights. */
-    public static boolean fits(IItemHandler stock, IItemHandler wrights, ItemStack made) {
-        int left = ItemHandlerHelper.insertItem(stock, made.copy(), true).getCount();
+    /** Whether that finished component finds room: a part in the stock, unless that is null, and the rest with the finished wrights. */
+    public static boolean fits(@Nullable IItemHandler stock, IItemHandler wrights, ItemStack made) {
+        int left = stock == null ? made.getCount() : ItemHandlerHelper.insertItem(stock, made.copy(), true).getCount();
         for (int slot = OUT; slot < WRIGHT_SLOTS; slot++) {
             ItemStack there = wrights.getStackInSlot(slot);
             left -= there.isEmpty() ? left : ItemStack.isSameItemSameComponents(there, made) ? there.getMaxStackSize() - there.getCount() : 0;
@@ -447,11 +470,15 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /** Whether there is room for what comes out of that order. */
     private boolean fits(Order order) {
-        if (!spill.isEmpty()) {
+        if (!spill.isEmpty() || !outward.isEmpty()) {
             return false;
         }
         if (order.component() != null) {
-            return fits(stock, wrights, order.component().makes());
+            ItemStack made = order.component().makes();
+            if (order.own()) {
+                made = ItemHandlerHelper.insertItem(supplies, ItemHandlerHelper.insertItem(stock, made.copy(), true), true);
+            }
+            return made.isEmpty() || fits(order.network() ? null : stock, wrights, made);
         }
         List<ItemStack> out = new ArrayList<>();
         if (order.home() == null) {
@@ -546,15 +573,17 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
      * batches that fit in the queue with all that belongs to them, and returns how many.
      */
     public int order(AssemblerRecipe component, int count) {
-        List<AssemblerRecipe> all = AssemblerRecipe.all(level);
+        // Simple things that are not researched can still come from elsewhere: they are missing, and do not stop the order.
+        List<AssemblerRecipe> all = AssemblerRecipe.all(level).stream()
+                .filter(each -> each == component || each.maker() == AssemblerRecipe.Maker.ADVANCED || missingResearch(each) == null).toList();
         Network network = look();
         List<Item> fetched = fetched(level);
         for (int batches = Math.min(count, AssemblyQueue.MAX); batches > 0; batches--) {
             List<AssemblerRecipe> plan = ComponentPlan.of(component, batches, all, item -> {
                 int i = fetched.indexOf(item);
-                int have = count(stock, item) + count(supplies, item) + finished(wrights, item) + (i < 0 ? 0 : network.held()[i]);
-                return ComponentPlan.free(item, have, i >= 0 && network.craftable()[i], job, queue.orders());
-            }).orders();
+                int have = count(stock, item) + count(supplies, item) + spare(item) + (i < 0 ? 0 : network.held()[i]);
+                return ComponentPlan.free(item, have, job, queue.orders());
+            }, item -> fetched.contains(item) && network.craftable()[fetched.indexOf(item)]).orders();
             if (plan.stream().anyMatch(each -> missingResearch(each) != null)) {
                 return 0;
             }
@@ -568,17 +597,69 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return 0;
     }
 
+    /**
+     * Where the parts come from for the wrights in line, oldest first. More can be added to it, to see what another would need.
+     * What components in line are made of is not free for them.
+     */
+    public ComponentPlan plan() {
+        List<AssemblerRecipe> all = AssemblerRecipe.all(level).stream().filter(each -> missingResearch(each) == null).toList();
+        List<Order> components = queue.orders().stream().filter(order -> order.component() != null).toList();
+        Network network = look();
+        List<Item> fetched = fetched(level);
+        ComponentPlan plan = new ComponentPlan(all, item -> {
+            int i = fetched.indexOf(item);
+            int done = item instanceof WrightPartItem ? 0 : spare(item);
+            return ComponentPlan.free(item, count(stock, item) + count(supplies, item) + done + (i < 0 ? 0 : network.held()[i]), job, components);
+        }, item -> fetched.contains(item) && network.craftable()[fetched.indexOf(item)], this::coming);
+        queue.orders().stream().filter(order -> order.component() == null).forEach(order -> order.wants().forEach(plan::want));
+        return plan;
+    }
+
+    private void findOwn() {
+        stale = false;
+        boolean lacking = queue.orders().stream().anyMatch(order -> order.component() == null && !missing(order).isEmpty());
+        own = lacking ? plan().orders().stream().distinct().toList() : List.of();
+    }
+
+    /** The first thing it can make by itself now, or null. */
+    @Nullable
+    private Order nextOwn() {
+        return own.stream().map(each -> new Order(UUID.randomUUID(), null, null, 0, each, AssemblyQueue.From.ASSEMBLER)).filter(order -> waits(order) == null).findFirst().orElse(null);
+    }
+
+    /** How many of an item lie finished and wait for no network. When some have been taken out, those that are left are the network's. */
+    private int spare(Item item) {
+        return Math.max(0, finished(wrights, item) - owed.getOrDefault(item, 0));
+    }
+
+    /**
+     * A storage network brings the ingredients for one batch of a component. It becomes an order that holds them, so they are
+     * never among the materials of others. False when nothing is made of just those, it is not researched or there is no
+     * room in line; then nothing has been taken.
+     *
+     * @param expected whether what the recipe makes is what the network waits for
+     */
+    public boolean bring(Map<Item, Integer> brought, Predicate<ItemStack> expected, boolean simulate) {
+        AssemblerRecipe recipe = AssemblerRecipe.all(level).stream().filter(each -> each.needs().equals(brought) && expected.test(each.makes())).findFirst().orElse(null);
+        if (recipe == null || missingResearch(recipe) != null || full() || queue.orders().stream().filter(Order::network).count() >= AssemblyQueue.NETWORK_MAX) {
+            return false;
+        }
+        return simulate || add(new Order(UUID.randomUUID(), null, null, 0, recipe, AssemblyQueue.From.NETWORK));
+    }
+
     /** How many of an item lie finished. */
     public static int finished(IItemHandler wrights, Item item) {
         return count(wrights, item) - (wrights.getStackInSlot(0).is(item) ? wrights.getStackInSlot(0).getCount() : 0);
     }
 
-    /** Takes back an order, begun or not. Its wright goes home, or to the finished ones, and nothing has been used. */
+    /** Takes back an order, begun or not, but not what it makes by itself: that ends with the wright it is for. Its wright goes home, or to the finished ones, and nothing has been used. */
     public boolean cancel(UUID id) {
         Order order = queue.cancel(id);
-        if (order == null && job != null && job.id().equals(id) && product.isEmpty()) {
+        if (order == null && job != null && job.id().equals(id) && product.isEmpty() && !job.own()) {
             order = job;
-            taken(order).forEach(this::store);
+            if (!order.network()) {
+                taken(order).forEach(this::store);
+            }
             energy.set(energy.getEnergyStored() + paid);
             rest();
         }
@@ -588,6 +669,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         if (order.wright() != null) {
             finished(order, order.wright());
         }
+        stacks(order.holds()).forEach(this::sendOut);
         changed();
         return true;
     }
@@ -607,7 +689,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /** The parts or materials a begun order holds. */
     private static List<ItemStack> taken(Order order) {
-        return order.wants().entrySet().stream().map(each -> new ItemStack(each.getKey(), each.getValue())).toList();
+        return stacks(order.network() ? order.holds() : order.wants());
+    }
+
+    private static List<ItemStack> stacks(Map<Item, Integer> items) {
+        return items.entrySet().stream().map(each -> new ItemStack(each.getKey(), each.getValue())).toList();
     }
 
     // ------------------------------------------------------------------ the work
@@ -618,6 +704,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             assembler.clear();
         }
         if (assembler.age % SUPPLY_TICKS == 0) {
+            assembler.findOwn();
             assembler.gather();
             assembler.supply();
         }
@@ -627,6 +714,15 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     private void work() {
         if (mode == Mode.IDLE) {
             Order next = queue.size() == 0 ? null : queue.next(order -> waits(order) == null);
+            if (next == null && stale) {
+                findOwn();
+                gather();
+            }
+            if (next == null && nextOwn() != null) {
+                // Parts may have been put in since it was planned.
+                findOwn();
+                next = nextOwn();
+            }
             if (next != null) {
                 begin(next);
             }
@@ -650,8 +746,10 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 Order order = job;
                 ItemStack wright = product;
                 rest();
-                if (order.component() != null) {
-                    store(wright, false);
+                if (order.network()) {
+                    sendOut(wright);
+                } else if (order.component() != null) {
+                    store(wright, order.own());
                     gather();
                 } else {
                     finished(order, wright);
@@ -663,7 +761,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     private void begin(Order order) {
         queue.cancel(order.id());
-        for (ItemStack part : taken(order)) {
+        for (ItemStack part : stacks(order.wants())) {
             take(part.getItem() instanceof WrightPartItem ? stock : supplies, 0, part.getItem(), part.getCount());
         }
         paid = energy(order);
@@ -685,7 +783,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return got;
     }
 
-    /** Keeps back finished components that orders in line are made of, before a pipe takes them. */
+    /** Keeps back finished components that orders in line, and what it makes for them, are made of, before a pipe takes them. */
     private void gather() {
         // The recipes may have changed since it was saved, and with them which slot is for what.
         List<ItemStack> misplaced = new ArrayList<>();
@@ -702,10 +800,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 order.wants().forEach((item, count) -> wanted.merge(item, count, Integer::sum));
             }
         }
+        own.forEach(each -> each.needs().forEach((item, count) -> wanted.merge(item, count, Integer::sum)));
         wanted.forEach((item, count) -> {
             int short_ = Math.min(count, item.getDefaultMaxStackSize()) - count(supplies, item);
             if (!(item instanceof WrightPartItem) && short_ > 0) {
-                int got = take(wrights, OUT, item, short_);
+                int got = take(wrights, OUT, item, Math.min(short_, spare(item)));
                 if (got > 0) {
                     store(new ItemStack(item, got));
                 }
@@ -748,6 +847,23 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         if (material) {
             left = ItemHandlerHelper.insertItem(supplies, left, false);
         }
+        left = putOut(left);
+        if (!left.isEmpty()) {
+            spill.add(left);
+        }
+    }
+
+    /** Puts something out for a storage network. */
+    private void sendOut(ItemStack stack) {
+        owed.merge(stack.getItem(), stack.getCount(), Integer::sum);
+        ItemStack left = putOut(stack);
+        if (!left.isEmpty()) {
+            outward.add(left);
+        }
+    }
+
+    /** Puts it with the finished ones, and returns what had no room. */
+    private ItemStack putOut(ItemStack left) {
         for (int pass = 0; pass < 2; pass++) {
             for (int slot = OUT; slot < WRIGHT_SLOTS && !left.isEmpty(); slot++) {
                 ItemStack there = wrights.getStackInSlot(slot);
@@ -763,13 +879,19 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 }
             }
         }
-        if (!left.isEmpty()) {
-            spill.add(left);
-        }
+        return left;
     }
 
     /** Tries again with what had no room. */
     private void clear() {
+        if (!outward.isEmpty()) {
+            outward.replaceAll(this::putOut);
+            outward.removeIf(ItemStack::isEmpty);
+            setChanged();
+        }
+        // What has been taken out has been paid.
+        owed.replaceAll((item, count) -> Math.min(count, finished(wrights, item) + outward.stream().filter(each -> each.is(item)).mapToInt(ItemStack::getCount).sum()));
+        owed.values().removeIf(count -> count == 0);
         if (!spill.isEmpty()) {
             List<ItemStack> waiting = List.copyOf(spill);
             spill.clear();
@@ -797,7 +919,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /**
      * Fetches what the stock lacks for the orders in line, and has the network make what it does not hold. Of each part no more
-     * than one order takes, so one that waits for a slow part does not hold up the others, and nothing is hoarded.
+     * than one order takes, so one that waits for a slow part does not hold up the others, and nothing is hoarded. What the
+     * assembler makes itself the network is not asked to make, only for what that takes.
      */
     private void supply() {
         ServerPlayer player = queue.size() == 0 ? null : ownerOnline();
@@ -805,6 +928,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         if (link != null) {
             Map<Item, Integer> lacks = new LinkedHashMap<>();
             queue.orders().forEach(order -> missing(order).forEach((item, count) -> lacks.merge(item, count, Math::max)));
+            own.forEach(each -> missing(new Order(owner, null, null, 0, each, AssemblyQueue.From.ASSEMBLER)).forEach((item, count) -> lacks.merge(item, count, Math::max)));
             supply(player, link, lacks);
         }
     }
@@ -823,15 +947,31 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 ordered.remove(item);
                 continue;
             }
-            boolean makes = DigitalNetworks.craftable(at, link, item);
-            Long asked = ordered.get(item);
-            boolean open = asked != null && now < asked + ORDER_TICKS
-                    && (now < asked + RETRY_TICKS || DigitalNetworks.crafting(at, link, item));
-            if (makes && !open) {
+            if (!makes(item) && DigitalNetworks.craftable(at, link, item) && !coming(player, link, item)) {
                 ordered.put(item, now);
                 DigitalNetworks.requestCraft(player, at, link, item, count - got);
             }
         }
+    }
+
+    /** Whether the assembler is to make that itself, or is at it. */
+    private boolean makes(Item item) {
+        return own.stream().anyMatch(each -> each.makes().is(item)) || job != null && job.component() != null && !job.network() && job.component().makes().is(item)
+                || queue.orders().stream().anyMatch(order -> order.component() != null && !order.network() && order.component().makes().is(item));
+    }
+
+    /** Whether the network has been asked for that and may still bring it. */
+    private boolean coming(ServerPlayer player, DigitalLink link, Item item) {
+        Long asked = ordered.get(item);
+        long now = player.getServer().overworld().getGameTime();
+        return asked != null && now < asked + ORDER_TICKS
+                && (now < asked + RETRY_TICKS || DigitalNetworks.crafting(DigitalNetworks.levelOf(player, link.pos()), link, item));
+    }
+
+    private boolean coming(Item item) {
+        ServerPlayer player = ordered.containsKey(item) ? ownerOnline() : null;
+        DigitalLink link = network(player);
+        return link != null && coming(player, link, item);
     }
 
     /** What the owner's network says to the screen: its kind, and of every slot of the stock and the materials how many it holds and whether it can make more. {@code trouble}: what the player has to put right before it works. */
@@ -917,6 +1057,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             return;
         }
         List<ItemStack> out = new ArrayList<>(spill);
+        out.addAll(outward);
         for (ItemStackHandler items : List.of(stock, supplies, wrights)) {
             for (int slot = 0; slot < items.getSlots(); slot++) {
                 out.add(items.getStackInSlot(slot));
@@ -932,8 +1073,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         }
         for (Order order : queue.orders()) {
             out.add(order.wright() == null ? ItemStack.EMPTY : order.wright());
+            out.addAll(stacks(order.holds()));
         }
         spill.clear();
+        outward.clear();
+        owed.clear();
         homeward.clear();
         queue.clear();
         rest();
@@ -952,6 +1096,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /** Saves, and sends clients the queue and the job. */
     private void changed() {
+        stale = true;
         setChanged();
         if (level != null && !level.isClientSide) {
             BlockState state = getBlockState();
@@ -992,6 +1137,17 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             spilled.add(stack.save(registries));
         }
         tag.put("Spill", spilled);
+        ListTag out = new ListTag();
+        outward.forEach(stack -> out.add(stack.save(registries)));
+        tag.put("Outward", out);
+        ListTag debts = new ListTag();
+        owed.forEach((item, count) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.put("Item", new ItemStack(item).save(registries));
+            entry.putInt("Count", count);
+            debts.add(entry);
+        });
+        tag.put("Owed", debts);
         ListTag asked = new ListTag();
         ordered.forEach((item, until) -> {
             CompoundTag entry = new CompoundTag();
@@ -1027,6 +1183,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         Hangar home = order.home();
         tag.putUUID("Id", order.id());
         tag.putInt("Target", order.target());
+        tag.putByte("From", (byte) order.from().ordinal());
         if (order.wright() != null) {
             tag.put("Wright", order.wright().save(registries));
         }
@@ -1057,7 +1214,9 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         }
         AssemblerRecipe component = tag.contains("Component")
                 ? AssemblerRecipe.CODEC.codec().parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get("Component")).result().orElse(null) : null;
-        return new Order(tag.getUUID("Id"), wright.isEmpty() ? null : wright, home, tag.getInt("Target"), component);
+        // One whose recipe can no longer be read is nobody's but the player's, or it would hold what is not known.
+        var from = component == null ? AssemblyQueue.From.PLAYER : AssemblyQueue.From.values()[Math.clamp(tag.getByte("From"), 0, AssemblyQueue.From.values().length - 1)];
+        return new Order(tag.getUUID("Id"), wright.isEmpty() ? null : wright, home, tag.getInt("Target"), component, from);
     }
 
     @Override
@@ -1072,6 +1231,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         if (job == null) {
             mode = Mode.IDLE;
         }
+        stale = true;
         queue.clear();
         for (Tag each : tag.getList("Queue", Tag.TAG_COMPOUND)) {
             queue.add(load((CompoundTag) each, registries));
@@ -1102,6 +1262,18 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 spill.add(stack);
             }
         }
+        outward.clear();
+        for (Tag each : tag.getList("Outward", Tag.TAG_COMPOUND)) {
+            ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) each);
+            if (!stack.isEmpty()) {
+                outward.add(stack);
+            }
+        }
+        owed.clear();
+        for (Tag each : tag.getList("Owed", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) each;
+            owed.put(ItemStack.parseOptional(registries, entry.getCompound("Item")).getItem(), entry.getInt("Count"));
+        }
         ordered.clear();
         for (Tag each : tag.getList("Ordered", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
@@ -1114,6 +1286,12 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     @Override
     public Component getDisplayName() {
         return Component.translatable("block.wrights.advanced_assembler");
+    }
+
+    /** Here and not where the block is clicked: for a Spectator the game opens the menu itself. */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, net.minecraft.network.RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(worldPosition);
     }
 
     @Override

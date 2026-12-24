@@ -1,0 +1,19 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "advanced",
+  "tier": 4,
+  "ingredients": [
+    {
+      "id": "wrights:obsidian_plating",
+      "count": 4
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "wrights:chassis_mk4",
+    "count": 1
+  }
+}

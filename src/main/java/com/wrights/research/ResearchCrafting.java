@@ -163,6 +163,10 @@ public final class ResearchCrafting {
             // The Carry Module is made of these, and its project needs no project for a Tempest part.
             any.add(ResearchNode.CARRY);
         }
+        if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.TEMPEST - 1).get() || item == ModItems.LIFT_COIL.get()) {
+            // So is the Crystal Generator.
+            any.add(ResearchNode.CRYSTAL_GENERATOR);
+        }
         if (item == ModItems.RESONANCE_CRYSTAL.get()) {
             // The Advanced Assembler is made with one too, and its project needs none of the others. It is the one to name first.
             any.addFirst(ResearchNode.ADVANCED_ASSEMBLER);

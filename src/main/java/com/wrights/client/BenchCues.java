@@ -52,7 +52,7 @@ final class BenchCues {
         return cues;
     }
 
-    private static void add(Set<Cue> cues, Cue cue, float at, float before, float now) {
+    static void add(Set<Cue> cues, Cue cue, float at, float before, float now) {
         if (before < at && now >= at) {
             cues.add(cue);
         }

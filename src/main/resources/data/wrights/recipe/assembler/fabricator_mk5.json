@@ -1,0 +1,27 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "advanced",
+  "tier": 5,
+  "ingredients": [
+    {
+      "id": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "id": "minecraft:amethyst_shard",
+      "count": 2
+    },
+    {
+      "id": "wrights:fabricator_mk4",
+      "count": 1
+    },
+    {
+      "id": "wrights:swarm_thread",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "wrights:fabricator_mk5",
+    "count": 1
+  }
+}

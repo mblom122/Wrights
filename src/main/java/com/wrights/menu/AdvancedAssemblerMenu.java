@@ -44,9 +44,10 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     public static final int STOCK_ROW = 19;
     /** Between the two part types in a row. */
     public static final int STOCK_GAP = 6;
-    /** The materials for components, in two rows. */
+    /** The materials for components, in two rows. When there are more, they are on several pages. */
     public static final int SUPPLY_X = 17;
     public static final int SUPPLY_Y = 94;
+    public static final int SUPPLY_PAGE = 18;
     public static final int WRIGHT_Y = 131;
     public static final int WRIGHT_X = 8;
     public static final int OUT_X = 98;
@@ -74,7 +75,6 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private static final int DATA_CRAFTABLE = DATA_HELD + AdvancedAssemblerBlockEntity.FETCHED;
     private static final int DATA_MINE = DATA_CRAFTABLE + (AdvancedAssemblerBlockEntity.FETCHED + BITS - 1) / BITS;
     private static final int DATA_COMPONENT = DATA_MINE + 1;
-    private static final int DATA_COUNT = DATA_COMPONENT + AssemblerRecipe.SHOWN;
     private static final int LOOK_TICKS = 20;
     private static final int LAB_REACH = 9;
 
@@ -94,8 +94,11 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private final AdvancedAssemblerBlockEntity assembler;
     private Network network = Network.NONE;
     private int looked;
-    /** Client side: whether the slots are on screen. */
+    /** The recipes when the screen was opened: the numbers that are sent count from these. */
+    private final List<AssemblerRecipe> recipes;
+    /** Client side: whether the slots are on screen, and which page of the materials. */
     private boolean slotsShown = true;
+    private int supplyPage;
 
     /** Client side. */
     public AdvancedAssemblerMenu(int id, Inventory inventory, BlockPos pos) {
@@ -118,7 +121,8 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         this.pos = pos;
         this.access = access;
         this.assembler = assembler;
-        this.data = assembler == null ? new SimpleContainerData(DATA_COUNT) : serverData(inventory.player);
+        this.recipes = AssemblerRecipe.all(level);
+        this.data = assembler == null ? new SimpleContainerData(DATA_COMPONENT + recipes.size()) : serverData(inventory.player);
         if (assembler != null) {
             network = assembler.look();
         }
@@ -127,10 +131,10 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         }
         for (int i = 0; i < AdvancedAssemblerBlockEntity.SUPPLIES; i++) {
             int slot = i;
-            addSlot(new Paged(supplies, i, SUPPLY_X + i % 9 * 18, SUPPLY_Y + i / 9 * 18) {
+            addSlot(new Paged(supplies, i, SUPPLY_X + i % 9 * 18, SUPPLY_Y + i % SUPPLY_PAGE / 9 * 18) {
                 @Override
                 public boolean isActive() {
-                    return super.isActive() && (hasItem() || supplies.belongs(slot) != null);
+                    return super.isActive() && slot / SUPPLY_PAGE == supplyPage && (hasItem() || supplies.belongs(slot) != null);
                 }
             });
         }
@@ -187,6 +191,31 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         slotsShown = shown;
     }
 
+    public int supplyPages() {
+        return Math.max(1, Math.ceilDiv(supplies.used(), SUPPLY_PAGE));
+    }
+
+    public int supplyPage() {
+        return supplyPage;
+    }
+
+    public void showSupplies(int page) {
+        supplyPage = Math.clamp(page, 0, supplyPages() - 1);
+    }
+
+    /** What it can make, in the order the screen's numbers count. */
+    public List<AssemblerRecipe> recipes() {
+        return recipes;
+    }
+
+    /** The recipes may just have changed on one side only. */
+    @Override
+    public void setData(int id, int value) {
+        if (id < data.getCount()) {
+            super.setData(id, value);
+        }
+    }
+
     private ContainerData serverData(Player viewer) {
         return new ContainerData() {
             @Override
@@ -214,8 +243,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
                     return assembler.mayUse(viewer) ? 1 : 0;
                 }
                 if (index >= DATA_COMPONENT) {
-                    List<AssemblerRecipe> all = AssemblerRecipe.all(level);
-                    ResearchNode node = index - DATA_COMPONENT < all.size() ? assembler.missingResearch(all.get(index - DATA_COMPONENT)) : null;
+                    ResearchNode node = assembler.missingResearch(recipes.get(index - DATA_COMPONENT));
                     return node == null ? 0 : node.ordinal() + 1;
                 }
                 int bits = 0;
@@ -232,7 +260,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return DATA_COUNT;
+                return DATA_COMPONENT + recipes.size();
             }
         };
     }
@@ -405,16 +433,15 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             return id - CANCEL < assembler.orders().size() && assembler.cancel(assembler.orders().get(id - CANCEL).id());
         }
         if (id >= COMPONENT) {
-            List<AssemblerRecipe> all = AssemblerRecipe.all(level);
             int index = (id - COMPONENT) / AssemblyQueue.MAX;
-            return index < Math.min(all.size(), AssemblerRecipe.SHOWN) && assembler.order(all.get(index), (id - COMPONENT) % AssemblyQueue.MAX + 1) > 0;
+            return index < recipes.size() && assembler.order(recipes.get(index), (id - COMPONENT) % AssemblyQueue.MAX + 1) > 0;
         }
         return id - TAKE < assembler.homeward().size() && assembler.take(player, assembler.homeward().get(id - TAKE).id());
     }
 
     @Override
     public boolean stillValid(Player player) {
-        return stillValid(access, player, ModBlocks.ADVANCED_ASSEMBLER.get());
+        return stillValid(access, player, ModBlocks.ADVANCED_ASSEMBLER.get()) && (assembler == null || AssemblerRecipe.same(recipes, AssemblerRecipe.all(level)));
     }
 
     @Override

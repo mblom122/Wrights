@@ -22,6 +22,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
+import com.wrights.recipe.AssemblerRecipe;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.constants.VanillaTypes;
@@ -70,20 +71,27 @@ public class WrightsJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        registration.addRecipeCategories(new CrystalCategory(registration.getJeiHelpers().getGuiHelper()), new ComponentCategory(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(new CrystalCategory(registration.getJeiHelpers().getGuiHelper()));
+        for (AssemblerRecipe.Maker maker : AssemblerRecipe.Maker.values()) {
+            registration.addRecipeCategories(new ComponentCategory(registration.getJeiHelpers().getGuiHelper(), maker));
+        }
     }
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRYSTAL_GROWER_ITEM.get()), CrystalCategory.TYPE);
-        registration.addRecipeCatalyst(new ItemStack(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()), ComponentCategory.TYPE);
+        for (AssemblerRecipe.Maker maker : AssemblerRecipe.Maker.values()) {
+            registration.addRecipeCatalyst(ComponentCategory.block(maker), ComponentCategory.type(maker));
+        }
     }
 
     /** No wright has a recipe. A text says which assembler makes each tier, and how. */
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(CrystalCategory.TYPE, List.of(new CrystalCategory.Growing()));
-        registration.addRecipes(ComponentCategory.TYPE, com.wrights.recipe.AssemblerRecipe.all(net.minecraft.client.Minecraft.getInstance().level));
+        for (AssemblerRecipe.Maker maker : AssemblerRecipe.Maker.values()) {
+            registration.addRecipes(ComponentCategory.type(maker), maker.makes(net.minecraft.client.Minecraft.getInstance().level));
+        }
         registration.addIngredientInfo(WrightItem.tierStack(WrightTier.SCOUT), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.scout"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.COAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.coal_generator"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.crystal_generator"));

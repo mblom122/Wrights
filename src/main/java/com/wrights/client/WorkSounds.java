@@ -178,8 +178,9 @@ public final class WorkSounds {
                 }
                 float now = bench.progress(0.0F);
                 Loadout old = bench.upgrading();
-                BenchJob job = new BenchJob(old == null ? 0 : old.chassis(), bench.target(), now);
-                for (BenchCues.Cue cue : BenchCues.between(job, heard, now)) {
+                var recipe = bench.make().making();
+                for (BenchCues.Cue cue : recipe != null ? new BenchMake(recipe.takes().size(), now).cues(heard)
+                        : BenchCues.between(new BenchJob(old == null ? 0 : old.chassis(), bench.target(), now), heard, now)) {
                     switch (cue) {
                         case ARM -> play(ModSounds.BASIC_ASSEMBLER_ARM.get(), 0.5F);
                         case ATTACH -> play(ModSounds.BASIC_ASSEMBLER_ATTACH.get(), 0.6F);

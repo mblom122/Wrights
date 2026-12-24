@@ -1,0 +1,23 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 3,
+  "ingredients": [
+    {
+      "id": "wrights:gold_plating",
+      "count": 1
+    },
+    {
+      "id": "minecraft:glowstone_dust",
+      "count": 2
+    },
+    {
+      "id": "wrights:core_mk2",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "wrights:core_mk3",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 3,
+  "ingredients": [
+    {
+      "id": "wrights:gold_plating",
+      "count": 4
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "wrights:chassis_mk3",
+    "count": 1
+  }
+}

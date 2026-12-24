@@ -80,7 +80,7 @@ public class WrightsMod {
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.ADVANCED_ASSEMBLER.get(),
-                (assembler, side) -> assembler.pipes(side));
+                com.wrights.block.AdvancedAssemblerBlock::pipes);
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.ADVANCED_ASSEMBLER.get(),
@@ -134,6 +134,18 @@ public class WrightsMod {
                 (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),
                 ModItems.PERSONAL_WRIGHTPORT.get(),
                 ModBlocks.WRIGHTPORT_ITEM.get());
+        if (net.neoforged.fml.ModList.get().isLoaded("ae2")) {
+            call("com.wrights.compat.ae2.Ae2AssemblerMachine", RegisterCapabilitiesEvent.class, event);
+        }
+    }
+
+    /** Loaded by name, so that without the other mod its classes are never touched. */
+    private static void call(String compat, Class<?> type, Object argument) {
+        try {
+            Class.forName(compat).getMethod("register", type).invoke(null, argument);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            LOGGER.warn("{} could not be set up; storage networks cannot start work in the Advanced Assembler", compat, exception);
+        }
     }
 
     private static void commonSetup(FMLCommonSetupEvent event) {
@@ -141,6 +153,17 @@ public class WrightsMod {
                 ResourceLocation.fromNamespaceAndPath(MOD_ID, "wrightport"),
                 result -> result.stack().is(ModItems.PERSONAL_WRIGHTPORT.get())));
         event.enqueueWork(WrightsMod::registerAe2Link);
+        if (net.neoforged.fml.ModList.get().isLoaded("refinedstorage")) {
+            event.enqueueWork(WrightsMod::registerRsSink);
+        }
+    }
+
+    private static void registerRsSink() {
+        try {
+            Class.forName("com.wrights.compat.rs.RsAssemblerSink").getMethod("register").invoke(null);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            LOGGER.warn("Refined Storage is loaded, but cannot start work in the Advanced Assembler", exception);
+        }
     }
 
     /** Loaded by name so a pack without AE2 never touches its classes. */

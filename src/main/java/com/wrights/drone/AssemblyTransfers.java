@@ -141,12 +141,14 @@ public final class AssemblyTransfers {
 
     /**
      * What a wright with these parts lacks for its next tier: the parts that are neither in the assembler it would go to nor
-     * in the player's storage network, after those that the orders before it in line will use. Changes nothing.
+     * in the player's storage network, after those that the orders before it in line will use, and which of them the assembler
+     * or the network makes. Changes nothing.
      */
     public static UpgradeCheck check(ServerPlayer player, Loadout parts) {
         int target = target(parts);
         int[] missing = new int[PartSlot.values().length];
         int[] ordered = new int[missing.length];
+        int[] made = new int[missing.length];
         AdvancedAssemblerBlockEntity assembler = assembler(player);
         Send refusal = refusal(parts, false, node -> Research.has(player, node));
         if (refusal == null) {
@@ -154,23 +156,31 @@ public final class AssemblyTransfers {
         }
         if (target > 0) {
             int[] needs = AssemblyPlan.needs(parts, target);
-            DigitalLink link = AdvancedAssemblerBlockEntity.network(player);
-            ServerLevel at = link == null ? null : DigitalNetworks.levelOf(player, link.pos());
-            var held = DigitalNetworks.counts(at, link, java.util.Arrays.stream(PartSlot.values()).map(part -> part.item(target)).toList());
-            for (PartSlot part : PartSlot.values()) {
+            ComponentPlan plan = assembler == null ? withoutAssembler(player, target) : assembler.plan();
+            // In the order the queue will want them, so that the answer is what then happens.
+            for (PartSlot part : PartSlot.UPGRADE_ORDER) {
                 int i = part.ordinal();
-                long have = held.get(part.item(target));
-                if (assembler != null) {
-                    have += assembler.stock().getStackInSlot(AdvancedAssemblerBlockEntity.slot(part, target)).getCount();
-                    for (AssemblyQueue.Order order : assembler.orders()) {
-                        have -= order.wants().getOrDefault(part.item(target), 0);
-                    }
+                if (needs[i] > 0) {
+                    ComponentPlan.Source source = plan.want(part.item(target), needs[i]);
+                    missing[i] = source.lacking();
+                    ordered[i] = source.asked();
+                    made[i] = source.made();
                 }
-                int lacks = (int) Math.clamp(needs[i] - have, 0L, needs[i]);
-                (lacks > 0 && DigitalNetworks.craftable(at, link, part.item(target)) ? ordered : missing)[i] = lacks;
             }
         }
-        return new UpgradeCheck(refusal, target, java.util.Arrays.stream(missing).boxed().toList(), java.util.Arrays.stream(ordered).boxed().toList());
+        return new UpgradeCheck(refusal, target, counts(missing), counts(ordered), counts(made));
+    }
+
+    private static List<Integer> counts(int[] counts) {
+        return java.util.Arrays.stream(counts).boxed().toList();
+    }
+
+    /** What the player's storage network alone has of the parts of a tier. */
+    private static ComponentPlan withoutAssembler(ServerPlayer player, int target) {
+        DigitalLink link = AdvancedAssemblerBlockEntity.network(player);
+        ServerLevel at = link == null ? null : DigitalNetworks.levelOf(player, link.pos());
+        var held = DigitalNetworks.counts(at, link, java.util.Arrays.stream(PartSlot.values()).map(part -> part.item(target)).toList());
+        return new ComponentPlan(List.of(), item -> (int) Math.min(9999L, held.get(item)), item -> DigitalNetworks.craftable(at, link, item), item -> false);
     }
 
     /** {@link #send} for the wright in that bay, and tells the player how it went. */

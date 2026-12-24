@@ -1,0 +1,19 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 3,
+  "ingredients": [
+    {
+      "id": "minecraft:gold_ingot",
+      "count": 8
+    },
+    {
+      "id": "wrights:swarm_thread",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "wrights:gold_plating",
+    "count": 6
+  }
+}

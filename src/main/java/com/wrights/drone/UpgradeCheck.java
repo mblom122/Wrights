@@ -16,19 +16,21 @@ import net.minecraft.world.item.ItemStack;
  * @param target the tier it would become, or 0
  * @param missing of each {@link PartSlot}, how many parts of that tier are nowhere to be had
  * @param ordered of each {@link PartSlot}, how many the player's storage network will be asked to make
+ * @param made of each {@link PartSlot}, how many the assembler makes itself first
  */
-public record UpgradeCheck(@Nullable AssemblyTransfers.Send refusal, int target, List<Integer> missing, List<Integer> ordered) {
+public record UpgradeCheck(@Nullable AssemblyTransfers.Send refusal, int target, List<Integer> missing, List<Integer> ordered, List<Integer> made) {
     public static final StreamCodec<RegistryFriendlyByteBuf, UpgradeCheck> STREAM_CODEC = StreamCodec.of(
             (buf, value) -> {
                 buf.writeByte(value.refusal == null ? -1 : value.refusal.ordinal());
                 buf.writeByte(value.target);
                 value.missing.forEach(buf::writeVarInt);
                 value.ordered.forEach(buf::writeVarInt);
+                value.made.forEach(buf::writeVarInt);
             },
             buf -> {
                 int refusal = buf.readByte();
                 AssemblyTransfers.Send[] all = AssemblyTransfers.Send.values();
-                return new UpgradeCheck(refusal < 0 || refusal >= all.length ? null : all[refusal], buf.readByte(), counts(buf), counts(buf));
+                return new UpgradeCheck(refusal < 0 || refusal >= all.length ? null : all[refusal], buf.readByte(), counts(buf), counts(buf), counts(buf));
             });
 
     private static List<Integer> counts(RegistryFriendlyByteBuf buf) {
@@ -47,6 +49,11 @@ public record UpgradeCheck(@Nullable AssemblyTransfers.Send refusal, int target,
     /** The parts the network will be asked to make. */
     public List<ItemStack> orderedParts() {
         return stacks(ordered);
+    }
+
+    /** The parts the assembler makes itself first. */
+    public List<ItemStack> madeParts() {
+        return stacks(made);
     }
 
     private List<ItemStack> stacks(List<Integer> counts) {

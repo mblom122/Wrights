@@ -1,0 +1,23 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 3,
+  "ingredients": [
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 8
+    },
+    {
+      "id": "minecraft:string",
+      "count": 8
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 8
+    }
+  ],
+  "result": {
+    "id": "wrights:swarm_thread",
+    "count": 12
+  }
+}

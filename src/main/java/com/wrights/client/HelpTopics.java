@@ -290,7 +290,12 @@ public final class HelpTopics {
                     line("P", "help.wrights.parts.p_bench"),
                     line("H", "help.wrights.parts.h_advanced"),
                     line("P", "help.wrights.parts.p_advanced"),
+                    line("P", "help.wrights.parts.p_network"),
                     line("P", "help.wrights.parts.p_send"),
+                    line("H", "help.wrights.parts.h_make"),
+                    line("P", "help.wrights.parts.p_make"),
+                    line("P", "help.wrights.parts.p_make_more"),
+                    line("P", "help.wrights.parts.p_make_bench"),
                     line("H", "help.wrights.parts.h3"),
                     line("P", "help.wrights.parts.p_item"),
                     line("T", "help.wrights.parts.tip")

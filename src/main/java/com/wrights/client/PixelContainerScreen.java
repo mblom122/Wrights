@@ -85,6 +85,34 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
         return mouseX < left || mouseY < top || mouseX >= left + imageWidth || mouseY >= top + imageHeight;
     }
 
+    /** Shows only what is drawn in that area, until {@code disableScissor}. The game clips in window coordinates, without the screen's own shrinking. */
+    protected void clip(GuiGraphics graphics, float x, float y, float w, float h) {
+        float factor = WrightsGuiScale.factor();
+        float midX = this.width / 2F;
+        float midY = this.height / 2F;
+        graphics.enableScissor(Math.round((x - midX) * factor + midX), Math.round((y - midY) * factor + midY),
+                Math.round((x + w - midX) * factor + midX), Math.round((y + h - midY) * factor + midY));
+    }
+
+    /** One of the recipes an assembler can make: its item, a lock over it while it is not researched, and how many are finished. */
+    static void recipeTile(HoloDraw draw, net.minecraft.world.item.ItemStack makes, float x, float y, boolean chosen, boolean hover, boolean locked, int finished) {
+        int size = RecipeShelf.TILE;
+        draw.framed(x, y, size, size, 2, chosen ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID, chosen ? HoloStyle.ON_FILL : HoloStyle.PANEL_SOLID,
+                chosen ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+        draw.item(makes, x + size / 2F, y + size / 2F, size - 3);
+        draw.graphics.pose().pushPose();
+        draw.graphics.pose().translate(0F, 0F, 200F);
+        if (locked) {
+            draw.rect(x + 1, y + 1, size - 2, size - 2, 0xC80A0C14);
+            draw.lock(x + 4.5F, y + 5);
+        } else if (finished > 0) {
+            Component count = Component.literal(String.valueOf(finished));
+            draw.text(count, x + size - 1 - Math.min(size - 2, draw.font.width(count) * 0.6F), y + size - 7, size - 2, 0.6F, HoloStyle.LIGHT_CYAN);
+        }
+        draw.graphics.flush();
+        draw.graphics.pose().popPose();
+    }
+
     protected void click() {
         if (minecraft != null) {
             UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);

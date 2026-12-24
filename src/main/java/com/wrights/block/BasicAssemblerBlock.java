@@ -149,6 +149,9 @@ public class BasicAssemblerBlock extends BaseEntityBlock {
                 bench.items().setStackInSlot(slot, ItemStack.EMPTY);
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
             }
+            for (ItemStack stack : bench.make().empty()) {
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+            }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

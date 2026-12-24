@@ -1,0 +1,27 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "advanced",
+  "tier": 5,
+  "ingredients": [
+    {
+      "id": "wrights:netherite_plating",
+      "count": 4
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 8
+    },
+    {
+      "id": "wrights:rotor_mk4",
+      "count": 4
+    },
+    {
+      "id": "wrights:lift_coil",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "wrights:rotor_mk5",
+    "count": 4
+  }
+}

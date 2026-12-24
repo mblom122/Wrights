@@ -31,12 +31,15 @@ import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
 import com.wrights.item.WrightPartItem;
 import com.wrights.menu.BasicAssemblerMenu;
+import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.research.Research;
+import com.wrights.research.ResearchCrafting;
 
 /**
  * A Basic Assembler. A player puts in wrights, or the parts of new ones, and starts it once; it then works on its own,
  * one wright after another, until the parts run out. The parts are only used when a wright is finished: taking something
  * out before that stops the work and costs nothing. With no room for what comes out, it waits before the next wright.
+ * Instead of a wright it can make parts and materials the same way, see {@link BenchMaking}; it does one or the other.
  */
 public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvider {
     /** The wrights to upgrade, one at a time; empty to build a new one. */
@@ -58,6 +61,10 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     public static final int DATA_COUNT = 5;
     public static final int ROOM_RESULT = 1;
     public static final int ROOM_PARTS = 2;
+    /** Something it makes has no room; see {@link BenchMaking}. */
+    public static final int ROOM_MADE = 3;
+    /** A batch has this many steps when it takes as long as a wright: one for each ingredient, and one to finish. */
+    private static final int WRIGHT_STEPS = 8;
 
     /** The bench's slots. The finished wright and the old parts can only be taken out. */
     public static class Items extends ItemStackHandler {
@@ -89,7 +96,9 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         }
     };
 
-    /** The tier being built, 0 at rest. */
+    private final BenchMaking make = new BenchMaking(() -> level, this::changed);
+
+    /** The tier being built, 0 at rest or while it makes something else. */
     private int target;
     private int progress;
     private int ticks;
@@ -137,21 +146,26 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         return items;
     }
 
+    /** What it holds for making parts and materials, and which of them it is on. */
+    public BenchMaking make() {
+        return make;
+    }
+
     public ContainerData data() {
         return data;
     }
 
-    /** True while a wright is on its way; not while the run waits for room. */
+    /** True while a wright or something else is on its way; not while the run waits for room. */
     public boolean working() {
         return running() && waiting == 0;
     }
 
-    /** True from the start of a run until its last wright is done or it is stopped. */
+    /** True from the start of a run until the last of it is done or it is stopped. */
     public boolean running() {
-        return target > 0;
+        return target > 0 || make.making() != null;
     }
 
-    /** Wrights this run has finished. */
+    /** Wrights or batches this run has finished. */
     public int made() {
         return made;
     }
@@ -309,9 +323,32 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
         return true;
     }
 
-    /** Ends the run. Nothing has been used for the wright it was on. */
+    /** Ticks one batch takes, with that research: the arm needs as long for an ingredient as for a part of a wright. */
+    public static int ticks(AssemblerRecipe recipe, java.util.function.Predicate<com.wrights.research.ResearchNode> done) {
+        return Math.max(1, AssemblyPlan.ticks(done) * (recipe.takes().size() + 1) / WRIGHT_STEPS);
+    }
+
+    /** Starts making the chosen part or material, batch after batch, with that player's research. False when something is missing. */
+    public boolean make(Player player) {
+        AssemblerRecipe recipe = make.chosen();
+        if (level == null || level.isClientSide || running() || recipe == null || make.enough(recipe) < 1 || !make.fits(recipe)
+                || ResearchCrafting.missing(recipe.makes().getItem(), node -> Research.has(player, node)) != null) {
+            return false;
+        }
+        make.begin(recipe);
+        ticks = ticks(recipe, node -> Research.has(player, node));
+        progress = 0;
+        made = 0;
+        waiting = 0;
+        starter = player.getUUID();
+        changed();
+        return true;
+    }
+
+    /** Ends the run. Nothing has been used for the wright or batch it was on. */
     public void stop() {
         if (running()) {
+            make.begin(null);
             target = 0;
             progress = 0;
             made = 0;
@@ -323,6 +360,10 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BasicAssemblerBlockEntity bench) {
         if (!bench.running()) {
+            return;
+        }
+        if (bench.make.making() != null) {
+            bench.makeTick(bench.make.making());
             return;
         }
         if (!bench.ready()) {
@@ -338,6 +379,34 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
             bench.finish();
         }
         bench.setChanged();
+    }
+
+    private void makeTick(AssemblerRecipe recipe) {
+        if (make.enough(recipe) < 1) {
+            stop();
+            return;
+        }
+        if (waiting != 0) {
+            if (make.fits(recipe)) {
+                waiting = 0;
+                changed();
+            }
+            return;
+        }
+        setChanged();
+        if (++progress < ticks) {
+            return;
+        }
+        make.finish(recipe);
+        level.playSound(null, worldPosition, com.wrights.sound.ModSounds.BASIC_ASSEMBLER_DONE.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
+        made++;
+        progress = 0;
+        if (make.enough(recipe) < 1) {
+            stop();
+        } else {
+            waiting = make.fits(recipe) ? 0 : ROOM_MADE;
+            changed();
+        }
     }
 
     /** Whether everything for the wright it is on is still there. Parts and wrights of the same kind may have been added. */
@@ -406,7 +475,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
 
     /** Whether something lies on the clamps. */
     private boolean occupied() {
-        return working() || !displayed().isEmpty() || tierIn(items, PartSlot.CHASSIS) > 0;
+        return working() || !displayed().isEmpty() || tierIn(items, PartSlot.CHASSIS) > 0 || !make.displayed().isEmpty();
     }
 
     /** At rest: the wright on the clamps, the one put in or else the finished one. */
@@ -451,6 +520,7 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("Items", items.serializeNBT(registries));
+        tag.put("Make", make.save(registries));
         tag.putInt("Target", target);
         tag.putInt("Progress", progress);
         tag.putInt("Ticks", ticks);
@@ -468,11 +538,12 @@ public class BasicAssemblerBlockEntity extends BlockEntity implements MenuProvid
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         items.deserializeNBT(registries, tag.getCompound("Items"));
+        make.load(tag.getCompound("Make"), registries);
         target = Math.clamp(tag.getInt("Target"), 0, AssemblyPlan.BASIC_TOP);
         ticks = Math.max(1, tag.getInt("Ticks"));
         progress = Math.clamp(tag.getInt("Progress"), 0, ticks);
         made = Math.max(0, tag.getInt("Made"));
-        waiting = Math.clamp(tag.getInt("Waiting"), 0, ROOM_PARTS);
+        waiting = Math.clamp(tag.getInt("Waiting"), 0, ROOM_MADE);
         starter = tag.hasUUID("Starter") ? tag.getUUID("Starter") : null;
         started = tag.contains("Started") ? ItemStack.parseOptional(registries, tag.getCompound("Started")) : ItemStack.EMPTY;
     }

@@ -93,6 +93,21 @@ public final class WrightsGameTestsAway {
         return stack.is(ModItems.WRIGHT.get()) ? stack.getCount() : Swarm.from(stack).units().size() * stack.getCount();
     }
 
+    /** Starts when a thing that is dropped here can be found again. In a chunk that is not all up yet it is there, but no search finds it. */
+    private static void whenDropsAreSeen(GameTestHelper helper, Runnable test) {
+        var level = helper.getLevel();
+        helper.startSequence().thenWaitUntil(() -> {
+            for (BlockPos corner : List.of(new BlockPos(-2, 1, -2), new BlockPos(6, 1, -2), new BlockPos(-2, 1, 6), new BlockPos(6, 1, 6), new BlockPos(1, 1, 1))) {
+                var at = helper.absolutePos(corner).getCenter();
+                var item = new ItemEntity(level, at.x, at.y, at.z, new ItemStack(net.minecraft.world.item.Items.STICK));
+                level.addFreshEntity(item);
+                boolean seen = level.getEntitiesOfClass(ItemEntity.class, item.getBoundingBox()).contains(item);
+                item.discard();
+                helper.assertTrue(seen, "The area is not ready");
+            }
+        }).thenExecute(test);
+    }
+
     /** How many wrights there are in all: in the player's inventory, in the port there, and on the ground. A copy may have lost its name. */
     private static int copies(GameTestHelper helper, ServerPlayer player, BlockPos port) {
         int count = player.getInventory().items.stream().mapToInt(WrightsGameTestsAway::wrights).sum();
@@ -202,6 +217,10 @@ public final class WrightsGameTestsAway {
     /** Taken out while it was at home between two trips, and then the port is broken: the job has no claim on it any more. */
     @GameTest(template = "test_empty")
     public static void aTakenWrightDoesNotComeBackWhenThePortBreaks(GameTestHelper helper) {
+        whenDropsAreSeen(helper, () -> aTakenWrightDoesNotComeBackWhenThePortBreaksNow(helper));
+    }
+
+    private static void aTakenWrightDoesNotComeBackWhenThePortBreaksNow(GameTestHelper helper) {
         var player = login(helper);
         try {
             for (boolean online : new boolean[] {true, false}) {
@@ -227,6 +246,10 @@ public final class WrightsGameTestsAway {
     /** The port is broken while the wright is out: the port item leaves it behind, and it comes back once. */
     @GameTest(template = "test_empty")
     public static void aBrokenPortGivesTheWrightBackOnce(GameTestHelper helper) {
+        whenDropsAreSeen(helper, () -> aBrokenPortGivesTheWrightBackOnceNow(helper));
+    }
+
+    private static void aBrokenPortGivesTheWrightBackOnceNow(GameTestHelper helper) {
         var player = login(helper);
         try {
             for (boolean online : new boolean[] {true, false}) {
@@ -253,6 +276,10 @@ public final class WrightsGameTestsAway {
     /** The personal port is put in a chest or dropped while its wright is out. The port still holds it, so it is not given out again. */
     @GameTest(template = "test_empty")
     public static void aStowedPersonalPortKeepsItsWright(GameTestHelper helper) {
+        whenDropsAreSeen(helper, () -> aStowedPersonalPortKeepsItsWrightNow(helper));
+    }
+
+    private static void aStowedPersonalPortKeepsItsWrightNow(GameTestHelper helper) {
         var player = login(helper);
         try {
             var other = port(helper, player);
@@ -293,6 +320,10 @@ public final class WrightsGameTestsAway {
     /** The personal port is moved from its slot to the bag while its wright is out: it lands in another port, once, with its name. */
     @GameTest(template = "test_empty")
     public static void aPersonalPortInTheBagGivesTheWrightOnce(GameTestHelper helper) {
+        whenDropsAreSeen(helper, () -> aPersonalPortInTheBagGivesTheWrightOnceNow(helper));
+    }
+
+    private static void aPersonalPortInTheBagGivesTheWrightOnceNow(GameTestHelper helper) {
         var player = login(helper);
         try {
             var other = port(helper, player);

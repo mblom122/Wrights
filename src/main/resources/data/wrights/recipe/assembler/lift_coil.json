@@ -1,0 +1,23 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 2,
+  "ingredients": [
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 16
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 8
+    },
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 8
+    }
+  ],
+  "result": {
+    "id": "wrights:lift_coil",
+    "count": 6
+  }
+}

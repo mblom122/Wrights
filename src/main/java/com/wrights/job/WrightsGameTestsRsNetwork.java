@@ -26,14 +26,15 @@ final class WrightsGameTestsRsNetwork {
 
     /** Builds it with the controller at {@code pos}. What the machine should get lands in the chest two blocks above it. */
     static void build(GameTestHelper helper, BlockPos pos, ItemStack in, ItemStack out) {
+        build(helper, pos, java.util.Map.of(out, List.of(in)));
+    }
+
+    /** With a pattern for each of the keys. */
+    static void build(GameTestHelper helper, BlockPos pos, java.util.Map<ItemStack, List<ItemStack>> made) {
         var level = helper.getLevel();
         WrightsGameTestsAssembler.place(helper, pos, "refinedstorage:creative_controller");
         WrightsGameTestsAssembler.place(helper, pos.south(), "refinedstorage:1k_storage_block");
         WrightsGameTestsAssembler.place(helper, pos.above(2), "minecraft:chest");
-        ItemStack pattern = new ItemStack(WrightsGameTestsAssembler.item("refinedstorage:pattern"));
-        pattern.set(DataComponents.INSTANCE.getPatternState(), new PatternState(UUID.randomUUID(), PatternType.PROCESSING));
-        pattern.set(DataComponents.INSTANCE.getProcessingPatternState(), new ProcessingPatternState(
-                List.of(Optional.of(new ProcessingPatternState.ProcessingIngredient(amount(in), List.of()))), List.of(Optional.of(amount(out)))));
         WrightsGameTestsAssembler.place(helper, pos.above(), "refinedstorage:autocrafter");
         BlockState state = level.getBlockState(pos.above());
         for (Property<?> property : state.getProperties()) {
@@ -46,7 +47,13 @@ final class WrightsGameTestsRsNetwork {
         var crafter = level.getBlockEntity(pos.above());
         CompoundTag tag = crafter.saveWithFullMetadata(level.registryAccess());
         CompoundTag patterns = new CompoundTag();
-        patterns.put("i0", pattern.save(level.registryAccess()));
+        made.forEach((out, in) -> {
+            ItemStack pattern = new ItemStack(WrightsGameTestsAssembler.item("refinedstorage:pattern"));
+            pattern.set(DataComponents.INSTANCE.getPatternState(), new PatternState(UUID.randomUUID(), PatternType.PROCESSING));
+            pattern.set(DataComponents.INSTANCE.getProcessingPatternState(), new ProcessingPatternState(
+                    in.stream().map(each -> Optional.of(new ProcessingPatternState.ProcessingIngredient(amount(each), List.of()))).toList(), List.of(Optional.of(amount(out)))));
+            patterns.put("i" + patterns.size(), pattern.save(level.registryAccess()));
+        });
         tag.put("patterns", patterns);
         level.removeBlockEntity(pos.above());
         var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos.above(), state, tag, level.registryAccess());

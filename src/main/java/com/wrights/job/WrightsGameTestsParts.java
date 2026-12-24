@@ -129,16 +129,17 @@ public final class WrightsGameTestsParts {
         makes(helper, "core_mk1", 1, "GPG/L L/GGG", 'G', pane, 'P', item("copper_plating"), 'L', glow);
         for (int tier = 2; tier <= 5; tier++) {
             Item plating = item(PLATINGS.get(tier - 1)), metal = METALS.get(tier - 1);
-            makes(helper, "chassis_mk" + tier, 1, "PRP/PRP", 'P', plating, 'R', redstone);
-            makes(helper, "rotor_mk" + tier, 1, " P /RKR/ L ", 'P', plating, 'R', redstone, 'K', PartSlot.ROTOR.item(tier - 1), 'L', coil);
+            // The same as they cost in a crafting grid before, and the rotors four at a time.
+            assembled(helper, "chassis_mk" + tier, 1, Map.of(plating, 4, redstone, 2));
+            assembled(helper, "rotor_mk" + tier, 4, Map.of(plating, 4, redstone, 8, PartSlot.ROTOR.item(tier - 1), 4, coil, 4));
             Item head = PartSlot.FABRICATOR.item(tier - 1), core = PartSlot.CORE.item(tier - 1);
             if (tier == 2) {
-                makes(helper, "fabricator_mk2", 1, " M /AKA", 'M', metal, 'A', shard, 'K', head);
+                assembled(helper, "fabricator_mk2", 1, Map.of(metal, 1, shard, 2, head, 1));
             } else {
-                makes(helper, "fabricator_mk" + tier, 1, " M /AKA/T T", 'M', metal, 'A', shard, 'K', head, 'T', thread);
+                assembled(helper, "fabricator_mk" + tier, 1, Map.of(metal, 1, shard, 2, head, 1, thread, 2));
             }
             switch (tier) {
-                case 2, 3 -> makes(helper, "core_mk" + tier, 1, " P /LKL", 'P', plating, 'L', glow, 'K', core);
+                case 2, 3 -> assembled(helper, "core_mk" + tier, 1, Map.of(plating, 1, glow, 2, core, 1));
                 case 4 -> assembled(helper, "core_mk4", 1, Map.of(plating, 1, glow, 2, core, 1, crystal, 1));
                 default -> assembled(helper, "core_mk5", 1, Map.of(coil, 4, crystal, 1, plating, 2, core, 1));
             }
@@ -209,7 +210,7 @@ public final class WrightsGameTestsParts {
         return switch (id) {
             case "lift_coil" -> 2;
             case "swarm_thread" -> 3;
-            case "resonance_crystal", "carry_module" -> 4;
+            case "resonance_crystal", "carry_module", "crystal_generator" -> 4;
             case "advanced_assembler" -> 4;
             default -> PLATINGS.contains(id) ? PLATINGS.indexOf(id) + 1
                     : item instanceof com.wrights.item.WrightPartItem part ? part.tier() : 0;
@@ -255,8 +256,8 @@ public final class WrightsGameTestsParts {
      */
     @GameTest(template = "test_empty")
     public static void noComponentIsNeededBeforeTheAssembler(GameTestHelper helper) {
-        List<Item> components = AssemblerRecipe.all(helper.getLevel()).stream().map(each -> each.makes().getItem()).toList();
-        helper.assertTrue(components.size() == 6, "Components: " + components);
+        List<Item> components = AssemblerRecipe.all(helper.getLevel()).stream().filter(each -> each.maker() == AssemblerRecipe.Maker.ADVANCED).map(each -> each.makes().getItem()).toList();
+        helper.assertTrue(components.size() == 13, "Components: " + components);
         Set<Item> before = new LinkedHashSet<>();
         walk(helper, com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), new LinkedHashSet<>(), before);
         walk(helper, item("research_sample_tempest"), new LinkedHashSet<>(), before);
@@ -276,6 +277,76 @@ public final class WrightsGameTestsParts {
             }
         }
         helper.assertTrue(java.util.Collections.disjoint(needed, tierNodes(4, 5)), "The Advanced Assembler needs " + needed);
+        helper.succeed();
+    }
+
+    /**
+     * A new player gets all the way to an Apex with no crafting grid for the parts from Ranger and up. What they can make opens
+     * research, and research opens more to make: labs, ages and assemblers are only used once they can be had.
+     */
+    @GameTest(template = "test_empty")
+    public static void aNewPlayerGetsToAnApexWithAssemblersAlone(GameTestHelper helper) {
+        var manager = helper.getLevel().getRecipeManager();
+        var registries = helper.getLevel().registryAccess();
+        Item basic = ModBlocks.BASIC_ASSEMBLER_ITEM.get(), advanced = ModBlocks.ADVANCED_ASSEMBLER_ITEM.get();
+        Item firstLab = ModBlocks.BASIC_RESEARCH_LAB_ITEM.get(), lab = ModBlocks.RESEARCH_LAB_ITEM.get();
+        List<String> samples = List.of("research_sample", "research_sample_ranger", "research_sample_vector", "research_sample_tempest", "research_sample_apex");
+        Set<Item> have = new LinkedHashSet<>();
+        java.util.function.Predicate<Item> has = item -> BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft") || have.contains(item);
+        com.wrights.research.ResearchSet[] done = {com.wrights.research.ResearchSet.EMPTY};
+        java.util.function.Predicate<Item> open = item -> ResearchCrafting.missing(item, node -> node.done(done[0])) == null;
+        int age = 1;
+        for (boolean more = true; more;) {
+            more = false;
+            for (var found : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
+                Item made = found.value().getResultItem(registries).getItem();
+                boolean ours = BuiltInRegistries.ITEM.getKey(made).getNamespace().equals(WrightsMod.MOD_ID);
+                boolean assemblerOnly = made instanceof com.wrights.item.WrightPartItem part && part.tier() > WrightTier.SCOUT;
+                if (ours && !assemblerOnly && open.test(made) && found.value().getIngredients().stream()
+                        .allMatch(each -> each.isEmpty() || java.util.Arrays.stream(each.getItems()).anyMatch(stack -> has.test(stack.getItem())))) {
+                    more |= have.add(made);
+                }
+            }
+            for (AssemblerRecipe recipe : AssemblerRecipe.all(helper.getLevel())) {
+                boolean machine = have.contains(advanced) || have.contains(basic) && recipe.maker() == AssemblerRecipe.Maker.BASIC;
+                Item made = recipe.makes().getItem();
+                if (machine && open.test(made) && recipe.needs().keySet().stream().allMatch(has)) {
+                    more |= have.add(made);
+                }
+            }
+            if (have.contains(ModBlocks.CRYSTAL_GROWER_ITEM.get()) && open.test(ModItems.RESONANCE_CRYSTAL.get())
+                    && CrystalGrowth.INGREDIENTS.stream().allMatch(each -> has.test(each.item().get()))) {
+                more |= have.add(ModItems.RESONANCE_CRYSTAL.get());
+            }
+            for (ResearchNode node : ResearchNode.values()) {
+                boolean aLab = have.contains(lab) || have.contains(firstLab) && node.age() <= com.wrights.research.Ages.BASIC_LAB;
+                boolean aSample = samples.stream().anyMatch(id -> node.takes(samples.indexOf(id) + 1) && have.contains(item(id)));
+                if (aLab && aSample && node.available(done[0], age)) {
+                    done[0] = done[0].with(node);
+                    more = true;
+                }
+            }
+            if (age < com.wrights.research.Ages.LAST) {
+                int now = age;
+                var key = com.wrights.research.Ages.key(age);
+                // Each tier starts from a finished wright of the one below, so all lower parts are needed too.
+                boolean flies = have.contains(now > 3 ? advanced : basic) && java.util.stream.IntStream.rangeClosed(1, now)
+                        .allMatch(tier -> java.util.Arrays.stream(PartSlot.values()).allMatch(slot -> have.contains(slot.item(tier))));
+                if (flies && have.contains(com.wrights.research.Breakthrough.price(age).core()) && (key == null || key.done(done[0]))
+                        && com.wrights.research.Ages.found(age, done[0]) >= com.wrights.research.Ages.needed(age, WrightsConfig.ageResearchPercent())) {
+                    age++;
+                    more = true;
+                }
+            }
+        }
+        List<Item> goals = new ArrayList<>(List.of(basic, advanced, firstLab, lab, ModBlocks.WRIGHTPORT_ITEM.get(), item("personal_wrightport")));
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+            for (PartSlot slot : PartSlot.values()) {
+                goals.add(slot.item(tier));
+            }
+        }
+        goals.removeIf(have::contains);
+        helper.assertTrue(age == com.wrights.research.Ages.LAST && goals.isEmpty(), "Stuck in age " + age + " without " + goals);
         helper.succeed();
     }
 
@@ -321,15 +392,8 @@ public final class WrightsGameTestsParts {
         helper.succeedWhen(() -> helper.assertItemEntityPresent(item("iron_plating"), at.above(), 2.0));
     }
 
-    /** Crafts the recipe of that item from its own ingredients, in the grid it is written for. */
-    private static ItemStack craftOwn(GameTestHelper helper, Item item) {
-        var recipe = (net.minecraft.world.item.crafting.ShapedRecipe) recipe(helper, item);
-        List<Item> cells = recipe.getIngredients().stream().map(cell -> cell.isEmpty() ? Items.AIR : cell.getItems()[0].getItem()).toList();
-        return craft(helper, recipe.getWidth(), cells);
-    }
-
     @GameTest(template = "test_empty")
-    public static void aCraftedKitTurnsAScoutIntoARanger(GameTestHelper helper) {
+    public static void aKitFromTheBasicAssemblerTurnsAScoutIntoARanger(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
         var level = helper.getLevel();
         level.setBlockAndUpdate(pos, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState());
@@ -337,7 +401,9 @@ public final class WrightsGameTestsParts {
         var player = player(helper);
         for (PartSlot slot : PartSlot.values()) {
             finish(helper, player, node(slot, 2));
-            ItemStack made = craftOwn(helper, slot.item(2));
+            AssemblerRecipe recipe = AssemblerRecipe.making(AssemblerRecipe.basic(level), slot.item(2));
+            helper.assertTrue(recipe != null && recipe(helper, slot.item(2)) == null, "Not made in the Basic Assembler alone: " + slot);
+            ItemStack made = recipe.makes().copy();
             helper.assertTrue(made.is(slot.item(2)) && ResearchCrafting.lockedFor(player, made, null) == null, "Could not make " + slot);
             bench.items().setStackInSlot(BasicAssemblerBlockEntity.PARTS + slot.ordinal(), made.copyWithCount(slot.perWright()));
         }
@@ -395,6 +461,7 @@ public final class WrightsGameTestsParts {
             Set<ResearchNode> plating = tierNodes(tier, tier);
             if (tier == 4) {
                 plating.add(ResearchNode.CARRY);
+                plating.add(ResearchNode.CRYSTAL_GENERATOR);
             }
             opens(helper, PLATINGS.get(tier - 1), node(PartSlot.CHASSIS, tier), plating);
         }
@@ -404,7 +471,7 @@ public final class WrightsGameTestsParts {
         opens(helper, "swarm_thread", ResearchNode.CHASSIS_VECTOR, thread);
         // The Apex Core is made with Lift Coils, and its project asks for no rotor project.
         opens(helper, "lift_coil", ResearchNode.ROTOR_RANGER, EnumSet.of(ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR,
-                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX, ResearchNode.CARRY));
+                ResearchNode.ROTOR_TEMPEST, ResearchNode.ROTOR_APEX, ResearchNode.CORE_APEX, ResearchNode.CARRY, ResearchNode.CRYSTAL_GENERATOR));
         Set<ResearchNode> crystal = tierNodes(4, 5);
         crystal.add(ResearchNode.ADVANCED_ASSEMBLER);
         crystal.add(ResearchNode.CARRY);
@@ -443,6 +510,26 @@ public final class WrightsGameTestsParts {
         for (Item item : all) {
             ResearchNode left = ResearchCrafting.lockedFor(carries, new ItemStack(item), null);
             helper.assertTrue(left == null, "Carry is researched, but " + item + " needs " + left);
+        }
+        var burns = player(helper);
+        ItemStack generator = new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get());
+        helper.assertTrue(ResearchCrafting.lockedFor(burns, generator, null) == ResearchNode.CRYSTAL_GENERATOR, "The Crystal Generator was never locked");
+        finish(helper, burns, ResearchNode.CRYSTAL_GENERATOR);
+        // It takes a Tempest Power Core, which is a part with a project of its own. The materials ask for nothing more.
+        for (AssemblerRecipe recipe : AssemblerRecipe.all(helper.getLevel())) {
+            if (recipe.makes().is(generator.getItem())) {
+                for (ItemStack each : recipe.takes()) {
+                    ResearchNode left = ResearchCrafting.lockedFor(burns, each, null);
+                    helper.assertTrue(left == (each.is(PartSlot.CORE.item(4)) ? ResearchNode.CORE_TEMPEST : null), "For the Crystal Generator " + each + " needs " + left);
+                }
+            }
+        }
+        finish(helper, burns, ResearchNode.CORE_TEMPEST);
+        all.clear();
+        walk(helper, generator.getItem(), new LinkedHashSet<>(), all);
+        for (Item item : all) {
+            ResearchNode left = ResearchCrafting.lockedFor(burns, new ItemStack(item), null);
+            helper.assertTrue(left == null, "The Crystal Generator is researched, but " + item + " needs " + left);
         }
         helper.succeed();
     }

@@ -1,0 +1,15 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "basic",
+  "tier": 1,
+  "ingredients": [
+    {
+      "id": "minecraft:copper_ingot",
+      "count": 8
+    }
+  ],
+  "result": {
+    "id": "wrights:copper_plating",
+    "count": 6
+  }
+}

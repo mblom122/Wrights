@@ -1,0 +1,19 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "advanced",
+  "tier": 5,
+  "ingredients": [
+    {
+      "id": "wrights:netherite_plating",
+      "count": 4
+    },
+    {
+      "id": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "wrights:chassis_mk5",
+    "count": 1
+  }
+}

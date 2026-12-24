@@ -70,12 +70,13 @@ public final class UpgradeNeeds {
             out.add(Component.translatable(check.refusal().key()).withStyle(ChatFormatting.RED));
         }
         list(out, "screen.wrights.upgrade_missing", check.missingParts(), ChatFormatting.RED);
+        list(out, "screen.wrights.upgrade_made", check.madeParts(), ChatFormatting.AQUA);
         list(out, "screen.wrights.upgrade_ordered", check.orderedParts(), ChatFormatting.GOLD);
         if (!check.missingParts().isEmpty()) {
             if (check.refusal() == null) {
                 out.add(Component.translatable("screen.wrights.upgrade_waits").withStyle(ChatFormatting.GRAY));
             }
-        } else if (check.orderedParts().isEmpty()) {
+        } else if (check.orderedParts().isEmpty() && check.madeParts().isEmpty()) {
             out.add(Component.translatable("screen.wrights.upgrade_has_all").withStyle(ChatFormatting.GREEN));
         }
         return out;

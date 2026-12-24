@@ -151,9 +151,31 @@ public class AdvancedAssemblerBlock extends BaseEntityBlock {
             if (assembler.owner() == null) {
                 assembler.own(player.getUUID());
             }
-            server.openMenu(assembler, buffer -> buffer.writeBlockPos(pos));
+            server.openMenu(assembler);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** What pipes reach on that side: nothing where an Autocrafter of Refined Storage stands, which gives the assembler orders instead. */
+    @Nullable
+    public static net.neoforged.neoforge.items.IItemHandler pipes(AdvancedAssemblerBlockEntity assembler, @Nullable Direction side) {
+        Level level = assembler.getLevel();
+        BlockPos beside = side == null ? null : assembler.getBlockPos().relative(side);
+        return beside != null && level != null && level.isLoaded(beside) && autocrafter(level.getBlockState(beside).getBlock()) ? null : assembler.pipes(side);
+    }
+
+    /** One of any colour. Known by its name, so that the mod need not be there. */
+    private static boolean autocrafter(Block block) {
+        var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
+        return id.getNamespace().equals("refinedstorage") && id.getPath().endsWith("autocrafter");
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block before, BlockPos beside, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, before, beside, movedByPiston);
+        if (autocrafter(before) || autocrafter(level.getBlockState(beside).getBlock())) {
+            level.invalidateCapabilities(pos);
+        }
     }
 
     @Override

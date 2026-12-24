@@ -25,10 +25,8 @@ class AdvancedAssemblerLayoutTest {
             parts.remove(at.status());
             List<Area> eight = new ArrayList<>(build);
             eight.removeAll(java.util.stream.IntStream.rangeClosed(1, 5).mapToObj(at::tier).toList());
-            for (int i = 0; i < com.wrights.recipe.AssemblerRecipe.SHOWN; i++) {
-                eight.add(at.component(i));
-                assertTrue(at.component(i).h() >= 24, on + " leaves no room for two lines of text");
-            }
+            // The whole list, which rolls when there is more in it than there is room for.
+            eight.add(at.tiers());
             for (int i = 0; i < 4; i++) {
                 build.add(at.tile(i));
             }

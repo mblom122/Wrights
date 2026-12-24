@@ -6,11 +6,14 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
@@ -21,6 +24,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.WrightItem;
+import com.wrights.recipe.AssemblerRecipe;
 
 /**
  * The Basic Assembler: the bench, the wright on its clamps, the parts lying on the mat, and the arm that fetches them one
@@ -49,7 +53,9 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
         float seconds = ((bench.getLevel() == null ? 0 : bench.getLevel().getGameTime() % 24000L) + partialTick) / 20.0F;
         float progress = bench.progress(partialTick);
         Loadout old = bench.upgrading();
-        BenchJob job = bench.working() ? new BenchJob(old == null ? 0 : old.chassis(), bench.target(), progress) : null;
+        AssemblerRecipe recipe = bench.make().making();
+        BenchJob job = bench.working() && recipe == null ? new BenchJob(old == null ? 0 : old.chassis(), bench.target(), progress) : null;
+        BenchMake make = bench.working() && recipe != null ? new BenchMake(recipe.takes().size(), progress) : null;
 
         pose.pushPose();
         // The model's front faces south.
@@ -60,9 +66,11 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
         pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
 
         DroneDraw draw = new DroneDraw(seconds);
-        parts(bench, job, draw, pose, seconds, light);
-        float[] tip = job == null ? BenchArm.home() : job.tip();
-        boolean busy = job != null && job.busy();
+        if (make == null) {
+            parts(bench, job, draw, pose, seconds, light);
+        }
+        float[] tip = make != null ? make.tip() : job == null ? BenchArm.home() : job.tip();
+        boolean busy = make != null || job != null && job.busy();
 
         DroneMesh.Pose p = mesh.pose();
         float[] turns = BenchArm.turns(BenchArm.angles(tip), busy ? 1.0F : ease(bench.raised(partialTick)));
@@ -81,7 +89,7 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
         pose.popPose();
         draw.flush(buffers);
 
-        if (job != null && job.soldering()) {
+        if (job != null && job.soldering() || make != null && make.soldering()) {
             light = LightTexture.pack(Math.max(LightTexture.block(light), WELD_LIGHT), LightTexture.sky(light));
         }
         if (job != null && job.upgrades()) {
@@ -92,7 +100,7 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
             pose.popPose();
             draw.flush(buffers);
         }
-        Loadout shown = job != null && job.upgrades() ? null : shown(bench, progress);
+        Loadout shown = make != null || job != null && job.upgrades() ? null : shown(bench, progress);
         if (shown != null) {
             AssemblyPlan.Turn turn = job != null ? job.turn() : BenchLayout.ON_ITS_FEET;
             pose.pushPose();
@@ -104,12 +112,44 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
                     bench.getLevel(), 0), light);
             pose.popPose();
         }
-        if (job != null) {
-            // Last, so it lies over the wright and the bench.
-            pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
-            BenchLamp.draw(pose.last(), buffers, ease(bench.raised(partialTick)));
-            weld(job, bench.ticks(), pose, buffers, quarterTurns(facing));
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        if (make != null) {
+            for (int i = 0; i < make.count(); i++) {
+                Vector3f top = make.ingredient(i);
+                if (top != null) {
+                    item(bench, recipe.takes().get(i), top.sub(0.0F, BenchMake.THICK, 0.0F), make.size(i), pose, buffers, light);
+                }
+            }
+            item(bench, recipe.makes(), BenchMake.middle(), make.work(), pose, buffers, light);
+        } else if (shown == null && job == null) {
+            item(bench, bench.make().displayed(), BenchMake.middle(), BenchMake.WORK, pose, buffers, light);
         }
+        if (job != null || make != null) {
+            // Last, so it lies over the wright and the bench.
+            BenchLamp.draw(pose.last(), buffers, ease(bench.raised(partialTick)));
+            if (make != null) {
+                weld(make, bench.ticks(), pose, buffers, quarterTurns(facing));
+            } else {
+                weld(job, bench.ticks(), pose, buffers, quarterTurns(facing));
+            }
+        }
+        pose.popPose();
+    }
+
+    /** An item lying flat, with the middle of its underside there. */
+    private static void item(BasicAssemblerBlockEntity bench, ItemStack stack, Vector3f under, float size, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (stack.isEmpty() || size < 0.02F) {
+            return;
+        }
+        var items = Minecraft.getInstance().getItemRenderer();
+        // A block is drawn half as wide as a flat item, and as high as it is wide.
+        boolean block = items.getModel(stack, bench.getLevel(), null, 0).isGui3d();
+        pose.pushPose();
+        pose.translate(under.x, under.y + size * (block ? 0.25F : 0.035F), under.z);
+        pose.mulPose(Axis.YP.rotation(BenchLayout.YAW));
+        pose.scale(size, size, size);
+        pose.mulPose(Axis.XP.rotationDegrees(90.0F));
+        items.renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers, bench.getLevel(), 0);
         pose.popPose();
     }
 
@@ -171,6 +211,17 @@ public class BasicAssemblerRenderer implements BlockEntityRenderer<BasicAssemble
             BenchLayout.Place place = job.progress() >= begins && job.progress() < ends + share ? BenchJob.place(part, job.tier()) : null;
             if (place != null) {
                 BenchWeld.draw(pose, buffers, place.solder(), (job.progress() - begins) * seconds, (ends - begins) * seconds, quarters);
+            }
+        }
+    }
+
+    private static void weld(BenchMake make, int ticks, PoseStack pose, MultiBufferSource buffers, int quarters) {
+        float seconds = ticks / 20.0F;
+        for (int i = 0; i < make.count(); i++) {
+            float begins = make.solderBegins(i);
+            float ends = make.solderEnds(i);
+            if (make.progress() >= begins && (make.progress() - ends) * seconds < BenchWeld.LIFE) {
+                BenchWeld.draw(pose, buffers, BenchMake.solder(), (make.progress() - begins) * seconds, (ends - begins) * seconds, quarters);
             }
         }
     }

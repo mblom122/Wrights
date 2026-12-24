@@ -179,14 +179,14 @@ public final class WrightsGameTestsSpectator {
         helper.succeed();
     }
 
-    /** Every block of ours with a screen, also one that comes later. The Advanced Assembler has a test of its own. */
+    /** Every block of ours with a screen, also one that comes later. */
     @GameTest(template = "test_empty")
     public static void everyScreenOpensInSpectator(GameTestHelper helper) {
         Guest guest = Guest.join(helper, GameType.SPECTATOR);
         int opened = 0;
         try {
             for (Block block : BuiltInRegistries.BLOCK) {
-                if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(WrightsMod.MOD_ID) || block == ModBlocks.ADVANCED_ASSEMBLER.get()) {
+                if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(WrightsMod.MOD_ID)) {
                     continue;
                 }
                 helper.setBlock(AT, Blocks.AIR);

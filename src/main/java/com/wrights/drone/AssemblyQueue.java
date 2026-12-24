@@ -19,6 +19,17 @@ import com.wrights.recipe.AssemblerRecipe;
 /** What an Advanced Assembler has been asked to make, oldest first. Knows nothing of the world. */
 public final class AssemblyQueue {
     public static final int MAX = 16;
+    /** Storage networks get no more places than this, so that there is always room for the player's own orders. */
+    public static final int NETWORK_MAX = MAX / 2;
+
+    /** Who wants an order done. */
+    public enum From {
+        PLAYER,
+        /** The assembler itself, for a wright in line. Such an order is never in the queue. */
+        ASSEMBLER,
+        /** A storage network that brought what it takes. The order holds that, and what it makes goes out again. */
+        NETWORK
+    }
 
     /**
      * One wright to build or take up a tier, or one batch of a component. While it is here, the wright is nowhere else.
@@ -28,13 +39,33 @@ public final class AssemblyQueue {
      * @param target the tier of the finished wright, or 0 for a component
      * @param component what is made instead of a wright, or null
      */
-    public record Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component) {
+    public record Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component, From from) {
+        public Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component) {
+            this(id, wright, home, target, component, From.PLAYER);
+        }
+
+        public boolean own() {
+            return from == From.ASSEMBLER;
+        }
+
+        public boolean network() {
+            return from == From.NETWORK;
+        }
+
+        /** What came with it. */
+        public Map<Item, Integer> holds() {
+            return network() ? component.needs() : Map.of();
+        }
+
         public Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target) {
             this(id, wright, home, target, null);
         }
 
-        /** The items it takes. */
+        /** The items it takes from the assembler. */
         public Map<Item, Integer> wants() {
+            if (network()) {
+                return Map.of();
+            }
             if (component != null) {
                 return component.needs();
             }

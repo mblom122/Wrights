@@ -17,7 +17,7 @@ public final class ModRecipes {
 
     public static final DeferredRegister<RecipeType<?>> TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, WrightsMod.MOD_ID);
 
-    /** Components that only the Advanced Assembler makes. */
+    /** What the assemblers make. */
     public static final DeferredHolder<RecipeType<?>, RecipeType<AssemblerRecipe>> ASSEMBLER =
             TYPES.register("advanced_assembler", id -> RecipeType.simple(id));
 

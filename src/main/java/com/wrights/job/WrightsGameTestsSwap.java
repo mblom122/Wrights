@@ -625,8 +625,8 @@ public final class WrightsGameTestsSwap {
             if (had.contains(ModBlocks.CRYSTAL_GROWER_ITEM.get())) {
                 had.add(ModItems.RESONANCE_CRYSTAL.get());
             }
-            if (had.contains(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get())) {
-                AssemblerRecipe.all(level).stream().filter(recipe -> had.containsAll(recipe.needs().keySet())).forEach(recipe -> had.add(recipe.makes().getItem()));
+            if (had.contains(ModBlocks.BASIC_ASSEMBLER_ITEM.get()) || had.contains(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get())) {
+                (had.contains(ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()) ? AssemblerRecipe.all(level) : AssemblerRecipe.basic(level)).stream().filter(recipe -> had.containsAll(recipe.needs().keySet())).forEach(recipe -> had.add(recipe.makes().getItem()));
             }
             int next = top + 1;
             Item block = (next > AssemblyPlan.BASIC_TOP ? ModBlocks.ADVANCED_ASSEMBLER_ITEM : ModBlocks.BASIC_ASSEMBLER_ITEM).get();
