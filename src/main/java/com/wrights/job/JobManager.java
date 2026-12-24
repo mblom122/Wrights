@@ -2117,12 +2117,15 @@ public final class JobManager {
     /** Queued for crew in range — action bar + History with assigned count. */
     static void noteQueued(ServerPlayer player, BuildJob job, int assigned) {
         int wanted = Math.max(1, assigned);
-        String blocker = CrewRoster.queueBlocker(player, job);
-        Component waiting = blocker == null ? CrewRoster.waitingText(player, SchematicLibrary.get(player.getServer()), job) : null;
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        // When everyone may go, what holds all of them back has its own words.
+        String blocker = CrewRoster.choiceFor(player, library, job).plain() ? CrewRoster.queueBlocker(player, job) : null;
+        CrewWhy.Why why = blocker == null ? CrewWhy.of(player, library, job) : null;
         if (blocker != null) {
             Messages.actionBar(player, blocker);
-        } else if (waiting != null) {
-            Messages.actionBar(player, waiting);
+        } else if (why != null && (why.stop() == null || !why.stop().passes() || !CrewRoster.choiceFor(player, library, job).plain())) {
+            Messages.actionBar(player, why.text());
+            CrewWhy.show(player, job, why);
         } else {
             Messages.actionBar(player, "message.wrights.queued", wanted);
         }
@@ -2135,7 +2138,8 @@ public final class JobManager {
      */
     static void noteDeferred(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         int wanted = Math.max(1, job.crewQuota());
-        if (CrewRoster.queueBlocker(player, job) != null || CrewRoster.freeUnits(player, library, job, 1).isEmpty()) {
+        CrewWhy.Why why = CrewWhy.of(player, library, job);
+        if (CrewRoster.queueBlocker(player, job) != null || CrewRoster.freeUnits(player, library, job, 1).isEmpty() || why != null && why.stop() != CrewWhy.Stop.ITEMS) {
             noteQueued(player, job, wanted);
             return;
         }

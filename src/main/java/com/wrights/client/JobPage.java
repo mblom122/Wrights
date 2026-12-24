@@ -96,18 +96,24 @@ final class JobPage implements MenuPage {
         int x = ABOUT.x() + 6;
         int w = ABOUT.w() - 12;
         parts.name(new Area(x, 112, w, 10), job.name(), 1.1F, HoloStyle.TEXT).tip(Component.literal(job.name()));
-        parts.text(new Area(x, 125, w, 9), JobText.state(job), 0.9F, JobText.color(job)).tip(JobText.state(job));
+        // Why it waits can take three lines, so that no word is lost or gets too small.
+        int down = JobText.reason(job) == null ? 0 : 14;
+        if (down > 0) {
+            parts.wrapped(new Area(x, 124, w, 24), JobText.state(job), 0.75F, JobText.color(job)).tip(JobText.state(job));
+        } else {
+            parts.text(new Area(x, 125, w, 9), JobText.state(job), 0.9F, JobText.color(job)).tip(JobText.state(job));
+        }
         int percent = JobText.percent(job);
-        parts.add("bar", new Area(x, 137, w, 8), (draw, at, hover) -> {
+        parts.add("bar", new Area(x, 137 + down, w, 8), (draw, at, hover) -> {
             draw.bar(at.x(), at.y(), at.w() - 30, 8, 16, percent / 100F, HoloStyle.CYAN);
             draw.text(Component.literal(percent + "%"), at.x() + at.w() - 26, at.y(), 26, 0.9F, HoloStyle.TEXT);
         });
-        parts.text(new Area(x, 149, w, 9), Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total())), 0.85F, HoloStyle.LIGHT_CYAN);
+        parts.text(new Area(x, 149 + down, w, 9), Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total())), 0.85F, HoloStyle.LIGHT_CYAN);
         String left = WrightsClientState.timeLeft(job);
         Component time = !left.isEmpty() ? Component.translatable("menu.wrights.jobs_left", left)
                 : job.workedTicks() >= 20 ? Component.translatable("history.wrights.took", WrightsClientState.formatSeconds(job.workedTicks() / 20)) : null;
-        int y = 161;
-        if (time != null) {
+        int y = 161 + down;
+        if (time != null && down == 0) {
             parts.text(new Area(x, y, w, 9), time, 0.85F, HoloStyle.LIGHT_CYAN);
             y += 11;
         }

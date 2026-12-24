@@ -226,8 +226,17 @@ final class JobsPage implements MenuPage {
             int room = COLUMN_W - 14 - (job.finished() && !undo ? 0 : 54);
             parts.add("job/" + id, new Area(x, y, COLUMN_W, ROW_H), (draw, at, hover) -> {
                 draw.button(at.x(), at.y(), at.w(), at.h(), WrightsClientState.markedJobs.contains(id), hover);
-                draw.text(draw.cut(job.name(), room, 0.95F), at.x() + 7, at.y() + 5, room, 0.95F, HoloStyle.TEXT);
-                draw.text(JobText.state(job), at.x() + 7, at.y() + 16, room, 0.8F, JobText.color(job));
+                Component state = JobText.state(job);
+                var lines = draw.font.split(state, (int) (room / 0.75F));
+                // Why it waits can take two lines.
+                boolean two = lines.size() > 1 && JobText.reason(job) != null;
+                draw.text(draw.cut(job.name(), room, 0.95F), at.x() + 7, at.y() + (two ? 3 : 5), room, two ? 0.85F : 0.95F, HoloStyle.TEXT);
+                if (two) {
+                    draw.line(lines.get(0), at.x() + 7, at.y() + 11, 0.75F, JobText.color(job));
+                    draw.line(lines.get(1), at.x() + 7, at.y() + 18.5F, 0.75F, JobText.color(job));
+                } else {
+                    draw.text(state, at.x() + 7, at.y() + 16, room, 0.8F, JobText.color(job));
+                }
             }).click(steady(id, () -> open(id))).tip(JobText.tip(job));
             Area button = new Area(x + COLUMN_W - 56, y + 5, 50, 17);
             if (undo) {

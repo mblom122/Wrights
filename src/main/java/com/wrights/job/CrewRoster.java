@@ -563,7 +563,7 @@ public final class CrewRoster {
         return false;
     }
 
-    private static boolean carries(ServerPlayer player, UUID unitId) {
+    static boolean carries(ServerPlayer player, UUID unitId) {
         return player.getServer() != null && com.wrights.drone.carry.CarryLedger.get(player.getServer()).carries(unitId);
     }
 
@@ -599,22 +599,27 @@ public final class CrewRoster {
      * pay for what is still owed, and a job that had personal wrights refills only from the player.
      */
     static boolean canJoin(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home, Owed owed) {
-        if (level == null) {
-            return false;
-        }
+        return level != null && homeStop(player, level, job, home) == null && canPay(player, level, job, home, owed);
+    }
+
+    /** What keeps every wright from {@code home} off a queued job, or null. {@link CrewWhy} tells the player about it. */
+    @org.jetbrains.annotations.Nullable
+    static CrewWhy.Stop homeStop(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home) {
         // Jobs that had any personal wrights (pure or mixed) refill from you after a range dock —
         // not from a wrightport on the build, which looks like a snap onto the site.
         boolean personalOnly = job.crewSource() == 1 || job.crewSource() == 3;
         if (personalOnly && home != null) {
-            return false;
+            return CrewWhy.Stop.OWN_ONLY;
         }
-        if (!coversJob(player, job, home) || !JobSupply.portSupplyReady(level, player, home)) {
-            return false;
+        if (!coversJob(player, job, home)) {
+            return home == null ? CrewWhy.Stop.PLAYER_FAR : CrewWhy.Stop.PORT_FAR;
         }
-        if (owed != null && !owed.allows(player, level, job, home)) {
-            return false;
-        }
-        return ShapeJobs.homeCanPay(player, level, job, home);
+        return JobSupply.portSupplyReady(level, player, home) ? null : CrewWhy.Stop.STORAGE;
+    }
+
+    /** Whether a wright from {@code home} has something to go on with. */
+    static boolean canPay(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home, Owed owed) {
+        return (owed == null || owed.allows(player, level, job, home)) && ShapeJobs.homeCanPay(player, level, job, home);
     }
 
     /** What a queued job still owes, or null for a shape stream that has no schematic. */
@@ -834,34 +839,12 @@ public final class CrewRoster {
         return choiceFor(player, library, job).works() == com.wrights.crew.CrewChoice.Mode.ONLY && !JobManager.instant(player) && freeUnits(player, library, job, 1).isEmpty();
     }
 
-    /** Why nobody comes, when it is because of who may go: "Waiting for Digger". Null when it is not, or when someone is on it. */
+    /** Why nobody comes, and what the player can do. Null when someone is on it or can go now, and when the job itself says what it lacks. */
     @org.jetbrains.annotations.Nullable
     public static Component waitingText(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        com.wrights.crew.CrewChoice choice = choiceFor(player, library, job);
-        if (choice.plain() || !usesDrones(job) || holdsWrights(job)) {
-            return null;
-        }
-        if (choice.works() == com.wrights.crew.CrewChoice.Mode.ONLY) {
-            if (!waitsForChosen(player, library, job)) {
-                return null;
-            }
-            List<UUID> chosen = choice.chosen().stream().filter(choice::allows).toList();
-            com.wrights.crew.CrewBook book = com.wrights.crew.CrewBook.get(player.getServer());
-            String first = book.called(player.getUUID(), chosen.get(0));
-            if (first.isEmpty()) {
-                return Component.translatable("message.wrights.crew_waits_some");
-            }
-            return chosen.size() == 1 ? Component.translatable("message.wrights.crew_waits_one", first)
-                    : chosen.size() == 2 && !book.called(player.getUUID(), chosen.get(1)).isEmpty() ? Component.translatable("message.wrights.crew_waits_two", first, book.called(player.getUUID(), chosen.get(1)))
-                    : Component.translatable("message.wrights.crew_waits_many", first, chosen.size() - 1);
-        }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
-        if (level == null) {
-            return null;
-        }
-        BlockPos[] box = JobManager.jobBox(job);
-        List<WrightHomes.FreeWright> all = WrightHomes.freeFor(player, level, box[0], box[1], WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]), false, id -> true, Integer.MAX_VALUE);
-        return all.isEmpty() || all.stream().anyMatch(unit -> choice.allows(unit.unit().id())) ? null : Component.translatable("message.wrights.crew_none_may");
+        CrewWhy.Why why = CrewWhy.of(player, library, job);
+        // Its page then tells which blocks.
+        return why == null || why.stop() == CrewWhy.Stop.ITEMS && job.waitKind() == BuildJob.WAIT_ITEMS ? null : why.text();
     }
 
     /** The player says who does this one job, or with null that its kind decides again. Those who may not stay go home, and the chosen take over. */
@@ -881,6 +864,11 @@ public final class CrewRoster {
         library.setDirty();
         if (!job.undoing() && !job.awaitingDrones() && holdsWrights(job)) {
             changeOver(player, library, job, choiceFor(player, library, job));
+        }
+        CrewWhy.Why why = CrewWhy.of(player, library, job);
+        if (why != null) {
+            Messages.actionBar(player, why.text());
+            CrewWhy.show(player, job, why);
         }
         BlueprintNetwork.syncJobs(player);
     }
@@ -919,7 +907,7 @@ public final class CrewRoster {
         return job.digMode() != null && job.digMode().special();
     }
 
-    private static boolean suits(BuildJob job, Swarm.Unit unit) {
+    static boolean suits(BuildJob job, Swarm.Unit unit) {
         return unit != null && job.suits(com.wrights.drone.WrightModules.of(unit));
     }
 

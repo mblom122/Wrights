@@ -61,7 +61,7 @@ By default a lift costs 500,000 FE (`carryEnergy`), more than a port holds witho
 ## Jobs and storage
 
 - The Jobs list keeps queue order across restarts. In Survival, Undo and Redo need free wrights within reach of the site. If the original crew has moved on, another crew can take over.
-- **Crew** on the Wrights page decides who does what. For each kind of job you let everyone go, some go first, or only some go. A job for only some wrights waits when they are away.
+- **Who does what** on the Wrights page decides which wrights go on a job, and **Table** shows it for all of them. For each kind of job you let everyone go, some go first, or only some go. A job for only some wrights waits when they are away.
 - A hangar takes finished wrights from a linked network, with their names and parts. When you ask for more than there are, your Advanced Assembler can build the rest as Scouts, which fly to that hangar when they are done.
 - **World** stores blueprints in the current world. **Global** shares a library on the computer running the server. If a transfer to Global fails, the blueprint stays in World. A modpack missing some of a design's blocks hides that design in Global until you open the library with those blocks installed.
 

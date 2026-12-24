@@ -43,15 +43,22 @@ final class JobText {
         if (port != null && !port.isBlank() && job.hold() == BuildJob.HOLD_PORT_RANGE && !job.finished() && !job.saving() && !job.undoing()) {
             return Component.translatable("menu.wrights.hold_port_named", port);
         }
-        com.wrights.network.CrewPayloads.JobCrewLine crew = CrewState.job(job.id());
-        if (crew != null && crew.waiting() != null && !job.finished() && !job.saving()) {
-            return crew.waiting();
+        Component reason = reason(job);
+        if (reason != null) {
+            return reason;
         }
         if (JobList.waits(job)) {
             return why(job);
         }
         Component wait = WrightsClientState.jobWait(job);
         return wait != null ? wait : Component.translatable(WrightsClientState.jobStatusKey(job));
+    }
+
+    /** What the server says keeps the wrights from it, or null. */
+    @Nullable
+    static Component reason(JobLine job) {
+        com.wrights.network.CrewPayloads.JobCrewLine crew = CrewState.job(job.id());
+        return crew == null || job.finished() || job.saving() ? null : crew.waiting();
     }
 
     /** What a waiting job waits for, in plain words. */

@@ -45,6 +45,7 @@ public final class WrightsGameTestsCrew {
     /** A port with four wrights, and rows of stone to dig beside it. */
     private static final class Site {
         private static final int LONG = 40;
+        private static int sites;
         private final GameTestHelper helper;
         private final ServerLevel level;
         private final ServerPlayer player;
@@ -59,7 +60,8 @@ public final class WrightsGameTestsCrew {
             library = SchematicLibrary.get(level.getServer());
             book = CrewBook.get(level.getServer());
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Boss"));
-            first = helper.absolutePos(new BlockPos(0, 50, 0));
+            // Each at its own height, as the rows reach into the places of the tests beside it.
+            first = helper.absolutePos(new BlockPos(0, 50 + 3 * (sites++ % 60), 0));
             player.moveTo(first.getX() + 0.5, first.getY(), first.getZ() + 6.5);
             player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(first.south(8), ModBlocks.WRIGHTPORT.get().defaultBlockState());
@@ -83,7 +85,29 @@ public final class WrightsGameTestsCrew {
             book.choose(player.getUUID(), type, new CrewChoice(mode, Set.of(chosen), Set.of(), false));
         }
 
+        /** Another port of the same player, ready with a chest and two wrights. */
+        WrightportBlockEntity second() {
+            BlockPos at = first.south(8).west(4);
+            level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+            level.setBlockAndUpdate(at.west(2), Blocks.CHEST.defaultBlockState());
+            WrightportBlockEntity other = (WrightportBlockEntity) level.getBlockEntity(at);
+            other.assignOwner(player.getUUID(), "Boss");
+            other.setSupplyChest(at.west(2));
+            other.refundEnergy(200_000);
+            other.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null).addWright(WrightItem.tierStack(1), null));
+            return other;
+        }
+
+        void name(int index, String name) {
+            port.setSwarm(port.swarm().withName(index, name));
+            CrewBook.look(player);
+        }
+
         BuildJob dig(int row, String title, int drones) {
+            return dig(row, title, drones, DigMode.VOID, false);
+        }
+
+        BuildJob dig(int row, String title, int drones, DigMode mode, boolean queue) {
             List<Schematic.Entry> entries = new ArrayList<>();
             BlockPos from = first.north(row * 3);
             for (int i = 0; i < LONG; i++) {
@@ -91,7 +115,7 @@ public final class WrightsGameTestsCrew {
                 entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
             }
             Schematic schematic = new Schematic(UUID.randomUUID(), title, LONG, 1, 1, entries, from, from.east(LONG - 1), level.dimension().location().toString(), 0, 0, 0, true);
-            if (!JobManager.startMine(player, schematic, from, true, DigMode.VOID, title, drones)) {
+            if (!JobManager.startMine(player, schematic, from, true, mode, title, drones, queue)) {
                 return null;
             }
             return library.jobsFor(player.getUUID()).stream().filter(job -> schematic.id().equals(job.schematicId())).findFirst().orElse(null);
@@ -104,6 +128,11 @@ public final class WrightsGameTestsCrew {
         String waiting(BuildJob job) {
             var text = CrewRoster.waitingText(player, library, job);
             return text == null ? "" : text.getString();
+        }
+
+        void says(BuildJob job, String... words) {
+            String text = waiting(job);
+            check(!text.isEmpty() && java.util.Arrays.stream(words).allMatch(text::contains), "It says \"" + text + "\"");
         }
 
         void check(boolean ok, String otherwise) {
@@ -228,6 +257,165 @@ public final class WrightsGameTestsCrew {
         site.check(CrewRoster.typeOf(site.library, site.dig(2, "Mirror - Mine", 1)) == JobType.QUARRY, "Mirror mining");
         BuildJob build = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), site.first, null, 1);
         site.check(JobType.of(build, null) == JobType.COPY, "Blueprint");
+        helper.succeed();
+    }
+
+    /** The chosen wright is home, but its port has nothing to build from. The other port is ready, and that is no help. */
+    @GameTest(template = "test_empty")
+    public static void aChosenWrightWithoutStorageIsTold(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.second();
+        site.name(0, "Digger");
+        site.port.setSupplyChest(null);
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(0));
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 0, DigMode.VOID, true);
+        site.check(job != null && job.queued(), "It is not in the queue");
+        CrewRoster.topUpQueued(site.player, site.library, job);
+        site.check(job.crewUnits().isEmpty(), "Someone went");
+        site.says(job, "Digger", "chest");
+        site.port.setSupplyChest(site.first.south(8).east(2));
+        CrewRoster.topUpQueued(site.player, site.library, job);
+        site.check(job.crewUnits().equals(List.of(site.wright(0))) && site.waiting(job).isEmpty(), "It did not go with a chest: " + site.waiting(job));
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aJobThatChangesToAWrightWithoutStorageIsTold(GameTestHelper helper) {
+        Site site = new Site(helper);
+        WrightportBlockEntity other = site.second();
+        site.name(0, "Digger");
+        site.port.setSupplyChest(null);
+        UUID ready = other.swarm().units().get(0).id();
+        site.choose(JobType.QUARRY, Mode.FIRST, ready);
+        BuildJob job = site.quarry(0, 1);
+        site.check(job != null && job.crewUnits().equals(List.of(ready)), "The ready one is not on it");
+        CrewRoster.setJobChoice(site.player, job.id(), new CrewChoice(Mode.ONLY, Set.of(site.wright(0)), Set.of(), false));
+        site.check(job.crewUnits().isEmpty() && job.queued(), "It does not wait");
+        site.says(job, "Digger", "chest");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aChosenWrightWithoutFortuneIsTold(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.name(0, "Digger");
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(0));
+        site.says(site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.FORTUNE, true), "Digger", "Fortune");
+        site.says(site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.SILK, true), "Digger", "Silk Touch");
+        helper.succeed();
+    }
+
+    /** One thing that keeps a chosen wright at home. */
+    private record Stop(String name, java.util.function.Consumer<Site> make, String... says) {
+    }
+
+    private static ItemStack portWith(Swarm swarm) {
+        ItemStack stack = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+        Swarm.write(stack, swarm);
+        return stack;
+    }
+
+    private static final List<Stop> STOPS = List.of(
+            new Stop("busy", site -> {
+                BuildJob other = site.dig(9, MineLaunch.TITLE_STAIRS, 4);
+                site.check(other.crewUnits().contains(site.wright(0)), "It is not busy");
+            }, "Digger", "busy"),
+            new Stop("no storage", site -> site.port.setSupplyChest(null), "Digger", "chest"),
+            new Stop("a part is gone", site -> site.port.setSwarm(site.port.swarm().withParts(0, com.wrights.drone.Loadout.FRAME)), "Digger", "part"),
+            new Stop("port gone", site -> site.level.setBlockAndUpdate(site.first.south(8), Blocks.AIR.defaultBlockState()), "Digger"),
+            new Stop("port packed away", site -> {
+                Swarm swarm = site.port.swarm();
+                site.level.setBlockAndUpdate(site.first.south(8), Blocks.AIR.defaultBlockState());
+                site.player.getInventory().setItem(20, portWith(swarm));
+            }, "Digger", "Wear"),
+            new Stop("out of range", site -> {
+                Swarm swarm = site.port.swarm();
+                site.port.setSwarm(Swarm.EMPTY);
+                BlockPos far = site.first.east(200);
+                site.level.setBlockAndUpdate(far, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+                WrightportBlockEntity port = (WrightportBlockEntity) site.level.getBlockEntity(far);
+                port.assignOwner(site.player.getUUID(), "Boss");
+                port.setSwarm(swarm);
+            }, "Digger"),
+            new Stop("another world", site -> {
+                Swarm swarm = site.port.swarm();
+                site.port.setSwarm(Swarm.EMPTY);
+                ServerLevel nether = site.level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+                site.check(nether != null, "No other world here");
+                BlockPos at = new BlockPos(site.first.getX(), 60, site.first.getZ());
+                nether.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+                WrightportBlockEntity port = (WrightportBlockEntity) nether.getBlockEntity(at);
+                port.assignOwner(site.player.getUUID(), "Boss");
+                port.setSwarm(swarm);
+            }, "Digger"),
+            new Stop("the player is away", site -> {
+                Swarm swarm = site.port.swarm();
+                site.port.setSwarm(Swarm.EMPTY);
+                WrightsGameTestsCarryFollow.wear(site.player, portWith(swarm));
+                site.player.moveTo(site.first.getX() + 5000, site.first.getY(), site.first.getZ());
+            }, "Digger", "closer"));
+
+    /** A job that nobody may start always says why, and what to do. Whoever is said to be able to go does go. */
+    @GameTest(template = "test_empty")
+    public static void aWaitingJobAlwaysSaysWhy(GameTestHelper helper) {
+        List<String> silent = new ArrayList<>();
+        for (Stop stop : STOPS) {
+            Site site = new Site(helper);
+            site.second();
+            site.name(0, "Digger");
+            UUID digger = site.wright(0);
+            site.choose(JobType.QUARRY, Mode.ONLY, digger);
+            stop.make.accept(site);
+            BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+            site.check(job != null && job.queued(), stop.name + ": it is not in the queue");
+            CrewRoster.topUpQueued(site.player, site.library, job);
+            site.check(job.crewUnits().isEmpty(), stop.name + ": someone went");
+            String text = site.waiting(job);
+            WrightsMod.LOGGER.info("Waiting, {}: {}", stop.name, text);
+            if (text.isEmpty() || !java.util.Arrays.stream(stop.says).allMatch(text::contains)) {
+                silent.add(stop.name + " says \"" + text + "\"");
+            }
+            for (BuildJob each : List.copyOf(site.library.jobsFor(site.player.getUUID()))) {
+                JobManager.stop(site.player, each);
+            }
+            site.player.getInventory().clearContent();
+        }
+        helper.assertTrue(silent.isEmpty(), String.join("; ", silent));
+        helper.succeed();
+    }
+
+    /** Without power a wright does take the job, and then the job says that it needs energy. */
+    @GameTest(template = "test_empty", timeoutTicks = 200)
+    public static void aWrightWithoutPowerIsTold(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.port.consumeEnergy(site.port.energyStored());
+        site.name(0, "Digger");
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(0));
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        helper.onEachTick(() -> {
+            WrightsGameTestsMeasure.online(site.player, true);
+            try {
+                JobManager.tickPaste(site.level.getServer(), site.library, job);
+            } finally {
+                WrightsGameTestsMeasure.online(site.player, false);
+            }
+        });
+        helper.succeedWhen(() -> site.check(job.waitKind() == BuildJob.WAIT_ENERGY && site.waiting(job).isEmpty(), "Waits for " + job.waitKind() + ", \"" + site.waiting(job) + "\""));
+    }
+
+    /** Also when everyone may go: the queue tells what each job waits for. */
+    @GameTest(template = "test_empty")
+    public static void aJobForEveryoneSaysWhyToo(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob busy = site.dig(9, MineLaunch.TITLE_STAIRS, 4);
+        site.check(busy.crewUnits().size() == 4, "Not all are busy");
+        site.says(site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "free wright");
+        site.says(site.dig(9, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "other build");
+        CrewRoster.placeCrew(site.player, site.library, busy, List.of());
+        JobManager.stop(site.player, busy);
+        site.port.setSupplyChest(null);
+        site.name(0, "Digger");
+        site.says(site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "chest");
         helper.succeed();
     }
 }
