@@ -642,4 +642,13 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new ResearchLabMenu(id, inventory, this);
     }
+
+    /** Here and not where the block is clicked: a spectator's click opens the screen without the block. */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, net.minecraft.network.RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(getBlockPos());
+        buffer.writeBoolean(menu instanceof ResearchLabMenu lab && lab.mine());
+        buffer.writeUtf(ownerName, 64);
+        buffer.writeVarInt(highestAge());
+    }
 }

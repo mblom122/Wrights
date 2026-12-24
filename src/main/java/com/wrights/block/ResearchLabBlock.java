@@ -164,16 +164,9 @@ public class ResearchLabBlock extends BaseEntityBlock {
                 // Placed by a machine or a command: it works for the first player to open it.
                 lab.assignOwner(server.getUUID(), server.getGameProfile().getName());
             }
-            boolean mine = lab.ownedBy(server);
-            String ownerName = lab.ownerName();
-            var opened = server.openMenu(lab, buffer -> {
-                buffer.writeBlockPos(pos);
-                buffer.writeBoolean(mine);
-                buffer.writeUtf(ownerName, 64);
-                buffer.writeVarInt(highestAge);
-            });
+            var opened = server.openMenu(lab);
             // Not for a machine that clicks: it opens no screen.
-            if (mine && opened.isPresent()) {
+            if (lab.ownedBy(server) && opened.isPresent()) {
                 giveOldCrystal(lab, server);
             }
         }

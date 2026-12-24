@@ -89,6 +89,13 @@ public class WrightportBlock extends BaseEntityBlock {
         return isUpper(state) ? null : new WrightportBlockEntity(pos, state);
     }
 
+    /** The upper half opens the same screen. */
+    @Override
+    @Nullable
+    protected net.minecraft.world.MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(base(state, pos)) instanceof WrightportBlockEntity port ? port : null;
+    }
+
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
@@ -224,7 +231,7 @@ public class WrightportBlock extends BaseEntityBlock {
                     com.wrights.util.Messages.actionBar(server, "message.wrights.port_need_supply");
                 }
             }
-            server.openMenu(port, buffer -> buffer.writeBlockPos(at));
+            server.openMenu(port);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

@@ -38,6 +38,7 @@
   "subtitles.wrights.blueprint.ore_scan": "Ore scanner pings",
   "item.wrights.controller.hint.modes": "Hold Shift for the tool menu: scroll to pick, click to see more. Ctrl+Shift+scroll changes main mode",
   "item.wrights.controller.stored": "Copy stored: %s x %s x %s, box %s, blocks %s",
+  "message.wrights.spectator_look": "You can only look in Spectator",
   "message.wrights.lab_crystal_moved": "Crystals now grow in a Crystal Grower. Here are the things from your lab.",
   "message.wrights.corner1": "Corner 1 set (%s, %s, %s)",
   "message.wrights.corner2": "Corner 2 set, %s x %s x %s (box %s, blocks %s)",

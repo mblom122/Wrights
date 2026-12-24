@@ -134,6 +134,7 @@
 
 ### Fixes
 
+- A Research Lab, a Basic Research Lab or a Wrightport no longer crashes the game when you open it in Spectator. You can look at the screen there, but not change anything in it.
 - Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.
 - Flight and recovery keep a higher-tier chassis when its fitted parts are lower-tier. Older wrights with Basic parts migrate to Scout. Partially assembled new wrights stay docked.
 - Cable transfers mark the port for saving. High-capacity gauges and large refunds use safe arithmetic.

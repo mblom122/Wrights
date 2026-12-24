@@ -375,6 +375,12 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         return new WrightportMenu(id, inventory, this.getBlockPos());
     }
 
+    /** Here and not where the block is clicked: a spectator's click opens the screen without the block. */
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, net.minecraft.network.RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(getBlockPos());
+    }
+
     public PortEnergy.Buffer energyStorage() {
         return energy;
     }

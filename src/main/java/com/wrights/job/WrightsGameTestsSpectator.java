@@ -1,0 +1,269 @@
+package com.wrights.job;
+
+import java.util.List;
+import java.util.UUID;
+
+import com.mojang.authlib.GameProfile;
+
+import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+
+import com.wrights.WrightsMod;
+import com.wrights.block.ModBlocks;
+import com.wrights.block.ResearchLabBlockEntity;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.CraftDeliveries;
+import com.wrights.drone.HangarOps;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.Swarm;
+import com.wrights.item.WrightItem;
+import com.wrights.menu.ResearchLabMenu;
+import com.wrights.menu.WrightportMenu;
+import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.UpgradePayloads;
+import com.wrights.research.ResearchNode;
+
+/** The game opens a block's screen another way in Spectator. The screen must open there too, and only be looked at. */
+@GameTestHolder(WrightsMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class WrightsGameTestsSpectator {
+    private static final BlockPos AT = new BlockPos(1, 1, 1);
+
+    private WrightsGameTestsSpectator() {
+    }
+
+    /** Someone really on the server, and what was sent to them. */
+    private record Guest(ServerPlayer player, EmbeddedChannel sent) {
+        static Guest join(GameTestHelper helper, GameType mode) {
+            var server = helper.getLevel().getServer();
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "Guest"), false);
+            ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            EmbeddedChannel channel = new EmbeddedChannel(connection);
+            NetworkRegistry.configureMockConnection(connection);
+            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            player.setGameMode(mode);
+            Vec3 at = helper.absoluteVec(AT.getCenter().add(0, 1.5, 0));
+            player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0, 0);
+            return new Guest(player, channel);
+        }
+
+        void leave() {
+            player.getServer().getPlayerList().remove(player);
+        }
+
+        void click(GameTestHelper helper, BlockPos pos) {
+            BlockPos at = helper.absolutePos(pos);
+            player.gameMode.useItemOn(player, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(at.getCenter(), Direction.NORTH, at, false));
+        }
+
+        void send(CustomPacketPayload payload) {
+            player.connection.handleCustomPayload(new ServerboundCustomPayloadPacket(payload));
+        }
+
+        /** Clicks the block and builds the screen's menu from what was sent, as their game does. Null when nothing opened. */
+        AbstractContainerMenu open(GameTestHelper helper, BlockPos pos, String what) {
+            sent.runPendingTasks();
+            sent.outboundMessages().clear();
+            click(helper, pos);
+            sent.runPendingTasks();
+            for (Object message : sent.outboundMessages()) {
+                try {
+                    if (message instanceof ClientboundOpenScreenPacket plain) {
+                        return plain.getType().create(plain.getContainerId(), player.getInventory());
+                    }
+                    if (message instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof AdvancedOpenScreenPayload with) {
+                        RegistryFriendlyByteBuf data = new RegistryFriendlyByteBuf(
+                                Unpooled.wrappedBuffer(with.additionalData()), player.registryAccess(), ConnectionType.NEOFORGE);
+                        AbstractContainerMenu menu = with.menuType().create(with.windowId(), player.getInventory(), data);
+                        helper.assertTrue(data.readableBytes() == 0, what + ": sent more than the screen reads");
+                        return menu;
+                    }
+                } catch (GameTestAssertException e) {
+                    throw e;
+                } catch (RuntimeException e) {
+                    throw new GameTestAssertException(what + ": the player's game crashes, " + e);
+                }
+            }
+            return null;
+        }
+    }
+
+    private static void lab(GameTestHelper helper, Block block, int age, GameType mode) {
+        helper.setBlock(AT, Blocks.AIR);
+        helper.setBlock(AT, block);
+        Guest guest = Guest.join(helper, mode);
+        try {
+            boolean owns = mode != GameType.SPECTATOR;
+            AbstractContainerMenu menu = guest.open(helper, AT, block + " in " + mode);
+            helper.assertTrue(menu instanceof ResearchLabMenu, block + " opened " + menu);
+            ResearchLabMenu lab = (ResearchLabMenu) menu;
+            helper.assertTrue(lab.labAge() == age, "age " + lab.labAge());
+            helper.assertTrue(lab.mine() == owns, "mine: " + lab.mine());
+            helper.assertTrue(lab.ownerName().equals(owns ? "Guest" : ""), "owner: " + lab.ownerName());
+        } finally {
+            guest.leave();
+        }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aResearchLabOpensInSpectator(GameTestHelper helper) {
+        lab(helper, ModBlocks.RESEARCH_LAB.get(), 5, GameType.SURVIVAL);
+        lab(helper, ModBlocks.RESEARCH_LAB.get(), 5, GameType.SPECTATOR);
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aBasicResearchLabOpensInSpectator(GameTestHelper helper) {
+        lab(helper, ModBlocks.BASIC_RESEARCH_LAB.get(), 2, GameType.SURVIVAL);
+        lab(helper, ModBlocks.BASIC_RESEARCH_LAB.get(), 2, GameType.SPECTATOR);
+        helper.succeed();
+    }
+
+    private static WrightportBlockEntity port(GameTestHelper helper) {
+        helper.setBlock(AT, ModBlocks.WRIGHTPORT.get());
+        helper.setBlock(AT.above(), ModBlocks.WRIGHTPORT.get().defaultBlockState()
+                .setValue(com.wrights.block.WrightportBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        return helper.getBlockEntity(AT);
+    }
+
+    private static void port(GameTestHelper helper, GameType mode) {
+        port(helper);
+        Guest guest = Guest.join(helper, mode);
+        try {
+            for (BlockPos half : List.of(AT, AT.above())) {
+                AbstractContainerMenu menu = guest.open(helper, half, "Wrightport in " + mode);
+                helper.assertTrue(menu instanceof WrightportMenu, half + " opened " + menu);
+                helper.assertTrue(((WrightportMenu) menu).pos().equals(helper.absolutePos(AT)), "port at " + ((WrightportMenu) menu).pos());
+            }
+        } finally {
+            guest.leave();
+        }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aWrightportOpensInSpectator(GameTestHelper helper) {
+        port(helper, GameType.SURVIVAL);
+        port(helper, GameType.SPECTATOR);
+        helper.succeed();
+    }
+
+    /** Every block of ours with a screen, also one that comes later. The Advanced Assembler has a test of its own. */
+    @GameTest(template = "test_empty")
+    public static void everyScreenOpensInSpectator(GameTestHelper helper) {
+        Guest guest = Guest.join(helper, GameType.SPECTATOR);
+        int opened = 0;
+        try {
+            for (Block block : BuiltInRegistries.BLOCK) {
+                if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(WrightsMod.MOD_ID) || block == ModBlocks.ADVANCED_ASSEMBLER.get()) {
+                    continue;
+                }
+                helper.setBlock(AT, Blocks.AIR);
+                helper.setBlock(AT, block);
+                BlockPos at = helper.absolutePos(AT);
+                if (helper.getLevel().getBlockState(at).getMenuProvider(helper.getLevel(), at) == null) {
+                    continue;
+                }
+                helper.assertTrue(guest.open(helper, AT, block.toString()) != null, block + " did not open");
+                opened++;
+            }
+            helper.assertTrue(opened >= 5, "only " + opened + " screens");
+        } finally {
+            guest.leave();
+        }
+        helper.succeed();
+    }
+
+    private static Swarm crew() {
+        return new Swarm(List.of(new Swarm.Unit(UUID.randomUUID(), Loadout.SCOUT, "")), 0);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorChangesNothingInAPort(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
+            helper.setBlock(AT, Blocks.AIR);
+            WrightportBlockEntity port = port(helper);
+            port.setSwarm(crew());
+            Swarm before = port.swarm();
+            Guest guest = Guest.join(helper, mode);
+            boolean may = mode == GameType.SURVIVAL;
+            BlockPos at = helper.absolutePos(AT);
+            String dimension = helper.getLevel().dimension().location().toString();
+            try {
+                guest.click(helper, AT);
+                guest.send(new BlueprintPayloads.RenameWright(0, dimension, at, 0, 0, 0, "Bolt"));
+                helper.assertTrue(port.swarm().equals(before) != may, mode + " named a wright: " + !port.swarm().equals(before));
+                helper.assertTrue((port.owner() != null) == may, mode + " owns the port: " + port.owner());
+
+                port.assignOwner(guest.player().getUUID(), "Guest");
+                CraftDeliveries.Hangar home = CraftDeliveries.Hangar.placed(guest.player().getUUID(), helper.getLevel().dimension(), at);
+                UUID wright = port.swarm().units().getFirst().id();
+                guest.send(new BlueprintPayloads.RenameWrightport(dimension, at, "Tower"));
+                guest.send(new UpgradePayloads.WrightName(home, wright, "Nut"));
+                helper.assertTrue(port.label().equals("Tower") == may, mode + " named the port: " + port.label());
+                helper.assertTrue("Nut".equals(port.swarm().units().getFirst().name()) == may, mode + " named a wright from a list");
+
+                guest.send(new BlueprintPayloads.HangarEdit(at, HangarOps.TAKE, 0));
+                helper.assertTrue(port.swarm().units().isEmpty() == may, mode + " took a wright: " + port.swarm().units().size() + " left");
+                boolean has = guest.player().getInventory().contains(stack -> stack.getItem() instanceof WrightItem);
+                helper.assertTrue(has == may, mode + " has a wright: " + has);
+            } finally {
+                guest.leave();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorChangesNothingInALab(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
+            helper.setBlock(AT, Blocks.AIR);
+            helper.setBlock(AT, ModBlocks.RESEARCH_LAB.get());
+            ResearchLabBlockEntity lab = helper.getBlockEntity(AT);
+            Guest guest = Guest.join(helper, mode);
+            boolean may = mode == GameType.SURVIVAL;
+            try {
+                guest.click(helper, AT);
+                helper.assertTrue((lab.owner() != null) == may, mode + " owns the lab: " + lab.owner());
+                lab.assignOwner(guest.player().getUUID(), "Guest");
+                guest.player().connection.handleContainerButtonClick(new ServerboundContainerButtonClickPacket(
+                        guest.player().containerMenu.containerId, ResearchLabMenu.button(ResearchLabMenu.PICK, ResearchNode.SHAPE)));
+                helper.assertTrue((lab.target() == ResearchNode.SHAPE) == may, mode + " chose " + lab.target());
+            } finally {
+                guest.leave();
+            }
+        }
+        helper.succeed();
+    }
+}
