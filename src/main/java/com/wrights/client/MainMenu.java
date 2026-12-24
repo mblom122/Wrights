@@ -47,7 +47,7 @@ final class MainMenu {
 
     /** Why the player cannot take that lesson yet, or null. */
     @Nullable
-    private static Component lock(Lesson lesson) {
+    static Component lock(Lesson lesson) {
         return lesson.lock(Minecraft.getInstance().player);
     }
 
@@ -79,6 +79,15 @@ final class MainMenu {
         } else {
             minecraft.setScreen(at(page));
         }
+    }
+
+    /** The research map with that project's card open. */
+    static Screen research(com.wrights.research.ResearchNode node) {
+        MenuFrame frame = front();
+        ResearchPage page = new ResearchPage(ResearchPage::found);
+        frame.open(page);
+        page.showFirst(node);
+        return frame;
     }
 
     /** One job, with the list of jobs behind it. */

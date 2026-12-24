@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import com.wrights.WrightsMod;
+import com.wrights.client.QuickEditLayout.Area;
 
 /** Draws the parts the hologram menus share: platforms, light, holograms, panels and the controller. */
 final class HoloDraw {
@@ -149,6 +150,32 @@ final class HoloDraw {
     Component cut(String text, float room, float scale) {
         int most = (int) (room / (scale * 0.75F));
         return Component.literal(font.width(text) <= most ? text : font.plainSubstrByWidth(text, most - font.width("...")).stripTrailing() + "...");
+    }
+
+    /** The whole of a wright's name: on one line, or on two when it would get too small. */
+    void name(String name, Area at, float scale, boolean middle, int color) {
+        boolean one = font.width(name) * Math.min(1F, scale) <= at.w();
+        String[] lines = one ? new String[] {name} : halves(name);
+        float size = one ? scale : Math.min(scale, at.h() / 18F);
+        float y = one ? at.y() + 2 : at.y();
+        for (String line : lines) {
+            Component text = Component.literal(line);
+            text(text, middle ? at.x() + (at.w() - Math.min(at.w(), font.width(text) * size)) / 2F : at.x(), y, at.w(), size, color);
+            y += 9 * size;
+        }
+    }
+
+    /** Two parts of about the same length, between words if there is a space. */
+    static String[] halves(String name) {
+        int middle = name.length() / 2;
+        int before = name.lastIndexOf(' ', middle);
+        int after = name.indexOf(' ', middle);
+        int space = before < 0 || after >= 0 && after - middle < middle - before ? after : before;
+        // One word far longer than the other would not get a line of its own size.
+        if (space < 0 || Math.max(space, name.length() - space) > name.length() * 3 / 4) {
+            return new String[] {name.substring(0, middle), name.substring(middle)};
+        }
+        return new String[] {name.substring(0, space), name.substring(space + 1)};
     }
 
     /** Text with its middle at {@code x}, made smaller when it is wider than {@code room}. */

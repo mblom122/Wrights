@@ -267,11 +267,7 @@ final class DevShotAssembler {
         }));
         // The mouse on UPGRADE, with raw materials and Scout parts in the assembler and no network.
         steps.put("upgrade_made", new Step((player, pos) -> {
-            for (var place : com.wrights.drone.AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
-                player.serverLevel().removeBlockEntity(place.pos());
-                player.serverLevel().setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
-                com.wrights.drone.AssemblerPlaces.get(player.getServer()).forget(place);
-            }
+            forget(player);
             var bench = place(player, beside(player).east(3), 3, false, 6000L, Direction.NORTH);
             for (int slot = 0; slot < bench.stock().getSlots(); slot++) {
                 bench.stock().setStackInSlot(slot, ItemStack.EMPTY);
@@ -284,9 +280,8 @@ final class DevShotAssembler {
             ((com.wrights.block.WrightportBlockEntity) player.serverLevel().getBlockEntity(pos)).setSwarm(Swarm.EMPTY.addUnit(new Loadout(2, 2, 2, 2), "Berta"));
             DevShotSteps.research(player, true, ResearchNode.values());
         }, DevShots::use, () -> {
-            if (Minecraft.getInstance().screen instanceof ManageHost host) {
-                int[] button = host.spec().actions[HangarSpec.ACTION_SEND];
-                point(Minecraft.getInstance().screen, new AdvancedAssemblerLayout.Area(host.areaX() + button[0], host.areaY() + button[1], button[2], button[3]));
+            if (DevShotPlay.area("send") != null) {
+                point(Minecraft.getInstance().screen, DevShotPlay.area("send"));
             }
         }));
         // A Spectator's right-click. Last in a run: the player stays one.
@@ -324,9 +319,11 @@ final class DevShotAssembler {
                 }
                 DevShotSteps.research(player, true, ResearchNode.values());
             }, personal ? DevShotSteps::openPersonal : DevShots::use, () -> {
-                if (Minecraft.getInstance().screen instanceof ManageHost host) {
-                    int[] button = host.spec().actions[HangarSpec.ACTION_SEND];
-                    point(Minecraft.getInstance().screen, new AdvancedAssemblerLayout.Area(host.areaX() + button[0], host.areaY() + button[1], button[2], button[3]));
+                if (Minecraft.getInstance().screen instanceof HoloContainerScreen<?> screen) {
+                    AdvancedAssemblerLayout.Area at = screen.onScreen("send");
+                    if (at != null) {
+                        point(screen, at);
+                    }
                 }
             }));
         }
@@ -480,6 +477,15 @@ final class DevShotAssembler {
         var bench = place(player, at, tier, hyper, time, Direction.SOUTH);
         player.teleportTo(player.serverLevel(), at.getX() + 0.85D, at.getY(), at.getZ() + 1.9D, 168.0F, 32.0F);
         return bench;
+    }
+
+    /** Takes away the player's assemblers from earlier pictures, with the wrights in them. */
+    static void forget(ServerPlayer player) {
+        for (var place : com.wrights.drone.AssemblerPlaces.get(player.getServer()).of(player.getUUID())) {
+            player.serverLevel().removeBlockEntity(place.pos());
+            player.serverLevel().setBlockAndUpdate(place.pos(), Blocks.AIR.defaultBlockState());
+            com.wrights.drone.AssemblerPlaces.get(player.getServer()).forget(place);
+        }
     }
 
     static AdvancedAssemblerBlockEntity place(ServerPlayer player, BlockPos at, int tier, boolean hyper, long time, Direction facing) {

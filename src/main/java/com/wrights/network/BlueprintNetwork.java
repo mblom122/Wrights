@@ -89,9 +89,9 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.SetPortOrder.TYPE, BlueprintPayloads.SetPortOrder.STREAM_CODEC, BlueprintNetwork::portOrder);
         change(registrar, BlueprintPayloads.SetAssign.TYPE, BlueprintPayloads.SetAssign.STREAM_CODEC, BlueprintNetwork::assign);
         registrar.playToServer(BlueprintPayloads.DeployAsk.TYPE, BlueprintPayloads.DeployAsk.STREAM_CODEC, BlueprintNetwork::deployAsk);
-        registrar.playToServer(BlueprintPayloads.SetJobDrones.TYPE, BlueprintPayloads.SetJobDrones.STREAM_CODEC, BlueprintNetwork::jobDrones);
-        registrar.playToServer(BlueprintPayloads.SetJobQuota.TYPE, BlueprintPayloads.SetJobQuota.STREAM_CODEC, BlueprintNetwork::jobQuota);
-        registrar.playToServer(BlueprintPayloads.MoveDrone.TYPE, BlueprintPayloads.MoveDrone.STREAM_CODEC, BlueprintNetwork::moveDrone);
+        change(registrar, BlueprintPayloads.SetJobDrones.TYPE, BlueprintPayloads.SetJobDrones.STREAM_CODEC, BlueprintNetwork::jobDrones);
+        change(registrar, BlueprintPayloads.SetJobQuota.TYPE, BlueprintPayloads.SetJobQuota.STREAM_CODEC, BlueprintNetwork::jobQuota);
+        change(registrar, BlueprintPayloads.MoveDrone.TYPE, BlueprintPayloads.MoveDrone.STREAM_CODEC, BlueprintNetwork::moveDrone);
         registrar.playToServer(BlueprintPayloads.VisitWright.TYPE, BlueprintPayloads.VisitWright.STREAM_CODEC, BlueprintNetwork::visitWright);
         change(registrar, BlueprintPayloads.HangarEdit.TYPE, BlueprintPayloads.HangarEdit.STREAM_CODEC, BlueprintNetwork::hangar);
         change(registrar, BlueprintPayloads.HangarBatch.TYPE, BlueprintPayloads.HangarBatch.STREAM_CODEC, BlueprintNetwork::hangarBatch);

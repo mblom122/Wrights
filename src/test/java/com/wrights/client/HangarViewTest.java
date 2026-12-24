@@ -1,0 +1,340 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.wrights.TestConfigs;
+import com.wrights.client.HangarView.Port;
+import com.wrights.client.HangarView.Wright;
+import com.wrights.drone.AssemblyTransfers.Send;
+import com.wrights.drone.AssemblyTransfers.Stage;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.UpgradeCheck;
+import com.wrights.research.ResearchNode;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class HangarViewTest {
+    private static final List<Integer> NONE = List.of(0, 0, 0, 0);
+    private static final Loadout RANGER = new Loadout(2, 2, 2, 2);
+
+    private final List<String> did = new ArrayList<>();
+    private final MenuParts parts = new MenuParts();
+    private boolean held;
+    private final HangarView view = new HangarView(new HangarView.Does() {
+        @Override
+        public void take(List<UUID> wrights) {
+            did.add("take " + wrights);
+        }
+
+        @Override
+        public void send(UUID wright) {
+            did.add("send " + wright);
+        }
+
+        @Override
+        public void recall(UUID wright) {
+            did.add("recall " + wright);
+        }
+
+        @Override
+        public void module(UUID wright, com.wrights.drone.ModuleSlot slot) {
+            did.add("module " + (wright.getLeastSignificantBits()) + " " + slot);
+        }
+
+        @Override
+        public boolean putHeld() {
+            return held;
+        }
+
+        @Override
+        public void add(int count, boolean order) {
+            did.add("add " + count + " " + order);
+        }
+
+        @Override
+        public void research(ResearchNode node) {
+            did.add("research " + node);
+        }
+
+        /** A chassis project is called what its item is, and there are no items in a unit test. */
+        @Override
+        public net.minecraft.network.chat.Component name(ResearchNode node) {
+            return net.minecraft.network.chat.Component.literal(node.name());
+        }
+
+        @Override
+        public void away() {
+            did.add("away");
+        }
+
+        @Override
+        public void run(HangarView.Tool tool) {
+            did.add(tool.name());
+        }
+    });
+    private List<WrightModuleRow.Place> modules = List.of();
+    private List<Wright> wrights = List.of();
+    private boolean storage = true;
+    private net.minecraft.network.chat.Component lock;
+    private Predicate<ResearchNode> done = node -> true;
+    private UpgradeCheck answer = new UpgradeCheck(null, 3, NONE, NONE, NONE);
+    private int bays = 4;
+
+    @BeforeEach
+    void fresh() {
+        TestConfigs.fresh();
+    }
+
+    private Wright wright(int id, Loadout parts, WrightStatus status) {
+        return new Wright(new UUID(0, id), "", parts, status, null, modules);
+    }
+
+    private void list() {
+        parts.clear();
+        view.parts(parts, new Port(wrights, bays, 0.84F, true, false, false, true, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer),
+                new AddWrights.Stock(3, 2, true, false)));
+    }
+
+    private MenuParts.Part part(String id) {
+        list();
+        return parts.all().stream().filter(one -> one.id().equals(id)).findFirst().orElse(null);
+    }
+
+    private void click(String id) {
+        MenuParts.Part part = part(id);
+        assertNotNull(part, id);
+        assertNotNull(part.click(), id + " cannot be clicked");
+        part.click().run();
+    }
+
+    private void fits() {
+        list();
+        MenuChecks.page(parts.all());
+    }
+
+    @Test
+    void everyStateFits() {
+        fits();
+        wrights = List.of(new Wright(new UUID(0, 1), "A wright with a very long name", RANGER, WrightStatus.READY, null, modules), wright(2, new Loadout(1, 2, 3, 4), WrightStatus.BUILDING));
+        for (UpgradeCheck one : new UpgradeCheck[] {null, answer, new UpgradeCheck(null, 3, List.of(2, 0, 1, 0), NONE, NONE),
+                new UpgradeCheck(null, 3, NONE, List.of(4, 1, 1, 1), NONE), new UpgradeCheck(null, 3, NONE, NONE, List.of(3, 0, 1, 1)),
+                new UpgradeCheck(null, 3, NONE, List.of(2, 0, 0, 0), List.of(2, 0, 1, 1)), new UpgradeCheck(Send.NO_ASSEMBLER, 3, NONE, NONE, NONE), new UpgradeCheck(Send.QUEUE_FULL, 3, NONE, NONE, NONE)}) {
+            answer = one;
+            fits();
+        }
+        done = node -> node != ResearchNode.ADVANCED_ASSEMBLER;
+        fits();
+        done = node -> false;
+        fits();
+        wrights = List.of(wright(1, new Loadout(5, 5, 5, 5), WrightStatus.READY));
+        done = node -> true;
+        fits();
+        for (PartSlot slot : PartSlot.values()) {
+            click("plate_" + slot.name());
+            fits();
+            assertTrue(view.back());
+        }
+        click("bag");
+        fits();
+        view.back();
+        click("bay_1");
+        fits();
+        bays = 10;
+        view.back();
+        wrights = java.util.stream.IntStream.range(0, 10).mapToObj(i -> wright(i, RANGER, WrightStatus.READY)).toList();
+        fits();
+    }
+
+    @Test
+    void thePanelFollowsItsWright() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY), wright(3, RANGER, WrightStatus.READY));
+        click("bay_1");
+        wrights = List.of(wrights.get(1), wrights.get(2));
+        click("send");
+        assertEquals(List.of("send " + new UUID(0, 2)), did);
+    }
+
+    @Test
+    void theClickSendsTheWrightThatWasDrawn() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY));
+        MenuParts.Part drawn = part("take");
+        wrights = List.of(wrights.get(1));
+        drawn.click().run();
+        assertEquals(List.of("take " + List.of(new UUID(0, 1))), did);
+    }
+
+    @Test
+    void aWrightThatIsOutCannotBeTakenOrSent() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.BUILDING));
+        assertTrue(part("take").locked());
+        assertTrue(part("send").locked());
+        view.second(HangarView.bay(0).x() + 5, HangarView.bay(0).y() + 20);
+        assertEquals(List.of("away"), did);
+    }
+
+    private Wright sent(int id, int target, Stage stage, float progress) {
+        return new Wright(new UUID(0, id), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(target, stage, progress), modules);
+    }
+
+    @Test
+    void aWrightAtTheAssemblerKeepsItsBay() {
+        var port = new Port(List.of(wright(1, RANGER, WrightStatus.READY), new Wright(new UUID(0, 2), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(3, Stage.WORKING, 0.5F), modules)),
+                4, 1F, true, false, false, true, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
+        assertEquals(2, port.taken());
+        assertEquals(2, port.room());
+    }
+
+    @Test
+    void aWrightAtTheAssemblerCanBeCalledBackWhileItIsNotBuilt() {
+        for (Stage stage : Stage.values()) {
+            wrights = List.of(sent(1, stage.recallable() ? 3 : 0, stage, 0.64F), wright(2, RANGER, WrightStatus.READY));
+            fits();
+            assertTrue(part("take").locked());
+            assertNull(part("send"));
+            assertEquals(stage.recallable(), !part("recall").locked());
+        }
+        wrights = List.of(sent(1, 3, Stage.WORKING, 0.64F));
+        click("recall");
+        assertEquals(List.of("recall " + new UUID(0, 1)), did);
+    }
+
+    @Test
+    void aWrightThatWasSentIsStillTheOneThatShowsWhenItTurnsUpAtTheAssembler() {
+        Wright other = wright(2, RANGER, WrightStatus.READY);
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), other);
+        click("send");
+        wrights = List.of(other);
+        list();
+        wrights = List.of(other, sent(1, 3, Stage.QUEUED, 0));
+        assertNotNull(part("recall"));
+    }
+
+    @Test
+    void markedWrightsAreTakenTogetherButNotThoseThatAreOut() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY), wright(3, RANGER, WrightStatus.BUILDING));
+        click("mark_all");
+        click("take");
+        assertEquals(List.of("take " + List.of(new UUID(0, 1), new UUID(0, 2))), did);
+        click("mark_all");
+        click("mark_all");
+        did.clear();
+        click("take");
+        assertEquals(List.of("take " + List.of(new UUID(0, 1))), did);
+    }
+
+    @Test
+    void rightClickAndShiftClickTakeAWrightOut() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY));
+        list();
+        assertTrue(view.second(HangarView.bay(1).x() + 5, HangarView.bay(1).y() + 20));
+        assertFalse(view.second(HangarView.bay(2).x() + 5, HangarView.bay(2).y() + 20));
+        assertEquals(List.of("take " + List.of(new UUID(0, 2))), did);
+    }
+
+    @Test
+    void theFreeBayAsksHowManyUnlessAWrightIsHeld() {
+        held = true;
+        click("bay_0");
+        assertNull(part("count_1"));
+        held = false;
+        click("bay_0");
+        click("count_4");
+        assertEquals(List.of("add 4 false"), did);
+        assertNull(part("count_1"));
+    }
+
+    @Test
+    void moreThanThereIsNeedsAnOrder() {
+        bays = 10;
+        click("bay_0");
+        assertTrue(part("count_6").locked());
+        click("order");
+        click("count_6");
+        assertEquals(List.of("add 6 true"), did);
+    }
+
+    @Test
+    void aLockedBayShowsTheResearchThatOpensIt() {
+        done = node -> node != ResearchNode.BAY_UPGRADE_2 && node != ResearchNode.BAY_UPGRADE_3;
+        click("bay_6");
+        click("bay_9");
+        assertEquals(List.of("research BAY_UPGRADE_2", "research BAY_UPGRADE_3"), did);
+        click("bay_4");
+        assertTrue(view.bagOpen(), "the research is done, so an upgrade goes in the port");
+    }
+
+    @Test
+    void missingResearchGreysTheButtonAndLeadsToTheMap() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY));
+        done = node -> node != com.wrights.research.Research.partNode(PartSlot.CORE, 3);
+        assertTrue(part("send").locked());
+        click("research");
+        assertEquals(1, did.size());
+        assertTrue(did.getFirst().startsWith("research "));
+    }
+
+    @Test
+    void beforeTheAdvancedAssemblerTheWrightIsTakenAlong() {
+        wrights = List.of(wright(1, new Loadout(1, 1, 1, 1), WrightStatus.READY));
+        done = node -> node != ResearchNode.ADVANCED_ASSEMBLER;
+        assertTrue(part("send").locked());
+        assertTrue(part("along").bright());
+        click("along");
+        assertEquals(List.of("take " + List.of(new UUID(0, 1))), did);
+    }
+
+    @Test
+    void aPlateOpensItsCardAndClosesItAgain() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY));
+        click("plate_CORE");
+        assertNotNull(part("card"));
+        click("card");
+        assertNull(part("card"));
+        assertFalse(view.back());
+    }
+
+    private static final WrightModuleRow.Place FILLED = new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.WORK,
+            net.minecraft.network.chat.Component.literal("Carry Module"), (draw, at) -> { });
+
+    @Test
+    void theModulePlacesFitAndAreClickedForTheirWright() {
+        modules = List.of(new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.MINING, null, null),
+                new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.TOOL, null, null), FILLED);
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY));
+        fits();
+        click("module_mining");
+        click("module_work");
+        assertEquals(List.of("module 1 MINING", "module 1 WORK"), did);
+        modules = List.of();
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY));
+        assertNull(part("module_work"), "no row before the research");
+    }
+
+    @Test
+    void theModulesOfAWrightThatIsOutAreLocked() {
+        modules = List.of(FILLED);
+        wrights = List.of(wright(1, RANGER, WrightStatus.BUILDING));
+        fits();
+        assertTrue(part("module_work").locked());
+        wrights = List.of(new Wright(new UUID(0, 1), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(3, Stage.WORKING, 0.5F), modules));
+        fits();
+        assertTrue(part("module_work").locked());
+    }
+
+    @Test
+    void theStorageButtonOpensThePageUnlessLockedAndIsGoneWhenChestSortingIsOff() {
+        click("storage");
+        assertEquals(List.of("STORAGE"), did);
+        lock = net.minecraft.network.chat.Component.literal("not yet");
+        assertTrue(part("storage").locked());
+        storage = false;
+        assertNull(part("storage"));
+    }
+}

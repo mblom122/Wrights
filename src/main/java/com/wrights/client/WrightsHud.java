@@ -336,7 +336,7 @@ public final class WrightsHud {
     }
 
     private static boolean keyHintsShown() {
-        return WrightsClientConfig.KEY_HINTS.get() && keyHintTicks > 0;
+        return WrightsClientConfig.KEY_HINTS.get() && keyHintTicks > 0 && !LessonCard.shown(Minecraft.getInstance());
     }
 
     /** {@code color} with its alpha scaled by {@code fade}, kept above the point where text would draw opaque. */

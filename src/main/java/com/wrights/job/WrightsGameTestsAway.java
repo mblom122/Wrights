@@ -540,6 +540,58 @@ public final class WrightsGameTestsAway {
         });
     }
 
+    /** Two players look into the same hangar and click on the same wright: one gets it, and the other's click hits no other. */
+    @GameTest(template = "test_empty")
+    public static void twoPlayersInOneHangarGetOneWrightEach(GameTestHelper helper) {
+        var owner = fake(helper);
+        var visitor = fake(helper);
+        var port = port(helper, owner);
+        Swarm swarm = Swarm.EMPTY.addUnit(Loadout.SCOUT, "A").addUnit(Loadout.SCOUT, "B").addUnit(Loadout.SCOUT, "C");
+        port.setSwarm(swarm);
+        UUID first = swarm.units().get(0).id();
+        UUID last = swarm.units().get(2).id();
+        var his = home(helper, owner, port);
+        boolean[] got = new boolean[4];
+        menu(owner, port.getBlockPos(), one -> menu(visitor, port.getBlockPos(), two -> {
+            got[0] = WrightActions.act(owner, his, first, HangarOps.TAKE);
+            got[1] = WrightActions.act(visitor, his.of(visitor.getUUID()), first, HangarOps.TAKE);
+            got[2] = WrightActions.act(visitor, his.of(visitor.getUUID()), last, HangarOps.TAKE);
+            got[3] = WrightActions.takeMarked(owner, his, List.of(first, last));
+        }));
+        helper.assertTrue(got[0] && !got[1] && got[2] && !got[3] && names(port.swarm()).equals("B"),
+                "Clicks " + java.util.Arrays.toString(got) + ", left " + names(port.swarm()));
+        helper.assertTrue(owner.getInventory().countItem(ModItems.WRIGHT.get()) == 1 && visitor.getInventory().countItem(ModItems.WRIGHT.get()) == 1, "They did not get one each");
+        helper.succeed();
+    }
+
+    /** With no room in the inventory a wright that is taken out is still there: in its bay or on the ground, and only once. */
+    @GameTest(template = "test_empty")
+    public static void aFullInventoryLosesNoWright(GameTestHelper helper) {
+        online(helper, player -> {
+            var port = port(helper, player);
+            for (boolean marked : new boolean[] {false, true}) {
+                Swarm swarm = Swarm.EMPTY.addUnit(Loadout.SCOUT, "A").addUnit(Loadout.SCOUT, "B");
+                port.setSwarm(swarm);
+                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                    player.getInventory().setItem(i, new ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+                }
+                var home = home(helper, player, port);
+                var ids = swarm.units().stream().map(Swarm.Unit::id).toList();
+                menu(player, port.getBlockPos(), menu -> {
+                    if (marked) {
+                        WrightActions.takeMarked(player, home, ids);
+                    } else {
+                        WrightActions.act(player, home, ids.getFirst(), HangarOps.TAKE);
+                    }
+                });
+                int all = copies(helper, player, port.getBlockPos());
+                helper.assertTrue(all == 2, "Of 2 wrights " + all + " are left, marked " + marked);
+                helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(port.getBlockPos()).inflate(6.0D))
+                        .forEach(ItemEntity::discard);
+            }
+        });
+    }
+
     private static String names(Swarm swarm) {
         return swarm.units().stream().map(Swarm.Unit::name).collect(java.util.stream.Collectors.joining());
     }

@@ -43,6 +43,9 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     @Nullable
     private ResearchNode selected;
     private double pixel;
+    /** Shown as soon as the map has its place. */
+    @Nullable
+    private ResearchNode first;
     private long lastFrame = Util.getMillis();
     private boolean pressed;
     private double dragged;
@@ -104,6 +107,10 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
         if (now != pixel) {
             pixel = now;
             map.place(MAP, now);
+        }
+        if (first != null) {
+            show(first);
+            first = null;
         }
         ResearchMapRules rules = known.get();
         boolean onMap = MAP.has(parts.mouseX(), parts.mouseY()) && !(selected != null && CARD.has(parts.mouseX(), parts.mouseY()));
@@ -276,6 +283,10 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
             selected = null;
         }
         return true;
+    }
+
+    void showFirst(ResearchNode node) {
+        first = node;
     }
 
     void show(ResearchNode node) {

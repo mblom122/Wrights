@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsConfig;
+import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.drone.PartSlot;
@@ -25,6 +26,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
+import com.wrights.item.ModItems;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
@@ -244,14 +246,14 @@ final class HangarPage implements MenuPage {
         y = head(parts, y, "menu.wrights.hangar_carried", mine.isEmpty() ? "menu.wrights.manage_none" : null);
         for (Carried port : mine) {
             Component line = Component.translatable("menu.wrights.hangar_line", port.where(), port.swarm().units().size());
-            row(parts, "own/" + port.kind() + "/" + port.index(), y, port.name(), line, port == own, false, () -> choose(port));
+            row(parts, "own/" + port.kind() + "/" + port.index(), y, () -> new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()), port.name(), line, port == own, false, () -> choose(port));
             y += ROW;
         }
         y = head(parts, y, "menu.wrights.hangar_placed", ports.isEmpty() ? "menu.wrights.placed_none" : null);
         for (PlacedPort port : ports) {
             Component title = name(port).isBlank() ? Component.translatable("block.wrights.wrightport") : WrightportBlockEntity.titled(port.name());
             Component line = Component.translatable("menu.wrights.hangar_line", JobCrew.at(port.pos()), port.units());
-            row(parts, "placed/" + port.dimension() + "/" + port.pos().toShortString(), y, title, line, same(port, placed), WrightsClientState.portMarked(port.dimension(), port.pos()), () -> choose(port));
+            row(parts, "placed/" + port.dimension() + "/" + port.pos().toShortString(), y, () -> new ItemStack(ModBlocks.WRIGHTPORT.get()), title, line, same(port, placed), WrightsClientState.portMarked(port.dimension(), port.pos()), () -> choose(port));
             y += ROW;
         }
         parts.clip(null);
@@ -267,14 +269,15 @@ final class HangarPage implements MenuPage {
         return y + HEAD;
     }
 
-    private static void row(MenuParts parts, String id, int y, Component title, Component line, boolean on, boolean marked, Runnable click) {
+    private static void row(MenuParts parts, String id, int y, Supplier<ItemStack> port, Component title, Component line, boolean on, boolean marked, Runnable click) {
         if (y + ROW <= LIST.y() || y >= LIST.y() + LIST.h()) {
             return;
         }
         parts.add(id, new Area(LIST.x(), y, LIST.w() - 6, ROW - 2), (draw, at, hover) -> {
             draw.button(at.x(), at.y(), at.w(), at.h(), on, hover);
-            draw.text(title, at.x() + 7, at.y() + 4, at.w() - 14, 0.95F, marked ? 0xFFF2D48A : HoloStyle.TEXT);
-            draw.text(line, at.x() + 7, at.y() + 15, at.w() - 14, 0.8F, HoloStyle.MUTED);
+            draw.item(port.get(), at.x() + 14, at.y() + at.h() / 2F, 18);
+            draw.text(title, at.x() + 28, at.y() + 4, at.w() - 35, 0.95F, marked ? 0xFFF2D48A : HoloStyle.TEXT);
+            draw.text(line, at.x() + 28, at.y() + 15, at.w() - 35, 0.8F, HoloStyle.MUTED);
         }).click(click);
     }
 
@@ -347,13 +350,14 @@ final class HangarPage implements MenuPage {
             BlueprintPayloads.WrightSpot spot = WrightsClientState.wrightSpot(unit.id());
             Component status = job != null ? Component.translatable("menu.wrights.wright_on_job", job.name() == null || job.name().isBlank() ? Component.translatable("menu.wrights.job") : job.name())
                     : Component.translatable(spot != null && spot.state() == 1 ? "menu.wrights.wright_flying" : "menu.wrights.wright_home");
-            int room = WRIGHTS.w() - 20 - (job != null ? 62 : 0);
+            int room = WRIGHTS.w() - 44 - (job != null ? 62 : 0);
             parts.add("wright/" + unit.id(), new Area(WRIGHTS.x(), y, WRIGHTS.w() - 6, WRIGHT_ROW - 2), (draw, at, hover) -> {
                 draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
-                draw.text(title, at.x() + 6, at.y() + 4, room * 0.55F, 0.9F, HoloStyle.TEXT);
+                draw.item(WrightPicture.item(unit.parts()), at.x() + 14, at.y() + at.h() / 2F, 20);
+                draw.text(title, at.x() + 30, at.y() + 4, room * 0.55F, 0.9F, HoloStyle.TEXT);
                 float wide = Math.min(room * 0.42F, draw.font.width(status) * 0.8F);
-                draw.text(status, at.x() + 6 + room - wide, at.y() + 5, wide, 0.8F, job != null ? HoloStyle.LIGHT_CYAN : MenuParts.GOOD);
-                float x = at.x() + 6;
+                draw.text(status, at.x() + 30 + room - wide, at.y() + 5, wide, 0.8F, job != null ? HoloStyle.LIGHT_CYAN : MenuParts.GOOD);
+                float x = at.x() + 30;
                 for (PartSlot slot : PartSlot.values()) {
                     int tier = unit.parts().tier(slot);
                     x += draw.text(Component.translatable(WrightTier.nameKey(tier)), x, at.y() + 16, room / 4F - 3, 0.75F, WrightTier.textColor(tier) | 0xFF000000) + 5;

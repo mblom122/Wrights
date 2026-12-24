@@ -230,6 +230,25 @@ final class MenuParts {
         return part;
     }
 
+    /** Takes over what is listed in {@code over}, and draws it that much nearer. It lies on top of what is here. */
+    void lifted(MenuParts over, float up) {
+        for (Part part : over.parts) {
+            Part here = add(part.id, part.area, (draw, at, hover) -> {
+                draw.graphics.flush();
+                draw.graphics.pose().pushPose();
+                draw.graphics.pose().translate(0F, 0F, up);
+                part.painter.paint(draw, at, hover);
+                draw.graphics.flush();
+                draw.graphics.pose().popPose();
+            });
+            here.click = part.click;
+            here.tip = part.tip;
+            here.locked = part.locked;
+            here.bright = part.bright;
+            here.over = true;
+        }
+    }
+
     Part text(Area area, Component text, float scale, int color) {
         return add("text", area, (draw, at, hover) -> draw.text(text, at.x(), at.y(), at.w(), scale, color));
     }

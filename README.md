@@ -5,8 +5,8 @@ A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Ma
 ## Your first job in Survival
 
 1. Craft a **Wright Controller**, a **Wrightport**, a **Basic Assembler** and the parts of a Scout: four Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head. Put the parts in the Basic Assembler and press Assemble.
-2. Place the two-block Wrightport and right-click either half to open the hangar. Put the wright in a free bay. Supply Forge Energy through either half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
-3. With the controller in hand, open the hangar, choose **Bind Chest** and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
+2. Place the two-block Wrightport and right-click either half to open the hangar. Click **+** and put the wright in. Supply Forge Energy through either half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
+3. With the controller in hand, open the hangar, click the chest button and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
 4. Hold the controller and press **B**. Start with **Place** inside the port's boundary. **Learn** in the menu has six short lessons and explains the controls for each tool.
 
 The five tiers are Scout, Ranger, Vector, Tempest and Apex. Only a Scout is built from parts. Each tier above it takes a finished wright of the tier below, an Upgrade Kit and the new parts. Rotors control flight speed, the head controls work rate and reach, and the core reduces energy use. Parts are put in and changed only in an assembler. A **Basic Assembler** builds or upgrades a whole wright up to Vector. The **Advanced Assembler** builds all five tiers with four arms, keeps a queue, takes parts from AE2 or Refined Storage, and takes in wrights you send from their ports. It is also the only way to make Obsidian and Netherite Plating, the Tempest and Apex parts, the Carry Module, the Crystal Generator and the Fusion Core. A wright needs all four matching rotors, a head and a core to fly. Wrights with mixed parts from older worlds still fly, and an assembler can make them whole with only the parts they lack.
@@ -103,6 +103,6 @@ In a new world with cheats, these commands give you a controller and a complete 
 /give @s wrights:wright
 ```
 
-Right-click the Personal Wrightport and put the wright into a free bay before starting a job.
+Right-click the Personal Wrightport and click **+** to put the wright in before starting a job.
 
 `gradlew isolatedPack` writes the jar to `modpack/mods`. That instance still needs Curios beside it. Install Jade too when you want the wright tooltip.

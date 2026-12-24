@@ -27,6 +27,8 @@ final class DevShotSteps {
 
     static {
         DevShotAssembler.add(STEPS);
+        DevShotStepsPorts.add(STEPS);
+        DevShotPlay.add(STEPS);
         DevShotStepsFusion.add(STEPS);
         DevShotStepsHeld.add(STEPS);
         DevShotStepsChests.add(STEPS);
@@ -512,7 +514,7 @@ final class DevShotSteps {
 
     /** Puts a filled personal port on the player's back, on cleared ground near spawn. */
     /** Everything researched, and some blocks to build with. */
-    private static void menuPlayer(ServerPlayer player, BlockPos pos) {
+    static void menuPlayer(ServerPlayer player, BlockPos pos) {
         wear(player, pos);
         research(player, true, ResearchNode.values());
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
@@ -891,7 +893,7 @@ final class DevShotSteps {
     }
 
     /** A few wrights: Ranger, Scout, a Vector one rotor short, Tempest and Scout. */
-    private static com.wrights.drone.Swarm crew() {
+    static com.wrights.drone.Swarm crew() {
         com.wrights.drone.Swarm swarm = new com.wrights.drone.Swarm(java.util.List.of(), 1);
         int s = com.wrights.drone.WrightTier.SCOUT;
         int r = com.wrights.drone.WrightTier.RANGER;

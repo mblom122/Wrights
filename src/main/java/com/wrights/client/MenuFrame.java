@@ -273,15 +273,20 @@ public final class MenuFrame extends Screen implements JeiPreview {
         return 1.0 / (net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale() * layout.scale());
     }
 
-    private void window(HoloDraw draw) {
+    /** The window of the menu with its title. */
+    static void window(HoloDraw draw, Component name) {
         Area window = MenuLayout.WINDOW;
-        MenuPage page = trail.now();
         draw.glow(window.x(), window.y(), window.w(), window.h(), 6, HoloStyle.CYAN);
         draw.framed(window.x(), window.y(), window.w(), window.h(), 6, HoloStyle.PANEL_TOP, HoloStyle.PANEL_SOLID, HoloStyle.CYAN);
         Area title = MenuLayout.TITLE;
-        float wide = draw.text(page.title(), title.x(), title.y(), title.w(), 1.25F, HoloStyle.TEXT);
+        float wide = draw.text(name, title.x(), title.y(), title.w(), 1.25F, HoloStyle.TEXT);
         draw.rect(title.x(), title.y() + 13, Math.max(24, wide), 1, HoloStyle.CYAN);
         draw.rect(title.x() + Math.max(24, wide), title.y() + 12, 3, 3, HoloStyle.CYAN);
+    }
+
+    private void window(HoloDraw draw) {
+        MenuPage page = trail.now();
+        window(draw, page.title());
         Component notice = notice(Util.getMillis(), System.currentTimeMillis());
         if (notice != null) {
             Area at = MenuLayout.NOTICE;

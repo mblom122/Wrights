@@ -270,7 +270,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.hangar.p2"),
                     line("P", "help.wrights.hangar.p_orders"),
                     line("P", "help.wrights.hangar.p3"),
-                    line("K", "Click|Corner click|Right-click|Shift+Click"),
+                    line("K", "Click|Corner click|Double-click|Right-click|Shift+Click|Ctrl+Click"),
                     line("H", "help.wrights.hangar.h2"),
                     line("P", "help.wrights.hangar.p4"),
                     line("P", "help.wrights.hangar.p5"),

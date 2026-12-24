@@ -27,6 +27,7 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
     private final int kind;
     private final int index;
     private final Player player;
+    private boolean slotsShown = true;
     private final SimpleContainer ghost = new SimpleContainer(1);
 
     public PersonalHangarMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
@@ -59,11 +60,26 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
         int top = HangarLayout.personalInvSlotTop();
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + (row + 1) * 9, left + col * 18, top + row * 18));
+                addSlot(new BagSlot(inventory, col + (row + 1) * 9, left + col * 18, top + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, left + col * 18, top + 58));
+            addSlot(new BagSlot(inventory, col, left + col * 18, top + 58));
+        }
+    }
+
+    public void showSlots(boolean shown) {
+        slotsShown = shown;
+    }
+
+    private final class BagSlot extends Slot {
+        BagSlot(Inventory inventory, int index, int x, int y) {
+            super(inventory, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return slotsShown;
         }
     }
 

@@ -1,5 +1,7 @@
 package com.wrights.client;
 
+import javax.annotation.Nullable;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -22,11 +24,20 @@ final class LessonCard {
         return lesson && !shiftMenu && !chat && !debug && !menu;
     }
 
+    @Nullable
+    private static Lesson lesson() {
+        return LearnState.active != null ? LearnState.active : LearnState.praising() ? LearnState.finished : null;
+    }
+
+    /** Whether it is on the screen now, so that nothing else is drawn there. */
+    static boolean shown(Minecraft minecraft) {
+        return shows(lesson() != null, WrightsInput.HOLD_MENU.isOpen(), minecraft.screen instanceof ChatScreen, minecraft.getDebugOverlay().showDebugScreen(),
+                minecraft.screen instanceof MenuFrame);
+    }
+
     static void draw(GuiGraphics graphics, Minecraft minecraft) {
-        boolean praise = LearnState.praising();
-        Lesson lesson = LearnState.active != null ? LearnState.active : praise ? LearnState.finished : null;
-        if (!shows(lesson != null, WrightsInput.HOLD_MENU.isOpen(), minecraft.screen instanceof ChatScreen, minecraft.getDebugOverlay().showDebugScreen(),
-                minecraft.screen instanceof MenuFrame)) {
+        Lesson lesson = lesson();
+        if (lesson == null || !shown(minecraft)) {
             return;
         }
         boolean over = LearnState.active == null;

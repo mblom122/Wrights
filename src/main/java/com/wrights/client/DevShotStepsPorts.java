@@ -1,0 +1,105 @@
+package com.wrights.client;
+
+import java.util.Arrays;
+
+import java.util.Map;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
+
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.client.DevShotSteps.Step;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.Swarm;
+import com.wrights.energy.FusionCore;
+import com.wrights.energy.PortEnergy;
+import com.wrights.item.ModItems;
+import com.wrights.item.PortItems;
+import com.wrights.item.PortUpgrades;
+import com.wrights.research.ResearchNode;
+
+/** The pictures of the Wright Hangar, one for each thing it can show. */
+final class DevShotStepsPorts {
+    private DevShotStepsPorts() {
+    }
+
+    static void add(Map<String, Step> steps) {
+        Swarm rangers = Swarm.EMPTY.addUnit(new Loadout(2, 2, 2, 2), "").addUnit(new Loadout(2, 2, 2, 2), "Berta").addUnit(Loadout.SCOUT, "");
+        placed(steps, "port_ranger", rangers, node -> true);
+        placed(steps, "port_research", rangers, node -> node != ResearchNode.CHASSIS_VECTOR && node != ResearchNode.FABRICATOR_VECTOR);
+        placed(steps, "port_by_hand", Swarm.EMPTY.addUnit(Loadout.SCOUT, "").addUnit(Loadout.SCOUT, "").addUnit(Loadout.SCOUT, ""),
+                node -> node != ResearchNode.ADVANCED_ASSEMBLER && node.age() < 4);
+        placed(steps, "port_apex", Swarm.EMPTY.addUnit(new Loadout(5, 5, 5, 5), "The fastest wright here"), node -> true);
+        placed(steps, "port_mixed", DevShotSteps.crew(), node -> true, "bay_2");
+        placed(steps, "port_empty", Swarm.EMPTY, node -> true);
+        placed(steps, "port_card", rangers, node -> true, "plate_ROTOR");
+        placed(steps, "port_bag", rangers, node -> true, "bag");
+        placed(steps, "port_add", rangers, node -> true, "bay_3");
+        placed(steps, "port_long", Swarm.EMPTY.addUnit(new Loadout(4, 4, 4, 4), "ABCDEFGHIJKLMNOPQRSTUVWX"), node -> true);
+        placed(steps, "port_marked", rangers, node -> true, "mark_all");
+        placed(steps, "port_name", rangers, node -> true, "bay_1", "name");
+        Step ranger = steps.get("port_ranger");
+        steps.put("port_away", new Step((player, pos) -> {
+            ranger.setup().accept(player, pos);
+            DevShotAssembler.place(player, pos.offset(3, 0, 0), 3, false, 6000L, net.minecraft.core.Direction.NORTH);
+        }, ranger.open(), () -> press("send")));
+        personal(steps, "personal_1", many(1), 4, false, node -> node != ResearchNode.BAY_UPGRADE_1);
+        personal(steps, "personal_2", many(2), 5, false, node -> node != ResearchNode.BAY_UPGRADE_2);
+        personal(steps, "personal_4", many(4), 5, false, node -> node != ResearchNode.BAY_UPGRADE_2);
+        personal(steps, "personal_7", many(7), 7, false, node -> node != ResearchNode.BAY_UPGRADE_3, "bay_3");
+        personal(steps, "personal_10", many(10), 10, true, node -> true);
+        personal(steps, "personal_named", many(4), 6, false, node -> true, "bay_1");
+        personal(steps, "personal_empty", Swarm.EMPTY, 4, false, node -> node.age() < 3);
+        personal(steps, "personal_research", many(5), 6, false, node -> node.age() < 3, "bay_1");
+        personal(steps, "personal_bag", many(4), 6, false, node -> true, "bag");
+        personal(steps, "personal_add", many(3), 6, false, node -> true, "bay_3");
+        personal(steps, "personal_marked", many(6), 8, false, node -> true, "mark_all", "bay_2", "name");
+    }
+
+    private static void placed(Map<String, Step> steps, String name, Swarm crew, java.util.function.Predicate<ResearchNode> done, String... clicks) {
+        steps.put(name, new Step((player, pos) -> {
+            DevShotSteps.hangar(player, pos);
+            if (player.serverLevel().getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+                port.setSwarm(crew);
+            }
+            DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(done).toArray(ResearchNode[]::new));
+        }, DevShots::use, () -> press(clicks)));
+    }
+
+    /** The personal port in the hand, with that many wrights and bays. */
+    private static void personal(Map<String, Step> steps, String name, Swarm crew, int bays, boolean fusion, java.util.function.Predicate<ResearchNode> done, String... clicks) {
+        steps.put(name, new Step((player, pos) -> {
+            DevShotSteps.personal(player, pos);
+            ItemStack port = player.getMainHandItem();
+            var items = PortItems.read(port);
+            items.set(PortUpgrades.Kind.BAYS.slot(), bays > 4 ? new ItemStack(ModItems.BAY_UPGRADE.get(), bays - 4) : ItemStack.EMPTY);
+            if (fusion) {
+                items.set(0, new ItemStack(ModItems.FUSION_CORE_MODULE.get()));
+            }
+            PortItems.write(port, items);
+            Swarm.write(port, crew);
+            if (fusion) {
+                PortEnergy.writeItem(port, PortEnergy.itemCapacity(port));
+                FusionCore.ignite(port);
+            }
+            DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(done).toArray(ResearchNode[]::new));
+        }, DevShotSteps::openPersonal, () -> press(clicks)));
+    }
+
+    private static Swarm many(int count) {
+        Swarm crew = Swarm.EMPTY.withBays(10);
+        for (int i = 0; i < count; i++) {
+            int tier = new int[] {3, 2, 1, 5, 2, 4, 3, 1, 2, 3}[i];
+            crew = crew.addUnit(new Loadout(tier, tier, tier, tier), i == 1 ? "Annabelle the Great One" : "");
+        }
+        return crew;
+    }
+
+    static void press(String... ids) {
+        for (String id : ids) {
+            if (Minecraft.getInstance().screen instanceof HoloContainerScreen<?> screen) {
+                screen.press(id);
+            }
+        }
+    }
+}

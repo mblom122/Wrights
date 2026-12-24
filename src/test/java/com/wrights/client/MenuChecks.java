@@ -37,13 +37,17 @@ final class MenuChecks {
 
     /** Everything is in the window, nothing that can be clicked lies on another such thing, and one button at most is bright. */
     static void page(List<MenuParts.Part> parts) {
+        page(parts, MenuLayout.WINDOW);
+    }
+
+    static void page(List<MenuParts.Part> parts, Area window) {
         assertTrue(parts.stream().filter(MenuParts.Part::bright).count() <= 1, "more than one bright button");
         for (int i = 0; i < parts.size(); i++) {
             Area a = shown(parts.get(i));
             if (a == null) {
                 continue;
             }
-            inside(a, MenuLayout.WINDOW);
+            inside(a, window);
             for (int j = i + 1; j < parts.size(); j++) {
                 Area b = shown(parts.get(j));
                 if (b != null && parts.get(i).live() && parts.get(j).live() && !parts.get(j).over()) {

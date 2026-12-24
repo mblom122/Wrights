@@ -33,6 +33,8 @@ public class WrightportMenu extends AbstractContainerMenu {
     private final Player player;
     /** Burn left of the fuel in the port: percent, then seconds. */
     private final net.minecraft.world.inventory.ContainerData burn = new net.minecraft.world.inventory.SimpleContainerData(2);
+    /** Whether the client shows the places for items now. */
+    private boolean slotsShown = true;
     private int sentStored = Integer.MIN_VALUE;
     private int sentCapacity = Integer.MIN_VALUE;
 
@@ -75,13 +77,28 @@ public class WrightportMenu extends AbstractContainerMenu {
         int top = HangarLayout.invSlotTop();
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + (row + 1) * 9, left + col * 18, top + row * 18));
+                addSlot(new BagSlot(inventory, col + (row + 1) * 9, left + col * 18, top + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, left + col * 18, top + 58));
+            addSlot(new BagSlot(inventory, col, left + col * 18, top + 58));
         }
         addDataSlots(burn);
+    }
+
+    public void showSlots(boolean shown) {
+        slotsShown = shown;
+    }
+
+    private final class BagSlot extends Slot {
+        BagSlot(Inventory inventory, int index, int x, int y) {
+            super(inventory, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return slotsShown;
+        }
     }
 
     /** How much of the burning fuel is left, 0..100 (0 when nothing burns). */
@@ -106,6 +123,11 @@ public class WrightportMenu extends AbstractContainerMenu {
     private final class ModuleSlot extends Slot {
         ModuleSlot(net.minecraft.world.Container container, int index, int x, int y) {
             super(container, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return slotsShown;
         }
 
         private com.wrights.item.PortUpgrades.Kind upgrade() {

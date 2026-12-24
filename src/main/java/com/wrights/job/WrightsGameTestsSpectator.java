@@ -2,6 +2,8 @@ package com.wrights.job;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 
 import com.mojang.authlib.GameProfile;
 
@@ -42,10 +44,13 @@ import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.schematic.SchematicLibrary;
 import com.wrights.drone.CraftDeliveries;
 import com.wrights.drone.HangarOps;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.Wrightports;
+import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.menu.ResearchLabMenu;
 import com.wrights.menu.WrightportMenu;
@@ -265,5 +270,46 @@ public final class WrightsGameTestsSpectator {
             }
         }
         helper.succeed();
+    }
+
+    /** One message about a job's crew: it does its work for a player, and nothing for a spectator. */
+    private static void crewMessage(GameTestHelper helper, BiFunction<UUID, BuildJob, CustomPacketPayload> message, BiPredicate<UUID, BuildJob> worked) {
+        for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
+            Guest guest = Guest.join(helper, mode);
+            ServerPlayer player = guest.player();
+            ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+            Swarm.write(port, crew());
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+            WrightsGameTestsCarryFollow.wear(player, port);
+            UUID unit = Wrightports.swarm(player).units().getFirst().id();
+            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            BuildJob job = BuildJob.paste(player.getUUID(), player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(AT), UUID.randomUUID(), 1);
+            job.setCrewQuota(1);
+            library.addJob(job);
+            try {
+                helper.assertFalse(worked.test(unit, job), "it was so before");
+                guest.send(message.apply(unit, job));
+                helper.assertTrue(worked.test(unit, job) == (mode == GameType.SURVIVAL), mode + ": " + job.crewUnits() + ", " + job.crewQuota() + " wanted");
+            } finally {
+                library.removeJob(job);
+                guest.leave();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorPutsNoWrightOnAJob(GameTestHelper helper) {
+        crewMessage(helper, (unit, job) -> new BlueprintPayloads.SetJobDrones(job.id(), unit, true), (unit, job) -> job.crewUnits().contains(unit));
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorMovesNoWright(GameTestHelper helper) {
+        crewMessage(helper, (unit, job) -> new BlueprintPayloads.MoveDrone(unit, job.id()), (unit, job) -> job.crewUnits().contains(unit));
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorAsksForNoMoreWrights(GameTestHelper helper) {
+        crewMessage(helper, (unit, job) -> new BlueprintPayloads.SetJobQuota(job.id(), 2), (unit, job) -> job.crewQuota() == 2);
     }
 }

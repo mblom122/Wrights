@@ -27,6 +27,16 @@
   - Undo takes back a chest or machine only if it is exactly as the job placed it.
   - Packs can add blocks to the block tag `wrights:never_dig`.
 - **Crews split Shape jobs better.** A tall, thin column now gets as many wrights as a line of the same length instead of one. Neighbours start at opposite ends and meet in the middle. Thin walls are always divided along their length. A shape that one wright can build from one spot still gets one wright.
+- **New screens for both ports.** The Wright Hangar shows the wright you pick in the middle, with its core glowing and its rotors turning. Click one of its parts to read what it does and what the next tier gives. The panel beside it says what the wright can become and what that takes.
+  - The Personal Wrightport shows you in the middle with your wrights on platforms around you. Click one to see it, click twice to take it out, and Ctrl+click to mark several.
+  - Send to upgrade is always there. When something is missing it says what: research, parts or an Advanced Assembler. A click on missing research opens it on the map.
+  - A wright at the assembler stays on the screen and shows how far it has come. Call back brings it home as it was, until it is built.
+  - Click the name of a wright to give it a new one.
+  - Your own items and the port's modules, fuel and upgrades are under Bag and modules.
+  - The modules of a wright are beside it. Click a place to put one in or take it out, or Shift+click one in your bag.
+  - The Storage button of the Wright Hangar opens the page of its tagged chests.
+  - What the game answers is written on the screen, and long names are shown whole.
+  - A click always means the wright you saw, also when someone else takes one out at the same moment.
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.
@@ -151,7 +161,8 @@
 
 ### Fixes
 
-- A Research Lab, a Basic Research Lab or a Wrightport no longer crashes the game when you open it in Spectator. You can look at the screen there, but not change anything in it.
+- The lesson card and the list of controls no longer lie on top of each other.
+- A Research Lab, a Basic Research Lab or a Wrightport no longer crashes the game when you open it in Spectator. You can look at the screen there, but not change anything in it. In Spectator you cannot move wrights between jobs either.
 - Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.
 - Flight and recovery keep a higher-tier chassis when its fitted parts are lower-tier. Older wrights with Basic parts migrate to Scout. Partially assembled new wrights stay docked.
 - Cable transfers mark the port for saving. High-capacity gauges and large refunds use safe arithmetic.

@@ -24,6 +24,11 @@ public interface JeiPreview {
 
     int jeiScreenHeight();
 
+    /** How much smaller the screen is drawn round its middle than the numbers above say. */
+    default float jeiFactor() {
+        return WrightsGuiScale.factor();
+    }
+
     default List<StructureGrid.Spot> dropSpots() {
         return List.of();
     }

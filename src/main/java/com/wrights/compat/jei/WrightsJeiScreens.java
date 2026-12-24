@@ -40,7 +40,7 @@ final class WrightsJeiScreens {
             int screenHeight
     ) implements IGuiProperties {
         static Area snapshot(Class<? extends Screen> screenClass, JeiPreview preview) {
-            float factor = WrightsGuiScale.factor();
+            float factor = preview.jeiFactor();
             int screenW = preview.jeiScreenWidth();
             int screenH = preview.jeiScreenHeight();
             return new Area(
