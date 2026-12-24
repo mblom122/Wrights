@@ -51,6 +51,7 @@ final class DevShotStepsChests {
     private static final int TAG_EVERY = 20;
     private static final int PAGE_SHOTS = 19;
     private static final int BLOCK_SHOTS = 12;
+    private static final int RESEARCH_SHOTS = 14;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
 
@@ -69,6 +70,12 @@ final class DevShotStepsChests {
                 () -> DevShots.burst(PAGE_SHOTS, TAG_EVERY, DevShotStepsChests::paging)));
         steps.put("chest_blocks", new Step(DevShotStepsChests::blockScene, () -> {
         }, () -> DevShots.burst(BLOCK_SHOTS, TAG_EVERY, DevShotStepsChests::blocks)));
+        steps.put("chest_research", new Step((player, pos) -> {
+            DevShotSteps.lab(player, pos);
+            // Survival: in creative mode nothing is locked. Empty hands: a controller with a build tool on keeps the click from the lab.
+            player.setGameMode(GameType.SURVIVAL);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }, DevShots::use, () -> DevShots.burst(RESEARCH_SHOTS, TAG_EVERY, DevShotStepsChests::researching)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -214,6 +221,57 @@ final class DevShotStepsChests {
     private static void scale(net.minecraft.client.Minecraft minecraft, int scale) {
         minecraft.options.guiScale().set(scale);
         minecraft.resizeDisplay();
+    }
+
+    /**
+     * The Storage slice of the research map and the card of Chest Tags, then Storage in the Shift menu while it is
+     * locked, and the same menu and map once Chest Tags is researched.
+     */
+    private static void researching(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 1 -> DevShotSteps.labScreen(null, ResearchNode.Branch.STORAGE, false, false, false);
+            case 2 -> DevShotSteps.labScreen(ResearchNode.CHEST_TAGS, null, false, false, false);
+            case 3 -> DevShotSteps.labScreen(ResearchNode.WRIGHTS_CHESTS, null, false, false, false);
+            case 4 -> {
+                minecraft.setScreen(null);
+                hold(new ItemStack(ModItems.CONTROLLER.get()));
+            }
+            case 5 -> minecraft.options.keyShift.setDown(true);
+            case 6, 9 -> {
+                pick("wrights");
+                if (WrightsInput.HOLD_MENU.level() == 0) {
+                    WrightsInput.HOLD_MENU.enter();
+                }
+                pick("storage");
+            }
+            case 8 -> DevShots.server((player, pos) -> DevShotSteps.research(player, true, ResearchNode.MINING, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR, ResearchNode.CHEST_TAGS));
+            case 10 -> {
+                minecraft.options.keyShift.setDown(false);
+                hold(ItemStack.EMPTY);
+            }
+            case 11 -> DevShots.use();
+            case 12 -> DevShotSteps.labScreen(null, ResearchNode.Branch.STORAGE, false, false, false);
+            case 13 -> DevShotSteps.labScreen(ResearchNode.WRIGHTS_CHESTS, null, false, false, false);
+            default -> {
+            }
+        }
+        var menu = WrightsInput.HOLD_MENU;
+        WrightsMod.LOGGER.info("QA chests: research shot {} screen {} menu open {} level {} at {} locked {}", shot,
+                minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName(), menu.isOpen(), menu.isOpen() ? menu.level() : -1,
+                menu.isOpen() && !menu.entries().isEmpty() ? menu.entries().get(menu.selected()).id() : "-", menu.isOpen() && menu.selectionLocked());
+    }
+
+    private static void hold(ItemStack stack) {
+        DevShots.server((player, pos) -> player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack));
+    }
+
+    /** Turns the Shift menu to the entry of that name at the level it is on. */
+    private static void pick(String id) {
+        var menu = WrightsInput.HOLD_MENU;
+        for (int i = 0; menu.isOpen() && i < menu.entries().size() && !menu.entries().get(menu.selected()).id().endsWith(id); i++) {
+            menu.scroll(1);
+        }
     }
 
     /**

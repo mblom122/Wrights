@@ -16,6 +16,8 @@ import com.wrights.item.ControllerItem;
 import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.logistics.StorageNets.Result;
 import com.wrights.network.StoragePayloads;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 
 /**
  * What a player does to chest tags with the controller in hand. The client only asks; everything is
@@ -24,16 +26,26 @@ import com.wrights.network.StoragePayloads;
 public final class StorageEdits {
     /** A chest further away than this was not clicked on by this player. */
     private static final double REACH = 64.0D;
+    /** The research project that opens tagging chests and the Storage page. Asked for here and nowhere else. */
+    public static final ResearchNode TAGS = ResearchNode.CHEST_TAGS;
+    /** The research project that opens the mod's own chests. */
+    public static final ResearchNode CHESTS = ResearchNode.WRIGHTS_CHESTS;
 
     private StorageEdits() {
     }
 
     /**
-     * Whether this player may tag chests at all. Open to everyone for now; the one place to ask for a
-     * research project when tagging becomes one.
+     * Whether this player may tag chests and open the Storage page: Chest Tags is researched. As with every
+     * project, it is open while research is switched off, in creative mode and with a Creative Controller.
+     * Chests that are tagged already keep their tags and their hauling without it.
      */
     public static boolean unlocked(ServerPlayer player) {
-        return true;
+        return Research.has(player, TAGS);
+    }
+
+    /** Whether the player may make the mod's own chests and have them tagged when placed. */
+    public static boolean chestsUnlocked(ServerPlayer player) {
+        return Research.has(player, CHESTS);
     }
 
     /** Null when the player may edit the chest at {@code pos}, else why not. */
@@ -41,8 +53,14 @@ public final class StorageEdits {
         if (player.isSpectator()) {
             return Outcome.LOOK_ONLY;
         }
-        if (!unlocked(player) || !ControllerItem.isHeld(player)) {
+        if (!unlocked(player)) {
+            return Outcome.NEEDS_RESEARCH;
+        }
+        if (!ControllerItem.isHeld(player)) {
             return Outcome.NO_ACCESS;
+        }
+        if (StorageNets.fixedRole(player.serverLevel(), pos) && !chestsUnlocked(player)) {
+            return Outcome.NEEDS_CHESTS;
         }
         if (player.distanceToSqr(Vec3.atCenterOf(pos)) > REACH * REACH) {
             return Outcome.TOO_FAR;
@@ -122,9 +140,18 @@ public final class StorageEdits {
         if (result.ok()) {
             StorageSync.push(player);
         } else {
-            player.displayClientMessage(Component.translatable(messageKey(result.outcome())), true);
+            player.displayClientMessage(message(result.outcome()), true);
         }
         return result;
+    }
+
+    /** What the player is told when a change was refused. */
+    public static Component message(Outcome outcome) {
+        return switch (outcome) {
+            case NEEDS_RESEARCH -> Research.needs(TAGS);
+            case NEEDS_CHESTS -> Research.needs(CHESTS);
+            default -> Component.translatable(messageKey(outcome));
+        };
     }
 
     public static String messageKey(Outcome outcome) {

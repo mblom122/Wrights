@@ -76,6 +76,9 @@ public final class ResearchCrafting {
         if (item == com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER_ITEM.get()) {
             return ResearchNode.ADVANCED_ASSEMBLER;
         }
+        if (item instanceof net.minecraft.world.item.BlockItem block && block.getBlock() instanceof com.wrights.block.RoleChestBlock) {
+            return com.wrights.logistics.StorageEdits.CHESTS;
+        }
         if (item == com.wrights.block.ModBlocks.RESEARCH_LAB_ITEM.get()) {
             return ResearchNode.RESEARCH_LAB;
         }

@@ -160,7 +160,7 @@ public final class StorageBoards {
             return Result.of(Outcome.DISABLED);
         }
         if (!StorageEdits.unlocked(player)) {
-            return Result.of(Outcome.NO_ACCESS);
+            return Result.of(Outcome.NEEDS_RESEARCH);
         }
         ChestTag tag = StorageLedger.get(player.server).tag(pos);
         if (tag == null) {
@@ -276,7 +276,7 @@ public final class StorageBoards {
     /** Shows the player the page again with the change in it, or tells them why nothing changed. */
     private static Result done(ServerPlayer player, Result result) {
         if (!result.ok()) {
-            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(Component.translatable(StorageEdits.messageKey(result.outcome())), false, 0));
+            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(StorageEdits.message(result.outcome()), false, 0));
             return result;
         }
         Watch watch = WATCHING.get(player.getUUID());

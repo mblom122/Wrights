@@ -24,6 +24,8 @@ record ResearchPicture(String tool, String item) {
             case MINING -> tool("pit");
             case SCANNING -> tool("ore");
             case CARRY -> item("carry_module");
+            case CHEST_TAGS -> tool("box");
+            case WRIGHTS_CHESTS -> item("storage_chest");
             case MODULES -> item("controller");
             case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> item("basic_assembler");
             case RESEARCH_LAB -> item("research_lab");
@@ -80,6 +82,8 @@ record ResearchPicture(String tool, String item) {
             case "coal_generator" -> "fuel_module";
             // The Crystal Generator is a block model too. The Fusion Core, its near relation, stands in.
             case "crystal_generator" -> "fusion_core_module";
+            // The mod's chests are block models too. The Wright Bay Upgrade, which also makes room, stands in.
+            case "storage_chest" -> "bay_upgrade";
             // The Beam Link is a block model as well. The Energy Upgrade, another small thing for power, stands in.
             case "beam_link" -> "energy_upgrade";
             default -> item;

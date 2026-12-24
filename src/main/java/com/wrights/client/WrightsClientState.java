@@ -1303,7 +1303,7 @@ public final class WrightsClientState {
         if (CarryTool.allowed()) {
             count++;
         }
-        if (StorageTool.allowed()) {
+        if (StorageTool.usable()) {
             count++;
         }
         int[] modes = new int[Math.max(1, count)];
@@ -1320,7 +1320,7 @@ public final class WrightsClientState {
         if (WrightsConfig.allowLink()) {
             modes[n++] = 3;
         }
-        if (StorageTool.allowed()) {
+        if (StorageTool.usable()) {
             modes[n++] = 5;
         }
         if (CarryTool.allowed()) {

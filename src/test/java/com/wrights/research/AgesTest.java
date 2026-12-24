@@ -18,9 +18,9 @@ class AgesTest {
     @Test
     void everyProjectHasItsAge() {
         List<Set<ResearchNode>> ages = List.of(
-                EnumSet.of(MODULES, SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR),
+                EnumSet.of(MODULES, SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS),
                 EnumSet.of(MIRROR, SCANNING, CHASSIS_RANGER, ROTOR_RANGER, FABRICATOR_RANGER, CORE_RANGER, KINETIC,
-                        ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL),
+                        ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL, WRIGHTS_CHESTS),
                 EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL),
                 EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
                         ADVANCED_ASSEMBLER, HOTTER_BURN_3, TEMPEST_SOLAR_PANEL, CARRY, CRYSTAL_GENERATOR, BEAM_LINKS),
@@ -56,6 +56,8 @@ class AgesTest {
         assertEquals(Branch.POWER, HOTTER_BURN_3.branch());
         assertEquals(Branch.POWER, RANGER_SOLAR_PANEL.branch());
         assertEquals(Branch.POWER, APEX_SOLAR_PANEL.branch());
+        assertEquals(Branch.STORAGE, CHEST_TAGS.branch());
+        assertEquals(Branch.STORAGE, WRIGHTS_CHESTS.branch());
     }
 
     @Test
@@ -64,6 +66,22 @@ class AgesTest {
         assertEquals(List.of(SCANNING), MINING.opens());
         assertEquals(List.of(FUSION_CORE), CORE_APEX.opens());
         assertTrue(FUSION_CORE.opens().isEmpty());
+    }
+
+    /** Tagging chests comes in the first age and the mod's own chests in the second, after it. */
+    @Test
+    void theStorageProjectsComeInTheirOrder() {
+        assertEquals(1, CHEST_TAGS.age());
+        assertEquals(2, WRIGHTS_CHESTS.age());
+        assertTrue(CHEST_TAGS.needs().isEmpty());
+        assertEquals(List.of(CHEST_TAGS), WRIGHTS_CHESTS.needs());
+        assertEquals(List.of(WRIGHTS_CHESTS), CHEST_TAGS.opens());
+        assertTrue(CHEST_TAGS.available(ResearchSet.EMPTY, 1));
+        assertFalse(WRIGHTS_CHESTS.available(ResearchSet.of(CHEST_TAGS), 1));
+        assertTrue(WRIGHTS_CHESTS.available(ResearchSet.of(CHEST_TAGS), 2));
+        assertFalse(WRIGHTS_CHESTS.available(ResearchSet.EMPTY, 5));
+        assertEquals(List.of(CHEST_TAGS, WRIGHTS_CHESTS), Group.STORAGE.nodes());
+        assertTrue(slices().contains(Branch.STORAGE));
     }
 
     @Test
@@ -99,24 +117,24 @@ class AgesTest {
 
     @Test
     void threeQuartersAreRoundedUp() {
-        assertEquals(5, Ages.needed(1, 75), "Of the six that can be researched");
-        assertEquals(10, Ages.needed(2, 75));
+        assertEquals(6, Ages.needed(1, 75), "Of the seven that can be researched");
+        assertEquals(11, Ages.needed(2, 75));
         assertEquals(7, Ages.needed(3, 75));
         assertEquals(9, Ages.needed(4, 75));
-        assertEquals(6, Ages.needed(1, 100));
+        assertEquals(7, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));
-        assertEquals(6, Ages.needed(1, 400));
+        assertEquals(7, Ages.needed(1, 400));
     }
 
     /** Whoever had found enough with Controller Modules among them still has. */
     @Test
     void aProjectThatIsGoneIsNotCountedAndClosesNoAge() {
-        var six = EnumSet.of(SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR);
-        assertEquals(6, Ages.found(1, ResearchSet.of(six.toArray(ResearchNode[]::new)).with(MODULES)));
-        for (var without : six) {
-            var five = EnumSet.copyOf(six);
-            five.remove(without);
-            assertTrue(Ages.found(1, ResearchSet.of(five.toArray(ResearchNode[]::new)).with(MODULES)) >= Ages.needed(1, 75), "Without " + without);
+        var seven = EnumSet.of(SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS);
+        assertEquals(7, Ages.found(1, ResearchSet.of(seven.toArray(ResearchNode[]::new)).with(MODULES)));
+        for (var without : seven) {
+            var six = EnumSet.copyOf(seven);
+            six.remove(without);
+            assertTrue(Ages.found(1, ResearchSet.of(six.toArray(ResearchNode[]::new)).with(MODULES)) >= Ages.needed(1, 75), "Without " + without);
         }
     }
 

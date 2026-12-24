@@ -66,7 +66,7 @@ final class JobsPage implements MenuPage {
                         case STORAGE -> StoragePage.live(null);
                     });
                 }
-            });
+            }).lock(tab == Tab.STORAGE ? StorageTool.lockedWhy() : null);
         }
     }
 

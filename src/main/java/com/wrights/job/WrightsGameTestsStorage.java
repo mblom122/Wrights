@@ -51,7 +51,15 @@ public final class WrightsGameTestsStorage {
         var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), name));
         var at = helper.absolutePos(new BlockPos(1, 2, 1));
         player.setPos(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+        researched(helper, player);
         return player;
+    }
+
+    /** Gives a test player the research that tagging chests and the mod's own chests need. */
+    static void researched(GameTestHelper helper, ServerPlayer player) {
+        var ledger = com.wrights.research.ResearchLedger.get(helper.getLevel().getServer());
+        ledger.finish(player.getUUID(), com.wrights.research.ResearchNode.CHEST_TAGS);
+        ledger.finish(player.getUUID(), com.wrights.research.ResearchNode.WRIGHTS_CHESTS);
     }
 
     /** A placed wrightport at the corner of the test, owned by the player. */

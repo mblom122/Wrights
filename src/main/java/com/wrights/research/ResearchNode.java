@@ -98,11 +98,16 @@ public enum ResearchNode {
 
     /** Beam Links, which send power without cables, and the research that lets them reach further and carry more. */
     BEAM_LINKS("beam_links", Branch.POWER, 4, Group.GENERATOR, 4, 20, ADVANCED_ASSEMBLER),
-    BEAM_LINKS_2("beam_links_2", Branch.POWER, 5, Group.GENERATOR, 5, 32, BEAM_LINKS);
+    BEAM_LINKS_2("beam_links_2", Branch.POWER, 5, Group.GENERATOR, 5, 32, BEAM_LINKS),
+
+    /** Tagging chests with the Storage task, and the Storage page. Chests tagged before it was a project keep working. */
+    CHEST_TAGS("chest_tags", Branch.STORAGE, 1, Group.STORAGE, 0, 4),
+    /** The mod's own chests, with their role built in: making them, and the tag they get when placed. */
+    WRIGHTS_CHESTS("wrights_chests", Branch.STORAGE, 2, Group.STORAGE, 0, 6, CHEST_TAGS);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
-        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL;
+        BUILDING, TOOLS, CHASSIS, ROTOR, FABRICATOR, CORE, PORTS, PORT_MODULE, ENERGY_UPGRADE, BAY_UPGRADE, GENERATOR, SOLAR_PANEL, STORAGE;
 
         /** The projects in this row, in tree order. */
         public List<ResearchNode> nodes() {

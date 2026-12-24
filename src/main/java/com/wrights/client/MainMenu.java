@@ -123,7 +123,7 @@ final class MainMenu {
             case "dig" -> new ToolPage(name, ToolViews.id(MineTool.style()), HoldMenuTree::build, MainMenu::open);
             case "blueprints" -> new BlueprintsPage(new PlanShelf(PacketDistributor::sendToServer), PlanActions::lock, new PlanActions());
             case "wrights", "jobs" -> JobsPage.live();
-            case "storage" -> StoragePage.live(null);
+            case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
             case "settings" -> settings();
             case "research" -> new ResearchPage(ResearchPage::found);
             case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::holds);

@@ -42,6 +42,10 @@ public final class StorageNets {
         NO_TAG,
         /** The chest is one of the mod's own: its role is built in, and only breaking it takes the tag away. */
         ROLE_FIXED,
+        /** Tagging chests is a research project the player has not done. */
+        NEEDS_RESEARCH,
+        /** The chest is one of the mod's own, which are a research project the player has not done. */
+        NEEDS_CHESTS,
         /** The player is in Spectator, and may look but change nothing. Refused without a message. */
         LOOK_ONLY;
 

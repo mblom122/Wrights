@@ -1239,7 +1239,7 @@ public final class WrightsGameTests {
     private static ServerPlayer readyForRanger(GameTestHelper helper) {
         var player = benchPlayer(helper);
         var ledger = ResearchLedger.get(helper.getLevel().getServer());
-        ResearchNode.ofAge(1).stream().limit(6).forEach(node -> ledger.finish(player.getUUID(), node));
+        ResearchNode.ofAge(1).forEach(node -> ledger.finish(player.getUUID(), node));
         ledger.placed(player.getUUID(), 500, 1);
         player.getInventory().add(new ItemStack(PartSlot.CORE.item(1), 2));
         player.getInventory().add(new ItemStack(Items.IRON_INGOT, 20));

@@ -141,15 +141,15 @@ public class RoleChestBlock extends BaseEntityBlock {
      * place is out of reach, is still a chest: the player is told why, and can tag it later with the Storage task.
      */
     public StorageNets.Result tagFor(ServerLevel level, BlockPos pos, ServerPlayer player) {
-        if (!StorageEdits.unlocked(player)) {
-            return new StorageNets.Result(StorageNets.Outcome.NO_ACCESS, null);
-        }
-        StorageNets.Result result = StorageNets.tag(player, level, pos, role, null);
+        // Without the research it is a chest like any other, and the player is told what is missing.
+        StorageNets.Result result = !StorageEdits.unlocked(player) ? new StorageNets.Result(StorageNets.Outcome.NEEDS_RESEARCH, null)
+                : !StorageEdits.chestsUnlocked(player) ? new StorageNets.Result(StorageNets.Outcome.NEEDS_CHESTS, null)
+                : StorageNets.tag(player, level, pos, role, null);
         if (result.ok()) {
             StorageSync.push(player);
         } else {
             player.displayClientMessage(Component.translatable("block.wrights.role_chest.untagged",
-                    Component.translatable(StorageEdits.messageKey(result.outcome()))), true);
+                    StorageEdits.message(result.outcome())), true);
         }
         return result;
     }

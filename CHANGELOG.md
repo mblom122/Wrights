@@ -150,7 +150,11 @@
   - It holds 27 stacks and never joins into a double chest. Hoppers, pipes and comparators work as with a chest.
   - The role cannot be changed and the tag cannot be removed while the chest stands. What it takes, its request, its priority and its name are set as on any tagged chest.
   - Black, with thin cyan lines and a glowing band and diamond in the colour of its role.
-- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings. The other tools use the click themselves: with Carry it lifts the chest or sets a block down against it.
+- **Chest sorting is researched.** Two projects in a new Storage part of the research map:
+  - **Chest Tags** (Scout age): the Storage task on the controller, the Storage page and the STORAGE button on a wrightport. Chests you tagged before keep their tags and your wrights keep carrying; only new changes wait for the project.
+  - **Wrights Chests** (Ranger age, after Chest Tags): making the Dump, Storage, Supply and Request Chest, and the tag one gets when you place it. One placed without the project is a plain chest until you have it.
+  - As with all research, nothing is locked in creative mode, with a Creative Controller, or when research is switched off. The Scout and Ranger ages each ask for one project more before the next age opens; an age you have opened stays open.
+- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.
 - **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Wrights > Storage in the menu.
   - Your chests: one row for each tagged chest of the net, with its role, its name, what it takes and how full it is. The bar turns red when a storage chest is nearly full. Show closes the menu and lights the chest up in the world.

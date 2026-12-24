@@ -45,13 +45,25 @@ public final class StorageTool {
         return WrightsConfig.chestSorting();
     }
 
-    /**
-     * What is missing before chests can be tagged, or null. Nothing for now; the one place to name a
-     * research project when tagging becomes one.
-     */
+    /** What the Shift list shows beside Storage while Chest Tags is not researched, or null when it is. */
     @Nullable
     static String lockedKey() {
-        return null;
+        if (Minecraft.getInstance() == null) {
+            // No game is running: a page drawn on its own, with nothing to lock.
+            return null;
+        }
+        return BuildModes.lockedKey(com.wrights.logistics.StorageEdits.TAGS);
+    }
+
+    /** True when the Storage task can be taken up now: sorting is on and Chest Tags is researched. */
+    static boolean usable() {
+        return allowed() && lockedKey() == null;
+    }
+
+    /** "Needs research: Chest Tags" while tagging is locked, else null. */
+    @Nullable
+    static Component lockedWhy() {
+        return lockedKey() == null ? null : com.wrights.research.Research.needs(com.wrights.logistics.StorageEdits.TAGS);
     }
 
     static boolean active() {
@@ -75,7 +87,7 @@ public final class StorageTool {
      */
     public static boolean openPage(BlockPos port) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !allowed() || lockedKey() != null) {
+        if (minecraft.level == null || !usable()) {
             return false;
         }
         minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));

@@ -219,6 +219,128 @@ public final class WrightsGameTestsChests {
         });
     }
 
+    /** A player who has researched nothing, standing where the other test players stand, with a controller in hand. */
+    private static ServerPlayer unlearned(GameTestHelper helper, String name) {
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name));
+        var at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+        player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(com.wrights.item.ModItems.CONTROLLER.get()));
+        return player;
+    }
+
+    /** Chest Tags is a research project. Without it nothing new is tagged; chests tagged before keep their tags and their work. */
+    @GameTest(template = "test_empty")
+    public static void taggingChestsNeedsItsResearchAndChestsTaggedBeforeGoOn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var server = level.getServer();
+        var owner = unlearned(helper, "Novice");
+        var port = WrightsGameTestsStorage.port(helper, owner);
+        var research = com.wrights.research.ResearchLedger.get(server);
+        var node = com.wrights.research.ResearchNode.CHEST_TAGS;
+        helper.assertTrue(!com.wrights.research.Research.has(owner, node), "A new player has Chest Tags already");
+        WrightsGameTestsStorage.barrel(helper, FIRST, new ItemStack(Items.COBBLESTONE, 3));
+        WrightsGameTestsStorage.barrel(helper, SECOND);
+        // Tagged in an older version, before tagging was a project.
+        helper.assertTrue(StorageNets.tag(owner, level, helper.absolutePos(FIRST), ChestRole.STORAGE, null).ok(), "Could not tag");
+        GlobalPos old = at(helper, FIRST);
+        StorageLedger ledger = StorageLedger.get(server);
+        ChestTag before = ledger.tag(old);
+
+        helper.assertTrue(StorageEdits.setRole(owner, new StoragePayloads.SetRole(helper.absolutePos(SECOND), ChestRole.DUMP)).outcome() == Outcome.NEEDS_RESEARCH,
+                "A chest was tagged without the research");
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(old.pos(), 5)).outcome() == Outcome.NEEDS_RESEARCH, "A priority was set without the research");
+        helper.assertTrue(StorageEdits.setRole(owner, new StoragePayloads.SetRole(old.pos(), null)).outcome() == Outcome.NEEDS_RESEARCH, "A tag was removed without the research");
+        helper.assertTrue(StorageBoards.set(owner, new PageSet(old, PageSet.PRIORITY, 5)).outcome() == Outcome.NEEDS_RESEARCH, "The page set a priority without the research");
+        helper.assertTrue(StorageBoards.rename(owner, new StoragePayloads.PageRename(old, "Mine")).outcome() == Outcome.NEEDS_RESEARCH, "The page named a chest without the research");
+        Optional<GlobalPos> home = Optional.of(GlobalPos.of(level.dimension(), port.getBlockPos()));
+        helper.assertTrue(StorageBoards.view(owner, home, false, 0).rows().isEmpty(), "The page is shown without the research");
+        helper.assertTrue(StorageEdits.message(Outcome.NEEDS_RESEARCH).equals(com.wrights.research.Research.needs(node)), "The player is told " + StorageEdits.message(Outcome.NEEDS_RESEARCH));
+        // The old tag is as it was, and the chest is still looked at and counted for hauling.
+        helper.assertTrue(before.equals(ledger.tag(old)) && ledger.tag(at(helper, SECOND)) == null, "Something changed: " + ledger.tag(old) + ", " + ledger.tag(at(helper, SECOND)));
+        helper.assertTrue(com.wrights.logistics.StorageIndex.look(server, ledger, old) != null && com.wrights.logistics.StorageIndex.of(old).count(Items.COBBLESTONE) == 3,
+                "A chest tagged before is no longer counted");
+
+        // In creative mode nothing is locked, as with every other project.
+        owner.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(old.pos(), 5)).ok(), "Creative mode is locked out");
+        owner.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        // Nor is the operator's command, which goes past the player's research.
+        helper.assertTrue(StorageNets.setPriority(owner, level, old.pos(), 0, true).ok(), "The command's way is locked");
+
+        research.finish(owner.getUUID(), node);
+        helper.assertTrue(StorageEdits.setRole(owner, new StoragePayloads.SetRole(helper.absolutePos(SECOND), ChestRole.DUMP)).ok(), "Tagging is still locked after the research");
+        helper.assertTrue(StorageBoards.view(owner, home, false, 0).rows().size() == 2, "The page is still empty after the research");
+        tidy(helper);
+        helper.succeed();
+    }
+
+    /** The mod's own chests are a project of their own: making one, and the tag it gets when it is placed. */
+    @GameTest(template = "test_empty")
+    public static void theModsOwnChestsNeedTheirResearchToBeMadeAndToBeTaggedWhenPlaced(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = unlearned(helper, "Crafter");
+        WrightsGameTestsStorage.port(helper, owner);
+        var research = com.wrights.research.ResearchLedger.get(level.getServer());
+        var tags = com.wrights.research.ResearchNode.CHEST_TAGS;
+        var chests = com.wrights.research.ResearchNode.WRIGHTS_CHESTS;
+        helper.assertTrue(chests.needs().equals(List.of(tags)) && tags.age() == 1 && chests.age() == 2, "The two projects are not in their places");
+        for (ChestRole role : ChestRole.values()) {
+            ItemStack stack = new ItemStack(ModBlocks.roleChest(role).get());
+            helper.assertTrue(com.wrights.research.ResearchCrafting.nodeFor(stack) == chests && com.wrights.research.ResearchCrafting.lockedFor(owner, stack, null) == chests,
+                    "A " + role + " chest can be made without the research");
+        }
+        helper.assertTrue(com.wrights.research.ResearchCrafting.nodeFor(new ItemStack(Items.CHEST)) == null, "A vanilla chest is locked");
+        StorageLedger ledger = StorageLedger.get(level.getServer());
+        // Placed without the research: a chest like any other, with no tag.
+        place(helper, owner, FIRST, ChestRole.DUMP);
+        helper.assertTrue(ledger.tag(at(helper, FIRST)) == null, "A chest placed without the research was tagged");
+        // Chest Tags alone does not tag it either.
+        research.finish(owner.getUUID(), tags);
+        helper.assertTrue(StorageEdits.setRole(owner, new StoragePayloads.SetRole(helper.absolutePos(FIRST), ChestRole.DUMP)).outcome() == Outcome.NEEDS_CHESTS,
+                "One of the mod's chests was tagged with only Chest Tags");
+        helper.assertTrue(StorageEdits.message(Outcome.NEEDS_CHESTS).equals(com.wrights.research.Research.needs(chests)), "The player is told " + StorageEdits.message(Outcome.NEEDS_CHESTS));
+        place(helper, owner, SECOND, ChestRole.SUPPLY);
+        helper.assertTrue(ledger.tag(at(helper, SECOND)) == null, "A chest placed with only Chest Tags was tagged");
+
+        research.finish(owner.getUUID(), chests);
+        for (ChestRole role : ChestRole.values()) {
+            helper.assertTrue(com.wrights.research.ResearchCrafting.lockedFor(owner, new ItemStack(ModBlocks.roleChest(role).get()), null) == null, "A " + role + " chest is locked after the research");
+        }
+        place(helper, owner, THIRD, ChestRole.REQUEST);
+        helper.assertTrue(ledger.tag(at(helper, THIRD)) != null && ledger.tag(at(helper, THIRD)).role() == ChestRole.REQUEST, "A chest placed after the research has no tag");
+        // The one placed too early gets its tag from the Storage task now.
+        helper.assertTrue(StorageEdits.setRole(owner, new StoragePayloads.SetRole(helper.absolutePos(FIRST), ChestRole.DUMP)).ok(), "The early chest cannot be tagged after the research");
+        tidy(helper);
+        helper.succeed();
+    }
+
+    /** The two Storage projects made the first two ages ask for more. Who had opened the next age before keeps it. */
+    @GameTest(template = "test_empty")
+    public static void anAgeThatIsOpenStaysOpenThoughStorageMadeItAskForMore(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var ledger = com.wrights.research.ResearchLedger.get(server);
+        var player = unlearned(helper, "Veteran");
+        var id = player.getUUID();
+        // An old world: every project of the first two ages except the two new ones, and the Vector age opened.
+        for (var node : com.wrights.research.ResearchNode.values()) {
+            if (node.age() <= 2 && node.branch() != com.wrights.research.ResearchNode.Branch.STORAGE) {
+                ledger.finish(id, node);
+            }
+        }
+        helper.assertTrue(ledger.advance(id) && ledger.advance(id) && ledger.age(id) == 3, "The old world is in age " + ledger.age(id));
+        var registries = server.registryAccess();
+        var back = com.wrights.research.ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), registries), registries);
+        helper.assertTrue(back.age(id) == 3, "After loading they are in age " + back.age(id));
+        helper.assertTrue(com.wrights.research.Breakthrough.check(player).age() == 3, "Their age is counted as " + com.wrights.research.Breakthrough.check(player).age());
+        var tags = com.wrights.research.ResearchNode.CHEST_TAGS;
+        var chests = com.wrights.research.ResearchNode.WRIGHTS_CHESTS;
+        helper.assertTrue(!back.has(id, tags) && tags.available(back.mask(id), back.age(id)), "Chest Tags is not open to them");
+        helper.assertTrue(!chests.available(back.mask(id), back.age(id)), "Wrights Chests is open before Chest Tags");
+        helper.assertTrue(com.wrights.research.ResearchNode.CHASSIS_VECTOR.available(back.mask(id), back.age(id)), "A Vector project is closed to them");
+        helper.succeed();
+    }
+
     /**
      * A real right-click, as the server gets it: a player with the controller in the main hand opens a chest like
      * anyone else. Sneaking, the click belongs to the controller and the chest stays shut.
