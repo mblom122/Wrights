@@ -1,6 +1,7 @@
 package com.wrights.util;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -27,22 +28,24 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** The world as it would be with another block, or none, in one place, to ask whether its neighbours would still stand. */
-record WithoutBlock(Level level, BlockPos gone, BlockState instead) implements LevelReader {
+/** The world as it would be with other blocks, or none, in some places, to ask whether its neighbours would still stand. */
+record WithoutBlock(Level level, Map<BlockPos, BlockState> gone) implements LevelReader {
     @Override
     public BlockState getBlockState(BlockPos pos) {
-        return pos.equals(gone) ? instead : level.getBlockState(pos);
+        BlockState instead = gone.get(pos);
+        return instead == null ? level.getBlockState(pos) : instead;
     }
 
     @Override
     public FluidState getFluidState(BlockPos pos) {
-        return pos.equals(gone) ? instead.getFluidState() : level.getFluidState(pos);
+        BlockState instead = gone.get(pos);
+        return instead == null ? level.getFluidState(pos) : instead.getFluidState();
     }
 
     @Nullable
     @Override
     public BlockEntity getBlockEntity(BlockPos pos) {
-        return pos.equals(gone) ? null : level.getBlockEntity(pos);
+        return gone.containsKey(pos) ? null : level.getBlockEntity(pos);
     }
 
     @Nullable

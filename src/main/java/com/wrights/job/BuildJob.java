@@ -740,6 +740,16 @@ public final class BuildJob {
         return firstOpen;
     }
 
+    /** Who the player chose for this one job. Null when its kind decides. */
+    @org.jetbrains.annotations.Nullable
+    public com.wrights.crew.CrewChoice crewChoice() {
+        return crewChoice;
+    }
+
+    public void setCrewChoice(@org.jetbrains.annotations.Nullable com.wrights.crew.CrewChoice choice) {
+        this.crewChoice = choice;
+    }
+
     public void setMineVoid(boolean mineVoid) {
         this.mineVoid = mineVoid;
     }
@@ -917,6 +927,8 @@ public final class BuildJob {
     private BlockPos holdPort;
     private boolean awaitDrones;
     private int crewQuota;
+    @org.jetbrains.annotations.Nullable
+    private com.wrights.crew.CrewChoice crewChoice;
     /** Waiting for wrights. It only accepts homes that can reach the build. */
     private boolean queued;
     /** Survival queue: place blocks as items arrive, and keep the queued ghost until the job ends. */
@@ -1646,6 +1658,9 @@ public final class BuildJob {
         if (holdPort != null) {
             tag.put("holdPort", NbtUtils.writeBlockPos(holdPort));
         }
+        if (crewChoice != null) {
+            tag.put("crewChoice", crewChoice.save());
+        }
         tag.putBoolean("awaitDrones", awaitDrones);
         tag.putInt("crewQuota", crewQuota);
         tag.putBoolean("queued", queued);
@@ -1872,6 +1887,7 @@ public final class BuildJob {
         job.stopped = tag.getBoolean("stopped");
         job.undone = tag.getBoolean("undone");
         job.undoing = tag.getBoolean("undoing");
+        job.crewChoice = tag.contains("crewChoice") ? com.wrights.crew.CrewChoice.load(tag.getCompound("crewChoice")) : null;
         if (tag.contains("crewSource")) {
             job.crewSource = tag.getInt("crewSource");
         }

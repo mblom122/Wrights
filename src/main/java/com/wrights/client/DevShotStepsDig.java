@@ -75,7 +75,7 @@ final class DevShotStepsDig {
     }
 
     /** One plain, one with Fortune, and one more plain with a long name. None has Silk Touch. */
-    private static Swarm crew() {
+    static Swarm crew() {
         return Swarm.EMPTY.withBays(6).addUnit(new Loadout(2, 2, 2, 2), "Digger").addUnit(new Loadout(3, 3, 3, 3), "Molly").addUnit(Loadout.SCOUT, "Annabelle the Great One")
                 .withModules(1, WrightModules.NONE.with(ModuleSlot.MINING, new ItemStack(ModItems.FORTUNE_MODULE_2.get())));
     }

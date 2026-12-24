@@ -201,6 +201,7 @@ public final class ShapeJobs {
             job.setCrewQuota(wanted);
         }
         CrewRoster.bindCrewIds(player, library);
+        queue |= CrewRoster.settleChoice(player, library, job);
         boolean waitForCrew = queue && !JobManager.instant(player) && !job.deferSupplies()
                 && (areaBusy || CrewRoster.noCrewNow(player, library, job));
         if (waitForCrew) {

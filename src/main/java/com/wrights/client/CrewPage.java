@@ -2,7 +2,9 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -16,14 +18,26 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.crew.CrewChoice;
+import com.wrights.crew.JobType;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
+import com.wrights.network.CrewPayloads;
 
-/** Every wright and what it does. The chosen one can be sent to another job. */
+/** Every wright and what it does now, who does which kind of job, and both in one table. */
 final class CrewPage implements MenuPage {
-    private static final Area LIST = new Area(24, 52, 226, 170);
-    private static final Area SIDE = new Area(266, 38, 190, 184);
-    private static final Area MOVES = new Area(272, 142, 172, 76);
+    enum View {
+        WRIGHTS, JOBS, TABLE
+    }
+
+    private static final Area LIST = new Area(24, 56, 226, 166);
+    private static final Area SIDE = new Area(266, 54, 190, 168);
+    private static final Area MOVES = new Area(272, 138, 172, 80);
+    private static final Area PICK = new Area(196, 72, 260, 132);
+    private static final Area TABLE = new Area(24, 78, 432, 128);
+    private static final int NAME_W = 104;
+    private static final int COLUMN_W = 53;
+    private static final int TABLE_ROW = 20;
     private static final int ROW = 24;
     private static final int MOVE_ROW = 19;
 
@@ -35,6 +49,13 @@ final class CrewPage implements MenuPage {
     private UUID chosen;
     private int scroll;
     private int moveScroll;
+    private int tableScroll;
+    /** What was looked at last, also after the page has been closed. */
+    private static View view = View.WRIGHTS;
+    private static JobType kind = JobType.BUILD;
+    /** The wright's card shows what it may do, or where it can go now. */
+    private boolean goes;
+    private final CrewPicker picker = new CrewPicker();
 
     CrewPage(Consumer<CustomPacketPayload> send, Supplier<Component> lock) {
         this.send = send;
@@ -51,13 +72,117 @@ final class CrewPage implements MenuPage {
         this.frame = frame;
     }
 
+    /** The same page on one kind of job. */
+    CrewPage on(View view, JobType kind) {
+        CrewPage.view = view;
+        CrewPage.kind = kind;
+        return this;
+    }
+
+    private void set(JobType type, CrewChoice choice) {
+        CrewState.set(type, choice);
+        send.accept(new CrewPayloads.SetCrew(type, choice));
+    }
+
     @Override
     public void parts(MenuParts parts) {
         JobsPage.tabs(parts, JobsPage.Tab.CREW, frame);
+        for (View each : View.values()) {
+            String key = each.name().toLowerCase(java.util.Locale.ROOT);
+            parts.button("view/" + key, new Area(24 + each.ordinal() * 76, 34, 74, 16), Component.translatable("menu.wrights.crew_view_" + key), view == each, () -> view = each);
+        }
+        switch (view) {
+            case WRIGHTS -> wrights(parts);
+            case JOBS -> jobs(parts);
+            case TABLE -> table(parts);
+        }
+    }
+
+    // ------------------------------------------------------------------ who does which kind of job
+
+    private void jobs(MenuParts parts) {
+        for (int i = 0; i < JobType.SHOWN.size(); i++) {
+            JobType type = JobType.SHOWN.get(i);
+            CrewChoice choice = CrewState.choice(type);
+            Component brief = CrewPicker.brief(choice);
+            parts.add("job/" + type.id(), new Area(24, 56 + i * 28, 162, 26), (draw, at, hover) -> {
+                draw.button(at.x(), at.y(), at.w(), at.h(), type == kind, hover);
+                draw.icon(CrewWrights.icon(type) + "_c", at.x() + 4, at.y() + 3, 24, 20, type == kind ? 1.3F : 1F);
+                draw.text(CrewWrights.name(type), at.x() + 33, at.y() + 4, at.w() - 48, 0.95F, HoloStyle.TEXT);
+                draw.text(draw.cut(brief.getString(), at.w() - 40, 0.8F), at.x() + 33, at.y() + 15, at.w() - 40, 0.8F, HoloStyle.LIGHT_CYAN);
+                CrewPicker.mark(draw, choice.works() == CrewChoice.Mode.EVERYONE ? CrewChoice.Part.HELP : choice.mode() == CrewChoice.Mode.ONLY ? CrewChoice.Part.ONLY : CrewChoice.Part.FIRST, at.x() + at.w() - 12, at.y() + 4);
+            }).click(() -> {
+                kind = type;
+                picker.reset();
+            }).tip(brief);
+        }
+        CrewChoice now = CrewState.choice(kind);
+        parts.text(new Area(PICK.x(), 58, PICK.w(), 10), CrewWrights.question(kind), 1.1F, HoloStyle.TEXT);
+        picker.parts(parts, PICK, now, choice -> set(kind, choice), lock.get());
+        parts.toggle("ask", new Area(PICK.x(), 206, PICK.w(), 16), Component.translatable("menu.wrights.crew_ask"), now.ask(), () -> set(kind, now.withAsk(!now.ask())))
+                .lock(lock.get()).tip(Component.translatable("menu.wrights.crew_ask_tip"));
+    }
+
+    // ------------------------------------------------------------------ all wrights and all kinds of job
+
+    private void table(MenuParts parts) {
+        Set<UUID> also = new LinkedHashSet<>();
+        for (JobType type : JobType.SHOWN) {
+            also.addAll(CrewState.choice(type).chosen());
+            also.addAll(CrewState.choice(type).never());
+        }
+        List<CrewWrights.Member> members = CrewWrights.all(also);
+        if (members.isEmpty()) {
+            parts.centered(new Area(24, 120, 432, 10), Component.translatable("menu.wrights.front_none"), 1F, HoloStyle.MUTED);
+            return;
+        }
+        for (int i = 0; i < JobType.SHOWN.size(); i++) {
+            JobType type = JobType.SHOWN.get(i);
+            parts.add("head/" + type.id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, 54, COLUMN_W - 2, 23), (draw, at, hover) -> {
+                draw.icon(CrewWrights.icon(type) + "_c", at.x() + at.w() / 2F - 8, at.y(), 16, 13, 1F);
+                draw.centered(CrewWrights.name(type), at.x() + at.w() / 2F, at.y() + 14, at.w(), 0.8F, HoloStyle.LIGHT_CYAN);
+            }).tip(CrewWrights.name(type).copy().append("\n").append(CrewPicker.brief(CrewState.choice(type))));
+        }
+        int content = members.size() * TABLE_ROW - 2;
+        tableScroll = Mth.clamp(tableScroll, 0, Math.max(0, content - TABLE.h()));
+        parts.scroll(TABLE, content, tableScroll, TABLE_ROW, value -> tableScroll = value);
+        for (int row = 0; row < members.size(); row++) {
+            CrewWrights.Member member = members.get(row);
+            int y = TABLE.y() + row * TABLE_ROW - tableScroll;
+            if (y + TABLE_ROW <= TABLE.y() || y >= TABLE.y() + TABLE.h()) {
+                continue;
+            }
+            parts.add("name/" + member.id(), new Area(TABLE.x(), y + 5, NAME_W - 6, 9), (draw, at, hover) ->
+                    draw.text(draw.cut(member.name().getString(), at.w(), 0.9F), at.x(), at.y(), at.w(), 0.9F, member.here() ? HoloStyle.TEXT : HoloStyle.MUTED))
+                    .tip(member.here() ? member.name() : member.name().copy().append("\n").append(Component.translatable("menu.wrights.crew_away")));
+            for (int i = 0; i < JobType.SHOWN.size(); i++) {
+                box(parts, "box/" + member.id() + "/" + JobType.SHOWN.get(i).id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, y, COLUMN_W - 4, TABLE_ROW - 2), member.id(), JobType.SHOWN.get(i), null);
+            }
+        }
+        parts.clip(null);
+        parts.text(new Area(24, 211, 432, 9), Component.translatable("menu.wrights.crew_table_hint"), 0.85F, HoloStyle.MUTED);
+    }
+
+    /** What one wright does in one kind of job. A click goes to the next. */
+    private void box(MenuParts parts, String id, Area area, UUID wright, JobType type, @Nullable Component name) {
+        CrewChoice choice = CrewState.choice(type);
+        CrewChoice.Part part = choice.part(wright);
+        Component says = Component.translatable(CrewPicker.partKey(part) + "_short");
+        parts.add(id, area, (draw, at, hover) -> {
+            draw.button(at.x(), at.y(), at.w(), at.h(), part == CrewChoice.Part.FIRST || part == CrewChoice.Part.ONLY, hover);
+            CrewPicker.mark(draw, part, at.x() + 4, at.y() + at.h() / 2F - 4);
+            int left = part == CrewChoice.Part.HELP ? 4 : 14;
+            draw.text(name == null ? says : name, at.x() + left, at.y() + at.h() / 2F - 3.5F, at.w() - left - 3, 0.85F, part == CrewChoice.Part.HELP && name == null || part == CrewChoice.Part.NEVER ? HoloStyle.MUTED : HoloStyle.TEXT);
+        }).click(() -> set(type, choice.withPart(wright, part.next()))).tip(CrewWrights.name(type).copy().append("\n").append(Component.translatable(CrewPicker.partKey(part)))).lock(lock.get());
+    }
+
+    // ------------------------------------------------------------------ the wrights
+
+    private void wrights(MenuParts parts) {
         List<JobCrew.Wright> wrights = new ArrayList<>(JobCrew.all());
         wrights.sort(Comparator.comparing(wright -> wright.job() != null));
         long free = wrights.stream().filter(wright -> wright.job() == null).count();
-        parts.text(new Area(LIST.x(), 38, LIST.w(), 9), wrights.isEmpty() ? Component.translatable("menu.wrights.front_none") : Component.translatable("menu.wrights.jobs_free", free, wrights.size()), 0.9F, HoloStyle.LIGHT_CYAN);
+        parts.text(new Area(266, 39, 190, 9), wrights.isEmpty() ? Component.translatable("menu.wrights.front_none") : Component.translatable("menu.wrights.jobs_free", free, wrights.size()), 0.9F, HoloStyle.LIGHT_CYAN);
         int content = wrights.size() * ROW - 2;
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - LIST.h()));
         parts.scroll(LIST, content, scroll, ROW, value -> scroll = value);
@@ -93,23 +218,24 @@ final class CrewPage implements MenuPage {
 
     private void side(MenuParts parts, JobCrew.Wright wright) {
         JobLine job = wright.job();
-        parts.add("model", new Area(270, 42, 74, 74), (draw, at, hover) -> {
-            draw.platform(307, 98, 30, false, false);
+        parts.add("model", new Area(270, 57, 62, 58), (draw, at, hover) -> {
+            draw.platform(301, 102, 26, false, false);
             draw.graphics.flush();
-            AgePage.wright(draw.graphics, Math.max(1, wright.tier()), 307, 80, 52, LightTexture.FULL_BRIGHT);
+            AgePage.wright(draw.graphics, Math.max(1, wright.tier()), 301, 87, 44, LightTexture.FULL_BRIGHT);
         });
-        parts.text(new Area(348, 46, 102, 10), wright.name(), 1F, HoloStyle.TEXT);
+        parts.name(new Area(336, 60, 114, 10), wright.name().getString(), 1F, HoloStyle.TEXT).tip(wright.name());
         if (wright.tierName() != null) {
-            parts.text(new Area(348, 58, 102, 9), wright.tierName(), 0.9F, HoloStyle.MUTED);
+            parts.text(new Area(336, 71, 114, 9), wright.tierName(), 0.9F, HoloStyle.MUTED);
         }
         Component doing = job == null ? Component.translatable("menu.wrights.crew_is_free") : JobCrew.doing(job, wright.id());
-        parts.wrapped(new Area(348, 70, 102, 18), doing, 0.8F, job == null ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN).tip(job == null ? doing : JobCrew.where(job, wright.id()));
+        parts.wrapped(new Area(336, 81, 114, 17), doing, 0.8F, job == null ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN).tip(job == null ? doing : JobCrew.where(job, wright.id()));
         if (job != null) {
             boolean marked = WrightsClientState.wrightMarked(wright.id());
-            parts.button("mark", new Area(348, 90, 102, 15), Component.translatable(marked ? "menu.wrights.jobs_marked" : "menu.wrights.jobs_mark"), marked, () -> WrightsClientState.toggleWright(wright.id()))
+            boolean visits = JobCrew.visits();
+            parts.button("mark", new Area(336, 100, visits ? 56 : 114, 15), Component.translatable(marked ? "menu.wrights.jobs_marked" : "menu.wrights.jobs_mark"), marked, () -> WrightsClientState.toggleWright(wright.id()))
                     .tip(Component.translatable("menu.wrights.crew_mark_tip"));
-            if (JobCrew.visits()) {
-                parts.button("visit", new Area(348, 108, 102, 15), Component.translatable("menu.wrights.crew_visit"), false, () -> {
+            if (visits) {
+                parts.button("visit", new Area(394, 100, 56, 15), Component.translatable("menu.wrights.crew_visit"), false, () -> {
                     send.accept(new BlueprintPayloads.VisitWright(wright.id()));
                     if (frame != null) {
                         frame.onClose();
@@ -117,7 +243,34 @@ final class CrewPage implements MenuPage {
                 });
             }
         }
-        parts.text(new Area(MOVES.x(), 130, MOVES.w(), 9), Component.translatable("menu.wrights.crew_move"), 0.9F, HoloStyle.LIGHT_CYAN);
+        parts.button("may", new Area(272, 119, 85, 15), Component.translatable("menu.wrights.crew_may"), !goes, () -> goes = false);
+        parts.button("goes", new Area(359, 119, 85, 15), Component.translatable("menu.wrights.crew_move"), goes, () -> goes = true);
+        if (goes) {
+            moves(parts, wright);
+        } else {
+            may(parts, wright.id());
+        }
+    }
+
+    /** Its six kinds of job, and one click for all of them. */
+    private void may(MenuParts parts, UUID wright) {
+        for (int i = 0; i < JobType.SHOWN.size(); i++) {
+            JobType type = JobType.SHOWN.get(i);
+            box(parts, "may/" + type.id(), new Area(272 + i % 2 * 87, 138 + i / 2 * 20, 85, 18), wright, type, CrewWrights.name(type));
+        }
+        boolean all = JobType.SHOWN.stream().allMatch(type -> CrewState.choice(type).first(wright));
+        parts.button("all", new Area(272, 200, 172, 18), Component.translatable("menu.wrights.crew_all"), all, () -> {
+            for (JobType type : JobType.SHOWN) {
+                CrewChoice choice = CrewState.choice(type);
+                if (all || !choice.first(wright)) {
+                    set(type, choice.withPart(wright, all ? CrewChoice.Part.HELP : choice.works() == CrewChoice.Mode.ONLY ? CrewChoice.Part.ONLY : CrewChoice.Part.FIRST));
+                }
+            }
+        }).tip(Component.translatable("menu.wrights.crew_all_tip")).lock(lock.get());
+    }
+
+    private void moves(MenuParts parts, JobCrew.Wright wright) {
+        JobLine job = wright.job();
         List<JobLine> to = WrightsClientState.jobs.stream().filter(line -> !line.finished() && !line.saving()).toList();
         int content = (to.size() + 1) * MOVE_ROW - 2;
         moveScroll = Mth.clamp(moveScroll, 0, Math.max(0, content - MOVES.h()));

@@ -35,6 +35,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BoxEdits;
 import com.wrights.blueprint.BlueprintClientFlags;
 import com.wrights.blueprint.Shapes;
+import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.research.Research;
@@ -113,6 +114,7 @@ public final class WrightsClientState {
     public static boolean placeAim;
     /** Bridge style armed — right-click toggles while Place is active. */
     public static boolean bridgeActive;
+    private static com.wrights.crew.CrewChoice bridgeCrew = com.wrights.crew.CrewChoice.EVERYONE;
     private static int bridgeCooldown;
 
     /** True only while the mirror build-tool is the active tool in Build mode. */
@@ -2088,7 +2090,7 @@ public final class WrightsClientState {
         clampDeploy();
         buildCooldown = 2;
         follow = true;
-        PacketDistributor.sendToServer(new BlueprintPayloads.LaunchBuild(
+        CrewAsk.send(JobType.COPY, force, new BlueprintPayloads.LaunchBuild(
                 buildId,
                 anchor,
                 viewX,
@@ -2281,7 +2283,7 @@ public final class WrightsClientState {
                 WrightsClientConfig.droneCountFor(false),
                 false,
                 WrightsClientConfig.QUEUE_JOBS.get());
-        PacketDistributor.sendToServer(pendingShape);
+        CrewAsk.send(JobType.BUILD, force, pendingShape);
         if (lookPinned) {
             clearShapeLookSnap();
         }
@@ -2361,7 +2363,7 @@ public final class WrightsClientState {
                 WrightsClientConfig.droneCountFor(true),
                 false,
                 WrightsClientConfig.QUEUE_JOBS.get());
-        PacketDistributor.sendToServer(pendingShape);
+        CrewAsk.send(JobType.SWAP, force, pendingShape);
         if (lookPinned) {
             clearShapeLookSnap();
         }
@@ -2373,6 +2375,24 @@ public final class WrightsClientState {
             return false;
         }
         return tryPlace(force, pendingShape.pos(), Direction.from3DDataValue(pendingShape.face()));
+    }
+
+    private static void bridge(net.minecraft.world.entity.player.Player player, boolean on) {
+        bridgeActive = on;
+        bridgeCooldown = 0;
+        Component stateMsg = Component.translatable(
+                        bridgeActive
+                                ? "hud.wrights.place_bridge_state_on"
+                                : "hud.wrights.place_bridge_state_off")
+                .withStyle(bridgeActive
+                        ? net.minecraft.ChatFormatting.GREEN
+                        : net.minecraft.ChatFormatting.RED);
+        player.displayClientMessage(
+                Component.translatable(
+                        "message.wrights.place_bridge_toggle",
+                        stateMsg,
+                        WrightsClientConfig.placeBridgeOffset()),
+                true);
     }
 
     /**
@@ -2391,21 +2411,14 @@ public final class WrightsClientState {
         }
         int style = WrightsClientConfig.placeStyle();
         if (WrightsClientConfig.placePathStyle() && !force) {
-            bridgeActive = !bridgeActive;
-            bridgeCooldown = 0;
-            Component stateMsg = Component.translatable(
-                            bridgeActive
-                                    ? "hud.wrights.place_bridge_state_on"
-                                    : "hud.wrights.place_bridge_state_off")
-                    .withStyle(bridgeActive
-                            ? net.minecraft.ChatFormatting.GREEN
-                            : net.minecraft.ChatFormatting.RED);
-            minecraft.player.displayClientMessage(
-                    Component.translatable(
-                            "message.wrights.place_bridge_toggle",
-                            stateMsg,
-                            WrightsClientConfig.placeBridgeOffset()),
-                    true);
+            if (bridgeActive) {
+                bridge(minecraft.player, false);
+            } else {
+                CrewAsk.ask(JobType.BUILD, false, choice -> {
+                    bridgeCrew = choice;
+                    bridge(minecraft.player, true);
+                });
+            }
             return true;
         }
         WrightsClientConfig.enforceExchangeLineFootprint();
@@ -2493,7 +2506,7 @@ public final class WrightsClientState {
                 WrightsClientConfig.droneCountFor(true),
                 true,
                 WrightsClientConfig.QUEUE_JOBS.get());
-        PacketDistributor.sendToServer(pendingShape);
+        CrewAsk.send(JobType.BUILD, force, pendingShape);
         if (lookPinned) {
             clearShapeLookSnap();
         }
@@ -2616,7 +2629,7 @@ public final class WrightsClientState {
         if (open.isEmpty()) {
             return false;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.PlaceCells(
+        BlueprintPayloads.PlaceCells start = new BlueprintPayloads.PlaceCells(
                 open,
                 voidBlocks,
                 force,
@@ -2627,7 +2640,14 @@ public final class WrightsClientState {
                 title,
                 WrightsClientConfig.droneCountFor(true),
                 WrightsClientConfig.QUEUE_JOBS.get(),
-                skipOccupied));
+                skipOccupied);
+        if (bridgeActive) {
+            // Asked once, when the path was switched on.
+            CrewAsk.answer(JobType.BUILD, bridgeCrew);
+            PacketDistributor.sendToServer(start);
+        } else {
+            CrewAsk.send(JobType.BUILD, force, start);
+        }
         return true;
     }
 

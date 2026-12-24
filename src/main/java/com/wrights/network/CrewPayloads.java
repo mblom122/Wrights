@@ -1,0 +1,153 @@
+package com.wrights.network;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+import com.wrights.WrightsMod;
+import com.wrights.crew.CrewChoice;
+import com.wrights.crew.JobType;
+
+/** What the crew pages and the server tell each other. */
+public final class CrewPayloads {
+    private CrewPayloads() {
+    }
+
+    private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(String id) {
+        return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, id));
+    }
+
+    private static JobType readType(RegistryFriendlyByteBuf buf) {
+        JobType type = JobType.byId(buf.readUtf(32));
+        return type == null ? JobType.BUILD : type;
+    }
+
+    /** Who does this kind of job from now on. */
+    public record SetCrew(JobType job, CrewChoice choice) implements CustomPacketPayload {
+        public static final Type<SetCrew> TYPE = CrewPayloads.type("set_crew");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetCrew> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeUtf(value.job.id(), 32);
+            value.choice.write(buf);
+        }, buf -> new SetCrew(readType(buf), CrewChoice.read(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Who does the job the player starts right after this. */
+    public record NextCrew(JobType job, CrewChoice choice) implements CustomPacketPayload {
+        public static final Type<NextCrew> TYPE = CrewPayloads.type("next_crew");
+        public static final StreamCodec<RegistryFriendlyByteBuf, NextCrew> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeUtf(value.job.id(), 32);
+            value.choice.write(buf);
+        }, buf -> new NextCrew(readType(buf), CrewChoice.read(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Who does this one job. Null goes back to what holds for its kind. */
+    public record SetJobCrew(UUID job, @Nullable CrewChoice choice) implements CustomPacketPayload {
+        public static final Type<SetJobCrew> TYPE = CrewPayloads.type("set_job_crew");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetJobCrew> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeUUID(value.job);
+            writeMaybe(buf, value.choice);
+        }, buf -> new SetJobCrew(buf.readUUID(), readMaybe(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    private static void writeMaybe(RegistryFriendlyByteBuf buf, @Nullable CrewChoice choice) {
+        buf.writeBoolean(choice != null);
+        if (choice != null) {
+            choice.write(buf);
+        }
+    }
+
+    @Nullable
+    private static CrewChoice readMaybe(RegistryFriendlyByteBuf buf) {
+        return buf.readBoolean() ? CrewChoice.read(buf) : null;
+    }
+
+    /** All of a player's choices, and what their wrights are called. */
+    public record CrewSync(Map<JobType, CrewChoice> choices, Map<UUID, String> names) implements CustomPacketPayload {
+        public static final Type<CrewSync> TYPE = CrewPayloads.type("crew_sync");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CrewSync> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeVarInt(value.choices.size());
+            value.choices.forEach((job, choice) -> {
+                buf.writeUtf(job.id(), 32);
+                choice.write(buf);
+            });
+            buf.writeVarInt(value.names.size());
+            value.names.forEach((id, name) -> {
+                buf.writeUUID(id);
+                buf.writeUtf(name, 64);
+            });
+        }, buf -> {
+            Map<JobType, CrewChoice> choices = new HashMap<>();
+            for (int i = buf.readVarInt(); i > 0; i--) {
+                choices.put(readType(buf), CrewChoice.read(buf));
+            }
+            Map<UUID, String> names = new HashMap<>();
+            for (int i = buf.readVarInt(); i > 0; i--) {
+                names.put(buf.readUUID(), buf.readUtf(64));
+            }
+            return new CrewSync(choices, names);
+        });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * @param own     what the player chose for this one job, or null when its kind decides
+     * @param waiting why no wright comes, when it is because of who may go
+     */
+    public record JobCrewLine(UUID job, JobType type, @Nullable CrewChoice own, @Nullable Component waiting) {
+    }
+
+    /** Goes along with the list of jobs. */
+    public record JobCrews(List<JobCrewLine> lines) implements CustomPacketPayload {
+        public static final Type<JobCrews> TYPE = CrewPayloads.type("job_crews");
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobCrews> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeVarInt(value.lines.size());
+            for (JobCrewLine line : value.lines) {
+                buf.writeUUID(line.job);
+                buf.writeUtf(line.type.id(), 32);
+                writeMaybe(buf, line.own);
+                ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buf, java.util.Optional.ofNullable(line.waiting));
+            }
+        }, buf -> {
+            List<JobCrewLine> lines = new ArrayList<>();
+            for (int i = buf.readVarInt(); i > 0; i--) {
+                lines.add(new JobCrewLine(buf.readUUID(), readType(buf), readMaybe(buf), ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buf).orElse(null)));
+            }
+            return new JobCrews(lines);
+        });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+}

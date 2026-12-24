@@ -121,6 +121,17 @@ public final class WrightsGameTestsGrower {
         }
     }
 
+    /** With the standard five minutes for a crystal, whatever the settings of the test server say. */
+    private static void standardTime(Runnable test) {
+        int before = WrightsConfig.CRYSTAL_GROW_SECONDS.get();
+        WrightsConfig.CRYSTAL_GROW_SECONDS.set(WrightsConfig.CRYSTAL_GROW_SECONDS.getDefault());
+        try {
+            test.run();
+        } finally {
+            WrightsConfig.CRYSTAL_GROW_SECONDS.set(before);
+        }
+    }
+
     private static int total() {
         return WrightsConfig.crystalGrowTicks();
     }
@@ -169,6 +180,10 @@ public final class WrightsGameTestsGrower {
 
     @GameTest(template = "test_empty")
     public static void oneCrystalCostsSixMillionOrAFifthOfIt(GameTestHelper helper) {
+        standardTime(() -> oneCrystalCostsSixMillionOrAFifthOfItNow(helper));
+    }
+
+    private static void oneCrystalCostsSixMillionOrAFifthOfItNow(GameTestHelper helper) {
         costs(helper, Mode.FULL, 1000, 6_000_000);
         costs(helper, Mode.LOW, 200, 1_200_000);
         helper.succeed();
@@ -210,6 +225,10 @@ public final class WrightsGameTestsGrower {
 
     @GameTest(template = "test_empty")
     public static void aCrystalKeepsItsProgressWhenThePriceChanges(GameTestHelper helper) {
+        standardTime(() -> aCrystalKeepsItsProgressWhenThePriceChangesNow(helper));
+    }
+
+    private static void aCrystalKeepsItsProgressWhenThePriceChangesNow(GameTestHelper helper) {
         var grower = grower(helper);
         fill(grower, 1);
         grower.power().set(1_000_000);
@@ -237,6 +256,10 @@ public final class WrightsGameTestsGrower {
     /** Counted in ticks, not in time: a port with both generators makes 50 FE each tick. */
     @GameTest(template = "test_empty")
     public static void aPortAloneGrowsACrystalInTwentyMinutes(GameTestHelper helper) {
+        standardTime(() -> aPortAloneGrowsACrystalInTwentyMinutesNow(helper));
+    }
+
+    private static void aPortAloneGrowsACrystalInTwentyMinutesNow(GameTestHelper helper) {
         var owner = player(helper, ResearchNode.CORE_TEMPEST);
         var grower = grower(helper, AT, owner);
         var port = port(helper, AT.east(), owner.getUUID(), 0);
@@ -488,6 +511,10 @@ public final class WrightsGameTestsGrower {
 
     @GameTest(template = "test_empty")
     public static void theLightsAndTheComparatorFollowTheStages(GameTestHelper helper) {
+        standardTime(() -> theLightsAndTheComparatorFollowTheStagesNow(helper));
+    }
+
+    private static void theLightsAndTheComparatorFollowTheStagesNow(GameTestHelper helper) {
         var grower = grower(helper);
         var pos = helper.absolutePos(AT);
         int[] at = {0, 1, 1500, 3000, 4500, 6000};
@@ -669,6 +696,10 @@ public final class WrightsGameTestsGrower {
 
     @GameTest(template = "test_empty")
     public static void everythingIsSaved(GameTestHelper helper) {
+        standardTime(() -> everythingIsSavedNow(helper));
+    }
+
+    private static void everythingIsSavedNow(GameTestHelper helper) {
         var grower = grower(helper);
         fill(grower, 2);
         work(grower, total() + 1234);
@@ -703,6 +734,10 @@ public final class WrightsGameTestsGrower {
 
     @GameTest(template = "test_empty")
     public static void anOldOneGoesOnAndKeepsItsDiamonds(GameTestHelper helper) {
+        standardTime(() -> anOldOneGoesOnAndKeepsItsDiamondsNow(helper));
+    }
+
+    private static void anOldOneGoesOnAndKeepsItsDiamondsNow(GameTestHelper helper) {
         var player = player(helper, ResearchNode.CORE_TEMPEST);
         int shards = part(0, 1).getCount();
         int thread = part(1, 1).getCount();

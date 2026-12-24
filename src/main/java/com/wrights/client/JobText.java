@@ -43,6 +43,10 @@ final class JobText {
         if (port != null && !port.isBlank() && job.hold() == BuildJob.HOLD_PORT_RANGE && !job.finished() && !job.saving() && !job.undoing()) {
             return Component.translatable("menu.wrights.hold_port_named", port);
         }
+        com.wrights.network.CrewPayloads.JobCrewLine crew = CrewState.job(job.id());
+        if (crew != null && crew.waiting() != null && !job.finished() && !job.saving()) {
+            return crew.waiting();
+        }
         if (JobList.waits(job)) {
             return why(job);
         }

@@ -1,5 +1,9 @@
 package com.wrights.util;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Predicate;
 
 import net.minecraft.core.BlockPos;
@@ -16,6 +20,8 @@ import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -31,6 +37,9 @@ public final class KeptBlocks {
     public static final TagKey<Block> NEVER_DIG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "never_dig"));
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+
+    /** How many blocks that break this follows from one block. With more than that nobody knows what is at the end, and the block stays. */
+    private static final int MAX_ATTACHED = 256;
 
     private KeptBlocks() {
     }
@@ -51,52 +60,71 @@ public final class KeptBlocks {
 
     /**
      * Whether something with contents or words would be lost with this block: a sign that hangs on it, or one on the
-     * sand above it, which falls. Follows what falls up to the first block that stays where it is.
+     * sand above it, which falls. What breaks or falls can take the next one with it, so this goes on from block to block.
      *
      * @param now    what stands here right after, when the blocks beside it look
      * @param after  what stands here in the end, when the blocks above it fall
      * @param goesToo what the same job is to take away itself, and so needs no support
      */
     public static boolean holdsUp(Level level, BlockPos pos, BlockState now, BlockState after, Predicate<BlockPos> goesToo) {
-        if (carries(level, pos, now, goesToo)) {
-            return true;
-        }
-        if (!FallingBlock.isFree(after)) {
-            return false;
-        }
-        BlockPos above = pos.above();
-        for (BlockState state = level.getBlockState(above); state.getBlock() instanceof Fallable; state = level.getBlockState(above)) {
-            if (fromDigging(state) && !goesToo.test(above) || carries(level, above, AIR, goesToo)) {
-                return true;
+        Map<BlockPos, BlockState> gone = new HashMap<>();
+        Deque<BlockPos> next = new ArrayDeque<>();
+        pos = pos.immutable();
+        gone.put(pos, now);
+        next.add(pos);
+        WithoutBlock without = new WithoutBlock(level, gone);
+        int attached = 0;
+        while (!next.isEmpty()) {
+            BlockPos from = next.poll();
+            for (Direction side : Direction.values()) {
+                BlockPos there = from.relative(side);
+                if (gone.containsKey(there) || !level.isLoaded(there)) {
+                    continue;
+                }
+                BlockState state = level.getBlockState(there);
+                if (state.isAir() || !otherHalf(level.getBlockState(from), side, state) && !breaks(level, without, there, state)) {
+                    continue;
+                }
+                if (!goesToo.test(there) && holdsData(level, there, state)) {
+                    return true;
+                }
+                if (++attached > MAX_ATTACHED) {
+                    return true;
+                }
+                gone.put(there, AIR);
+                next.add(there);
             }
-            // Over the top of the world is only air, so this ends.
-            above = above.above();
+            if (from.equals(pos) && !FallingBlock.isFree(after)) {
+                continue;
+            }
+            // Only air is over the top of the world, so a column always ends.
+            BlockPos above = from.above();
+            BlockState state = level.getBlockState(above);
+            if (state.getBlock() instanceof Fallable && !gone.containsKey(above)) {
+                if (fromDigging(state) && !goesToo.test(above)) {
+                    return true;
+                }
+                gone.put(above, AIR);
+                next.add(above);
+            }
         }
         return false;
     }
 
-    /** Whether a block beside this one would break without it, and lose what it holds. */
-    private static boolean carries(Level level, BlockPos pos, BlockState instead, Predicate<BlockPos> goesToo) {
-        BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
-        for (Direction side : Direction.values()) {
-            beside.setWithOffset(pos, side);
-            if (!level.isLoaded(beside)) {
-                continue;
-            }
-            BlockState state = level.getBlockState(beside);
-            if (!state.hasBlockEntity()) {
-                continue;
-            }
-            BlockPos there = beside.immutable();
-            try {
-                if (state.canSurvive(level, there) && !state.canSurvive(new WithoutBlock(level, pos, instead), there) && holdsData(level, there, state) && !goesToo.test(there)) {
-                    return true;
-                }
-            } catch (RuntimeException | LinkageError unreadable) {
-                return true;
-            }
+    /** A door or a tall flower: one half never stays without the other. */
+    private static boolean otherHalf(BlockState from, Direction side, BlockState there) {
+        var half = BlockStateProperties.DOUBLE_BLOCK_HALF;
+        return from.hasProperty(half) && there.is(from.getBlock()) && side == (from.getValue(half) == DoubleBlockHalf.LOWER ? Direction.UP : Direction.DOWN)
+                && there.getValue(half) != from.getValue(half);
+    }
+
+    /** Whether a block that stands now would not without the ones that are gone. One that can't tell counts only when it can store something. */
+    private static boolean breaks(Level level, WithoutBlock without, BlockPos pos, BlockState state) {
+        try {
+            return !state.canSurvive(without, pos) && state.canSurvive(level, pos);
+        } catch (RuntimeException | LinkageError unreadable) {
+            return state.hasBlockEntity();
         }
-        return false;
     }
 
     /**

@@ -346,6 +346,21 @@ public final class WrightsGameTestsDig {
         site.done(it -> it.check(it.got(Items.OBSIDIAN) == 1 && it.job.tooHard() == 0, it.got(Items.OBSIDIAN) + " obsidian"));
     }
 
+    /** A nearer port without a chest has nowhere to put the drops. The wright of the port that has one goes. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aPortWithoutAChestDoesNotStopTheJob(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE);
+        BlockPos home = site.port.getBlockPos();
+        BlockPos nearer = new BlockPos(home.getX(), home.getY(), (home.getZ() + site.first.getZ()) / 2);
+        site.level.setBlockAndUpdate(nearer, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        var bare = (WrightportBlockEntity) site.level.getBlockEntity(nearer);
+        bare.assignOwner(site.player.getUUID(), "Digger");
+        bare.refundEnergy(100_000);
+        bare.setSwarm(Swarm.EMPTY.addWright(tier(WrightTier.APEX), null));
+        site.check(site.start(DigMode.KEEP), "The port without a chest stopped the job");
+        site.done(it -> it.check(it.got(Items.COBBLESTONE) == 1, it.got(Items.COBBLESTONE) + " cobblestone"));
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void onlyWrightsWithFortuneGo(GameTestHelper helper) {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.VECTOR), with(WrightTier.RANGER, ModItems.FORTUNE_MODULE_3)),

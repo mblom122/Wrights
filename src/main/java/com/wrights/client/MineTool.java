@@ -18,6 +18,8 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.MineBoxes;
 import com.wrights.blueprint.MirrorLaunch;
+import com.wrights.crew.CrewChoice;
+import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.research.Research;
@@ -50,6 +52,8 @@ public final class MineTool {
     /** The next right-click on a chest binds it as the drop chest. Set from the quick settings. */
     public static boolean bindAim;
     private static int digCooldown;
+    /** Who digs the tunnel, asked once when it is switched on. */
+    private static CrewChoice tunnelCrew = CrewChoice.EVERYONE;
     /** Blocks already asked for, and the game tick after which they may be asked for again. */
     private static final Map<Long, Long> SENT = new HashMap<>();
     /** Ticks a block stays in {@link #SENT}. Long enough for a wright to reach it, short enough to retry a refusal. */
@@ -306,7 +310,7 @@ public final class MineTool {
             player.displayClientMessage(Component.translatable("message.wrights.ores_already"), true);
             return;
         }
-        PacketDistributor.sendToServer(new BlueprintPayloads.MineOres(
+        CrewAsk.send(JobType.ORES, false, new BlueprintPayloads.MineOres(
                 vein,
                 WrightsClientConfig.oreTunnel(),
                 WrightsClientConfig.digMode(),
@@ -316,7 +320,19 @@ public final class MineTool {
     }
 
     private static void toggleTunnel(Player player) {
-        digActive = !digActive;
+        if (digActive) {
+            setTunnel(player, false);
+        } else {
+            // One answer for the whole walk, not one for each stretch.
+            CrewAsk.ask(JobType.TUNNEL, false, choice -> {
+                tunnelCrew = choice;
+                setTunnel(player, true);
+            });
+        }
+    }
+
+    private static void setTunnel(Player player, boolean on) {
+        digActive = on;
         digCooldown = 0;
         SENT.clear();
         Component state = Component.translatable(digActive ? "hud.wrights.mine_dig_state_on" : "hud.wrights.mine_dig_state_off")
@@ -333,7 +349,7 @@ public final class MineTool {
             return;
         }
         Direction forward = player.getDirection();
-        PacketDistributor.sendToServer(new BlueprintPayloads.MineStairs(
+        CrewAsk.send(JobType.TUNNEL, false, new BlueprintPayloads.MineStairs(
                 player.blockPosition(),
                 forward.getStepX(),
                 forward.getStepZ(),
@@ -357,7 +373,7 @@ public final class MineTool {
             player.displayClientMessage(Component.translatable("message.wrights.mine_too_big", cap), true);
             return;
         }
-        send(box, QUARRY);
+        CrewAsk.send(JobType.QUARRY, false, area(box, QUARRY));
     }
 
     /** Runs every client tick while the controller is held. */
@@ -389,20 +405,21 @@ public final class MineTool {
             digCooldown = 2;
             return;
         }
-        send(box, TUNNEL);
+        CrewAsk.answer(JobType.TUNNEL, tunnelCrew);
+        PacketDistributor.sendToServer(area(box, TUNNEL));
         remember(minecraft.level, box, now);
         // A short pause lets you walk a couple of blocks, so each job is a stretch rather than a single slice.
         digCooldown = 8;
     }
 
-    private static void send(int[] box, int style) {
-        PacketDistributor.sendToServer(new BlueprintPayloads.MineArea(
+    private static BlueprintPayloads.MineArea area(int[] box, int style) {
+        return new BlueprintPayloads.MineArea(
                 new BlockPos(box[0], box[1], box[2]),
                 new BlockPos(box[3], box[4], box[5]),
                 style,
                 WrightsClientConfig.digMode(),
                 WrightsClientConfig.droneCountFor(false),
-                WrightsClientConfig.QUEUE_JOBS.get()));
+                WrightsClientConfig.QUEUE_JOBS.get());
     }
 
     /** True when the box holds a block wrights can mine that has not been asked for lately. */

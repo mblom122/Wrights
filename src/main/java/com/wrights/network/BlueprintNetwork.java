@@ -50,7 +50,8 @@ public final class BlueprintNetwork {
         // 3: Research is sent by the names of its projects.
         // 4: A tagged chest is sent with its name.
         // 7: A digging job is sent with its way to dig, and each wright on a job with whether it digs.
-        PayloadRegistrar registrar = event.registrar("7");
+        // 8: Who does which kind of job.
+        PayloadRegistrar registrar = event.registrar("8");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -87,6 +88,11 @@ public final class BlueprintNetwork {
         registrar.playToServer(LearnPayloads.LessonStart.TYPE, LearnPayloads.LessonStart.STREAM_CODEC, BlueprintNetwork::lessonStart);
         registrar.playToServer(LearnPayloads.LessonsSeen.TYPE, LearnPayloads.LessonsSeen.STREAM_CODEC, BlueprintNetwork::lessonsSeen);
         registrar.playToClient(LearnPayloads.LessonSync.TYPE, LearnPayloads.LessonSync.STREAM_CODEC, BlueprintNetwork::clientLessons);
+        change(registrar, CrewPayloads.SetCrew.TYPE, CrewPayloads.SetCrew.STREAM_CODEC, BlueprintNetwork::setCrew);
+        change(registrar, CrewPayloads.NextCrew.TYPE, CrewPayloads.NextCrew.STREAM_CODEC, BlueprintNetwork::nextCrew);
+        change(registrar, CrewPayloads.SetJobCrew.TYPE, CrewPayloads.SetJobCrew.STREAM_CODEC, BlueprintNetwork::setJobCrew);
+        registrar.playToClient(CrewPayloads.CrewSync.TYPE, CrewPayloads.CrewSync.STREAM_CODEC, BlueprintNetwork::clientCrews);
+        registrar.playToClient(CrewPayloads.JobCrews.TYPE, CrewPayloads.JobCrews.STREAM_CODEC, BlueprintNetwork::clientJobCrews);
         registrar.playToServer(BlueprintPayloads.SetPortOrder.TYPE, BlueprintPayloads.SetPortOrder.STREAM_CODEC, BlueprintNetwork::portOrder);
         change(registrar, BlueprintPayloads.SetAssign.TYPE, BlueprintPayloads.SetAssign.STREAM_CODEC, BlueprintNetwork::assign);
         registrar.playToServer(BlueprintPayloads.DeployAsk.TYPE, BlueprintPayloads.DeployAsk.STREAM_CODEC, BlueprintNetwork::deployAsk);
@@ -534,6 +540,39 @@ public final class BlueprintNetwork {
     private static void control(BlueprintPayloads.JobControl payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> JobManager.control(player, payload.id(), payload.action()));
+    }
+
+    private static void setCrew(CrewPayloads.SetCrew payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            com.wrights.crew.CrewBook.get(player.getServer()).choose(player.getUUID(), payload.job(), payload.choice());
+            com.wrights.crew.CrewBook.sync(player);
+            syncJobs(player);
+        });
+    }
+
+    private static void nextCrew(CrewPayloads.NextCrew payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.crew.CrewBook.get(player.getServer()).answer(player, payload.job(), payload.choice()));
+    }
+
+    private static void setJobCrew(CrewPayloads.SetJobCrew payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.job.CrewRoster.setJobChoice(player, payload.job(), payload.choice()));
+    }
+
+    private static void clientCrews(CrewPayloads.CrewSync payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.CrewState.accept(payload));
+    }
+
+    private static void clientJobCrews(CrewPayloads.JobCrews payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.CrewState.accept(payload));
     }
 
     private static void lessonStart(LearnPayloads.LessonStart payload, IPayloadContext context) {
@@ -1151,6 +1190,8 @@ public final class BlueprintNetwork {
                     cellMarks(library, job),
                     crewHands(player.getServer(), job)));
         }
+        PacketDistributor.sendToPlayer(player, new CrewPayloads.JobCrews(jobs.stream().filter(job -> !job.finished())
+                .map(job -> new CrewPayloads.JobCrewLine(job.id(), com.wrights.job.CrewRoster.typeOf(library, job), job.crewChoice(), com.wrights.job.CrewRoster.waitingText(player, library, job))).toList()));
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobSync(lines));
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.WrightSpots(com.wrights.job.WrightFlights.wrightSpots(player)));
         syncHistory(player, library.eventLog().events(player.getUUID()));

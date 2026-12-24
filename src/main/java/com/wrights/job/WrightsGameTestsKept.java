@@ -310,6 +310,104 @@ public final class WrightsGameTestsKept {
         digUnderColumns(helper, BlueprintPayloads.MineArea.DIG, com.wrights.dig.DigMode.VOID);
     }
 
+    /** A sign under a sign, and a sign on sand that rests on a torch: what breaks first takes the next one with it. */
+    @GameTest(template = "test_empty")
+    public static void aChainEndsInASignWithWords(GameTestHelper helper) {
+        Site site = new Site(helper);
+        for (int x = 0; x < 4; x++) {
+            site.set(x, Blocks.STONE);
+        }
+        for (int x : new int[] {0, 1}) {
+            set(site, x, -1, Blocks.OAK_HANGING_SIGN.defaultBlockState());
+            set(site, x, -2, Blocks.OAK_HANGING_SIGN.defaultBlockState());
+        }
+        write(site, site.at.offset(0, -2, 0));
+        for (int x : new int[] {2, 3}) {
+            set(site, x, 1, Blocks.TORCH.defaultBlockState());
+            set(site, x, 2, Blocks.SAND.defaultBlockState());
+        }
+        words(site, 2, 3);
+        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(3), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
+        BuildJob job = site.work();
+        helper.runAfterDelay(40, () -> {
+            site.check(site.is(0, Blocks.STONE) && says(site, site.at.offset(0, -2, 0)), "The sign under the sign is gone");
+            site.check(site.is(2, Blocks.STONE) && says(site, site.at.offset(2, 3, 0)), "The sign over the torch is gone");
+            site.check(site.is(1, Blocks.AIR) && site.is(3, Blocks.AIR) && job.left() == 2, "Left " + job.left());
+            helper.succeed();
+        });
+    }
+
+    /** What stands on the block breaks, and the sign on top of that goes with it. */
+    @GameTest(template = "test_empty")
+    public static void aSignOnACactusOrADoorStaysToo(GameTestHelper helper) {
+        Site site = new Site(helper);
+        for (int x : new int[] {0, 2, 4, 6}) {
+            set(site, x, -1, Blocks.STONE.defaultBlockState());
+            site.set(x, x == 0 ? Blocks.SAND : Blocks.STONE);
+        }
+        set(site, 0, 1, Blocks.CACTUS.defaultBlockState());
+        words(site, 0, 2);
+        set(site, 2, 1, Blocks.SAND.defaultBlockState());
+        set(site, 2, 2, Blocks.CACTUS.defaultBlockState());
+        words(site, 2, 3);
+        for (int x : new int[] {4, 6}) {
+            door(site, x, 1);
+        }
+        words(site, 4, 3);
+        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(6), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
+        BuildJob job = site.work();
+        helper.runAfterDelay(40, () -> {
+            site.check(site.is(0, Blocks.SAND) && says(site, site.at.offset(0, 2, 0)), "The sign on the cactus is gone");
+            site.check(site.is(2, Blocks.STONE) && says(site, site.at.offset(2, 3, 0)), "The sign on the cactus over the sand is gone");
+            site.check(site.is(4, Blocks.STONE) && says(site, site.at.offset(4, 3, 0)), "The sign on the door is gone");
+            site.check(site.is(6, Blocks.AIR) && job.left() == 3, "Left " + job.left());
+            helper.succeed();
+        });
+    }
+
+    private static void door(Site site, int x, int y) {
+        var door = Blocks.OAK_DOOR.defaultBlockState();
+        site.level.setBlock(site.at.offset(x, y, 0), door, 2);
+        site.level.setBlock(site.at.offset(x, y + 1, 0), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+    }
+
+    /** One half of a door takes the other with it. */
+    @GameTest(template = "test_empty")
+    public static void theOtherHalfOfADoorCounts(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.set(0, Blocks.STONE);
+        door(site, 0, 1);
+        set(site, 1, 1, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, net.minecraft.core.Direction.EAST));
+        BlockPos upper = site.at.offset(0, 2, 0);
+        site.check(!KeptBlocks.fromDigging(site.level, upper), "A sign without words holds it");
+        write(site, site.at.offset(1, 1, 0));
+        site.check(KeptBlocks.fromDigging(site.level, upper), "The sign on the lower half would be lost");
+        site.level.removeBlock(upper, false);
+        site.check(!says(site, site.at.offset(1, 1, 0)), "The sign stays anyway");
+        helper.succeed();
+    }
+
+    /** Nobody can tell what is at the far end, so the block stays. */
+    @GameTest(template = "test_empty")
+    public static void whatIsTooLongToFollowStays(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.set(0, Blocks.STONE);
+        var scaffold = Blocks.SCAFFOLDING.defaultBlockState().setValue(net.minecraft.world.level.block.ScaffoldingBlock.DISTANCE, 0);
+        for (int y = 1; y <= 200; y++) {
+            site.level.setBlock(site.at.above(y), scaffold, 2);
+        }
+        site.check(!KeptBlocks.fromDigging(site.level, site.at), "200 scaffolds hold it");
+        for (int y = 201; y <= 300; y++) {
+            site.level.setBlock(site.at.above(y), scaffold, 2);
+        }
+        boolean kept = KeptBlocks.fromDigging(site.level, site.at);
+        for (int y = 300; y > 0; y--) {
+            site.level.setBlock(site.at.above(y), Blocks.AIR.defaultBlockState(), 2);
+        }
+        site.check(kept, "300 scaffolds were followed to the end");
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty")
     public static void stairsLeaveWhatWouldFallWithASign(GameTestHelper helper) {
         Site site = new Site(helper);

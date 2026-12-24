@@ -832,6 +832,7 @@ public final class JobManager {
         com.wrights.blueprint.BlueprintSessions.BlueprintSession session = com.wrights.blueprint.BlueprintSessions.get(player);
         job.setSupply(session.supplyPos(), session.supplyDimension());
         job.setSupplyOrder(supplyOrder);
+        queue |= CrewRoster.settleChoice(player, library, job);
         if (queue && !instant(player) && (areaBusy || CrewRoster.noCrewNow(player, library, job))) {
             int room = CrewRoster.crewRoom(schematic, job);
             int wanted = drones > 0 ? Math.min(drones, room) : room;
@@ -989,6 +990,7 @@ public final class JobManager {
         BlockPos far = origin.offset(Math.max(0, schematic.sizeX() - 1), Math.max(0, schematic.sizeY() - 1), Math.max(0, schematic.sizeZ() - 1));
         boolean areaBusy = overlapsJobBoxes(library, player.level().dimension(), origin, far);
         // Same queue rule as blueprints and shapes: only Queue builds waits on the list for a wright or the ground.
+        queue |= CrewRoster.settleChoice(player, library, job);
         if (queue && !instant(player) && (areaBusy || CrewRoster.noCrewNow(player, library, job))) {
             int room = CrewRoster.crewRoom(schematic, job);
             int quota = wanted > 0 ? Math.min(wanted, room) : room;
@@ -2113,8 +2115,11 @@ public final class JobManager {
     static void noteQueued(ServerPlayer player, BuildJob job, int assigned) {
         int wanted = Math.max(1, assigned);
         String blocker = CrewRoster.queueBlocker(player, job);
+        Component waiting = blocker == null ? CrewRoster.waitingText(player, SchematicLibrary.get(player.getServer()), job) : null;
         if (blocker != null) {
             Messages.actionBar(player, blocker);
+        } else if (waiting != null) {
+            Messages.actionBar(player, waiting);
         } else {
             Messages.actionBar(player, "message.wrights.queued", wanted);
         }

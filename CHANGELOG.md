@@ -43,8 +43,14 @@
   - A better build head digs faster, digs harder blocks and digs more of them at once. Mining levels on the Dig page shows all five. An Apex wright takes no time at all.
   - Digging and keeping a block now costs 200 FE and voiding one 100 FE. Fortune costs 500 to 700 FE and Silk Touch 800 FE.
   - A block that a sign with words hangs on is left, so the sign stays up. So is a block under sand, gravel or anything else that falls, when a sign with words or a named banner stands on it, or when it is suspicious sand or gravel. This goes for digging, Mirror, clearing before a build, Swap and Undo.
+  - The same goes for what stands or hangs on that block. A sign with words on a cactus, on a door or under another hanging sign stays up too.
   - Clearing a block before building in its place now costs the lower Void price.
   - Mirror mining follows the same rule: until Keep the Blocks is researched, the copies vanish too.
+- **You decide who does what.** The Wrights page has two new views. Who does what lists six kinds of job: Build, Quarry, Tunnel, Ores, Blueprints and Swap. For each one, let everyone go, let some go first, or let only some go. Table shows all wrights and all kinds of job at once.
+  - A job for only some wrights waits when they are away, and says who it waits for.
+  - Turn on Ask me each time to pick when a job starts. A job that is going has its own choice under Who does it.
+  - Wrights without a name now have a short one, so you can tell them apart. Renaming works as before.
+  - A Wrightport without a chest no longer stops a job that wrights from another port can do.
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.

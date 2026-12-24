@@ -159,7 +159,14 @@ final class JobPage implements MenuPage {
         boolean reaches = JobCrew.reaches(job);
         List<JobCrew.Wright> free = JobCrew.all().stream().filter(wright -> wright.job() == null).toList();
         List<JobCrew.Wright> busy = JobCrew.all().stream().filter(wright -> wright.job() != null && !wright.job().id().equals(id)).toList();
-        parts.text(new Area(CREW.x(), 38, CREW.w(), 9), Component.translatable("menu.wrights.jobs_crew", on.size(), JobList.crew(job)), 0.9F, HoloStyle.LIGHT_CYAN);
+        parts.text(new Area(CREW.x(), 38, 110, 9), Component.translatable("menu.wrights.jobs_crew", on.size(), JobList.crew(job)), 0.9F, HoloStyle.LIGHT_CYAN);
+        if (!job.undoing()) {
+            parts.button("who", new Area(CREW.x() + 112, 33, 70, 15), Component.translatable("menu.wrights.crew_who"), false, () -> {
+                if (frame != null) {
+                    frame.open(new JobChoicePage(id, PacketDistributor::sendToServer, lock));
+                }
+            }).tip(Component.translatable("menu.wrights.crew_one_about"));
+        }
         int rows = Math.max(1, on.size()) + 1 + Math.max(1, reaches ? free.size() : 0) + (busy.isEmpty() ? 0 : 1 + busy.size());
         int content = rows * ROW - 2;
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - CREW.h()));

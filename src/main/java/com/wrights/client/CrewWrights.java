@@ -1,0 +1,83 @@
+package com.wrights.client;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+
+import com.wrights.crew.JobType;
+import com.wrights.crew.WrightNames;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightTier;
+
+/** The wrights the player can choose between: those in the ports nearby, and chosen ones that are elsewhere. */
+final class CrewWrights {
+    /** @param parts null when it is not nearby, and only its name is known */
+    record Member(UUID id, Component name, @Nullable Loadout parts) {
+        boolean here() {
+            return parts != null;
+        }
+
+        int tier() {
+            return parts == null ? 0 : WrightTier.clamp(parts.rotor());
+        }
+    }
+
+    /** Swapped in tests, where there is no game. */
+    static Supplier<List<Swarm.Unit>> nearby = () -> {
+        Minecraft game = Minecraft.getInstance();
+        return game == null || game.player == null ? List.of() : WrightHomes.nearby(game.player).units();
+    };
+
+    private CrewWrights() {
+    }
+
+    static List<Member> all(Collection<UUID> also) {
+        List<Member> all = new ArrayList<>();
+        List<Swarm.Unit> units = nearby.get();
+        for (int i = 0; i < units.size(); i++) {
+            Swarm.Unit unit = units.get(i);
+            all.add(new Member(unit.id(), called(unit, i + 1), unit.parts()));
+        }
+        for (UUID id : also) {
+            if (all.stream().noneMatch(member -> member.id.equals(id))) {
+                String name = WrightNames.of(id);
+                all.add(new Member(id, name.isEmpty() ? Component.translatable("menu.wrights.crew_unknown") : Component.literal(name), null));
+            }
+        }
+        return all;
+    }
+
+    private static Component called(Swarm.Unit unit, int number) {
+        String given = unit.name().isBlank() ? WrightNames.of(unit.id()) : unit.name();
+        return given.isEmpty() ? unit.title(number) : Component.literal(given);
+    }
+
+    /** The picture for a kind of job. */
+    static String icon(JobType type) {
+        return switch (type) {
+            case BUILD -> "wall";
+            case QUARRY -> "pit";
+            case TUNNEL -> "tunnel";
+            case ORES -> "ore";
+            case COPY -> "copy";
+            case SWAP -> "swap";
+        };
+    }
+
+    static Component name(JobType type) {
+        return Component.translatable("menu.wrights.crew_job_" + type.id());
+    }
+
+    static Component question(JobType type) {
+        return Component.translatable("menu.wrights.crew_who_" + type.id());
+    }
+}

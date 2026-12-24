@@ -707,19 +707,34 @@ public final class WrightsConfig {
     }
 
     private static volatile boolean unsaved;
+    private static final SettingsFile FILE = new SettingsFile();
 
     static void onRead(net.neoforged.fml.event.config.ModConfigEvent event) {
         if (event.getConfig().getSpec() == SPEC && !(event instanceof net.neoforged.fml.event.config.ModConfigEvent.Unloading)) {
+            FILE.read(file(event.getConfig()));
             movePrices();
         }
     }
 
-    /** Writes the moved prices, when the server stops and nothing is set any more. */
+    /** Null on a client that has the settings of its server. */
+    @org.jetbrains.annotations.Nullable
+    private static java.nio.file.Path file(net.neoforged.fml.config.ModConfig config) {
+        try {
+            return config.getFullPath();
+        } catch (IllegalStateException noFile) {
+            return null;
+        }
+    }
+
+    /**
+     * Writes the moved prices, when the server stops and nothing is set any more. Not over an edit the loader has not read
+     * yet: then they move again at the next start.
+     */
     static void saveMoved() {
-        if (unsaved) {
-            unsaved = false;
+        if (unsaved && !FILE.edited()) {
             SPEC.save();
         }
+        unsaved = false;
     }
 
     /** Moves them without writing the file. False when that was done before. */

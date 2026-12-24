@@ -29,6 +29,8 @@ final class DevShotSteps {
         DevShotAssembler.add(STEPS);
         DevShotStepsPorts.add(STEPS);
         DevShotStepsDig.add(STEPS);
+        DevShotStepsDigLive.add(STEPS);
+        DevShotStepsCrew.add(STEPS);
         DevShotPlay.add(STEPS);
         DevShotStepsFusion.add(STEPS);
         DevShotStepsHeld.add(STEPS);
@@ -546,7 +548,7 @@ final class DevShotSteps {
     }
 
     /** Keeps made-up jobs in the list; the server sends the real ones all the time. */
-    private static void jobPage(MenuPage page, int running) {
+    static void jobPage(MenuPage page, int running) {
         jobPage(new MenuPage() {
             @Override
             public net.minecraft.network.chat.Component title() {

@@ -98,7 +98,8 @@ public record Swarm(List<Unit> units, int assign, int bays) {
 
         public Component title(int number) {
             if (name == null || name.isBlank()) {
-                return Component.translatable("screen.wrights.drone_name", number);
+                String given = com.wrights.crew.WrightNames.of(id);
+                return given.isEmpty() ? Component.translatable("screen.wrights.drone_name", number) : Component.translatable("screen.wrights.drone_named", given);
             }
             return Component.translatable("screen.wrights.drone_named", name);
         }
