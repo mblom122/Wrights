@@ -42,6 +42,9 @@ public interface DigitalAccess {
     /** Visits stored item variants once. Does not include fluids or craftable-only entries. */
     void forEachStored(ServerLevel level, GlobalPos pos, ObjLongConsumer<Item> visitor);
 
+    /** Visits the stored variants of the items asked for, each with its name and other components. The stack is one of it. */
+    void forEachVariant(ServerLevel level, GlobalPos pos, java.util.function.Predicate<Item> wanted, ObjLongConsumer<ItemStack> visitor);
+
     /** Removes up to {@code amount} from the network. Returns how many were taken. */
     long extract(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, long amount);
 

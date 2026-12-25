@@ -515,9 +515,7 @@ public final class BlueprintActions {
         if (session.copyInHand()) {
             com.wrights.learn.Lessons.did(player, com.wrights.learn.Lesson.COPY);
             if (skipped > 0) {
-                Messages.actionBar(player, "message.wrights.copied_skipped", copy.blockCount(), skipped);
-            } else {
-                Messages.actionBar(player, "message.wrights.copied", copy.blockCount());
+                Messages.actionBar(player, "message.wrights.copied_skipped", skipped);
             }
         }
     }

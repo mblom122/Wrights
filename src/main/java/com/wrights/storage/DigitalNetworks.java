@@ -128,6 +128,15 @@ public final class DigitalNetworks {
         return access != null && access.reaches(level, link.pos(), chest);
     }
 
+    /** Every stored variant of the items asked for, in one walk of the network's inventory. Nothing from one that is off. */
+    public static void variants(ServerLevel level, DigitalLink link, java.util.function.Predicate<Item> wanted, java.util.function.ObjLongConsumer<ItemStack> visitor) {
+        DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
+        if (access != null && access.online(level, link.pos())) {
+            walks++;
+            access.forEachVariant(level, link.pos(), wanted, visitor);
+        }
+    }
+
     public static long count(ServerLevel level, DigitalLink link, Item item) {
         DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
         if (access == null) {

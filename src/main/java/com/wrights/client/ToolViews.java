@@ -807,7 +807,7 @@ final class ToolViews {
             crew(more);
         }
         return new ToolView(id(style), name, HoldMenuTree.icon(style), List.of(), Component.translatable("menu.wrights.tool_about_" + about), List.copyOf(simple), more.settings, more.resets,
-                model, size, blocks, false, note, style == MineTool.SCAN ? "menu.wrights.tool_scan" : "menu.wrights.tool_dig", arm(() -> {
+                model, size, blocks, false, note, style == MineTool.SCAN ? "menu.wrights.tool_scan" : style == MineTool.HARVEST ? "menu.wrights.tool_harvest" : "menu.wrights.tool_dig", arm(() -> {
                     WrightsClientConfig.setMineStyle(style);
                     WrightsClientState.enterMine();
                 }));

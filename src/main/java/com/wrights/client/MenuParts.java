@@ -232,7 +232,9 @@ final class MenuParts {
 
     /** Takes over what is listed in {@code over}, and draws it that much nearer. It lies on top of what is here. */
     void lifted(MenuParts over, float up) {
+        scrolls.addAll(over.scrolls);
         for (Part part : over.parts) {
+            clip = part.clip;
             Part here = add(part.id, part.area, (draw, at, hover) -> {
                 draw.graphics.flush();
                 draw.graphics.pose().pushPose();
@@ -247,6 +249,7 @@ final class MenuParts {
             here.bright = part.bright;
             here.over = true;
         }
+        clip = null;
     }
 
     Part text(Area area, Component text, float scale, int color) {

@@ -37,10 +37,10 @@ final class DigCards {
     private static final int TOP = 91;
     private static final int W = 105;
     private static final int H = 92;
-    private static final Area BAR = new Area(24, 187, 280, 7);
-    private static final Area ENERGY = new Area(24, 196, 280, 9);
-    private static final Area WHO = new Area(24, 206, 280, 9);
-    private static final Area WHERE = new Area(24, 215, 280, 9);
+    private static final Area BAR = new Area(24, 185, 280, 7);
+    private static final Area ENERGY = new Area(24, 194, 280, 9);
+    private static final Area WHO = new Area(24, 205, 280, 9);
+    private static final Area WHERE = new Area(24, 217, 280, 9);
     private static final int TAKES = 0xFFFFA62B;
 
     private DigCards() {
@@ -220,7 +220,7 @@ final class DigCards {
             DigPlan plan = DigPlan.of(mode, blocks, size, team.free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy);
             card(parts, plan, mode == chosen, ports.energy(), harvest, team);
             if (mode == chosen) {
-                below(parts, plan, ports, team);
+                below(parts, plan, ports, team, harvest);
             }
         }
     }
@@ -248,7 +248,7 @@ final class DigCards {
             int soft = open ? HoloStyle.LIGHT_CYAN : HoloStyle.MUTED;
             MenuParts.overItems(draw, () -> {
                 draw.centered(Component.translatable(key(mode, "")), middle, at.y() + 34, at.w() - 8, 1F, bright);
-                draw.centered(Component.translatable(key(mode, "_line")), middle, at.y() + 46, at.w() - 8, 0.85F, soft);
+                draw.centered(Component.translatable(harvest && mode == DigMode.FORTUNE ? "menu.wrights.harvest_fortune_line" : key(mode, "_line")), middle, at.y() + 46, at.w() - 8, 0.85F, soft);
                 draw.centered(Component.translatable("menu.wrights.dig_each", fe(plan.each())), middle, at.y() + 58, at.w() - 8, 0.85F, soft);
                 if (!open) {
                     draw.lock(at.x() + at.w() - 11, at.y() + 5);
@@ -265,7 +265,7 @@ final class DigCards {
         }).click(() -> WrightsClientConfig.setDigMode(mode)).tip(Component.translatable(key(mode, "_tip"))).lock(lock);
     }
 
-    private static void below(MenuParts parts, DigPlan plan, WrightHomes.Nearby ports, Team team) {
+    private static void below(MenuParts parts, DigPlan plan, WrightHomes.Nearby ports, Team team, boolean harvest) {
         long takes = Math.max(0, plan.energy());
         float full = ports.capacity() <= 0 ? 0F : Math.clamp(ports.energy() / (float) ports.capacity(), 0F, 1F);
         float after = ports.capacity() <= 0 ? 0F : Math.clamp((ports.energy() - takes) / (float) ports.capacity(), 0F, 1F);
@@ -281,7 +281,7 @@ final class DigCards {
                 : short_ ? Component.translatable("menu.wrights.dig_energy_short", fe(takes - ports.energy()))
                 : Component.translatable("menu.wrights.dig_energy_left", fe(ports.energy() - takes));
         parts.text(ENERGY, energy, 0.9F, short_ ? MenuParts.BAD : HoloStyle.TEXT);
-        Component who = who(plan, team);
+        Component who = who(plan, team, harvest);
         Component needs = needs(plan.mode(), team);
         if (needs == null || plan.crew().isEmpty()) {
             parts.text(WHO, who, 0.9F, plan.crew().isEmpty() ? MenuParts.BAD : HoloStyle.LIGHT_CYAN).tip(who);
@@ -291,7 +291,7 @@ final class DigCards {
     }
 
     /** Which wrights go and how fast they are together. */
-    static Component who(DigPlan plan, Team team) {
+    static Component who(DigPlan plan, Team team, boolean harvest) {
         List<Digger> crew = plan.crew();
         if (crew.isEmpty()) {
             Component needs = needs(plan.mode(), team);
@@ -299,10 +299,11 @@ final class DigCards {
                     : team.only ? "menu.wrights.dig_chosen_away" : "menu.wrights.tool_nobody") : needs;
         }
         String speed = number(plan.perSecond());
+        String does = harvest ? "menu.wrights.harvest_who_" : "menu.wrights.dig_who_";
         return switch (crew.size()) {
-            case 1 -> Component.translatable("menu.wrights.dig_who_one", crew.get(0).name(), speed);
-            case 2 -> Component.translatable("menu.wrights.dig_who_two", crew.get(0).name(), crew.get(1).name(), speed);
-            default -> Component.translatable("menu.wrights.dig_who_many", crew.get(0).name(), crew.get(1).name(), crew.size() - 2, speed);
+            case 1 -> Component.translatable(does + "one", crew.get(0).name(), speed);
+            case 2 -> Component.translatable(does + "two", crew.get(0).name(), crew.get(1).name(), speed);
+            default -> Component.translatable(does + "many", crew.get(0).name(), crew.get(1).name(), crew.size() - 2, speed);
         };
     }
 

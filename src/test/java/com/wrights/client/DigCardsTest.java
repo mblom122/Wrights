@@ -82,9 +82,9 @@ class DigCardsTest {
         DigPlan nobody = plan(DigMode.FORTUNE, 1000, 0);
         assertEquals("menu.wrights.dig_nobody_chosen", key(DigCards.trouble(nobody, 0, team(true, 0))));
         assertEquals("menu.wrights.dig_gear_busy", key(DigCards.trouble(nobody, 0, team(false, 0, 2))), "It has it, but it is on a job");
-        assertEquals("menu.wrights.dig_gear_busy", key(DigCards.who(nobody, team(false, 0, 2))));
-        assertEquals("message.wrights.need_fortune_chosen", key(DigCards.who(nobody, team(true, 0))));
-        assertEquals("menu.wrights.dig_chosen_away", key(DigCards.who(DigPlan.of(DigMode.KEEP, 9, List.of(), 4, WrightsConfig::digEnergy), team(true))));
+        assertEquals("menu.wrights.dig_gear_busy", key(DigCards.who(nobody, team(false, 0, 2), false)));
+        assertEquals("message.wrights.need_fortune_chosen", key(DigCards.who(nobody, team(true, 0), false)));
+        assertEquals("menu.wrights.dig_chosen_away", key(DigCards.who(DigPlan.of(DigMode.KEEP, 9, List.of(), 4, WrightsConfig::digEnergy), team(true), false)));
     }
 
     @Test

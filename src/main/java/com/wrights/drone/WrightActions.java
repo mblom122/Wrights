@@ -90,6 +90,11 @@ public final class WrightActions {
         return change(player, home, wright, (swarm, bay) -> ModuleOps.put(player, swarm, bay, slot, from));
     }
 
+    /** The same with one that lies in a chest or the network. */
+    static boolean fetchModule(ServerPlayer player, Hangar home, UUID wright, ModuleSlot slot, net.minecraft.world.item.ItemStack wanted, ModuleStore.Source source) {
+        return change(player, home, wright, (swarm, bay) -> ModuleOps.fetch(player, swarm, bay, slot, wanted, source));
+    }
+
     /** Takes what is in that slot of the wright to the player's inventory, under the same rules. */
     public static boolean takeModule(ServerPlayer player, Hangar home, UUID wright, ModuleSlot slot) {
         return change(player, home, wright, (swarm, bay) -> ModuleOps.take(player, swarm, bay, slot));

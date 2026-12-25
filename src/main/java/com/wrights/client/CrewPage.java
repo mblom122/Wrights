@@ -301,7 +301,7 @@ final class CrewPage implements MenuPage {
         parts.panel(SIDE, HoloStyle.INNER_EDGE);
         Row one = shown.stream().filter(row -> row.id().equals(chosen)).findFirst().orElse(null);
         if (one == null) {
-            parts.wrapped(new Area(SIDE.x() + 8, 110, SIDE.w() - 16, 40), Component.translatable("screen.wrights.roster_pick"), 1F, HoloStyle.MUTED);
+            parts.wrapped(new Area(SIDE.x() + 8, 110, SIDE.w() - 16, 40), Component.translatable("menu.wrights.wrights_pick"), 1F, HoloStyle.MUTED);
         } else {
             side(parts, one);
         }
@@ -357,7 +357,7 @@ final class CrewPage implements MenuPage {
                 float wide = Math.min(46, draw.font.width(tier) * 0.8F);
                 float end = at.x() + at.w() - 6 - signs;
                 draw.text(draw.cut(row.name().getString(), end - wide - 6 - at.x() - 30, 0.9F), at.x() + 30, at.y() + 4, end - wide - 6 - at.x() - 30, 0.9F, ready ? HoloStyle.TEXT : HoloStyle.MUTED);
-                draw.text(tier, end - wide, at.y() + 5, wide, 0.8F, WrightTier.textColor(row.tier()) | 0xFF000000);
+                draw.text(tier, end - wide, at.y() + 5, wide, 0.8F, com.wrights.research.Ages.color(Math.max(1, row.tier())));
                 draw.text(draw.cut(row.state().getString(), end - at.x() - 30, 0.8F), at.x() + 30, at.y() + 15, end - at.x() - 30, 0.8F, status.color());
             });
         }).click(() -> {

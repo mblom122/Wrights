@@ -28,8 +28,12 @@ final class FrontPage implements MenuPage {
      * @param tier   the best wright's tier, or 0 without one
      * @param running how many jobs run
      * @param job    the first job that runs, or null
+     * @param waiting how many jobs wait
      */
-    record Status(boolean held, int wrights, int busy, int energy, int tier, int running, @Nullable Job job) {
+    record Status(boolean held, int wrights, int busy, int energy, int tier, int running, @Nullable Job job, int waiting) {
+        Status(boolean held, int wrights, int busy, int energy, int tier, int running, @Nullable Job job) {
+            this(held, wrights, busy, energy, tier, running, job, 0);
+        }
     }
 
     /** The colour of what is new. */
@@ -70,7 +74,8 @@ final class FrontPage implements MenuPage {
         Job job = WrightsClientState.jobs.stream().filter(FrontPage::runs).findFirst()
                 .map(line -> new Job(Component.literal(line.name()), WrightsClientState.percent(line), WrightsClientState.timeLeft(line))).orElse(null);
         int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
-        return new Status(ControllerItem.isHeld(player), near.units().size(), busy, near.energyPercent(), tier, running, job);
+        return new Status(ControllerItem.isHeld(player), near.units().size(), busy, near.energyPercent(), tier, running, job,
+                (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving()).count());
     }
 
     private static boolean runs(BlueprintPayloads.JobLine job) {
@@ -98,6 +103,12 @@ final class FrontPage implements MenuPage {
         return now.wrights() == 0 ? Component.translatable("menu.wrights.front_none")
                 : now.busy() == 0 ? Component.translatable("menu.wrights.front_free", now.wrights())
                 : Component.translatable("menu.wrights.front_busy", now.busy(), now.wrights());
+    }
+
+    /** What the card says when no job runs. */
+    static Component idle(Status now) {
+        return now.waiting() == 0 ? Component.translatable("menu.wrights.front_idle")
+                : now.waiting() == 1 ? Component.translatable("menu.wrights.front_waits_one") : Component.translatable("menu.wrights.front_waits", now.waiting());
     }
 
     static Component line(Status now, @Nullable String over) {
@@ -177,7 +188,7 @@ final class FrontPage implements MenuPage {
         parts.add("job", CARD, (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
             if (job == null) {
-                draw.centered(Component.translatable("menu.wrights.front_idle"), at.x() + at.w() / 2F, at.y() + 15, at.w() - 10, 0.9F, HoloStyle.MUTED);
+                draw.centered(idle(now), at.x() + at.w() / 2F, at.y() + 15, at.w() - 10, 0.9F, now.waiting() > 0 ? HangarView.AMBER : HoloStyle.MUTED);
                 return;
             }
             float left = Math.min(40, draw.font.width(job.left()) * 0.8F);

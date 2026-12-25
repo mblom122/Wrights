@@ -111,6 +111,9 @@ class FrontPageTest {
     void theTextTellsHowManyAreBusy() {
         assertEquals("menu.wrights.front_busy", key(FrontPage.crew(status)));
         assertArrayEquals(new Object[] {5, 6}, ((TranslatableContents) FrontPage.crew(status).getContents()).getArgs());
+        assertEquals("menu.wrights.front_idle", key(FrontPage.idle(new Status(true, 6, 0, -1, 0, 0, null))));
+        assertEquals("3 jobs are waiting", com.wrights.TestLang.text(FrontPage.idle(new Status(true, 6, 0, -1, 0, 0, null, 3))));
+        assertEquals("1 job is waiting", com.wrights.TestLang.text(FrontPage.idle(new Status(true, 6, 0, -1, 0, 0, null, 1))));
         assertEquals("menu.wrights.front_none", key(FrontPage.crew(new Status(true, 0, 0, -1, 0, 0, null))));
         assertEquals("menu.wrights.front_free", key(FrontPage.crew(new Status(true, 6, 0, -1, 0, 0, null))));
     }

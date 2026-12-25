@@ -103,7 +103,7 @@ final class PersonalView extends PortPicks {
     /** What lies over the platforms, or null. */
     @Nullable
     private Area cover() {
-        return adding.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag ? BAG : null;
+        return adding.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag ? BAG : null;
     }
 
     private boolean covered(double x, double y) {
@@ -179,6 +179,8 @@ final class PersonalView extends PortPicks {
             MenuParts over = new MenuParts();
             if (adding.isOpen()) {
                 adding.parts(over, cover.x(), cover.y(), port.stock(), port.room());
+            } else if (picking.isOpen()) {
+                picking.parts(over, cover.x(), cover.y(), wright, does);
             } else {
                 over.panel(BAG, HoloStyle.CYAN);
                 over.text(new Area(BAG.x() + 10, BAG.y() + 8, 200, 10), text("bag"), 1.25F, HoloStyle.TEXT);
@@ -326,7 +328,7 @@ final class PersonalView extends PortPicks {
         }
         int places = wright.modules().size();
         MenuParts.Part status = places > 0 ? parts.centered(UNDER, state, 1F, wright.status().color()) : HangarView.right(parts, STATE, state, wright.status().color());
-        WrightModuleRow.parts(parts, STATE.x() + STATE.w() - WrightModuleRow.wide(places), 13, wright, wright.away(), does);
+        WrightModuleRow.parts(parts, STATE.x() + STATE.w() - WrightModuleRow.wide(places), 13, wright, wright.away(), does, picking);
         if (trip != null) {
             status.tip(text("stage_" + trip.stage().name().toLowerCase(java.util.Locale.ROOT)));
         }

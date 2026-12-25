@@ -97,9 +97,18 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
     }
 
     @Override
-    public void module(UUID wright, ModuleSlot slot) {
+    public boolean holds(ModuleSlot slot) {
+        return slot.accepts(menu.getCarried());
+    }
+
+    @Override
+    public void module(UUID wright, ModuleSlot slot, @Nullable ModulePick.Have one) {
         Swarm.Unit unit = unit(wright);
         if (unit == null) {
+            return;
+        }
+        if (one != null) {
+            PacketDistributor.sendToServer(new UpgradePayloads.WrightModuleFetch(home(), wright, slot, one.one()));
             return;
         }
         if (slot.accepts(menu.getCarried())) {
@@ -114,7 +123,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
                     return;
                 }
             }
-            WrightsClientState.showNotice(Component.translatable("screen.wrights.port_module_none"), 0xFFFF5555);
+            WrightsClientState.showNotice(Component.translatable("screen.wrights.module_none"), 0xFFFF5555);
         }
     }
 
@@ -142,6 +151,7 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
         super.containerTick();
         if (ticks++ % 20 == 0) {
             AwayWrights.ask(home());
+            ModuleHave.ask(home());
         }
     }
 

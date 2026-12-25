@@ -12,7 +12,7 @@ import com.wrights.client.QuickEditLayout.Area;
 enum RoutineTabs {
     ALL, STORAGE, HARVEST;
 
-    private static final int LEFT = 256;
+    private static final int LEFT = 254;
     private static final int WIDE = 66;
 
     static Component title() {

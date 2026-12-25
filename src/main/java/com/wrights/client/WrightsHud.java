@@ -456,16 +456,16 @@ public final class WrightsHud {
         pose.pushPose();
         pose.translate(x, y, 0.0F);
         pose.scale(scale, scale, 1.0F);
-        graphics.fill(0, 0, width, height, faded(0x90101822, fade));
+        graphics.fill(0, 0, width, height, faded(0xD0101822, fade));
         graphics.fill(0, 0, 2, height, faded(WrightsUi.COPPER, fade));
         graphics.drawString(minecraft.font, title, 10, 5, faded(WrightsUi.TEXT, fade), false);
         int rowY = 18;
         for (Component[] row : rows) {
             graphics.drawString(minecraft.font, row[0], 10, rowY, faded(0xFFF2C14E, fade), false);
-            graphics.drawString(minecraft.font, row[1], 20 + keyWidth, rowY, faded(WrightsUi.MUTED, fade), false);
+            graphics.drawString(minecraft.font, row[1], 20 + keyWidth, rowY, faded(WrightsUi.TEXT, fade), false);
             rowY += 11;
         }
-        graphics.drawString(minecraft.font, off, 10, height - 11, faded(0xFF5C6A74, fade), false);
+        graphics.drawString(minecraft.font, off, 10, height - 11, faded(WrightsUi.MUTED, fade), false);
         pose.popPose();
     }
 

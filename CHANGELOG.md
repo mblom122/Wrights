@@ -33,7 +33,7 @@
   - A wright at the assembler stays on the screen and shows how far it has come. Call back brings it home as it was, until it is built.
   - Click the name of a wright to give it a new one.
   - Your own items and the port's modules, fuel and upgrades are under Bag and modules.
-  - The modules of a wright are beside it. Click a place to put one in or take it out, or Shift+click one in your bag.
+  - The modules of a wright are beside it. An empty place shows how many modules you have that fit: in your bag, in the chest bound to the port and in a linked AE2 or Refined Storage network. Click a place to choose one from a list that tells where each lies, or to take out the one that is in. The old one goes back to your bag or to where the new one came from. You can also Shift+click one in your bag.
   - The Storage button of the Wright Hangar opens the page of its tagged chests.
   - What the game answers is written on the screen, and long names are shown whole.
   - A click always means the wright you saw, also when someone else takes one out at the same moment.

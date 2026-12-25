@@ -56,7 +56,8 @@ public final class BlueprintNetwork {
         // 13: A port's screen is told how its chest is.
         // 14: Digital storage on the Storage page, and what a tagged chest keeps unused is counted for the removal warning.
         // A chest there is sent with whether the digital storage sees it.
-        PayloadRegistrar registrar = event.registrar("14");
+        // 15: The modules a player can fit are counted and chosen from.
+        PayloadRegistrar registrar = event.registrar("15");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -118,6 +119,8 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.PortItemClick.TYPE, BlueprintPayloads.PortItemClick.STREAM_CODEC, BlueprintNetwork::portItemClick);
         registrar.playToServer(BlueprintPayloads.PlacedPortsAsk.TYPE, BlueprintPayloads.PlacedPortsAsk.STREAM_CODEC, BlueprintNetwork::placedPortsAsk);
         registrar.playToServer(UpgradePayloads.Ask.TYPE, UpgradePayloads.Ask.STREAM_CODEC, BlueprintNetwork::upgradeAsk);
+        registrar.playToServer(UpgradePayloads.WrightModuleFetch.TYPE, UpgradePayloads.WrightModuleFetch.STREAM_CODEC, BlueprintNetwork::wrightModuleFetch);
+        registrar.playToServer(UpgradePayloads.ModulesAsk.TYPE, UpgradePayloads.ModulesAsk.STREAM_CODEC, BlueprintNetwork::modulesAsk);
         registrar.playToServer(UpgradePayloads.AwayAsk.TYPE, UpgradePayloads.AwayAsk.STREAM_CODEC, BlueprintNetwork::awayAsk);
         change(registrar, UpgradePayloads.RecallAsk.TYPE, UpgradePayloads.RecallAsk.STREAM_CODEC, BlueprintNetwork::recallAsk);
         change(registrar, UpgradePayloads.WrightAct.TYPE, UpgradePayloads.WrightAct.STREAM_CODEC, BlueprintNetwork::wrightAct);
@@ -177,6 +180,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.PlacedPorts.TYPE, BlueprintPayloads.PlacedPorts.STREAM_CODEC, BlueprintNetwork::clientPlacedPorts);
         registrar.playToClient(BlueprintPayloads.PortGlow.TYPE, BlueprintPayloads.PortGlow.STREAM_CODEC, BlueprintNetwork::clientPortGlow);
         registrar.playToClient(UpgradePayloads.Answer.TYPE, UpgradePayloads.Answer.STREAM_CODEC, BlueprintNetwork::clientUpgradeAnswer);
+        registrar.playToClient(UpgradePayloads.ModulesAnswer.TYPE, UpgradePayloads.ModulesAnswer.STREAM_CODEC, BlueprintNetwork::clientModulesAnswer);
         registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
         registrar.playToClient(StoragePayloads.Tags.TYPE, StoragePayloads.Tags.STREAM_CODEC, BlueprintNetwork::clientStorageTags);
         registrar.playToClient(StoragePayloads.Plates.TYPE, StoragePayloads.Plates.STREAM_CODEC, BlueprintNetwork::clientStoragePlates);
@@ -757,12 +761,18 @@ public final class BlueprintNetwork {
 
     private static void wrightModulePut(UpgradePayloads.WrightModulePut payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.drone.WrightActions.putModule(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot(), payload.from()));
+        context.enqueueWork(() -> {
+            com.wrights.drone.WrightActions.putModule(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot(), payload.from());
+            sendModules(player, payload.home());
+        });
     }
 
     private static void wrightModuleTake(UpgradePayloads.WrightModuleTake payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.drone.WrightActions.takeModule(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot()));
+        context.enqueueWork(() -> {
+            com.wrights.drone.WrightActions.takeModule(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot());
+            sendModules(player, payload.home());
+        });
     }
 
     private static void wrightName(UpgradePayloads.WrightName payload, IPayloadContext context) {
@@ -773,6 +783,30 @@ public final class BlueprintNetwork {
     private static void wrightsTake(UpgradePayloads.WrightsTake payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.drone.WrightActions.takeMarked(player, payload.home().of(player.getUUID()), payload.wrights()));
+    }
+
+    private static void wrightModuleFetch(UpgradePayloads.WrightModuleFetch payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            com.wrights.drone.ModuleStore.put(player, payload.home().of(player.getUUID()), payload.wright(), payload.slot(), payload.one());
+            sendModules(player, payload.home());
+        });
+    }
+
+    private static void modulesAsk(UpgradePayloads.ModulesAsk payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> sendModules(player, payload.home()));
+    }
+
+    private static void sendModules(ServerPlayer player, com.wrights.drone.CraftDeliveries.Hangar home) {
+        PacketDistributor.sendToPlayer(player, new UpgradePayloads.ModulesAnswer(home, com.wrights.drone.ModuleStore.find(player, home.of(player.getUUID()))));
+    }
+
+    private static void clientModulesAnswer(UpgradePayloads.ModulesAnswer payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.ModuleHave.accept(payload.home(), payload.found()));
     }
 
     private static void sendAway(ServerPlayer player, com.wrights.drone.CraftDeliveries.Hangar home) {

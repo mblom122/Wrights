@@ -27,7 +27,7 @@ final class PortStock {
     static List<HangarView.Wright> wrights(Swarm swarm, Hangar home) {
         List<HangarView.Wright> out = new ArrayList<>();
         for (Swarm.Unit unit : swarm.units()) {
-            out.add(new HangarView.Wright(unit.id(), unit.name(), unit.parts(), WrightStatus.of(unit.id(), unit.parts().complete()), null, places(unit)));
+            out.add(new HangarView.Wright(unit.id(), unit.name(), unit.parts(), WrightStatus.of(unit.id(), unit.parts().complete()), null, places(unit, home)));
         }
         AssemblyTransfers.AwayList away = AwayWrights.of(home);
         if (away != null) {
@@ -37,15 +37,15 @@ final class PortStock {
                 if (out.stream().noneMatch(wright -> wright.id().equals(one.id()))) {
                     Swarm.Unit unit = new Swarm.Unit(one.id(), WrightItem.parts(one.wright()), WrightItem.nameOf(one.wright()), WrightItem.extra(one.wright()));
                     out.add(new HangarView.Wright(one.id(), unit.name(), unit.parts(), WrightStatus.UPGRADING,
-                            new HangarView.Trip(one.target(), one.stage(), Math.clamp(1F - one.ticksLeft() / (float) whole, 0F, 1F)), places(unit)));
+                            new HangarView.Trip(one.target(), one.stage(), Math.clamp(1F - one.ticksLeft() / (float) whole, 0F, 1F)), places(unit, home)));
                 }
             }
         }
         return out;
     }
 
-    private static List<WrightModuleRow.Place> places(Swarm.Unit unit) {
-        return WrightModuleRow.of(Minecraft.getInstance().player, WrightModules.of(unit));
+    private static List<WrightModuleRow.Place> places(Swarm.Unit unit, Hangar home) {
+        return WrightModuleRow.of(Minecraft.getInstance().player, WrightModules.of(unit), (slot, now) -> ModuleHave.of(home, slot, now));
     }
 
     static boolean done(ResearchNode node) {

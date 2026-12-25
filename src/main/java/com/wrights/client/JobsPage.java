@@ -85,7 +85,7 @@ final class JobsPage implements MenuPage {
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - VIEW.h()));
         parts.scroll(VIEW, content, scroll, STEP / 2, value -> scroll = value);
         if (running.isEmpty()) {
-            parts.centered(new Area(VIEW.x(), VIEW.y() + 8 - scroll, VIEW.w(), 10), Component.translatable("menu.wrights.front_idle"), 1F, HoloStyle.MUTED);
+            parts.centered(new Area(VIEW.x(), VIEW.y() + 8 - scroll, VIEW.w(), 10), Component.translatable(waiting.isEmpty() ? "menu.wrights.front_idle" : "menu.wrights.jobs_none_runs"), 1F, HoloStyle.MUTED);
         }
         for (int i = 0; i < running.size(); i++) {
             int y = VIEW.y() + i * STEP - scroll;

@@ -44,8 +44,8 @@ class HangarViewTest {
         }
 
         @Override
-        public void module(UUID wright, com.wrights.drone.ModuleSlot slot) {
-            did.add("module " + (wright.getLeastSignificantBits()) + " " + slot);
+        public void module(UUID wright, com.wrights.drone.ModuleSlot slot, ModulePick.Have one) {
+            did.add("module " + (wright.getLeastSignificantBits()) + " " + slot + (one == null ? "" : " " + one.name().getString()));
         }
 
         @Override
@@ -341,6 +341,38 @@ class HangarViewTest {
         modules = List.of();
         wrights = List.of(wright(1, RANGER, WrightStatus.READY));
         assertNull(part("module_work"), "no row before the research");
+    }
+
+    /** What the player has for a place is chosen in a window, and the window goes when the wright does. */
+    @Test
+    void aModuleIsChosenFromWhatThePlayerHas() {
+        var have = java.util.stream.IntStream.range(0, 9).mapToObj(i -> new ModulePick.Have(net.minecraft.network.chat.Component.literal("Fortune Module with a very long name " + i),
+                (draw, at) -> { }, null, i == 0 ? 2 : 0, 1_234_567, i)).toList();
+        for (boolean filled : new boolean[] {false, true}) {
+            did.clear();
+            modules = List.of(new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.MINING, filled ? FILLED.name() : null, filled ? FILLED.picture() : null, have));
+            wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY));
+            click("module_mining");
+            assertEquals(List.of(), did, "Nothing before the choice");
+            fits();
+            click("choose_1");
+            assertEquals(List.of("module 1 MINING Fortune Module with a very long name 1"), did);
+            assertNull(part("choose_1"), "It closes");
+            click("module_mining");
+            assertEquals(filled, part("take_module") != null);
+            if (filled) {
+                click("take_module");
+                assertEquals("module 1 MINING", did.getLast());
+                click("module_mining");
+            }
+            assertTrue(view.back());
+            assertNull(part("choose_0"));
+            click("module_mining");
+            wrights = List.of(wright(1, RANGER, WrightStatus.BUILDING), wright(2, RANGER, WrightStatus.READY));
+            assertNull(part("choose_0"), "Open for a wright that is out");
+            wrights = List.of(wright(1, RANGER, WrightStatus.READY), wright(2, RANGER, WrightStatus.READY));
+            assertNull(part("choose_0"));
+        }
     }
 
     @Test

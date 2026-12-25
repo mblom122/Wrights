@@ -22,6 +22,19 @@ public final class TestLang {
         }
     }
 
+    /** The words a player reads, with every key in it looked up. */
+    public static String text(net.minecraft.network.chat.Component said) {
+        StringBuilder out = new StringBuilder();
+        if (said.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents words) {
+            Object[] with = java.util.Arrays.stream(words.getArgs()).map(one -> one instanceof net.minecraft.network.chat.Component inner ? text(inner) : one).toArray();
+            out.append(has(words.getKey()) ? String.format(TEXTS.get(words.getKey()).getAsString(), with) : words.getKey());
+        } else {
+            out.append(said.plainCopy().getString());
+        }
+        said.getSiblings().forEach(one -> out.append(text(one)));
+        return out.toString();
+    }
+
     public static boolean has(String key) {
         return TEXTS.has(key);
     }

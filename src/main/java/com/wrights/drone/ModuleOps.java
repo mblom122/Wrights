@@ -30,14 +30,8 @@ final class ModuleOps {
             return swarm;
         }
         ItemStack source = cursor ? player.containerMenu.getCarried() : inventory.getItem(from);
-        if (!slot.accepts(source)) {
-            return refuse(player, swarm, "message.wrights.module_wrong");
-        }
-        if (source.getItem() instanceof WrightModuleItem module && Research.refuse(player, module.kind().research())) {
+        if (!may(player, slot, source)) {
             return swarm;
-        }
-        if (!slot.open(player)) {
-            return refuse(player, swarm, "message.wrights.module_off");
         }
         WrightModules now = WrightModules.of(swarm.units().get(bay));
         ItemStack old = now.in(slot).copy();
@@ -60,6 +54,47 @@ final class ModuleOps {
             inventory.add(old);
         }
         inventory.setChanged();
+        return swarm.withModules(bay, now.with(slot, put));
+    }
+
+    /** Whether this may go in that slot. Tells the player when it may not. */
+    private static boolean may(ServerPlayer player, ModuleSlot slot, ItemStack source) {
+        if (!slot.accepts(source)) {
+            Messages.actionBar(player, WARN, "message.wrights.module_wrong");
+            return false;
+        }
+        if (source.getItem() instanceof WrightModuleItem module && Research.refuse(player, module.kind().research())) {
+            return false;
+        }
+        if (!slot.open(player)) {
+            Messages.actionBar(player, WARN, "message.wrights.module_off");
+            return false;
+        }
+        return true;
+    }
+
+    /** Puts in one like {@code wanted} from a chest or the network. What was there goes to the player, or with no room to where the new one came from. */
+    static Swarm fetch(ServerPlayer player, Swarm swarm, int bay, ModuleSlot slot, ItemStack wanted, ModuleStore.Source source) {
+        if (away(player, swarm, bay) || !may(player, slot, wanted)) {
+            return swarm;
+        }
+        WrightModules now = WrightModules.of(swarm.units().get(bay));
+        ItemStack old = now.in(slot).copy();
+        if (ItemStack.isSameItemSameComponents(old, wanted)) {
+            return swarm;
+        }
+        ItemStack put = source.take(wanted);
+        if (put.isEmpty()) {
+            return refuse(player, swarm, "message.wrights.module_gone");
+        }
+        if (!old.isEmpty()) {
+            if (fits(player.getInventory(), old)) {
+                player.getInventory().add(old);
+            } else if (!source.store(old)) {
+                source.undo(put);
+                return refuse(player, swarm, "message.wrights.inv_no_space");
+            }
+        }
         return swarm.withModules(bay, now.with(slot, put));
     }
 

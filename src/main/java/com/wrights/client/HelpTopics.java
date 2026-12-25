@@ -296,6 +296,8 @@ public final class HelpTopics {
                     line("H", "help.wrights.hangar.h2"),
                     line("P", "help.wrights.hangar.p4"),
                     line("P", "help.wrights.hangar.p5"),
+                    line("H", "help.wrights.hangar.h_modules"),
+                    line("P", "help.wrights.hangar.p_modules"),
                     line("H", "help.wrights.hangar.h3"),
                     line("P", "help.wrights.hangar.p6"),
                     line("T", "help.wrights.hangar.tip")

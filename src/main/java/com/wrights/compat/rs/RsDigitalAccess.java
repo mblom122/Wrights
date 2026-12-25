@@ -98,6 +98,19 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public void forEachVariant(ServerLevel level, GlobalPos pos, java.util.function.Predicate<Item> wanted, ObjLongConsumer<ItemStack> visitor) {
+        Network network = network(level, pos);
+        if (network == null) {
+            return;
+        }
+        for (ResourceAmount amount : network.getComponent(StorageNetworkComponent.class).getAll()) {
+            if (amount.resource() instanceof ItemResource resource && wanted.test(resource.item())) {
+                visitor.accept(resource.toItemStack(), amount.amount());
+            }
+        }
+    }
+
+    @Override
     public long extract(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, long amount) {
         Network network = network(level, pos);
         if (network == null || amount <= 0L) {

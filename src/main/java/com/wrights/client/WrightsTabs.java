@@ -11,9 +11,9 @@ import com.wrights.client.QuickEditLayout.Area;
 
 /** The pages behind Wrights on the front page, and the row of tabs each of them has. */
 enum WrightsTabs {
-    INFO(36), WHO(76), TABLE(40), STOCK(40), LINK(36);
+    INFO(36), WHO(82), TABLE(40), STOCK(40), LINK(36);
 
-    private static final int LEFT = 220;
+    private static final int LEFT = 214;
     private static final int GAP = 2;
 
     private final int wide;

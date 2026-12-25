@@ -140,8 +140,7 @@ final class HoldMenuHud {
 
     private static void hints(HoloDraw draw, int level, HoldMenu.Entry selected, List<HoldMenu.Level> parents) {
         List<String[]> rows = new ArrayList<>();
-        boolean shapes = level == 2 && "shape".equals(parents.get(1).entries().get(parents.get(1).selected()).id());
-        rows.add(new String[] {"scroll", level == 0 ? "pick_tool" : shapes ? "pick_shape" : "pick"});
+        rows.add(new String[] {"scroll", level == 0 ? "pick_tool" : "pick"});
         boolean more = selected != null && !selected.locked() && !selected.children().isEmpty();
         if (more) {
             rows.add(new String[] {"click", "more"});

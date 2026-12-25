@@ -98,6 +98,19 @@ public final class Ae2DigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public void forEachVariant(ServerLevel level, GlobalPos pos, java.util.function.Predicate<Item> wanted, ObjLongConsumer<ItemStack> visitor) {
+        IGrid grid = grid(level, pos);
+        if (grid == null) {
+            return;
+        }
+        for (var entry : grid.getStorageService().getCachedInventory()) {
+            if (entry.getKey() instanceof AEItemKey itemKey && wanted.test(itemKey.getItem())) {
+                visitor.accept(itemKey.toStack(), entry.getLongValue());
+            }
+        }
+    }
+
+    @Override
     public long extract(ServerPlayer player, ServerLevel level, GlobalPos pos, Item item, long amount) {
         IGrid grid = grid(level, pos);
         if (grid == null || amount <= 0L) {

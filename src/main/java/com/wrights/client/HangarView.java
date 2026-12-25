@@ -114,8 +114,13 @@ final class HangarView extends PortPicks {
         /** Calls it back from the assembler. */
         void recall(UUID wright);
 
-        /** Puts a module of the player's in that empty place of the wright, or takes out what is there. */
-        void module(UUID wright, ModuleSlot slot);
+        /** Puts that in the place of the wright. Without one it takes out what is there, or puts in what the player carries. */
+        void module(UUID wright, ModuleSlot slot, @Nullable ModulePick.Have one);
+
+        /** Whether something that belongs in that place is on the cursor. */
+        default boolean holds(ModuleSlot slot) {
+            return false;
+        }
 
         /** Puts the wright on the cursor into the port. False when there is none. */
         boolean putHeld();
@@ -157,7 +162,7 @@ final class HangarView extends PortPicks {
 
     /** Right click or Shift+click: takes the wright in that bay out. */
     boolean second(double x, double y) {
-        if (adding.isOpen()) {
+        if (adding.isOpen() || picking.isOpen()) {
             return false;
         }
         for (int i = 0; i < Math.min(drawn.size(), Swarm.HANGAR_SLOTS); i++) {
@@ -181,6 +186,8 @@ final class HangarView extends PortPicks {
         top(parts, port);
         if (adding.isOpen()) {
             adding.parts(parts, BAG.x() + 10, BAG.y() + 8, port.stock(), port.room());
+        } else if (picking.isOpen() && wright != null) {
+            picking.parts(parts, BAG.x() + 10, BAG.y() + 8, wright, does);
         } else if (bag) {
             parts.panel(BAG, HoloStyle.CYAN);
             parts.text(new Area(BAG.x() + 10, BAG.y() + 8, 200, 10), text("bag"), 1.25F, HoloStyle.TEXT);
@@ -266,7 +273,7 @@ final class HangarView extends PortPicks {
                     .tip(text("take_tip")).lock(marked.isEmpty() ? away : null);
             if (!wright.modules().isEmpty()) {
                 parts.text(new Area(MODULES_X, MODULES_Y - 10, 78, 9), text("modules"), 0.9F, HoloStyle.MUTED);
-                WrightModuleRow.parts(parts, MODULES_X, MODULES_Y, wright, away, does);
+                WrightModuleRow.parts(parts, MODULES_X, MODULES_Y, wright, away, does, picking);
             }
         }
         tool(parts, 244, 127, "area", port.area(), () -> does.run(Tool.AREA), REACH).tip(text("area_tip"));

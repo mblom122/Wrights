@@ -19,6 +19,7 @@ import com.wrights.drone.PartSlot;
 abstract class PortPicks {
     protected final Does does;
     protected final AddWrights adding;
+    protected final ModulePick picking = new ModulePick();
     protected final Set<UUID> marked = new HashSet<>();
     @Nullable
     protected UUID shown;
@@ -42,12 +43,13 @@ abstract class PortPicks {
 
     /** Whether the places for items show. */
     boolean slotsShown() {
-        return bag && !adding.isOpen();
+        return bag && !adding.isOpen() && !picking.isOpen();
     }
 
     void showBag(boolean open) {
         bag = open;
         card = null;
+        picking.close();
     }
 
     void naming(boolean now) {
@@ -67,6 +69,8 @@ abstract class PortPicks {
     boolean back() {
         if (adding.isOpen()) {
             adding.close();
+        } else if (picking.isOpen()) {
+            picking.close();
         } else if (bag) {
             does.run(Tool.BAG);
             bag = false;
@@ -85,6 +89,7 @@ abstract class PortPicks {
 
     protected void add() {
         if (!does.putHeld()) {
+            picking.close();
             adding.open();
         }
     }
@@ -104,6 +109,7 @@ abstract class PortPicks {
             shown = wright == null ? null : wright.id();
         }
         marked.removeIf(id -> drawn.stream().noneMatch(one -> one.id().equals(id) && !one.status().out()));
+        picking.follow(wright);
         return wright;
     }
 
