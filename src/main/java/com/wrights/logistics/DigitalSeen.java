@@ -200,6 +200,17 @@ public final class DigitalSeen {
         FLOWS.keySet().removeIf(way -> way.pair().equals(pair));
     }
 
+    /**
+     * Forgets the loads counted out of this chest and ends its rest: a player has just had it open. What they put in
+     * is no ring, though they may have taken the same items out of the network: against the numbers from before it
+     * would look like one. If something does send the items back, that shows again after a few loads, and the next
+     * rest is longer as always.
+     */
+    static void forgive(GlobalPos chest, long now) {
+        FLOWS.keySet().removeIf(way -> way.pair().chest().equals(chest));
+        RESTS.replaceAll((pair, rest) -> pair.chest().equals(chest) && now < rest.until() ? new Rest(now, rest.period()) : rest);
+    }
+
     /** True while the chest and the network rest from each other. */
     public static boolean resting(GlobalPos chest, GlobalPos network, long now) {
         Rest rest = RESTS.get(new Pair(chest, network));

@@ -22,7 +22,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsMod;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.Swarm;
 import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.ChestPlates;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.DigitalSeen;
 import com.wrights.logistics.HaulPlanner;
@@ -693,6 +696,53 @@ public final class WrightsGameTestsDigitalSeen {
             helper.assertTrue(paid > 0 && paid <= 12 * load, "The port paid " + paid + " FE in three minutes, more than twelve loads of " + load);
             helper.assertTrue(DigitalSeen.resting(at(helper, OTHER), link.pos(), level.getGameTime()), "The chest and the network do not rest from each other");
             WrightsMod.LOGGER.info("Pump through {}: {} FE paid in three minutes, {} loads", link.kind(), paid, paid / load);
+        });
+    }
+
+    /**
+     * A player tries the Dump chest twice: 64 are carried into the network, they take all it has out at a terminal, and
+     * put 64 in the chest again. That is no ring. The second 64 are carried to the last item too, without the rest of a
+     * minute that once left eight of them behind and said nothing. The crew is one Scout, one Ranger and one Vector.
+     */
+    @GameTest(template = "test_empty", timeoutTicks = 1000)
+    public static void aDumpChestAPlayerFillsAgainAfterEmptyingTheNetworkIsCarriedToTheLastItem(GameTestHelper helper) {
+        if (WrightsGameTestsDigital.none()) {
+            helper.succeed();
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "SeenTwice");
+        var link = network(helper, owner, new BlockPos[0]);
+        var scene = WrightsGameTestsDigital.scene(helper, owner, link, port -> {
+            port.energyStorage().loadAmount(100_000);
+            port.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "Scout").addUnit(new Loadout(2, 2, 2, 2), "Ranger").addUnit(new Loadout(3, 3, 3, 3), "Vector"));
+            for (int stack = 0; stack < 4; stack++) {
+                helper.assertTrue(DigitalNetworks.insert(owner, level, link, new ItemStack(Items.BRICK, 64)) == 64, "The network took no bricks");
+            }
+            var dump = WrightsGameTestsDigital.tagged(helper, owner, OTHER, ChestRole.DUMP, null, new ItemStack(Items.BRICK, 64));
+            WrightsGameTestsDigital.switchOn(helper, owner, port);
+            return new Container[] {dump};
+        });
+        long[] again = {-1L};
+        helper.onEachTick(() -> {
+            if (scene[0] == null || again[0] >= 0 || !scene[0].first().isEmpty() || !WrightsGameTestsDigital.trips(helper, scene[0].port()).isEmpty()) {
+                return;
+            }
+            long out = DigitalNetworks.extract(owner, level, link, Items.BRICK, 320);
+            helper.assertTrue(out == 320, "The network gave " + out + " bricks, not the 256 it had and the 64 carried to it");
+            BlockPos chest = helper.absolutePos(OTHER);
+            ChestPlates.clicked(owner, chest);
+            ChestPlates.opened(owner, owner.inventoryMenu);
+            scene[0].first().setItem(0, new ItemStack(Items.BRICK, 64));
+            ChestPlates.closed(owner);
+            again[0] = helper.getTick();
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(again[0] >= 0, "The first 64 are not carried yet");
+            int left = scene[0].first().countItem(Items.BRICK);
+            long held = DigitalNetworks.count(level, link, Items.BRICK);
+            helper.assertTrue(left == 0 && held == 64 && WrightsGameTestsDigital.trips(helper, scene[0].port()).isEmpty(),
+                    left + " of the second 64 are still in the Dump chest and " + held + " in the network, " + (helper.getTick() - again[0]) + " ticks after they were put in");
         });
     }
 

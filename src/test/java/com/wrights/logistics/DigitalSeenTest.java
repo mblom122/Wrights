@@ -80,6 +80,40 @@ class DigitalSeenTest {
         assertFalse(DigitalSeen.resting(CHEST, NETWORK, 281));
     }
 
+    /** Two rounds of 64 with 32, 16, 8 and 8 a load, as a Vector, a Ranger and a Scout carry them. Between them a player empties the network of 320. */
+    private static boolean[] twoRounds(boolean opened) {
+        DigitalSeen.carried(CHEST, NETWORK, null, 32, 16, 288, 100);
+        DigitalSeen.carried(CHEST, NETWORK, null, 16, 0, 304, 110);
+        DigitalSeen.carried(CHEST, NETWORK, null, 8, 0, 312, 116);
+        DigitalSeen.carried(CHEST, NETWORK, null, 8, 0, 320, 130);
+        if (opened) {
+            DigitalSeen.forgive(CHEST, 900);
+        }
+        return new boolean[] {DigitalSeen.carried(CHEST, NETWORK, null, 32, 16, 32, 1000), DigitalSeen.carried(CHEST, NETWORK, null, 16, 8, 48, 1010),
+                DigitalSeen.carried(CHEST, NETWORK, null, 8, 8, 56, 1016), DigitalSeen.resting(CHEST, NETWORK, 1017)};
+    }
+
+    @Test
+    void whatAPlayerPutsInTheChestIsNotHeldAgainstTheLoadsBefore() {
+        // By the numbers alone it is a ring: that is why eight of 64 once waited for a minute.
+        assertTrue(twoRounds(false)[0]);
+        DigitalSeen.reset();
+        for (boolean ring : twoRounds(true)) {
+            assertFalse(ring);
+        }
+    }
+
+    @Test
+    void openingTheChestEndsItsRestAndARealRingIsSeenAgainAndRestsLonger() {
+        DigitalSeen.ring(CHEST, NETWORK, 100);
+        DigitalSeen.ring(OTHER, NETWORK, 100);
+        DigitalSeen.forgive(CHEST, 200);
+        assertFalse(DigitalSeen.resting(CHEST, NETWORK, 200));
+        assertTrue(DigitalSeen.resting(OTHER, NETWORK, 200));
+        DigitalSeen.ring(CHEST, NETWORK, 300);
+        assertTrue(DigitalSeen.resting(CHEST, NETWORK, 300 + DigitalSeen.FIRST_REST * DigitalSeen.GROWTH - 1));
+    }
+
     @Test
     void aWholeCountOfLoadsThatLastEndsTheGrowingOfTheRest() {
         for (int load = 0; load < 4; load++) {

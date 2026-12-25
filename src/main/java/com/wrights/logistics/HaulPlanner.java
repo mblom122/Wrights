@@ -83,8 +83,9 @@ public final class HaulPlanner {
     }
 
     /** Forgets that this chest took nothing: a player has just had it open, and may have made room. */
-    static void forgive(GlobalPos chest) {
+    static void forgive(GlobalPos chest, long now) {
         REFUSED.remove(chest);
+        DigitalSeen.forgive(chest, now);
     }
 
     static boolean refusing(ServerLevel level, GlobalPos chest) {
