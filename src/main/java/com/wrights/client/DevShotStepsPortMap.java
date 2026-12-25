@@ -51,7 +51,10 @@ final class DevShotStepsPortMap {
         var ledger = WrightLedger.get(player.server);
         for (WrightLedger.Placed old : ledger.listed(player.getUUID())) {
             if (old.dimension().equals(player.level().dimension().location().toString())) {
-                player.serverLevel().removeBlock(old.pos(), false);
+                // One far away stays: loading its land would hold up the pictures.
+                if (player.serverLevel().isLoaded(old.pos())) {
+                    player.serverLevel().removeBlock(old.pos(), false);
+                }
                 ledger.forget(player.level().dimension(), old.pos());
             }
         }
@@ -83,6 +86,10 @@ final class DevShotStepsPortMap {
             if (away == 0) {
                 ports(player, pos);
             }
+            // Hovering, so that no fall ends the pictures, now or when the world is opened again.
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.WRIGHTPORT.get()));
             var level = player.serverLevel();
             BlockPos ground = player.blockPosition().offset(0, 0, -away - 24);
