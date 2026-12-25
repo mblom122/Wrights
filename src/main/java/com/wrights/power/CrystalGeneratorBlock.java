@@ -58,12 +58,13 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     public static final BooleanProperty OVERDRIVE = BooleanProperty.create("overdrive");
 
     // One shape for both blocks, so it outlines and collides as one machine: the foot, the pedestal, the room the ring turns in,
-    // the lid, and a claw in each corner.
+    // the lid with its seat, the outlets on the four sides, and a claw in each corner.
     private static final VoxelShape SHAPE = shape();
 
     private static VoxelShape shape() {
         VoxelShape shape = Shapes.or(Block.box(0.3, 0, 0.3, 15.7, 4.2, 15.7), Block.box(3.5, 4.2, 3.5, 12.5, 6.6, 12.5), Block.box(5.5, 6.6, 5.5, 10.5, 11.6, 10.5),
-                Block.box(0, 15.4, 0, 16, 18.6, 16), Block.box(4.8, 25, 4.8, 11.2, 27, 11.2));
+                Block.box(0, 15.4, 0, 16, 18.6, 16), Block.box(4.6, 25, 4.6, 11.4, 29, 11.4),
+                Block.box(5.2, 4.2, 0.2, 10.8, 10.8, 15.8), Block.box(0.2, 4.2, 5.2, 15.8, 10.8, 10.8));
         for (int corner = 0; corner < 4; corner++) {
             boolean east = corner % 2 == 0;
             boolean south = corner < 2;

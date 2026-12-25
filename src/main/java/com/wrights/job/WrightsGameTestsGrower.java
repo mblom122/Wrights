@@ -19,7 +19,6 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -38,11 +37,9 @@ import com.wrights.block.CrystalGrowth.State;
 import com.wrights.block.GrowerPrice;
 import com.wrights.block.GrowerPrice.Mode;
 import com.wrights.block.ModBlocks;
-import com.wrights.block.PortPower;
-import com.wrights.block.WrightportBlock;
-import com.wrights.block.WrightportBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGrowerMenu;
+import com.wrights.power.CoalGeneratorBlockEntity;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
@@ -253,52 +250,6 @@ public final class WrightsGameTestsGrower {
         helper.succeed();
     }
 
-    /** Counted in ticks, not in time: a port with both generators makes 50 FE each tick. */
-    @GameTest(template = "test_empty")
-    public static void aPortAloneGrowsACrystalInTwentyMinutes(GameTestHelper helper) {
-        standardTime(() -> aPortAloneGrowsACrystalInTwentyMinutesNow(helper));
-    }
-
-    private static void aPortAloneGrowsACrystalInTwentyMinutesNow(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.CORE_TEMPEST);
-        var grower = grower(helper, AT, owner);
-        var port = port(helper, AT.east(), owner.getUUID(), 0);
-        int half = port.energyCapacity() / 2;
-        port.energyStorage().loadAmount(half - 4000);
-        fill(grower, 1);
-        // The whole loop is one tick of the game, and so much may come in during each.
-        WrightsConfig.GROWER_MAX_INPUT.set(1_000_000_000);
-        try {
-            at(Mode.LOW, () -> {
-                int made = 0;
-                int ticks = 0;
-                int first = 0;
-                while (grower.crystal().items().getStackInSlot(CrystalGrowth.RESULT).isEmpty() && ticks < 30_000) {
-                    if (++ticks % 8 == 0) {
-                        port.refundEnergy(400);
-                        made += 400;
-                    }
-                    tick(grower);
-                    if (first == 0 && grown(grower) > 0) {
-                        first = ticks;
-                    }
-                    if (first == 0) {
-                        state(helper, grower, State.NO_POWER);
-                        helper.assertTrue(ticks < 2 || grower.ports() == PortPower.Ports.LOW, "While the port charges it is " + grower.ports());
-                    }
-                }
-                helper.assertTrue(first == 88, "The port is over half after 88 ticks, but it began after " + first);
-                helper.assertTrue(made == 4000 + 1_200_000, "It took " + made + " FE");
-                helper.assertTrue(ticks - 80 >= 23_990 && ticks - 80 <= 24_010, "It took " + (ticks - 80) + " ticks");
-                helper.assertTrue(port.energyStored() == half, "The port has " + port.energyStored());
-            });
-        } finally {
-            WrightsConfig.GROWER_MAX_INPUT.set(10_000);
-        }
-        clear(helper);
-        helper.succeed();
-    }
-
     @GameTest(template = "test_empty")
     public static void withoutPowerItWaitsAndGoesOnFromTheSamePlace(GameTestHelper helper) {
         var grower = grower(helper);
@@ -380,10 +331,14 @@ public final class WrightsGameTestsGrower {
     }
 
     @GameTest(template = "test_empty")
-    public static void cablesFillItFromEverySideAndTakeNothingOut(GameTestHelper helper) {
+    public static void cablesFillItFromBelowAndTakeNothingOut(GameTestHelper helper) {
         for (Direction side : Direction.values()) {
             var grower = grower(helper);
             var cable = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT), side);
+            if (side != Direction.DOWN) {
+                helper.assertTrue(cable == null, "There is a socket at " + side);
+                continue;
+            }
             helper.assertTrue(cable != null && cable.canReceive() && !cable.canExtract(), "No socket at " + side);
             helper.assertTrue(cable.receiveEnergy(50_000, true) == 10_000 && cable.getEnergyStored() == 0, "A trial run filled it");
             helper.assertTrue(cable.receiveEnergy(6_000, false) == 6_000 && cable.receiveEnergy(6_000, false) == 4_000
@@ -396,115 +351,22 @@ public final class WrightsGameTestsGrower {
         helper.succeed();
     }
 
-    // ------------------------------------------------------------------ power from a Wrightport
-
-    private static WrightportBlockEntity port(GameTestHelper helper, BlockPos lower, UUID owner, int energy) {
-        var pos = helper.absolutePos(lower);
-        var state = ModBlocks.WRIGHTPORT.get().defaultBlockState();
-        helper.getLevel().setBlockAndUpdate(pos, state);
-        helper.getLevel().setBlockAndUpdate(pos.above(), state.setValue(WrightportBlock.HALF, DoubleBlockHalf.UPPER));
-        var port = (WrightportBlockEntity) helper.getLevel().getBlockEntity(pos);
-        port.assignOwner(owner, "Grower");
-        port.energyStorage().loadAmount(energy);
-        return port;
-    }
-
-    private static void clear(GameTestHelper helper) {
-        for (var pos : BlockPos.betweenClosed(0, 1, 0, 2, 4, 2)) {
-            helper.setBlock(pos, Blocks.AIR);
-        }
-    }
-
     @GameTest(template = "test_empty")
-    public static void aPortBesideItGivesPowerDownToHalf(GameTestHelper helper) {
-        var at = AT.above(2);
-        // Every side, and both halves of the port.
-        for (BlockPos lower : new BlockPos[] {at.north(), at.south(), at.east(), at.west(), at.above(), at.north().below(), at.south().below(), at.east().below(), at.west().below(), at.below(2)}) {
-            clear(helper);
-            var owner = player(helper, ResearchNode.CORE_TEMPEST);
-            var grower = grower(helper, at, owner);
-            var port = port(helper, lower, owner.getUUID(), Integer.MAX_VALUE);
-            int full = port.energyStored();
-            int half = port.energyCapacity() / 2;
-            // Only a real tick lets more in, so the machine is drained by hand between two of them.
-            CrystalGrowerBlockEntity.serverTick(grower.getLevel(), grower.getBlockPos(), grower.getBlockState(), grower);
-            int first = grower.power().getEnergyStored();
-            helper.assertTrue(first == 10_000 && port.energyStored() == full - first && grower.ports() == PortPower.Ports.POWERING, "At " + lower + " it got " + first + " FE");
-            port.energyStorage().loadAmount(half + 300);
-            grower = grower(helper, at, owner);
-            tick(grower);
-            tick(grower);
-            helper.assertTrue(port.energyStored() == half && grower.power().getEnergyStored() == 300, "At " + lower + " the port is left with " + port.energyStored());
-            for (int i = 0; i < 40; i++) {
-                tick(grower);
-            }
-            helper.assertTrue(port.energyStored() == half && grower.ports() == PortPower.Ports.LOW, "A port at half is " + grower.ports());
-        }
-        clear(helper);
-        helper.succeed();
-    }
-
-    @GameTest(template = "test_empty")
-    public static void aStrangersPortGivesNothing(GameTestHelper helper) {
+    public static void aPortOrAGeneratorBesideItGivesNothing(GameTestHelper helper) {
         var owner = player(helper, ResearchNode.CORE_TEMPEST);
-        var grower = grower(helper, AT, owner);
-        var port = port(helper, AT.east(), UUID.randomUUID(), Integer.MAX_VALUE);
-        int full = port.energyStored();
-        fill(grower, 1);
-        for (int i = 0; i < 50; i++) {
-            tick(grower);
-        }
-        helper.assertTrue(port.energyStored() == full && grower.power().getEnergyStored() == 0 && grower.ports() == PortPower.Ports.NONE, "A stranger's port gave power");
-        state(helper, grower, State.NO_POWER);
-        // Nor does a grower nobody owns take any.
-        var nobodys = grower(helper, AT, null);
-        tick(nobodys);
-        helper.assertTrue(port.energyStored() == full && nobodys.power().getEnergyStored() == 0, "A grower without an owner took power");
-        clear(helper);
+        var grower = grower(helper, AT.above(), owner);
+        helper.setBlock(AT.above().west(), ModBlocks.COAL_GENERATOR.get());
+        CoalGeneratorBlockEntity beside = helper.getBlockEntity(AT.above().west());
+        beside.buffer().set(1_000);
+        CoalGeneratorBlockEntity.serverTick(beside.getLevel(), beside.getBlockPos(), beside.getBlockState(), beside);
+        helper.assertTrue(grower.power().getEnergyStored() == 0 && beside.buffer().getEnergyStored() == 1_000, "Power went in at its side");
+        // The same one under it fills it.
+        helper.setBlock(AT, ModBlocks.COAL_GENERATOR.get());
+        CoalGeneratorBlockEntity under = helper.getBlockEntity(AT);
+        under.buffer().set(1_000);
+        CoalGeneratorBlockEntity.serverTick(under.getLevel(), under.getBlockPos(), under.getBlockState(), under);
+        helper.assertTrue(grower.power().getEnergyStored() == 1_000 && under.buffer().getEnergyStored() == 0, "From below it got " + grower.power().getEnergyStored());
         helper.succeed();
-    }
-
-    @GameTest(template = "test_empty")
-    public static void aFullGrowerTakesNothingMore(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.CORE_TEMPEST);
-        var grower = grower(helper, AT, owner);
-        var port = port(helper, AT.east(), owner.getUUID(), Integer.MAX_VALUE);
-        int full = port.energyStored();
-        grower.power().set(WrightsConfig.crystalGrowerCapacity());
-        tick(grower);
-        helper.assertTrue(port.energyStored() == full && grower.ports() == PortPower.Ports.POWERING, "A full grower took " + (full - port.energyStored()));
-        clear(helper);
-        helper.succeed();
-    }
-
-    /** Over real ticks, because so much may come in during each. */
-    @GameTest(template = "test_empty", timeoutTicks = 460)
-    public static void aPortsSmallGeneratorsGrowItSlowly(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.CORE_TEMPEST);
-        var grower = grower(helper, AT, owner);
-        var port = port(helper, AT.east(), owner.getUUID(), 0);
-        int half = port.energyCapacity() / 2;
-        port.energyStorage().loadAmount(half);
-        fill(grower, 1);
-        for (int i = 1; i <= 400; i++) {
-            int now = i;
-            helper.runAtTickTime(i, () -> {
-                // 50 FE a tick, as a sunny port with both generators makes it: every eighth tick.
-                if (now % 8 == 0) {
-                    port.refundEnergy(400);
-                }
-                if (now > 45) {
-                    state(helper, grower, State.GROWING);
-                    helper.assertTrue(grower.ports() == PortPower.Ports.POWERING, "It lost the port at tick " + now);
-                }
-            });
-        }
-        helper.runAtTickTime(410, () -> {
-            helper.assertTrue(grown(grower) == 100 && grower.power().getEnergyStored() == 0, "20,000 FE grew " + grown(grower) + " ticks");
-            helper.assertTrue(port.energyStored() == half, "The port has " + port.energyStored());
-            clear(helper);
-            helper.succeed();
-        });
     }
 
     // ------------------------------------------------------------------ growing and its lights
@@ -658,6 +520,10 @@ public final class WrightsGameTestsGrower {
         for (Direction side : Direction.values()) {
             var grower = grower(helper);
             var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
+            if (side != Direction.DOWN) {
+                helper.assertTrue(pipe == null, "A pipe reaches in at " + side);
+                continue;
+            }
             for (ItemStack stack : new ItemStack[] {part(1, 1), part(0, 1)}) {
                 helper.assertTrue(ItemHandlerHelper.insertItem(pipe, stack, false).isEmpty(), side + " refused " + stack);
             }
@@ -676,21 +542,39 @@ public final class WrightsGameTestsGrower {
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 200)
-    public static void hoppersFillAndEmptyIt(GameTestHelper helper) {
+    public static void aHopperUnderItEmptiesItAndOneBesideItPutsNothingIn(GameTestHelper helper) {
         BlockPos middle = AT.above();
         helper.setBlock(AT, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         var grower = grower(helper, middle, player(helper, ResearchNode.CORE_TEMPEST));
-        grower.power().set(1_000_000);
         grower.crystal().items().setStackInSlot(CrystalGrowth.RESULT, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()));
         helper.setBlock(middle.west(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
         HopperBlockEntity in = helper.getBlockEntity(middle.west());
         in.setItem(0, part(1, 1));
-        in.setItem(1, part(0, 1));
         HopperBlockEntity under = helper.getBlockEntity(AT);
-        helper.succeedWhen(() -> {
-            holds(helper, grower, 1, 0, "Filled by a hopper");
+        helper.runAtTickTime(60, () -> {
             helper.assertTrue(under.getItem(0).is(ModItems.RESONANCE_CRYSTAL.get()) && under.getItem(1).isEmpty(), "The hopper under it has " + under.getItem(0));
-            helper.assertTrue(grown(grower) > 0, "It does not grow by itself");
+            helper.assertTrue(ItemStack.matches(in.getItem(0), part(1, 1)), "The hopper beside it put something in");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 200)
+    public static void aHopperUnderItLeavesTheIngredientsAndTakesWhatItGrows(GameTestHelper helper) {
+        BlockPos middle = AT.above();
+        helper.setBlock(AT, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
+        var grower = grower(helper, middle, player(helper, ResearchNode.CORE_TEMPEST));
+        fill(grower, 2);
+        HopperBlockEntity under = helper.getBlockEntity(AT);
+        helper.runAtTickTime(30, () -> {
+            helper.assertTrue(under.isEmpty(), "The hopper took ingredients: " + under.getItem(0));
+            holds(helper, grower, 2, 0, "Before it has power");
+            standardTime(() -> work(grower, 2 * total() + 10));
+        });
+        helper.runAtTickTime(70, () -> {
+            helper.assertTrue(under.getItem(0).is(ModItems.RESONANCE_CRYSTAL.get()) && under.getItem(0).getCount() == 2 && under.getItem(1).isEmpty(),
+                    "The hopper under it has " + under.getItem(0) + " and " + under.getItem(1));
+            holds(helper, grower, 0, 0, "After the hopper");
+            helper.succeed();
         });
     }
 
@@ -760,8 +644,8 @@ public final class WrightsGameTestsGrower {
         menu.quickMoveStack(player, CrystalGrowth.LEFTOVER);
         helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 2 && !menu.leftover() && !slot.isActive(), "Shift-click left " + diamonds(grower));
 
-        // By pipe, from every side, and by breaking it.
-        for (Direction side : Direction.values()) {
+        // By pipe, from below, and by breaking it.
+        for (Direction side : new Direction[] {Direction.DOWN}) {
             var other = old(helper, player, 0, 7, 0, 0, 0);
             var pipe = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(AT), side);
             int out = 0;

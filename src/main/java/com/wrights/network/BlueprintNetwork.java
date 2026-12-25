@@ -79,7 +79,8 @@ public final class BlueprintNetwork {
         // 20: A player in Spectator is told whether they came from Creative. A job can wait for an owner in Adventure.
         // 21: The lab screen and the sign over a lab are sent the power it holds and whether it stands still without.
         // 22: A player's game is told whether a Beam Link is picked, and can ask to let go of it.
-        PayloadRegistrar registrar = event.registrar("22");
+        // 23: The window of a Crystal Grower no longer has a number for the Wrightport beside it.
+        PayloadRegistrar registrar = event.registrar("23");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);

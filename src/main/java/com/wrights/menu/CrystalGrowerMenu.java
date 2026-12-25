@@ -13,7 +13,6 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 
 import com.wrights.block.CrystalGrowth;
 import com.wrights.block.CrystalGrowerBlockEntity;
-import com.wrights.block.PortPower;
 
 /** The window of a Crystal Grower: the ingredients, and the slot the crystal comes out of. */
 public class CrystalGrowerMenu extends AbstractContainerMenu {
@@ -42,7 +41,7 @@ public class CrystalGrowerMenu extends AbstractContainerMenu {
 
     /** Client side: the crystal is known only by what the server sends. */
     public CrystalGrowerMenu(int id, Inventory inventory) {
-        this(id, inventory, new CrystalGrowth.Slots(), new SimpleContainerData(CrystalGrowth.DATA_COUNT), new SimpleContainerData(3), ContainerLevelAccess.NULL, null);
+        this(id, inventory, new CrystalGrowth.Slots(), new SimpleContainerData(CrystalGrowth.DATA_COUNT), new SimpleContainerData(2), ContainerLevelAccess.NULL, null);
     }
 
     /** Server side. */
@@ -82,9 +81,6 @@ public class CrystalGrowerMenu extends AbstractContainerMenu {
         return new ContainerData() {
             @Override
             public int get(int index) {
-                if (index == 2) {
-                    return grower.ports().ordinal();
-                }
                 int stored = grower.power().getEnergyStored();
                 return index == 0 ? stored & 0x7FFF : stored >> 15;
             }
@@ -95,7 +91,7 @@ public class CrystalGrowerMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return 3;
+                return 2;
             }
         };
     }
@@ -103,12 +99,6 @@ public class CrystalGrowerMenu extends AbstractContainerMenu {
     /** The Forge Energy it holds. */
     public int energy() {
         return (power.get(1) & 0xFFFF) << 15 | power.get(0) & 0x7FFF;
-    }
-
-    /** What the Wrightports beside it do. */
-    public PortPower.Ports ports() {
-        PortPower.Ports[] all = PortPower.Ports.values();
-        return all[Math.clamp(power.get(2), 0, all.length - 1)];
     }
 
     public static int crystalX(int slot) {

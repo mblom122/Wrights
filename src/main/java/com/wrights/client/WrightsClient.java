@@ -46,6 +46,11 @@ public class WrightsClient {
     }
 
     @SubscribeEvent
+    public static void joinModels(ModelEvent.ModifyBakingResult event) {
+        JointModels.wrap(event);
+    }
+
+    @SubscribeEvent
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(DroneMeshes.INSTANCE);
     }

@@ -30,16 +30,12 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     public static final float PAD = 5.3F;
     private static final String OWNER = "Owner";
     private static final String ENERGY = "Energy";
-    private static final String PORT = "Port";
 
     @Nullable
     private UUID owner;
     private final GrowerPower power = new GrowerPower(this);
     private final CrystalGrowth crystal = new CrystalGrowth(this, () -> owner, power);
     private final IItemHandler pipes = crystal.pipes();
-    private final PortPower ports = new PortPower();
-    /** Client side: what the ports beside it do. */
-    private PortPower.Ports shownPorts = PortPower.Ports.NONE;
 
     public CrystalGrowerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRYSTAL_GROWER.get(), pos, state);
@@ -62,17 +58,12 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
         return crystal;
     }
 
-    /** What cables see, from every side. */
+    /** What cables see, from below. */
     public GrowerPower power() {
         return power;
     }
 
-    /** What the Wrightports beside it do, on either side. */
-    public PortPower.Ports ports() {
-        return level != null && level.isClientSide ? shownPorts : ports.ports();
-    }
-
-    /** What hoppers and pipes see, from every side. */
+    /** What hoppers and pipes see, from below. */
     public IItemHandler pipes() {
         return pipes;
     }
@@ -84,8 +75,7 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrystalGrowerBlockEntity grower) {
         int before = grower.crystal.stage();
-        boolean changed = grower.ports.tick(level, pos, grower.owner, grower.power);
-        changed |= grower.crystal.tick();
+        boolean changed = grower.crystal.tick();
         grower.power.saveSoon();
         int glow = grower.crystal.finished() ? CrystalGrowerBlock.DONE : switch (grower.crystal.state()) {
             case GROWING -> CrystalGrowerBlock.WORKS;
@@ -130,7 +120,6 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         crystal.saveShown(tag);
-        tag.putInt(PORT, ports.ports().ordinal());
         return tag;
     }
 
@@ -142,7 +131,6 @@ public class CrystalGrowerBlockEntity extends BlockEntity implements MenuProvide
     @Override
     public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
         crystal.show(tag, level == null ? 0L : level.getGameTime());
-        shownPorts = PortPower.Ports.values()[Math.clamp(tag.getInt(PORT), 0, PortPower.Ports.values().length - 1)];
     }
 
     @Override

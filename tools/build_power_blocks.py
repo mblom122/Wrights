@@ -105,7 +105,7 @@ def coal_generator():
     path = "wrights:block/coal_generator/"
     keys = {0: "#body", 1: "#fire"}
     lit = (P + "fire_", P + "lamp_on_")
-    glows = (P + "strip_",) + lit
+    glows = (P + "strip_", P + "outlet_lit_") + lit
     block = ASSETS / "models" / "block"
     rest = [e for e in source["elements"] if not e["name"].startswith(lit)]
     write(block / "coal_generator.json", model({"body": path + "body", "particle": path + "body"},
@@ -204,7 +204,7 @@ def crystal_generator():
     save(picture(source, name + "_over.png"), name, "over", frametime=2)
     path = f"wrights:block/{name}/"
     keys = {0: "#body", 1: "#line", 2: "#over", 3: "#crystal"}
-    glows = (P + "line_", P + "post_strip_", P + "claw_strip_")
+    glows = (P + "line_", P + "post_strip_", P + "claw_strip_", P + "outlet_lit_")
     lit = [e for e in source["elements"] if e["name"].startswith(P + "lines_lit_")]
     over = [e for e in source["elements"] if e["name"].startswith(P + "lines_over_")]
     crystal = [e for e in source["elements"] if e["name"].startswith(P + "crystal_")]

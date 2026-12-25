@@ -27,8 +27,8 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
-import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.energy.BlockPortGenerators;
@@ -76,12 +76,10 @@ public final class WrightsGameTestsPower {
         return generator(helper, at, player(helper));
     }
 
-    /** A machine that takes power and uses none while it has nothing to grow. */
-    private static CrystalGrowerBlockEntity grower(GameTestHelper helper, BlockPos at) {
-        helper.setBlock(at, ModBlocks.CRYSTAL_GROWER.get());
-        CrystalGrowerBlockEntity grower = helper.getBlockEntity(at);
-        grower.claim(player(helper, ResearchNode.CORE_TEMPEST));
-        return grower;
+    /** A machine that takes power and uses none while it has nothing to work on. */
+    private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
+        return helper.getBlockEntity(at);
     }
 
     private static WrightportBlockEntity port(GameTestHelper helper, BlockPos lower, UUID owner) {
@@ -313,14 +311,14 @@ public final class WrightsGameTestsPower {
         var owner = player(helper);
         var generator = generator(helper, AT, owner);
         var port = port(helper, WEST, owner.getUUID());
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         generator.buffer().set(1_000);
         tick(generator);
-        helper.assertTrue(port.energyStored() == 500 && grower.power().getEnergyStored() == 500 && stored(generator) == 0,
-                "The port got " + port.energyStored() + " and the grower " + grower.power().getEnergyStored());
+        helper.assertTrue(port.energyStored() == 500 && lab.power().getEnergyStored() == 500 && stored(generator) == 0,
+                "The port got " + port.energyStored() + " and the lab " + lab.power().getEnergyStored());
         generator.fuel().setStackInSlot(0, new ItemStack(Items.STICK));
         tick(generator, 150);
-        int total = port.energyStored() + grower.power().getEnergyStored() + stored(generator);
+        int total = port.energyStored() + lab.power().getEnergyStored() + stored(generator);
         helper.assertTrue(total == 1_000 + STICK && stored(generator) == 0, "1,000 and a stick came to " + total);
         helper.succeed();
     }
@@ -328,12 +326,12 @@ public final class WrightsGameTestsPower {
     @GameTest(template = "test_empty")
     public static void whatAFullMachineLeavesGoesToTheOther(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        var full = grower(helper, WEST);
-        var empty = grower(helper, EAST);
-        full.power().set(WrightsConfig.crystalGrowerCapacity() - 100);
+        var full = lab(helper, WEST);
+        var empty = lab(helper, EAST);
+        full.power().set(WrightsConfig.labCapacity() - 100);
         generator.buffer().set(1_000);
         tick(generator);
-        helper.assertTrue(full.power().getEnergyStored() == WrightsConfig.crystalGrowerCapacity() && empty.power().getEnergyStored() == 900 && stored(generator) == 0,
+        helper.assertTrue(full.power().getEnergyStored() == WrightsConfig.labCapacity() && empty.power().getEnergyStored() == 900 && stored(generator) == 0,
                 "The empty one got " + empty.power().getEnergyStored() + ", left " + stored(generator));
         helper.succeed();
     }
@@ -343,14 +341,14 @@ public final class WrightsGameTestsPower {
         var first = generator(helper, WEST);
         var middle = generator(helper, AT);
         var last = generator(helper, EAST);
-        var grower = grower(helper, EAST.south());
+        var lab = lab(helper, EAST.south());
         first.fuel().setStackInSlot(0, new ItemStack(Items.STICK, 2));
         for (int i = 0; i < 400; i++) {
             tick(first);
             tick(middle);
             tick(last);
         }
-        int got = grower.power().getEnergyStored();
+        int got = lab.power().getEnergyStored();
         int total = got + stored(first) + stored(middle) + stored(last);
         helper.assertTrue(total == 2 * STICK, "Two sticks came to " + total);
         helper.assertTrue(got >= 2 * STICK - 8, "Only " + got + " reached the machine at the far end");
@@ -380,7 +378,7 @@ public final class WrightsGameTestsPower {
         helper.setBlock(AT.north(), Blocks.STONE);
         cable(helper, AT);
         cable(helper, AT.above());
-        grower(helper, EAST);
+        lab(helper, EAST);
         BlockState state = helper.getBlockState(AT);
         for (Direction side : Direction.values()) {
             // The test area is turned with the test, so the sides are found from where the blocks are.
@@ -402,18 +400,18 @@ public final class WrightsGameTestsPower {
         var generator = generator(helper, WEST);
         cable(helper, AT);
         cable(helper, AT.above());
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         helper.assertTrue(!powered(helper, AT), "A new cable is lit");
         generator.fuel().setStackInSlot(0, new ItemStack(Items.STICK));
         helper.runAtTickTime(5, () -> {
-            helper.assertTrue(grower.power().getEnergyStored() > 0, "Nothing came through");
+            helper.assertTrue(lab.power().getEnergyStored() > 0, "Nothing came through");
             helper.assertTrue(powered(helper, AT) && powered(helper, AT.above()), "The line is dark while power flows");
         });
         // Longer than the line glows by itself: it has to stay lit, not blink.
         helper.runAtTickTime(90, () -> helper.assertTrue(powered(helper, AT) && powered(helper, AT.above()), "The line went dark while power flows"));
         helper.runAtTickTime(200, () -> {
             helper.assertTrue(!powered(helper, AT) && !powered(helper, AT.above()), "The line is lit long after the power stopped");
-            helper.assertTrue(grower.power().getEnergyStored() == STICK && stored(generator) == 0, "A stick came to " + grower.power().getEnergyStored());
+            helper.assertTrue(lab.power().getEnergyStored() == STICK && stored(generator) == 0, "A stick came to " + lab.power().getEnergyStored());
             helper.succeed();
         });
     }
@@ -422,9 +420,9 @@ public final class WrightsGameTestsPower {
     public static void aCableSharesBetweenTheMachinesOnIt(GameTestHelper helper) {
         var generator = generator(helper, WEST);
         cable(helper, AT);
-        var one = grower(helper, EAST);
-        var two = grower(helper, SOUTH);
-        var three = grower(helper, AT.above());
+        var one = lab(helper, EAST);
+        var two = lab(helper, SOUTH);
+        var three = lab(helper, AT.above());
         generator.buffer().set(1_000);
         tick(generator);
         int a = one.power().getEnergyStored();
@@ -436,20 +434,48 @@ public final class WrightsGameTestsPower {
     }
 
     @GameTest(template = "test_empty")
+    public static void aPortTakesPowerAtItsLowerHalfOnly(GameTestHelper helper) {
+        var port = port(helper, AT, player(helper).getUUID());
+        BlockPos[] places = {EAST, EAST.above(), AT.above(2)};
+        for (BlockPos at : places) {
+            boolean low = at.equals(EAST);
+            cable(helper, at);
+            int taken = EnergyCableBlock.socket(helper.getLevel(), helper.absolutePos(at), null).receiveEnergy(100, false);
+            helper.assertTrue(taken == (low ? 100 : 0), "The cable at " + at + " gave the port " + taken);
+            int arms = 0;
+            for (Direction side : Direction.values()) {
+                arms += helper.getBlockState(at).getValue(EnergyCableBlock.ARMS.get(side)) ? 1 : 0;
+            }
+            helper.assertTrue(arms == (low ? 1 : 0), "The cable at " + at + " has " + arms + " arms");
+            helper.setBlock(at, Blocks.AIR);
+        }
+        // A generator that stands there gives it nothing either, and no Beam Link goes on.
+        var beside = generator(helper, EAST.above());
+        beside.buffer().set(500);
+        tick(beside);
+        helper.assertTrue(port.energyStored() == 100 && stored(beside) == 500, "Power went in at the upper half");
+        var link = ModBlocks.BEAM_LINK.get().defaultBlockState();
+        helper.assertTrue(!link.canSurvive(helper.getLevel(), helper.absolutePos(AT.above(2))), "A Beam Link sits on the hatch");
+        // Without a side it still tells what it holds, for Jade.
+        helper.assertTrue(helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT.above()), null) != null, "The upper half says nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void aCableCarriesNoMoreThanItsLimitInATick(GameTestHelper helper) {
         cable(helper, WEST);
         cable(helper, AT);
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         WrightsConfig.ENERGY_CABLE_TRANSFER.set(300);
         try {
             var socket = EnergyCableBlock.socket(helper.getLevel(), helper.absolutePos(WEST), null);
             helper.assertTrue(socket.canReceive() && !socket.canExtract() && socket.getEnergyStored() == 0, "A cable holds power");
-            helper.assertTrue(socket.receiveEnergy(1_000, true) == 300 && grower.power().getEnergyStored() == 0, "A trial run moved power");
+            helper.assertTrue(socket.receiveEnergy(1_000, true) == 300 && lab.power().getEnergyStored() == 0, "A trial run moved power");
             helper.assertTrue(socket.receiveEnergy(200, false) == 200 && socket.receiveEnergy(1_000, false) == 100 && socket.receiveEnergy(1_000, false) == 0,
                     "More than 300 went through in one tick");
             // The other end of the same run shares the same limit.
             helper.assertTrue(EnergyCableBlock.socket(helper.getLevel(), helper.absolutePos(AT), null).receiveEnergy(1_000, false) == 0, "The limit is for each cable");
-            helper.assertTrue(grower.power().getEnergyStored() == 300 && socket.extractEnergy(100, false) == 0, "The machine has " + grower.power().getEnergyStored());
+            helper.assertTrue(lab.power().getEnergyStored() == 300 && socket.extractEnergy(100, false) == 0, "The machine has " + lab.power().getEnergyStored());
         } finally {
             WrightsConfig.ENERGY_CABLE_TRANSFER.set(10_000);
         }
@@ -462,11 +488,11 @@ public final class WrightsGameTestsPower {
         for (BlockPos at : ring) {
             cable(helper, at);
         }
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         var level = helper.getLevel();
         helper.assertTrue(CableNets.at(level, helper.absolutePos(ring[0])).size() == 4, "The ring is " + CableNets.at(level, helper.absolutePos(ring[0])).size() + " cables");
         var socket = EnergyCableBlock.socket(level, helper.absolutePos(ring[0]), null);
-        helper.assertTrue(socket.receiveEnergy(500, false) == 500 && grower.power().getEnergyStored() == 500, "500 came to " + grower.power().getEnergyStored());
+        helper.assertTrue(socket.receiveEnergy(500, false) == 500 && lab.power().getEnergyStored() == 500, "500 came to " + lab.power().getEnergyStored());
         for (BlockPos at : ring) {
             helper.assertTrue(powered(helper, at), "The cable at " + at + " is dark");
         }
@@ -484,11 +510,11 @@ public final class WrightsGameTestsPower {
     public static void aFullMachineTakesNothingAndTheGeneratorKeepsIt(GameTestHelper helper) {
         var generator = generator(helper, WEST);
         cable(helper, AT);
-        var grower = grower(helper, EAST);
-        grower.power().set(WrightsConfig.crystalGrowerCapacity());
+        var lab = lab(helper, EAST);
+        lab.power().set(WrightsConfig.labCapacity());
         generator.buffer().set(5_000);
         tick(generator, 10);
-        helper.assertTrue(stored(generator) == 5_000 && grower.power().getEnergyStored() == WrightsConfig.crystalGrowerCapacity(), "It lost " + (5_000 - stored(generator)));
+        helper.assertTrue(stored(generator) == 5_000 && lab.power().getEnergyStored() == WrightsConfig.labCapacity(), "It lost " + (5_000 - stored(generator)));
         helper.assertTrue(!powered(helper, AT), "A cable that carries nothing is lit");
         helper.succeed();
     }

@@ -26,8 +26,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
-import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.menu.CrystalGeneratorMenu;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlock;
@@ -70,12 +70,10 @@ public final class WrightsGameTestsCrystalGenerator {
         return generator(helper, at, player(helper));
     }
 
-    /** A machine that takes power and uses none while it has nothing to grow. */
-    private static CrystalGrowerBlockEntity grower(GameTestHelper helper, BlockPos at) {
-        helper.setBlock(at, ModBlocks.CRYSTAL_GROWER.get());
-        CrystalGrowerBlockEntity grower = helper.getBlockEntity(at);
-        grower.claim(player(helper, ResearchNode.CORE_TEMPEST));
-        return grower;
+    /** A machine that takes power and uses none while it has nothing to work on. */
+    private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
+        return helper.getBlockEntity(at);
     }
 
     private static void tick(CrystalGeneratorBlockEntity generator, int ticks) {
@@ -115,17 +113,17 @@ public final class WrightsGameTestsCrystalGenerator {
     @GameTest(template = "test_empty")
     public static void aShardGivesItsFullWorthToAMachineAndNoMore(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD));
         // A small shard, so the machine and the buffer hold all of it.
         WrightsConfig.CRYSTAL_GENERATOR_FE_PER_SHARD.set(11_000);
         try {
             tick(generator, 5);
-            helper.assertTrue(generator.state() == State.BURNING && grower.power().getEnergyStored() + stored(generator) == 10_000,
-                    "5 ticks came to " + (grower.power().getEnergyStored() + stored(generator)));
+            helper.assertTrue(generator.state() == State.BURNING && lab.power().getEnergyStored() + stored(generator) == 10_000,
+                    "5 ticks came to " + (lab.power().getEnergyStored() + stored(generator)));
             tick(generator, 5);
-            helper.assertTrue(generator.burnLeft() == 0 && generator.state() == State.NO_FUEL && grower.power().getEnergyStored() + stored(generator) == 11_000,
-                    "One shard came to " + (grower.power().getEnergyStored() + stored(generator)) + " with " + generator.burnLeft() + " left");
+            helper.assertTrue(generator.burnLeft() == 0 && generator.state() == State.NO_FUEL && lab.power().getEnergyStored() + stored(generator) == 11_000,
+                    "One shard came to " + (lab.power().getEnergyStored() + stored(generator)) + " with " + generator.burnLeft() + " left");
         } finally {
             WrightsConfig.CRYSTAL_GENERATOR_FE_PER_SHARD.set(SHARD);
         }
@@ -307,25 +305,27 @@ public final class WrightsGameTestsCrystalGenerator {
     @GameTest(template = "test_empty")
     public static void itHandsPowerOnFromBothItsBlocks(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        var low = grower(helper, EAST);
-        var high = grower(helper, WEST.above());
+        var low = lab(helper, EAST);
+        var beside = lab(helper, WEST.above());
+        var high = lab(helper, AT.above(2));
         generator.buffer().set(1_000);
         tick(generator, 1);
         int a = low.power().getEnergyStored();
         int b = high.power().getEnergyStored();
         helper.assertTrue(a + b == 1_000 && a > 0 && b > 0 && stored(generator) == 0, "The lower one got " + a + " and the upper one " + b);
+        helper.assertTrue(beside.power().getEnergyStored() == 0, "Power went out into the air round its ring");
         helper.succeed();
     }
 
     @GameTest(template = "test_empty")
     public static void aCableOnItsTopCarriesItsPower(GameTestHelper helper) {
         var generator = generator(helper, WEST);
-        var cable = helper.absolutePos(AT.above());
-        var grower = grower(helper, EAST.above());
+        var cable = helper.absolutePos(WEST.above(2));
+        var lab = lab(helper, AT.above(2));
         helper.getLevel().setBlockAndUpdate(cable, Block.updateFromNeighbourShapes(ModBlocks.ENERGY_CABLE.get().defaultBlockState(), helper.getLevel(), cable));
         generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD));
         tick(generator, 3);
-        helper.assertTrue(grower.power().getEnergyStored() == 6_000 && stored(generator) == 0, "Through the cable came " + grower.power().getEnergyStored());
+        helper.assertTrue(lab.power().getEnergyStored() == 6_000 && stored(generator) == 0, "Through the cable came " + lab.power().getEnergyStored());
         helper.succeed();
     }
 
@@ -333,8 +333,9 @@ public final class WrightsGameTestsCrystalGenerator {
     public static void otherModsMayTakeItsPowerFromEitherBlockButPutNoneIn(GameTestHelper helper) {
         var generator = generator(helper, AT);
         generator.buffer().set(900);
+        helper.assertTrue(helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(AT.above()), Direction.NORTH) == null, "There is a socket in the air beside its ring");
         for (BlockPos at : new BlockPos[] {AT, AT.above()}) {
-            var storage = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(at), Direction.NORTH);
+            var storage = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK, helper.absolutePos(at), at.equals(AT) ? Direction.NORTH : Direction.UP);
             helper.assertTrue(storage != null && storage.receiveEnergy(50, false) == 0 && storage.extractEnergy(100, false) == 100, "No power to take at " + at);
         }
         helper.assertTrue(stored(generator) == 700, "After taking 200 it holds " + stored(generator));

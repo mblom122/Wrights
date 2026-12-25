@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
@@ -38,9 +39,10 @@ public final class PowerShare {
     }
 
     private static void gather(Level level, BlockPos pos, PowerBuffer buffer, List<IEnergyStorage> takers, BlockPos[] own) {
+        BlockState from = level.getBlockState(pos);
         for (Direction side : SIDES) {
             BlockPos at = pos.relative(side);
-            if (!level.isLoaded(at) || java.util.Arrays.asList(own).contains(at)) {
+            if (!level.isLoaded(at) || java.util.Arrays.asList(own).contains(at) || !PowerFaces.meet(from, side, level.getBlockState(at))) {
                 continue;
             }
             if (level.getBlockEntity(at) instanceof PowerSource other) {

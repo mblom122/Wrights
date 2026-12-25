@@ -6,7 +6,7 @@ Wrights spend Forge Energy (FE) when they work on blocks. Flight itself costs no
 
 | Launch | Source |
 | --- | --- |
-| Placed Wrightport | The launching port's own buffer. Connect an FE cable to either half of the tower or fit a generator module. The chunk must be loaded. |
+| Placed Wrightport | The launching port's own buffer. Connect an FE cable to a side of the lower half or fit a generator module. The chunk must be loaded. |
 | Personal Wrightport | Energy items that allow extraction in the player's inventory, then Curios. The Personal Wrightport's own buffer counts as an energy item. |
 
 A placed port cannot draw from the player's batteries. A personal job can draw from multiple items, up to `personalEnergyRate` per block. With the default limit of 10,000 FE, a more expensive block will stall even if the player carries enough energy.
@@ -53,7 +53,7 @@ Hotter Burn research also lifts the Fuel Generator Module: it burns as fast and 
 
 A **Coal Generator** is a block that burns furnace fuel and makes Forge Energy. It needs no research. Craft it from a furnace, 4 Copper Plating, 3 iron ingots and 1 redstone. Right-click it to put fuel in its one slot. Hoppers and pipes can fill it from every side, and take out the bucket a lava bucket leaves.
 
-It gives its power to every block that touches it and takes Forge Energy: a Wrightport, a research lab, a Crystal Grower, an Advanced Assembler, an Energy Cable, or a machine or cable of another mod. All of them get equal shares. Generators that touch each other pass power along, so a row of them works as one.
+It gives its power to every block that touches it and takes Forge Energy: a Wrightport, a research lab, a Crystal Grower on top of it, an Advanced Assembler, an Energy Cable, or a machine or cable of another mod. All of them get equal shares. Generators that touch each other pass power along, so a row of them works as one.
 
 It holds 100,000 FE (`coalGeneratorCapacity`). When that is full it stops and burns nothing until there is room again. While it burns, the fire in its front glows and flickers, smoke rises from the chimney, and it gives light. A generator you break drops its fuel, and the power it held is lost.
 
@@ -81,7 +81,7 @@ The **Crystal Generator** is the strong generator of the late game. It is two bl
 
 - **Fuel.** An Amethyst Shard, or an Amethyst Block, which counts as 4 shards (`crystalGeneratorBlockShards`). The fuel slot holds one stack. Hoppers and pipes fill it from every side of both blocks, and take nothing out. At full speed one generator burns 120 shards an hour.
 - **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new shard.
-- **Power out.** It gives its power to every block that touches either of its two blocks, the same way a Coal Generator does.
+- **Power out.** It gives its power out through the four outlets on the sides of its lower block, through its bottom, and through the seat on its lid. The sides of the upper block are closed.
 - **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
 - **What you see.** While it burns the crystal turns and glows, the inside of the ring pulses, a ring of violet plasma runs round the crystal, and it hums. With Resonance Overdrive it turns faster and glows stronger. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
 - **Recipe.** It is made in the Advanced Assembler from 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil and 1 Tempest Power Core.
@@ -114,7 +114,7 @@ The lines between its cells glow and pulse while the sky gives it power, and go 
 
 ## Energy Cable
 
-An **Energy Cable** carries Forge Energy. It needs no research. Craft 6 from 2 Copper Plating and 1 redstone. It joins by itself to other cables and to every block beside it that has Forge Energy.
+An **Energy Cable** carries Forge Energy. It needs no research. Craft 6 from 2 Copper Plating and 1 redstone. It joins by itself to other cables and to every block beside it that has Forge Energy. It runs on into the machine, so it does not end in the air. A Wrightport takes power on the four sides of its lower half and from below: its upper half and its top are closed, so nothing stands over the hatch.
 
 A run of cables holds no power. What goes in at one end is handed to the machines at the other ends in the same tick, in equal shares, and what they cannot take is never accepted. So nothing is lost on the way, whatever the length. A run moves up to 10,000 FE per tick in all (`energyCableTransfer`). A run can be up to 4,096 cables; more than that are left out. Loops are fine.
 
@@ -122,7 +122,7 @@ The line along a cable pulses while power goes through it, and is steady and dim
 
 ## Beam Link
 
-A **Beam Link** sends Forge Energy through the air, with no cable. It is a small block that sits on any face of another block, as a button does. It breaks off when that block goes.
+A **Beam Link** sends Forge Energy through the air, with no cable. It is a small block that sits on any face of another block, as a button does. It breaks off when that block goes. On a machine it sinks a little into it. It does not go on a side that is closed for power: the top and the upper half of a Wrightport, the upper sides of a Crystal Generator, and all but the bottom of a Crystal Grower.
 
 Each link is one of two kinds, and you change it by hand:
 
@@ -191,9 +191,7 @@ A crystal takes at least 5 minutes. What it costs depends on the mods on the ser
 
 The full price is `crystalGrowerFePerTick`, and the low price is a fifth of it. 0 means it needs no power. The mods that count are in `crystalGrowerPowerMods`; add others your pack has. The generators of Wrights itself do not count. Set `crystalGrowerPrice` to `FULL` or `LOW` to always use that price. A crystal that has begun keeps its progress when the price changes.
 
-A Crystal Grower stores 1,000,000 FE (`crystalGrowerCapacity`) and takes in up to 10,000 FE per tick (`crystalGrowerMaxInput`). Cables fill it from every side.
-
-It also takes power from a placed Wrightport that touches it and has the same owner. It takes only what the port holds above half. With an empty port it begins as soon as the port is over half full. With both generators in the port, 50 FE per tick, one crystal takes about 20 minutes at the low price and 100 minutes at the full price.
+A Crystal Grower stores 1,000,000 FE (`crystalGrowerCapacity`) and takes in up to 10,000 FE per tick (`crystalGrowerMaxInput`). **Everything goes through its bottom:** power, ingredients and finished crystals. The other sides are closed to cables, Beam Links, hoppers and pipes. A generator or an Energy Cable right under it gives it power. To use both power and pipes there, put a cable or pipe of another mod that carries both under it, or fill it by hand.
 
 ## Cost per action
 

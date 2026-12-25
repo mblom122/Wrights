@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.joml.Vector3f;
@@ -24,6 +25,7 @@ import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
 import com.wrights.power.BeamPath;
+import com.wrights.power.PowerJoint;
 
 /**
  * What moves and shines on a Beam Link: its four arms, which lean in on a Send link and stand out on a Receive link and fold from one
@@ -85,7 +87,12 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
         }
         BlockPos pos = link.getBlockPos();
         double now = level.getGameTime() + (double) partialTick;
+        // How far it is sunk into the block it sits on. The way of a beam does not change: it begins and ends that much deeper.
+        float sink = sink(level, pos, link.facing());
+        pose.pushPose();
+        pose.translate(-link.facing().getStepX() * sink, -link.facing().getStepY() * sink, -link.facing().getStepZ() * sink);
         arms(link, pose, buffers, light, now);
+        pose.popPose();
         // Kept small, so that it does not grow coarse in a world that is years old.
         float time = level.getGameTime() % 24000L + partialTick;
         float pulse = 0.5F + 0.5F * Mth.sin(time * Mth.TWO_PI / PULSE_TICKS);
@@ -95,18 +102,37 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
                 Direction facing = there.getBlock() instanceof BeamLinkBlock ? there.getValue(BeamLinkBlock.FACING) : Direction.UP;
                 BlockPos way = target.subtract(pos);
                 List<int[]> path = BeamPath.corners(new int[] {way.getX(), way.getY(), way.getZ()}, steps(link.facing()), steps(facing));
-                beam(buffers, pose, path, link.live(target), pulse, time);
+                List<Leg> ends = new ArrayList<>(2);
+                end(ends, new BlockPos(0, 0, 0), link.facing(), sink);
+                end(ends, way, facing, sink(level, target, facing));
+                beam(buffers, pose, path, ends, link.live(target), pulse, time);
             }
         }
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < GLOW_SEEN * GLOW_SEEN) {
             boolean on = link.getBlockState().getValue(BeamLinkBlock.ACTIVE);
+            pose.pushPose();
+            pose.translate(-link.facing().getStepX() * sink, -link.facing().getStepY() * sink, -link.facing().getStepZ() * sink);
             // Not while its arms still fold in: there is nothing for the light to run on.
             if (on && link.mode() == BeamMode.SEND && link.fold(now) >= 1.0F) {
                 gather(link.facing(), pose, buffers, time, pulse);
             }
             float strong = GLOW_STRONG * (on ? 0.75F + 0.25F * pulse : 0.5F);
             glow(buffers.getBuffer(BeamLight.GLOW), pose, tip(link.facing()), CRYSTAL, strong);
+            pose.popPose();
+        }
+    }
+
+    /** How far a link is sunk into its block, in blocks. */
+    private static float sink(Level level, BlockPos pos, Direction facing) {
+        return PowerJoint.at(level, pos, facing.getOpposite()).sink() / 16.0F;
+    }
+
+    /** The piece of beam from the middle of a link's block down to its crystal, when the link is sunk. */
+    private static void end(List<Leg> ends, BlockPos at, Direction facing, float sink) {
+        if (sink > 0.0F) {
+            Vector3f middle = new Vector3f(at.getX() + 0.5F, at.getY() + 0.5F, at.getZ() + 0.5F);
+            ends.add(Leg.between(new Vector3f(facing.step()).mul(-sink).add(middle), middle));
         }
     }
 
@@ -140,15 +166,17 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     }
 
     /** One beam, from the middle of one link's block to the middle of the other's. The clear bar is drawn last, over what is inside it. */
-    private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, boolean live, float pulse, float time) {
+    private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, boolean live, float pulse, float time) {
         PoseStack.Pose at = pose.last();
         VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
         if (!live) {
             line(out, at, path, IDLE_HALF, argb(CORE, 0.6F));
+            ends.forEach(end -> bar(out, at, end, 0.0F, end.length, IDLE_HALF, argb(CORE, 0.6F), false, false));
             return;
         }
         float wide = 1.0F + PULSE_WIDTH * (2.0F * pulse - 1.0F);
         line(out, at, path, CORE_HALF * wide, argb(CORE, 0.85F));
+        ends.forEach(end -> bar(out, at, end, 0.0F, end.length, CORE_HALF * wide, argb(CORE, 0.85F), false, false));
         float first = time * BLOCK_SPEED % BLOCKS_APART;
         float gone = 0.0F;
         for (int i = 1; i < path.size(); i++) {
@@ -164,7 +192,9 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
             }
             gone += leg.length;
         }
-        line(buffers.getBuffer(BeamLight.SHELL), at, path, SHELL_HALF * wide, argb(SHELL, 0.18F + 0.14F * pulse));
+        VertexConsumer clear = buffers.getBuffer(BeamLight.SHELL);
+        line(clear, at, path, SHELL_HALF * wide, argb(SHELL, 0.18F + 0.14F * pulse));
+        ends.forEach(end -> bar(clear, at, end, 0.0F, end.length, SHELL_HALF * wide, argb(SHELL, 0.18F + 0.14F * pulse), false, false));
     }
 
     /** A bar along the whole path. Each leg fills the turn at its end, and the next one starts where that stops, so none is drawn twice. */
@@ -179,13 +209,17 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     /** A straight part of a beam: where it starts, which way it goes, two directions across it, and how long it is. */
     private record Leg(Vector3f from, Vector3f along, Vector3f side, Vector3f up, float length) {
         static Leg of(int[] a, int[] b) {
-            Vector3f along = new Vector3f(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            return between(new Vector3f(a[0] + 0.5F, a[1] + 0.5F, a[2] + 0.5F), new Vector3f(b[0] + 0.5F, b[1] + 0.5F, b[2] + 0.5F));
+        }
+
+        static Leg between(Vector3f a, Vector3f b) {
+            Vector3f along = new Vector3f(b).sub(a);
             float length = along.length();
             along.div(length);
             Vector3f across = Math.abs(along.y) < 0.9F ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
             Vector3f side = new Vector3f(along).cross(across).normalize();
             Vector3f up = new Vector3f(side).cross(along).normalize();
-            return new Leg(new Vector3f(a[0] + 0.5F, a[1] + 0.5F, a[2] + 0.5F), along, side, up, length);
+            return new Leg(a, along, side, up, length);
         }
     }
 

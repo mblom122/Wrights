@@ -14,6 +14,10 @@
 
 ### Changes
 
+- **Cables and Beam Links reach into the machines.** An Energy Cable no longer stops in the air at the edge of the block, and a Beam Link sits deeper in the machine it is on. The Coal Generator has outlets on both sides and the back, and the Crystal Generator on all four sides. The violet lid of the Crystal Generator is now a seat for a Beam Link.
+  - The rings on the Energy Cable are white, like the machines.
+  - A Wrightport takes no power through its top or its upper half, so the air over the hatch stays free. **Move cables that go to the upper half down one block.** A Beam Link there comes off as an item when a block beside it changes.
+  - **A Crystal Grower takes power, ingredients and pipes only through its bottom, and gives crystals out there.** Growers with cables, hoppers or a Wrightport beside them need their connection moved under them.
 - **Parts are changed only in an assembler.** The hangar, a right-click with a part and the crafting grid no longer put parts in a wright or take them out, and no longer build one. The Basic Assembler builds a Scout and upgrades up to Vector, and the Advanced Assembler does every tier.
   - Wrights with mixed parts from older worlds keep their parts and still fly. They can be made whole in an assembler, which takes only the parts they lack and gives the old ones back. After that they can be upgraded.
   - A hangar still takes finished wrights from your inventory, a bound chest or a linked network. If you want more than there are, your Advanced Assembler can build the rest as Scouts, and they fly to that hangar.
@@ -190,9 +194,9 @@
   - Servers can turn it off with `fusionCore`.
 - **New block: Crystal Grower.** A small machine that grows Resonance Crystals. Right-click it with 4 Amethyst Shards and 2 Swarm Thread, and connect power. You can watch the crystal grow in five steps while the four arms shoot light at it and small violet lights fly in and build it. When the strips turn violet it is ready: right-click with an empty hand to take it.
   - Research the Advanced Assembler or a Tempest part to make it. It takes 4 diamonds, one for each laser. The crystals take none.
-  - It takes power from your own Wrightport when it stands right beside it, but always leaves half for your wrights. A cable works too.
-  - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. When no mod that makes power is installed, it takes 1,200,000 FE: 200 FE each tick. A Wrightport with both generators can then grow one in about 20 minutes. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
-  - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.
+  - Power goes in through its bottom: put an Energy Cable, a Beam Link or a generator under it.
+  - A crystal takes 5 minutes and 6,000,000 FE: 1,000 FE each tick. When no mod that makes power is installed, it takes 1,200,000 FE: 200 FE each tick. It stores 1,000,000 FE. Without power it waits, and nothing is lost.
+  - Hoppers and pipes can put ingredients in and take crystals out through its bottom. A comparator shows how far the crystal is.
   - Servers can change `crystalGrowerFePerTick` (0 means no power), `crystalGrowerPrice` (which of the two prices it uses), `crystalGrowerPowerMods` (the mods that count as making power), `crystalGrowerCapacity` and `crystalGrowerMaxInput`.
   - Resonance Crystals can no longer be crafted. The ones you have still work. JEI shows how to grow them, and servers can change the time with `crystalGrowSeconds`.
 - **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging, Ports, Power and Storage are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.

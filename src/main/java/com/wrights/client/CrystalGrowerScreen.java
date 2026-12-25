@@ -18,7 +18,6 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.WrightsConfig;
 import com.wrights.block.CrystalGrowth;
 import com.wrights.block.GrowerPrice;
-import com.wrights.block.PortPower;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGrowerMenu;
@@ -140,9 +139,6 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
             draw.text(Component.literal(line.getString()), leftPos + 9, lineY, imageWidth - 18, 0.8F, growing ? HoloStyle.LIGHT_CYAN : WARNING);
             lineY += 9F;
         }
-        if (menu.ports() == PortPower.Ports.POWERING && state != CrystalGrowth.State.NO_POWER) {
-            draw.text(text("port"), leftPos + 9, y + 30F, imageWidth - 18, 0.8F, HoloStyle.MUTED);
-        }
         power(draw, state == CrystalGrowth.State.NO_POWER);
     }
 
@@ -164,15 +160,15 @@ public class CrystalGrowerScreen extends PixelContainerScreen<CrystalGrowerMenu>
     }
 
     private Component says(CrystalGrowth.State state) {
-        return says(state, menu.ports(), slot -> CrystalGrowth.INGREDIENTS.get(slot).count() - menu.crystalSlot(slot).getItem().getCount());
+        return says(state, slot -> CrystalGrowth.INGREDIENTS.get(slot).count() - menu.crystalSlot(slot).getItem().getCount());
     }
 
     /** What it does or waits for, in words. {@code needs} is how many of each ingredient are still missing. */
-    static Component says(CrystalGrowth.State state, PortPower.Ports ports, IntUnaryOperator needs) {
+    static Component says(CrystalGrowth.State state, IntUnaryOperator needs) {
         return switch (state) {
             case GROWING -> text("growing");
             case FULL -> text("full");
-            case NO_POWER -> text(ports == PortPower.Ports.NONE ? "no_power" : "port_low");
+            case NO_POWER -> text("no_power");
             case LOCKED -> text("locked", Research.name(ResearchCrafting.materialNodes(ModItems.RESONANCE_CRYSTAL.get()).getFirst()));
             case MISSING -> {
                 MutableComponent list = Component.empty();

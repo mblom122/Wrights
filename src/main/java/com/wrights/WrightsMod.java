@@ -66,7 +66,7 @@ public class WrightsMod {
         event.registerBlock(
                 Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, be, side) -> {
-                    if (state == null || !(state.getBlock() instanceof WrightportBlock)) {
+                    if (state == null || !(state.getBlock() instanceof WrightportBlock) || !com.wrights.power.PowerFaces.open(state, side)) {
                         return null;
                     }
                     var base = WrightportBlock.base(state, pos);
@@ -105,14 +105,15 @@ public class WrightsMod {
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.BASIC_RESEARCH_LAB.get(),
                 (lab, side) -> lab.pipes());
+        // All that goes into a Crystal Grower or comes out of it goes through its bottom: things and power.
         event.registerBlockEntity(
                 Capabilities.ItemHandler.BLOCK,
                 ModBlockEntities.CRYSTAL_GROWER.get(),
-                (grower, side) -> grower.pipes());
+                (grower, side) -> com.wrights.power.PowerFaces.open(grower.getBlockState(), side) ? grower.pipes() : null);
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
                 ModBlockEntities.CRYSTAL_GROWER.get(),
-                (grower, side) -> grower.power());
+                (grower, side) -> com.wrights.power.PowerFaces.open(grower.getBlockState(), side) ? grower.power() : null);
         // A power source hands its power on by itself. Cables of other mods may also take it.
         event.registerBlockEntity(
                 Capabilities.EnergyStorage.BLOCK,
@@ -127,7 +128,7 @@ public class WrightsMod {
                 Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, be, side) -> {
                     var generator = com.wrights.power.CrystalGeneratorBlock.at(level, pos, state);
-                    return generator == null ? null : generator.buffer();
+                    return generator == null || !com.wrights.power.PowerFaces.open(state, side) ? null : generator.buffer();
                 },
                 ModBlocks.CRYSTAL_GENERATOR.get());
         event.registerBlock(

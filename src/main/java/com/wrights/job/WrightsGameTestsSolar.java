@@ -20,8 +20,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
-import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.power.SolarMath;
 import com.wrights.power.SolarMath.Sun;
 import com.wrights.power.SolarPanelBlock;
@@ -61,12 +61,10 @@ public final class WrightsGameTestsSolar {
         return helper.getBlockEntity(at);
     }
 
-    /** A machine that takes power and uses none while it has nothing to grow. */
-    private static CrystalGrowerBlockEntity grower(GameTestHelper helper, BlockPos at) {
-        helper.setBlock(at, ModBlocks.CRYSTAL_GROWER.get());
-        CrystalGrowerBlockEntity grower = helper.getBlockEntity(at);
-        grower.claim(player(helper, ResearchNode.CORE_TEMPEST));
-        return grower;
+    /** A machine that takes power and uses none while it has nothing to work on. */
+    private static ResearchLabBlockEntity lab(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
+        return helper.getBlockEntity(at);
     }
 
     private static void cable(GameTestHelper helper, BlockPos at) {
@@ -207,11 +205,11 @@ public final class WrightsGameTestsSolar {
     @GameTest(template = "test_empty")
     public static void itFillsTheMachineBesideIt(GameTestHelper helper) {
         var panel = panel(helper, AT, SolarTier.APEX);
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         for (int i = 0; i < 10; i++) {
             panel.work(Sun.FULL);
         }
-        helper.assertTrue(grower.power().getEnergyStored() == 4_000 && stored(panel) == 0, "The machine got " + grower.power().getEnergyStored() + ", left " + stored(panel));
+        helper.assertTrue(lab.power().getEnergyStored() == 4_000 && stored(panel) == 0, "The machine got " + lab.power().getEnergyStored() + ", left " + stored(panel));
         helper.succeed();
     }
 
@@ -219,11 +217,11 @@ public final class WrightsGameTestsSolar {
     public static void aCableCarriesItToAMachine(GameTestHelper helper) {
         var panel = panel(helper, WEST, SolarTier.TEMPEST);
         cable(helper, AT);
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         for (int i = 0; i < 10; i++) {
             panel.work(Sun.FULL);
         }
-        helper.assertTrue(grower.power().getEnergyStored() == 1_500 && stored(panel) == 0, "Through the cable came " + grower.power().getEnergyStored());
+        helper.assertTrue(lab.power().getEnergyStored() == 1_500 && stored(panel) == 0, "Through the cable came " + lab.power().getEnergyStored());
         helper.assertTrue(helper.getBlockState(AT).getValue(com.wrights.power.EnergyCableBlock.POWERED), "The cable's line is dark");
         helper.succeed();
     }
@@ -232,12 +230,12 @@ public final class WrightsGameTestsSolar {
     public static void aRowOfPanelsWorksAsOne(GameTestHelper helper) {
         var first = panel(helper, WEST, SolarTier.SCOUT);
         var middle = panel(helper, AT, SolarTier.SCOUT);
-        var grower = grower(helper, EAST);
+        var lab = lab(helper, EAST);
         for (int i = 0; i < 200; i++) {
             first.work(Sun.FULL);
             middle.work(Sun.NONE);
         }
-        int got = grower.power().getEnergyStored();
+        int got = lab.power().getEnergyStored();
         helper.assertTrue(got + stored(first) + stored(middle) == 2_000, "200 ticks of 10 came to " + (got + stored(first) + stored(middle)));
         helper.assertTrue(got >= 1_900, "Only " + got + " reached the machine past the dark panel");
         helper.succeed();

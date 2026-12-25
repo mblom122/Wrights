@@ -19,7 +19,6 @@ import net.minecraft.world.phys.AABB;
 import com.wrights.block.CrystalDisplay;
 import com.wrights.block.CrystalGrowerBlock;
 import com.wrights.block.CrystalGrowerBlockEntity;
-import com.wrights.block.PortPower;
 import com.wrights.block.CrystalGrowth;
 
 /** What changes on a Crystal Grower: the crystal at its stage, a lamp for each quarter, and the lights of {@link GrowerLights}. */
@@ -71,7 +70,7 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
         }
         pose.popPose();
         if (WorldLabel.lookedAt(grower.getBlockPos(), partialTick)) {
-            WorldLabel.draw(label(shown, grower.crystal().shownSeconds(now), grower.ports()), shown.finished() || shown.growing() ? HoloStyle.LIGHT_CYAN : WorldLabel.WAITS,
+            WorldLabel.draw(label(shown, grower.crystal().shownSeconds(now)), shown.finished() || shown.growing() ? HoloStyle.LIGHT_CYAN : WorldLabel.WAITS,
                     LABEL, LABEL_SCALE, pose, buffers);
         }
     }
@@ -86,15 +85,14 @@ public class CrystalGrowerRenderer implements BlockEntityRenderer<CrystalGrowerB
     }
 
     /** What to say over it. */
-    static Component label(CrystalDisplay crystal, int seconds, PortPower.Ports ports) {
+    static Component label(CrystalDisplay crystal, int seconds) {
         if (crystal.finished()) {
             return Component.translatable("screen.wrights.lab_crystal_take");
         }
         if (crystal.growing()) {
-            Component left = Component.translatable("screen.wrights.lab_crystal_left", WrightsHud.clock(seconds));
-            return ports == PortPower.Ports.POWERING ? Component.empty().append(left).append("\n").append(Component.translatable("screen.wrights.lab_crystal_port")) : left;
+            return Component.translatable("screen.wrights.lab_crystal_left", WrightsHud.clock(seconds));
         }
-        return CrystalGrowerScreen.says(crystal.state(), ports, crystal::missing);
+        return CrystalGrowerScreen.says(crystal.state(), crystal::missing);
     }
 
     /** @param alive how strong its lights are: without power it stands still */

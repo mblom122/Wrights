@@ -15,7 +15,10 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -26,8 +29,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
-import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ModItems;
 import com.wrights.network.BeamPayloads;
 import com.wrights.network.BlueprintPayloads;
@@ -75,12 +78,10 @@ public final class WrightsGameTestsBeamLink {
         return generator;
     }
 
-    /** A machine that takes power and uses none while it has nothing to grow. */
-    private static CrystalGrowerBlockEntity machine(GameTestHelper helper, BlockPos at) {
-        helper.setBlock(at, ModBlocks.CRYSTAL_GROWER.get());
-        CrystalGrowerBlockEntity grower = helper.getBlockEntity(at);
-        grower.claim(player(helper, ResearchNode.CORE_TEMPEST));
-        return grower;
+    /** A machine that takes power and uses none while it has nothing to work on. */
+    private static ResearchLabBlockEntity machine(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at, ModBlocks.RESEARCH_LAB.get());
+        return helper.getBlockEntity(at);
     }
 
     private static BeamLinkBlockEntity link(GameTestHelper helper, BlockPos at, Direction facing, BeamMode mode, ServerPlayer owner) {
@@ -94,7 +95,7 @@ public final class WrightsGameTestsBeamLink {
         BeamLinkBlockEntity.serverTick(link.getLevel(), link.getBlockPos(), link.getBlockState(), link);
     }
 
-    private static int held(CrystalGrowerBlockEntity machine) {
+    private static int held(ResearchLabBlockEntity machine) {
         return machine.power().getEnergyStored();
     }
 
@@ -564,6 +565,66 @@ public final class WrightsGameTestsBeamLink {
             helper.assertTrue(dropped == 6, "Six links dropped " + dropped + " items");
             helper.succeed();
         });
+    }
+
+    /** Its arms move for ten ticks, and it stays sunk as deep in the machine as before. */
+    @GameTest(template = "test_empty")
+    public static void itsArmsFoldWhenItChangesAndItStaysInItsMachine(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.BEAM_LINKS);
+        source(helper, SOURCE, 0);
+        var link = link(helper, SEND, Direction.NORTH, BeamMode.SEND, owner);
+        var level = helper.getLevel();
+        var shape = link.getBlockState().getShape(level, link.getBlockPos()).bounds();
+        helper.assertTrue(shape.maxZ > 1.0, "It is not sunk into the generator: " + shape);
+        helper.assertTrue(link.fold(100) == 1.0F, "The arms of a new Send link are not in");
+        BeamLinking.change(owner, link);
+        helper.assertTrue(helper.getBlockEntity(SEND) == link && link.mode() == BeamMode.RECEIVE, "It is not the same link");
+        helper.assertTrue(link.getBlockState().getShape(level, link.getBlockPos()).bounds().equals(shape), "It moved when it changed");
+        float last = link.fold(100);
+        helper.assertTrue(last == 1.0F, "The arms jumped to " + last);
+        for (int tick = 101; tick <= 110; tick++) {
+            float now = link.fold(tick);
+            helper.assertTrue(now < last, "At tick " + tick + " the arms are at " + now + " after " + last);
+            last = now;
+        }
+        helper.assertTrue(last < 0.001F && link.fold(111) == 0.0F, "The arms of a Receive link stop at " + last);
+        // Changed back halfway: they turn round from where they are.
+        BeamLinking.change(owner, link);
+        float half = link.fold(116);
+        helper.assertTrue(half > 0.4F && half < 0.6F, "Halfway in they are at " + half);
+        BeamLinking.change(owner, link);
+        helper.assertTrue(link.fold(116) == half && link.fold(118) < half && link.fold(122) == 0.0F, "They did not turn round");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void itDoesNotSitOnAClosedSideOfAMachine(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = new BlockPos(1, 1, 1);
+        for (var machine : List.of(ModBlocks.WRIGHTPORT.get(), ModBlocks.CRYSTAL_GENERATOR.get(), ModBlocks.CRYSTAL_GROWER.get())) {
+            boolean tall = machine != ModBlocks.CRYSTAL_GROWER.get();
+            helper.setBlock(at, machine.defaultBlockState());
+            if (tall) {
+                helper.setBlock(at.above(), machine.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
+            }
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                sits(helper, level, at, side, tall);
+                if (tall) {
+                    sits(helper, level, at.above(), side, false);
+                }
+            }
+            sits(helper, level, tall ? at.above() : at, Direction.UP, machine == ModBlocks.CRYSTAL_GENERATOR.get());
+            sits(helper, level, at, Direction.DOWN, true);
+            helper.setBlock(at.above(), Blocks.AIR);
+            helper.setBlock(at, Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
+    private static void sits(GameTestHelper helper, Level level, BlockPos machine, Direction side, boolean open) {
+        var link = ModBlocks.BEAM_LINK.get().defaultBlockState().setValue(BeamLinkBlock.FACING, side);
+        helper.assertTrue(link.canSurvive(level, helper.absolutePos(machine).relative(side)) == open,
+                "A link on the " + side + " side of " + helper.getBlockState(machine) + (open ? " comes off" : " stays"));
     }
 
     @GameTest(template = "test_empty")

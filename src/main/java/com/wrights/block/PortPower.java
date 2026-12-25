@@ -9,8 +9,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
+import com.wrights.power.PowerFaces;
+
 /**
- * Power for a Crystal Grower or a lab from the Wrightports beside it, without a cable. It takes only from ports of its own owner, and only
+ * Power for a lab from the Wrightports beside it, without a cable. It takes only from ports of its own owner, and only
  * what they hold above half, so the wrights there always keep the rest.
  */
 public final class PortPower {
@@ -46,7 +48,7 @@ public final class PortPower {
             }
             var state = level.getBlockState(at);
             if (!state.is(ModBlocks.WRIGHTPORT.get()) || !(level.getBlockEntity(WrightportBlock.base(state, at)) instanceof WrightportBlockEntity port)
-                    || !owner.equals(port.owner())) {
+                    || !owner.equals(port.owner()) || !PowerFaces.open(state, side.getOpposite())) {
                 continue;
             }
             beside = true;

@@ -264,10 +264,13 @@ public final class WrightsGameTests {
         port.assignOwner(UUID.randomUUID(), "First");
         var kind = PortUpgrades.Kind.ENERGY;
         port.modules().setItem(kind.slot(), new ItemStack(PortUpgradeItem.item(kind), 2));
-        var top = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.above(), Direction.UP);
+        helper.assertTrue(level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.above(), Direction.UP) == null, "Power goes in over the hatch");
+        // Without a side the upper half still tells what the port holds.
+        var top = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.above(), null);
+        var side = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.NORTH);
         var bottom = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, Direction.DOWN);
-        helper.assertTrue(top != null && bottom != null, "One half has no cable connection");
-        helper.assertTrue(top.receiveEnergy(500, false) == 500, "Could not charge through top");
+        helper.assertTrue(top != null && side != null && bottom != null, "One half has no cable connection");
+        helper.assertTrue(side.receiveEnergy(500, false) == 500 && top.getEnergyStored() == 500, "Could not charge through a side");
         helper.assertTrue(bottom.extractEnergy(7, false) == 7, "Tower halves do not share charge");
         var registries = level.registryAccess();
         var saved = port.saveWithoutMetadata(registries);

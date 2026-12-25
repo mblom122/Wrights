@@ -97,11 +97,11 @@ public class BeamLinkBlock extends BaseEntityBlock {
         return pos.relative(state.getValue(FACING).getOpposite());
     }
 
-    /** It sits on anything that is really there, but not on another link. */
+    /** It sits on anything that is really there, but not on another link, nor on a side of our own machines where no power goes in. */
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         BlockState on = level.getBlockState(host(state, pos));
-        return !on.isAir() && !on.canBeReplaced() && !(on.getBlock() instanceof BeamLinkBlock);
+        return !on.isAir() && !on.canBeReplaced() && !(on.getBlock() instanceof BeamLinkBlock) && PowerFaces.open(on, state.getValue(FACING));
     }
 
     @Nullable
@@ -152,7 +152,10 @@ public class BeamLinkBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(FACING));
+        Direction facing = state.getValue(FACING);
+        float sink = PowerJoint.at(level, pos, facing.getOpposite()).sink() / 16.0F;
+        VoxelShape shape = SHAPES.get(facing);
+        return sink == 0.0F ? shape : shape.move(-facing.getStepX() * sink, -facing.getStepY() * sink, -facing.getStepZ() * sink);
     }
 
     @Override
