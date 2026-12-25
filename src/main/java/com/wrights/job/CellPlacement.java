@@ -157,7 +157,7 @@ public final class CellPlacement {
             clearPlacedGhost(player, job, entry);
             return PlaceResult.DONE;
         }
-        if (!canBuild(player, level, pos)
+        if (!jobMayWork(player, level, pos)
                 || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny())) {
             if (KeptBlocks.fromDigging(level, pos)) {
                 job.leftStanding(1);
@@ -180,7 +180,7 @@ public final class CellPlacement {
             }
         }
         java.util.List<ItemStack> drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid());
-        if (!job.mineVoid() && !player.getAbilities().instabuild && !drops.isEmpty()) {
+        if (!job.mineVoid() && !creative(player) && !drops.isEmpty()) {
             if (job.harvests()) {
                 HarvestJobs.store(level, player, job, hand, drops);
             } else {
@@ -308,7 +308,7 @@ public final class CellPlacement {
             }
             return skipCell(player, job, entry);
         }
-        if (!canBuild(player, level, pos)) {
+        if (!jobMayWork(player, level, pos)) {
             return skipCell(player, job, entry);
         }
         BlockState state = entry.state();
@@ -427,7 +427,7 @@ public final class CellPlacement {
             charge.commit();
         }
         if (restore != null && !job.voidBlocks()) {
-            if (!drops.isEmpty() && !player.getAbilities().instabuild) {
+            if (!drops.isEmpty() && !creative(player)) {
                 JobSupply.giveReturns(level, player, job, hand, drops);
             }
             if (drops.isEmpty()) {
@@ -639,8 +639,9 @@ public final class CellPlacement {
         }
     }
 
+    /** In Creative, or a spectator who came from there. */
     static boolean creative(ServerPlayer player) {
-        return player.getAbilities().instabuild && !player.isSpectator();
+        return com.wrights.util.EarlierMode.creative(player);
     }
 
     /**
@@ -704,13 +705,21 @@ public final class CellPlacement {
         return !player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer());
     }
 
+    /**
+     * Whether a job of this player's may work here. An owner who went into Spectator after the start counts as in the game mode
+     * they came from. A spectator starts no job of their own: their messages are refused.
+     */
+    static boolean jobMayWork(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        return level.mayInteract(player, pos) && !player.blockActionRestricted(level, pos, com.wrights.util.EarlierMode.of(player));
+    }
+
     static boolean mirrorPlace(BuildJob job) {
         return job != null && !job.mining() && !job.exchangeJob()
                 && com.wrights.blueprint.Mirror.marksBlocks(job.blueprintName());
     }
 
-    /** Creative mode or a carried Creative Controller: no Forge Energy and no items are spent. */
+    /** Creative mode or a carried Creative Controller: no Forge Energy and no items are spent. Also for a spectator who came from there. */
     static boolean freePlace(ServerPlayer player) {
-        return com.wrights.item.FreeWork.of(player) && !player.isSpectator();
+        return com.wrights.item.FreeWork.of(player);
     }
 }

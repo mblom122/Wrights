@@ -74,16 +74,22 @@ public final class WrightsGameTestsSpectator {
     }
 
     /** Someone really on the server, and what was sent to them. */
-    private record Guest(ServerPlayer player, EmbeddedChannel sent) {
+    record Guest(ServerPlayer player, EmbeddedChannel sent) {
         static Guest join(GameTestHelper helper, GameType mode) {
+            Guest guest = join(helper, new GameProfile(UUID.randomUUID(), "Guest"));
+            guest.player.setGameMode(mode);
+            return guest;
+        }
+
+        /** Somebody who was here before comes back as they left. */
+        static Guest join(GameTestHelper helper, GameProfile profile) {
             var server = helper.getLevel().getServer();
-            CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "Guest"), false);
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
             ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
             Connection connection = new Connection(PacketFlow.SERVERBOUND);
             EmbeddedChannel channel = new EmbeddedChannel(connection);
             NetworkRegistry.configureMockConnection(connection);
             server.getPlayerList().placeNewPlayer(connection, player, cookie);
-            player.setGameMode(mode);
             Vec3 at = helper.absoluteVec(AT.getCenter().add(0, 1.5, 0));
             player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0, 0);
             return new Guest(player, channel);

@@ -65,9 +65,9 @@ public final class CarryPayloads {
 
     static void register(PayloadRegistrar registrar) {
         registrar.playToClient(Held.TYPE, Held.STREAM_CODEC, CarryPayloads::held);
-        registrar.playToServer(PickUp.TYPE, PickUp.STREAM_CODEC, (payload, context) -> context.enqueueWork(() ->
+        BlueprintNetwork.change(registrar, PickUp.TYPE, PickUp.STREAM_CODEC, (payload, context) -> context.enqueueWork(() ->
                 tell((ServerPlayer) context.player(), CarryActions.pickUp((ServerPlayer) context.player(), payload.pos()))));
-        registrar.playToServer(Drop.TYPE, Drop.STREAM_CODEC, (payload, context) -> context.enqueueWork(() ->
+        BlueprintNetwork.change(registrar, Drop.TYPE, Drop.STREAM_CODEC, (payload, context) -> context.enqueueWork(() ->
                 tell((ServerPlayer) context.player(), CarryActions.drop((ServerPlayer) context.player(), payload.against(), payload.face(), payload.turns()))));
     }
 

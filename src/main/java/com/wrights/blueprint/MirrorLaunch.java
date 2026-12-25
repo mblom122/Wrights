@@ -352,7 +352,7 @@ public final class MirrorLaunch {
         BlockState state = level.getBlockState(pos);
         BlockEntity entity = level.getBlockEntity(pos);
         ItemStack used = tool == null ? ItemStack.EMPTY : tool;
-        boolean creative = player.getAbilities().instabuild;
+        boolean creative = com.wrights.util.EarlierMode.creative(player);
         Set<UUID> already = creative ? Set.of() : nearbyItems(level, pos);
         if (!creative) {
             net.minecraft.world.level.block.Block.dropResources(state, level, pos, entity, player, used);
@@ -381,7 +381,7 @@ public final class MirrorLaunch {
                 continue;
             }
             BlockState state = level.getBlockState(sign);
-            if (!voiding && !player.getAbilities().instabuild) {
+            if (!voiding && !com.wrights.util.EarlierMode.creative(player)) {
                 items.addAll(net.minecraft.world.level.block.Block.getDrops(state, level, sign, level.getBlockEntity(sign), player, tool == null ? ItemStack.EMPTY : tool));
             }
             level.setBlock(sign, state.getFluidState().createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS);

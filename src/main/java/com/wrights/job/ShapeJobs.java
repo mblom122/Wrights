@@ -986,7 +986,7 @@ public final class ShapeJobs {
                 scanned++;
                 continue;
             }
-            if (!level.mayInteract(player, pos) || !CellPlacement.canBuild(player, level, pos)) {
+            if (!level.mayInteract(player, pos) || !CellPlacement.jobMayWork(player, level, pos)) {
                 job.resolveShapeIndex(index);
                 job.skippedOne();
                 scanned++;
@@ -2235,7 +2235,7 @@ public final class ShapeJobs {
         if (!level.isLoaded(pos)) {
             return WrightsConfig.REQUIRE_CHUNKS_LOADED.getAsBoolean() ? ShapeCell.BLOCKED : ShapeCell.SKIP;
         }
-        if (!level.mayInteract(player, pos) || !CellPlacement.canBuild(player, level, pos)) {
+        if (!level.mayInteract(player, pos) || !CellPlacement.jobMayWork(player, level, pos)) {
             return ShapeCell.SKIP;
         }
         if (MEASURE) {

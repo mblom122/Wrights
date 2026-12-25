@@ -3,9 +3,12 @@ package com.wrights.item;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 
+import com.wrights.util.EarlierMode;
+
 /**
  * Whether wright work costs this player anything. It is free in creative mode, and for anyone
- * carrying a Creative Controller: no Forge Energy is spent and no blocks are taken.
+ * carrying a Creative Controller: no Forge Energy is spent and no blocks are taken. A spectator's
+ * jobs go on as in the game mode they came from.
  */
 public final class FreeWork {
     private FreeWork() {
@@ -15,7 +18,7 @@ public final class FreeWork {
         if (player == null) {
             return false;
         }
-        return player.getAbilities().instabuild || carriesCreativeController(player);
+        return EarlierMode.creative(player) || carriesCreativeController(player);
     }
 
     /**

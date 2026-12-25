@@ -1807,7 +1807,7 @@ public final class JobManager {
     static boolean removeOne(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job,
             BuildJob.Hand hand, BlockPos pos, BuildJob.Refund refund, boolean quiet) {
         BlockState current = level.getBlockState(pos);
-        if (current.getBlock() != refund.state().getBlock() || !CellPlacement.canBuild(player, level, pos)
+        if (current.getBlock() != refund.state().getBlock() || !CellPlacement.jobMayWork(player, level, pos)
                 || !CellPlacement.allowBreak(player, level, pos, current)) {
             job.skippedOne();
             return true;
@@ -2188,7 +2188,7 @@ public final class JobManager {
     static final int NEED_ITEMS = -4;
 
     static boolean instant(ServerPlayer player) {
-        if (!player.getAbilities().instabuild || player.isSpectator()) {
+        if (!CellPlacement.creative(player)) {
             return false;
         }
         return com.wrights.blueprint.BlueprintSessions.get(player).instantJobs();
