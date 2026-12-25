@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -90,5 +91,15 @@ public abstract class WrightsScaledScreen extends Screen {
 
     protected boolean mouseScrolledScaled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /**
+     * While a text field is in use every key is the screen's, as on Minecraft's own screens with a search field.
+     * JEI is asked about a key the screen lets go of: with the mouse on an item it would set a bookmark on A, or
+     * open a recipe on R, and the letter would never be written.
+     */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return super.keyPressed(keyCode, scanCode, modifiers) || getFocused() instanceof EditBox box && box.canConsumeInput();
     }
 }

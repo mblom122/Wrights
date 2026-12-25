@@ -305,6 +305,7 @@
 
 ### Fixes
 
+- **Every letter can be typed in the text fields of the blueprint screens.** Before, with JEI installed and the mouse over an item in its list, some letters did something in JEI instead, such as A for a bookmark or R for recipes.
 - **A Dump chest you fill twice is emptied to the last item.** Before, wrights could stop with a few items left when you had taken the same items out of AE2 or Refined Storage in between. They thought the network was sending them back, and let the chest rest for a minute or more. Closing the chest now ends that rest.
 - **"Ready" means that a wright can go now.** Before, wrights in a port without power were counted as ready too. Now the pages say for example "3 ready, 1 at work, 1 without power", and the wright itself says "No power".
 - **One wright without power no longer stops the whole job.** Before, when one port ran dry, all the wrights on the job flew home and out again, over and over, and nothing was done. Now only that wright goes home to charge. The others do its blocks too, and the job says "1 of 3 wrights is charging". It comes back when its port can pay for eight blocks, or for all that are left.
