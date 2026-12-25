@@ -265,7 +265,13 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
      * Opens when a wright is about one second from the roof door — not the whole tall spawn column.
      * Hold covers the few ticks between scans.
      */
-    private static final double HATCH_OPEN_RANGE = 10.0D;
+    private static final double HATCH_OPEN_RANGE = 3.0D;
+
+    /** Client only: a wright goes through right now, so the roof opens fast. */
+    public void openHatch() {
+        this.hatchHold = 16;
+        this.hatchFast = true;
+    }
 
     public void animateHatch() {
         this.hatchPrev = this.hatch;
@@ -293,11 +299,14 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         float target = traffic || this.hatchHold > 0 ? 1.0F : 0.0F;
         // Slow enough that the staggered blades read as a spiral.
         if (this.hatch < target) {
-            this.hatch = Math.min(target, this.hatch + 0.09F);
+            this.hatch = Math.min(target, this.hatch + (this.hatchFast ? 0.25F : 0.09F));
         } else if (this.hatch > target) {
             this.hatch = Math.max(target, this.hatch - 0.06F);
+            this.hatchFast = false;
         }
     }
+
+    private boolean hatchFast;
 
     public float hatchOpen(float partialTick) {
         return Mth.lerp(partialTick, this.hatchPrev, this.hatch);

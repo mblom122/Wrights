@@ -9,6 +9,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -25,6 +26,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import com.wrights.WrightsConfig;
+import com.wrights.block.WrightportBlock;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.PortalTrip;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
 import com.wrights.job.BuildJob;
@@ -46,11 +50,14 @@ public class DroneEntity extends Entity {
     private static final EntityDataAccessor<Integer> BEAM = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
     public static final int BEAM_LENGTH = 64;
     private static final EntityDataAccessor<Boolean> RETURNING = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
-    /** 0 = full size, 1 = finished dock shrink ({@link #DOCK_SCALE_END}). */
+    /** How far a wright is into the port a player wears: 0 = in front of it, 1 = gone inside. */
     private static final EntityDataAccessor<Float> DOCK_SHRINK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.FLOAT);
 
     /** Entity id of the player whose worn port this wright is passing through right now, or -1. */
     private static final EntityDataAccessor<Integer> PACK_OWNER = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
+
+    /** The {@link PortalTrip.Stage} of its way from or to a placed port. */
+    private static final EntityDataAccessor<Integer> PORTAL_STAGE = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
 
     /** What a wright that carries a block for its player shows, see {@link com.wrights.drone.carry.CarryLook}; else empty. */
     private static final EntityDataAccessor<CompoundTag> CARRY = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.COMPOUND_TAG);
@@ -81,6 +88,16 @@ public class DroneEntity extends Entity {
     /** Client only: {@link #dockShrink()} at a worn port this tick and last tick, see {@link #portal(float)}. */
     private float portal;
     private float portalO;
+    private final PortalTrip trip = new PortalTrip();
+    /** The trip out knows how long it takes. */
+    private boolean timed = true;
+    /** Client only: ticks since the stage of the trip last changed. */
+    private int stageTicks;
+    /** Client only: the last portal it went through, how long ago it began to open, and where the wright rested then. */
+    private PortalTrip.Stage openedFor = PortalTrip.Stage.NONE;
+    private int openedTicks;
+    @Nullable
+    private Vec3 openedAt;
     /** Ticks to pass the force field of a worn port, going home and leaving. */
     public static final int PACK_IN_TICKS = 28;
     public static final int PACK_OUT_TICKS = 24;
@@ -91,18 +108,12 @@ public class DroneEntity extends Entity {
     /** The head closes on or lets go of its cargo over five ticks. */
     private static final float GRIP_STEP = 0.2F;
     /**
-     * Return dock phases: 0 cruise to just outside the door, 1 slow fly into the hatch,
-     * 2 hold at the hatch so the dock is visible before discard.
+     * Phases of the return to a worn port: 0 cruise to just outside the door, 1 slow fly into the hatch,
+     * 2 hold at the hatch before discard. A placed port has its {@link PortalTrip}.
      */
     private int dockPhase;
     private int dockSettleTicks;
-    /** Hold at the hatch after the final fly-in so you see them docked. */
-    private static final int DOCK_SETTLE_TICKS = 20;
-    private static final double DOCK_ENTER_STEP = 0.18D;
     private static final double APPROACH_ARRIVE_SQR = 0.36D;
-    private static final double HATCH_ARRIVE_SQR_BLOCK = 0.04D;
-    /** Render scale when dock shrink is complete (flying into the port). */
-    public static final float DOCK_SCALE_END = 0.4F;
     private UUID ownerId;
     private UUID unitId;
     private String unitName = "";
@@ -144,6 +155,10 @@ public class DroneEntity extends Entity {
     @Override
     public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
         var box = super.getBoundingBoxForCulling();
+        if (this.openedAt != null && this.openedTicks < 20) {
+            // The portal lies above it, and stays for a moment where it was.
+            box = box.inflate(0.6D).expandTowards(0.0D, PortalTrip.PORTAL_Y, 0.0D);
+        }
         return beam() > 0 ? box.inflate(2, 0, 2).expandTowards(0, -BEAM_LENGTH, 0) : box;
     }
 
@@ -201,6 +216,8 @@ public class DroneEntity extends Entity {
      */
     public void continueTo(UUID jobId) {
         setReturning(false);
+        this.trip.again();
+        syncStage();
         this.returnTicks = 0;
         this.dockPhase = 0;
         this.dockSettleTicks = 0;
@@ -269,25 +286,97 @@ public class DroneEntity extends Entity {
         WrightSounds.pack(player, ModSounds.WRIGHT_TAKEOFF.get());
     }
 
-    /** Leaves a placed wrightport hatch, aimed at the work site. */
+    /** Leaves a placed wrightport and comes home to the same one. */
     public void departFromBlock(BlockPos port, Vec3 work, int lane, int lanes) {
-        setHomePort(port);
-        Vec3 from = WrightHomes.lip(port);
-        launchToward(from, work, lane, lanes, 0.0F);
-        beginLaunch();
-        if (this.level() instanceof ServerLevel server) {
-            WrightSounds.port(server, port, ModSounds.WRIGHTPORT_LAUNCH.get());
+        departFromBlock(port, port, work, lane, lanes);
+    }
+
+    /**
+     * Leaves a placed wrightport through the portal above it, and comes out of another one at the work site.
+     *
+     * @param from the port it leaves
+     * @param home the port it comes back to, which can be another one
+     */
+    public void departFromBlock(BlockPos from, BlockPos home, Vec3 work, int lane, int lanes) {
+        setHomePort(home);
+        if (!(this.level() instanceof ServerLevel server)) {
+            return;
         }
+        if (!server.isPositionEntityTicking(BlockPos.containing(work))) {
+            // Out there it would stand still, so it flies as far as it can.
+            launchToward(WrightHomes.lip(from), work, lane, lanes, 0.0F);
+            beginLaunch();
+            WrightSounds.port(server, from, ModSounds.WRIGHTPORT_LAUNCH.get());
+            return;
+        }
+        Vec3 hatch = WrightHomes.hatch(from);
+        float yaw = (float) (Mth.atan2(work.z - hatch.z, work.x - hatch.x) * Mth.RAD_TO_DEG) - 90.0F;
+        placeAt(hatch, yaw);
+        boolean free = WrightHomes.canLaunch(server, from);
+        int turn = free ? PortalTrip.turn(GlobalPos.of(server.dimension(), from), server.getGameTime()) : 0;
+        this.trip.leave(from, work, turn, free);
+        this.timed = false;
+        syncStage();
+    }
+
+    private void placeAt(Vec3 at, float yaw) {
+        this.moveTo(at.x, at.y, at.z, yaw, 0.0F);
+        this.setOldPosAndRot();
+    }
+
+    private void syncStage() {
+        int stage = this.trip.stage().ordinal();
+        if (this.entityData.get(PORTAL_STAGE) != stage) {
+            this.entityData.set(PORTAL_STAGE, stage);
+        }
+    }
+
+    /** Where it is on its way through the portals of a placed port. */
+    public PortalTrip.Stage portalStage() {
+        return PortalTrip.Stage.values()[Mth.clamp(this.entityData.get(PORTAL_STAGE), 0, PortalTrip.Stage.values().length - 1)];
+    }
+
+    /** Client only: ticks since {@link #portalStage} last changed. */
+    public int stageTicks() {
+        return this.stageTicks;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (PORTAL_STAGE.equals(key) && this.level().isClientSide) {
+            this.stageTicks = 0;
+            if (portalStage().portal()) {
+                this.openedFor = portalStage();
+                this.openedTicks = 0;
+                this.openedAt = this.position();
+            }
+        }
+    }
+
+    public PortalTrip.Stage openedFor() {
+        return this.openedFor;
+    }
+
+    public int openedTicks() {
+        return this.openedTicks;
+    }
+
+    @Nullable
+    public Vec3 openedAt() {
+        return this.openedAt;
     }
 
     /** Hold at the hatch so the door opens and the wright is seen leaving before it cruises. */
     public void beginLaunch() {
-        this.launchTicks = 10;
+        this.launchTicks = LAUNCH_TICKS;
     }
 
-    /** Whether it still hangs at the hatch. In a chunk that is loaded but sleeps nothing counts down, so there it leaves at once, or its job would wait for ever. */
+    private static final int LAUNCH_TICKS = 10;
+
+    /** On its way out. Its work waits until it is there. In a chunk that is loaded but sleeps nothing counts down, so there it leaves at once, or its job would wait for ever. */
     public boolean launching() {
-        return this.launchTicks > 0 && !(this.level() instanceof ServerLevel server && !server.isPositionEntityTicking(this.blockPosition()));
+        return (this.launchTicks > 0 || this.trip.leaving()) && !(this.level() instanceof ServerLevel server && !server.isPositionEntityTicking(this.blockPosition()));
     }
 
     private void launchToward(Vec3 from, Vec3 work, int lane, int lanes, float fallbackYaw) {
@@ -336,20 +425,17 @@ public class DroneEntity extends Entity {
         this.setJobId(null);
         setWorkStatus(ItemStack.EMPTY, ItemStack.EMPTY, WAIT_HOME);
         setHomePort(port);
-        double lift = nextDockHeight();
-        Vec3 above;
         if (port != null) {
-            int n = Math.max(1, count);
-            double angle = (Math.PI * 2.0D * slot) / n;
-            double radius = n <= 1 ? 0.0D : 0.55D;
-            above = WrightHomes.hatch(port).add(Math.cos(angle) * radius, lift, Math.sin(angle) * radius);
-        } else {
-            above = WrightHomes.WornPack.of(player, lift).highSlot(slot, count);
+            placeAt(WrightHomes.hatch(port), player.getYRot());
+            this.trip.land(port, PortalTrip.turn(GlobalPos.of(this.level().dimension(), port), this.level().getGameTime()));
+            syncStage();
+            this.returnLimit = returnBudget(this.position());
+            return;
         }
+        Vec3 above = WrightHomes.WornPack.of(player, nextDockHeight()).highSlot(slot, count);
         this.moveTo(above.x, above.y, above.z, player.getYRot(), 0.0F);
         this.setYRot(player.getYRot());
-        Vec3 dock = port != null ? WrightHomes.hatch(port) : WrightHomes.behindPlayer(player);
-        this.returnLimit = returnBudget(dock);
+        this.returnLimit = returnBudget(WrightHomes.behindPlayer(player));
     }
 
     /** Random 30–35 blocks above the dock; never repeats the previous manage-add pick. */
@@ -369,7 +455,7 @@ public class DroneEntity extends Entity {
      */
     private static final double HOME_SNAP_BLOCKS = 160.0D;
 
-    /** Returns to the personal port (behind the player) or a placed wrightport hatch. */
+    /** Returns to the personal port (behind the player), or through the portals to a placed wrightport. */
     public void flyHome(ServerPlayer player, int slot, int count, @Nullable BlockPos port) {
         setReturning(true);
         this.returnTicks = 0;
@@ -386,11 +472,23 @@ public class DroneEntity extends Entity {
         setHomePort(port);
         Vec3 dock = port != null ? WrightHomes.hatch(port) : WrightHomes.behindPlayer(player);
         double dist = this.position().distanceTo(dock);
+        if (port != null) {
+            // In teleport mode it is not out of sight longer than it has to be.
+            this.trip.goHome(port, this.position(), WrightsConfig.flyHome() ? PortalTrip.flight(dist, this.rotor()) : 0);
+            syncStage();
+            this.returnLimit = returnBudget(dock);
+            if (this.unitId != null && !this.level().isClientSide) {
+                com.wrights.job.WrightFlights.holdReturn(this.unitId);
+            }
+            return;
+        }
+        this.trip.clear();
+        syncStage();
         // Prefer flying from the job. Snap high above the dock only when teleport mode is on, or the
         // run home is outside entity tracking / render range.
         boolean snap = !WrightsConfig.flyHome() || dist > HOME_SNAP_BLOCKS;
         if (snap) {
-            Vec3 above = returnAbove(player, port, slot, count, dist > HOME_SNAP_BLOCKS);
+            Vec3 above = returnAbove(player, slot, count, dist > HOME_SNAP_BLOCKS);
             this.moveTo(above.x, above.y, above.z, player.getYRot(), 0.0F);
             this.setYRot(player.getYRot());
         }
@@ -401,17 +499,10 @@ public class DroneEntity extends Entity {
     }
 
     /**
-     * Centered above the dock — never a far-side ring around the port, which reads as a teleport to the
-     * opposite side of the hatch. Far snaps use Manage-add height; near teleport-mode uses a short drop.
+     * Centered above the worn port. Far snaps use Manage-add height; near teleport-mode uses a short drop.
      */
-    private Vec3 returnAbove(ServerPlayer player, @Nullable BlockPos port, int slot, int count, boolean far) {
-        double lift = far ? nextDockHeight() : (port != null ? 5.0D : 4.0D);
-        if (port != null) {
-            int n = Math.max(1, count);
-            double angle = (Math.PI * 2.0D * slot) / n;
-            double radius = n <= 1 ? 0.0D : 0.55D;
-            return WrightHomes.hatch(port).add(Math.cos(angle) * radius, lift, Math.sin(angle) * radius);
-        }
+    private Vec3 returnAbove(ServerPlayer player, int slot, int count, boolean far) {
+        double lift = far ? nextDockHeight() : 4.0D;
         return WrightHomes.WornPack.of(player, lift).highSlot(slot, count);
     }
 
@@ -439,6 +530,7 @@ public class DroneEntity extends Entity {
         builder.define(DOCK_SHRINK, 0.0F);
         builder.define(PACK_OWNER, -1);
         builder.define(CARRY, new CompoundTag());
+        builder.define(PORTAL_STAGE, PortalTrip.Stage.NONE.ordinal());
     }
 
     /** Shows a block carried for this player. {@link com.wrights.drone.carry.CarryFollow} moves it from now on. */
@@ -501,7 +593,7 @@ public class DroneEntity extends Entity {
         return Mth.lerp(partialTick, this.portalO, this.portal);
     }
 
-    /** 0 at door approach, 1 when finished flying into the hatch (settling / done). */
+    /** 0 in front of a worn port, 1 when it is inside. */
     public float dockShrink() {
         return this.entityData.get(DOCK_SHRINK);
     }
@@ -509,30 +601,6 @@ public class DroneEntity extends Entity {
     /** Client only: how far the Fabricator Head has closed on its cargo, 0 open to 1 holding, for the renderer. */
     public float grip(float partialTick) {
         return Mth.lerp(partialTick, this.gripO, this.grip);
-    }
-
-    /** Model scale while docking at a block: 1 → {@link #DOCK_SCALE_END}. Wrights fit a worn port's ring as they are. */
-    public float dockRenderScale() {
-        return packOwner() >= 0 ? 1.0F : Mth.lerp(dockShrink(), 1.0F, DOCK_SCALE_END);
-    }
-
-    /** Updates shrink from approach→hatch progress (call while entering). */
-    private void updateDockShrink(Vec3 approach, Vec3 hatch) {
-        if (this.dockPhase <= 0) {
-            setDockShrink(0.0F);
-            return;
-        }
-        if (this.dockPhase >= 2) {
-            setDockShrink(1.0F);
-            return;
-        }
-        double span = approach.distanceTo(hatch);
-        if (span < 1.0E-4D) {
-            setDockShrink(1.0F);
-            return;
-        }
-        double left = this.position().distanceTo(hatch);
-        setDockShrink((float) (1.0D - Mth.clamp(left / span, 0.0D, 1.0D)));
     }
 
     /** The drop this wright is bringing home. Empty while it is still on the way out. */
@@ -722,16 +790,10 @@ public class DroneEntity extends Entity {
         return Math.min(ticks, 12000);
     }
 
-    /** Cruise toward the door approach; slower near the dock, then a crawl for the final enter. */
-    private double returnStep(Vec3 target, boolean blockHome) {
-        if (this.dockPhase >= 1) {
-            return DOCK_ENTER_STEP;
-        }
+    /** Cruise toward the door of a worn port; slower near it. */
+    private double returnStep(Vec3 target) {
         double distSqr = this.distanceToSqr(target);
-        if (blockHome && distSqr < 49.0D) {
-            return 0.28D;
-        }
-        if (!blockHome && distSqr < 25.0D) {
+        if (distSqr < 25.0D) {
             return 0.42D;
         }
         double step = WrightTier.flyClose(this.rotor());
@@ -774,6 +836,13 @@ public class DroneEntity extends Entity {
             float inside = packOwner() >= 0 ? dockShrink() : 0.0F;
             this.portalO = this.tickCount <= 1 ? inside : this.portal;
             this.portal = inside;
+            this.stageTicks++;
+            this.openedTicks++;
+            if (portalStage().atPort() || portalStage().hidden()) {
+                if (this.level().getBlockEntity(this.blockPosition()) instanceof WrightportBlockEntity port) {
+                    port.openHatch();
+                }
+            }
             return;
         }
         if (!(this.level() instanceof ServerLevel serverLevel)) {
@@ -797,78 +866,49 @@ public class DroneEntity extends Entity {
                 }
             }
         }
+        if (this.trip.out()) {
+            travelOut(serverLevel);
+        }
         if (returning()) {
             if (this.unitId != null) {
                 com.wrights.job.WrightFlights.holdReturn(this.unitId);
             }
             ServerPlayer player = this.ownerId == null ? null : serverLevel.getServer().getPlayerList().getPlayer(this.ownerId);
-            boolean loadedHome = homePort != null && serverLevel.isLoaded(homePort);
             if (!this.stranded && (player == null || player.level() != this.level())) {
                 this.discard();
                 return;
             }
-            boolean blockHome = homePort != null && (this.stranded || loadedHome);
-            Vec3 hatch;
-            Vec3 approach;
-            if (blockHome) {
-                hatch = WrightHomes.hatch(homePort);
-                approach = WrightHomes.doorApproach(homePort);
-            } else if (player != null && player.level() == this.level()) {
-                // Fresh pack pose each tick so turning / walking keeps the door line locked.
-                WrightHomes.WornPack pack = WrightHomes.WornPack.of(player);
-                hatch = pack.hatch();
-                approach = pack.door();
-            } else {
+            if (this.homePort != null) {
+                travelHome(serverLevel, player);
+                return;
+            }
+            if (player == null || player.level() != this.level()) {
                 finishReturn(serverLevel, player, this.blockPosition());
                 return;
             }
+            // Fresh pack pose each tick so turning / walking keeps the door line locked.
+            WrightHomes.WornPack pack = WrightHomes.WornPack.of(player);
+            Vec3 hatch = pack.hatch();
+            Vec3 approach = pack.door();
             if (this.returnLimit <= 0) {
                 this.returnLimit = returnBudget(hatch);
             }
             boolean timedOut = ++this.returnTicks > this.returnLimit;
-            BlockPos arrivedAt = this.stranded && this.homePort != null
-                    ? this.homePort
-                    : (loadedHome ? homePort : this.blockPosition());
+            BlockPos arrivedAt = this.blockPosition();
             if (timedOut) {
                 finishReturn(serverLevel, player, arrivedAt);
                 return;
             }
-            if (!blockHome && this.dockPhase >= 1) {
+            if (this.dockPhase >= 1) {
                 enterPack(serverLevel, player, approach, hatch, arrivedAt);
                 return;
             }
-            // Hold at the hatch so the dock-in is visible (add, job return, shelter — all paths).
-            if (this.dockPhase >= 2) {
-                setDockShrink(1.0F);
-                this.moveTo(hatch.x, hatch.y, hatch.z, this.getYRot(), 0.0F);
-                if (--this.dockSettleTicks <= 0) {
-                    finishReturn(serverLevel, player, arrivedAt);
-                }
+            setDockShrink(0.0F);
+            if (this.distanceToSqr(approach) <= APPROACH_ARRIVE_SQR) {
+                this.dockPhase = 1;
                 return;
             }
-            Vec3 target = this.dockPhase == 0 ? approach : hatch;
-            double arriveSqr = this.dockPhase == 0
-                    ? APPROACH_ARRIVE_SQR
-                    : HATCH_ARRIVE_SQR_BLOCK;
-            if (this.distanceToSqr(target) <= arriveSqr) {
-                if (this.dockPhase == 0) {
-                    this.dockPhase = 1;
-                    setDockShrink(0.0F);
-                } else {
-                    this.dockPhase = 2;
-                    this.dockSettleTicks = DOCK_SETTLE_TICKS;
-                    WrightSounds.port(serverLevel, homePort, ModSounds.WRIGHTPORT_DOCK.get());
-                    setDockShrink(1.0F);
-                    this.moveTo(hatch.x, hatch.y, hatch.z, this.getYRot(), 0.0F);
-                }
-                return;
-            }
-            if (this.dockPhase >= 1) {
-                updateDockShrink(approach, hatch);
-            } else {
-                setDockShrink(0.0F);
-            }
-            this.moveToward(target, returnStep(target, blockHome));
+            this.moveToward(approach, returnStep(approach));
             return;
         }
         if (this.surveying) {
@@ -889,6 +929,74 @@ public class DroneEntity extends Entity {
         if (job == null || !job.ownsDrone(this.getUUID())) {
             this.discard();
         }
+    }
+
+    /** From a placed port through the portals to its work. */
+    private void travelOut(ServerLevel level) {
+        Vec3 far = this.trip.far();
+        if (!this.timed) {
+            // Not earlier: it gets its parts after it was sent.
+            this.timed = true;
+            this.trip.takes(LAUNCH_TICKS + PortalTrip.flight(this.position().distanceTo(far), rotor()));
+        }
+        switch (this.trip.tick()) {
+            case RISES -> WrightSounds.port(level, this.blockPosition(), ModSounds.WRIGHTPORT_LAUNCH.get());
+            case MOVE -> {
+                if (level.isPositionEntityTicking(BlockPos.containing(far))) {
+                    placeAt(far, this.getYRot());
+                    this.trip.moved();
+                } else {
+                    this.trip.hold();
+                }
+            }
+            case EMERGE -> this.trip.emerge();
+            default -> {
+            }
+        }
+        syncStage();
+    }
+
+    /**
+     * Back through the portals into a placed port. When something is in the way above it, or it is not loaded or not there, the
+     * wright is home without being seen: it is never kept out.
+     */
+    private void travelHome(ServerLevel level, @Nullable ServerPlayer player) {
+        if (!this.trip.home()) {
+            // One that was saved before there were portals.
+            this.trip.goHome(this.homePort, this.position(), 0);
+        }
+        if (this.returnLimit <= 0) {
+            this.returnLimit = returnBudget(WrightHomes.hatch(this.homePort));
+        }
+        if (++this.returnTicks > this.returnLimit) {
+            finishReturn(level, player, this.homePort);
+            return;
+        }
+        switch (this.trip.tick()) {
+            case MOVE -> {
+                if (!level.isPositionEntityTicking(this.homePort)) {
+                    finishReturn(level, player, this.homePort);
+                    return;
+                }
+                placeAt(WrightHomes.hatch(this.homePort), this.getYRot());
+                this.trip.moved();
+            }
+            case EMERGE -> {
+                WrightSounds.port(level, this.homePort, ModSounds.WRIGHTPORT_DOCK.get());
+                if (!WrightportBlock.isPort(level, this.homePort) || !WrightHomes.canLaunch(level, this.homePort)) {
+                    finishReturn(level, player, this.homePort);
+                    return;
+                }
+                this.trip.emerge();
+            }
+            case DONE -> {
+                finishReturn(level, player, this.homePort);
+                return;
+            }
+            default -> {
+            }
+        }
+        syncStage();
     }
 
     /**
@@ -963,6 +1071,10 @@ public class DroneEntity extends Entity {
         }
         this.unitName = tag.getString("UnitName");
         this.unitExtra = com.wrights.drone.Swarm.readExtra(tag, "UnitExtra", this.registryAccess());
+        if (tag.contains("Portal")) {
+            this.trip.load(tag.getCompound("Portal"));
+            syncStage();
+        }
         if (tag.contains("Carried")) {
             setCarried(ItemStack.parseOptional(this.registryAccess(), tag.getCompound("Carried")));
         }
@@ -989,6 +1101,10 @@ public class DroneEntity extends Entity {
             tag.putString("UnitName", this.unitName);
         }
         com.wrights.drone.Swarm.writeExtra(tag, "UnitExtra", this.unitExtra, this.registryAccess());
+        CompoundTag portal = this.trip.save();
+        if (portal != null) {
+            tag.put("Portal", portal);
+        }
         if (!carried().isEmpty()) {
             tag.put("Carried", carried().save(this.registryAccess()));
         }

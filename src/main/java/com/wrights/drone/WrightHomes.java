@@ -21,6 +21,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
 import com.wrights.WrightsConfig;
+import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
 
 /** Where a wright lives: worn personal port, or a placed wrightport block. */
@@ -127,6 +128,26 @@ public final class WrightHomes {
         return WornPack.of(player, lift).high();
     }
 
+    /**
+     * Whether wrights can leave that placed port: nothing is in the way up to the portal above it. True for one that is not
+     * loaded, or is no port any more, and for the port a player wears. Asked when a wright is about to leave and when the port
+     * is looked at, by the server and by the player's screens.
+     */
+    public static boolean canLaunch(@Nullable Level level, @Nullable BlockPos port) {
+        if (level == null || port == null || !level.isLoaded(port) || !(level.getBlockState(port).getBlock() instanceof WrightportBlock)) {
+            return true;
+        }
+        for (int up = 1; up <= PortalTrip.ABOVE; up++) {
+            BlockPos at = port.above(up);
+            var state = level.getBlockState(at);
+            boolean top = up == 1 && WrightportBlock.isUpper(state);
+            if (!top && !state.getCollisionShape(level, at).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Down the dock's shaft, under the roof iris, where a returning wright disappears. */
     public static Vec3 hatch(BlockPos port) {
         return Vec3.atBottomCenterOf(port).add(0.0D, 0.55D, 0.0D);
@@ -143,14 +164,6 @@ public final class WrightHomes {
      */
     public static Vec3 doorApproach(BlockPos port) {
         return lip(port).add(0.0D, 0.55D, 0.0D);
-    }
-
-    /** High ring a returning wright dives into the hatch from. */
-    public static Vec3 approach(BlockPos port, int slot, int count) {
-        int n = Math.max(1, count);
-        double angle = (Math.PI * 2.0D * slot) / n;
-        double radius = n <= 1 ? 0.0D : 0.6D;
-        return lip(port).add(Math.cos(angle) * radius, 5.0D, Math.sin(angle) * radius);
     }
 
     /** A placed port can send wrights only for the player who owns it. Ports from before owners existed do not. */

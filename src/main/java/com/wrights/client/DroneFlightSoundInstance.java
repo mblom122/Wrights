@@ -46,6 +46,13 @@ public class DroneFlightSoundInstance extends AbstractTickableSoundInstance {
         this.y = this.drone.getY();
         this.z = this.drone.getZ();
 
+        if (this.drone.portalStage().hidden()) {
+            // Between two portals.
+            this.volume = 0.0F;
+            this.hasLast = false;
+            return;
+        }
+
         if (!this.hasLast) {
             this.lastX = this.x;
             this.lastY = this.y;
