@@ -23,10 +23,15 @@ import net.minecraft.resources.ResourceLocation;
  * @param bound    this tag was made from the old bound chest and follows that binding
  * @param label    how the name is shown on the plate on the chest's front
  * @param restRules the filter the chest had as a Storage or Supply chest, kept while its role is another; null when it had none
+ * @param fuel     the items a machine is given as fuel, in the order they are tried; null for the usual ones, {@link #DEFAULT_FUEL}
  * @param restLines the lines the chest had as a Request chest, kept while its role is another; null when it had none
  */
 public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
-        ChestFilter filter, int priority, String name, boolean bound, ChestLabel label, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines) {
+        ChestFilter filter, int priority, String name, boolean bound, ChestLabel label, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines,
+        @Nullable java.util.List<ResourceLocation> fuel) {
+    /** What a machine burns when the player has marked nothing else. */
+    public static final java.util.List<ResourceLocation> DEFAULT_FUEL = java.util.List.of(ResourceLocation.parse("minecraft:coal"), ResourceLocation.parse("minecraft:charcoal"));
+    public static final int MAX_FUELS = 16;
     public static final UUID NOBODY = new UUID(0L, 0L);
     public static final int MAX_NAME = 32;
 
@@ -38,12 +43,33 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         // Nothing worth keeping is kept as nothing, so that two tags that act the same are the same.
         restRules = restRules == null || !restRules.locked() || !restRules.wanted().isEmpty() ? null : restRules;
         restLines = restLines == null || restLines.wanted().isEmpty() ? null : restLines;
+        fuel = fuel == null || fuel.equals(DEFAULT_FUEL) ? null : java.util.List.copyOf(fuel.size() > MAX_FUELS ? fuel.subList(0, MAX_FUELS) : fuel);
+    }
+
+    /** A tag of a chest: nothing marked as fuel. */
+    public ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
+            ChestFilter filter, int priority, String name, boolean bound, ChestLabel label, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines) {
+        this(pos, other, owner, port, role, filter, priority, name, bound, label, restRules, restLines, null);
+    }
+
+    /** The items a machine is given as fuel, in the order they are tried. */
+    public java.util.List<ResourceLocation> fuels() {
+        return fuel == null ? DEFAULT_FUEL : fuel;
+    }
+
+    public ChestTag withFuel(@Nullable java.util.List<ResourceLocation> next) {
+        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, label, restRules, restLines, next);
+    }
+
+    /** Whether a machine with this tag is fed anything: the player has named what goes in. */
+    public boolean feeds() {
+        return role == ChestRole.MACHINE && filter.ruled() && !filter.rules().isEmpty();
     }
 
     /** A tag with nothing kept from other roles. */
     public ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
             ChestFilter filter, int priority, String name, boolean bound, ChestLabel label) {
-        this(pos, other, owner, port, role, filter, priority, name, bound, label, null, null);
+        this(pos, other, owner, port, role, filter, priority, name, bound, label, null, null, null);
     }
 
     /**
@@ -71,6 +97,10 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         }
         return switch (role) {
             case REQUEST -> new Settings(lines == null ? ChestFilter.request(java.util.Map.of()) : ChestFilter.request(lines.wanted()), rules, null);
+            // What a machine is fed is its own list, apart from what the block would keep as a chest: it starts
+            // empty, so that a machine is fed nothing before the player has named something.
+            case MACHINE -> new Settings(given != null && given.ruled() ? given
+                    : old != null && old.role() == ChestRole.MACHINE && old.filter().ruled() ? old.filter() : ChestFilter.rules(java.util.List.of()), rules, lines);
             case STORAGE, SUPPLY -> new Settings(rules == null || !rules.wanted().isEmpty() ? ChestFilter.any() : rules, null, lines);
             case DUMP -> new Settings(ChestFilter.any(), rules, lines);
         };
@@ -91,23 +121,23 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     }
 
     public ChestTag at(GlobalPos nextPos, @Nullable BlockPos nextOther) {
-        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label, restRules, restLines);
+        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label, restRules, restLines, fuel);
     }
 
     public ChestTag withFilter(ChestFilter next) {
-        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label, restRules, restLines);
+        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label, restRules, restLines, fuel);
     }
 
     public ChestTag withPriority(int next) {
-        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label, restRules, restLines);
+        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label, restRules, restLines, fuel);
     }
 
     public ChestTag withName(String next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label, restRules, restLines);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label, restRules, restLines, fuel);
     }
 
     public ChestTag withLabel(ChestLabel next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next, restRules, restLines);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next, restRules, restLines, fuel);
     }
 
     public CompoundTag save() {
@@ -137,6 +167,9 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         if (restLines != null) {
             tag.put("rest_lines", restLines.save());
         }
+        if (fuel != null) {
+            tag.put("fuel", saveFuel(fuel));
+        }
         return tag;
     }
 
@@ -158,7 +191,30 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
                 tag.getBoolean("bound"),
                 ChestLabel.load(tag),
                 tag.contains("rest_rules") ? ChestFilter.load(tag.getCompound("rest_rules")) : null,
-                tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null);
+                tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null,
+                loadFuel(tag));
+    }
+
+    static net.minecraft.nbt.ListTag saveFuel(java.util.List<ResourceLocation> fuel) {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        fuel.forEach(item -> list.add(net.minecraft.nbt.StringTag.valueOf(item.toString())));
+        return list;
+    }
+
+    /** The fuel list in this data, or null when it holds none: then the usual fuels are used. */
+    @Nullable
+    static java.util.List<ResourceLocation> loadFuel(CompoundTag tag) {
+        if (!tag.contains("fuel", net.minecraft.nbt.Tag.TAG_LIST)) {
+            return null;
+        }
+        java.util.List<ResourceLocation> fuel = new java.util.ArrayList<>();
+        for (net.minecraft.nbt.Tag entry : tag.getList("fuel", net.minecraft.nbt.Tag.TAG_STRING)) {
+            ResourceLocation id = ResourceLocation.tryParse(entry.getAsString());
+            if (id != null && !fuel.contains(id)) {
+                fuel.add(id);
+            }
+        }
+        return fuel;
     }
 
     static void writePos(CompoundTag tag, String prefix, GlobalPos pos) {

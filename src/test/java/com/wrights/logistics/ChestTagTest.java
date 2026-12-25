@@ -189,4 +189,64 @@ class ChestTagTest {
         assertEquals(true, com.wrights.network.StoragePayloads.TagView.more(plain.withLabel(new ChestLabel(false, ChestLabel.ROLE_COLOR, null, ChestLabel.DEFAULT.sort()))));
         assertEquals(false, com.wrights.network.StoragePayloads.TagView.more(plain.withLabel(ChestLabel.DEFAULT)));
     }
+
+    @Test
+    void aMachineStartsWithNothingToBeFedAndKeepsItsOwnRules() {
+        // A furnace that kept ingots as a Storage chest is not fed ingots as a machine: its list starts empty.
+        ChestTag storage = tagged(ChestRole.STORAGE, ChestFilter.rules(TWO_RULES));
+        ChestTag machine = as(storage, ChestRole.MACHINE, null);
+        assertEquals(true, machine.filter().ruled());
+        assertEquals(List.of(), machine.filter().rules());
+        assertEquals(false, machine.feeds());
+        assertEquals(TWO_RULES, machine.restRules().rules(), "What it kept as a chest waits unused");
+        // Rules named for the machine are its own, and a click on the role it has changes nothing.
+        ChestTag fed = machine.withFilter(ChestFilter.rules(List.of(ChestFilter.Rule.take(DIRT))));
+        assertEquals(true, fed.feeds());
+        assertEquals(fed.filter(), as(fed, ChestRole.MACHINE, null).filter());
+        // Back as a Storage chest it takes what it took before, not what the machine was fed.
+        assertEquals(TWO_RULES, as(fed, ChestRole.STORAGE, null).filter().rules());
+        // A tag with no rules of any kind is a machine with an empty list too.
+        assertEquals(List.of(), ChestTag.settings(null, ChestRole.MACHINE, null).filter().rules());
+        assertEquals(false, tagged(ChestRole.STORAGE, ChestFilter.rules(TWO_RULES)).feeds(), "Only a machine is fed");
+    }
+
+    @Test
+    void aMachineBurnsCoalAndCharcoalUntilThePlayerMarksSomethingElse() {
+        ChestTag machine = as(tagged(ChestRole.DUMP, ChestFilter.any()), ChestRole.MACHINE, null);
+        assertEquals(List.of(ResourceLocation.parse("minecraft:coal"), ResourceLocation.parse("minecraft:charcoal")), machine.fuels());
+        assertEquals(null, machine.fuel());
+        assertEquals(false, com.wrights.network.StoragePayloads.TagView.more(machine));
+        ChestTag own = machine.withFuel(List.of(DIRT));
+        assertEquals(List.of(DIRT), own.fuels());
+        assertEquals(true, com.wrights.network.StoragePayloads.TagView.more(own));
+        // No fuel at all is a choice too, and not the same as the usual ones.
+        assertEquals(List.of(), machine.withFuel(List.of()).fuels());
+        // Naming the usual ones is having marked nothing.
+        assertEquals(null, own.withFuel(ChestTag.DEFAULT_FUEL).fuel());
+        // Never a longer list than the screen can show.
+        List<ResourceLocation> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            many.add(ResourceLocation.parse("minecraft:fuel_" + i));
+        }
+        assertEquals(ChestTag.MAX_FUELS, machine.withFuel(many).fuels().size());
+        // The fuels stay through a change of role and of rules.
+        assertEquals(List.of(DIRT), own.withFilter(ChestFilter.rules(TWO_RULES)).withPriority(3).withName("Smelter").fuels());
+    }
+
+    @Test
+    void aMachinesFuelsAreSavedAndReadAndOldDataHasTheUsualOnes() {
+        net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
+        assertEquals(null, ChestTag.loadFuel(data));
+        data.put("fuel", ChestTag.saveFuel(List.of(DIRT, COAL)));
+        assertEquals(List.of(DIRT, COAL), ChestTag.loadFuel(data));
+        // An empty list is kept apart from none, a name that cannot be read is left out, and the same one is not there twice.
+        data.put("fuel", ChestTag.saveFuel(List.of()));
+        assertEquals(List.of(), ChestTag.loadFuel(data));
+        net.minecraft.nbt.ListTag odd = new net.minecraft.nbt.ListTag();
+        for (String name : List.of("minecraft:coal", "Not A Name", "minecraft:coal", "minecraft:dirt")) {
+            odd.add(net.minecraft.nbt.StringTag.valueOf(name));
+        }
+        data.put("fuel", odd);
+        assertEquals(List.of(COAL, DIRT), ChestTag.loadFuel(data));
+    }
 }

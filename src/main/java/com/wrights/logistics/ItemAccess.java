@@ -65,6 +65,11 @@ public abstract class ItemAccess {
         return handler == null ? null : new Handler(handler, null);
     }
 
+    /** A handler of a block: one side of a machine. The block is told when its items change. */
+    static ItemAccess of(IItemHandler handler, BlockEntity owner) {
+        return handler == null ? null : new Handler(handler, owner);
+    }
+
     /**
      * Several storages read as one, slot after slot in the order given.
      *

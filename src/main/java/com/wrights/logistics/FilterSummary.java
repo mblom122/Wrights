@@ -66,7 +66,7 @@ public final class FilterSummary {
                     all.add(itemName.apply(line.getKey()) + " " + line.getValue());
                 }
             }
-            case STORAGE -> {
+            case STORAGE, MACHINE -> {
                 if (filter.mode() == ChestFilter.Mode.ANY) {
                     return new Summary(Kind.ANYTHING, List.of(), 0);
                 }

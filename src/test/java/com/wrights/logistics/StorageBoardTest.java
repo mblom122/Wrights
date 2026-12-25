@@ -142,9 +142,10 @@ class StorageBoardTest {
 
     @Test
     void theModsOwnChestsAreKnownByTheirNameAndNothingElseIs() {
-        for (ChestRole role : ChestRole.values()) {
+        for (ChestRole role : ChestRole.CHESTS) {
             assertEquals(role, StorageBoard.fixedRole(ResourceLocation.parse("wrights:" + role.id() + "_chest")));
         }
+        assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("wrights:machine_chest")), "No chest is a machine");
         assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("minecraft:chest")));
         assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("minecraft:trapped_chest")));
         assertEquals(null, StorageBoard.fixedRole(ResourceLocation.parse("othermod:storage_chest")));

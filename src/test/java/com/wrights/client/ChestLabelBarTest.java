@@ -164,6 +164,11 @@ class ChestLabelBarTest {
         assertEquals("menu.wrights.wants_list", wants.textKey());
         assertEquals("menu.wrights.wants_button", wants.buttonKey());
         assertEquals("menu.wrights.wants_nothing", ChestLabelBar.Takes.of(ChestRole.REQUEST, com.wrights.logistics.ChestFilter.Mode.ANY, false).textKey());
+        // A machine says what it is fed, and that nothing is fed yet with what to do about it.
+        var feed = ChestLabelBar.Takes.of(ChestRole.MACHINE, com.wrights.logistics.ChestFilter.Mode.PICK, true);
+        assertEquals("menu.wrights.feed_list", feed.textKey());
+        assertEquals("menu.wrights.feed_button", feed.buttonKey());
+        assertEquals("menu.wrights.feed_nothing", ChestLabelBar.Takes.of(ChestRole.MACHINE, com.wrights.logistics.ChestFilter.Mode.PICK, false).textKey());
         // A dump and a supply chest have nothing to set: the line says what wrights do with them, and there is no button.
         for (ChestRole role : new ChestRole[] {ChestRole.DUMP, ChestRole.SUPPLY}) {
             var line = ChestLabelBar.Takes.of(role, com.wrights.logistics.ChestFilter.Mode.ANY, false);

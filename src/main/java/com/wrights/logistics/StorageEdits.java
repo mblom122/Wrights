@@ -30,6 +30,8 @@ public final class StorageEdits {
     public static final ResearchNode TAGS = ResearchNode.CHEST_TAGS;
     /** The research project that opens the mod's own chests. */
     public static final ResearchNode CHESTS = ResearchNode.WRIGHTS_CHESTS;
+    /** The research project that opens the Machine role. Machines tagged before it keep being fed. */
+    public static final ResearchNode MACHINES = ResearchNode.MACHINE_FEEDING;
 
     private StorageEdits() {
     }
@@ -75,6 +77,9 @@ public final class StorageEdits {
             return done(player, Result.of(refused));
         }
         ChestTag old = StorageNets.tagAt(level, ask.pos());
+        if (ask.role() == ChestRole.MACHINE && !Research.has(player, MACHINES)) {
+            return done(player, Result.of(Outcome.NEEDS_MACHINES));
+        }
         Result result;
         if (ask.role() == null) {
             result = StorageNets.untag(player, level, ask.pos(), false);
@@ -104,6 +109,10 @@ public final class StorageEdits {
         }
         if (after == null) {
             return Component.translatable("commands.wrights.storage.tag_removed");
+        }
+        if (after == ChestRole.MACHINE) {
+            // A furnace is no chest, so it is not called one.
+            return Component.translatable("commands.wrights.storage.now_machine");
         }
         Component role = Component.translatable("hud.wrights.storage_role_" + after.id());
         return Component.translatable(before == null ? "commands.wrights.storage.now_tagged" : "commands.wrights.storage.now_role", role);
@@ -197,6 +206,7 @@ public final class StorageEdits {
         return switch (outcome) {
             case NEEDS_RESEARCH -> Research.needs(TAGS);
             case NEEDS_CHESTS -> Research.needs(CHESTS);
+            case NEEDS_MACHINES -> Research.needs(MACHINES);
             default -> Component.translatable(messageKey(outcome));
         };
     }

@@ -149,4 +149,22 @@ class ResearchLedgerTest {
         player.put("points", new CompoundTag());
         assertEquals(List.of("from_a_later_version_2"), names(saved(ResearchLedger.load(tag, null)).getList("done", Tag.TAG_STRING)));
     }
+
+    /**
+     * Machine Feeding is one more project of the Vector age, so that age now asks for eleven of fourteen where it
+     * asked for ten of thirteen. A player who went on to the Tempest age with ten is still there, and can still find it.
+     */
+    @Test
+    void aWorldThatHadLeftTheVectorAgeBeforeMachineFeedingStaysWhereItWas() {
+        CompoundTag world = world(names("chest_tags", "research_lab", "chassis_vector", "rotor_vector", "fabricator_vector", "core_vector", "energy_upgrade_2",
+                "bay_upgrade_2", "assembler_fast_2", "hotter_burn_2", "vector_solar_panel", "chest_space_1"), "", names());
+        world.getList("players", Tag.TAG_COMPOUND).getCompound(0).putInt("age", 4);
+        var ledger = ResearchLedger.load(world, null);
+        assertEquals(10, Ages.found(3, ledger.mask(PLAYER)));
+        assertTrue(Ages.found(3, ledger.mask(PLAYER)) < Ages.needed(3, 75), "It would not leave the age today");
+        assertEquals(4, ledger.age(PLAYER));
+        assertEquals(4, ResearchLedger.load(ledger.save(new CompoundTag(), null), null).age(PLAYER));
+        assertFalse(ResearchNode.MACHINE_FEEDING.done(ledger.mask(PLAYER)));
+        assertTrue(ResearchNode.MACHINE_FEEDING.available(ledger.mask(PLAYER), 4), "It is still there to be found");
+    }
 }

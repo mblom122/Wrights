@@ -104,6 +104,8 @@ public enum ResearchNode {
     CHEST_TAGS("chest_tags", Branch.STORAGE, 1, Group.STORAGE, 0, 4),
     /** The mod's own chests, with their role built in: making them, and the tag they get when placed. */
     WRIGHTS_CHESTS("wrights_chests", Branch.STORAGE, 2, Group.STORAGE, 0, 6, CHEST_TAGS),
+    /** The Machine role: wrights put into a furnace or another machine what the player names, keep its fuel up and carry out what it makes. */
+    MACHINE_FEEDING("machine_feeding", Branch.STORAGE, 3, Group.STORAGE, 0, 12, CHEST_TAGS),
     /** One more row of slots in each of the mod's own chests, for each of them: 36, 45 and 54 slots. */
     CHEST_SPACE_1("chest_space_1", Branch.STORAGE, 3, Group.CHEST_SPACE, 1, 12, WRIGHTS_CHESTS),
     CHEST_SPACE_2("chest_space_2", Branch.STORAGE, 4, Group.CHEST_SPACE, 2, 20, CHEST_SPACE_1),

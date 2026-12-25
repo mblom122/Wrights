@@ -117,7 +117,7 @@ public final class WrightsGameTestsChestSpace {
         for (int have = 0; have <= ChestSpace.LEVELS; have++) {
             var owner = player(helper, "Owner" + have, have);
             int open = 27 + 9 * have;
-            for (ChestRole role : ChestRole.values()) {
+            for (ChestRole role : ChestRole.CHESTS) {
                 var chest = place(helper, owner, AT, role);
                 String what = "A " + role + " chest at level " + have;
                 helper.assertTrue(chest.inside().getContainerSize() == 54, what + " has " + chest.inside().getContainerSize() + " slots");

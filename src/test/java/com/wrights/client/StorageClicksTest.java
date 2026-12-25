@@ -68,8 +68,11 @@ class StorageClicksTest {
     void shiftRightClickOpensTheSettingsOfAnyContainerWhateverToolIsPicked() {
         // Tagged, untagged or one of the mod's own: the settings open; what they offer differs.
         assertEquals(Do.SETTINGS, StorageClicks.shiftUse(true, true, true));
-        assertEquals(java.util.List.of(ChestRole.values()), StorageClicks.roles(null));
-        assertEquals(java.util.List.of(ChestRole.SUPPLY), StorageClicks.roles(ChestRole.SUPPLY));
+        assertEquals(java.util.List.of(ChestRole.DUMP, ChestRole.STORAGE, ChestRole.SUPPLY, ChestRole.REQUEST), StorageClicks.roles(null, false));
+        assertEquals(java.util.List.of(ChestRole.SUPPLY), StorageClicks.roles(ChestRole.SUPPLY, false));
+        // A furnace can be any of the four, and a machine as well. A chest never can.
+        assertEquals(java.util.List.of(ChestRole.DUMP, ChestRole.STORAGE, ChestRole.SUPPLY, ChestRole.REQUEST, ChestRole.MACHINE), StorageClicks.roles(null, true));
+        assertEquals(java.util.List.of(ChestRole.SUPPLY), StorageClicks.roles(ChestRole.SUPPLY, true));
         // Not allowed yet: the player is told which research is missing, and nothing opens.
         assertEquals(Do.LOCKED, StorageClicks.shiftUse(true, true, false));
         // Not a container, or chest sorting is off on the server: the click is not taken at all.
@@ -135,5 +138,22 @@ class StorageClicksTest {
         // Move: only while the move is in hand, where Shift + right-click cancels it.
         assertEquals(true, StorageClicks.copyMidPick(false, true, false, true, false));
         assertEquals(false, StorageClicks.copyMidPick(false, true, false, false, true));
+    }
+
+    @Test
+    void theMachineRoleSaysWhereItCanBeSetAndNeverCallsAFurnaceAChest() {
+        Pick machine = Pick.of(ChestRole.MACHINE);
+        // On a furnace: a line of its own for tagging, the usual one for changing the role.
+        assertEquals("hud.wrights.storage_hint_tag_machine", StorageClicks.hint(machine, chest(null), true));
+        assertEquals("hud.wrights.storage_hint_change", StorageClicks.hint(machine, chest(ChestRole.STORAGE), true));
+        // On a chest a right-click sets nothing, and the line says why.
+        assertEquals("hud.wrights.storage_hint_not_machine", StorageClicks.hint(machine, chest(null), false));
+        assertEquals("hud.wrights.storage_hint_not_machine", StorageClicks.hint(machine, chest(ChestRole.STORAGE), false));
+        // A machine that is one already opens or shows its settings, as every tagged block does.
+        assertEquals("hud.wrights.storage_hint_open_remove", StorageClicks.hint(machine, chest(ChestRole.MACHINE), true));
+        // One of the mod's own chests keeps its own line, and every other role its usual one.
+        assertEquals("hud.wrights.storage_hint_fixed", StorageClicks.hint(machine, own(ChestRole.SUPPLY), false));
+        assertEquals("hud.wrights.storage_hint_tag", StorageClicks.hint(STORAGE, chest(null), true));
+        assertEquals("hud.wrights.storage_hint_tag", StorageClicks.hint(STORAGE, chest(null), false));
     }
 }

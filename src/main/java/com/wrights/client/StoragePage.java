@@ -462,7 +462,7 @@ final class StoragePage implements MenuPage {
     // ------------------------------------------------------------------ the rules of the picked chest
 
     private static boolean ruled(@Nullable StorageBoard.Row row) {
-        return row != null && row.role() == ChestRole.STORAGE && row.filter().ruled();
+        return row != null && (row.role() == ChestRole.STORAGE || row.role() == ChestRole.MACHINE) && row.filter().ruled();
     }
 
     /** "All ingots (14)" for a tag, "Gold Ingot" for an item. */

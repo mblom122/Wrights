@@ -212,6 +212,7 @@ public final class HelpTopics {
                     line("H", "help.wrights.chests.h1"),
                     line("P", "help.wrights.chests.p_roles"),
                     line("P", "help.wrights.chests.p_place"),
+                    line("P", "help.wrights.chests.p_machine"),
                     line("H", "help.wrights.chests.h2"),
                     line("P", "help.wrights.chests.p_label"),
                     line("P", "help.wrights.chests.p_rules"),

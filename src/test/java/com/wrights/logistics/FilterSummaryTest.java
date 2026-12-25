@@ -43,6 +43,13 @@ class FilterSummaryTest {
     }
 
     @Test
+    void aMachineSaysWhatGoesInLikeAStorageChest() {
+        assertEquals("Iron Ingot", text(ChestRole.MACHINE, ChestFilter.pick(List.of(IRON), List.of())));
+        assertEquals(text(ChestRole.STORAGE, ChestFilter.pick(List.of(IRON, GOLD, COPPER), List.of(ORES))),
+                text(ChestRole.MACHINE, ChestFilter.pick(List.of(IRON, GOLD, COPPER), List.of(ORES))));
+    }
+
+    @Test
     void namedItemsAreWrittenOutUpToTwoAndTheRestCounted() {
         assertEquals("Iron Ingot", text(ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of())));
         assertEquals("Iron Ingot, Gold Ingot", text(ChestRole.STORAGE, ChestFilter.remember(List.of(IRON, GOLD))));

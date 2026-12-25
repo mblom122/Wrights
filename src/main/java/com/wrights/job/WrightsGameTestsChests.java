@@ -96,7 +96,7 @@ public final class WrightsGameTestsChests {
         var owner = WrightsGameTestsStorage.player(helper, "Placer");
         var port = WrightsGameTestsStorage.port(helper, owner);
         StorageLedger ledger = StorageLedger.get(level.getServer());
-        ChestRole[] roles = ChestRole.values();
+        ChestRole[] roles = ChestRole.CHESTS.toArray(ChestRole[]::new);
         BlockPos[] spots = {FIRST, SECOND, THIRD, FIRST.above(2)};
         for (int i = 0; i < roles.length; i++) {
             place(helper, owner, spots[i], roles[i]);
@@ -290,7 +290,7 @@ public final class WrightsGameTestsChests {
         var tags = com.wrights.research.ResearchNode.CHEST_TAGS;
         var chests = com.wrights.research.ResearchNode.WRIGHTS_CHESTS;
         helper.assertTrue(chests.needs().equals(List.of(tags)) && tags.age() == 1 && chests.age() == 2, "The two projects are not in their places");
-        for (ChestRole role : ChestRole.values()) {
+        for (ChestRole role : ChestRole.CHESTS) {
             ItemStack stack = new ItemStack(ModBlocks.roleChest(role).get());
             helper.assertTrue(com.wrights.research.ResearchCrafting.nodeFor(stack) == chests && com.wrights.research.ResearchCrafting.lockedFor(owner, stack, null) == chests,
                     "A " + role + " chest can be made without the research");
@@ -309,7 +309,7 @@ public final class WrightsGameTestsChests {
         helper.assertTrue(ledger.tag(at(helper, SECOND)) == null, "A chest placed with only Chest Tags was tagged");
 
         research.finish(owner.getUUID(), chests);
-        for (ChestRole role : ChestRole.values()) {
+        for (ChestRole role : ChestRole.CHESTS) {
             helper.assertTrue(com.wrights.research.ResearchCrafting.lockedFor(owner, new ItemStack(ModBlocks.roleChest(role).get()), null) == null, "A " + role + " chest is locked after the research");
         }
         place(helper, owner, THIRD, ChestRole.REQUEST);

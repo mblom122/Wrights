@@ -32,6 +32,10 @@ class StorageAnswersTest {
     void aTagThatWasSetChangedOrRemovedIsSaid() {
         assertEquals("commands.wrights.storage.now_tagged", key(StorageEdits.answer(null, ChestRole.STORAGE)));
         assertEquals("commands.wrights.storage.now_role", key(StorageEdits.answer(ChestRole.STORAGE, ChestRole.SUPPLY)));
+        // A furnace is not called a chest.
+        assertEquals("commands.wrights.storage.now_machine", key(StorageEdits.answer(null, ChestRole.MACHINE)));
+        assertEquals("commands.wrights.storage.now_machine", key(StorageEdits.answer(ChestRole.STORAGE, ChestRole.MACHINE)));
+        assertEquals("commands.wrights.storage.now_role", key(StorageEdits.answer(ChestRole.MACHINE, ChestRole.STORAGE)));
         assertEquals("commands.wrights.storage.tag_removed", key(StorageEdits.answer(ChestRole.DUMP, null)));
         // The role the chest had already: nothing changed, nothing is said.
         assertNull(StorageEdits.answer(ChestRole.DUMP, ChestRole.DUMP));

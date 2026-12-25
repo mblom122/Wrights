@@ -74,14 +74,16 @@ final class StorageHud {
         StorageClicks.Aim aim = StorageTool.aim(minecraft.level, pos);
         // What wrights do with a chest of the picked role, in one sentence, over what the buttons do now.
         Component tip = pick.role() == null ? null : Component.translatable("hud.wrights.storage_role_tip_" + pick.role().id());
-        head(draw, middle, places.head(), block, tag, fixed != null, tip, hint(pick, aim, block));
+        boolean machine = StorageTool.machine(minecraft.level, pos);
+        head(draw, middle, places.head(), block, tag, fixed != null, tip, hint(pick, aim, block, machine));
         ChestRole[] roles = StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
             boolean selected = i == StorageTool.picked();
             ChestRole role = roles[i];
             // The roles a chest of the mod's own cannot have are dimmed, not locked: there is nothing to unlock.
-            boolean dimmed = fixed != null && role != fixed;
+            // Machine is dimmed the same way on a block that is none: a chest has no sides to feed.
+            boolean dimmed = fixed != null && role != fixed || role == ChestRole.MACHINE && !machine;
             draw.platform(x, places.row(), RADIUS, selected && !dimmed, dimmed);
             draw.hologram(StorageTool.icon(role), x, places.row(), 0.55F, selected && !dimmed, dimmed, i);
             float nameY = places.row() + RADIUS * HoldMenuLayout.SQUASH + 7;
@@ -123,8 +125,8 @@ final class StorageHud {
     }
 
     /** The line that names the buttons for what is picked and looked at. */
-    static Component hint(StorageClicks.Pick pick, StorageClicks.Aim aim, Component block) {
-        String key = StorageClicks.hint(pick, aim);
+    static Component hint(StorageClicks.Pick pick, StorageClicks.Aim aim, Component block, boolean machine) {
+        String key = StorageClicks.hint(pick, aim, machine);
         if (aim.fixed() != null && aim.tagged() != null) {
             return Component.translatable(key, block);
         }

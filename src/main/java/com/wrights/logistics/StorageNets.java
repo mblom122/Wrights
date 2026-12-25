@@ -46,6 +46,12 @@ public final class StorageNets {
         NEEDS_RESEARCH,
         /** The chest is one of the mod's own, which are a research project the player has not done. */
         NEEDS_CHESTS,
+        /** The item cannot be a machine's fuel: it does not burn, or burning it leaves something behind, as a bucket of lava does. */
+        NOT_FUEL,
+        /** The Machine role was asked for on a block that has no sides of its own for what goes in and comes out. */
+        NOT_MACHINE,
+        /** Feeding machines is a research project the player has not done. */
+        NEEDS_MACHINES,
         /** The player has bound no digital storage network with the controller. */
         NO_NETWORK,
         /** The player is in Spectator, and may look but change nothing. Refused without a message. */
@@ -99,6 +105,9 @@ public final class StorageNets {
         if (ItemAccess.at(level, pos) == null) {
             return Result.of(Outcome.NOT_STORAGE);
         }
+        if (role == ChestRole.MACHINE && !MachineAccess.is(level, pos)) {
+            return Result.of(Outcome.NOT_MACHINE);
+        }
         ChestRole fixed = com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
         if (fixed != null && fixed != role) {
             return Result.of(Outcome.ROLE_FIXED);
@@ -134,7 +143,7 @@ public final class StorageNets {
         ChestTag tag = new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), player.getUUID(),
                 home == null ? null : GlobalPos.of(level.dimension(), home.immutable()), role, kept.filter(),
                 old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label(),
-                kept.restRules(), kept.restLines());
+                kept.restRules(), kept.restLines(), old == null ? null : old.fuel());
         ledger.put(tag);
         // A remembering chest learns what is in it right away.
         ChestTag seen = StorageIndex.look(level.getServer(), ledger, spot);

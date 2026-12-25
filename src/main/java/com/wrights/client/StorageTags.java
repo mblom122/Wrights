@@ -115,8 +115,14 @@ final class StorageTags {
             lines.add(new Line(switch (tag.role()) {
                 case STORAGE -> Component.translatable("menu.wrights.filter_rules", summary);
                 case REQUEST -> Component.translatable("menu.wrights.wants_list", summary);
+                // "Feed: all raw materials, not Raw Gold", or that nothing is fed yet and what to do about it.
+                case MACHINE -> Component.translatable(tag.filter().rules().isEmpty() ? "menu.wrights.feed_nothing" : "menu.wrights.feed_list", summary);
                 default -> summary;
             }, HoloStyle.LIGHT_CYAN));
+        }
+        Component fuels = StorageTool.fuels(tag);
+        if (fuels != null && !tag.filter().rules().isEmpty()) {
+            lines.add(new Line(Component.translatable("menu.wrights.fuel_list", fuels), HoloStyle.LIGHT_CYAN));
         }
         return lines;
     }

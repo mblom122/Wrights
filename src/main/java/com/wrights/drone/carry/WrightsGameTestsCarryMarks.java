@@ -235,7 +235,7 @@ public final class WrightsGameTestsCarryMarks {
         ServerPlayer player = WrightsGameTestsCarry.carrier(helper, ENERGY);
         helper.setBlock(PORT, ModBlocks.WRIGHTPORT.get());
         ((WrightportBlockEntity) helper.getBlockEntity(PORT)).assignOwner(player.getUUID(), "Carry");
-        for (ChestRole role : ChestRole.values()) {
+        for (ChestRole role : ChestRole.CHESTS) {
             var block = ModBlocks.roleChest(role).get();
             helper.setBlock(TO, Blocks.AIR);
             helper.setBlock(AT, block.defaultBlockState().setValue(com.wrights.block.RoleChestBlock.FACING, Direction.EAST));

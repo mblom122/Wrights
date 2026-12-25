@@ -37,6 +37,8 @@ import com.wrights.schematic.SchematicLibrary;
  * from supply. Items go to a request that is short, else to storage set aside for them, else to storage
  * that already holds them, else to storage that takes anything. Nothing is moved from storage to storage.
  * <p>
+ * A machine comes last: what it has made is carried to storage, then it is fed from dump and storage chests.
+ * <p>
  * The owner's digital storage network, when they switched it on, counts as one more storage chest that takes
  * what its filter lets in, and a request is filled from it after every chest.
  */
@@ -78,7 +80,7 @@ public final class HaulPlanner {
         REFUSED.put(chest, now + REFUSED_TICKS);
     }
 
-    private static boolean refusing(ServerLevel level, GlobalPos chest) {
+    static boolean refusing(ServerLevel level, GlobalPos chest) {
         Long until = REFUSED.get(chest);
         if (until != null && until <= level.getGameTime()) {
             REFUSED.remove(chest);
@@ -254,7 +256,10 @@ public final class HaulPlanner {
                 }
             }
         }
-        return null;
+        // Then the machines: what they have made is carried out before more is put in.
+        Move machine = MachineFeed.fetch(ledger, level, net);
+        machine = machine != null ? machine : MachineFeed.feed(ledger, level, net);
+        return machine == null ? null : new Move(machine.source(), machine.target(), machine.item(), Math.min(machine.count(), carry));
     }
 
     /**

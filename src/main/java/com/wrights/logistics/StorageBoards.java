@@ -327,7 +327,7 @@ public final class StorageBoards {
             return done(player, found);
         }
         ChestTag tag = found.tag();
-        if (tag.role() != ChestRole.STORAGE || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
+        if (tag.role() != ChestRole.STORAGE && tag.role() != ChestRole.MACHINE || tag.filter().mode() != ChestFilter.Mode.PICK || BuiltInRegistries.ITEM.get(ask.item()) == Items.AIR) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         // A rule for the item, whichever way it decides, is taken away; without one a "Take" rule goes to the bottom.
@@ -342,6 +342,37 @@ public final class StorageBoards {
         return done(player, put(player, tag.withFilter(ChestFilter.rules(at >= 0 ? FilterRules.remove(rules, at) : FilterRules.add(rules, take)))));
     }
 
+    /**
+     * One change to what a machine is given as fuel: an item more at the end, one less, or the usual ones again.
+     * Only what burns and leaves nothing behind can be a fuel: see {@link MachineFeed#burns}.
+     */
+    public static Result fuel(ServerPlayer player, StoragePayloads.FuelEdit ask) {
+        Result found = mine(player, ask.pos());
+        if (!found.ok()) {
+            return done(player, found);
+        }
+        ChestTag tag = found.tag();
+        if (tag.role() != ChestRole.MACHINE) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        List<ResourceLocation> fuels = new ArrayList<>(tag.fuels());
+        ResourceLocation item = ask.item().orElse(null);
+        if (ask.action() == StoragePayloads.FuelEdit.ADD && item != null && !fuels.contains(item)
+                && !MachineFeed.burns(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(item)))) {
+            return done(player, Result.of(Outcome.NOT_FUEL));
+        }
+        boolean changed = switch (ask.action()) {
+            case StoragePayloads.FuelEdit.ADD -> item != null && !fuels.contains(item) && fuels.size() < ChestTag.MAX_FUELS && fuels.add(item);
+            case StoragePayloads.FuelEdit.REMOVE -> item != null && fuels.remove(item);
+            case StoragePayloads.FuelEdit.USUAL -> tag.fuel() != null;
+            default -> false;
+        };
+        if (!changed) {
+            return done(player, Result.of(Outcome.NO_TAG));
+        }
+        return done(player, put(player, tag.withFuel(ask.action() == StoragePayloads.FuelEdit.USUAL ? null : fuels)));
+    }
+
     /** One change to the rules of a storage chest's picked filter. */
     public static Result rule(ServerPlayer player, StoragePayloads.RuleEdit ask) {
         Result found = mine(player, ask.pos());
@@ -349,7 +380,7 @@ public final class StorageBoards {
             return done(player, found);
         }
         ChestTag tag = found.tag();
-        if (tag.role() != ChestRole.STORAGE || !tag.filter().ruled()) {
+        if (tag.role() != ChestRole.STORAGE && tag.role() != ChestRole.MACHINE || !tag.filter().ruled()) {
             return done(player, Result.of(Outcome.NO_TAG));
         }
         List<ChestFilter.Rule> rules = tag.filter().rules();

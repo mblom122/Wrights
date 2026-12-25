@@ -21,7 +21,7 @@ class AgesTest {
                 EnumSet.of(MODULES, SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS, KEEP_BLOCKS),
                 EnumSet.of(MIRROR, SCANNING, CHASSIS_RANGER, ROTOR_RANGER, FABRICATOR_RANGER, CORE_RANGER, KINETIC,
                         ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL, WRIGHTS_CHESTS, FORTUNE_1, SILK_TOUCH, STACK_UPGRADE_1),
-                EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL, CHEST_SPACE_1, FORTUNE_2, STACK_UPGRADE_2, HARVEST),
+                EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL, CHEST_SPACE_1, FORTUNE_2, STACK_UPGRADE_2, HARVEST, MACHINE_FEEDING),
                 EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
                         ADVANCED_ASSEMBLER, HOTTER_BURN_3, TEMPEST_SOLAR_PANEL, CARRY, CRYSTAL_GENERATOR, BEAM_LINKS, CHEST_SPACE_2, STACK_UPGRADE_3),
                 EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL, RESONANCE_OVERDRIVE, BEAM_LINKS_2, CHEST_SPACE_3, FORTUNE_3, TOOL_SLOT, STACK_UPGRADE_4));
@@ -58,6 +58,9 @@ class AgesTest {
         assertEquals(Branch.POWER, APEX_SOLAR_PANEL.branch());
         assertEquals(Branch.STORAGE, CHEST_TAGS.branch());
         assertEquals(Branch.STORAGE, WRIGHTS_CHESTS.branch());
+        assertEquals(Branch.STORAGE, MACHINE_FEEDING.branch());
+        assertEquals(3, MACHINE_FEEDING.age());
+        assertEquals(List.of(CHEST_TAGS), MACHINE_FEEDING.needs());
     }
 
     @Test
@@ -75,12 +78,16 @@ class AgesTest {
         assertEquals(2, WRIGHTS_CHESTS.age());
         assertTrue(CHEST_TAGS.needs().isEmpty());
         assertEquals(List.of(CHEST_TAGS), WRIGHTS_CHESTS.needs());
-        assertEquals(List.of(WRIGHTS_CHESTS), CHEST_TAGS.opens());
+        assertEquals(List.of(WRIGHTS_CHESTS, MACHINE_FEEDING), CHEST_TAGS.opens());
+        // Feeding machines needs tagging only, and waits for the Vector age.
+        assertFalse(MACHINE_FEEDING.available(ResearchSet.of(CHEST_TAGS), 2));
+        assertTrue(MACHINE_FEEDING.available(ResearchSet.of(CHEST_TAGS), 3));
+        assertFalse(MACHINE_FEEDING.available(ResearchSet.EMPTY, 5));
         assertTrue(CHEST_TAGS.available(ResearchSet.EMPTY, 1));
         assertFalse(WRIGHTS_CHESTS.available(ResearchSet.of(CHEST_TAGS), 1));
         assertTrue(WRIGHTS_CHESTS.available(ResearchSet.of(CHEST_TAGS), 2));
         assertFalse(WRIGHTS_CHESTS.available(ResearchSet.EMPTY, 5));
-        assertEquals(List.of(CHEST_TAGS, WRIGHTS_CHESTS), Group.STORAGE.nodes());
+        assertEquals(List.of(CHEST_TAGS, WRIGHTS_CHESTS, MACHINE_FEEDING), Group.STORAGE.nodes());
         assertTrue(slices().contains(Branch.STORAGE));
     }
 
@@ -120,7 +127,7 @@ class AgesTest {
     void threeQuartersAreRoundedUp() {
         assertEquals(6, Ages.needed(1, 75), "Of the eight that can be researched");
         assertEquals(13, Ages.needed(2, 75), "Of seventeen, with Stack Upgrade I");
-        assertEquals(10, Ages.needed(3, 75), "Of thirteen, with Chest Space I, Fortune II, Stack Upgrade II and Harvest Crystals");
+        assertEquals(11, Ages.needed(3, 75), "Of fourteen, with Chest Space I, Fortune II, Stack Upgrade II, Harvest Crystals and Machine Feeding");
         assertEquals(11, Ages.needed(4, 75), "Of fourteen, with Chest Space II and Stack Upgrade III");
         assertEquals(8, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));

@@ -57,7 +57,8 @@ public final class BlueprintNetwork {
         // 14: Digital storage on the Storage page, and what a tagged chest keeps unused is counted for the removal warning.
         // A chest there is sent with whether the digital storage sees it.
         // 15: The modules a player can fit are counted and chosen from.
-        PayloadRegistrar registrar = event.registrar("15");
+        // 16: The Machine role: a tagged machine is sent with its fuel list, and the list is edited from its settings.
+        PayloadRegistrar registrar = event.registrar("16");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -189,6 +190,8 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.label((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.RuleEdit.TYPE, StoragePayloads.RuleEdit.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.rule((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.FuelEdit.TYPE, StoragePayloads.FuelEdit.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.fuel((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.SortAsk.TYPE, StoragePayloads.SortAsk.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.sort((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageAsk.TYPE, StoragePayloads.PageAsk.STREAM_CODEC,

@@ -111,9 +111,12 @@ final class StorageClicks {
         return container && !control && !(shift && menuOpen);
     }
 
-    /** The roles the settings offer for a container: all four, or the one built into a chest of the mod's own. */
-    static java.util.List<ChestRole> roles(@Nullable ChestRole fixed) {
-        return fixed != null ? java.util.List.of(fixed) : java.util.List.of(ChestRole.values());
+    /**
+     * The roles the settings offer for a container: the four of a chest, or the one built into a chest of the mod's
+     * own, and Machine as well on a block that is one.
+     */
+    static java.util.List<ChestRole> roles(@Nullable ChestRole fixed, boolean machine) {
+        return fixed != null ? java.util.List.of(fixed) : machine ? java.util.List.of(ChestRole.values()) : ChestRole.CHESTS;
     }
 
     /** The role a right-click sets, when {@link #use} says TAG or CHANGE. */
@@ -130,6 +133,20 @@ final class StorageClicks {
             return Do.FIXED;
         }
         return aim.set() && !warned ? Do.WARN : Do.REMOVE;
+    }
+
+    /**
+     * The line that names the buttons, with the Machine role picked: on a block that is no machine it says so, since
+     * a right-click there sets nothing, and on one that is it does not call the block a chest.
+     *
+     * @param machine whether the block looked at can be a machine
+     */
+    static String hint(Pick pick, Aim aim, boolean machine) {
+        Do next = use(pick, aim);
+        if (pick.role() == ChestRole.MACHINE && aim.fixed() == null && (next == Do.TAG || next == Do.CHANGE)) {
+            return !machine ? "hud.wrights.storage_hint_not_machine" : next == Do.TAG ? "hud.wrights.storage_hint_tag_machine" : "hud.wrights.storage_hint_change";
+        }
+        return hint(pick, aim);
     }
 
     /** The language key of the line that names the buttons for this state. Its one argument, where it has one, is the role or the chest. */

@@ -69,7 +69,9 @@ public final class StorageBoard {
         if (!block.getNamespace().equals("wrights") || !block.getPath().endsWith("_chest")) {
             return null;
         }
-        return ChestRole.byId(block.getPath().substring(0, block.getPath().length() - "_chest".length()));
+        ChestRole role = ChestRole.byId(block.getPath().substring(0, block.getPath().length() - "_chest".length()));
+        // There is no chest with the Machine role built in: that one is for furnaces and the like.
+        return role != null && ChestRole.CHESTS.contains(role) ? role : null;
     }
 
     public record Total(ResourceLocation item, long count) {

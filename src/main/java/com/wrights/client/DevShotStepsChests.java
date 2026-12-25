@@ -52,6 +52,7 @@ final class DevShotStepsChests {
     private static final int BUILD_AT = 8;
     private static final int TAG_SHOTS = 18;
     private static final int TAG_EVERY = 20;
+    private static final int MACHINE_SHOTS = 16;
     private static final int PAGE_SHOTS = 19;
     private static final int BLOCK_SHOTS = 12;
     private static final int RESEARCH_SHOTS = 14;
@@ -118,8 +119,65 @@ final class DevShotStepsChests {
             own.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         }, () -> {
         }, () -> DevShots.burst(UPGRADE_SHOTS, 8, DevShotStepsChests::upgradeClicks)));
+        steps.put("chest_machine", new Step(DevShotStepsChests::machineScene, WrightsClientState::enterStorage,
+                () -> DevShots.burst(MACHINE_SHOTS, TAG_EVERY, DevShotStepsChests::machines)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
+    }
+
+    /**
+     * The tagging scene with two machines in it: a furnace that is fed raw materials but not raw gold, with raw iron
+     * and coal in a chest for it, and a blast furnace that has the role and no rules yet.
+     */
+    private static void machineScene(ServerPlayer player, BlockPos pos) {
+        scene(player, pos, true);
+        ServerLevel level = player.serverLevel();
+        chest(player, "ore", -3, 6, ChestRole.STORAGE, ChestFilter.rules(List.of(ChestFilter.Rule.take(ResourceLocation.parse("minecraft:raw_iron")),
+                ChestFilter.Rule.take(ResourceLocation.parse("minecraft:raw_gold")))), new ItemStack(Items.RAW_IRON, 24), new ItemStack(Items.RAW_GOLD, 9));
+        BlockPos smelter = base.offset(-2, 0, 4);
+        level.setBlockAndUpdate(smelter, Blocks.FURNACE.defaultBlockState());
+        CHESTS.put("smelter", smelter);
+        var fed = StorageNets.tag(player, level, smelter, ChestRole.MACHINE, ChestFilter.rules(List.of(
+                ChestFilter.Rule.not(ResourceLocation.parse("minecraft:raw_gold")), ChestFilter.Rule.takeTag(ResourceLocation.parse("c:raw_materials")))));
+        BlockPos empty = base.offset(0, 0, 4);
+        level.setBlockAndUpdate(empty, Blocks.BLAST_FURNACE.defaultBlockState());
+        CHESTS.put("blast", empty);
+        var bare = StorageNets.tag(player, level, empty, ChestRole.MACHINE, null);
+        player.getInventory().add(new ItemStack(Items.RAW_COPPER, 6));
+        player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 6));
+        player.teleportTo(level, base.getX() - 1.5D, base.getY(), base.getZ() + 1.3D, 0.0F, 12.0F);
+        WrightsMod.LOGGER.info("QA machines: scene, the furnace tagged {}, the blast furnace tagged {}", fed.ok() ? "ok" : fed.outcome(), bare.ok() ? "ok" : bare.outcome());
+    }
+
+    /** The machines as the player sees them: the text over them, the row of roles, their settings, and the furnace at work. */
+    private static void machines(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        switch (shot) {
+            case 3 -> look(-1.5D, 2.3D, 22.0F);
+            case 5 -> StorageTool.settings(CHESTS.get("smelter"));
+            case 8 -> {
+                minecraft.setScreen(null);
+                look(0.5D, 2.3D, 22.0F);
+            }
+            case 10 -> StorageTool.settings(CHESTS.get("blast"));
+            case 12 -> {
+                minecraft.setScreen(null);
+                look(-0.5D, 0.3D, 10.0F);
+            }
+            default -> {
+            }
+        }
+        DevShots.server((player, pos) -> {
+            ServerLevel level = player.serverLevel();
+            var furnace = (Container) level.getBlockEntity(CHESTS.get("smelter"));
+            var blast = (Container) level.getBlockEntity(CHESTS.get("blast"));
+            var ore = (Container) level.getBlockEntity(CHESTS.get("ore"));
+            WrightsMod.LOGGER.info("QA machines: shot {}, the furnace holds {} / {} / {}, the blast furnace {} / {} / {}, the ore chest {} raw iron and {} raw gold, ingots in chests {}",
+                    shot, furnace.getItem(0), furnace.getItem(1), furnace.getItem(2), blast.getItem(0), blast.getItem(1), blast.getItem(2),
+                    ore.countItem(Items.RAW_IRON), ore.countItem(Items.RAW_GOLD),
+                    CHESTS.values().stream().mapToInt(at -> level.getBlockEntity(at) instanceof Container chest && !(chest instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity)
+                            ? chest.countItem(Items.IRON_INGOT) : 0).sum());
+        });
     }
 
     /**
@@ -335,7 +393,7 @@ final class DevShotStepsChests {
         BlockPos home = base.offset(-3, 0, 3);
         level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
         ((WrightportBlockEntity) level.getBlockEntity(home)).assignOwner(player.getUUID(), player.getGameProfile().getName());
-        ChestRole[] roles = ChestRole.values();
+        ChestRole[] roles = ChestRole.CHESTS.toArray(ChestRole[]::new);
         for (int i = 0; i < roles.length; i++) {
             BlockPos at = base.offset(i - 1, 0, 3);
             var block = ModBlocks.roleChest(roles[i]).get();

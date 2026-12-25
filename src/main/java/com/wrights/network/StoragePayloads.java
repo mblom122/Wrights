@@ -124,9 +124,22 @@ public final class StoragePayloads {
      * @param other the second half of a double chest, when it has one
      * @param name  the name the player gave it, or empty
      */
-    public record TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more) {
+    public record TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more,
+            List<ResourceLocation> fuel) {
         public TagView {
             name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
+            // Only a machine has fuels. They are sent as they are used, the usual ones named too.
+            fuel = role != ChestRole.MACHINE ? List.of() : List.copyOf(fuel.size() > ChestTag.MAX_FUELS ? fuel.subList(0, ChestTag.MAX_FUELS) : fuel);
+        }
+
+        /** A tag of a chest, which has no fuels. */
+        public TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more) {
+            this(pos, other, role, filter, priority, name, more, List.of());
+        }
+
+        /** The tag as the client is sent it. */
+        public static TagView of(ChestTag tag) {
+            return new TagView(tag.pos().pos(), Optional.ofNullable(tag.other()), tag.role(), tag.filter(), tag.priority(), tag.name(), more(tag), tag.fuels());
         }
 
         /** A tag with nothing set beyond what is sent: no rules or lines kept unused from another role, and a plain label. */
@@ -139,7 +152,7 @@ public final class StoragePayloads {
          * request lines kept unused from another role, or a label with its own colour, icon or glow.
          */
         public static boolean more(ChestTag tag) {
-            return tag.restRules() != null || tag.restLines() != null || !tag.label().equals(com.wrights.logistics.ChestLabel.DEFAULT);
+            return tag.restRules() != null || tag.restLines() != null || tag.fuel() != null || !tag.label().equals(com.wrights.logistics.ChestLabel.DEFAULT);
         }
 
         static void write(FriendlyByteBuf buf, TagView value) {
@@ -154,13 +167,21 @@ public final class StoragePayloads {
             buf.writeVarInt(value.priority);
             buf.writeUtf(value.name, ChestTag.MAX_NAME);
             buf.writeBoolean(value.more);
+            if (value.role == ChestRole.MACHINE) {
+                buf.writeCollection(value.fuel, (out, item) -> out.writeResourceLocation(item));
+            }
         }
 
         static TagView read(FriendlyByteBuf buf) {
             BlockPos pos = buf.readBlockPos();
             Optional<BlockPos> other = buf.readOptional(in -> in.readBlockPos());
             ChestRole role = roleOf(buf.readByte());
-            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, readFilter(buf), buf.readVarInt(), buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean());
+            ChestFilter filter = readFilter(buf);
+            int priority = buf.readVarInt();
+            String name = buf.readUtf(ChestTag.MAX_NAME);
+            boolean more = buf.readBoolean();
+            List<ResourceLocation> fuel = role != ChestRole.MACHINE ? List.of() : buf.readList(in -> in.readResourceLocation());
+            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, filter, priority, name, more, fuel);
         }
     }
 
@@ -394,6 +415,32 @@ public final class StoragePayloads {
         public static RuleEdit toTag(GlobalPos pos, int index, ResourceLocation tag) {
             return new RuleEdit(pos, TO_TAG, index, 0, Optional.of(ChestFilter.Rule.takeTag(tag)));
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * One change to what a machine is given as fuel.
+     *
+     * @param action what to do; see the constants
+     * @param item   the fuel to add or to take away; none for {@link #USUAL}
+     */
+    public record FuelEdit(GlobalPos pos, int action, Optional<ResourceLocation> item) implements CustomPacketPayload {
+        public static final int ADD = 0;
+        public static final int REMOVE = 1;
+        /** Back to the fuels a machine has before the player marks any. */
+        public static final int USUAL = 2;
+        public static final Type<FuelEdit> TYPE = new Type<>(id("storage_fuel_edit"));
+        public static final StreamCodec<FriendlyByteBuf, FuelEdit> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.pos);
+                    buf.writeByte(value.action);
+                    buf.writeOptional(value.item, (out, item) -> out.writeResourceLocation(item));
+                },
+                buf -> new FuelEdit(buf.readGlobalPos(), buf.readByte(), buf.readOptional(in -> in.readResourceLocation())));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -54,7 +54,8 @@ public final class HaulRules {
                 case REST -> TARGET_REST;
                 default -> holds ? TARGET_HOLDING : TARGET_ANY;
             };
-            case DUMP, SUPPLY -> NOT_USED;
+            // A machine is fed by its own rules, never as a place to put things away.
+            case DUMP, SUPPLY, MACHINE -> NOT_USED;
         };
     }
 
@@ -67,8 +68,37 @@ public final class HaulRules {
             case DUMP -> 0;
             case STORAGE -> forRequest ? 1 : NOT_USED;
             case SUPPLY -> forRequest ? 2 : NOT_USED;
-            case REQUEST -> NOT_USED;
+            // What a machine has made is fetched by its own rule, from its output only.
+            case REQUEST, MACHINE -> NOT_USED;
         };
+    }
+
+    /**
+     * Where a machine is fed from: a dump chest first, then storage. Never a supply chest, whose items wait for
+     * builds, a request chest or another machine. Lower comes first, {@link #NOT_USED} never.
+     */
+    public static int feedRank(ChestRole role) {
+        return switch (role) {
+            case DUMP -> 0;
+            case STORAGE -> 1;
+            case SUPPLY, REQUEST, MACHINE -> NOT_USED;
+        };
+    }
+
+    /**
+     * Whether a wright may carry from a chest of one role to a chest of another: what {@link #sourceRank} and
+     * {@link #feedRank} allow, and from a machine only what it has made, to storage.
+     */
+    public static boolean carries(ChestRole from, ChestRole to) {
+        if (from == ChestRole.MACHINE) {
+            return to == ChestRole.STORAGE;
+        }
+        return to == ChestRole.MACHINE ? feedRank(from) != NOT_USED : sourceRank(from, to == ChestRole.REQUEST) != NOT_USED;
+    }
+
+    /** A slot of a machine is filled again when it holds at most this part of what it takes, so that a wright does not fly for one item. */
+    public static boolean refill(int held, int onTheWay, int limit) {
+        return held + onTheWay <= limit / 2;
     }
 
     /** A build takes from storage and supply chests, never from a dump or a request chest. */

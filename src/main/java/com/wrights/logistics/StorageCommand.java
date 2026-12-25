@@ -61,6 +61,12 @@ public final class StorageCommand {
                                                 .executes(context -> tag(context, ChestRole.DUMP, ChestFilter.any())))
                                         .then(filtered("storage", ChestRole.STORAGE))
                                         .then(filtered("supply", ChestRole.SUPPLY))
+                                        // A furnace or another machine. What it is fed is set with "pick"; bare, it keeps what it has.
+                                        .then(Commands.literal("machine")
+                                                .executes(context -> tag(context, ChestRole.MACHINE, null))
+                                                .then(Commands.literal("pick")
+                                                        .then(Commands.argument("items", StringArgumentType.greedyString())
+                                                                .executes(context -> tag(context, ChestRole.MACHINE, picked(StringArgumentType.getString(context, "items")))))))
                                         .then(Commands.literal("request")
                                                 .executes(context -> tag(context, ChestRole.REQUEST, null))
                                                 .then(Commands.argument("item", ItemArgument.item(items))

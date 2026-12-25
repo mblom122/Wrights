@@ -94,4 +94,48 @@ class HaulRulesTest {
         assertEquals(List.of("request", "locked first", "locked second", "locked low", "any"),
                 chests.stream().map(Chest::name).toList());
     }
+
+    @Test
+    void aMachineIsNeverAPlaceToPutThingsAwayOrToFetchThemFromForARequest() {
+        for (ChestFilter.Match match : ChestFilter.Match.values()) {
+            assertEquals(HaulRules.NOT_USED, HaulRules.targetRank(ChestRole.MACHINE, match, true, 64));
+        }
+        assertEquals(HaulRules.NOT_USED, HaulRules.sourceRank(ChestRole.MACHINE, true));
+        assertEquals(HaulRules.NOT_USED, HaulRules.sourceRank(ChestRole.MACHINE, false));
+        assertEquals(false, HaulRules.feedsBuilds(ChestRole.MACHINE));
+    }
+
+    @Test
+    void aMachineIsFedFromDumpThenStorageAndNeverFromSupplyRequestOrAnotherMachine() {
+        assertTrue(HaulRules.feedRank(ChestRole.DUMP) < HaulRules.feedRank(ChestRole.STORAGE));
+        for (ChestRole role : new ChestRole[] {ChestRole.SUPPLY, ChestRole.REQUEST, ChestRole.MACHINE}) {
+            assertEquals(HaulRules.NOT_USED, HaulRules.feedRank(role), role.id());
+        }
+    }
+
+    @Test
+    void whatMayBeCarriedBetweenTwoRoles() {
+        // Into a machine from a dump or storage; out of it to storage only.
+        assertTrue(HaulRules.carries(ChestRole.DUMP, ChestRole.MACHINE) && HaulRules.carries(ChestRole.STORAGE, ChestRole.MACHINE));
+        assertTrue(!HaulRules.carries(ChestRole.SUPPLY, ChestRole.MACHINE) && !HaulRules.carries(ChestRole.REQUEST, ChestRole.MACHINE)
+                && !HaulRules.carries(ChestRole.MACHINE, ChestRole.MACHINE));
+        assertTrue(HaulRules.carries(ChestRole.MACHINE, ChestRole.STORAGE));
+        for (ChestRole to : new ChestRole[] {ChestRole.DUMP, ChestRole.SUPPLY, ChestRole.REQUEST}) {
+            assertTrue(!HaulRules.carries(ChestRole.MACHINE, to), to.id());
+        }
+        // Between chests as it always was.
+        assertTrue(HaulRules.carries(ChestRole.DUMP, ChestRole.STORAGE) && HaulRules.carries(ChestRole.DUMP, ChestRole.REQUEST));
+        assertTrue(HaulRules.carries(ChestRole.STORAGE, ChestRole.REQUEST) && HaulRules.carries(ChestRole.SUPPLY, ChestRole.REQUEST));
+        assertTrue(!HaulRules.carries(ChestRole.STORAGE, ChestRole.STORAGE) && !HaulRules.carries(ChestRole.SUPPLY, ChestRole.STORAGE)
+                && !HaulRules.carries(ChestRole.REQUEST, ChestRole.STORAGE) && !HaulRules.carries(ChestRole.REQUEST, ChestRole.REQUEST));
+    }
+
+    @Test
+    void aSlotOfAMachineIsFilledAgainAtHalfAStackOrLess() {
+        assertTrue(HaulRules.refill(0, 0, 64) && HaulRules.refill(32, 0, 64) && HaulRules.refill(8, 24, 64));
+        assertTrue(!HaulRules.refill(33, 0, 64) && !HaulRules.refill(20, 13, 64) && !HaulRules.refill(64, 0, 64));
+        // Things that stack to sixteen, and to one.
+        assertTrue(HaulRules.refill(8, 0, 16) && !HaulRules.refill(9, 0, 16));
+        assertTrue(HaulRules.refill(0, 0, 1) && !HaulRules.refill(1, 0, 1) && !HaulRules.refill(0, 1, 1));
+    }
 }

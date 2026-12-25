@@ -30,6 +30,8 @@ record ResearchPicture(String tool, String item) {
             case SILK_TOUCH -> item("silk_touch_module");
             case TOOL_SLOT -> tool("ore");
             case CHEST_TAGS -> tool("box");
+            // In on one side and out on the other.
+            case MACHINE_FEEDING -> tool("swap");
             case WRIGHTS_CHESTS, CHEST_SPACE_1, CHEST_SPACE_2, CHEST_SPACE_3, STACK_UPGRADE_1, STACK_UPGRADE_2, STACK_UPGRADE_3, STACK_UPGRADE_4 -> item("storage_chest");
             case MODULES -> item("controller");
             case ASSEMBLER_FAST_1, ASSEMBLER_FAST_2 -> item("basic_assembler");

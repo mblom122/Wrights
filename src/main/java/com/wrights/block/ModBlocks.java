@@ -81,7 +81,7 @@ public final class ModBlocks {
     }
 
     /** The Dump, Storage, Supply and Request Chests, in the order of {@link com.wrights.logistics.ChestRole}, and their items. */
-    public static final java.util.List<DeferredBlock<RoleChestBlock>> ROLE_CHESTS = java.util.Arrays.stream(com.wrights.logistics.ChestRole.values())
+    public static final java.util.List<DeferredBlock<RoleChestBlock>> ROLE_CHESTS = com.wrights.logistics.ChestRole.CHESTS.stream()
             .map(role -> BLOCKS.register(role.id() + "_chest", () -> new RoleChestBlock(role, BlockBehaviour.Properties.of()))).toList();
     public static final java.util.List<DeferredItem<BlockItem>> ROLE_CHEST_ITEMS = ROLE_CHESTS.stream()
             .map(block -> ModItems.ITEMS.register(block.getId().getPath(), () -> (BlockItem) new com.wrights.item.RoleChestItem(block.get(), new Item.Properties()))).toList();

@@ -62,6 +62,7 @@ record ChestLabelBar(int x, int y, int w) {
                 // Nothing to set: the line says what wrights do with such a chest.
                 case DUMP -> new Takes("hud.wrights.storage_role_tip_dump", null, null);
                 case SUPPLY -> new Takes("hud.wrights.storage_role_tip_supply", null, null);
+                case MACHINE -> new Takes(listed ? "menu.wrights.feed_list" : "menu.wrights.feed_nothing", "menu.wrights.feed_button", "menu.wrights.feed_tip");
             };
         }
     }

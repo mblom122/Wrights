@@ -222,13 +222,20 @@ public final class HaulFleet {
         }
         ItemAccess access = source == null || !ChestSpots.loaded(level, trip.source().pos()) ? null : ItemAccess.at(level, trip.source().pos());
         // The digital network takes what a storage chest would.
-        boolean forRequest = target != null ? target.role() == ChestRole.REQUEST : false;
         boolean known = target != null || DigitalStore.at(server, ledger, level, trip.port(), trip.target()) != null;
         // The tags may have changed since the haul was planned. An untagged chest is never opened.
-        if (access == null || !known || HaulRules.sourceRank(source.role(), forRequest) == HaulRules.NOT_USED) {
+        if (access == null || !known || !HaulRules.carries(source.role(), target != null ? target.role() : ChestRole.STORAGE)) {
             return false;
         }
-        int want = trip.count();
+        boolean machine = source.role() == ChestRole.MACHINE;
+        if (machine) {
+            // What a machine has made cannot be put back into it, so the port is asked before anything is taken.
+            if (!port.energyStorage().canPay(WrightsConfig.haulEnergy(trip.count()))) {
+                return false;
+            }
+            MachineFeed.take(level, source, trip);
+        }
+        int want = machine ? 0 : trip.count();
         for (int slot = 0; slot < access.slots() && want > 0; slot++) {
             // A slot gives a stack at a time, and one of the mod's own chests may hold more than one in a slot.
             while (want > 0 && access.stack(slot).is(trip.item())) {
@@ -245,7 +252,7 @@ public final class HaulFleet {
             StorageIndex.look(server, ledger, trip.source());
             return false;
         }
-        if (!port.energyStorage().consume(WrightsConfig.haulEnergy(trip.carried()))) {
+        if (!port.energyStorage().consume(WrightsConfig.haulEnergy(trip.carried())) && !machine) {
             // The port ran out of energy on the way. Everything goes straight back in.
             putBack(trip, access);
         }
@@ -370,6 +377,18 @@ public final class HaulFleet {
             StorageIndex.look(server, ledger, pos);
             return;
         }
+        if (chest.role() == ChestRole.MACHINE) {
+            // Into its own sides only, and nothing is ever returned to a machine: what it made does not go back in.
+            int had = trip.carried();
+            if (asTarget) {
+                MachineFeed.put(level, chest, trip);
+                StorageIndex.look(server, ledger, pos);
+                if (trip.carried() == had) {
+                    HaulPlanner.refused(pos, level.getGameTime());
+                }
+            }
+            return;
+        }
         int before = trip.carried();
         for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
             ItemStack stack = cargo.next();
@@ -384,7 +403,7 @@ public final class HaulFleet {
                     case REQUEST -> (int) Math.max(0L, chest.filter().wanted(
                             net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())) - access.count(stack.getItem()));
                     case STORAGE -> Integer.MAX_VALUE;
-                    case DUMP, SUPPLY -> 0;
+                    case DUMP, SUPPLY, MACHINE -> 0;
                 };
             }
             if (insert(access, stack, allowed)) {
@@ -424,8 +443,10 @@ public final class HaulFleet {
             trip.phase(HaulTrip.Phase.TO_TARGET);
             return true;
         }
-        if (!trip.tried().contains(trip.source()) && (ledger.tag(trip.source()) != null
-                || DigitalStore.at(level.getServer(), ledger, level, trip.port(), trip.source()) != null)) {
+        ChestTag from = ledger.tag(trip.source());
+        // Never back to a machine: what it made does not go in again.
+        if (!trip.tried().contains(trip.source()) && (from != null && from.role() != ChestRole.MACHINE
+                || from == null && DigitalStore.at(level.getServer(), ledger, level, trip.port(), trip.source()) != null)) {
             trip.phase(HaulTrip.Phase.BACK);
             return true;
         }

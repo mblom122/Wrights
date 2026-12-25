@@ -306,4 +306,32 @@ class StoragePayloadsTest {
         assertEquals("Sand pit", sent(StoragePayloads.Tags.STREAM_CODEC, new StoragePayloads.Tags(List.of(
                 new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, "Sand pit")))).tags().getFirst().name());
     }
+
+    @Test
+    void aMachinesTagArrivesWithWhatItIsFedAndWhatItBurnsAndAChestsHasNoFuels() {
+        var feed = ChestFilter.rules(List.of(ChestFilter.Rule.takeTag(ORES), ChestFilter.Rule.not(IRON)));
+        var tags = new StoragePayloads.Tags(List.of(
+                new StoragePayloads.TagView(POS, Optional.empty(), ChestRole.MACHINE, feed, 1, "Smelter", false, List.of(COAL, IRON)),
+                // No fuel at all, and a chest in between, so that what follows a machine is still read right.
+                new StoragePayloads.TagView(POS.above(), Optional.empty(), ChestRole.MACHINE, ChestFilter.rules(List.of()), 0, "", true, List.of()),
+                new StoragePayloads.TagView(POS.below(), Optional.of(POS.east()), ChestRole.STORAGE, ChestFilter.any(), 0, "After", false, List.of(COAL)),
+                new StoragePayloads.TagView(POS.north(), Optional.empty(), ChestRole.MACHINE, feed, -2, "Last", false, List.of(COAL))));
+        var back = sent(StoragePayloads.Tags.STREAM_CODEC, tags).tags();
+        assertEquals(tags.tags(), back);
+        assertEquals(List.of(COAL, IRON), back.get(0).fuel());
+        assertEquals(feed.rules(), back.get(0).filter().rules());
+        assertEquals(List.of(), back.get(1).fuel());
+        assertEquals(List.of(), back.get(2).fuel(), "A chest has no fuels, whatever it was made with");
+        assertEquals("Last", back.get(3).name());
+    }
+
+    @Test
+    void everyChangeToAMachinesFuelsArrives() {
+        var pos = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, POS);
+        for (var ask : List.of(new StoragePayloads.FuelEdit(pos, StoragePayloads.FuelEdit.ADD, Optional.of(COAL)),
+                new StoragePayloads.FuelEdit(pos, StoragePayloads.FuelEdit.REMOVE, Optional.of(IRON)),
+                new StoragePayloads.FuelEdit(pos, StoragePayloads.FuelEdit.USUAL, Optional.empty()))) {
+            assertEquals(ask, sent(StoragePayloads.FuelEdit.STREAM_CODEC, ask));
+        }
+    }
 }

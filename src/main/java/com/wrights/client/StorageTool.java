@@ -27,7 +27,7 @@ import com.wrights.sound.ModSounds;
  */
 public final class StorageTool {
     /** The row of roles, left to right. The last one, null, takes the tag away. */
-    static final ChestRole[] ROLES = {ChestRole.DUMP, ChestRole.STORAGE, ChestRole.SUPPLY, ChestRole.REQUEST, null};
+    static final ChestRole[] ROLES = {ChestRole.DUMP, ChestRole.STORAGE, ChestRole.SUPPLY, ChestRole.REQUEST, ChestRole.MACHINE, null};
     /** The same click is not sent again sooner than this. A held button repeats it. */
     private static final long REPEAT_MILLIS = 400L;
 
@@ -349,6 +349,20 @@ public final class StorageTool {
         PacketDistributor.sendToServer(new StoragePayloads.SetRole(pos, role));
     }
 
+    /** Whether the block is a machine, which alone can have the Machine role: it has sides of its own for what goes in and comes out. */
+    static boolean machine(@Nullable Level level, BlockPos pos) {
+        return level != null && com.wrights.logistics.MachineAccess.is(level, pos);
+    }
+
+    /** What a machine burns, in a line: "Coal, Charcoal". Null for a tag that is no machine's, or a machine that is given no fuel. */
+    @Nullable
+    static Component fuels(StoragePayloads.TagView tag) {
+        if (tag.role() != ChestRole.MACHINE || tag.fuel().isEmpty()) {
+            return null;
+        }
+        return Component.literal(String.join(", ", tag.fuel().stream().map(StorageTool::itemName).toList()));
+    }
+
     /** The colour of a role, also of "No tag" (null). */
     static int color(@Nullable ChestRole role) {
         if (role == null) {
@@ -359,6 +373,7 @@ public final class StorageTool {
             case STORAGE -> 0xFFF5D04A;
             case SUPPLY -> 0xFF5FE08A;
             case REQUEST -> 0xFF39D5F0;
+            case MACHINE -> 0xFFFF9A4A;
         };
     }
 
@@ -372,6 +387,7 @@ public final class StorageTool {
             case STORAGE -> "box";
             case SUPPLY -> "cube";
             case REQUEST -> "copy";
+            case MACHINE -> "swap";
         };
     }
 
@@ -382,6 +398,7 @@ public final class StorageTool {
             case STORAGE -> "\u25A0";
             case SUPPLY -> "\u25B2";
             case REQUEST -> "\u25C6";
+            case MACHINE -> "\u25CF";
         };
     }
 
