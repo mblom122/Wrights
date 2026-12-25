@@ -94,7 +94,7 @@ public final class WrightsGameTestsAway {
     }
 
     /** Starts when a thing that is dropped here can be found again. In a chunk that is not all up yet it is there, but no search finds it. */
-    private static void whenDropsAreSeen(GameTestHelper helper, Runnable test) {
+    static void whenDropsAreSeen(GameTestHelper helper, Runnable test) {
         var level = helper.getLevel();
         helper.startSequence().thenWaitUntil(() -> {
             for (BlockPos corner : List.of(new BlockPos(-2, 1, -2), new BlockPos(6, 1, -2), new BlockPos(-2, 1, 6), new BlockPos(6, 1, 6), new BlockPos(1, 1, 1))) {

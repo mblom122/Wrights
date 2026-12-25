@@ -228,6 +228,33 @@ public final class WrightsGameTestsModules {
 
     @GameTest(template = "test_empty")
     public static void modulesSurviveTripsAndABrokenPort(GameTestHelper helper) {
+        WrightsGameTestsAway.whenDropsAreSeen(helper, () -> modulesSurviveTripsAndABrokenPortNow(helper));
+    }
+
+    /** A port that is broken where the chunk is not all up yet: no search finds the drop then, but it is there with its wright and module, and is seen later. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aPortBrokenInASleepingChunkKeepsItsModules(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = helper.absolutePos(new net.minecraft.core.BlockPos(0, 1, 0)).offset(4_000, 0, 0);
+        var pos = new net.minecraft.core.BlockPos((at.getX() & ~15) + 8, at.getY(), (at.getZ() & ~15) + 8);
+        var chunk = new net.minecraft.world.level.ChunkPos(pos);
+        level.getChunk(pos);
+        level.setBlockAndUpdate(pos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        ((com.wrights.block.WrightportBlockEntity) level.getBlockEntity(pos)).setSwarm(Swarm.EMPTY.addWright(fitted(1), null));
+        java.util.function.IntSupplier seen = () -> (int) level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(6)).stream()
+                .flatMap(item -> Swarm.from(item.getItem()).units().stream()).filter(unit -> WrightModules.of(unit).equals(WrightModules.of(fitted(1)))).count();
+        level.destroyBlock(pos, true);
+        helper.assertTrue(seen.getAsInt() == 0, "The chunk is awake, so this shows nothing");
+        level.setChunkForced(chunk.x, chunk.z, true);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(seen.getAsInt() == 1, "Seen: " + seen.getAsInt());
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(6)).forEach(net.minecraft.world.entity.Entity::discard);
+            level.setChunkForced(chunk.x, chunk.z, false);
+        });
+    }
+
+    private static void modulesSurviveTripsAndABrokenPortNow(GameTestHelper helper) {
         online(helper, player -> {
             var assembler = assembler(helper, player);
             var port = port(helper, player);

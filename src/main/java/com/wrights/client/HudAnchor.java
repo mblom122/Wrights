@@ -51,6 +51,21 @@ public final class HudAnchor {
         return Mth.clamp(hotbarLeft(screen) + (HOTBAR_WIDTH - size) / 2, 2, Math.max(2, screen - size - 2));
     }
 
+    /**
+     * How high the bars at the bottom have to count for the game's short message to stand clear of a panel. The game centres
+     * the message 9 over the bars, and never lower than 68 from the bottom.
+     *
+     * @param bars how high they are
+     * @param top  of the panel, or -1 when there is none
+     */
+    static int messageHeight(int screen, int bars, int top, int bottom) {
+        int middle = screen - Math.max(bars + 9, 68);
+        if (top < 0 || middle + 7 <= top || middle - 6 >= bottom || top < 14) {
+            return bars;
+        }
+        return screen - top - 2;
+    }
+
     public static int hintSpot() {
         return Mth.clamp(WrightsClientConfig.HUD_HINT.get(), TOP, CUSTOM);
     }

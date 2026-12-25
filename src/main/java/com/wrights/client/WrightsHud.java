@@ -33,8 +33,33 @@ public final class WrightsHud {
     private WrightsHud() {
     }
 
+    /** Top and bottom of the panel over the hotbar as it was last drawn, or -1. */
+    private static int panelTop = -1;
+    private static int panelBottom = -1;
+    private static int heightBefore = -1;
+
+    /** The game writes its short messages where that panel is. While the panel shows, they go right above it. */
+    @SubscribeEvent
+    public static void onMessage(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
+        if (event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE)) {
+            var gui = Minecraft.getInstance().gui;
+            heightBefore = gui.leftHeight;
+            gui.leftHeight = HudAnchor.messageHeight(event.getGuiGraphics().guiHeight(), Math.max(gui.leftHeight, gui.rightHeight), panelTop, panelBottom);
+        }
+    }
+
+    @SubscribeEvent
+    public static void afterMessage(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post event) {
+        if (heightBefore >= 0 && event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE)) {
+            Minecraft.getInstance().gui.leftHeight = heightBefore;
+            heightBefore = -1;
+        }
+    }
+
     @SubscribeEvent
     public static void onHud(RenderGuiEvent.Post event) {
+        panelTop = -1;
+        panelBottom = -1;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui) {
             return;
@@ -256,6 +281,8 @@ public final class WrightsHud {
                 || stackY + stackHeight / 2 > graphics.guiHeight() / 2);
         int taskY = helpAbove ? stackY + detailHeight + 4 : stackY;
         int detailTop = helpAbove ? stackY : stackY + taskH + 4;
+        panelTop = stackY;
+        panelBottom = stackY + stackHeight;
         graphics.fill(taskX, taskY, taskX + taskWidth, taskY + taskH, 0xC0101822);
         graphics.fill(taskX, taskY, taskX + 2, taskY + taskH, WrightsUi.COPPER);
         graphics.drawString(minecraft.font, task, taskX + 8, taskY + 3, WrightsUi.COPPER, false);
