@@ -47,6 +47,9 @@ public final class MachineAccess {
     }
 
     /** Whether the block at {@code pos} is a machine: it has sides of its own for what goes in and what comes out. */
+    /** Mods whose blocks are parts of a digital storage network: none of them is offered the Machine role. */
+    private static final java.util.Set<String> NOT_MACHINES = java.util.Set.of("ae2", "refinedstorage");
+
     public static boolean is(Level level, BlockPos pos) {
         return at(level, pos) != null;
     }
@@ -60,6 +63,11 @@ public final class MachineAccess {
         BlockState state = level.getBlockState(pos);
         BlockEntity entity = level.getBlockEntity(pos);
         if (state.isAir() || state.getBlock() instanceof ChestBlock || entity instanceof RoleChestBlockEntity) {
+            return null;
+        }
+        if (NOT_MACHINES.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace())) {
+            // A block of a storage network is no machine here: its sides lead into the network, and what a wright
+            // put in on one could come out on another for ever.
             return null;
         }
         if (entity instanceof WorldlyContainer worldly && Arrays.equals(sorted(worldly.getSlotsForFace(Direction.UP)), sorted(worldly.getSlotsForFace(Direction.DOWN)))) {

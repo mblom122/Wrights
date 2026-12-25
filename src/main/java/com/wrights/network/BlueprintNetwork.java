@@ -58,7 +58,8 @@ public final class BlueprintNetwork {
         // A chest there is sent with whether the digital storage sees it.
         // 15: The modules a player can fit are counted and chosen from.
         // 16: The Machine role: a tagged machine is sent with its fuel list, and the list is edited from its settings.
-        PayloadRegistrar registrar = event.registrar("16");
+        // 17: The Storage page is sent what waits at the port because no chest took it, and can ask to take it.
+        PayloadRegistrar registrar = event.registrar("17");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -206,6 +207,8 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.want((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageDigital.TYPE, StoragePayloads.PageDigital.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.digital((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.PageHeld.TYPE, StoragePayloads.PageHeld.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.takeHeld((ServerPlayer) context.player(), payload)));
         registrar.playToClient(StoragePayloads.PageView.TYPE, StoragePayloads.PageView.STREAM_CODEC, BlueprintNetwork::clientStoragePage);
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);

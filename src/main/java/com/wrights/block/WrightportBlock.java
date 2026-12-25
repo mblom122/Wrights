@@ -241,6 +241,8 @@ public class WrightportBlock extends BaseEntityBlock {
         if (!isUpper(state) && !state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
             com.wrights.job.DroneFleet.strandFromDock(server, pos);
             WrightLedger.get(server.getServer()).forget(server.dimension(), pos);
+            // What waited here because no chest took it falls with the port, as what lies in a broken chest does.
+            com.wrights.logistics.HeldCargo.spill(server, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

@@ -499,9 +499,11 @@ public final class StoragePayloads {
      * @param wrights  wrights of the port
      * @param totals   one page of the net's items counted together
      * @param noRoom   what waits in a dump chest and no chest takes
+     * @param held     what waits at the port itself: a wright carried it and no chest took it
      */
     public record PageView(Optional<GlobalPos> port, boolean personal, List<GlobalPos> nets, List<StorageBoard.Row> rows, int carrying, int wrights,
-            List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom, Optional<StorageBoard.Digital> digital) implements CustomPacketPayload {
+            List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom, Optional<StorageBoard.Digital> digital,
+            List<StorageBoard.Stuck> held) implements CustomPacketPayload {
         public static final Type<PageView> TYPE = new Type<>(id("storage_page_view"));
         public static final StreamCodec<FriendlyByteBuf, PageView> STREAM_CODEC = StreamCodec.of(PageView::write, PageView::read);
 
@@ -510,6 +512,13 @@ public final class StoragePayloads {
             rows = List.copyOf(rows.subList(0, Math.min(StorageBoard.MAX_ROWS, rows.size())));
             totals = List.copyOf(totals.subList(0, Math.min(StorageBoard.TOTALS_PER_PAGE, totals.size())));
             noRoom = List.copyOf(noRoom.subList(0, Math.min(StorageBoard.MAX_NO_ROOM, noRoom.size())));
+            held = List.copyOf(held.subList(0, Math.min(StorageBoard.MAX_NO_ROOM, held.size())));
+        }
+
+        /** A net with nothing waiting at its port. */
+        public PageView(Optional<GlobalPos> port, boolean personal, List<GlobalPos> nets, List<StorageBoard.Row> rows, int carrying, int wrights,
+                List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom, Optional<StorageBoard.Digital> digital) {
+            this(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital, List.of());
         }
 
         /** A net without a digital storage network. */
@@ -557,6 +566,11 @@ public final class StoragePayloads {
                 out.writeVarInt(digital.priority());
                 out.writeBoolean(digital.reachable());
             });
+            buf.writeVarInt(value.held.size());
+            for (StorageBoard.Stuck stuck : value.held) {
+                buf.writeResourceLocation(stuck.item());
+                buf.writeVarLong(stuck.count());
+            }
         }
 
         private static PageView read(FriendlyByteBuf buf) {
@@ -597,7 +611,12 @@ public final class StoragePayloads {
             }
             Optional<StorageBoard.Digital> digital = buf.readOptional(in -> new StorageBoard.Digital(in.readGlobalPos(), in.readResourceLocation(),
                     in.readBoolean(), in.readVarInt(), in.readBoolean()));
-            return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital);
+            count = Math.min(StorageBoard.MAX_NO_ROOM, buf.readVarInt());
+            List<StorageBoard.Stuck> held = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                held.add(new StorageBoard.Stuck(readId(buf), buf.readVarLong()));
+            }
+            return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital, held);
         }
 
         @Override
@@ -671,6 +690,19 @@ public final class StoragePayloads {
                     buf.writeVarInt(value.value);
                 },
                 buf -> new PageDigital(buf.readGlobalPos(), buf.readByte(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Asks for what waits at one of the player's placed ports, into their inventory as far as it has room. */
+    public record PageHeld(GlobalPos port) implements CustomPacketPayload {
+        public static final Type<PageHeld> TYPE = new Type<>(id("storage_page_held"));
+        public static final StreamCodec<FriendlyByteBuf, PageHeld> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> buf.writeGlobalPos(value.port),
+                buf -> new PageHeld(buf.readGlobalPos()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -67,6 +67,7 @@ public final class HaulPlanner {
         REFUSED.clear();
         DigitalStore.reset();
         DigitalSeen.reset();
+        MachineFeed.reset();
         cursor = 0;
     }
 
@@ -78,6 +79,11 @@ public final class HaulPlanner {
     /** Notes that this chest took nothing from a wright that was sent to it. */
     static void refused(GlobalPos chest, long now) {
         REFUSED.put(chest, now + REFUSED_TICKS);
+    }
+
+    /** Forgets that this chest took nothing: a player has just had it open, and may have made room. */
+    static void forgive(GlobalPos chest) {
+        REFUSED.remove(chest);
     }
 
     static boolean refusing(ServerLevel level, GlobalPos chest) {
@@ -205,6 +211,24 @@ public final class HaulPlanner {
     @Nullable
     public static Move next(MinecraftServer server, StorageLedger ledger, ServerLevel level, StorageNet net, int carry) {
         Collection<HaulTrip> trips = ledger.trips();
+        GlobalPos home = net.key().port();
+        // What waits at the port because no chest took it goes first of all, and while a kind waits there no
+        // other haul of that kind starts: it cannot pile up.
+        Set<Item> waiting = new java.util.LinkedHashSet<>();
+        for (ItemStack stack : ledger.held(home)) {
+            waiting.add(stack.getItem());
+        }
+        for (Item item : waiting) {
+            int there = ledger.heldCount(home, item) - Reservation.taken(trips, home, item);
+            Target target = there <= 0 ? null : target(ledger, level, net, item, Set.of(), null);
+            if (target != null) {
+                UUID owner = level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port ? port.owner() : null;
+                return new Move(HeldCargo.tag(home, owner), target.chest(), item, Math.min(Math.min(there, target.room()), carry));
+            }
+        }
+        if (HeldCargo.full(ledger, home)) {
+            return null;
+        }
         DigitalStore.Spot digital = DigitalStore.of(server, ledger, level, net.key().port());
         // A request that is short comes first, and may also be filled from storage and supply.
         for (ChestTag request : ordered(net.withRole(ChestRole.REQUEST))) {
@@ -214,7 +238,7 @@ public final class HaulPlanner {
             StorageIndex.Entry held = StorageIndex.of(request.pos());
             for (Map.Entry<ResourceLocation, Integer> line : request.filter().wanted().entrySet()) {
                 Item item = BuiltInRegistries.ITEM.get(line.getKey());
-                if (item == Items.AIR) {
+                if (item == Items.AIR || waiting.contains(item)) {
                     continue;
                 }
                 long shortOf = Math.min(line.getValue() - held.count(item) - Reservation.incoming(trips, request.pos(), item), held.room(item));
@@ -247,7 +271,7 @@ public final class HaulPlanner {
             for (Map.Entry<Item, Integer> held : StorageIndex.of(dump.pos()).counts().entrySet()) {
                 Item item = held.getKey();
                 int there = held.getValue() - Reservation.taken(trips, dump.pos(), item);
-                if (there <= 0) {
+                if (there <= 0 || waiting.contains(item)) {
                     continue;
                 }
                 Target target = target(ledger, level, net, item, Set.of(dump.pos()), dump.pos());
@@ -257,8 +281,8 @@ public final class HaulPlanner {
             }
         }
         // Then the machines: what they have made is carried out before more is put in.
-        Move machine = MachineFeed.fetch(ledger, level, net);
-        machine = machine != null ? machine : MachineFeed.feed(ledger, level, net);
+        Move machine = MachineFeed.fetch(ledger, level, net, carry, waiting);
+        machine = machine != null ? machine : MachineFeed.feed(ledger, level, net, waiting);
         return machine == null ? null : new Move(machine.source(), machine.target(), machine.item(), Math.min(machine.count(), carry));
     }
 

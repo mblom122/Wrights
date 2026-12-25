@@ -102,6 +102,7 @@ public final class StorageBoards {
         int carrying = 0;
         Optional<StorageBoard.Digital> digital = Optional.empty();
         Map<ResourceLocation, Long> waiting = new LinkedHashMap<>();
+        Map<ResourceLocation, Long> held = new LinkedHashMap<>();
         ServerLevel level = port.map(at -> server.getLevel(at.dimension())).orElse(null);
         if (level != null && level.isLoaded(port.get().pos()) && level.getBlockEntity(port.get().pos()) instanceof WrightportBlockEntity home
                 && (home.owner() == null || home.owner().equals(id))) {
@@ -117,6 +118,10 @@ public final class StorageBoards {
             }
             HaulPlanner.stuck(ledger, level, new StorageNet(key, mine))
                     .forEach((item, count) -> waiting.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
+            // Only the port's owner is told what waits at it, and only they can take it.
+            if (id.equals(home.owner())) {
+                ledger.held(port.get()).forEach(stack -> held.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), (long) stack.getCount(), Long::sum));
+            }
             DigitalLink link = DigitalStore.link(server, home.owner());
             if (link.bound()) {
                 // What the network holds is not counted here: it can be far more than a page should carry.
@@ -125,7 +130,36 @@ public final class StorageBoards {
             }
         }
         return new StoragePayloads.PageView(port, !own(ledger.net(NetKey.personal(id)), id).isEmpty(), nets, StorageBoard.ordered(rows), carrying, wrights,
-                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital);
+                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital, StorageBoard.noRoom(held));
+    }
+
+    /**
+     * The owner takes what waits at their port, from the Storage page: into the inventory as far as it has room,
+     * and the rest stays. From anywhere the page is read: the port is theirs, and what waits at it is too.
+     */
+    public static Outcome takeHeld(ServerPlayer player, StoragePayloads.PageHeld ask) {
+        Outcome outcome = player.isSpectator() ? Outcome.LOOK_ONLY : !WrightsConfig.chestSorting() ? Outcome.DISABLED
+                : !StorageEdits.unlocked(player) ? Outcome.NEEDS_RESEARCH : Outcome.OK;
+        ServerLevel level = player.server.getLevel(ask.port().dimension());
+        if (outcome == Outcome.OK && (level == null || !level.isLoaded(ask.port().pos()) || !(level.getBlockEntity(ask.port().pos()) instanceof WrightportBlockEntity))) {
+            outcome = Outcome.NO_ACCESS;
+        }
+        if (outcome == Outcome.OK && !player.getUUID().equals(((WrightportBlockEntity) level.getBlockEntity(ask.port().pos())).owner())) {
+            outcome = Outcome.NOT_YOURS;
+        }
+        if (outcome != Outcome.OK) {
+            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(StorageEdits.message(outcome), false, 0));
+            return outcome;
+        }
+        StorageLedger ledger = StorageLedger.get(player.server);
+        boolean had = !ledger.held(ask.port()).isEmpty();
+        int given = HeldCargo.give(ledger, ask.port(), player);
+        if (had && given == 0) {
+            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(Component.translatable("message.wrights.storage_held_no_room"), false, 0));
+        }
+        Watch watch = WATCHING.get(player.getUUID());
+        PacketDistributor.sendToPlayer(player, view(player, Optional.of(ask.port()), false, watch == null ? 0 : watch.page()));
+        return Outcome.OK;
     }
 
     private static List<ChestTag> own(StorageNet net, UUID player) {

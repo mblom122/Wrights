@@ -24,7 +24,34 @@ import net.minecraft.world.item.Items;
  * in it changes by itself.
  */
 public final class MachineFeed {
+    /** What a machine has made is fetched when it has not grown for this long, however little it is. */
+    static final int WAIT_TICKS = 600;
+
+    /** How much of an item lay in a machine's output when the planner last looked, and since when it has been that much. */
+    private record Sat(int count, long since) {
+    }
+
+    private static final Map<GlobalPos, Map<Item, Sat>> SAT = new java.util.HashMap<>();
+
     private MachineFeed() {
+    }
+
+    public static void reset() {
+        SAT.clear();
+    }
+
+    /**
+     * Whether what the machine has made of this item is worth a flight now: a load for the wright or half a stack,
+     * whichever is less, or it has stopped growing. So a wright does not fly for each single thing a furnace makes.
+     */
+    static boolean worth(GlobalPos machine, Item item, int count, int carry, long now) {
+        Map<Item, Sat> seen = SAT.computeIfAbsent(machine, key -> new java.util.HashMap<>());
+        Sat sat = seen.get(item);
+        if (sat == null || sat.count() != count || sat.since() > now) {
+            sat = new Sat(count, now);
+            seen.put(item, sat);
+        }
+        return count >= Math.min(Math.max(1, carry), Math.max(1, item.getDefaultMaxStackSize() / 2)) || now - sat.since() >= WAIT_TICKS;
     }
 
     /** Whether the item is one this machine burns: it goes into the fuel slot only, and is never carried out. */
@@ -61,18 +88,28 @@ public final class MachineFeed {
 
     /** The next haul out of a machine of this net: something it has made, to the storage chest that takes it. */
     @Nullable
-    static HaulPlanner.Move fetch(StorageLedger ledger, ServerLevel level, StorageNet net) {
+    static HaulPlanner.Move fetch(StorageLedger ledger, ServerLevel level, StorageNet net, int carry, Set<Item> waiting) {
         Collection<HaulTrip> trips = ledger.trips();
+        long now = level.getGameTime();
         for (ChestTag machine : ordered(net.withRole(ChestRole.MACHINE))) {
             MachineAccess.Sides sides = HaulPlanner.usable(level, machine) ? MachineAccess.at(level, machine.pos().pos()) : null;
             if (sides == null) {
                 continue;
             }
-            for (Map.Entry<Item, Integer> held : made(level, machine, sides).entrySet()) {
+            Map<Item, Integer> made = made(level, machine, sides);
+            if (made.isEmpty()) {
+                SAT.remove(machine.pos());
+            }
+            for (Map.Entry<Item, Integer> held : made.entrySet()) {
                 int there = held.getValue() - Reservation.taken(trips, machine.pos(), held.getKey());
-                HaulPlanner.Target target = there <= 0 ? null : HaulPlanner.target(ledger, level, net, held.getKey(), Set.of(machine.pos()));
+                // A kind that waits at the port because no chest took it is not fetched: more of it would only wait there too.
+                if (there <= 0 || waiting.contains(held.getKey()) || !worth(machine.pos(), held.getKey(), held.getValue(), carry, now)) {
+                    continue;
+                }
+                HaulPlanner.Target target = HaulPlanner.target(ledger, level, net, held.getKey(), Set.of(machine.pos()));
                 if (target != null) {
-                    return new HaulPlanner.Move(machine, target.chest(), held.getKey(), Math.min(there, target.room()));
+                    // The wright takes all that is there when it comes, up to what it carries and the chest has room for.
+                    return new HaulPlanner.Move(machine, target.chest(), held.getKey(), target.room());
                 }
             }
         }
@@ -81,7 +118,7 @@ public final class MachineFeed {
 
     /** The next haul into a machine of this net: something to work on first, then fuel for it. */
     @Nullable
-    static HaulPlanner.Move feed(StorageLedger ledger, ServerLevel level, StorageNet net) {
+    static HaulPlanner.Move feed(StorageLedger ledger, ServerLevel level, StorageNet net, Set<Item> waiting) {
         Collection<HaulTrip> trips = ledger.trips();
         for (ChestTag machine : ordered(net.withRole(ChestRole.MACHINE))) {
             if (!machine.feeds() || !HaulPlanner.usable(level, machine) || HaulPlanner.refusing(level, machine.pos())) {
@@ -91,9 +128,9 @@ public final class MachineFeed {
             if (sides == null) {
                 continue;
             }
-            HaulPlanner.Move move = input(level, net, trips, machine, sides);
+            HaulPlanner.Move move = input(level, net, trips, machine, sides, waiting);
             if (move == null && sides.fuel() != null && working(trips, machine, sides)) {
-                move = fuel(level, net, trips, machine, sides.fuel());
+                move = fuel(level, net, trips, machine, sides.fuel(), waiting);
             }
             if (move != null) {
                 return move;
@@ -104,7 +141,8 @@ public final class MachineFeed {
 
     /** Something the machine is fed, when what waits in it is down to half a stack or less. */
     @Nullable
-    private static HaulPlanner.Move input(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag machine, MachineAccess.Sides sides) {
+    private static HaulPlanner.Move input(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag machine, MachineAccess.Sides sides,
+            Set<Item> waiting) {
         // A furnace works on one kind at a time: nothing else is sent while another kind is on its way.
         Item coming = null;
         for (HaulTrip trip : trips) {
@@ -112,7 +150,7 @@ public final class MachineFeed {
                 coming = trip.item();
             }
         }
-        for (Source source : sources(level, net, trips)) {
+        for (Source source : sources(level, net, trips, waiting)) {
             Item item = source.item();
             ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
             if (sides.cooks() != null && coming != null && coming != item || !feed(machine, stack) || !MachineAccess.makes(level, sides, stack)) {
@@ -146,8 +184,8 @@ public final class MachineFeed {
 
     /** More of the fuel that lies in the machine, or the first of its fuels that a chest holds when it has none. */
     @Nullable
-    private static HaulPlanner.Move fuel(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag machine, ItemAccess side) {
-        List<Source> sources = sources(level, net, trips);
+    private static HaulPlanner.Move fuel(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag machine, ItemAccess side, Set<Item> waiting) {
+        List<Source> sources = sources(level, net, trips, waiting);
         for (ResourceLocation id : machine.fuels()) {
             Item item = BuiltInRegistries.ITEM.get(id);
             ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
@@ -186,8 +224,8 @@ public final class MachineFeed {
     private record Source(ChestTag chest, Item item, int count) {
     }
 
-    /** What the net's dump and storage chests hold, the chests in the order a machine takes from them. */
-    private static List<Source> sources(ServerLevel level, StorageNet net, Collection<HaulTrip> trips) {
+    /** What the net's dump and storage chests hold, the chests in the order a machine takes from them. Never a kind that waits at the port. */
+    private static List<Source> sources(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, Set<Item> waiting) {
         List<ChestTag> chests = new ArrayList<>();
         for (ChestTag chest : net.chests()) {
             if (HaulRules.feedRank(chest.role()) != HaulRules.NOT_USED && HaulPlanner.usable(level, chest)) {
@@ -200,7 +238,7 @@ public final class MachineFeed {
             List<Source> here = new ArrayList<>();
             for (Map.Entry<Item, Integer> held : StorageIndex.of(chest.pos()).counts().entrySet()) {
                 int there = held.getValue() - Reservation.taken(trips, chest.pos(), held.getKey());
-                if (there > 0) {
+                if (there > 0 && !waiting.contains(held.getKey())) {
                     here.add(new Source(chest, held.getKey(), there));
                 }
             }

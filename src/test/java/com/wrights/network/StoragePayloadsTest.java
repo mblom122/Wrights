@@ -252,6 +252,24 @@ class StoragePayloadsTest {
     }
 
     @Test
+    void whatWaitsAtThePortArrivesWithTheNetAndTheAskToTakeItToo() {
+        var waiting = List.of(new StorageBoard.Stuck(IRON, 5_000_000_000L), new StorageBoard.Stuck(COAL, 12));
+        var view = new StoragePayloads.PageView(Optional.of(at(0)), false, List.of(at(0)), List.of(), 0, 2, List.of(), 0, 1, List.of(new StorageBoard.Stuck(COAL, 1)),
+                Optional.empty(), waiting);
+        var back = sent(StoragePayloads.PageView.STREAM_CODEC, view);
+        assertEquals(view, back);
+        assertEquals(waiting, back.held());
+        List<StorageBoard.Stuck> many = new ArrayList<>();
+        for (int i = 0; i < 400; i++) {
+            many.add(new StorageBoard.Stuck(ResourceLocation.parse("minecraft:item_" + i), i + 1));
+        }
+        assertEquals(many.subList(0, StorageBoard.MAX_NO_ROOM), sent(StoragePayloads.PageView.STREAM_CODEC,
+                new StoragePayloads.PageView(Optional.of(at(0)), false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of(), Optional.empty(), many)).held());
+        var ask = new StoragePayloads.PageHeld(at(7));
+        assertEquals(ask, sent(StoragePayloads.PageHeld.STREAM_CODEC, ask));
+    }
+
+    @Test
     void aNetThatIsTooBigIsCutBeforeItIsSent() {
         List<GlobalPos> nets = new ArrayList<>();
         List<StorageBoard.Row> rows = new ArrayList<>();

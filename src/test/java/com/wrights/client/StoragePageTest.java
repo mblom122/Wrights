@@ -449,6 +449,24 @@ class StoragePageTest {
     }
 
     @Test
+    void whatWaitsAtThePortIsARedLineWithAButtonToTakeIt() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertFalse(has("held/take"), "A port with nothing waiting shows the button");
+
+        var waiting = List.of(new StorageBoard.Stuck(IRON, 12), new StorageBoard.Stuck(COAL, 3));
+        StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), someRows(), 0, 4, someTotals(), 0, 1,
+                List.of(new StorageBoard.Stuck(GOLD, 5)), Optional.empty(), waiting));
+        MenuChecks.page(parts().all());
+        assertTrue(has("held/take"), "No button to take what waits at the port");
+        part("held/take").click().run();
+        assertEquals(new StoragePayloads.PageHeld(PORT), sent.getLast());
+
+        // The personal net has no port, and so nothing waits at it.
+        StoragePage.hear(new StoragePayloads.PageView(Optional.empty(), true, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1, List.of(), Optional.empty(), waiting));
+        assertFalse(has("held/take"), "The personal net shows the button");
+    }
+
+    @Test
     void theDigitalNetworkIsTheFirstRowWithASwitchAndAPriorityWhileItIsOn() {
         StoragePage.hear(view(someRows(), someTotals(), List.of()));
         assertFalse(has("digital"), "A net without a network shows a network row");

@@ -272,7 +272,9 @@ final class StoragePage implements MenuPage {
         }
         totals(parts, view, picked);
         panel(parts, picked);
-        noRoom(parts, view);
+        if (!held(parts, view)) {
+            noRoom(parts, view);
+        }
     }
 
     /** Shows the name field for the picked chest, with its name in it when another chest was picked. */
@@ -771,6 +773,28 @@ final class StoragePage implements MenuPage {
             case PICK -> "menu.wrights.storage_help_pick";
             case ANY -> "menu.wrights.storage_help_any";
         };
+    }
+
+    /**
+     * What waits at the port because no chest took it, in red, with a button to take it. It stands where the line
+     * about the Dump chests does, and before it: this is what a wright had to bring home.
+     */
+    private boolean held(MenuParts parts, StoragePayloads.PageView view) {
+        if (view.held().isEmpty() || view.port().isEmpty()) {
+            return false;
+        }
+        StorageBoard.Stuck first = view.held().getFirst();
+        Component line = Component.translatable(view.held().size() > 1 ? "menu.wrights.storage_held_more" : "menu.wrights.storage_held",
+                WrightsUi.count(first.count()), world.itemName(first.item()), view.held().size() - 1);
+        StringBuilder all = new StringBuilder();
+        for (StorageBoard.Stuck stuck : view.held()) {
+            all.append(all.isEmpty() ? "" : ", ").append(WrightsUi.count(stuck.count())).append(' ').append(world.itemName(stuck.item()));
+        }
+        parts.text(new Area(116, 234, 298, 9), line, 0.85F, MenuParts.BAD).tip(Component.translatable("menu.wrights.storage_held_tip", all.toString()));
+        GlobalPos port = view.port().get();
+        parts.button("held/take", new Area(418, 231, 38, 13), Component.translatable("menu.wrights.storage_held_take"), false,
+                () -> send.accept(new StoragePayloads.PageHeld(port))).onTop().tip(Component.translatable("menu.wrights.storage_held_take_tip"));
+        return true;
     }
 
     private void noRoom(MenuParts parts, StoragePayloads.PageView view) {

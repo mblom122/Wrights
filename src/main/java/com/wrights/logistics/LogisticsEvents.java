@@ -26,6 +26,7 @@ public final class LogisticsEvents {
         }
         StorageIndex.tick(event.getServer());
         HaulPlanner.tick(event.getServer());
+        HeldCargo.tick(event.getServer());
         StorageSync.tick(event.getServer());
         ChestPlates.tick(event.getServer());
     }

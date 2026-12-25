@@ -217,6 +217,9 @@ public final class HaulFleet {
     private static boolean pickUp(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
         ChestTag source = ledger.tag(trip.source());
         ChestTag target = ledger.tag(trip.target());
+        if (HeldCargo.from(trip)) {
+            return pickUpHeld(server, ledger, level, port, trip, target);
+        }
         if (source == null) {
             return pickUpDigital(ledger, level, port, trip, target);
         }
@@ -259,6 +262,23 @@ public final class HaulFleet {
         access.changed();
         StorageIndex.look(server, ledger, trip.source());
         return !trip.cargo().isEmpty();
+    }
+
+    /** Takes what waits at the port itself, to carry it to a chest that takes it now. False when it is gone or the port cannot pay. */
+    private static boolean pickUpHeld(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip,
+            @Nullable ChestTag target) {
+        boolean known = target != null || DigitalStore.at(server, ledger, level, trip.port(), trip.target()) != null;
+        if (!known || !port.energyStorage().canPay(WrightsConfig.haulEnergy(trip.count()))) {
+            return false;
+        }
+        for (ItemStack taken : ledger.takeHeld(trip.port(), trip.item(), trip.count())) {
+            trip.load(taken);
+        }
+        if (trip.cargo().isEmpty()) {
+            return false;
+        }
+        port.energyStorage().consume(WrightsConfig.haulEnergy(trip.carried()));
+        return true;
     }
 
     /** Takes the items out of the digital network, for a request chest. False when it gave nothing or is not there. */
@@ -455,7 +475,9 @@ public final class HaulFleet {
 
     /**
      * Ends a haul now. Whatever the wright still carries is put away without flying: the target, any other
-     * chest that wants it, the chest it came from, the owner, and last the ground at the port.
+     * chest that wants it, the chest it came from, and last it waits at the port, in the ledger. Nothing is ever
+     * put on the ground or given to chance, but for a port that is no longer there: what its wrights carried
+     * falls where it stood, with what waited at it.
      */
     private static void end(MinecraftServer server, StorageLedger ledger, ServerLevel level, HaulTrip trip) {
         BlockPos home = trip.port().pos();
@@ -481,7 +503,11 @@ public final class HaulFleet {
                 deliver(server, ledger, level, trip, trip.source(), false);
             }
             for (ItemStack stack : trip.cargo()) {
-                handOver(level, owner, home, stack);
+                if (port == null) {
+                    spill(level, home, stack);
+                } else {
+                    ledger.hold(trip.port(), stack);
+                }
             }
             trip.cargo().clear();
         }
@@ -500,19 +526,14 @@ public final class HaulFleet {
         }
     }
 
-    /** No chest would take it: to the owner when they are here, else onto the ground at the port. */
-    private static void handOver(ServerLevel level, @Nullable ServerPlayer owner, BlockPos home, ItemStack stack) {
+    /** The port is gone, taken away by a player or by something else: what its wright carried falls where it stood. */
+    private static void spill(ServerLevel level, BlockPos home, ItemStack stack) {
         while (!stack.isEmpty()) {
             ItemStack part = stack.split(stack.getMaxStackSize());
-            if (owner != null && owner.level() == level) {
-                owner.getInventory().add(part);
-            }
-            if (!part.isEmpty()) {
-                Vec3 at = WrightHomes.lip(home);
-                ItemEntity dropped = new ItemEntity(level, at.x, at.y, at.z, part);
-                dropped.setDeltaMovement(Vec3.ZERO);
-                level.addFreshEntity(dropped);
-            }
+            Vec3 at = WrightHomes.lip(home);
+            ItemEntity dropped = new ItemEntity(level, at.x, at.y, at.z, part);
+            dropped.setDeltaMovement(Vec3.ZERO);
+            level.addFreshEntity(dropped);
         }
     }
 }

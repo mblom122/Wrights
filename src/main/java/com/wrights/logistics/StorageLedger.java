@@ -17,6 +17,8 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
@@ -39,6 +41,13 @@ public final class StorageLedger extends SavedData {
     private final Map<UUID, HaulTrip> trips = new LinkedHashMap<>();
     /** Placed ports whose owner lets hauling use their digital storage network, and how. */
     private final Map<GlobalPos, DigitalMember> digital = new HashMap<>();
+    /**
+     * What wrights brought home because no chest took it, by port. Saved with the world, so it stays while the
+     * port's chunk is not loaded and over a stop of the server, and it is never an item lying in the world.
+     */
+    private final Map<GlobalPos, List<ItemStack>> held = new LinkedHashMap<>();
+    /** Held items this version cannot read, as they were saved: of a mod that is not there now. Written back as they are. */
+    private final Map<GlobalPos, List<CompoundTag>> heldUnread = new LinkedHashMap<>();
     /** Goes up on every change, so a list made earlier can tell it is old. */
     private int version;
 
@@ -81,6 +90,20 @@ public final class StorageLedger extends SavedData {
                 ledger.digital.put(port, DigitalMember.load(digital.getCompound(i)));
             }
         }
+        ListTag waiting = tag.getList("held", Tag.TAG_COMPOUND);
+        for (int i = 0; i < waiting.size(); i++) {
+            GlobalPos port = ChestTag.readPos(waiting.getCompound(i), "port");
+            ListTag stacks = waiting.getCompound(i).getList("items", Tag.TAG_COMPOUND);
+            for (int at = 0; port != null && at < stacks.size(); at++) {
+                CompoundTag entry = stacks.getCompound(at);
+                ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound("stack"));
+                if (stack.isEmpty()) {
+                    ledger.heldUnread.computeIfAbsent(port, key -> new ArrayList<>()).add(entry.copy());
+                } else {
+                    ledger.held.computeIfAbsent(port, key -> new ArrayList<>()).add(stack.copyWithCount(Math.max(1, entry.getInt("count"))));
+                }
+            }
+        }
         return ledger;
     }
 
@@ -115,7 +138,120 @@ public final class StorageLedger extends SavedData {
             networks.add(entry);
         });
         tag.put("digital", networks);
+        ListTag waiting = new ListTag();
+        Set<GlobalPos> holding = new java.util.LinkedHashSet<>(held.keySet());
+        holding.addAll(heldUnread.keySet());
+        for (GlobalPos port : holding) {
+            ListTag stacks = new ListTag();
+            for (ItemStack stack : held.getOrDefault(port, List.of())) {
+                if (!stack.isEmpty()) {
+                    // As a trip saves its cargo: one of the item, and the count beside it.
+                    CompoundTag entry = new CompoundTag();
+                    entry.put("stack", stack.copyWithCount(1).save(registries));
+                    entry.putInt("count", stack.getCount());
+                    stacks.add(entry);
+                }
+            }
+            for (CompoundTag entry : heldUnread.getOrDefault(port, List.of())) {
+                stacks.add(entry.copy());
+            }
+            if (!stacks.isEmpty()) {
+                CompoundTag entry = new CompoundTag();
+                ChestTag.writePos(entry, "port", port);
+                entry.put("items", stacks);
+                waiting.add(entry);
+            }
+        }
+        tag.put("held", waiting);
         return tag;
+    }
+
+    /** What waits at this port because no chest took it. A copy: change it with {@link #hold} and {@link #takeHeld}. */
+    public List<ItemStack> held(GlobalPos port) {
+        List<ItemStack> copy = new ArrayList<>();
+        for (ItemStack stack : held.getOrDefault(port, List.of())) {
+            copy.add(stack.copy());
+        }
+        return copy;
+    }
+
+    /** Every port that has something waiting. */
+    public Set<GlobalPos> heldPorts() {
+        return java.util.Collections.unmodifiableSet(held.keySet());
+    }
+
+    public int heldCount(GlobalPos port, Item item) {
+        int total = 0;
+        for (ItemStack stack : held.getOrDefault(port, List.of())) {
+            total += stack.is(item) ? stack.getCount() : 0;
+        }
+        return total;
+    }
+
+    /** How many stacks wait at this port, each kind counted in the stacks it would fill in a chest. */
+    public int heldStacks(GlobalPos port) {
+        int total = 0;
+        for (ItemStack stack : held.getOrDefault(port, List.of())) {
+            total += (stack.getCount() + stack.getMaxStackSize() - 1) / stack.getMaxStackSize();
+        }
+        return total;
+    }
+
+    /** Lays the whole stack with what waits at this port. The stack given is emptied. */
+    public void hold(GlobalPos port, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        List<ItemStack> waiting = held.computeIfAbsent(port, key -> new ArrayList<>());
+        for (ItemStack there : waiting) {
+            if (ItemStack.isSameItemSameComponents(there, stack)) {
+                there.grow(stack.getCount());
+                stack.setCount(0);
+                setDirty();
+                return;
+            }
+        }
+        waiting.add(stack.copy());
+        stack.setCount(0);
+        setDirty();
+    }
+
+    /** Takes up to {@code count} of the item out of what waits at this port: one stack for each kind of it, as large as it is. */
+    public List<ItemStack> takeHeld(GlobalPos port, Item item, int count) {
+        List<ItemStack> taken = new ArrayList<>();
+        List<ItemStack> waiting = held.get(port);
+        if (waiting == null) {
+            return taken;
+        }
+        int want = count;
+        for (java.util.Iterator<ItemStack> all = waiting.iterator(); all.hasNext() && want > 0;) {
+            ItemStack there = all.next();
+            if (!there.is(item)) {
+                continue;
+            }
+            ItemStack part = there.split(Math.min(want, there.getCount()));
+            want -= part.getCount();
+            taken.add(part);
+            if (there.isEmpty()) {
+                all.remove();
+            }
+        }
+        if (waiting.isEmpty()) {
+            held.remove(port);
+        }
+        if (!taken.isEmpty()) {
+            setDirty();
+        }
+        return taken;
+    }
+
+    /** Takes everything that waits at this port, for when the port is taken away. */
+    public List<ItemStack> takeAllHeld(GlobalPos port) {
+        List<ItemStack> all = held.remove(port);
+        if (all != null) {
+            setDirty();
+        }
+        return all == null ? new ArrayList<>() : all;
     }
 
     public ChestTag tag(GlobalPos pos) {

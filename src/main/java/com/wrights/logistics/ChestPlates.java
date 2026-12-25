@@ -45,6 +45,8 @@ public final class ChestPlates {
     private static final Map<UUID, Click> CLICKED = new HashMap<>();
     /** The tagged chest each player has open with the label bar over it. */
     private static final Map<UUID, GlobalPos> OPEN = new HashMap<>();
+    /** The tagged chest each player has open, whoever tagged it: it is looked at the moment they close it. */
+    private static final Map<UUID, GlobalPos> LOOKING = new HashMap<>();
 
     private ChestPlates() {
     }
@@ -53,12 +55,14 @@ public final class ChestPlates {
         SENT.clear();
         CLICKED.clear();
         OPEN.clear();
+        LOOKING.clear();
     }
 
     public static void forget(ServerPlayer player) {
         SENT.remove(player.getUUID());
         CLICKED.remove(player.getUUID());
         OPEN.remove(player.getUUID());
+        LOOKING.remove(player.getUUID());
     }
 
     // ------------------------------------------------------------------ the plate
@@ -169,8 +173,13 @@ public final class ChestPlates {
     public static void opened(ServerPlayer player, AbstractContainerMenu menu) {
         Click click = CLICKED.remove(player.getUUID());
         OPEN.remove(player.getUUID());
+        LOOKING.remove(player.getUUID());
         if (click == null || player.server.getTickCount() - click.tick() > OPEN_TICKS || !click.pos().dimension().equals(player.level().dimension())) {
             return;
+        }
+        ChestTag opened = player.serverLevel().isLoaded(click.pos().pos()) ? StorageNets.tagAt(player.serverLevel(), click.pos().pos()) : null;
+        if (opened != null) {
+            LOOKING.put(player.getUUID(), opened.pos());
         }
         labelFor(player, click.pos().pos(), menu.containerId).ifPresent(label -> {
             OPEN.put(player.getUUID(), label.pos());
@@ -178,8 +187,21 @@ public final class ChestPlates {
         });
     }
 
+    /**
+     * A container closed. A tagged chest is looked at right away, so what the player put in or took out is known
+     * at once and not when the slow round of the index comes to it, and its net is asked again.
+     */
     public static void closed(ServerPlayer player) {
         OPEN.remove(player.getUUID());
+        GlobalPos looked = LOOKING.remove(player.getUUID());
+        if (looked != null && WrightsConfig.chestSorting()) {
+            StorageLedger ledger = StorageLedger.get(player.server);
+            ChestTag tag = StorageIndex.look(player.server, ledger, looked);
+            if (tag != null) {
+                HaulPlanner.forgive(looked);
+                HaulPlanner.wake(tag.net());
+            }
+        }
     }
 
     /**
