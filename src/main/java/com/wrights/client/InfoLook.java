@@ -131,7 +131,7 @@ public final class InfoLook {
                 continue;
             }
             List<Component> lines = new ArrayList<>();
-            lines.add(Component.translatable("hud.wrights.info_ore", minecraft.level.getBlockState(mark.pos()).getBlock().getName()));
+            lines.add(Component.translatable("hud.wrights.info_ore", mark.name()));
             lines.add(Component.translatable("hud.wrights.info_at", mark.pos().getX(), mark.pos().getY(), mark.pos().getZ()));
             lines.add(Component.translatable("hud.wrights.info_ore_left", OreMap.secondsLeft()));
             Hit ore = new Hit(eye.distanceToSqr(at), mark.pos(), lines);

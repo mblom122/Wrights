@@ -80,6 +80,7 @@ public final class ResearchCommand {
         }
         if (one == null && !grant) {
             ledger.forgetUnknown(player);
+            ledger.takeLenses(player);
         }
         if (one == null) {
             ledger.setAge(player, grant ? Ages.LAST : Ages.FIRST);

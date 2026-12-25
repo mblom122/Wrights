@@ -179,7 +179,8 @@ public final class CellPlacement {
                 return PlaceResult.ENERGY;
             }
         }
-        java.util.List<ItemStack> drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid());
+        java.util.List<ItemStack> drops = com.wrights.ore.OreOrbs.dig(level, job, pos,
+                () -> com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid()));
         if (!job.mineVoid() && !creative(player) && !drops.isEmpty()) {
             if (job.harvests()) {
                 HarvestJobs.store(level, player, job, hand, drops);

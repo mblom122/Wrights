@@ -268,7 +268,7 @@ public final class CarryActions {
     @Nullable
     static UUID freeWright(ServerPlayer player) {
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (able(unit) && CrewRoster.idle(player, unit.id())) {
+            if (able(unit) && !com.wrights.ore.SurveyFleet.out(player.getServer(), unit.id()) && CrewRoster.idle(player, unit.id())) {
                 return unit.id();
             }
         }

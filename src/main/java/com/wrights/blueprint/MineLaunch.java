@@ -198,7 +198,7 @@ public final class MineLaunch {
             return;
         }
         if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowScan())
-                || Research.refuse(player, ResearchNode.SCANNING)) {
+                || OreScan.look(player) == null && Research.refuse(player, ResearchNode.ORE_PING)) {
             return;
         }
         ServerLevel level = player.serverLevel();
@@ -295,6 +295,26 @@ public final class MineLaunch {
         return left.size();
     }
 
+    /**
+     * One job for ores of one chunk, as many as are allowed and not on a job of the player's already. It waits its turn when nobody is free.
+     *
+     * @param most how many blocks at the most
+     * @return how many blocks it took on, 0 when nothing there can be mined, or -1 when no job could start
+     */
+    public static int chunk(ServerPlayer player, ServerLevel level, List<BlockPos> ores, DigMode mode, int drones, int most) {
+        int[] box = null;
+        for (BlockPos pos : ores) {
+            box = grow(box, pos);
+        }
+        if (box == null) {
+            return 0;
+        }
+        List<Claim> claims = claims(player, level, box);
+        List<BlockPos> cells = ores.stream().filter(pos -> minable(player, level, pos) && !claimed(claims, pos.getX(), pos.getY(), pos.getZ()))
+                .limit(Math.max(0, Math.min(most, WrightsConfig.maxMineBlocks()))).toList();
+        return cells.isEmpty() ? 0 : launch(player, level, cells, TITLE_ORES, mode, drones, true, 0, 0) ? cells.size() : -1;
+    }
+
     /** Stops every Mine ores job this player has, running or queued. */
     public static void stopOres(ServerPlayer player) {
         if (player == null || !ControllerItem.isHeld(player)) {
@@ -351,7 +371,7 @@ public final class MineLaunch {
      * @param first how many of {@code cells}, from the start, are mined before any of the rest
      * @param left  how many blocks among them are left standing
      */
-    private static void launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, DigMode mode, int drones, boolean queue, int first, int left) {
+    private static boolean launch(ServerPlayer player, ServerLevel level, List<BlockPos> cells, String title, DigMode mode, int drones, boolean queue, int first, int left) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -391,7 +411,7 @@ public final class MineLaunch {
                 0,
                 0,
                 true);
-        JobManager.startMine(player, schematic, min, true, DigRules.allowed(player, mode), title, Math.max(0, drones), queue, first, left);
+        return JobManager.startMine(player, schematic, min, true, DigRules.allowed(player, mode), title, Math.max(0, drones), queue, first, left);
     }
 
     /** Unfinished Dig with me stretches this player already has waiting or running. */

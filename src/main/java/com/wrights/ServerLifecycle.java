@@ -68,6 +68,10 @@ public final class ServerLifecycle {
     private static void resetCaches() {
         BlueprintSessions.reset();
         OreScan.reset();
+        com.wrights.ore.OreSight.reset();
+        com.wrights.ore.OreSurvey.reset();
+        com.wrights.ore.OreDig.reset();
+        com.wrights.ore.OreStock.reset();
         PortGenerators.reset();
         WrightFlights.reset();
         CraftDeliveries.reset();

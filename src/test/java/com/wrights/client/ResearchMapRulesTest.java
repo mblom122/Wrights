@@ -57,7 +57,7 @@ class ResearchMapRulesTest {
         assertEquals(Why.FOUND, lab(done(SHAPE), 1, null).why(SHAPE));
         assertEquals(Why.NEEDS, lab(ResearchSet.EMPTY, 1, null).why(EXCHANGE));
         assertEquals(List.of(SHAPE), lab(ResearchSet.EMPTY, 1, null).missing(EXCHANGE));
-        assertEquals(List.of(MINING), lab(done(SHAPE), 2, null).missing(SCANNING), "Mining is all that Scanning asks for");
+        assertEquals(List.of(MINING, ORE_PING), lab(done(SHAPE), 2, null).missing(SCANNING));
         assertEquals(Why.LATER, lab(done(BLUEPRINTS), 1, null).why(MIRROR));
         assertEquals(Act.QUEUE, lab(ResearchSet.EMPTY, 1, SHAPE, MINING, BLUEPRINTS, SOLAR).act(PERSONAL_PORT), "The queue has no end");
         assertEquals(Why.NONE, lab(ResearchSet.EMPTY, 1, null).why(SHAPE));
@@ -72,7 +72,7 @@ class ResearchMapRulesTest {
         assertEquals(Act.NONE, lab.act(MODULES));
         assertTrue(lab(done(MODULES), 1, null).shown(MODULES));
         for (var node : ResearchNode.values()) {
-            assertEquals(node != MODULES, lab.shown(node), node.id());
+            assertEquals(node.researchable(), lab.shown(node), node.id());
         }
     }
 

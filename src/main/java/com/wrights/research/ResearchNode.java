@@ -25,7 +25,7 @@ public enum ResearchNode {
     MINING("mining", Branch.DIGGING, 1, Group.TOOLS, 0, 4),
     /** The module slots the controller had for a Scanning Module. Opens nothing now, see {@link #researchable}. */
     MODULES("modules", Branch.DIGGING, 1, Group.TOOLS, 0, 4),
-    /** Scan and Mine ores. */
+    /** The scanner, which finds ores further off than Ore Ping. It needs that project too, see {@link #needs()}. */
     SCANNING("scanning", Branch.DIGGING, 2, Group.TOOLS, 0, 12, MINING),
 
     CHASSIS_RANGER("chassis_ranger", Branch.WRIGHTS, 2, Group.CHASSIS, 2, 6),
@@ -124,7 +124,17 @@ public enum ResearchNode {
     /** Harvest crystals: wrights that keep taking the full-grown crystals of a place. */
     HARVEST("harvest", Branch.DIGGING, 3, Group.TOOLS, 0, 14, KEEP_BLOCKS),
     FORTUNE_3("fortune_3", Branch.DIGGING, 5, Group.TOOLS, 0, 24, FORTUNE_2),
-    TOOL_SLOT("tool_slot", Branch.DIGGING, 5, Group.TOOLS, 0, 32, FORTUNE_3, SILK_TOUCH);
+    TOOL_SLOT("tool_slot", Branch.DIGGING, 5, Group.TOOLS, 0, 32, FORTUNE_3, SILK_TOUCH),
+
+    /** The ways of looking for ores, from a ping that only shows where they are, and the lenses that tell them apart. */
+    ORE_PING("ore_ping", Branch.DIGGING, 1, Group.TOOLS, 0, 6, MINING),
+    METALS_LENS("metals_lens", Branch.DIGGING, 2, Group.TOOLS, 0, 10, SCANNING),
+    SURVEY("survey", Branch.DIGGING, 3, Group.TOOLS, 0, 16, SCANNING),
+    MINERALS_LENS("minerals_lens", Branch.DIGGING, 3, Group.TOOLS, 0, 16, METALS_LENS, SURVEY),
+    STANDING_ORDER("standing_order", Branch.DIGGING, 4, Group.TOOLS, 0, 24, SURVEY),
+    GEMS_LENS("gems_lens", Branch.DIGGING, 4, Group.TOOLS, 0, 28, MINERALS_LENS, STANDING_ORDER),
+    DEEP_SCAN("deep_scan", Branch.DIGGING, 5, Group.TOOLS, 0, 36, STANDING_ORDER),
+    DEEP_LENS("deep_lens", Branch.DIGGING, 5, Group.TOOLS, 0, 40, GEMS_LENS, DEEP_SCAN);
 
     /** A row of the tree on the lab's screen. */
     public enum Group {
@@ -189,7 +199,39 @@ public enum ResearchNode {
     private final Group group;
     private final int tier;
     private final int samples;
-    private final List<ResearchNode> needs;
+    private List<ResearchNode> needs;
+
+    static {
+        // Ore Ping came later and stands further down, where a project in the list cannot name it.
+        SCANNING.needs = List.of(MINING, ORE_PING);
+    }
+
+    /**
+     * Those that open nothing in this version. This is the one place to switch a project on: take it out when what it
+     * opens is built, and everything that only waited for it can be researched too.
+     */
+    private static final java.util.Set<ResearchNode> OPENS_NOTHING = java.util.EnumSet.of(MODULES);
+
+    /** What the plan says each lens needs, also what is switched off. */
+    private static final java.util.Map<ResearchNode, List<ResearchNode>> LENSES = java.util.Map.of(
+            METALS_LENS, METALS_LENS.needs, MINERALS_LENS, MINERALS_LENS.needs, GEMS_LENS, GEMS_LENS.needs, DEEP_LENS, DEEP_LENS.needs);
+
+    static {
+        LENSES.keySet().forEach(lens -> lens.needs = lens.needs(OPENS_NOTHING));
+    }
+
+    /**
+     * What it needs while those projects are switched off. A lens then does without the way of looking that belongs to
+     * it, so that every ore can get its colour. Nothing else lets go of a need.
+     */
+    List<ResearchNode> needs(java.util.Set<ResearchNode> off) {
+        List<ResearchNode> plan = LENSES.get(this);
+        return plan == null ? needs : plan.stream().filter(need -> LENSES.containsKey(need) || need.on(off)).toList();
+    }
+
+    private boolean on(java.util.Set<ResearchNode> off) {
+        return !off.contains(this) && needs.stream().allMatch(need -> need.on(off));
+    }
 
     ResearchNode(String id, Branch branch, int age, Group group, int tier, int samples, ResearchNode... needs) {
         this.id = id;
@@ -269,9 +311,9 @@ public enum ResearchNode {
         return "research.wrights." + id + ".text";
     }
 
-    /** False for one that opens nothing in this version. Those who have it keep it, and it is not in the way of anything. */
+    /** False for one that opens nothing in this version, or that builds on such a one. Those who have it keep it. */
     public boolean researchable() {
-        return this != MODULES;
+        return !OPENS_NOTHING.contains(this) && needs.stream().allMatch(ResearchNode::researchable);
     }
 
     public boolean done(ResearchSet mask) {

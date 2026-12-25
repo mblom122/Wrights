@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ToolPageTest {
     static final List<String> BUILD = List.of("place", "shape", "copy", "swap", "mirror");
-    static final List<String> DIG = List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores");
+    static final List<String> DIG = List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores", "look_ore");
 
     private final List<String> went = new ArrayList<>();
     private String lock;
@@ -95,6 +95,20 @@ class ToolPageTest {
         everywhere(page -> MenuChecks.page(parts(page).all()));
     }
 
+    /** The ore map is one click away from every tool of Dig, and only there. */
+    @Test
+    void theOreMapIsOnTheDigPage() {
+        for (String tool : DIG) {
+            MenuParts parts = parts(page("dig", tool));
+            assertEquals(1, parts.all().stream().filter(part -> part.id().equals("ore_map")).count(), tool);
+            went.clear();
+            part(parts, "ore_map").click().run();
+            assertEquals(List.of("ore_map"), went);
+        }
+        assertFalse(has(parts(page("build", "shape")), "ore_map"));
+        assertFalse(has(parts(page("routines", "harvest")), "ore_map"));
+    }
+
     @Test
     void theSimplePageHasAtMostThreeSettings() {
         everywhere(page -> assertTrue(((ToolPage) page).view().simple().size() <= 3));
@@ -153,7 +167,7 @@ class ToolPageTest {
         for (String tool : DIG) {
             MenuParts parts = parts(page("dig", tool));
             for (com.wrights.dig.DigMode mode : com.wrights.dig.DigMode.values()) {
-                assertEquals(!tool.equals("scan"), has(parts, "way/" + mode.id()), tool + " " + mode);
+                assertEquals(!MineTool.finds(ToolViews.style(tool)), has(parts, "way/" + mode.id()), tool + " " + mode);
             }
             DIG.forEach(other -> assertTrue(has(parts, "rail/" + other), other));
         }

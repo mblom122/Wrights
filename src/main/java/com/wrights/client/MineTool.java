@@ -18,6 +18,7 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.MineBoxes;
 import com.wrights.blueprint.MirrorLaunch;
+import com.wrights.blueprint.OreScan;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
@@ -31,7 +32,8 @@ import com.wrights.research.ResearchNode;
  * <li>Dig: Quarry digs a box into the face you aim at; Tunnel keeps a tunnel open in front of you while
  * it is switched on; Stairs down and Stairs up dig a staircase from your feet; Harvest crystals (needs its
  * research) keeps taking the full-grown crystals around the block you aim at.</li>
- * <li>Ores (needs Scanning researched): Scan marks the ores around you; Mine ores sends wrights to what is marked.</li>
+ * <li>Ores (needs Ore Ping researched): Scan marks the ores around you; Mine ores sends wrights to what is marked.
+ * Look for ore (needs Survey) sends wrights out from the nearest port to fill the ore map.</li>
  * </ul>
  * Shift+right-click opens the quick settings for the mode you are in.
  */
@@ -46,9 +48,11 @@ public final class MineTool {
     public static final int STAIRS_UP = 5;
     /** Harvest crystals. */
     public static final int HARVEST = 6;
+    /** Look for ore: wrights with a Survey Module fly out. */
+    public static final int LOOK = 7;
 
     /** Menu order: the Dig group, then the Ores group. */
-    static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, HARVEST, SCAN, MINE_ORES};
+    static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, HARVEST, SCAN, MINE_ORES, LOOK};
 
     /** Tunnel is switched on. Right-click toggles it while that mode is selected. */
     public static boolean digActive;
@@ -75,7 +79,14 @@ public final class MineTool {
     /** True when the player can scan for ores. */
     public static boolean scannerReady() {
         Minecraft minecraft = Minecraft.getInstance();
-        return WrightsConfig.allowScan() && Research.has(minecraft.player, ResearchNode.SCANNING);
+        return WrightsConfig.allowScan() && OreScan.look(minecraft.player) != null;
+    }
+
+    /** How far a pulse reaches with what is researched, in blocks. */
+    static int scanReach() {
+        Minecraft minecraft = Minecraft.getInstance();
+        OreScan.Look look = minecraft == null ? null : OreScan.look(minecraft.player);
+        return (look == null ? OreScan.Look.PING : look).radius();
     }
 
     /** Why the Ores modes are out of reach, or null when the player can scan. */
@@ -89,14 +100,29 @@ public final class MineTool {
         return "hud.wrights.mine_ores_need_research";
     }
 
-    /** The mode in use. The Ores modes fall back to Quarry until Scanning is researched. */
+    /** The mode in use. The Ores modes fall back to Quarry until Ore Ping is researched. */
     public static int style() {
         int style = WrightsClientConfig.mineStyle();
-        return oreStyle(style) && !scannerReady() || style == HARVEST && !harvestReady() ? QUARRY : style;
+        return ready(style) ? style : QUARRY;
     }
 
-    private static boolean harvestReady() {
-        return Research.has(Minecraft.getInstance().player, ResearchNode.HARVEST);
+    private static boolean ready(int style) {
+        return switch (style) {
+            case SCAN, MINE_ORES -> scannerReady();
+            case HARVEST -> Research.has(Minecraft.getInstance().player, ResearchNode.HARVEST);
+            case LOOK -> WrightsConfig.allowScan() && Research.has(Minecraft.getInstance().player, ResearchNode.SURVEY);
+            default -> true;
+        };
+    }
+
+    /** Whether the mode only finds ore and digs nothing. */
+    static boolean finds(int style) {
+        return style == SCAN || style == LOOK;
+    }
+
+    /** Sends the wrights of the nearest port out. The server says why when none goes. */
+    static void look() {
+        CrewAsk.send(JobType.SURVEY, false, new com.wrights.network.OrePayloads.MapSurvey(java.util.Optional.empty(), true));
     }
 
     public static boolean oreStyle(int style) {
@@ -134,6 +160,7 @@ public final class MineTool {
             case STAIRS_DOWN -> "hud.wrights.mine_stairs_down";
             case STAIRS_UP -> "hud.wrights.mine_stairs_up";
             case HARVEST -> "hud.wrights.mine_harvest";
+            case LOOK -> "hud.wrights.mine_look_ore";
             default -> "hud.wrights.mine_quarry";
         };
     }
@@ -148,7 +175,7 @@ public final class MineTool {
 
     /** Pick a mode, as the Shift menu or a click in the quick settings does. */
     public static void choose(int style) {
-        if (oreStyle(style) && !scannerReady() || style == HARVEST && !harvestReady()) {
+        if (!ready(style)) {
             return;
         }
         WrightsClientConfig.setMineStyle(style);
@@ -166,7 +193,7 @@ public final class MineTool {
             case TUNNEL -> WrightsClientConfig.setDigAhead(WrightsClientConfig.digAhead() + step);
             case STAIRS_DOWN, STAIRS_UP -> WrightsClientConfig.setStairsSteps(WrightsClientConfig.stairsSteps() + step);
             case HARVEST -> WrightsClientConfig.setHarvestReach(WrightsClientConfig.harvestReach() + step);
-            case SCAN -> {
+            case SCAN, LOOK -> {
             }
             default -> WrightsClientConfig.setMineDepth(WrightsClientConfig.mineDepth() + step);
         }
@@ -322,6 +349,7 @@ public final class MineTool {
         switch (style()) {
             case SCAN -> PacketDistributor.sendToServer(new BlueprintPayloads.ScanOres());
             case MINE_ORES -> clickMineOres(player);
+            case LOOK -> look();
             case TUNNEL -> toggleTunnel(player);
             case STAIRS_DOWN, STAIRS_UP -> clickStairs(player);
             case HARVEST -> clickHarvest(player);

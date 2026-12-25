@@ -203,7 +203,10 @@ final class HoloDraw {
 
     /** A padlock, 7 wide and 8 high. */
     void lock(float x, float y) {
-        int color = HoloStyle.MUTED;
+        lock(x, y, HoloStyle.MUTED);
+    }
+
+    void lock(float x, float y, int color) {
         rect(x + 1, y, 1, 4, color);
         rect(x + 5, y, 1, 4, color);
         rect(x + 2, y - 1, 3, 1, color);

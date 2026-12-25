@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,6 +19,7 @@ import com.wrights.TestLang;
 import com.wrights.crew.JobType;
 import com.wrights.network.BlueprintPayloads.JobControl;
 import com.wrights.network.CrewPayloads;
+import com.wrights.network.OrePayloads;
 import com.wrights.network.StoragePayloads;
 
 import static com.wrights.client.JobListTest.*;
@@ -30,6 +32,7 @@ class RoutinesPageTest {
     private List<String> offered = List.of("storage", "harvest");
     private String storageLock;
     private String harvestLock;
+    private String orderLock;
     private Component lock;
     private final RoutinesPage page = new RoutinesPage(this::tree, new JobList(sent::add, () -> 100_000L), () -> lock, sent::add, went::add);
 
@@ -41,6 +44,7 @@ class RoutinesPageTest {
 
     @AfterEach
     void empty() {
+        OreMapPage.forget();
         WrightsClientState.jobs = List.of();
         CrewState.accept(new CrewPayloads.JobCrews(List.of()));
         StoragePage.forget();
@@ -48,7 +52,7 @@ class RoutinesPageTest {
 
     private List<HoldMenu.Entry> tree() {
         return List.of(new HoldMenu.Entry("routines", "x", "swap", null, false, () -> {
-        }, offered.stream().map(id -> new HoldMenu.Entry(id, "x", "box", id.equals("storage") ? storageLock : harvestLock, false, () -> {
+        }, offered.stream().map(id -> new HoldMenu.Entry(id, "x", "box", id.equals("storage") ? storageLock : id.equals("ore_orders") ? orderLock : harvestLock, false, () -> {
         }, List.of())).toList()));
     }
 
@@ -82,6 +86,41 @@ class RoutinesPageTest {
         MenuChecks.page(parts().all());
         storageLock = harvestLock = "x";
         MenuChecks.page(parts().all());
+    }
+
+    private static void order(OrePayloads.Order order) {
+        GlobalPos port = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, new net.minecraft.core.BlockPos(1, 2, 3));
+        OreMapPage.hear(new OrePayloads.MapView(List.of(port), Optional.of(port), "", 1, com.wrights.ore.SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+    }
+
+    @Test
+    void threeCardsAndManyHarvestsFit() {
+        offered = List.of("storage", "harvest", "ore_orders");
+        MenuChecks.page(parts().all());
+        harvests(12);
+        MenuChecks.page(parts().all());
+        List<String> rows = parts().all().stream().map(MenuParts.Part::id).filter(id -> id.startsWith("harvest/")).toList();
+        assertTrue(rows.size() >= 2, "Two harvests show: " + rows);
+        part(parts(), "open/ore_orders").click().run();
+        assertEquals(List.of("ore_orders"), went);
+    }
+
+    @Test
+    void theCardOfOreOrdersSaysHowTheOrderIs() {
+        offered = List.of("ore_orders");
+        orderLock = "x";
+        page.tick();
+        assertEquals(List.of(), sent, "Nothing to ask for yet");
+        assertEquals("message.wrights.research_needed", key(page.state("ore_orders")));
+        orderLock = null;
+        page.opened(null);
+        page.tick();
+        assertEquals(List.of(new OrePayloads.MapAsk(Optional.empty(), com.wrights.WrightsClientConfig.digMode().ordinal())), sent);
+        assertEquals("menu.wrights.storage_asking", key(page.state("ore_orders")));
+        order(null);
+        assertEquals("menu.wrights.routine_no_order", key(page.state("ore_orders")));
+        order(new OrePayloads.Order(1, List.of(), Component.translatable("message.wrights.order_surveying"), false));
+        assertEquals("message.wrights.order_surveying", key(page.state("ore_orders")));
     }
 
     @Test
@@ -149,7 +188,7 @@ class RoutinesPageTest {
     void everyTextIsThere() {
         for (String key : List.of("routine_storage_about", "routine_harvest_about", "routine_no_chests", "routine_no_harvest", "routine_two", "routine_chest", "routine_chests", "routine_carrying_none",
                 "routine_carrying_one", "routine_carrying", "routine_nobody", "routine_place", "routine_places", "routine_ready", "routine_open", "routine_who", "routine_harvests", "routine_nets",
-                "routines_tab_all", "front_routines")) {
+                "routines_tab_all", "front_routines", "routine_ore_orders_about", "routine_no_order")) {
             assertTrue(TestLang.has("menu.wrights." + key), key);
         }
         assertTrue(TestLang.has("hud.wrights.main_routines"));

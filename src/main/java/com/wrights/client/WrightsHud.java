@@ -182,6 +182,7 @@ public final class WrightsHud {
                 sub = mineDropsLine();
                 note = Component.translatable(switch (MineTool.style()) {
                     case MineTool.SCAN -> "hud.wrights.mine_scan_note";
+                    case MineTool.LOOK -> "hud.wrights.mine_look_ore_note";
                     case MineTool.MINE_ORES -> OreMap.count() > 0 ? "hud.wrights.mine_ores_scroll" : "hud.wrights.mine_ores_scan";
                     case MineTool.HARVEST -> "hud.wrights.mine_harvest_scroll";
                     case MineTool.TUNNEL -> "hud.wrights.mine_dig_scroll";
@@ -698,8 +699,7 @@ public final class WrightsHud {
                 if (vein.isEmpty()) {
                     return Component.translatable("hud.wrights.mine_ores_far");
                 }
-                Minecraft minecraft = Minecraft.getInstance();
-                Component ore = minecraft.level.getBlockState(vein.get(0).pos()).getBlock().getName();
+                Component ore = vein.get(0).name();
                 return OreMap.targetMining()
                         ? Component.translatable("hud.wrights.mine_ores_vein_busy", vein.size(), ore)
                         : Component.translatable("hud.wrights.mine_ores_vein", vein.size(), ore, tunnel);
@@ -712,7 +712,7 @@ public final class WrightsHud {
             }
             Minecraft minecraft = Minecraft.getInstance();
             int cost = com.wrights.blueprint.OreScan.cost(minecraft.player);
-            return Component.translatable("hud.wrights.mine_scan_ready", com.wrights.energy.PortEnergy.fe(cost), WrightsConfig.scanRadius());
+            return Component.translatable("hud.wrights.mine_scan_ready", com.wrights.energy.PortEnergy.fe(cost), MineTool.scanReach());
         }
         if (MineTool.stairs()) {
             return Component.translatable(
@@ -720,6 +720,9 @@ public final class WrightsHud {
                     WrightsClientConfig.stairsSteps(),
                     WrightsClientConfig.stairsWidth(),
                     WrightsClientConfig.stairsHeight());
+        }
+        if (MineTool.style() == MineTool.LOOK) {
+            return Component.translatable("hud.wrights.mine_look_ore_status");
         }
         if (MineTool.style() == MineTool.HARVEST) {
             int side = WrightsClientConfig.harvestReach() * 2 + 1;
@@ -746,7 +749,7 @@ public final class WrightsHud {
 
     /** Where mined blocks go: the bound chest, or your inventory. Nothing when Void is on. */
     private static Component mineDropsLine() {
-        if (WrightsClientConfig.mineVoid() && MineTool.style() != MineTool.HARVEST || MineTool.scan()) {
+        if (WrightsClientConfig.mineVoid() && MineTool.style() != MineTool.HARVEST || MineTool.finds(MineTool.style())) {
             return null;
         }
         if (WrightsClientState.supplyBound && WrightsClientState.supplyPos != null) {

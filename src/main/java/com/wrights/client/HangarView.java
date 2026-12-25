@@ -76,10 +76,11 @@ final class HangarView extends PortPicks {
      * @param controller the player holds one
      * @param storage chest sorting is on, so its chests have a page
      * @param storageLock what must be done before that page opens, or null
+     * @param ores it stands in the world, so there is a map of the ores round it
      * @param notice something the server just said, or null
      * @param upgrade what a wright's next job is
      */
-    record Port(List<Wright> wrights, int bays, float energy, boolean mine, PortChestLine chest, boolean area, boolean controller, boolean storage, @Nullable Component storageLock, @Nullable Component notice,
+    record Port(List<Wright> wrights, int bays, float energy, boolean mine, PortChestLine chest, boolean area, boolean controller, boolean storage, @Nullable Component storageLock, boolean ores, @Nullable Component notice,
             Predicate<ResearchNode> done, Function<Wright, PortView> upgrade, AddWrights.Stock stock) {
         int room() {
             return Math.max(0, bays - taken());
@@ -100,6 +101,8 @@ final class HangarView extends PortPicks {
         FIND,
         /** Opens the page of the port's tagged chests. */
         STORAGE,
+        /** Opens the map of the ores round the port. */
+        ORES,
         /** Types a new name for the picked wright. */
         NAME,
         /** Opens or shuts the bag. */
@@ -288,8 +291,12 @@ final class HangarView extends PortPicks {
             showBag(true);
         }).tip(text("bag_tip"));
         if (port.storage()) {
-            parts.button("storage", new Area(244, 171, 92, 20), text("storage"), false, () -> does.run(Tool.STORAGE))
+            parts.button("storage", new Area(244, 171, port.ores() ? 45 : 92, 20), text("storage"), false, () -> does.run(Tool.STORAGE))
                     .tip(Component.translatable("screen.wrights.help_storage")).lock(port.storageLock());
+        }
+        if (port.ores()) {
+            parts.button("ores", new Area(292, 171, 44, 20), text("ores"), false, () -> does.run(Tool.ORES)).tip(text("ores_tip"))
+                    .lock(port.done().test(ResearchNode.SURVEY) ? null : Component.translatable("message.wrights.research_needed", does.name(ResearchNode.SURVEY)));
         }
     }
 

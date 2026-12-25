@@ -72,7 +72,7 @@ class ResearchLedgerTest {
         assertEquals(420, ledger.built(PLAYER));
         assertTrue(ledger.flown(PLAYER));
         assertEquals(ResearchNode.EXCHANGE, ledger.of(PLAYER).line().target());
-        assertEquals(List.of(ResearchNode.MODULES, ResearchNode.SCANNING), ledger.of(PLAYER).line().waiting());
+        assertEquals(List.of(ResearchNode.MODULES, ResearchNode.ORE_PING, ResearchNode.SCANNING), ledger.of(PLAYER).line().waiting());
         assertEquals(saved(ledger), saved(ResearchLedger.load(ledger.save(new CompoundTag(), null), null)));
     }
 
@@ -84,7 +84,7 @@ class ResearchLedgerTest {
             var line = ledger.of(PLAYER).line();
             line.settle(ledger.mask(PLAYER), 3);
             assertEquals(ResearchNode.SHAPE, line.target());
-            assertEquals(List.of(ResearchNode.SCANNING), line.waiting());
+            assertEquals(List.of(ResearchNode.ORE_PING, ResearchNode.SCANNING), line.waiting());
         }
         var kept = ResearchLedger.load(world(names("mining", "modules"), "shape", names("scanning")), null);
         assertTrue(kept.mask(PLAYER).has(ResearchNode.MODULES));

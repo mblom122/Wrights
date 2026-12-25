@@ -1,0 +1,20 @@
+{
+  "values": [
+    {
+      "id": "#c:ores/redstone",
+      "required": false
+    },
+    {
+      "id": "#c:ores/lapis",
+      "required": false
+    },
+    {
+      "id": "#c:ores/coal",
+      "required": false
+    },
+    {
+      "id": "#c:ores/quartz",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+package com.wrights.ore;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+
+import com.wrights.dig.DigMode;
+
+/** What a port keeps in stock: some kinds of ore, how many of each, and how to dig them. */
+public final class OreOrder {
+    /** The most of one kind a player can ask for. */
+    public static final int MOST = 99_999;
+
+    /** What the port does for its order, or what it waits for. */
+    public enum State {
+        MINING, SURVEYING, DONE, FULL, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS;
+
+        /** @param what the kind or the number it is about, or nothing */
+        public Component text(Object what) {
+            return Component.translatable("message.wrights.order_" + name().toLowerCase(java.util.Locale.ROOT), what);
+        }
+    }
+
+    private final GlobalPos port;
+    private final UUID owner;
+    private final DigMode mode;
+    private final Map<String, Integer> wants;
+    /** The jobs it started that are not over, and the kind each digs. */
+    final Map<UUID, String> jobs = new LinkedHashMap<>();
+
+    // What follows is worked out again after the world is opened.
+    State state = State.MINING;
+    /** The kind {@link State#NO_ORE} is about, or nothing. */
+    String about = "";
+    /** The power {@link State#NO_POWER} is about. */
+    int power;
+    /** Kinds that gave no job, and the tick to try them again. */
+    final Map<String, Integer> rests = new HashMap<>();
+    /** Kinds the digital storage did not take, and the tick to try them again. */
+    final Map<String, Integer> full = new HashMap<>();
+    /** What was in stock when the last job for that kind began. */
+    final Map<String, Long> before = new HashMap<>();
+    final Map<String, Long> stock = new HashMap<>();
+    /** Rises with each job, so that every kind gets its turn. */
+    int turn;
+
+    OreOrder(GlobalPos port, UUID owner, DigMode mode, Map<String, Integer> wants) {
+        this.port = port;
+        this.owner = owner;
+        // What is gone at once never comes into stock.
+        this.mode = mode.keeps() ? mode : DigMode.KEEP;
+        this.wants = new LinkedHashMap<>();
+        wants.forEach((kind, count) -> this.wants.put(kind, Math.clamp(count, 1, MOST)));
+    }
+
+    public GlobalPos port() {
+        return port;
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public DigMode mode() {
+        return mode;
+    }
+
+    public Map<String, Integer> wants() {
+        return Collections.unmodifiableMap(wants);
+    }
+
+    /** Takes out what is not in the game any more. True when there was any. */
+    boolean dropUnknown() {
+        return wants.keySet().removeIf(kind -> !OreKinds.exists(kind));
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public String about() {
+        return about;
+    }
+
+    public int power() {
+        return power;
+    }
+
+    public long stock(String kind) {
+        return stock.getOrDefault(kind, 0L);
+    }
+
+    /** What it does now, or what it waits for, in words. */
+    public Component text() {
+        return state.text(switch (state) {
+            case NO_ORE -> OreKind.name(about);
+            case NO_POWER -> com.wrights.energy.PortEnergy.fe(power);
+            default -> "";
+        });
+    }
+
+    public boolean waits() {
+        return state != State.MINING && state != State.SURVEYING && state != State.DONE;
+    }
+
+    void say(State state) {
+        say(state, "", 0);
+    }
+
+    void say(State state, String about, int power) {
+        this.state = state;
+        this.about = about;
+        this.power = power;
+    }
+
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.put("port", GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, port).getOrThrow());
+        tag.putUUID("owner", owner);
+        tag.putString("mode", mode.id());
+        ListTag kinds = new ListTag();
+        wants.forEach((kind, count) -> {
+            CompoundTag each = new CompoundTag();
+            each.putString("kind", kind);
+            each.putInt("count", count);
+            kinds.add(each);
+        });
+        tag.put("wants", kinds);
+        ListTag started = new ListTag();
+        jobs.forEach((job, kind) -> {
+            CompoundTag each = new CompoundTag();
+            each.putUUID("job", job);
+            each.putString("kind", kind);
+            started.add(each);
+        });
+        tag.put("jobs", started);
+        return tag;
+    }
+
+    /** Null for one that cannot be read. */
+    @Nullable
+    static OreOrder load(CompoundTag tag) {
+        GlobalPos port = GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.get("port")).result().orElse(null);
+        DigMode mode = DigMode.byId(tag.getString("mode"));
+        Map<String, Integer> wants = new LinkedHashMap<>();
+        for (Tag each : tag.getList("wants", Tag.TAG_COMPOUND)) {
+            CompoundTag want = (CompoundTag) each;
+            if (!want.getString("kind").isEmpty()) {
+                wants.put(want.getString("kind"), want.getInt("count"));
+            }
+        }
+        if (port == null || !tag.hasUUID("owner") || wants.isEmpty()) {
+            return null;
+        }
+        OreOrder order = new OreOrder(port, tag.getUUID("owner"), mode == null ? DigMode.KEEP : mode, wants);
+        for (Tag each : tag.getList("jobs", Tag.TAG_COMPOUND)) {
+            CompoundTag job = (CompoundTag) each;
+            if (job.hasUUID("job")) {
+                order.jobs.put(job.getUUID("job"), job.getString("kind"));
+            }
+        }
+        return order;
+    }
+}

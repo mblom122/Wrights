@@ -139,6 +139,20 @@ public final class ResearchLine {
         }
     }
 
+    /**
+     * For loading: {@code later} needs {@code first} now and did not when it was chosen. So {@code first} goes in just
+     * before it, and what is in hand waits for that. Nothing happens when {@code later} is not here.
+     */
+    void putBefore(ResearchNode first, ResearchNode later) {
+        if (target == later) {
+            waiting.remove(first);
+            waiting.addFirst(later);
+            target = first;
+        } else if (waiting.contains(later) && !has(first)) {
+            waiting.add(waiting.indexOf(later), first);
+        }
+    }
+
     /** For saving: the names of what waits, with the unknown ones where they were. */
     List<String> saved() {
         List<String> ids = new ArrayList<>();

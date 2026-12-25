@@ -16,9 +16,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import com.wrights.WrightsClientConfig;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.crew.JobType;
 import com.wrights.logistics.StorageEdits;
+import com.wrights.network.OrePayloads;
 import com.wrights.network.StoragePayloads;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -26,10 +28,10 @@ import com.wrights.research.ResearchNode;
 /** The work that goes on by itself: a card for each kind with what it does now, and the harvests one by one. */
 final class RoutinesPage implements MenuPage {
     private static final int CARD_Y = 36;
-    private static final int CARD_H = 56;
-    private static final int CARD_STEP = 60;
-    private static final Area LIST = new Area(24, 170, 432, 52);
-    private static final int ROW = 26;
+    private static final int CARD_H = 45;
+    private static final int CARD_STEP = 47;
+    private static final Area LIST = new Area(24, 189, 432, 34);
+    private static final int ROW = 18;
 
     private final Supplier<List<HoldMenu.Entry>> tree;
     private final JobList jobs;
@@ -54,7 +56,15 @@ final class RoutinesPage implements MenuPage {
     }
 
     static RoutinesPage live() {
-        return new RoutinesPage(HoldMenuTree::build, new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::carries, PacketDistributor::sendToServer, MainMenu::open);
+        return new RoutinesPage(RoutinesPage::tree, new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::carries, PacketDistributor::sendToServer, MainMenu::open);
+    }
+
+    /** The Shift menu, and Ore orders. That one is no tool to aim with, so the Shift menu has not got it. */
+    private static List<HoldMenu.Entry> tree() {
+        return HoldMenuTree.build().stream().map(entry -> !entry.id().equals("routines") || !com.wrights.WrightsConfig.allowScan() ? entry
+                : new HoldMenu.Entry(entry.id(), entry.labelKey(), entry.icon(), entry.lockedKey(), entry.on(), entry.select(), java.util.stream.Stream.concat(entry.children().stream(),
+                        java.util.stream.Stream.of(new HoldMenu.Entry("ore_orders", "menu.wrights.ore_orders", "ore", BuildModes.lockedKey(ResearchNode.STANDING_ORDER), false, () -> {
+                        }, List.of()))).toList())).toList();
     }
 
     /** What has to be researched before crystals can be harvested, or null. */
@@ -72,6 +82,7 @@ final class RoutinesPage implements MenuPage {
     public void opened(MenuFrame frame) {
         this.frame = frame;
         StoragePage.forget();
+        OreMapPage.forget();
         wait = 0;
     }
 
@@ -81,9 +92,16 @@ final class RoutinesPage implements MenuPage {
             return;
         }
         wait = StoragePage.ASK_TICKS;
-        if (routines().stream().anyMatch(entry -> entry.id().equals("storage") && !entry.locked())) {
+        if (open("storage")) {
             send.accept(new StoragePayloads.PageAsk(Optional.empty(), true, 0));
         }
+        if (open("ore_orders")) {
+            send.accept(new OrePayloads.MapAsk(Optional.empty(), WrightsClientConfig.digMode().ordinal()));
+        }
+    }
+
+    private boolean open(String id) {
+        return routines().stream().anyMatch(entry -> entry.id().equals(id) && !entry.locked());
     }
 
     private List<HoldMenu.Entry> routines() {
@@ -100,9 +118,33 @@ final class RoutinesPage implements MenuPage {
     Component state(String id) {
         boolean locked = routines().stream().anyMatch(entry -> entry.id().equals(id) && entry.locked());
         if (locked) {
-            return Research.needs(id.equals("storage") ? StorageEdits.TAGS : ResearchNode.HARVEST);
+            return Research.needs(switch (id) {
+                case "storage" -> StorageEdits.TAGS;
+                case "ore_orders" -> ResearchNode.STANDING_ORDER;
+                default -> ResearchNode.HARVEST;
+            });
         }
-        return id.equals("storage") ? storage() : harvest();
+        return switch (id) {
+            case "storage" -> storage();
+            case "ore_orders" -> orders();
+            default -> harvest();
+        };
+    }
+
+    private static Component orders() {
+        OrePayloads.MapView view = OreMapPage.heard();
+        return view == null ? Component.translatable("menu.wrights.storage_asking")
+                : view.port().isEmpty() ? Component.translatable("menu.wrights.ore_map_no_port")
+                : view.order().isEmpty() ? Component.translatable("menu.wrights.routine_no_order") : view.order().get().text();
+    }
+
+    /** Whether the routine does something now. */
+    private static boolean works(String id) {
+        return switch (id) {
+            case "storage" -> StoragePage.heard() != null && StoragePage.heard().carrying() > 0;
+            case "ore_orders" -> OreMapPage.heard() != null && OreMapPage.heard().order().filter(order -> !order.waits()).isPresent();
+            default -> !HarvestList.on().isEmpty();
+        };
     }
 
     private static Component storage() {
@@ -135,7 +177,7 @@ final class RoutinesPage implements MenuPage {
         for (int i = 0; i < routines.size(); i++) {
             card(parts, routines.get(i), CARD_Y + i * CARD_STEP);
         }
-        if (routines.stream().anyMatch(entry -> entry.id().equals("harvest") && !entry.locked())) {
+        if (open("harvest")) {
             harvests(parts);
         }
     }
@@ -145,22 +187,21 @@ final class RoutinesPage implements MenuPage {
         boolean storage = id.equals("storage");
         Component state = state(id);
         parts.panel(new Area(24, y, 432, CARD_H), HoloStyle.INNER_EDGE);
-        parts.add("picture/" + id, new Area(30, y + 8, 48, 40), (draw, at, hover) -> {
+        parts.add("picture/" + id, new Area(34, y + 5, 42, 35), (draw, at, hover) -> {
             draw.icon(entry.icon() + (entry.locked() ? "_g" : "_c"), at.x(), at.y(), at.w(), at.h(), 1F);
             if (entry.locked()) {
                 draw.lock(at.x() + at.w() - 9, at.y() + at.h() - 10);
             }
         });
-        parts.text(new Area(86, y + 7, 260, 11), Component.translatable(entry.labelKey()), 1.2F, entry.locked() ? HoloStyle.MUTED : HoloStyle.TEXT);
-        parts.wrapped(new Area(86, y + 21, 262, 20), Component.translatable("menu.wrights.routine_" + id + "_about"), 0.85F, HoloStyle.LIGHT_CYAN);
+        parts.text(new Area(86, y + 4, 260, 11), Component.translatable(entry.labelKey()), 1.2F, entry.locked() ? HoloStyle.MUTED : HoloStyle.TEXT);
+        parts.wrapped(new Area(86, y + 16, 262, 17), Component.translatable("menu.wrights.routine_" + id + "_about"), 0.85F, HoloStyle.LIGHT_CYAN);
         StoragePayloads.PageView view = storage && !entry.locked() ? StoragePage.heard() : null;
-        boolean works = storage ? view != null && view.carrying() > 0 : !HarvestList.on().isEmpty();
-        parts.text(new Area(86, y + 43, 262, 9), state, 0.9F, entry.locked() || !works ? HoloStyle.MUTED : MenuParts.GOOD)
+        parts.text(new Area(86, y + 34, 262, 9), state, 0.9F, entry.locked() || !works(id) ? HoloStyle.MUTED : MenuParts.GOOD)
                 .tip(view != null && view.nets().size() + (view.personal() ? 1 : 0) > 1 ? state.copy().append("\n").append(Component.translatable("menu.wrights.routine_nets")) : state);
-        parts.button("open/" + id, new Area(356, y + 8, 92, 19), Component.translatable("menu.wrights.routine_open"), false, () -> open.accept(id)).lock(entry.locked() ? state : null);
-        parts.button("who/" + id, new Area(356, y + 30, 92, 19), Component.translatable("menu.wrights.routine_who"), false, () -> {
+        parts.button("open/" + id, new Area(356, y + 4, 92, 17), Component.translatable("menu.wrights.routine_open"), false, () -> open.accept(id)).lock(entry.locked() ? state : null);
+        parts.button("who/" + id, new Area(356, y + 24, 92, 17), Component.translatable("menu.wrights.routine_who"), false, () -> {
             if (frame != null) {
-                frame.open(CrewPage.live(CrewPage.View.JOBS).on(CrewPage.View.JOBS, storage ? JobType.HAUL : JobType.HARVEST));
+                frame.open(CrewPage.live(CrewPage.View.JOBS).on(CrewPage.View.JOBS, storage ? JobType.HAUL : id.equals("ore_orders") ? JobType.ORES : JobType.HARVEST));
             }
         }).lock(entry.locked() ? state : null);
     }
@@ -175,7 +216,7 @@ final class RoutinesPage implements MenuPage {
         if (on.isEmpty()) {
             return;
         }
-        parts.text(new Area(LIST.x(), LIST.y() - 12, 200, 9), Component.translatable("menu.wrights.routine_harvests"), 0.9F, HoloStyle.LIGHT_CYAN);
+        parts.text(new Area(LIST.x(), LIST.y() - 11, 200, 9), Component.translatable("menu.wrights.routine_harvests"), 0.9F, HoloStyle.LIGHT_CYAN);
         int content = on.size() * ROW - 2;
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - LIST.h()));
         parts.scroll(LIST, content, scroll, ROW, value -> scroll = value);
@@ -193,15 +234,15 @@ final class RoutinesPage implements MenuPage {
         Component count = Component.translatable("menu.wrights.harvest_count", WrightsUi.count(on.ready()), WrightsUi.count(on.taken()));
         parts.add("harvest/" + id, new Area(LIST.x(), y, LIST.w() - 8, ROW - 2), (draw, at, hover) -> {
             draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
-            draw.text(draw.cut(on.name(), 200, 0.95F), at.x() + 7, at.y() + 4, 200, 0.95F, HoloStyle.TEXT);
-            draw.text(count, at.x() + 214, at.y() + 4, 120, 0.9F, HoloStyle.LIGHT_CYAN);
-            draw.text(on.state(), at.x() + 7, at.y() + 14, 330, 0.8F, on.wrong() ? JobText.WAITS : HoloStyle.MUTED);
+            draw.text(draw.cut(on.name(), 110, 0.9F), at.x() + 7, at.y() + 5, 110, 0.9F, HoloStyle.TEXT);
+            draw.text(count, at.x() + 122, at.y() + 5, 100, 0.8F, HoloStyle.LIGHT_CYAN);
+            draw.text(on.state(), at.x() + 228, at.y() + 5, 114, 0.8F, on.wrong() ? JobText.WAITS : HoloStyle.MUTED);
         }).click(steady(id, () -> {
             if (frame != null) {
                 frame.open(JobsPage.live().page(id));
             }
         })).tip(Component.literal(on.name()).append("\n").append(on.state()).append("\n").append(count));
-        parts.button("on/" + id, new Area(LIST.x() + 346, y + 3, 72, 18), Component.translatable(on.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false,
+        parts.button("on/" + id, new Area(LIST.x() + 346, y + 1, 72, 14), Component.translatable(on.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false,
                 steady(id, () -> jobs.pause(id))).lock(lock.get()).onTop();
     }
 

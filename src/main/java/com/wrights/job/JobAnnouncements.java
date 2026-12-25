@@ -30,8 +30,11 @@ public final class JobAnnouncements {
         }
         Component title = JobTitles.jobTitle(player.getServer(), library, job, taskKey);
         Component line = detail == null ? Component.empty() : detail;
+        boolean quiet = com.wrights.ore.OreOrders.started(player.getServer(), job.id());
         // Nothing changed — short mid-screen tip instead of a Job done toast.
-        if (isNoopFinish(line)) {
+        if (quiet) {
+            // The order says how it goes, and the history keeps it.
+        } else if (isNoopFinish(line)) {
             Messages.centerTip(player, line);
         } else if (line.getString().isEmpty()) {
             Messages.actionBar(player, title);
@@ -73,7 +76,7 @@ public final class JobAnnouncements {
             return;
         }
         noteHistory(player, library, job, JobEventLog.STALLED_ITEMS, Component.translatable("history.wrights.stalled_" + reason).getString());
-        if (job.stallNoticed()) {
+        if (job.stallNoticed() || com.wrights.ore.OreOrders.started(player.getServer(), job.id())) {
             return;
         }
         job.setStallNoticed(true);

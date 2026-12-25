@@ -18,6 +18,8 @@ enum WrightStatus {
     READY(MenuParts.GOOD),
     BUILDING(0xFFFFC83D),
     DIGGING(0xFFFFC83D),
+    /** Out looking for ores. */
+    SURVEYING(HoloStyle.CYAN),
     WAITING(0xFFFFA62B),
     HOMEWARD(HoloStyle.LIGHT_CYAN),
     /** At the Advanced Assembler, or on its way home from there. */
@@ -72,6 +74,9 @@ enum WrightStatus {
             return complete ? READY : NOT_WHOLE;
         }
         WrightSpot spot = WrightsClientState.wrightSpot(wright);
+        if (spot != null && spot.state() == WrightSpot.SURVEYING) {
+            return SURVEYING;
+        }
         JobLine job = JobCrew.jobOf(wright);
         CrewHand hand = job == null ? null : job.crewHand(wright);
         return of(hand, job == null ? 0 : job.hold(), hand == null || spot != null && spot.state() == 1, hand != null && hand.digs());

@@ -42,6 +42,9 @@ public class DroneEntity extends Entity {
     private static final EntityDataAccessor<ItemStack> CURRENT_BLOCK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<ItemStack> NEXT_BLOCK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Integer> WAIT_REASON = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
+    /** The age whose colour the light under a wright on a survey has, or 0 when it is off. */
+    private static final EntityDataAccessor<Integer> BEAM = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.INT);
+    public static final int BEAM_LENGTH = 64;
     private static final EntityDataAccessor<Boolean> RETURNING = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.BOOLEAN);
     /** 0 = full size, 1 = finished dock shrink ({@link #DOCK_SCALE_END}). */
     private static final EntityDataAccessor<Float> DOCK_SHRINK = SynchedEntityData.defineId(DroneEntity.class, EntityDataSerializers.FLOAT);
@@ -110,6 +113,7 @@ public class DroneEntity extends Entity {
     private BlockPos homePort;
     /** Set while this wright carries items between tagged chests. The haul, not a job, decides where it flies. */
     private UUID haulTrip;
+    private boolean surveying;
     /** Server-side haul totals for the cargo icon under the wright (majority / last-picked). */
     private final List<HaulLine> haul = new ArrayList<>();
     private int haulSeq;
@@ -121,6 +125,26 @@ public class DroneEntity extends Entity {
         super(type, level);
         this.noPhysics = true;
         this.setNoGravity(true);
+    }
+
+    /** Out on a survey. {@link com.wrights.ore.SurveyFleet} decides where it flies. */
+    public void setSurveying(boolean surveying) {
+        this.surveying = surveying;
+    }
+
+    public int beam() {
+        return this.entityData.get(BEAM);
+    }
+
+    public void setBeam(int age) {
+        this.entityData.set(BEAM, age);
+    }
+
+    /** The light is seen when the wright itself is above the view. */
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        var box = super.getBoundingBoxForCulling();
+        return beam() > 0 ? box.inflate(2, 0, 2).expandTowards(0, -BEAM_LENGTH, 0) : box;
     }
 
     public void setHaulTrip(@Nullable UUID trip) {
@@ -409,6 +433,7 @@ public class DroneEntity extends Entity {
         builder.define(CURRENT_BLOCK, ItemStack.EMPTY);
         builder.define(NEXT_BLOCK, ItemStack.EMPTY);
         builder.define(WAIT_REASON, WAIT_NONE);
+        builder.define(BEAM, 0);
         builder.define(RETURNING, false);
         builder.define(DOCK_SHRINK, 0.0F);
         builder.define(PACK_OWNER, -1);
@@ -843,6 +868,12 @@ public class DroneEntity extends Entity {
                 setDockShrink(0.0F);
             }
             this.moveToward(target, returnStep(target, blockHome));
+            return;
+        }
+        if (this.surveying) {
+            if (!com.wrights.ore.SurveyFleet.flies(serverLevel.getServer(), this.unitId, this.getUUID())) {
+                this.discard();
+            }
             return;
         }
         if (this.haulTrip != null) {

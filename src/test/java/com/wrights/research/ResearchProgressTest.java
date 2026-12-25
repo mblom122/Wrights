@@ -53,9 +53,9 @@ class ResearchProgressTest {
     @Test
     void aProjectWaitsForEverythingItBuildsOn() {
         assertFalse(ResearchNode.SCANNING.available(ResearchSet.EMPTY));
-        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING)));
+        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING, ResearchNode.ORE_PING)));
         assertFalse(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MODULES)));
-        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING, ResearchNode.MODULES)), "Old worlds have both");
+        assertTrue(ResearchNode.SCANNING.available(ResearchSet.of(ResearchNode.MINING, ResearchNode.ORE_PING, ResearchNode.MODULES)), "Old worlds have both");
         assertFalse(ResearchNode.ENERGY_UPGRADE_3.available(ResearchSet.EMPTY));
         assertTrue(ResearchNode.ENERGY_UPGRADE_3.available(ResearchSet.of(ResearchNode.ENERGY_UPGRADE_2)));
         assertFalse(ResearchNode.ENERGY_UPGRADE_2.available(ResearchSet.EMPTY));
@@ -83,13 +83,13 @@ class ResearchProgressTest {
     }
 
     @Test
-    void everyProjectBuildsOnlyOnEarlierOnes() {
-        // The tree has no loops as long as each project only needs ones listed before it.
-        for (ResearchNode node : ResearchNode.values()) {
-            for (ResearchNode need : node.needs()) {
-                assertTrue(need.ordinal() < node.ordinal(), node + " needs the later " + need);
-            }
+    void theTreeHasNoLoops() {
+        // Take what builds on nothing that is left, again and again: a loop would never be taken.
+        Set<ResearchNode> left = new HashSet<>(java.util.List.of(ResearchNode.values()));
+        while (left.removeIf(node -> node.needs().stream().noneMatch(left::contains))) {
+            assertNotNull(left);
         }
+        assertTrue(left.isEmpty(), "These wait for each other: " + left);
     }
 
     @Test
@@ -160,6 +160,7 @@ class ResearchProgressTest {
         assertFalse(progress.add(ResearchNode.SCANNING, cost));
         assertEquals(0, progress.points(ResearchNode.SCANNING, cost));
 
+        research(progress, ResearchNode.ORE_PING);
         progress.setAge(2);
         research(progress, ResearchNode.SCANNING);
         assertTrue(progress.has(ResearchNode.SCANNING));

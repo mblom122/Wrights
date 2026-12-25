@@ -365,6 +365,21 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue SCAN_RADIUS = BUILDER
             .comment("How far a scan pulse reaches from the player, in blocks.")
             .defineInRange("scanRadius", 24, 4, 48);
+    public static final ModConfigSpec.IntValue PING_RADIUS = BUILDER
+            .comment("How far an ore ping reaches from the player, in blocks. It is the scan before Scanning is researched.")
+            .defineInRange("pingRadius", 12, 4, 48);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORE_PICKS = BUILDER
+            .comment("How many kinds of ore a player can pick to look for at once: with no lens, and with the Metals, Minerals, Gems and Deep Lens.", "-1 is no limit.")
+            .defineList("orePicks", List.of(0, 1, 2, 3, -1), () -> 0, value -> value instanceof Integer number && number >= -1);
+    public static final ModConfigSpec.IntValue ORE_MAP_CHUNKS = BUILDER
+            .comment("How many surveyed chunks are kept in a player's ore map. With more, the oldest goes.")
+            .defineInRange("oreMapChunks", 1024, 16, 16_384);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> SURVEY_SECONDS = BUILDER
+            .comment("Seconds a wright takes to survey one chunk, by its rotors: Scout, Ranger, Vector, Tempest, Apex.")
+            .defineList("surveySeconds", List.of(20, 14, 10, 6, 4), () -> 20, value -> value instanceof Integer number && number >= 1 && number <= 3600);
+    public static final ModConfigSpec.IntValue SURVEY_ENERGY = BUILDER
+            .comment("Forge Energy the wrightport pays for each chunk its wrights survey, when the chunk is done.")
+            .defineInRange("surveyEnergy", 5_000, 0, 10_000_000);
     public static final ModConfigSpec.IntValue SCAN_MARK_SECONDS = BUILDER
             .comment("How long the ores found by a scan stay marked, in seconds. Default 300 (5 minutes).")
             .defineInRange("scanMarkSeconds", 300, 10, 3600);
@@ -430,6 +445,9 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue ENERGY_PRICES = BUILDER
             .comment("Leave this alone. It remembers that energyMine and energyVoid have been moved to their new defaults once.")
             .defineInRange("energyPrices", 0, 0, 1);
+    public static final ModConfigSpec.IntValue ENERGY_PING = BUILDER
+            .comment("Forge Energy for one ore ping, paid like a scan pulse.")
+            .defineInRange("energyPing", 5_000, 0, 100_000_000);
     public static final ModConfigSpec.IntValue ENERGY_SCAN = BUILDER
             .comment(
                     "Forge Energy for one scan pulse. Paid at once from the energy the player carries:",
@@ -1343,6 +1361,51 @@ public final class WrightsConfig {
 
     public static int scanRadius() {
         return Math.max(1, read(SCAN_RADIUS, 24));
+    }
+
+    /** How far an ore ping reaches, in blocks. */
+    public static int pingRadius() {
+        return Math.max(1, read(PING_RADIUS, 12));
+    }
+
+    /** Forge Energy one ore ping costs. Nothing when jobs need no energy. */
+    public static int pingEnergy() {
+        return read(ENERGY, true) ? Math.max(0, read(ENERGY_PING, 5_000)) : 0;
+    }
+
+    /** Surveyed chunks kept in a player's ore map. */
+    public static int oreMapChunks() {
+        return read(ORE_MAP_CHUNKS, 1024);
+    }
+
+    /** Ticks a wright with these rotors takes to survey one chunk. */
+    public static int surveyTicks(int rotor) {
+        List<? extends Integer> seconds = SURVEY_SECONDS.getDefault();
+        int place = Math.clamp(rotor - 1, 0, seconds.size() - 1);
+        try {
+            seconds = place < SURVEY_SECONDS.get().size() ? SURVEY_SECONDS.get() : seconds;
+        } catch (IllegalStateException exception) {
+            // The settings are not read yet: the default counts.
+        }
+        return Math.max(1, seconds.get(place)) * 20;
+    }
+
+    /** Forge Energy for one surveyed chunk. */
+    public static int surveyEnergy() {
+        return read(SURVEY_ENERGY, 5_000);
+    }
+
+    /** Kinds of ore a player with that lens level can pick at once. {@code Integer.MAX_VALUE} when there is no limit. */
+    public static int orePicks(int level) {
+        List<? extends Integer> picks = ORE_PICKS.getDefault();
+        int place = Math.clamp(level, 0, picks.size() - 1);
+        try {
+            picks = place < ORE_PICKS.get().size() ? ORE_PICKS.get() : picks;
+        } catch (IllegalStateException exception) {
+            // The settings are not read yet: the default counts.
+        }
+        int most = picks.get(place);
+        return most < 0 ? Integer.MAX_VALUE : most;
     }
 
     /** Ticks the marks from one scan last. */

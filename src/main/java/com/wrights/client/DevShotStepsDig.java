@@ -33,6 +33,12 @@ final class DevShotStepsDig {
         page(steps, "dig_poor", "quarry", DigMode.KEEP, 2, node -> node != ResearchNode.SILK_TOUCH);
         page(steps, "dig_ores", "mine_ores", DigMode.FORTUNE, 60, node -> true);
         page(steps, "dig_scan", "scan", DigMode.KEEP, 60, node -> true);
+        ores(steps, "ore_none", 0, 0, "mine_ores");
+        ores(steps, "ore_metals", 1, 1, "mine_ores");
+        ores(steps, "ore_deep", 4, 3, "mine_ores");
+        ores(steps, "ore_shift_metals", 1, 1, null);
+        ores(steps, "ore_shift_deep", 4, 3, null);
+        ores(steps, "ore_marks", 1, 0, "");
         Step keep = steps.get("dig_keep");
         steps.put("dig_more", new Step(keep.setup(), () -> DevShotSteps.menuPage(new MorePage(tool("quarry")::view, ToolView.Category.BLOCKS)), () -> {
         }));
@@ -51,6 +57,40 @@ final class DevShotStepsDig {
             Swarm.write(player.getMainHandItem(), crew());
             DevShotSteps.research(player, true, ResearchNode.values());
         }, DevShotSteps::openPersonal, () -> DevShotStepsPorts.press("bay_1")));
+    }
+
+    /** The ore filter with that lens and so many ores picked: a tool's page, the Shift menu for null, or the marks in the world for "". */
+    private static void ores(Map<String, Step> steps, String name, int lens, int picks, String tool) {
+        page(steps, name, "mine_ores", DigMode.KEEP, 100, node -> true);
+        Step page = steps.get(name);
+        steps.put(name, new Step((player, pos) -> {
+            page.setup().accept(player, pos);
+            var ledger = com.wrights.research.ResearchLedger.get(player.getServer());
+            ledger.takeLenses(player.getUUID());
+            for (int level = 1; level <= lens; level++) {
+                ledger.fitLens(player.getUUID(), level);
+            }
+            com.wrights.ore.OreSight.pickAll(player);
+            com.wrights.ore.OreKinds.known(lens).stream().limit(picks).forEach(kind -> com.wrights.ore.OreSight.pick(player, kind));
+            var blocks = new net.minecraft.world.level.block.Block[] {net.minecraft.world.level.block.Blocks.IRON_ORE, net.minecraft.world.level.block.Blocks.GOLD_ORE,
+                    net.minecraft.world.level.block.Blocks.DIAMOND_ORE, net.minecraft.world.level.block.Blocks.COPPER_ORE};
+            for (int i = 0; i < blocks.length; i++) {
+                player.serverLevel().setBlockAndUpdate(player.blockPosition().offset(i * 2 - 3, 1, 4), blocks[i].defaultBlockState());
+            }
+        }, () -> {
+            WrightsClientConfig.setMineStyle("".equals(tool) ? MineTool.SCAN : MineTool.MINE_ORES);
+            WrightsClientState.enterMine();
+            if (tool == null) {
+                Minecraft.getInstance().setScreen(new MineTweakScreen());
+            } else if (tool.isEmpty()) {
+                Minecraft.getInstance().player.setYRot(0);
+                Minecraft.getInstance().player.setXRot(0);
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.ScanOres());
+            } else {
+                page.open().run();
+            }
+        }, () -> {
+        }));
     }
 
     private static ToolPage tool(String tool) {

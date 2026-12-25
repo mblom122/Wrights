@@ -68,7 +68,7 @@ final class ControllerAim {
      * @param data whether the block aimed at {@link #keeps} tools away
      */
     static boolean rests(String path, boolean data) {
-        return data && (path.startsWith("dig/") && !path.equals("dig/scan") || path.equals("routines/harvest")
+        return data && (path.startsWith("dig/") && !path.equals("dig/scan") && !path.equals("dig/look_ore") || path.equals("routines/harvest")
                 || path.startsWith("build/shape/") || path.startsWith("build/place/") || path.startsWith("build/swap/"));
     }
 

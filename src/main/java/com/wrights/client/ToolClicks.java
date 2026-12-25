@@ -35,7 +35,7 @@ final class ToolClicks {
 
     /** What a right-click does. */
     enum Use {
-        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST;
+        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, LOOK;
 
         String key() {
             return "hud.wrights.use_" + name().toLowerCase(Locale.ROOT);
@@ -124,6 +124,7 @@ final class ToolClicks {
             return switch (MineTool.style()) {
                 case MineTool.TUNNEL -> MineTool.digActive ? Use.STOP : Use.START;
                 case MineTool.SCAN -> Use.SCAN;
+                case MineTool.LOOK -> Use.LOOK;
                 case MineTool.MINE_ORES -> OreMap.count() > 0 ? Use.MINE : null;
                 case MineTool.HARVEST -> Use.HARVEST;
                 default -> Use.DIG;

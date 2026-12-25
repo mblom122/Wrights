@@ -29,7 +29,7 @@ public class MineTweakScreen extends QuickEditScreen {
         List<Tile> modes = new ArrayList<>();
         for (int mode : MineTool.ORDER) {
             modes.add(new Tile(MineTool.styleKey(mode), HoldMenuTree.icon(mode), style == mode,
-                    MineTool.oreStyle(mode) ? MineTool.oresLockedKey() : null, () -> MineTool.choose(mode)));
+                    MineTool.oreStyle(mode) ? MineTool.oresLockedKey() : mode == MineTool.LOOK ? BuildModes.lockedKey(com.wrights.research.ResearchNode.SURVEY) : null, () -> MineTool.choose(mode)));
         }
         tiles(modes);
         switch (style) {
@@ -49,15 +49,18 @@ public class MineTweakScreen extends QuickEditScreen {
             case MineTool.SCAN -> {
                 int cost = com.wrights.blueprint.OreScan.cost(this.minecraft.player);
                 info(cost > 0
-                        ? Component.translatable("menu.wrights.mine_scan_pulse", PortEnergy.fe(cost), WrightsConfig.scanRadius())
-                        : Component.translatable("menu.wrights.mine_scan_pulse_free", WrightsConfig.scanRadius()), null, null);
+                        ? Component.translatable("menu.wrights.mine_scan_pulse", PortEnergy.fe(cost), MineTool.scanReach())
+                        : Component.translatable("menu.wrights.mine_scan_pulse_free", MineTool.scanReach()), null, null);
                 int marks = OreMap.count();
                 info(marks > 0
                         ? Component.translatable("menu.wrights.mine_scan_marks", marks, WrightsHud.clock(OreMap.secondsLeft()))
                         : Component.translatable("menu.wrights.mine_scan_none"), null, null);
+                ores();
             }
+            case MineTool.LOOK -> info(ToolViews.lookReach(), null, null);
             case MineTool.HARVEST -> stepper("menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach);
             case MineTool.MINE_ORES -> {
+                ores();
                 boolean tunnel = WrightsClientConfig.oreTunnel();
                 choice("menu.wrights.mine_tunnel", "menu.wrights.mine_tunnel_hint",
                         new Option("hud.wrights.mine_ores_only_choice", !tunnel, () -> WrightsClientConfig.setOreTunnel(false)),
@@ -74,8 +77,16 @@ public class MineTweakScreen extends QuickEditScreen {
                 stepper("menu.wrights.mine_depth", 1, max, WrightsClientConfig::mineDepth, WrightsClientConfig::setMineDepth);
             }
         }
-        if (style != MineTool.SCAN) {
+        if (!MineTool.finds(style)) {
             drops();
+        }
+    }
+
+    /** Which ores to look for. */
+    private void ores() {
+        if (OreChips.ready()) {
+            chips(OreChips.chips());
+            info(OreChips.count(), "menu.wrights.ore_filter_tip", null);
         }
     }
 
@@ -128,7 +139,7 @@ public class MineTweakScreen extends QuickEditScreen {
                 int side = WrightsClientConfig.harvestReach() * 2 + 1;
                 yield Component.translatable("menu.wrights.size", side, side, side);
             }
-            case MineTool.SCAN, MineTool.MINE_ORES -> null;
+            case MineTool.SCAN, MineTool.MINE_ORES, MineTool.LOOK -> null;
             default -> Component.translatable("menu.wrights.size",
                     WrightsClientConfig.mineWidth(), WrightsClientConfig.mineHeight(), WrightsClientConfig.mineDepth());
         };

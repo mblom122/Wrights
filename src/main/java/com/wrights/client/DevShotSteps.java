@@ -29,6 +29,7 @@ final class DevShotSteps {
         DevShotAssembler.add(STEPS);
         DevShotStepsPorts.add(STEPS);
         DevShotStepsDig.add(STEPS);
+        DevShotStepsOreMap.add(STEPS);
         DevShotStepsDigLive.add(STEPS);
         DevShotStepsCrew.add(STEPS);
         DevShotPlay.add(STEPS);

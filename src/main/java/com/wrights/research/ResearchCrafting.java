@@ -85,6 +85,9 @@ public final class ResearchCrafting {
         if (item instanceof com.wrights.item.StackUpgradeItem upgrade) {
             return upgrade.node();
         }
+        if (item instanceof com.wrights.item.OreLensItem lens) {
+            return lens.lens().node();
+        }
         if (item instanceof com.wrights.item.PortUpgradeItem upgrade) {
             return upgrade.kind().node(1);
         }
@@ -178,6 +181,7 @@ public final class ResearchCrafting {
             any.add(ResearchNode.SILK_TOUCH);
         } else if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.VECTOR - 1).get()) {
             any.add(ResearchNode.FORTUNE_2);
+            any.add(ResearchNode.SURVEY);
         } else if (item == ModItems.PLATINGS.get(com.wrights.drone.WrightTier.APEX - 1).get()) {
             any.add(ResearchNode.FORTUNE_3);
         }
@@ -190,6 +194,9 @@ public final class ResearchCrafting {
         if (item == ModItems.RESONANCE_CRYSTAL.get()) {
             // The Advanced Assembler is made with one too, and its project needs none of the others. It is the one to name first.
             any.addFirst(ResearchNode.ADVANCED_ASSEMBLER);
+            // The last two ore lenses take one each.
+            any.add(ResearchNode.GEMS_LENS);
+            any.add(ResearchNode.DEEP_LENS);
         }
         return any;
     }

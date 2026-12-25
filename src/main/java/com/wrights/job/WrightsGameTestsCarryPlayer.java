@@ -57,7 +57,7 @@ public final class WrightsGameTestsCarryPlayer {
     }
 
     /** Logs in, with what was saved for them the last time. */
-    private static ServerPlayer join(GameTestHelper helper, GameProfile profile) {
+    static ServerPlayer join(GameTestHelper helper, GameProfile profile) {
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
         ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), profile, cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);

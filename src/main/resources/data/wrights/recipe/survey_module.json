@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["PCP", "ASA", "PRP"],
+  "key": {
+    "P": { "item": "wrights:gold_plating" },
+    "C": { "item": "minecraft:compass" },
+    "A": { "item": "minecraft:amethyst_shard" },
+    "S": { "item": "minecraft:spyglass" },
+    "R": { "item": "minecraft:redstone" }
+  },
+  "result": { "id": "wrights:survey_module", "count": 1 }
+}

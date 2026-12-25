@@ -10,9 +10,9 @@ import com.wrights.client.QuickEditLayout.Area;
 
 /** The pages behind Routines on the front page, and the row of tabs each of them has. */
 enum RoutineTabs {
-    ALL, STORAGE, HARVEST;
+    ALL, STORAGE, HARVEST, ORE_ORDERS;
 
-    private static final int LEFT = 254;
+    private static final int LEFT = 186;
     private static final int WIDE = 66;
 
     static Component title() {
@@ -24,6 +24,7 @@ enum RoutineTabs {
             case ALL -> "menu.wrights.routines_tab_all";
             case STORAGE -> "hud.wrights.hold_storage";
             case HARVEST -> "hud.wrights.mine_harvest";
+            case ORE_ORDERS -> "menu.wrights.ore_orders";
         });
     }
 
@@ -32,6 +33,7 @@ enum RoutineTabs {
             case ALL -> RoutinesPage.live();
             case STORAGE -> StoragePage.live(null);
             case HARVEST -> harvest();
+            case ORE_ORDERS -> OreOrderPage.live();
         };
     }
 
@@ -45,7 +47,7 @@ enum RoutineTabs {
                 if (frame != null && tab != now) {
                     frame.swap(tab.page());
                 }
-            }).lock(tab == STORAGE ? StorageTool.lockedWhy() : tab == HARVEST ? RoutinesPage.harvestLock() : null);
+            }).lock(tab == STORAGE ? StorageTool.lockedWhy() : tab == HARVEST ? RoutinesPage.harvestLock() : tab == ORE_ORDERS ? OreOrderPage.locked() : null);
         }
     }
 }

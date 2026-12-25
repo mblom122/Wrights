@@ -72,18 +72,10 @@ public final class WrightsGameTests {
         helper.assertTrue(DigitalNetworks.rsLoaded() == (DigitalNetworks.access(DigitalLink.Kind.RS) != null),
                 "Refined Storage adapter availability does not match the loaded mods");
         if (DigitalNetworks.ae2Loaded()) {
-            placeStorageBlock(helper, ae, "ae2:controller");
-            placeStorageBlock(helper, ae.above(), "ae2:creative_energy_cell");
-            // The drive faces north by default. Its front panel cannot join an AE2 grid.
-            placeStorageBlock(helper, ae.east(), "ae2:drive");
-            var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, ae.east(), Direction.UP);
-            var cell = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_1k")));
-            helper.assertTrue(drive != null && !cell.isEmpty() && drive.insertItem(0, cell, false).isEmpty(),
-                    "Could not install an AE2 storage cell");
+            aeStorage(helper, ae);
         }
         if (DigitalNetworks.rsLoaded()) {
-            placeStorageBlock(helper, rs, "refinedstorage:creative_controller");
-            placeStorageBlock(helper, rs.south(), "refinedstorage:1k_storage_block");
+            rsStorage(helper, rs);
         }
 
         helper.runAfterDelay(60, () -> {
@@ -105,6 +97,25 @@ public final class WrightsGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    /** A working AE2 network with room for items, and its controller there. */
+    static void aeStorage(GameTestHelper helper, BlockPos ae) {
+        var level = helper.getLevel();
+        placeStorageBlock(helper, ae, "ae2:controller");
+        placeStorageBlock(helper, ae.above(), "ae2:creative_energy_cell");
+        // The drive faces north by default. Its front panel cannot join an AE2 grid.
+        placeStorageBlock(helper, ae.east(), "ae2:drive");
+        var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, ae.east(), Direction.UP);
+        var cell = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_1k")));
+        helper.assertTrue(drive != null && !cell.isEmpty() && drive.insertItem(0, cell, false).isEmpty(),
+                "Could not install an AE2 storage cell");
+    }
+
+    /** The same with Refined Storage. */
+    static void rsStorage(GameTestHelper helper, BlockPos rs) {
+        placeStorageBlock(helper, rs, "refinedstorage:creative_controller");
+        placeStorageBlock(helper, rs.south(), "refinedstorage:1k_storage_block");
     }
 
     private static void placeStorageBlock(GameTestHelper helper, BlockPos pos, String id) {

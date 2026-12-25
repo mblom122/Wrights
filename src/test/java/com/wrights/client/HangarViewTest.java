@@ -100,7 +100,7 @@ class HangarViewTest {
 
     private void list() {
         parts.clear();
-        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, false, controller, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer),
+        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, false, controller, storage, lock, true, null, done, one -> PortView.of(one.parts(), done, answer),
                 new AddWrights.Stock(3, 2, true, false)));
     }
 
@@ -212,7 +212,7 @@ class HangarViewTest {
     @Test
     void aWrightAtTheAssemblerKeepsItsBay() {
         var port = new Port(List.of(wright(1, RANGER, WrightStatus.READY), new Wright(new UUID(0, 2), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(3, Stage.WORKING, 0.5F), modules)),
-                4, 1F, true, chest, false, true, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
+                4, 1F, true, chest, false, true, storage, lock, true, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
         assertEquals(2, port.taken());
         assertEquals(2, port.room());
     }
@@ -384,6 +384,16 @@ class HangarViewTest {
         wrights = List.of(new Wright(new UUID(0, 1), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(3, Stage.WORKING, 0.5F), modules));
         fits();
         assertTrue(part("module_work").locked());
+    }
+
+    @Test
+    void theOreMapOpensWithItsResearch() {
+        assertFalse(part("ores").locked());
+        done = node -> false;
+        assertTrue(part("ores").locked());
+        done = node -> true;
+        click("ores");
+        assertEquals(List.of("ORES"), did);
     }
 
     @Test

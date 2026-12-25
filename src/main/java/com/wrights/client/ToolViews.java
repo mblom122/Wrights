@@ -70,6 +70,7 @@ final class ToolViews {
             case "harvest" -> MineTool.HARVEST;
             case "scan" -> MineTool.SCAN;
             case "mine_ores" -> MineTool.MINE_ORES;
+            case "look_ore" -> MineTool.LOOK;
             default -> MineTool.QUARRY;
         };
     }
@@ -82,6 +83,7 @@ final class ToolViews {
             case MineTool.HARVEST -> "harvest";
             case MineTool.SCAN -> "scan";
             case MineTool.MINE_ORES -> "mine_ores";
+            case MineTool.LOOK -> "look_ore";
             default -> "quarry";
         };
     }
@@ -751,9 +753,13 @@ final class ToolViews {
             case MineTool.SCAN -> {
                 about = "scan";
                 int cost = com.wrights.blueprint.OreScan.cost(player());
-                simple.add(new Line("pulse", cost > 0 ? Component.translatable("menu.wrights.mine_scan_pulse", PortEnergy.fe(cost), WrightsConfig.scanRadius())
-                        : Component.translatable("menu.wrights.mine_scan_pulse_free", WrightsConfig.scanRadius()), 3, HoloStyle.TEXT, null, null));
+                simple.add(new Line("pulse", cost > 0 ? Component.translatable("menu.wrights.mine_scan_pulse", PortEnergy.fe(cost), MineTool.scanReach())
+                        : Component.translatable("menu.wrights.mine_scan_pulse_free", MineTool.scanReach()), 3, HoloStyle.TEXT, null, null));
                 simple.add(marks());
+            }
+            case MineTool.LOOK -> {
+                about = "look_ore";
+                simple.add(new Line("reach", lookReach(), 3, HoloStyle.TEXT, null, null));
             }
             case MineTool.MINE_ORES -> {
                 about = "ores";
@@ -780,7 +786,7 @@ final class ToolViews {
             }
         }
         Line note = null;
-        if (style != MineTool.SCAN) {
+        if (!MineTool.finds(style)) {
             // A harvest always gives the crystals.
             boolean voids = WrightsClientConfig.mineVoid() && style != MineTool.HARVEST;
             note = drops(voids);
@@ -807,10 +813,22 @@ final class ToolViews {
             crew(more);
         }
         return new ToolView(id(style), name, HoldMenuTree.icon(style), List.of(), Component.translatable("menu.wrights.tool_about_" + about), List.copyOf(simple), more.settings, more.resets,
-                model, size, blocks, false, note, style == MineTool.SCAN ? "menu.wrights.tool_scan" : style == MineTool.HARVEST ? "menu.wrights.tool_harvest" : "menu.wrights.tool_dig", arm(() -> {
+                model, size, blocks, false, note, style == MineTool.SCAN ? "menu.wrights.tool_scan" : style == MineTool.HARVEST ? "menu.wrights.tool_harvest"
+                        : style == MineTool.LOOK ? "menu.wrights.tool_look_ore" : "menu.wrights.tool_dig", arm(() -> {
                     WrightsClientConfig.setMineStyle(style);
                     WrightsClientState.enterMine();
+                    if (style == MineTool.LOOK) {
+                        // Nothing to aim at: the button sends the wrights too.
+                        MineTool.look();
+                    }
                 }));
+    }
+
+    /** How far the wrights fly with what is researched. */
+    static Component lookReach() {
+        Player player = player();
+        int side = Math.max(0, com.wrights.ore.SurveyArea.radius(node -> player == null || com.wrights.research.Research.has(player, node))) * 2 + 1;
+        return Component.translatable("menu.wrights.look_ore_reach", side, side);
     }
 
     private static Number dug(String id, String key, int min, int max, java.util.function.IntSupplier value, java.util.function.IntConsumer set) {

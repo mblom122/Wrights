@@ -62,7 +62,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
     }
 
     private enum Look {
-        TILE, CHOICE, PLAIN, DONE, LINK, ITEM
+        TILE, CHOICE, PLAIN, DONE, LINK, ITEM, CHIP
     }
 
     private interface Painter {
@@ -289,6 +289,31 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             for (int i = 0; i < row.buttons.size(); i++) {
                 row.buttons.get(i).at(new Area(area.x() + i % columns * (cell + ROW_GAP_ITEMS),
                         area.y() + i / columns * (cell + ROW_GAP_ITEMS), cell, cell));
+            }
+        };
+        rows.add(row);
+    }
+
+    /** The ores to look for, in as many lines as they take. */
+    void chips(List<OreChips.Chip> chips) {
+        int[] widths = chips.stream().mapToInt(chip -> chip.width(this.font.width(chip.name()))).toArray();
+        List<List<Integer>> lines = OreChips.lines(widths, QuickEditLayout.rowWidth(this.width), OreChips.GAP);
+        Row row = new Row(lines.size() * (OreChips.H + OreChips.GAP));
+        for (OreChips.Chip chip : chips) {
+            QuickButton button = new QuickButton(chip.name(), Look.CHIP, chip::pick);
+            button.chip = chip;
+            button.active = chip.lock() == null;
+            button.spoken = chip.lock();
+            row.buttons.add(button);
+        }
+        row.place = area -> {
+            for (int line = 0; line < lines.size(); line++) {
+                int x = area.x();
+                for (int i : lines.get(line)) {
+                    int wide = Math.min(widths[i], area.w());
+                    row.buttons.get(i).at(new Area(x, area.y() + line * (OreChips.H + OreChips.GAP), wide, OreChips.H));
+                    x += wide + OreChips.GAP;
+                }
             }
         };
         rows.add(row);
@@ -591,6 +616,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         private final Runnable press;
         private String icon;
         private ItemStack stack;
+        private OreChips.Chip chip;
         private String tipKey;
         private Component spoken;
         private boolean on;
@@ -632,7 +658,7 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         @Override
         public void playDownSound(net.minecraft.client.sounds.SoundManager sounds) {
             if (look != Look.DONE) {
-                UiSounds.play(look == Look.TILE || look == Look.CHOICE || look == Look.ITEM ? ModSounds.UI_SELECT : ModSounds.UI_CLICK);
+                UiSounds.play(look == Look.TILE || look == Look.CHOICE || look == Look.ITEM || look == Look.CHIP ? ModSounds.UI_SELECT : ModSounds.UI_CLICK);
             }
         }
 
@@ -697,6 +723,12 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
                     graphics.renderItem(stack, x + (w - ICON) / 2, y + (h - ICON) / 2);
                     if (over) {
                         tip = stack.getHoverName();
+                    }
+                }
+                case CHIP -> {
+                    chip.draw(draw, new Area(x, y, w, h), lit);
+                    if (over && chip.lock() != null) {
+                        tip = chip.lock();
                     }
                 }
                 case LINK -> {

@@ -125,8 +125,8 @@ public final class WrightsClientConfig {
             .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining, 8 carry.")
             .defineInRange("lastMode", 0, 0, 8);
     public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
-            .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up, 6 Harvest crystals. Scan and Mine ores need Scanning researched.")
-            .defineInRange("mineStyle", 0, 0, 6);
+            .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up, 6 Harvest crystals, 7 Look for ore. Scan and Mine ores need Ore Ping researched, Look for ore needs Survey.")
+            .defineInRange("mineStyle", 0, 0, 7);
     public static final ModConfigSpec.IntValue HARVEST_REACH = BUILDER
             .comment("Harvest crystals: blocks to each side of the block you aim at. 0 picks that block alone. Max 16.")
             .defineInRange("harvestReach", 0, 0, 16);
@@ -1000,11 +1000,11 @@ public final class WrightsClientConfig {
 
     /** Mining mode as saved (see {@link com.wrights.client.MineTool}). Ask MineTool for the one in use. */
     public static int mineStyle() {
-        return clamp(MINE_STYLE.get(), 0, 6);
+        return clamp(MINE_STYLE.get(), 0, 7);
     }
 
     public static void setMineStyle(int style) {
-        MINE_STYLE.set(clamp(style, 0, 6));
+        MINE_STYLE.set(clamp(style, 0, 7));
         if (mineStyle() != 1) {
             com.wrights.client.MineTool.digActive = false;
         }

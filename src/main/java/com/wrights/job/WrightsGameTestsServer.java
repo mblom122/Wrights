@@ -282,7 +282,7 @@ public final class WrightsGameTestsServer {
             var spots = new BlueprintPayloads.WrightSpots(List.of(spot));
             BlueprintPayloads.WrightSpots.STREAM_CODEC.encode(buffer, spots);
             helper.assertTrue(spots.equals(BlueprintPayloads.WrightSpots.STREAM_CODEC.decode(buffer)), "Lost drone position");
-            new BlueprintPayloads.OreMarks(dimension, BlockPos.ZERO, 1, new long[]{1}).write(buffer);
+            new BlueprintPayloads.OreMarks(dimension, BlockPos.ZERO, 1, new long[]{1}, java.util.List.of(), new int[]{0}).write(buffer);
             helper.assertTrue(dimension.equals(BlueprintPayloads.OreMarks.read(buffer).dimension()) && !buffer.isReadable(),
                     "Lost the original ore dimension or left trailing data");
         } finally {

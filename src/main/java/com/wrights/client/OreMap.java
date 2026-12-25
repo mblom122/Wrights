@@ -7,14 +7,15 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.OreVeins;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.ore.OreKind;
 
 /**
  * The ores the last scan pulse found, as the client shows them. A temporary map: the marks time
@@ -22,8 +23,12 @@ import com.wrights.network.BlueprintPayloads;
  * shows only the vein the player is looking at, which is the one a click sends wrights to.
  */
 public final class OreMap {
-    /** One marked ore. {@code reach} is how far it is from where the pulse started. */
-    public record Mark(BlockPos pos, int color, double reach) {
+    /** One marked ore. {@code kind} is empty for one the player cannot tell apart, and {@code reach} is how far it is from where the pulse started. */
+    public record Mark(BlockPos pos, String kind, int color, double reach) {
+        /** What the player may call it. The block itself is not asked: it would tell what the scan did not. */
+        public Component name() {
+            return kind.isEmpty() ? OreKind.unknown() : OreKind.name(kind);
+        }
     }
 
     /** Blocks per second the pulse travels outward, so the marks appear as a wave. */
@@ -55,9 +60,10 @@ public final class OreMap {
         }
         List<Mark> next = new ArrayList<>(payload.cells().length);
         BlockPos origin = payload.origin();
-        for (long cell : payload.cells()) {
-            BlockPos pos = BlockPos.of(cell);
-            next.add(new Mark(pos, color(minecraft.level.getBlockState(pos)), Math.sqrt(pos.distSqr(origin))));
+        for (int i = 0; i < payload.cells().length; i++) {
+            BlockPos pos = BlockPos.of(payload.cells()[i]);
+            String kind = payload.kind(i);
+            next.add(new Mark(pos, kind, kind.isEmpty() ? OreKind.UNKNOWN_COLOR : OreKind.color(kind), Math.sqrt(pos.distSqr(origin))));
         }
         marks = next;
         veins = null;
@@ -66,6 +72,16 @@ public final class OreMap {
         expires = minecraft.level.getGameTime() + payload.ticks();
         startedMs = System.currentTimeMillis();
         pruneIn = PRUNE_EVERY;
+    }
+
+    /** What the server says the player can tell apart and looks for. */
+    public static void sight(com.wrights.network.OrePayloads.Sight payload) {
+        OreChips.accept(payload);
+    }
+
+    /** The answer to the ore map page. */
+    public static void view(com.wrights.network.OrePayloads.MapView payload) {
+        OreMapPage.hear(payload);
     }
 
     public static void clear() {
@@ -296,40 +312,5 @@ public final class OreMap {
 
     private static boolean here(Level level) {
         return dimension.equals(level.dimension().location().toString());
-    }
-
-    /** A colour per ore, so a diamond can be told from coal through the rock. Unknown ores are pale violet. */
-    private static int color(BlockState state) {
-        if (state.is(Tags.Blocks.ORES_DIAMOND)) {
-            return 0x4AEDD9;
-        }
-        if (state.is(Tags.Blocks.ORES_EMERALD)) {
-            return 0x17DD62;
-        }
-        if (state.is(Tags.Blocks.ORES_GOLD)) {
-            return 0xFCEE4B;
-        }
-        if (state.is(Tags.Blocks.ORES_IRON)) {
-            return 0xD8AF93;
-        }
-        if (state.is(Tags.Blocks.ORES_COPPER)) {
-            return 0xE0734D;
-        }
-        if (state.is(Tags.Blocks.ORES_REDSTONE)) {
-            return 0xFF3B3B;
-        }
-        if (state.is(Tags.Blocks.ORES_LAPIS)) {
-            return 0x4F7BFF;
-        }
-        if (state.is(Tags.Blocks.ORES_COAL)) {
-            return 0x9AA0A6;
-        }
-        if (state.is(Tags.Blocks.ORES_QUARTZ)) {
-            return 0xF2EFE6;
-        }
-        if (state.is(Tags.Blocks.ORES_NETHERITE_SCRAP)) {
-            return 0xC9925F;
-        }
-        return 0xD9C8FF;
     }
 }

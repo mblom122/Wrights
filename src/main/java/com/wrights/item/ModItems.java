@@ -60,6 +60,17 @@ public final class ModItems {
         return STACK_UPGRADES.get(tier - 1).get();
     }
 
+    /** The ore lenses, in their order. Using one lets the player's scans tell more ores apart, for good. */
+    public static final java.util.List<DeferredItem<OreLensItem>> ORE_LENSES = java.util.Arrays.stream(com.wrights.ore.OreLens.values())
+            .map(lens -> ITEMS.register(lens.id() + "_lens", () -> new OreLensItem(new Item.Properties()
+                    .stacksTo(16)
+                    .rarity(lens.level() >= 3 ? Rarity.RARE : Rarity.UNCOMMON), lens)))
+            .toList();
+
+    public static OreLensItem lens(com.wrights.ore.OreLens lens) {
+        return ORE_LENSES.get(lens.ordinal()).get();
+    }
+
     static {
         // Ports had tiers, raised with kits, before they took upgrades. A kit still in a chest loads as an upgrade.
         ITEMS.addAlias(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "port_kit_mk2"), ENERGY_UPGRADE.getId());
@@ -103,6 +114,10 @@ public final class ModItems {
     public static final DeferredItem<WrightModuleItem> SILK_TOUCH_MODULE = ITEMS.register("silk_touch_module", () -> new WrightModuleItem(new Item.Properties()
             .stacksTo(16)
             .rarity(Rarity.UNCOMMON), WrightModuleItem.Kind.SILK_TOUCH));
+
+    public static final DeferredItem<WrightModuleItem> SURVEY_MODULE = ITEMS.register("survey_module", () -> new WrightModuleItem(new Item.Properties()
+            .stacksTo(16)
+            .rarity(Rarity.RARE), WrightModuleItem.Kind.SURVEY));
 
     /** What a Research Lab works through, one at a time: a kind for each age. The Scout sample keeps the name it had before there were ages. */
     public static final List<DeferredItem<ResearchSampleItem>> SAMPLES = samples();

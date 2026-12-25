@@ -105,6 +105,11 @@ final class MainMenu {
         return new MenuFrame(front, StoragePage.live(port));
     }
 
+    /** The ores round one placed port; Back goes to the front page. */
+    static Screen ores(net.minecraft.core.GlobalPos port) {
+        return new MenuFrame(frontPage(), OreMapPage.live(port));
+    }
+
     /** The page of that name, or null when there is none. */
     @Nullable
     private static MenuPage page(String name) {
@@ -125,6 +130,8 @@ final class MainMenu {
             case "wrights" -> CrewPage.live(CrewPage.View.WRIGHTS);
             case "jobs" -> JobsPage.live();
             case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
+            case "ore_map" -> OreMapPage.locked() == null ? OreMapPage.live(null) : null;
+            case "ore_orders" -> OreOrderPage.locked() == null ? OreOrderPage.live() : null;
             case "routines" -> RoutinesPage.live();
             case "harvest" -> RoutineTabs.harvest();
             case "settings" -> settings();

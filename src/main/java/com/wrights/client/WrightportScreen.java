@@ -91,7 +91,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         parts.add("window", MenuLayout.WINDOW, (draw, at, hover) -> MenuFrame.window(draw, Component.translatable("screen.wrights.port_hangar")));
         view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), PortChestLine.of(chest(), menu.pos()),
                 WrightportBounds.showing(menu.pos()), com.wrights.item.ControllerItem.isHeld(minecraft.player), StorageTool.allowed(),
-                StorageTool.lockedWhy(), notice(),
+                StorageTool.lockedWhy(), true, notice(),
                 node -> Research.has(minecraft.player, node), PortStock::upgrade, PortStock.now()));
         menu.showSlots(view.slotsShown());
         checkNaming();
@@ -128,6 +128,11 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
             case STORAGE -> {
                 minecraft.player.closeContainer();
                 StorageTool.openPage(menu.pos());
+            }
+            case ORES -> {
+                var port = net.minecraft.core.GlobalPos.of(minecraft.level.dimension(), menu.pos());
+                minecraft.player.closeContainer();
+                minecraft.setScreen(MainMenu.ores(port));
             }
             case NAME -> startNaming();
             case BAG -> stopNaming();

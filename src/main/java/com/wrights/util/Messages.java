@@ -1,5 +1,7 @@
 package com.wrights.util;
 
+import java.util.function.IntSupplier;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -7,7 +9,25 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.network.BlueprintPayloads;
 
 public final class Messages {
+    /** Only the server thread sends messages. */
+    private static boolean quiet;
+
     private Messages() {
+    }
+
+    /** Does something without a word to anybody, because no player asked for it just now. */
+    public static int quietly(IntSupplier work) {
+        boolean before = quiet;
+        quiet = true;
+        try {
+            return work.getAsInt();
+        } finally {
+            quiet = before;
+        }
+    }
+
+    public static boolean quiet() {
+        return quiet;
     }
 
     public static void actionBar(ServerPlayer player, String key, Object... args) {
@@ -24,7 +44,7 @@ public final class Messages {
     }
 
     public static void actionBar(ServerPlayer player, int color, Component text) {
-        if (player == null || text == null) {
+        if (quiet || player == null || text == null) {
             return;
         }
         player.displayClientMessage(text, true);
@@ -37,7 +57,7 @@ public final class Messages {
     }
 
     public static void centerTip(ServerPlayer player, Component text) {
-        if (player == null || text == null) {
+        if (quiet || player == null || text == null) {
             return;
         }
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(text, true));

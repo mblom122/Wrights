@@ -34,6 +34,7 @@ public class DroneRenderer extends EntityRenderer<DroneEntity> {
             return;
         }
         float dock = entity.dockRenderScale();
+        SurveyBeam.render(entity, partialTick, pose, buffers);
         pose.pushPose();
         if (inside > 0.0F && entity.packOwner() >= 0) {
             Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),

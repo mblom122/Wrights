@@ -493,8 +493,8 @@ public final class WrightsClientState {
             }
         }
         BlueprintPayloads.WrightSpot spot = wrightSpot(unit);
-        // 0 = on site, 1 = flying home. 2 = assigned but docked.
-        return spot != null && (spot.state() == 0 || spot.state() == 1);
+        // 0 = on site, 1 = flying home. 2 = assigned but docked. 3 = on a survey.
+        return spot != null && spot.state() != 2;
     }
 
     public static boolean wrightMarked(UUID unit) {
@@ -877,6 +877,7 @@ public final class WrightsClientState {
         MineTool.stop();
         CarryTool.forget();
         OreMap.clear();
+        OreChips.reset();
         clearLocal();
         clearBuildAims();
         clearPortChestAim();

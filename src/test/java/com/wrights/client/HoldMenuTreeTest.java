@@ -80,7 +80,7 @@ class HoldMenuTreeTest {
         assertEquals(List.of("info", "link"), ids(level("wrights")));
         assertEquals(List.of("storage", "harvest"), ids(level("routines")));
         assertEquals(List.of("pick_up", "drop"), ids(level("build", "carry")));
-        assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores"), ids(level("dig")));
+        assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores", "look_ore"), ids(level("dig")));
     }
 
     @Test
@@ -105,7 +105,16 @@ class HoldMenuTreeTest {
         player.locks.put("wrights", "research");
         player.locks.put("dig/quarry", "research");
         assertEquals(List.of("jobs", "build", "dig", "routines", "wrights"), ids(level()));
-        assertEquals("quarry", ids(level("dig")).get(5));
+        assertEquals("quarry", ids(level("dig")).getLast());
+    }
+
+    /** Before Survey, Look for ore stands after what can be used. Ore orders is no tool to aim with, so it is only on the pages. */
+    @Test
+    void lookForOreIsLastUntilSurveyIsResearched() {
+        player.locks.put("dig/look_ore", "research");
+        player.locks.put("dig/scan", "research");
+        assertEquals(List.of("scan", "look_ore"), ids(level("dig")).subList(5, 7));
+        assertEquals(List.of("storage", "harvest"), ids(level("routines")));
     }
 
     @Test
@@ -220,7 +229,7 @@ class HoldMenuTreeTest {
 
     @Test
     void theMenuOpensOnEveryOtherToolToo() {
-        for (String tool : List.of("dig/quarry", "dig/mine_ores", "jobs", "wrights/info", "routines/storage", "routines/harvest")) {
+        for (String tool : List.of("dig/quarry", "dig/mine_ores", "dig/look_ore", "jobs", "wrights/info", "routines/storage", "routines/harvest")) {
             player.using = tool;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
             menu.open();

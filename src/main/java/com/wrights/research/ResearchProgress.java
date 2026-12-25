@@ -20,6 +20,7 @@ public final class ResearchProgress {
     private int age = Ages.FIRST;
     private int built;
     private boolean flown;
+    private int lens;
     private final int[] points = new int[ResearchNode.count()];
     private final ResearchLine line = new ResearchLine();
     private final LabTeam labs = new LabTeam();
@@ -66,6 +67,24 @@ public final class ResearchProgress {
     public void placed(int count, int lowestPartTier) {
         built = (int) Math.min(MOST_BUILT, (long) built + Math.max(0, count));
         flown |= count > 0 && lowestPartTier >= age;
+    }
+
+    /** The ore lenses fitted, 0 to 4: see {@link com.wrights.ore.OreLens}. */
+    public int lens() {
+        return lens;
+    }
+
+    /** Fits a lens for good. False when it, or a later one, is fitted already, or there is no such lens. */
+    public boolean fitLens(int level) {
+        if (level <= lens || com.wrights.ore.OreLens.at(level) == null) {
+            return false;
+        }
+        lens = level;
+        return true;
+    }
+
+    void takeLenses() {
+        lens = 0;
     }
 
     /** Goes on to the next age, where building starts from nothing again. False in the last age. */
@@ -191,7 +210,7 @@ public final class ResearchProgress {
     }
 
     public boolean empty() {
-        if (!done.isEmpty() || !unknownDone.isEmpty() || !unknownPoints.isEmpty() || age != Ages.FIRST || built != 0 || flown || !line.empty()) {
+        if (!done.isEmpty() || !unknownDone.isEmpty() || !unknownPoints.isEmpty() || age != Ages.FIRST || built != 0 || flown || lens != 0 || !line.empty()) {
             return false;
         }
         for (int value : points) {

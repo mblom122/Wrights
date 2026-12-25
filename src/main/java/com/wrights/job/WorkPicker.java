@@ -448,48 +448,29 @@ public final class WorkPicker {
         int cz = (int) Math.floor(origin.z) - min.getZ();
         int best = -1;
         double bestDist = Double.MAX_VALUE;
+        int side = 2 * radius + 1;
+        if (schematic.blockCount() < side * side * side) {
+            // A few blocks far apart, like the ores of a chunk: look at those instead of at every place round the wright.
+            for (int i = 0; i < schematic.blockCount(); i++) {
+                Schematic.Entry entry = schematic.entry(i);
+                if (Math.abs(entry.x() - cx) > radius || Math.abs(entry.y() - cy) > radius || Math.abs(entry.z() - cz) > radius
+                        || schematic.indexAt(entry.x(), entry.y(), entry.z()) != i) {
+                    continue;
+                }
+                double dist = nearCell(level, player, schematic, job, hand, origin, reachSqr, i, include, takeOwned, helper);
+                if (dist < bestDist) {
+                    best = i;
+                    bestDist = dist;
+                }
+            }
+            return best;
+        }
         for (int dy = -radius; dy <= radius; dy++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     int i = schematic.indexAt(cx + dx, cy + dy, cz + dz);
-                    if (i < 0) {
-                        continue;
-                    }
-                    Schematic.Entry entry = schematic.entry(i);
-                    if (include != null && !include.test(entry)) {
-                        continue;
-                    }
-                    if (job.outsideClip(entry) || satisfied(level, job, entry)) {
-                        continue;
-                    }
-                    Falling hold = falling(level, schematic, job, entry);
-                    if (hold != Falling.READY) {
-                        continue;
-                    }
-                    if (entry.secondary() && secondaryWaiting(level, job, entry)) {
-                        continue;
-                    }
-                    if (tooHard(level, job, hand, entry) || !canPay(player, level, job, hand, entry)) {
-                        continue;
-                    }
-                    if (helper) {
-                        if (aimedByOther(job, hand, i)) {
-                            continue;
-                        }
-                        if (!takeOwned && heldByOther(level, player, job, hand, entry)) {
-                            continue;
-                        }
-                    }
-                    double dist = entryDistSqr(job, entry, origin);
-                    BlockPos cell = job.min().offset(entry.x(), entry.y(), entry.z());
-                    if (reachSqr <= JobManager.PLACE_NEAR_SQR) {
-                        if (!ShapeJobs.inOperationReachFromHover(origin, cell, ShapeJobs.handFabricator(hand))) {
-                            continue;
-                        }
-                    } else if (dist > reachSqr) {
-                        continue;
-                    }
-                    if (best < 0 || dist < bestDist || (dist == bestDist && i < best)) {
+                    double dist = i < 0 ? Double.NaN : nearCell(level, player, schematic, job, hand, origin, reachSqr, i, include, takeOwned, helper);
+                    if (dist < bestDist || dist == bestDist && i < best) {
                         best = i;
                         bestDist = dist;
                     }
@@ -497,6 +478,46 @@ public final class WorkPicker {
             }
         }
         return best;
+    }
+
+    /** How far away that cell is, squared, or not a number when the wright cannot take it now. */
+    private static double nearCell(ServerLevel level, ServerPlayer player, Schematic schematic, BuildJob job, BuildJob.Hand hand, Vec3 origin, double reachSqr, int i,
+            Predicate<Schematic.Entry> include, boolean takeOwned, boolean helper) {
+        Schematic.Entry entry = schematic.entry(i);
+        if (include != null && !include.test(entry)) {
+            return Double.NaN;
+        }
+        if (job.outsideClip(entry) || satisfied(level, job, entry)) {
+            return Double.NaN;
+        }
+        Falling hold = falling(level, schematic, job, entry);
+        if (hold != Falling.READY) {
+            return Double.NaN;
+        }
+        if (entry.secondary() && secondaryWaiting(level, job, entry)) {
+            return Double.NaN;
+        }
+        if (tooHard(level, job, hand, entry) || !canPay(player, level, job, hand, entry)) {
+            return Double.NaN;
+        }
+        if (helper) {
+            if (aimedByOther(job, hand, i)) {
+                return Double.NaN;
+            }
+            if (!takeOwned && heldByOther(level, player, job, hand, entry)) {
+                return Double.NaN;
+            }
+        }
+        double dist = entryDistSqr(job, entry, origin);
+        BlockPos cell = job.min().offset(entry.x(), entry.y(), entry.z());
+        if (reachSqr <= JobManager.PLACE_NEAR_SQR) {
+            if (!ShapeJobs.inOperationReachFromHover(origin, cell, ShapeJobs.handFabricator(hand))) {
+                return Double.NaN;
+            }
+        } else if (dist > reachSqr) {
+            return Double.NaN;
+        }
+        return dist;
     }
 
     /** Live drone / hand position, else the job's last known solo drone spot. */

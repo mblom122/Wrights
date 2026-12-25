@@ -75,7 +75,8 @@ public final class BlueprintNetwork {
         // 15: The modules a player can fit are counted and chosen from.
         // 16: The Machine role: a tagged machine is sent with its fuel list, and the list is edited from its settings.
         // 17: The Storage page is sent what waits at the port because no chest took it, and can ask to take it.
-        PayloadRegistrar registrar = event.registrar("18");
+        // 19: Scanned ores are sent with their kind, and what the player can tell apart and looks for. The ore map.
+        PayloadRegistrar registrar = event.registrar("19");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -108,6 +109,17 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.HarvestArea.TYPE, BlueprintPayloads.HarvestArea.STREAM_CODEC, BlueprintNetwork::harvestArea);
         change(registrar, BlueprintPayloads.MineStairs.TYPE, BlueprintPayloads.MineStairs.STREAM_CODEC, BlueprintNetwork::mineStairs);
         change(registrar, BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
+        change(registrar, OrePayloads.Pick.TYPE, OrePayloads.Pick.STREAM_CODEC, BlueprintNetwork::orePick);
+        registrar.playToServer(OrePayloads.MapAsk.TYPE, OrePayloads.MapAsk.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.ask((ServerPlayer) context.player(), payload)));
+        change(registrar, OrePayloads.MapSurvey.TYPE, OrePayloads.MapSurvey.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.survey((ServerPlayer) context.player(), payload)));
+        change(registrar, OrePayloads.MapMine.TYPE, OrePayloads.MapMine.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.mine((ServerPlayer) context.player(), payload)));
+        change(registrar, OrePayloads.MapOrder.TYPE, OrePayloads.MapOrder.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.order((ServerPlayer) context.player(), payload)));
+        change(registrar, OrePayloads.MapAdd.TYPE, OrePayloads.MapAdd.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.add((ServerPlayer) context.player(), payload)));
         change(registrar, BlueprintPayloads.MineOres.TYPE, BlueprintPayloads.MineOres.STREAM_CODEC, BlueprintNetwork::mineOres);
         change(registrar, BlueprintPayloads.MineOresStop.TYPE, BlueprintPayloads.MineOresStop.STREAM_CODEC, BlueprintNetwork::mineOresStop);
         change(registrar, BlueprintPayloads.ShapePlace.TYPE, BlueprintPayloads.ShapePlace.STREAM_CODEC, BlueprintNetwork::shapePlace);
@@ -193,6 +205,8 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.CaptureFinished.TYPE, BlueprintPayloads.CaptureFinished.STREAM_CODEC, BlueprintNetwork::clientFinished);
         registrar.playToClient(BlueprintPayloads.JobHologram.TYPE, BlueprintPayloads.JobHologram.STREAM_CODEC, BlueprintNetwork::clientJobHologram);
         registrar.playToClient(BlueprintPayloads.JobGhostDrop.TYPE, BlueprintPayloads.JobGhostDrop.STREAM_CODEC, BlueprintNetwork::clientJobGhostDrop);
+        registrar.playToClient(OrePayloads.MapView.TYPE, OrePayloads.MapView.STREAM_CODEC, BlueprintNetwork::clientOreMap);
+        registrar.playToClient(OrePayloads.Sight.TYPE, OrePayloads.Sight.STREAM_CODEC, BlueprintNetwork::clientOreSight);
         registrar.playToClient(BlueprintPayloads.OreMarks.TYPE, BlueprintPayloads.OreMarks.STREAM_CODEC, BlueprintNetwork::clientOreMarks);
         registrar.playToClient(BlueprintPayloads.ResearchSync.TYPE, BlueprintPayloads.ResearchSync.STREAM_CODEC, BlueprintNetwork::clientResearch);
         registrar.playToClient(BlueprintPayloads.CreditSync.TYPE, BlueprintPayloads.CreditSync.STREAM_CODEC, BlueprintNetwork::clientCredits);
@@ -513,6 +527,17 @@ public final class BlueprintNetwork {
     private static void mineStairs(BlueprintPayloads.MineStairs payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.stairs(player, payload));
+    }
+
+    private static void orePick(OrePayloads.Pick payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (payload.kind().isEmpty()) {
+                com.wrights.ore.OreSight.pickAll(player);
+            } else {
+                com.wrights.ore.OreSight.pick(player, payload.kind());
+            }
+        });
     }
 
     private static void mineOres(BlueprintPayloads.MineOres payload, IPayloadContext context) {
@@ -1011,6 +1036,20 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.job.JobCredits.acceptClient(payload.amount(), payload.pool()));
+    }
+
+    private static void clientOreSight(OrePayloads.Sight payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.OreMap.sight(payload));
+    }
+
+    private static void clientOreMap(OrePayloads.MapView payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.OreMap.view(payload));
     }
 
     private static void clientOreMarks(BlueprintPayloads.OreMarks payload, IPayloadContext context) {

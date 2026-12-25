@@ -39,10 +39,12 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.FORTUNE_MODULE_2.get());
                 output.accept(ModItems.FORTUNE_MODULE_3.get());
                 output.accept(ModItems.SILK_TOUCH_MODULE.get());
+                output.accept(ModItems.SURVEY_MODULE.get());
                 output.accept(ModItems.PERSONAL_WRIGHTPORT.get());
                 output.accept(ModItems.ENERGY_UPGRADE.get());
                 output.accept(ModItems.BAY_UPGRADE.get());
                 ModItems.STACK_UPGRADES.forEach(upgrade -> output.accept(upgrade.get()));
+                ModItems.ORE_LENSES.forEach(lens -> output.accept(lens.get()));
                 output.accept(ModItems.SOLAR_MODULE.get());
                 output.accept(ModItems.FUEL_MODULE.get());
                 output.accept(ModItems.KINETIC_MODULE.get());

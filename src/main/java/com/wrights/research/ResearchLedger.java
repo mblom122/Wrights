@@ -68,8 +68,19 @@ public final class ResearchLedger extends SavedData {
             if (!entry.getBoolean("digging") && ResearchNode.MINING.done(progress.mask())) {
                 progress.finish(ResearchNode.KEEP_BLOCKS);
             }
+            // Scanning found every ore by itself before there was Ore Ping, and its marks had their colours.
+            boolean before = !entry.getBoolean("prospecting");
+            if (before && ResearchNode.SCANNING.done(progress.mask())) {
+                progress.finish(ResearchNode.ORE_PING);
+                progress.finish(ResearchNode.METALS_LENS);
+                progress.fitLens(1);
+            }
+            progress.fitLens(Math.min(entry.getInt("lens"), com.wrights.ore.OreLens.values().length));
             progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
             progress.line().restore(entry.getString("target"), entry.getList("queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList());
+            if (before) {
+                progress.line().putBefore(ResearchNode.ORE_PING, ResearchNode.SCANNING);
+            }
             ledger.players.put(entry.getUUID("id"), progress);
         }
         return ledger;
@@ -101,6 +112,8 @@ public final class ResearchLedger extends SavedData {
             saved.put("points", points);
             saved.putInt("age", progress.age());
             saved.putBoolean("digging", true);
+            saved.putBoolean("prospecting", true);
+            saved.putInt("lens", progress.lens());
             saved.putInt("built", progress.built());
             saved.putBoolean("flown", progress.flown());
             if (progress.line().target() != null) {
@@ -203,6 +216,29 @@ public final class ResearchLedger extends SavedData {
             setDirty();
         }
         return changed;
+    }
+
+    /** The ore lenses this player has fitted, 0 to 4. */
+    public int lens(UUID player) {
+        ResearchProgress progress = player == null ? null : players.get(player);
+        return progress == null ? 0 : progress.lens();
+    }
+
+    /** Fits a lens for good. False when that changes nothing. */
+    public boolean fitLens(UUID player, int level) {
+        if (player == null || !players.computeIfAbsent(player, id -> new ResearchProgress()).fitLens(level)) {
+            return false;
+        }
+        setDirty();
+        return true;
+    }
+
+    public void takeLenses(UUID player) {
+        ResearchProgress progress = player == null ? null : players.get(player);
+        if (progress != null) {
+            progress.takeLenses();
+            setDirty();
+        }
     }
 
     /** Lets go of the projects of a newer version too. */

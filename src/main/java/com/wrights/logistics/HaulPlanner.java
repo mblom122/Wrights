@@ -27,6 +27,7 @@ import com.wrights.drone.ManageLock;
 import com.wrights.drone.Swarm;
 import com.wrights.job.BuildJob;
 import com.wrights.job.WrightFlights;
+import com.wrights.ore.SurveyFleet;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -180,7 +181,7 @@ public final class HaulPlanner {
                 : com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL);
         Swarm.Unit best = null;
         for (Swarm.Unit unit : port.swarm().units()) {
-            if (!unit.parts().complete() || Reservation.flying(ledger.trips(), unit.id()) || WrightFlights.isReturning(unit.id())
+            if (!unit.parts().complete() || Reservation.flying(ledger.trips(), unit.id()) || WrightFlights.isReturning(unit.id()) || SurveyFleet.out(server, unit.id())
                     || onJob(server, port.owner(), unit.id()) || owner != null && ManageLock.blocks(owner, unit.id()) || !choice.allows(unit.id())) {
                 continue;
             }
@@ -193,7 +194,7 @@ public final class HaulPlanner {
     }
 
     /** True when an unfinished job has this wright on its crew. */
-    static boolean onJob(MinecraftServer server, @Nullable UUID owner, UUID unit) {
+    public static boolean onJob(MinecraftServer server, @Nullable UUID owner, UUID unit) {
         for (BuildJob job : jobs(server, owner)) {
             if (!job.finished() && !job.awaitingDrones() && job.crewUnits().contains(unit)) {
                 return true;

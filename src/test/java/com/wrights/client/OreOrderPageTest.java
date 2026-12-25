@@ -1,0 +1,203 @@
+package com.wrights.client;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.level.Level;
+
+import com.wrights.dig.DigMode;
+import com.wrights.network.OrePayloads;
+import com.wrights.ore.OreOrder;
+import com.wrights.ore.SurveyFleet;
+import com.wrights.research.ResearchNode;
+
+class OreOrderPageTest {
+    private static final GlobalPos PORT = GlobalPos.of(Level.OVERWORLD, new BlockPos(8, 64, 8));
+    private static final String IRON = "c:ores/iron";
+    private static final String GOLD = "c:ores/gold";
+    private static final String COAL = "c:ores/coal";
+
+    private final List<CustomPacketPayload> sent = new ArrayList<>();
+    private final OreMapPage.World world = new OreMapPage.World() {
+        @Override
+        public void send(CustomPacketPayload payload) {
+            sent.add(payload);
+        }
+
+        @Override
+        public void start(com.wrights.crew.JobType type, CustomPacketPayload payload) {
+            sent.add(payload);
+        }
+
+        @Override
+        public void research(ResearchNode node) {
+        }
+
+        @Override
+        public boolean done(ResearchNode node) {
+            return true;
+        }
+
+        @Override
+        public Component lock() {
+            return null;
+        }
+
+        @Override
+        public List<OreMapPage.Carried> bag() {
+            return List.of();
+        }
+
+        @Override
+        public net.minecraft.world.item.ItemStack stack(int slot) {
+            return net.minecraft.world.item.ItemStack.EMPTY;
+        }
+    };
+
+    @AfterEach
+    void after() {
+        OreChips.reset();
+        OreMapPage.forget();
+    }
+
+    private OreOrderPage page(int most, @Nullable OrePayloads.Order order, String... picks) {
+        OreChips.accept(new OrePayloads.Sight(true, 2, most, List.of(IRON, GOLD, COAL), List.of(picks)));
+        hear(order);
+        return new OreOrderPage(world, PORT);
+    }
+
+    private static void hear(@Nullable OrePayloads.Order order) {
+        OreMapPage.hear(new OrePayloads.MapView(List.of(PORT), Optional.of(PORT), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+    }
+
+    private static OrePayloads.Order order(String kind, int have, int want) {
+        return new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(kind, have, want)), Component.literal("Working"), false);
+    }
+
+    private static void click(OreOrderPage page, String id) {
+        ToolPageTest.part(ToolPageTest.parts(page), id).click().run();
+    }
+
+    private static boolean has(OreOrderPage page, String id) {
+        return ToolPageTest.parts(page).all().stream().anyMatch(part -> part.id().equals(id));
+    }
+
+    private OrePayloads.MapOrder last() {
+        return (OrePayloads.MapOrder) sent.getLast();
+    }
+
+    @Test
+    void whatIsPickedOnTheMapBecomesAnOrder() {
+        OreOrderPage page = page(2, null, IRON, GOLD);
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        assertFalse(has(page, "end"));
+        click(page, "want/" + IRON + "/more");
+        click(page, "remove/" + GOLD);
+        page.action().run().run();
+        assertEquals(PORT, last().port());
+        assertEquals(List.of(new OrePayloads.Want(IRON, 0, 128)), last().wants());
+        assertTrue(DigMode.at(last().mode()).keeps());
+    }
+
+    @Test
+    void numbersStayBetweenOneAndTheMost() {
+        OreOrderPage page = page(1, order(IRON, 0, 64));
+        click(page, "want/" + IRON + "/less");
+        page.action().run().run();
+        assertEquals(1, last().wants().getFirst().want());
+        click(page, "want/" + IRON + "/more");
+        page.action().run().run();
+        assertEquals(64, last().wants().getFirst().want());
+        OreOrderPage full = page(1, order(IRON, 0, OreOrder.MOST));
+        click(full, "want/" + IRON + "/more");
+        assertTrue(full.action().lock() != null, "Nothing is changed");
+    }
+
+    @Test
+    void aRunningOrderCanBeChangedAndEnded() {
+        OreOrderPage page = page(2, order(IRON, 10, 64), GOLD);
+        assertNull(page.action().lock());
+        page.action().run().run();
+        assertEquals(Map.of(IRON, 64, GOLD, 64), last().wants().stream().collect(java.util.stream.Collectors.toMap(OrePayloads.Want::kind, OrePayloads.Want::want)));
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        click(page, "end");
+        assertEquals(List.of(), last().wants());
+    }
+
+    @Test
+    void anOrderThatIsTheSameIsNotSentAgain() {
+        assertTrue(page(1, order(IRON, 10, 64), COAL).action().lock() != null, "The lens has room for one, so coal stays out");
+        OreOrderPage empty = page(1, null);
+        assertTrue(empty.action().lock() != null);
+        MenuChecks.page(ToolPageTest.parts(empty).all());
+    }
+
+    /** From Routines there is no port yet: the server says which is nearest, and the order is that port's. */
+    @Test
+    void theTabFindsTheNearestPort() {
+        OreChips.accept(new OrePayloads.Sight(true, 2, 2, List.of(IRON, GOLD, COAL), List.of(GOLD)));
+        OreMapPage.forget();
+        OreOrderPage page = new OreOrderPage(world, null);
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        assertNull(page.action());
+        page.tick();
+        assertEquals(Optional.empty(), ((OrePayloads.MapAsk) sent.getLast()).port());
+        hear(order(IRON, 10, 64));
+        assertTrue(has(page, "want/" + IRON + "/value") && has(page, "want/" + GOLD + "/value"));
+        click(page, "remove/" + GOLD);
+        hear(order(IRON, 12, 64));
+        assertFalse(has(page, "want/" + GOLD + "/value"), "What the player changed stays when the server says more");
+        click(page, "want/" + IRON + "/more");
+        page.action().run().run();
+        assertEquals(PORT, last().port());
+        assertTrue(has(page, "ore_map"));
+    }
+
+    @Test
+    void withoutAPortItSaysSo() {
+        OreMapPage.hear(new OrePayloads.MapView(List.of(), Optional.empty(), "", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.empty()));
+        OreOrderPage page = new OreOrderPage(world, null);
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        assertNull(page.action());
+        assertFalse(has(page, "end"));
+    }
+
+    @Test
+    void anotherPortHasItsOwnOrder() {
+        GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().above(9));
+        OreChips.accept(new OrePayloads.Sight(true, 2, 2, List.of(IRON, GOLD, COAL), List.of()));
+        java.util.function.BiConsumer<GlobalPos, OrePayloads.Order> says = (at, order) -> OreMapPage.hear(new OrePayloads.MapView(List.of(PORT, other), Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+        says.accept(PORT, order(IRON, 1, 64));
+        OreOrderPage page = new OreOrderPage(world, null);
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        click(page, "port");
+        assertEquals(Optional.of(other), ((OrePayloads.MapAsk) sent.getLast()).port());
+        says.accept(other, order(GOLD, 1, 64));
+        assertTrue(has(page, "want/" + GOLD + "/value"));
+        assertFalse(has(page, "want/" + IRON + "/value"));
+    }
+
+    @Test
+    void manyKindsStayInTheirPlace() {
+        OreOrderPage page = page(3, null, IRON, GOLD, COAL);
+        MenuChecks.page(ToolPageTest.parts(page).all());
+        for (String kind : List.of(IRON, GOLD, COAL)) {
+            assertTrue(has(page, "want/" + kind + "/value"));
+        }
+    }
+}

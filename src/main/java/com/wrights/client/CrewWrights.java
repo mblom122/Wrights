@@ -119,6 +119,7 @@ final class CrewWrights {
             case QUARRY -> "pit";
             case TUNNEL -> "tunnel";
             case ORES -> "ore";
+            case SURVEY -> "path";
             case HARVEST -> "crystal";
             case COPY -> "copy";
             case SWAP -> "swap";

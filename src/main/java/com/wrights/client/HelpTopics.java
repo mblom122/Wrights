@@ -189,6 +189,13 @@ public final class HelpTopics {
             case "modules" -> new Line[] {
                     line("H", "help.wrights.modules.h2"),
                     line("P", "help.wrights.modules.p2"),
+                    line("P", "help.wrights.modules.p_lens"),
+                    line("H", "help.wrights.modules.h_map"),
+                    line("P", "help.wrights.modules.p_survey"),
+                    line("P", "help.wrights.modules.p_map"),
+                    line("H", "help.wrights.modules.h_order"),
+                    line("P", "help.wrights.modules.p_order"),
+                    line("P", "help.wrights.modules.p_order_wait"),
                     line("H", "help.wrights.modules.h1"),
                     line("P", "help.wrights.modules.p1"),
                     line("K", "Right-click"),

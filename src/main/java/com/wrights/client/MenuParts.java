@@ -417,6 +417,17 @@ final class MenuParts {
                 () -> number.put(number.value().getAsInt() + WrightsUi.nudgeStep())).tip(tip);
     }
 
+    /** A number alone in a row, to type or to step with minus and plus beside it. It is 78 wide. */
+    void count(int x, int y, MenuNumber number, int step) {
+        boolean open = number.id().equals(typing);
+        button(number.id() + "/less", new Area(x, y, 12, 12), Component.literal("-"), false, () -> number.put(number.value().getAsInt() - step));
+        add(number.id() + "/value", new Area(x + 14, y, 50, 12), (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, open ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
+            draw.centered(Component.literal(open ? text + "_" : WrightsUi.count(number.value().getAsInt())), at.x() + at.w() / 2F, at.y() + 2, at.w() - 4, 1F, HoloStyle.TEXT);
+        }).click(() -> type(number)).tip(Component.translatable("menu.wrights.type_number"));
+        button(number.id() + "/more", new Area(x + 66, y, 12, 12), Component.literal("+"), false, () -> number.put(number.value().getAsInt() + step));
+    }
+
     /** A list that can be longer than its place: call this, then add what is in it, then {@code clip(null)}. */
     void scroll(Area view, int content, int now, int step, IntConsumer set) {
         scrolls.add(new Scroll(view, content, now, step, set));
@@ -469,6 +480,12 @@ final class MenuParts {
         if (text.length() < 6 && (letter >= '0' && letter <= '9' || letter == '-' && text.isEmpty() && typed != null && typed.min() < 0)) {
             text += letter;
         }
+    }
+
+    /** How wide a text is. A unit test has no game and no font, and gets a usual width. */
+    static int wide(Component text) {
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getInstance();
+        return game == null ? 50 : game.font.width(text);
     }
 
     static int typed(String text, int min, int max, int old) {

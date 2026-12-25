@@ -23,6 +23,11 @@ record ResearchPicture(String tool, String item) {
             case MIRROR -> tool("mirror");
             case MINING -> tool("pit");
             case SCANNING -> tool("ore");
+            case ORE_PING -> tool("circle");
+            case SURVEY -> item("survey_module");
+            case STANDING_ORDER -> tool("drone");
+            case DEEP_SCAN -> tool("stairs_down");
+            case METALS_LENS, MINERALS_LENS, GEMS_LENS, DEEP_LENS -> item(node.id());
             case CARRY -> item("carry_module");
             case HARVEST -> tool("crystal");
             case KEEP_BLOCKS -> tool("pit");
@@ -82,6 +87,11 @@ record ResearchPicture(String tool, String item) {
             return "solar_module";
         }
         return switch (item) {
+            // The lenses are flat pictures. The modules that change what ores give stand in, for each its own.
+            case "metals_lens" -> "fortune_module_1";
+            case "minerals_lens" -> "fortune_module_2";
+            case "gems_lens" -> "fortune_module_3";
+            case "deep_lens" -> "silk_touch_module";
             case "personal_wrightport" -> "personal_port";
             case "basic_assembler" -> DroneMeshes.ASSEMBLER_BASIC;
             case "advanced_assembler" -> DroneMeshes.ASSEMBLER_ADVANCED;

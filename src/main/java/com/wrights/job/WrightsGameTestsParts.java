@@ -462,7 +462,7 @@ public final class WrightsGameTestsParts {
             // The modules of that age are made with it too.
             switch (tier) {
                 case 2 -> plating.addAll(List.of(ResearchNode.FORTUNE_1, ResearchNode.SILK_TOUCH));
-                case 3 -> plating.add(ResearchNode.FORTUNE_2);
+                case 3 -> plating.addAll(List.of(ResearchNode.FORTUNE_2, ResearchNode.SURVEY));
                 case 4 -> plating.addAll(List.of(ResearchNode.CARRY, ResearchNode.CRYSTAL_GENERATOR, ResearchNode.BEAM_LINKS));
                 default -> plating.add(ResearchNode.FORTUNE_3);
             }
@@ -478,6 +478,8 @@ public final class WrightsGameTestsParts {
         Set<ResearchNode> crystal = tierNodes(4, 5);
         crystal.add(ResearchNode.ADVANCED_ASSEMBLER);
         crystal.add(ResearchNode.CARRY);
+        crystal.add(ResearchNode.GEMS_LENS);
+        crystal.add(ResearchNode.DEEP_LENS);
         opens(helper, "resonance_crystal", ResearchNode.ADVANCED_ASSEMBLER, crystal);
         helper.succeed();
     }

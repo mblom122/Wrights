@@ -124,7 +124,8 @@ final class HoldMenuTree {
                         leaf(source, "dig/stairs_down", "hud.wrights.mine_stairs_down", icon(MineTool.STAIRS_DOWN)),
                         leaf(source, "dig/stairs_up", "hud.wrights.mine_stairs_up", icon(MineTool.STAIRS_UP)),
                         leaf(source, "dig/scan", "hud.wrights.mine_scan", icon(MineTool.SCAN)),
-                        leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)))),
+                        leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)),
+                        leaf(source, "dig/look_ore", "hud.wrights.mine_look_ore", icon(MineTool.LOOK)))),
                 // Work that goes on by itself.
                 folder(source, "routines", "hud.wrights.main_routines", "swap", level(
                         leaf(source, "routines/storage", "hud.wrights.hold_storage", "box"),
@@ -261,7 +262,7 @@ final class HoldMenuTree {
                 case "routines/harvest" -> WrightsConfig.allowMining();
                 case "build/carry" -> CarryTool.allowed();
                 case "dig" -> WrightsConfig.allowMining();
-                case "dig/scan", "dig/mine_ores" -> WrightsConfig.allowScan();
+                case "dig/scan", "dig/mine_ores", "dig/look_ore" -> WrightsConfig.allowScan();
                 default -> true;
             };
         }
@@ -281,6 +282,7 @@ final class HoldMenuTree {
                 case "dig" -> BuildModes.lockedKey(ResearchNode.MINING);
                 case "routines/harvest" -> BuildModes.lockedKey(ResearchNode.HARVEST);
                 case "dig/scan", "dig/mine_ores" -> MineTool.oresLockedKey();
+                case "dig/look_ore" -> BuildModes.lockedKey(ResearchNode.SURVEY);
                 default -> null;
             };
         }
@@ -434,6 +436,7 @@ final class HoldMenuTree {
                 case "dig/stairs_up" -> MineTool.STAIRS_UP;
                 case "dig/scan" -> MineTool.SCAN;
                 case "dig/mine_ores" -> MineTool.MINE_ORES;
+                case "dig/look_ore" -> MineTool.LOOK;
                 default -> MineTool.QUARRY;
             };
         }
@@ -473,6 +476,7 @@ final class HoldMenuTree {
             case MineTool.HARVEST -> "crystal";
             case MineTool.SCAN -> "cube";
             case MineTool.MINE_ORES -> "ore";
+            case MineTool.LOOK -> "drone";
             default -> "pit";
         };
     }

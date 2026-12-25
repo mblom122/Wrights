@@ -31,7 +31,9 @@ public class WrightModuleItem extends Item {
         FORTUNE_1(ModuleSlot.MINING, ResearchNode.FORTUNE_1, DigMode.FORTUNE, 1),
         FORTUNE_2(ModuleSlot.MINING, ResearchNode.FORTUNE_2, DigMode.FORTUNE, 2),
         FORTUNE_3(ModuleSlot.MINING, ResearchNode.FORTUNE_3, DigMode.FORTUNE, 3),
-        SILK_TOUCH(ModuleSlot.MINING, ResearchNode.SILK_TOUCH, DigMode.SILK, 1);
+        SILK_TOUCH(ModuleSlot.MINING, ResearchNode.SILK_TOUCH, DigMode.SILK, 1),
+        /** Lets the wright look for ores round its port. See {@link com.wrights.ore.SurveyFleet}. */
+        SURVEY(ModuleSlot.MINING, ResearchNode.SURVEY, null, 0);
 
         private final ModuleSlot slot;
         private final ResearchNode research;
@@ -69,7 +71,7 @@ public class WrightModuleItem extends Item {
         public boolean works(Player player) {
             return switch (this) {
                 case CARRY -> WrightsConfig.carryEnabled();
-                case FORTUNE_1, FORTUNE_2, FORTUNE_3, SILK_TOUCH -> true;
+                case FORTUNE_1, FORTUNE_2, FORTUNE_3, SILK_TOUCH, SURVEY -> true;
             } && Research.has(player, research);
         }
     }
@@ -108,6 +110,10 @@ public class WrightModuleItem extends Item {
             }
             case FORTUNE_1, FORTUNE_2, FORTUNE_3 -> tooltip.add(Component.translatable("item.wrights.fortune_module.use").withStyle(ChatFormatting.GRAY));
             case SILK_TOUCH -> tooltip.add(Component.translatable("item.wrights.silk_touch_module.use").withStyle(ChatFormatting.GRAY));
+            case SURVEY -> {
+                tooltip.add(Component.translatable("item.wrights.survey_module.use").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("item.wrights.survey_module.cost", PortEnergy.fe(WrightsConfig.surveyEnergy())).withStyle(ChatFormatting.GRAY));
+            }
         }
         tooltip.add(Component.translatable("item.wrights.wright_module.hint").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("item.wrights.wright_module.back").withStyle(ChatFormatting.DARK_GRAY));

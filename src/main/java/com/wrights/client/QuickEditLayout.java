@@ -49,6 +49,11 @@ record QuickEditLayout(Area left, Area panel, Area view, Area footer, int[] rowT
                 new Area(panel.x() + PAD, y + height - FOOT + 4, panelW - PAD * 2, 16), tops, content);
     }
 
+    /** How wide a row is on a screen that wide. */
+    static int rowWidth(int guiW) {
+        return of(guiW, MIN_HEIGHT, new int[0]).view().w();
+    }
+
     int maxScroll() {
         return Math.max(0, contentHeight - view.h());
     }

@@ -20,6 +20,18 @@
   - A wright keeps everything its item carries, also data from other mods, when it docks, flies, is upgraded or comes home.
 - **All your labs work together.** You have one research queue, and every lab of yours shows it and works on it. Two labs are 1.8 times as fast as one, and each extra lab adds a little less. Before a lab starts a sample it checks that the project still needs it, so none is wasted when many labs finish a project together. Queues of labs in older worlds are joined into one.
 - **Each kind of sample has its own slot.** A Research Lab has five slots and a Basic Research Lab two. A lab uses the project's own kind first, then the nearest later one. Hoppers and pipes fill the slots but no longer empty them. A lab you break gives back the sample it was working on.
+- **Ores have colours and names.** Scanning no longer needs a module, and there is a new project before it, Ore Ping. A ping is short and cheap and marks every ore nearby in white. Scan reaches twice as far.
+  - A lens shows which ore is which. The Metals Lens tells iron, copper and gold apart, then come the Minerals, Gems and Deep Lens. Use a lens once and it stays in for good. Ores you have no lens for are white and say "Unknown signal". You can still scan and mine them.
+  - Pick what to look for under Dig and Mine ores, or in the quick menu. Only the kinds you pick are marked.
+  - In a world where Scanning is done you get Ore Ping and the Metals Lens. Other ores are white until you fit their lens.
+- **Wrights find ore for you.** Research Survey, put a Survey Module in a wright and put it in a placed Wrightport. Then pick Look for ore under Dig. The ore map is under Dig in the main menu too, and on the port. Wrights fly over the chunks round the port, with a light under them, and the map shows the ores in each one. Each chunk costs 5,000 FE.
+  - Tick the ores you want and press Mine my pick. Only ores you have the lens for have a name. The map is kept right when ores are dug or placed.
+  - The first Survey project reaches 3 by 3 chunks, Standing Order 5 by 5 and Deep Scan 7 by 7. A chunk that is not loaded waits. Nothing is paid for a chunk that was not finished.
+  - A **standing order** keeps ores in stock. Choose how many of each, and the port's own wrights mine more when there is less in its chest, or in a linked AE2 or Refined Storage. It looks for more ore by itself and stops at the number. When it waits, it says why. It works while you are in the game.
+  - Ore mined for a standing order gives no experience orbs unless a player is within 8 blocks. Mine my pick and other digging give them as before.
+  - A vein of 12 blocks or more is a rich find, when you have ticked that ore or have it in a standing order there. You are told once for each chunk, and the map marks it.
+  - The light under the wright is off when the game's Particles setting is Minimal.
+- **A wright only flies on to a job it may do.** One that finished a job could go straight to the next in line, also when you had picked others for that one.
 - **Research has no limit on projects.** Worlds save research by the name of each project, and old worlds keep all they have. Research from a newer version or an add-on is kept even when the game does not know it. Server and players need the same version of Wrights.
 - **Wrights never remove a block that holds something.** Chests with items, machines with energy, tanks and other mods' blocks stay standing, whatever options are on. The job says how many it left.
   - Digging leaves every block that can store something, also an empty one, and special blocks such as Budding Amethyst. This now holds for Mirror mining too. Special blocks are also never replaced, copied or placed.

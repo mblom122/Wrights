@@ -33,6 +33,8 @@ final class ToolPage implements MenuPage {
     private final Consumer<String> open;
     private final MenuPreview preview = new MenuPreview();
     private String tool;
+    /** The line of ores that shows, when there are more than fit in one. */
+    private int oreLine;
     @Nullable
     private MenuFrame frame;
 
@@ -121,6 +123,7 @@ final class ToolPage implements MenuPage {
         if (group.equals("dig")) {
             tabs(parts);
             dig(parts, view);
+            oreMap(parts, view);
             return;
         }
         if (group.equals("routines")) {
@@ -175,7 +178,11 @@ final class ToolPage implements MenuPage {
             MenuSetting.add(parts, view.simple(), 168, 126, 288);
             return;
         }
-        List<Area> places = QuickEditLayout.split(new Area(24, 61, view.blocks() < 0 ? 432 : 318, MenuParts.NUMBER_H), view.simple().size(), 12);
+        boolean ores = view.id().equals("mine_ores") && OreChips.ready();
+        if (ores) {
+            ores(parts);
+        }
+        List<Area> places = QuickEditLayout.split(new Area(24, ores ? 58 : 61, view.blocks() < 0 ? 432 : 318, ores ? 16 : MenuParts.NUMBER_H), view.simple().size(), 12);
         for (int i = 0; i < places.size(); i++) {
             Area at = places.get(i);
             MenuSetting setting = view.simple().get(i);
@@ -191,11 +198,48 @@ final class ToolPage implements MenuPage {
                 switch (view.id()) {
                     case "quarry" -> JobType.QUARRY;
                     case "harvest" -> JobType.HARVEST;
-                    case "ores" -> JobType.ORES;
+                    case "mine_ores" -> JobType.ORES;
                     default -> JobType.TUNNEL;
                 });
         DigCards.where(parts, view.note());
         more(parts, view);
+    }
+
+    /** The way to the ore map: a card where there is room, else a button at the top. */
+    private void oreMap(MenuParts parts, ToolView view) {
+        if (!WrightsConfig.allowScan()) {
+            return;
+        }
+        Component lock = OreMapPage.locked();
+        Component name = Component.translatable("menu.wrights.ore_map_title");
+        if (view.note() != null) {
+            parts.button("ore_map", new Area(372, 13, 84, 16), name, false, () -> open.accept("ore_map")).lock(lock).tip(Component.translatable("menu.wrights.ore_map_about"));
+            return;
+        }
+        parts.panel(new Area(168, 168, 288, 46), HoloStyle.INNER_EDGE);
+        parts.text(new Area(176, 174, 176, 11), name, 1.2F, lock == null ? HoloStyle.TEXT : HoloStyle.MUTED);
+        parts.wrapped(new Area(176, 189, 176, 20), Component.translatable("menu.wrights.ore_map_about"), 0.85F, HoloStyle.LIGHT_CYAN);
+        parts.button("ore_map", new Area(360, 181, 88, 20), Component.translatable("menu.wrights.routine_open"), false, () -> open.accept("ore_map")).lock(lock);
+    }
+
+    /** Which ores to look for, a line at a time, with how many are picked. */
+    private void ores(MenuParts parts) {
+        List<OreChips.Chip> chips = OreChips.chips();
+        Area at = new Area(24, 76, 312, OreChips.H);
+        int[] widths = chips.stream().mapToInt(chip -> chip.width(MenuParts.wide(chip.name()))).toArray();
+        List<List<Integer>> lines = OreChips.lines(widths, at.w(), OreChips.GAP);
+        oreLine = Math.floorMod(oreLine, lines.size());
+        int x = at.x();
+        for (int i : lines.get(oreLine)) {
+            OreChips.Chip chip = chips.get(i);
+            int wide = Math.min(widths[i], at.w());
+            parts.add(chip.id(), new Area(x, at.y(), wide, at.h()), chip::draw).click(chip::pick).lock(chip.lock());
+            x += wide + OreChips.GAP;
+        }
+        if (lines.size() > 1) {
+            parts.button("ores_next", new Area(340, at.y(), 16, at.h()), Component.literal(">"), false, () -> oreLine++).tip(Component.translatable("menu.wrights.ore_more"));
+        }
+        parts.text(new Area(360, at.y() + 3, 96, 9), OreChips.count(), 0.9F, HoloStyle.LIGHT_CYAN).tip(Component.translatable("menu.wrights.ore_filter_tip"));
     }
 
     private void rail(MenuParts parts) {

@@ -16,6 +16,8 @@ public enum JobType {
     SWAP("swap", (job, schematic) -> job.exchangeJob()),
     ORES("ores", (job, schematic) -> job.mining() && MineLaunch.oresTitle(job.blueprintName())),
     TUNNEL("tunnel", (job, schematic) -> job.mining() && (MineLaunch.digTitle(job.blueprintName()) || MineLaunch.TITLE_STAIRS.equals(job.blueprintName()))),
+    /** Looking for ore with the wrights of a port. No build job is one: {@link com.wrights.ore.SurveyFleet} flies it. */
+    SURVEY("survey", (job, schematic) -> false),
     HARVEST("harvest", (job, schematic) -> job.harvests()),
     /** Mirror mining too: it digs. */
     QUARRY("quarry", (job, schematic) -> job.mining()),
@@ -26,7 +28,7 @@ public enum JobType {
     BUILD("build", (job, schematic) -> true);
 
     /** As the player sees them. */
-    public static final java.util.List<JobType> SHOWN = java.util.List.of(BUILD, QUARRY, TUNNEL, ORES, HARVEST, COPY, SWAP, HAUL);
+    public static final java.util.List<JobType> SHOWN = java.util.List.of(BUILD, QUARRY, TUNNEL, ORES, HARVEST, COPY, SWAP, HAUL, SURVEY);
 
     private interface Fits {
         boolean test(BuildJob job, @Nullable Schematic schematic);

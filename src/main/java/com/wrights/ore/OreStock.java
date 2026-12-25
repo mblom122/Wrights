@@ -1,0 +1,134 @@
+package com.wrights.ore;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.common.Tags;
+
+import com.wrights.dig.DigMode;
+import com.wrights.job.JobSupply;
+import com.wrights.logistics.ItemAccess;
+import com.wrights.storage.DigitalLink;
+import com.wrights.storage.DigitalNetworks;
+import com.wrights.storage.ItemSource;
+
+/**
+ * How much of a kind of ore a port has: the ore blocks, what they drop, and the ingots and gems of the same name. Nine
+ * nuggets are one. It looks where the wrights of the port put what they dig: its chests, and then the digital storage.
+ */
+public final class OreStock {
+    private static final int WHOLE = 9;
+    private static final String GROUP = "c:ores/";
+
+    /** What counts for each kind, in ninths. Worked out when it is asked for, as the drops need a world. */
+    private static final Map<String, Map<Item, Integer>> ITEMS = new HashMap<>();
+
+    private OreStock() {
+    }
+
+    public static void reset() {
+        ITEMS.clear();
+    }
+
+    /** The items that count for that kind. */
+    public static Map<Item, Integer> items(ServerLevel level, String kind) {
+        return ITEMS.computeIfAbsent(kind, id -> read(level, id));
+    }
+
+    private static Map<Item, Integer> read(ServerLevel level, String kind) {
+        Map<Item, Integer> items = new LinkedHashMap<>();
+        for (Block block : OreKinds.blocks(kind)) {
+            add(items, block.asItem());
+            for (ItemStack drop : Block.getDrops(block.defaultBlockState(), level, BlockPos.ZERO, null, null, new ItemStack(Items.NETHERITE_PICKAXE))) {
+                add(items, drop.getItem());
+            }
+        }
+        if (kind.startsWith(GROUP)) {
+            String name = kind.substring(GROUP.length());
+            for (String group : List.of("raw_materials/", "ingots/", "gems/")) {
+                TagKey<Item> tag = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", group + name));
+                BuiltInRegistries.ITEM.getTagOrEmpty(tag).forEach(item -> add(items, item.value()));
+            }
+        }
+        return Map.copyOf(items);
+    }
+
+    private static void add(Map<Item, Integer> items, Item item) {
+        if (item != Items.AIR && !item.builtInRegistryHolder().is(Tags.Items.COBBLESTONES)) {
+            items.putIfAbsent(item, item.builtInRegistryHolder().is(Tags.Items.NUGGETS) ? 1 : WHOLE);
+        }
+    }
+
+    public static long count(ServerPlayer owner, ServerLevel level, BlockPos port, String kind) {
+        ItemAccess chests = JobSupply.portStock(level, port);
+        DigitalLink link = link(owner);
+        long ninths = 0;
+        for (var item : items(level, kind).entrySet()) {
+            long many = (chests == null ? 0 : chests.count(item.getKey())) + (link == null ? 0 : DigitalNetworks.count(level, link, item.getKey()));
+            ninths += many * item.getValue();
+        }
+        return ninths / WHOLE;
+    }
+
+    /** Whether that port has anywhere to put ore. */
+    static boolean has(ServerPlayer owner, ServerLevel level, BlockPos port) {
+        return JobSupply.portStock(level, port) != null || link(owner) != null;
+    }
+
+    /** Whether there is room for more of that kind there. A digital storage is taken to have room while it is on. */
+    static boolean room(ServerPlayer owner, ServerLevel level, BlockPos port, String kind, DigMode mode) {
+        DigitalLink link = link(owner);
+        return chestRoom(level, port, kind, mode) || link != null && DigitalNetworks.online(level, link);
+    }
+
+    /** Whether the port's chests have an empty slot, or room beside what they hold of everything that kind drops. */
+    static boolean chestRoom(ServerLevel level, BlockPos port, String kind, DigMode mode) {
+        ItemAccess chests = JobSupply.portStock(level, port);
+        return chests != null && (chests.hasEmptySlot() || drops(level, kind, mode).stream().allMatch(item -> fits(chests, item)));
+    }
+
+    private static boolean fits(ItemAccess chests, Item item) {
+        for (int slot = 0; slot < chests.slots(); slot++) {
+            ItemStack stack = chests.stack(slot);
+            if (stack.is(item) && stack.getCount() < chests.limit(slot, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Set<Item> drops(ServerLevel level, String kind, DigMode mode) {
+        Set<Item> drops = new HashSet<>();
+        for (Block block : OreKinds.blocks(kind)) {
+            if (mode == DigMode.SILK) {
+                drops.add(block.asItem());
+            } else {
+                Block.getDrops(block.defaultBlockState(), level, BlockPos.ZERO, null, null, new ItemStack(Items.NETHERITE_PICKAXE)).forEach(drop -> drops.add(drop.getItem()));
+            }
+        }
+        return drops;
+    }
+
+    @Nullable
+    private static DigitalLink link(ServerPlayer owner) {
+        DigitalLink link = ItemSource.linkOf(owner);
+        return link != null && link.bound() ? link : null;
+    }
+}

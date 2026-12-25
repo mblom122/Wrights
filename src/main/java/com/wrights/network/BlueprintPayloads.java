@@ -1170,8 +1170,9 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** Where one wright on a job is, so it can be highlighted after the flyer is out of sight. 0 working, 1 flying home, 2 not out. */
+    /** Where one wright on a job is, so it can be highlighted after the flyer is out of sight. 0 working, 1 flying home, 2 not out, 3 on a survey. */
     public record WrightSpot(UUID unit, String dimension, BlockPos pos, int state) {
+        public static final int SURVEYING = 3;
     }
 
     public record WrightSpots(List<WrightSpot> spots) implements CustomPacketPayload {
@@ -2560,15 +2561,23 @@ public final class BlueprintPayloads {
     /**
      * The ores one scan found. Replaces the marks the client had; an empty list clears them.
      * {@code ticks} is how long they stay, and {@code origin} is where the pulse started.
+     * {@code which} has a number for each cell: 0 for an ore the player cannot tell apart, else its place in
+     * {@code kinds} counted from 1. An ore that is 0 is named nowhere.
      */
-    public record OreMarks(String dimension, BlockPos origin, int ticks, long[] cells) implements CustomPacketPayload {
+    public record OreMarks(String dimension, BlockPos origin, int ticks, long[] cells, List<String> kinds, int[] which) implements CustomPacketPayload {
         /** Most marks one scan keeps. The nearest ones win. */
         public static final int MAX = 2048;
         public static final Type<OreMarks> TYPE = payloadType("ore_marks");
         public static final StreamCodec<RegistryFriendlyByteBuf, OreMarks> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), OreMarks::read);
 
         public static OreMarks none() {
-            return new OreMarks("", BlockPos.ZERO, 0, new long[0]);
+            return new OreMarks("", BlockPos.ZERO, 0, new long[0], List.of(), new int[0]);
+        }
+
+        /** The kind of ore of that cell, or empty when it is unknown. */
+        public String kind(int cell) {
+            int at = cell < 0 || cell >= which.length ? 0 : which[cell];
+            return at < 1 || at > kinds.size() ? "" : kinds.get(at - 1);
         }
 
         public void write(RegistryFriendlyByteBuf buf) {
@@ -2576,10 +2585,12 @@ public final class BlueprintPayloads {
             buf.writeBlockPos(origin == null ? BlockPos.ZERO : origin);
             buf.writeVarInt(Math.max(0, ticks));
             buf.writeLongArray(cells == null ? new long[0] : cells);
+            OrePayloads.NAMES.encode(buf, kinds);
+            buf.writeVarIntArray(which);
         }
 
         public static OreMarks read(RegistryFriendlyByteBuf buf) {
-            return new OreMarks(buf.readUtf(), buf.readBlockPos(), buf.readVarInt(), buf.readLongArray(null, MAX));
+            return new OreMarks(buf.readUtf(), buf.readBlockPos(), buf.readVarInt(), buf.readLongArray(null, MAX), OrePayloads.NAMES.decode(buf), buf.readVarIntArray(MAX));
         }
 
         @Override
