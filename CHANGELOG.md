@@ -312,6 +312,8 @@
 - In Spectator you can no longer start, pause, stop or undo a job, scan for ores, place or dig with the mirror, change, save, load or delete a blueprint, or put a module in a wright from the module list. You can still look at everything.
 - A job you started goes on when you switch to Spectator. Before, the wrights skipped every block that was left. It goes on as in the game mode you came from: still free if you were in Creative, still paid for if you were in Survival. This also holds when the server puts you in Spectator as you log in.
 - **A job waits while you are in Adventure mode.** Before, it skipped every block that was left and said it was done. Now the wrights fly home, the job says "You can't build in Adventure mode", and it goes on by itself when you can build again. The same goes for Undo.
+  - With a tool in your hand that may break some blocks in Adventure mode, the wrights dig those and wait with the rest.
+  - A standing order that waits now says the real reason, for example Adventure mode or which wright it waits for. Before, it said that all wrights were busy.
 - The lesson card and the list of controls no longer lie on top of each other.
 - A Research Lab, a Basic Research Lab or a Wrightport no longer crashes the game when you open it in Spectator. You can look at the screen there, but not change anything in it. In Spectator you cannot move wrights between jobs either.
 - Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.

@@ -112,6 +112,8 @@ final class BlueprintsPage implements MenuPage {
     @Nullable
     private UUID clicked;
     private long clickedAt;
+    /** What tells two clicks apart from a double click. A test has its own. */
+    java.util.function.LongSupplier clock = Util::getMillis;
     @Nullable
     private UUID shown;
 
@@ -212,7 +214,7 @@ final class BlueprintsPage implements MenuPage {
     }
 
     private void choose(UUID id) {
-        long now = Util.getMillis();
+        long now = clock.getAsLong();
         boolean again = id.equals(clicked) && now - clickedAt < DOUBLE_CLICK;
         boolean add = held(true);
         boolean range = held(false);

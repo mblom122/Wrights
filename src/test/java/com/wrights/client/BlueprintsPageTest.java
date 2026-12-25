@@ -143,8 +143,14 @@ class BlueprintsPageTest {
 
     @Test
     void twoClicksOnAFolderOpenIt() {
+        long[] now = {5000};
+        page.clock = () -> now[0];
         PlanShelf.view = View.FOLDERS;
         press("card/" + HOUSES, 0.5);
+        now[0] += 400;
+        press("card/" + HOUSES, 0.5);
+        assertEquals(ROOT, PlanShelf.here, "Two slow clicks are not a double click");
+        now[0] += 300;
         press("card/" + HOUSES, 0.5);
         assertEquals(HOUSES, PlanShelf.here);
         assertTrue(has("up"));

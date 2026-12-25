@@ -332,6 +332,53 @@ public final class WrightsGameTestsOrders {
                 .thenSucceed();
     }
 
+    /** In Adventure one job waits, also with a tool for something else in the hand. The order says why and starts no other. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderWaitsInAdventure(GameTestHelper helper) {
+        inAdventure(helper, 200, false);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderWaitsInAdventureWithAToolForOtherBlocks(GameTestHelper helper) {
+        inAdventure(helper, 210, true);
+    }
+
+    private static void inAdventure(GameTestHelper helper, int number, boolean tool) {
+        Camp camp = camp(helper, number, 2);
+        vein(camp);
+        survey(camp, 2);
+        java.util.Set<UUID> started = new java.util.HashSet<>();
+        helper.onEachTick(() -> jobs(camp).forEach(job -> started.add(job.id())));
+        ItemStack held = camp.player.getMainHandItem();
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, IRON) == VEIN, "Not on the map"))
+                .thenExecute(() -> {
+                    start(camp, 5);
+                    camp.player.setGameMode(GameType.ADVENTURE);
+                    if (tool) {
+                        ItemStack pick = new ItemStack(Items.IRON_PICKAXE);
+                        pick.set(net.minecraft.core.component.DataComponents.CAN_BREAK, new net.minecraft.world.item.AdventureModePredicate(
+                                List.of(net.minecraft.advancements.critereon.BlockPredicate.Builder.block().of(Blocks.GOLD_ORE).build()), true));
+                        camp.player.getInventory().setItem(30, held);
+                        camp.player.setItemInHand(InteractionHand.MAIN_HAND, pick);
+                    }
+                })
+                .thenWaitUntil(() -> says(camp, State.ADVENTURE))
+                .thenIdle(1300)
+                .thenExecute(() -> {
+                    says(camp, State.ADVENTURE);
+                    camp.check(order(camp).text().getString().equals("Waiting: you can't mine this in Adventure mode."), order(camp).text().getString());
+                    camp.check(left(camp) == VEIN && started.size() == 1 && jobs(camp).getFirst().skipped() == 0, "Left " + left(camp) + ", jobs started " + started.size());
+                    camp.player.setGameMode(GameType.SURVIVAL);
+                })
+                .thenWaitUntil(() -> says(camp, State.DONE))
+                .thenExecute(() -> {
+                    camp.check(stock(camp, camp.at.pos()) == 5 && left(camp) == VEIN - 5 && started.size() == 1, "Stock " + stock(camp, camp.at.pos()) + ", jobs started " + started.size());
+                    over(camp);
+                })
+                .thenSucceed();
+    }
+
     /** One block gives several of these, so fewer blocks are dug. */
     @GameTest(template = "test_empty", timeoutTicks = 3600)
     public static void redstoneIsNotDugFarOverTheNumber(GameTestHelper helper) {

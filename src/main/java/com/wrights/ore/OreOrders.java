@@ -208,10 +208,12 @@ public final class OreOrders extends SavedData {
                 case BuildJob.WAIT_FULL -> order.say(State.FULL);
                 case BuildJob.WAIT_ENERGY -> order.say(State.NO_POWER, "", power);
                 case BuildJob.WAIT_CHUNK -> order.say(State.NOT_LOADED);
+                case BuildJob.WAIT_ADVENTURE -> order.say(State.ADVENTURE);
+                case BuildJob.WAIT_CREDITS -> order.sayJob(net.minecraft.network.chat.Component.translatable("menu.wrights.why_credits"));
                 // A wright without power is not sent, so the job itself may not know.
                 default -> {
                     if (port.energyStorage().canPay(power)) {
-                        order.say(State.BUSY);
+                        order.sayJob(com.wrights.job.CrewRoster.waitingText(owner, library, first));
                     } else {
                         order.say(State.NO_POWER, "", power);
                     }

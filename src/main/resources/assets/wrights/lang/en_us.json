@@ -236,6 +236,7 @@
   "message.wrights.order_no_gain": "Stopped: the %s your wrights dug did not reach the stock.",
   "message.wrights.order_no_dig": "Stopped: your wrights tried 3 times and got no %s.",
   "message.wrights.order_may_not": "The %s that is left may not be mined.",
+  "message.wrights.order_adventure": "Waiting: you can't mine this in Adventure mode.",
   "message.wrights.order_no_module": "Waiting: no wright here has a Survey Module.",
   "message.wrights.order_paused": "Waiting: the job is paused.",
   "message.wrights.order_no_research": "Waiting: research Standing Order first.",

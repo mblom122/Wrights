@@ -727,10 +727,10 @@ public final class CellPlacement {
         }
     }
 
-    /** False when the owner can change no block anywhere. In Adventure a tool in the hand can be made for some of them. */
-    static boolean ownerMayWork(ServerPlayer player) {
+    /** False when the owner can change no block of the job. In Adventure a tool in the hand can be made to break some of them. */
+    static boolean ownerMayWork(ServerPlayer player, BuildJob job) {
         return !com.wrights.util.EarlierMode.of(player).isBlockPlacingRestricted() || player.mayBuild()
-                || player.getMainHandItem().has(net.minecraft.core.component.DataComponents.CAN_BREAK);
+                || job.mining() && !job.undoing() && player.getMainHandItem().has(net.minecraft.core.component.DataComponents.CAN_BREAK);
     }
 
     static boolean mirrorPlace(BuildJob job) {

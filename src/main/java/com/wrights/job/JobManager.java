@@ -1491,7 +1491,7 @@ public final class JobManager {
             return false;
         }
         boolean waits = job.waitKind() == BuildJob.WAIT_ADVENTURE;
-        if (CellPlacement.ownerMayWork(player)) {
+        if (CellPlacement.ownerMayWork(player, job) && (!waits || goesOnInAdventure(level, player, library, job))) {
             if (waits) {
                 job.setWaitKind(BuildJob.WAIT_NONE);
                 job.setQueued(!job.undoing() && (!job.hasCrew() || job.deferSupplies()));
@@ -1507,6 +1507,25 @@ public final class JobManager {
                 job.setQueued(false);
             }
         }
+        return true;
+    }
+
+    /** Whether a job that waits has something its owner may break now, with the tool they hold. It looks once a second. */
+    private static boolean goesOnInAdventure(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (!com.wrights.util.EarlierMode.of(player).isBlockPlacingRestricted()) {
+            return true;
+        }
+        Schematic schematic = job.schematicId() == null ? null : library.schematic(job.schematicId()).orElse(null);
+        return schematic != null && level.getGameTime() % 20L == 0L && WorkPicker.leftInAdventure(level, schematic, job, false);
+    }
+
+    /** With nothing left but blocks its owner may not break in Adventure, the job waits for them instead of ending. */
+    private static boolean stallInAdventure(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, Schematic schematic) {
+        if (!job.mining() || !com.wrights.util.EarlierMode.of(player).isBlockPlacingRestricted() || !WorkPicker.leftInAdventure(level, schematic, job, true)
+                || WorkPicker.leftInAdventure(level, schematic, job, false)) {
+            return false;
+        }
+        DroneFleet.stall(level, player, library, job, BuildJob.WAIT_ADVENTURE);
         return true;
     }
 
@@ -1627,6 +1646,9 @@ public final class JobManager {
             DroneFleet.parkSolo(level, player, job);
             DroneFleet.releaseStalledHome(player, library, job);
             library.setDirty();
+            return;
+        }
+        if (at < 0 && stallInAdventure(level, player, library, job, schematic)) {
             return;
         }
         if (at < 0 || job.cursor() >= job.total() || job.cursor() >= schematic.blockCount()) {
@@ -2548,6 +2570,9 @@ public final class JobManager {
                     break;
                 }
             }
+        }
+        if (!working && !scanning && !waitingChunk && !waitingItems && stallInAdventure(level, player, library, job, schematic)) {
+            return;
         }
         if (!working && !scanning && !waiting && job.keepsBlocks()) {
             // A block too hard for the wright whose share it is in, further on than the others look.

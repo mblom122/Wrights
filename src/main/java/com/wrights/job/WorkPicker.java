@@ -669,11 +669,36 @@ public final class WorkPicker {
 
     /** A block this wright gets nothing out of. It is left for a better one on the job. */
     static boolean tooHard(ServerLevel level, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
+        if (barred(level, job, entry)) {
+            return true;
+        }
         if (!job.keepsBlocks() || hand == null) {
             return false;
         }
         BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
         return level.isLoaded(pos) && !com.wrights.dig.DigSpeed.canHarvest(level.getBlockState(pos), hand.fabricator);
+    }
+
+    /** A block its owner may not break now: they are in Adventure, and the tool in their hand is not made for it. It waits. */
+    static boolean barred(ServerLevel level, BuildJob job, Schematic.Entry entry) {
+        ServerPlayer owner = job.mining() ? level.getServer().getPlayerList().getPlayer(job.owner()) : null;
+        if (owner == null || !com.wrights.util.EarlierMode.of(owner).isBlockPlacingRestricted()) {
+            return false;
+        }
+        BlockPos pos = job.min().offset(entry.x(), entry.y(), entry.z());
+        return level.isLoaded(pos) && owner.blockActionRestricted(level, pos, com.wrights.util.EarlierMode.of(owner));
+    }
+
+    /** Whether a block is left that waits for its owner to get out of Adventure, or, with {@code barred} false, one that does not. */
+    static boolean leftInAdventure(ServerLevel level, Schematic schematic, BuildJob job, boolean barred) {
+        for (int i = 0; i < schematic.blockCount(); i++) {
+            Schematic.Entry entry = schematic.entry(i);
+            if (!satisfied(level, job, entry) && falling(level, schematic, job, entry) != Falling.SKIP && barred(level, job, entry) == barred
+                    && (barred || falling(level, schematic, job, entry) == Falling.READY)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The first block of a digging job that is still to be dug, or -1. Looks at all of them. */

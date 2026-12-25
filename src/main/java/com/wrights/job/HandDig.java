@@ -64,6 +64,11 @@ final class HandDig {
                 digs.stop(index);
                 continue;
             }
+            if (WorkPicker.barred(level, job, entry)) {
+                // Its owner went into Adventure on the way.
+                digs.stop(index);
+                continue;
+            }
             if (!cell.ripe(now)) {
                 continue;
             }

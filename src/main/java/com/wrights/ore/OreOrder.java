@@ -26,7 +26,7 @@ public final class OreOrder {
 
     /** What the port does for its order, or what it waits for. */
     public enum State {
-        MINING, SURVEYING, DONE, FULL, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT;
+        MINING, SURVEYING, DONE, FULL, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT, ADVENTURE;
 
         /** @param what the kind or the number it is about, or nothing */
         public Component text(Object what) {
@@ -43,6 +43,9 @@ public final class OreOrder {
 
     // What follows is worked out again after the world is opened.
     State state = State.MINING;
+    /** Why the job itself stands still, in its own words, or null. */
+    @org.jetbrains.annotations.Nullable
+    private Component why;
     /** The kind {@link State#NO_ORE} is about, or nothing. */
     String about = "";
     /** The power {@link State#NO_POWER} is about. */
@@ -116,7 +119,7 @@ public final class OreOrder {
 
     /** What it does now, or what it waits for, in words. */
     public Component text() {
-        return state.text(switch (state) {
+        return why != null ? why : state.text(switch (state) {
             case NO_ORE, NO_GAIN, NO_DIG, MAY_NOT -> OreKind.name(about);
             case NO_POWER -> com.wrights.energy.PortEnergy.fe(power);
             default -> "";
@@ -135,6 +138,13 @@ public final class OreOrder {
         this.state = state;
         this.about = about;
         this.power = power;
+        why = null;
+    }
+
+    /** It waits for its job, which says why itself. Without a reason the wrights are just busy. */
+    void sayJob(@org.jetbrains.annotations.Nullable Component why) {
+        say(State.BUSY);
+        this.why = why;
     }
 
     CompoundTag save() {

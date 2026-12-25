@@ -1,6 +1,8 @@
 package com.wrights.job;
 
 import java.util.List;
+import net.minecraft.world.level.block.Block;
+import java.util.function.Consumer;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
@@ -66,6 +68,11 @@ public final class WrightsGameTestsSpectatorPays {
         int stones;
 
         Trial(GameTestHelper helper, Work work, GameType start, int stones) {
+            this(helper, work, start, stones, Blocks.STONE);
+        }
+
+        /** @param top what the upper three blocks of a dig are */
+        Trial(GameTestHelper helper, Work work, GameType start, int stones, Block top) {
             this.helper = helper;
             this.work = work;
             for (int x = 0; x < 3; x++) {
@@ -82,6 +89,9 @@ public final class WrightsGameTestsSpectatorPays {
                 for (int y = 0; y < 3; y++) {
                     helper.setBlock(AT.offset(x, y, 0), y == 0 || work == Work.DIG ? Blocks.STONE : Blocks.AIR);
                 }
+            }
+            for (int x = 0; x < 3 && work == Work.DIG; x++) {
+                helper.setBlock(AT.offset(x, 2, 0), top);
             }
             for (ResearchNode node : ResearchNode.values()) {
                 ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
@@ -360,6 +370,101 @@ public final class WrightsGameTestsSpectatorPays {
                 trial.close();
                 helper.assertTrue(left == 0 && stones == 32, left + " blocks stand, " + stones + " stones");
                 helper.succeed();
+            }
+        });
+    }
+
+    private static void hold(Trial trial, Block... breaks) {
+        ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
+        tool.set(net.minecraft.core.component.DataComponents.CAN_BREAK, new net.minecraft.world.item.AdventureModePredicate(
+                List.of(net.minecraft.advancements.critereon.BlockPredicate.Builder.block().of(breaks).build()), true));
+        ServerPlayer player = trial.player();
+        // What was in the hand is still carried.
+        player.getInventory().setItem(30, player.getMainHandItem());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
+    }
+
+    private static int count(Trial trial, Block block) {
+        int count = 0;
+        for (int x = 0; x < 3; x++) {
+            for (int y = 1; y < 3; y++) {
+                count += trial.helper.getBlockState(AT.offset(x, y, 0)).is(block) ? 1 : 0;
+            }
+        }
+        return count;
+    }
+
+    /** Three stones with three iron ores on top, and a tool in the owner's hand that is made for some blocks only. */
+    private static void toolInAdventure(GameTestHelper helper, Block made, int ironLeft, int stoneLeft, Consumer<Trial> after) {
+        Trial trial = new Trial(helper, Work.DIG, SURVIVAL, 0, Blocks.IRON_ORE);
+        hold(trial, made);
+        into(trial, ADVENTURE);
+        int[] flights = {0};
+        java.util.Set<UUID> flown = new java.util.HashSet<>();
+        boolean[] over = {false};
+        helper.onEachTick(() -> {
+            if (over[0]) {
+                return;
+            }
+            trial.job.hands().forEach(hand -> {
+                if (hand.entityId != null && flown.add(hand.entityId)) {
+                    flights[0]++;
+                }
+            });
+            if (helper.getTick() == 400) {
+                String state = trial.state() + ", iron " + count(trial, Blocks.IRON_ORE) + ", stone " + count(trial, Blocks.STONE) + ", flights " + flights[0];
+                boolean ok = count(trial, Blocks.IRON_ORE) == ironLeft && count(trial, Blocks.STONE) == stoneLeft && !trial.job.finished()
+                        && trial.job.skipped() == 0 && trial.job.waitKind() == BuildJob.WAIT_ADVENTURE && flights[0] <= 3;
+                if (!ok) {
+                    over[0] = true;
+                    trial.close();
+                    helper.fail("With a tool for " + made + ": " + state);
+                }
+                after.accept(trial);
+            } else if (helper.getTick() > 400 && (trial.job.finished() || helper.getTick() == 1100)) {
+                over[0] = true;
+                int iron = trial.player().getInventory().countItem(Items.RAW_IRON);
+                String state = trial.state() + ", raw iron " + iron;
+                boolean ok = trial.job.finished() && trial.job.skipped() == 0 && trial.stones() == 3 && iron == 3 && count(trial, Blocks.AIR) == BLOCKS;
+                trial.close();
+                helper.assertTrue(ok, "At the end: " + state);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** What the tool may break is dug. The rest waits, and is not left out for good. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aToolInAdventureDigsOnlyWhatItIsMadeFor(GameTestHelper helper) {
+        toolInAdventure(helper, Blocks.IRON_ORE, 0, 3, trial -> into(trial, SURVIVAL));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aToolInAdventureForOtherBlocksDigsNothing(GameTestHelper helper) {
+        toolInAdventure(helper, Blocks.DIAMOND_ORE, 3, 3, trial -> into(trial, SURVIVAL));
+    }
+
+    /** Another tool in the hand is enough: the owner need not leave Adventure. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void theRightToolInAdventureLetsTheJobGoOn(GameTestHelper helper) {
+        toolInAdventure(helper, Blocks.IRON_ORE, 0, 3, trial -> hold(trial, Blocks.STONE));
+    }
+
+    /** A tool is made to break blocks, not to place them. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aBuildWaitsInAdventureAlsoWithATool(GameTestHelper helper) {
+        Trial trial = new Trial(helper, Work.BUILD, SURVIVAL, 32);
+        hold(trial, Blocks.STONE);
+        into(trial, ADVENTURE);
+        run(helper, trial, BLOCKS, BLOCKS, (same, done) -> {
+            if (helper.getTick() == 200) {
+                String state = trial.state();
+                boolean ok = done == 0 && state.contains("skipped 0, waits " + BuildJob.WAIT_ADVENTURE);
+                into(trial, SURVIVAL);
+                if (!ok) {
+                    trial.close();
+                    helper.fail("With a tool: " + state);
+                }
             }
         });
     }

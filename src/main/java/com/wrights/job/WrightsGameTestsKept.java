@@ -81,6 +81,11 @@ public final class WrightsGameTestsKept {
             BlueprintSessions.get(player).setInstantJobs(true);
         }
 
+        /** A torch that breaks would fall on the tests far below, so its item is taken away at once. */
+        void sweepTorches() {
+            level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(14, 30, 14), item -> item.getItem().is(Items.TORCH)).forEach(ItemEntity::discard);
+        }
+
         void set(int x, Block block) {
             level.setBlockAndUpdate(at.east(x), block.defaultBlockState());
         }
@@ -218,6 +223,7 @@ public final class WrightsGameTestsKept {
         site.check(site.is(1, Blocks.AIR) && site.is(2, Blocks.AIR) && site.is(3, Blocks.AIR), "A torch, an empty sign or a chest kept its block");
         site.check(site.level.getBlockState(site.at.offset(3, 1, 0)).is(Blocks.CHEST), "The chest is gone");
         site.check(job.left() == 0, "Left " + job.left());
+        site.sweepTorches();
         helper.succeed();
     }
 
@@ -301,8 +307,10 @@ public final class WrightsGameTestsKept {
         BuildJob job = site.work();
         site.check(job.left() == 4, "Left " + job.left());
         // Sand falls some ticks later.
+        helper.onEachTick(site::sweepTorches);
         helper.runAfterDelay(40, () -> {
             columnsStand(site);
+            site.sweepTorches();
             helper.succeed();
         });
     }
@@ -341,10 +349,12 @@ public final class WrightsGameTestsKept {
         words(site, 2, 3);
         MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(3), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
         BuildJob job = site.work();
+        helper.onEachTick(site::sweepTorches);
         helper.runAfterDelay(40, () -> {
             site.check(site.is(0, Blocks.AIR) && !says(site, site.at.offset(0, -2, 0)), "The sign under the sign stays");
             site.check(site.is(2, Blocks.AIR) && !says(site, site.at.offset(2, 3, 0)), "The sign over the torch stays");
             site.check(site.is(1, Blocks.AIR) && site.is(3, Blocks.AIR) && job.left() == 0, "Left " + job.left());
+            site.sweepTorches();
             helper.succeed();
         });
     }
