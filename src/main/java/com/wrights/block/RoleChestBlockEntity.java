@@ -192,6 +192,26 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
         return !slots.isEmpty() || !upgrades.getItem(0).isEmpty() || name != null;
     }
 
+    /** Whether the chest holds too much for one item, as last weighed, and what {@link #changes} was then. */
+    private boolean tooMuch;
+    private int weighedAt = -1;
+    private int changes;
+
+    @Override
+    public void setChanged() {
+        changes++;
+        super.setChanged();
+    }
+
+    /** The answer of {@code weigh}, asked again only after something in the chest changed. */
+    public boolean tooMuch(java.util.function.BooleanSupplier weigh) {
+        if (weighedAt != changes) {
+            tooMuch = weigh.getAsBoolean();
+            weighedAt = changes;
+        }
+        return tooMuch;
+    }
+
     /** True once the chest has given up what it held, as an item or to a command that clears it: it has nothing more to drop. */
     public boolean given() {
         return given;
@@ -301,6 +321,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
         // Set without telling anyone: loading is no change.
         upgrades.getItems().set(0, tag.contains(UPGRADE, Tag.TAG_COMPOUND) ? ItemStack.parse(registries, tag.getCompound(UPGRADE)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY);
         slots.load(loaded);
+        changes++;
         placer = tag.hasUUID(PLACER) ? tag.getUUID(PLACER) : null;
         name = tag.contains(NAME, Tag.TAG_STRING) ? parseCustomNameSafe(tag.getString(NAME), registries) : null;
         openAt = Long.MIN_VALUE;

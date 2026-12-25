@@ -164,7 +164,8 @@ public final class WrightsGameTestsChestKept {
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, item);
             int bytes = buf.readableBytes();
             helper.assertTrue(ItemStack.matches(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), item), "Tier " + tier + ": the item changed when it was sent");
-            WrightsMod.LOGGER.info("A broken chest of tier {} with {} items: one item of {} bytes sent, size count {}, in {} microseconds", tier, total, bytes, RoleChestItem.size(item), micros);
+            WrightsMod.LOGGER.info("A broken chest of tier {} with {} items: one item of {} bytes sent, {} compressed, size count {}, in {} microseconds", tier, total, bytes,
+                    RoleChestItem.packed(item, level.registryAccess()), RoleChestItem.size(item), micros);
 
             // Set down by another player, who has not researched the upgrade or the rows: everything is there all the same.
             var other = WrightsGameTestsStackUpgrade.player(helper, "Other" + tier, 0, 0);
@@ -371,7 +372,10 @@ public final class WrightsGameTestsChestKept {
         var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess());
         ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, gear);
         int gearBytes = buf.readableBytes();
-        helper.assertTrue(!RoleChestBlock.tooMuch(level, pos), "A chest of enchanted swords is too much: " + RoleChestItem.size(gear));
+        var gearWeight = RoleChestItem.weight(gear, level.registryAccess());
+        WrightsMod.LOGGER.info("54 slots of fully enchanted swords: {} bytes plain, {} bytes compressed; the most allowed is {} and {}", gearWeight.plain(), gearWeight.packed(),
+                RoleChestItem.MAX_PLAIN, RoleChestItem.MAX_PACKED);
+        helper.assertTrue(!RoleChestBlock.tooMuch(level, pos), "A chest of enchanted swords is too much: " + gearWeight);
 
         // 54 slots of written books of a hundred full pages: more than one item may carry.
         for (int slot = 0; slot < 54; slot++) {

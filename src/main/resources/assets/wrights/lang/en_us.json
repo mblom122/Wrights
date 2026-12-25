@@ -1960,6 +1960,7 @@
   "block.wrights.supply_chest": "Supply Chest",
   "block.wrights.request_chest": "Request Chest",
   "block.wrights.role_chest.too_much": "Too much to carry in one piece. Take something out first.",
+  "item.wrights.role_chest.opened": "%s chests held too much to be carried as one item. What they held lies at your feet.",
   "item.wrights.role_chest.label": "Label: %s",
   "item.wrights.role_chest.set_up": "Keeps its label, filter and priority",
   "item.wrights.role_chest.upgrade": "With %s",

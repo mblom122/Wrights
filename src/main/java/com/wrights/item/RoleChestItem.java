@@ -37,7 +37,8 @@ public class RoleChestItem extends BlockItem {
     public static final String SETTINGS = "wrights_chest";
     /**
      * The most a chest's contents may weigh, by the game's own count of the data's size, for the chest to become
-     * one item. The game refuses to read more than 2 097 152 of this count for one piece of data sent to a client;
+     * one item, whatever its bytes are: see {@link #MAX_PACKED} and {@link #MAX_PLAIN} for the limits that are met
+     * first. The game refuses to read more than 2 097 152 of this count for one piece of data sent to a client;
      * this is a quarter of it. The count is two to five times the bytes that are sent: a chest at this limit is
      * between 100 000 and 230 000 bytes on the wire. Measured: a full chest of ordinary items counts about 36 000,
      * and 54 slots of swords with every enchantment there is count 337 000. 54 slots of full written books count
@@ -100,6 +101,67 @@ public class RoleChestItem extends BlockItem {
         String name = settings.getString("name");
         return tag.withFilter(ChestFilter.load(settings.getCompound("filter"))).withPriority(Math.clamp(settings.getInt("priority"), -99, 99))
                 .withName(name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name).withLabel(ChestLabel.load(settings));
+    }
+
+    /**
+     * The most a chest item may be in bytes when it is compressed alone, as the game compresses what it sends. The
+     * game refuses a compressed message of 2 MiB, and a player who is sent one is thrown out, at every login
+     * again. The largest message of items is a double chest with the player's own slots under it and one on the
+     * cursor: 91 items. 91 of the heaviest chest items, with text that does not compress, are 1.64 MB at this limit.
+     */
+    public static final int MAX_PACKED = 18_000;
+    /**
+     * The most a chest item may be in bytes before it is compressed: 91 of them stay under the 8 MiB the game
+     * unpacks in one message. Things that compress well, such as many tools with the same enchantments, meet this
+     * limit first.
+     */
+    public static final int MAX_PLAIN = 90_000;
+
+    /**
+     * How heavy an item is to send.
+     *
+     * @param plain  its bytes as the game writes it
+     * @param packed those bytes compressed alone, as the game compresses a message
+     */
+    public record Weight(int plain, int packed) {
+        public boolean within(int plainRoom, int packedRoom) {
+            return plain <= MAX_PLAIN - plainRoom && packed <= MAX_PACKED - packedRoom;
+        }
+    }
+
+    public static Weight weight(ItemStack stack, net.minecraft.core.RegistryAccess registries) {
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), registries);
+        try {
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack);
+            byte[] plain = new byte[buf.readableBytes()];
+            buf.readBytes(plain);
+            java.util.zip.Deflater deflater = new java.util.zip.Deflater();
+            try {
+                deflater.setInput(plain);
+                deflater.finish();
+                byte[] out = new byte[8192];
+                int total = 0;
+                while (!deflater.finished()) {
+                    total += deflater.deflate(out);
+                }
+                return new Weight(plain.length, total);
+            } finally {
+                deflater.end();
+            }
+        } finally {
+            buf.release();
+        }
+    }
+
+    /** The item compressed alone: how many bytes. */
+    public static int packed(ItemStack stack, net.minecraft.core.RegistryAccess registries) {
+        return weight(stack, registries).packed();
+    }
+
+    /** Whether the item is more than one item may be. The game's own count of its data is asked first, which is quick and never less than its bytes. */
+    public static boolean tooHeavy(ItemStack stack, net.minecraft.core.RegistryAccess registries) {
+        int size = size(stack);
+        return size > MAX_SIZE || size > MAX_PACKED && !weight(stack, registries).within(0, 0);
     }
 
     /** How much the item's data weighs, by the game's own count. See {@link #MAX_SIZE}. */

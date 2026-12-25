@@ -56,8 +56,10 @@ public class RoleChestBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 14, 15), Block.box(0.75, 9.5, 0.75, 15.25, 10.5, 15.25)).optimize();
 
-    /** Left of {@link RoleChestItem#MAX_SIZE} for the chest's set-up, when only its contents are weighed. */
+    /** Left of the limits for the chest's set-up, its label and its rules, when only its contents are weighed. */
     private static final int SETTINGS_ROOM = 50_000;
+    private static final int SETTINGS_PLAIN = 6_000;
+    private static final int SETTINGS_PACKED = 2_000;
 
     private final ChestRole role;
 
@@ -189,7 +191,7 @@ public class RoleChestBlock extends BaseEntityBlock {
                 // The chest goes as one item with everything in it, and how it was set up. Only a chest that holds too
                 // much for one item spills: each slot in ordinary stacks, and the upgrade.
                 ItemStack whole = RoleChestItem.pack(chest, gone, level.registryAccess());
-                List<ItemStack> drops = RoleChestItem.size(whole) <= RoleChestItem.MAX_SIZE ? List.of(whole) : chest.empty();
+                List<ItemStack> drops = !RoleChestItem.tooHeavy(whole, level.registryAccess()) ? List.of(whole) : chest.empty();
                 chest.give();
                 for (ItemStack dropped : drops) {
                     ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,
@@ -219,10 +221,17 @@ public class RoleChestBlock extends BaseEntityBlock {
         return super.getDrops(state, params);
     }
 
-    /** Whether the chest at this place holds more than one item can carry. See {@link RoleChestItem#MAX_SIZE}. */
+    /**
+     * Whether the chest at this place holds more than one item can carry. See {@link RoleChestItem#MAX_PACKED}.
+     * The chest remembers the answer until something in it changes.
+     */
     public static boolean tooMuch(Level level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest && chest.holdsAnything()
-                && RoleChestItem.size(RoleChestItem.pack(chest, null, level.registryAccess())) > RoleChestItem.MAX_SIZE - SETTINGS_ROOM;
+        return level.getBlockEntity(pos) instanceof RoleChestBlockEntity chest && chest.holdsAnything() && chest.tooMuch(() -> {
+            ItemStack whole = RoleChestItem.pack(chest, null, level.registryAccess());
+            int size = RoleChestItem.size(whole);
+            return size > RoleChestItem.MAX_SIZE - SETTINGS_ROOM
+                    || size > RoleChestItem.MAX_PACKED - SETTINGS_PACKED && !RoleChestItem.weight(whole, level.registryAccess()).within(SETTINGS_PLAIN, SETTINGS_PACKED);
+        });
     }
 
     /** An explosion does not take a chest that holds too much for one item: it would be thrown about in hundreds of stacks. */

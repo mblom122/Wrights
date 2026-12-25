@@ -95,6 +95,29 @@ public final class StorageTool {
         return true;
     }
 
+    /**
+     * Opens the Storage page without a port, as the main menu's Storage tab does: the page picks the player's first
+     * net, a placed port's or their personal one.
+     *
+     * @return false when nothing opened: chest sorting is off or locked, or there is no world
+     */
+    public static boolean openPage() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || !usable()) {
+            return false;
+        }
+        MainMenu.open("storage");
+        return true;
+    }
+
+    /**
+     * How many tagged chests of the player's the server last told this client of: those in the world the player is
+     * in, near them. Read from what the client already has; nothing is asked. 0 before the first answer.
+     */
+    public static int taggedCount() {
+        return usable() ? tags.size() : 0;
+    }
+
     /** The server's answer to the Storage page. */
     public static void hearPage(StoragePayloads.PageView view) {
         StoragePage.hear(view);
