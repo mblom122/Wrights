@@ -298,6 +298,46 @@ final class PortMap {
         return port.bays() > 0 ? port.units() + "/" + port.bays() : Integer.toString(port.units());
     }
 
+    /** Below the port, or above it where there is no room below or the name would hide more of the lines there. */
+    private float nameY(float x, float port, float w) {
+        float below = port + 7;
+        float above = port - 26;
+        if (below + 19 > area.y() + area.h()) {
+            return above;
+        }
+        return above >= area.y() && lines(x, above, w) < lines(x, below, w) ? above : below;
+    }
+
+    /** How many of the lines between ports a name there would hide a part of. */
+    private long lines(float x, float y, float w) {
+        long hidden = 0;
+        for (Spot port : ports) {
+            hidden += networks.connected(port.pos()).stream().filter(other -> port.pos().compareTo(other) < 0
+                    && crosses(x(port.pos()), y(port.pos()), x(other), y(other), x, y, w, 19)).count();
+        }
+        return hidden;
+    }
+
+    /** Whether a line has any part inside a box. */
+    static boolean crosses(float fromX, float fromY, float toX, float toY, float x, float y, float w, float h) {
+        float[] step = {fromX - toX, toX - fromX, fromY - toY, toY - fromY};
+        float[] room = {fromX - x, x + w - fromX, fromY - y, y + h - fromY};
+        float first = 0;
+        float last = 1;
+        for (int side = 0; side < 4; side++) {
+            if (step[side] == 0) {
+                if (room[side] < 0) {
+                    return false;
+                }
+            } else if (step[side] < 0) {
+                first = Math.max(first, room[side] / step[side]);
+            } else {
+                last = Math.min(last, room[side] / step[side]);
+            }
+        }
+        return first <= last;
+    }
+
     /** The chosen one and the one under the mouse always have a name, and others where it lies on no other. */
     private void names(HoloDraw draw, @Nullable BlockPos chosen, @Nullable BlockPos over) {
         boolean all = view.zoom() * (2 * REACH + 1) * CHUNK >= NAMES_FROM;
@@ -315,7 +355,7 @@ final class PortMap {
                 continue;
             }
             float x = Math.clamp(x(port.pos()) - w / 2, area.x(), area.x() + area.w() - w);
-            float y = y(port.pos()) + 26 > area.y() + area.h() ? y(port.pos()) - 26 : y(port.pos()) + 7;
+            float y = nameY(x, y(port.pos()), w);
             if (taken.stream().anyMatch(at -> x < at[0] + at[2] && at[0] < x + w && y < at[1] + 19 && at[1] < y + 19)) {
                 continue;
             }

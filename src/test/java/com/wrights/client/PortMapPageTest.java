@@ -261,4 +261,14 @@ class PortMapPageTest {
         arrives(PortPayloads.PortMap.STREAM_CODEC, new PortPayloads.PortMap(List.of(spot(-3, 7, ""), spot(NETHER, 1, 1, "Name", false, false))));
         arrives(PortPayloads.Join.STREAM_CODEC, new PortPayloads.Join(NETHER, new BlockPos(-5, -60, 9), false));
     }
+
+    @Test
+    void aNameKnowsWhichLinesItWouldHide() {
+        assertTrue(PortMap.crosses(0, 0, 100, 100, 40, 40, 20, 19), "Through the middle");
+        assertTrue(PortMap.crosses(50, 50, 200, 50, 40, 40, 20, 19), "Out of the box");
+        assertTrue(PortMap.crosses(100, 100, 0, 0, 40, 40, 20, 19), "The other way");
+        assertFalse(PortMap.crosses(0, 0, 100, 0, 40, 40, 20, 19), "Beside it");
+        assertFalse(PortMap.crosses(0, 0, 30, 30, 40, 40, 20, 19), "Ends before it");
+        assertFalse(PortMap.crosses(0, 60, 60, 120, 40, 40, 20, 19), "Past its corner");
+    }
 }
