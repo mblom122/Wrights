@@ -52,7 +52,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     /** Ticks between two looks at its owner's research. */
     private static final int LOOK_EVERY = 20;
     /** The middle of the ring, where the crystal floats, in blocks above the foot. */
-    public static final float CRYSTAL_HEIGHT = 19.0F / 16.0F;
+    public static final float CRYSTAL_HEIGHT = 17.0F / 16.0F;
     /** Degrees the crystal turns in a tick, and how fast it gets there. */
     private static final float SPIN = 2.5F;
     private static final float SPIN_OVERDRIVE = 7.0F;

@@ -47,7 +47,7 @@ public class SolarPanelBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     /** Whether the sky gives it power now. */
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
-    private static final VoxelShape SHAPE = Shapes.or(Block.box(4, 0, 4, 12, 1, 12), Block.box(6.5, 1, 6.5, 9.5, 5, 9.5), Block.box(0.5, 5, 0.5, 15.5, 9, 15.5)).optimize();
+    private static final VoxelShape SHAPE = Shapes.or(Block.box(4, 0, 4, 12, 1.8, 12), Block.box(7, 1.8, 7, 9, 6.5, 9), Block.box(1, 6.5, 1, 15, 10.5, 15)).optimize();
 
     private final SolarTier tier;
 

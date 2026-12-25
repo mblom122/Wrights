@@ -174,7 +174,7 @@ def solar_panel(tier):
     save(picture(source, name + "_glow.png"), "solar_panel", tier + "_glow", frametime=3)
     path = "wrights:block/solar_panel/" + tier
     keys = {0: "#panel", 1: "#glow"}
-    glows = (P + "strip", P + "crystal_", P + "cells_on")
+    glows = (P + "strip", P + "stud_", P + "cells_on")
     block = ASSETS / "models" / "block"
     rest = [e for e in source["elements"] if e["name"] != P + "cells_on"]
     on = [e for e in source["elements"] if e["name"] == P + "cells_on"]
@@ -193,7 +193,8 @@ def solar_panel(tier):
 
 
 def crystal_generator():
-    """Two blocks high. The lower block draws all of it; the upper block is there to keep the room. The game turns the crystal."""
+    """Two blocks high. The lower block draws all of it; the upper block is there to keep the room. The game turns the crystal
+    and draws the plasma inside the ring."""
     name = "crystal_generator"
     source = load(name)
     P = name + "_"
@@ -202,12 +203,13 @@ def crystal_generator():
     save(picture(source, name + "_over.png"), name, "over", frametime=2)
     path = f"wrights:block/{name}/"
     keys = {0: "#body", 1: "#line", 2: "#over", 3: "#crystal"}
-    glows = (P + "foot_line_", P + "tip_", P + "crest_lamp")
+    glows = (P + "line_", P + "post_strip_")
     lit = [e for e in source["elements"] if e["name"].startswith(P + "lines_lit_")]
     over = [e for e in source["elements"] if e["name"].startswith(P + "lines_over_")]
     crystal = [e for e in source["elements"] if e["name"].startswith(P + "crystal_")]
     rest = [e for e in source["elements"] if e not in lit and e not in over and e not in crystal]
-    if len(lit) != 16 or len(over) != 16 or len(crystal) != 22:
+    # Lit: the inner face of each of the ring's sixteen pieces, and its four panels.
+    if len(lit) != 20 or len(over) != 20 or len(crystal) != 22:
         sys.exit(f"{name}: {len(lit)} lit lines, {len(over)} overdrive lines and {len(crystal)} crystal parts")
     body = {"body": path + "body", "particle": path + "body"}
     still = [element(e, keys, e["name"].startswith(glows)) for e in rest]
@@ -256,9 +258,10 @@ def beam_link():
     for mode in ("send", "receive"):
         lit = by(f"tip_{mode}_on_")
         tip = [e for e in by(f"tip_{mode}_") if e not in lit]
-        if len(tip) != 3 or len(lit) != 2:
+        # A tip is the line round the foot (4), the four prongs and the crystal (5); the crystal has a lit twin.
+        if len(tip) != 13 or len(lit) != 5:
             sys.exit(f"{name}: the {mode} tip has {len(tip)} parts and {len(lit)} lit ones")
-        tips[mode] = [element(e, keys, True) for e in tip]
+        tips[mode] = [element(e, keys, "_prong_" not in e["name"]) for e in tip]
         write(block / f"{name}_{mode}.json", model(body, tips[mode], parent=None))
         write(block / f"{name}_{mode}_on.json", model({mode: path + mode, "particle": path + mode}, [element(e, keys, True) for e in lit], parent=None))
     still = [element(e, keys, False) for e in foot]
@@ -274,7 +277,7 @@ def beam_link():
     # In the hand and in a slot it is a Send link, drawn larger than a block would be: it is small.
     show = lambda scale, y=0, turn=(0, 0, 0): {"rotation": list(turn), "translation": [0, y, 0], "scale": [scale] * 3}
     write(ASSETS / "models" / "item" / f"{name}.json", model(body, still + tips["send"], display={
-        "gui": show(1.5, 5.5, (30, 225, 0)), "ground": show(0.7, 3), "fixed": show(1.4, 5, (0, 0, 0)), "head": show(1.2, 12),
+        "gui": show(1.35, 4.5, (30, 225, 0)), "ground": show(0.7, 3), "fixed": show(1.3, 4.5, (0, 0, 0)), "head": show(1.2, 12),
         "thirdperson_righthand": show(0.8, 5, (75, 45, 0)), "thirdperson_lefthand": show(0.8, 5, (75, 45, 0)),
         "firstperson_righthand": show(0.9, 6, (0, 45, 0)), "firstperson_lefthand": show(0.9, 6, (0, 225, 0))}))
     print(f"{name}: {len(still)} parts of the foot, 2 tips")

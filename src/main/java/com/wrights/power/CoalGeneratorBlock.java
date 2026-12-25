@@ -55,8 +55,8 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
     /** The owner's Hotter Burn research, 0 to 3: that many lamps are lit. */
     public static final IntegerProperty LEVEL = IntegerProperty.create("level", 0, CoalBurn.TOP_LEVEL);
     /** The middle of the chimney's mouth in model pixels, with the fire to the south. */
-    private static final double CHIMNEY_X = 4.5;
-    private static final double CHIMNEY_Z = 4.5;
+    private static final double CHIMNEY_X = 4.6;
+    private static final double CHIMNEY_Z = 5.0;
     /**
      * The chimney's smoke: one small, light puff in this many of the block's animation ticks. 1 is the most smoke.
      * To get the old dark column back, set this to 1 and {@link #SMOKE_DARK} to true.
@@ -65,7 +65,7 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
     /** True for the dark smoke of a furnace with a large cloud now and then, false for small light puffs. */
     static final boolean SMOKE_DARK = false;
 
-    private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 2, 15), Block.box(2, 2, 2, 14, 12, 14), Block.box(1.5, 12, 1.5, 14.5, 13, 14.5)).optimize();
+    private static final VoxelShape SHAPE = Shapes.or(Block.box(0.3, 0, 0.3, 15.7, 1.2, 15.7), Block.box(1.5, 1.2, 1.5, 14.5, 9.4, 14.5), Block.box(1.2, 9.4, 1.2, 14.8, 10.4, 14.8)).optimize();
 
     public CoalGeneratorBlock(Properties properties) {
         super(properties.strength(3.0F, 6.0F).sound(SoundType.METAL).mapColor(MapColor.METAL).noOcclusion().requiresCorrectToolForDrops()
@@ -168,8 +168,8 @@ public class CoalGeneratorBlock extends BaseEntityBlock {
             }
         }
         if (random.nextInt(4) == 0) {
-            double[] fire = turned(facing, 5.5 + random.nextDouble() * 5.0, 14.6);
-            level.addParticle(ParticleTypes.SMALL_FLAME, pos.getX() + fire[0] / 16.0, pos.getY() + (3.6 + random.nextDouble() * 3.0) / 16.0, pos.getZ() + fire[1] / 16.0, 0.0, 0.0, 0.0);
+            double[] fire = turned(facing, 5.5 + random.nextDouble() * 5.0, 15.1);
+            level.addParticle(ParticleTypes.SMALL_FLAME, pos.getX() + fire[0] / 16.0, pos.getY() + (2.4 + random.nextDouble() * 3.4) / 16.0, pos.getZ() + fire[1] / 16.0, 0.0, 0.0, 0.0);
         }
         if (random.nextInt(12) == 0) {
             level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 0.5F, 0.9F + random.nextFloat() * 0.2F, false);

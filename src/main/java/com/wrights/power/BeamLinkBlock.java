@@ -40,6 +40,7 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.wrights.block.ModBlockEntities;
@@ -60,7 +61,7 @@ public class BeamLinkBlock extends BaseEntityBlock {
     /** Whether power went through it a moment ago. */
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
     /** How far its tip is from the face it sits on, in blocks: where a beam starts and ends. */
-    public static final float TIP = 6.5F / 16.0F;
+    public static final float TIP = 7.1F / 16.0F;
 
     private static final Map<Direction, VoxelShape> SHAPES = shapes();
 
@@ -72,12 +73,12 @@ public class BeamLinkBlock extends BaseEntityBlock {
 
     private static Map<Direction, VoxelShape> shapes() {
         Map<Direction, VoxelShape> all = new EnumMap<>(Direction.class);
-        all.put(Direction.UP, Block.box(5, 0, 5, 11, 8, 11));
-        all.put(Direction.DOWN, Block.box(5, 8, 5, 11, 16, 11));
-        all.put(Direction.SOUTH, Block.box(5, 5, 0, 11, 11, 8));
-        all.put(Direction.NORTH, Block.box(5, 5, 8, 11, 11, 16));
-        all.put(Direction.EAST, Block.box(0, 5, 5, 8, 11, 11));
-        all.put(Direction.WEST, Block.box(8, 5, 5, 16, 11, 11));
+        all.put(Direction.UP, Shapes.or(Block.box(4, 0, 4, 12, 3.4, 12), Block.box(5.5, 3.4, 5.5, 10.5, 9, 10.5)));
+        all.put(Direction.DOWN, Shapes.or(Block.box(4, 12.6, 4, 12, 16, 12), Block.box(5.5, 7, 5.5, 10.5, 12.6, 10.5)));
+        all.put(Direction.SOUTH, Shapes.or(Block.box(4, 4, 0, 12, 12, 3.4), Block.box(5.5, 5.5, 3.4, 10.5, 10.5, 9)));
+        all.put(Direction.NORTH, Shapes.or(Block.box(4, 4, 12.6, 12, 12, 16), Block.box(5.5, 5.5, 7, 10.5, 10.5, 12.6)));
+        all.put(Direction.EAST, Shapes.or(Block.box(0, 4, 4, 3.4, 12, 12), Block.box(3.4, 5.5, 5.5, 9, 10.5, 10.5)));
+        all.put(Direction.WEST, Shapes.or(Block.box(12.6, 4, 4, 16, 12, 12), Block.box(7, 5.5, 5.5, 12.6, 10.5, 10.5)));
         return all;
     }
 

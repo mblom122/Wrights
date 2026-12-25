@@ -70,7 +70,7 @@ Other fuels give by their burn time: a block of coal ten times a coal, a lava bu
 
 ## Crystal Generator
 
-The **Crystal Generator** is the strong generator of the late game. It is two blocks high: a ring on a foot, with a crystal that floats in the ring. It burns raw amethyst and nothing else.
+The **Crystal Generator** is the strong generator of the late game. It is two blocks high: a broad ring lying flat over a foot, with a crystal that stands in the middle of the ring. It burns raw amethyst and nothing else.
 
 | | Without research | With Resonance Overdrive | Config keys |
 | --- | ---: | ---: | --- |
@@ -83,7 +83,7 @@ The **Crystal Generator** is the strong generator of the late game. It is two bl
 - **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new shard.
 - **Power out.** It gives its power to every block that touches either of its two blocks, the same way a Coal Generator does.
 - **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
-- **What you see.** While it burns the crystal turns and glows, the lines of the ring pulse, thin beams join the ring and the crystal, and it hums. With Resonance Overdrive it turns faster and shows a second, violet colour. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
+- **What you see.** While it burns the crystal turns and glows, the inside of the ring pulses, a ring of violet plasma runs round the crystal, and it hums. With Resonance Overdrive it turns faster and glows stronger. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
 - **Recipe.** It is made in the Advanced Assembler from 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil and 1 Tempest Power Core.
 
 ## Solar Panels
@@ -127,7 +127,7 @@ A **Beam Link** sends Forge Energy through the air, with no cable. It is a small
 Each link is one of two kinds, and you change it by hand:
 
 - A **Send link** (cyan tip) takes the power of the block it sits on, if that block lets power out: a generator, a Solar Panel, a Wrightport, a battery of another mod. It also takes what generators and Energy Cables beside it hand it. It holds nothing itself: all of it goes on in the same tick.
-- A **Receive link** (violet tip) puts what it gets into the block it sits on: a Wrightport, a machine, or an Energy Cable that carries it further.
+- A **Receive link** (amber tip) puts what it gets into the block it sits on: a Wrightport, a machine, or an Energy Cable that carries it further.
 
 | | Beam Links (Tempest age) | Beam Links II (Apex age) | Config keys |
 | --- | ---: | ---: | --- |

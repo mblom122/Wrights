@@ -44,22 +44,26 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import com.wrights.block.ModBlockEntities;
 
 /**
- * The late generator: a ring on a foot, two blocks high, that burns raw amethyst into Forge Energy round a crystal that floats in
- * its middle. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
+ * The late generator: a broad ring lying flat over a foot, two blocks high, that burns raw amethyst into Forge Energy round a
+ * crystal that stands in its middle. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
  * power on to the lower one.
  */
 public class CrystalGeneratorBlock extends BaseEntityBlock {
     public static final MapCodec<CrystalGeneratorBlock> CODEC = simpleCodec(CrystalGeneratorBlock::new);
-    /** The side one face of the ring looks to. The model is built with it to the south. */
+    /** The side it was placed to face. It looks the same from all four. */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     /** Whether its owner has the Resonance Overdrive research. */
     public static final BooleanProperty OVERDRIVE = BooleanProperty.create("overdrive");
 
-    // One shape for both blocks, so it outlines and collides as one machine. The ring stands across the x axis here.
-    private static final VoxelShape ALONG_X = Shapes.or(Block.box(2, 0, 2, 14, 4, 14), Block.box(4.5, 4, 4.5, 11.5, 11.7, 11.5), Block.box(0.5, 11.5, 4.5, 15.5, 28.2, 11.5)).optimize();
-    private static final VoxelShape ALONG_Z = Shapes.or(Block.box(2, 0, 2, 14, 4, 14), Block.box(4.5, 4, 4.5, 11.5, 11.7, 11.5), Block.box(4.5, 11.5, 0.5, 11.5, 28.2, 15.5)).optimize();
+    // One shape for both blocks, so it outlines and collides as one machine: the foot, the pedestal, the four posts, the ring,
+    // the four arms and the lid.
+    private static final VoxelShape SHAPE = Shapes.or(Block.box(0.3, 0, 0.3, 15.7, 4.2, 15.7), Block.box(3.5, 4.2, 3.5, 12.5, 6.6, 12.5), Block.box(5.5, 6.6, 5.5, 10.5, 11.6, 10.5),
+            Block.box(11.5, 4.2, 11.5, 13.3, 15.4, 13.3), Block.box(2.7, 4.2, 11.5, 4.5, 15.4, 13.3), Block.box(11.5, 4.2, 2.7, 13.3, 15.4, 4.5), Block.box(2.7, 4.2, 2.7, 4.5, 15.4, 4.5),
+            Block.box(0, 15.4, 0, 16, 18.6, 16),
+            Block.box(13.8, 18.6, 7.3, 15, 25.6, 8.7), Block.box(1, 18.6, 7.3, 2.2, 25.6, 8.7), Block.box(7.3, 18.6, 13.8, 8.7, 25.6, 15), Block.box(7.3, 18.6, 1, 8.7, 25.6, 2.2),
+            Block.box(2.2, 24.4, 7.3, 13.8, 25.6, 8.7), Block.box(7.3, 24.4, 2.2, 8.7, 25.6, 13.8), Block.box(4.8, 25, 4.8, 11.2, 27, 11.2)).optimize();
 
     public CrystalGeneratorBlock(Properties properties) {
         super(properties.strength(4.0F, 9.0F).sound(SoundType.METAL).mapColor(MapColor.COLOR_PURPLE).noOcclusion().requiresCorrectToolForDrops()
@@ -153,8 +157,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        VoxelShape shape = state.getValue(FACING).getAxis() == Direction.Axis.Z ? ALONG_X : ALONG_Z;
-        return isUpper(state) ? shape.move(0.0, -1.0, 0.0) : shape;
+        return isUpper(state) ? SHAPE.move(0.0, -1.0, 0.0) : SHAPE;
     }
 
     @Override
