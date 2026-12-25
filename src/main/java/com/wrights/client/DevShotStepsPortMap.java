@@ -23,16 +23,22 @@ final class DevShotStepsPortMap {
         }));
         steps.put("ports_map", new Step(DevShotStepsPortMap::ports, DevShotStepsPortMap::map, () -> {
         }));
-        steps.put("ports_map_all", new Step(DevShotStepsPortMap::ports, DevShotStepsPortMap::map, () -> {
+        steps.put("ports_map_all", chosen("A port"));
+        steps.put("ports_map_off", chosen("Alone"));
+        steps.put("ports_hold", hold(0));
+        steps.put("ports_hold_alone", hold(400));
+    }
+
+    /** All of the map, with the port of that name chosen. */
+    private static Step chosen(String name) {
+        return new Step(DevShotStepsPortMap::ports, DevShotStepsPortMap::map, () -> {
             if (Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof PortMapPage page) {
                 MenuParts parts = new MenuParts();
                 page.parts(parts);
                 parts.all().stream().filter(part -> part.id().equals("all")).forEach(part -> part.click().run());
-                PortSpots.all().stream().filter(port -> port.name().startsWith("A port")).findFirst().ifPresent(page::choose);
+                PortSpots.all().stream().filter(port -> port.name().startsWith(name)).findFirst().ifPresent(page::choose);
             }
-        }));
-        steps.put("ports_hold", hold(0));
-        steps.put("ports_hold_alone", hold(400));
+        });
     }
 
     private static void map() {
