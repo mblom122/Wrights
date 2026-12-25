@@ -37,6 +37,7 @@ final class DevShotSteps {
         DevShotStepsHeld.add(STEPS);
         DevShotStepsChests.add(STEPS);
         DevShotStepsHarvest.add(STEPS);
+        DevShotStepsMenus.add(STEPS);
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
         STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
@@ -320,6 +321,16 @@ final class DevShotSteps {
         }, () -> menuPage("settings"), () -> net.minecraft.client.Minecraft.getInstance().setScreen(new ModePlaceScreen(null))));
         STEPS.put("menu_jobs", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> jobPage(JobsPage.live(), 3)));
         STEPS.put("menu_jobs_many", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> jobPage(JobsPage.live(), 9)));
+        // Those that wait and those that are finished stand under the running ones.
+        STEPS.put("menu_jobs_rows", new Step(DevShotSteps::plans, () -> {
+            menuPage("jobs");
+            jobPage(JobsPage.live(), 3);
+        }, () -> DevShots.burst(6, 3, shot -> {
+            var screen = net.minecraft.client.Minecraft.getInstance().screen;
+            screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, 0, -1);
+        })));
+        STEPS.put("menu_job_waits", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> jobPage(JobsPage.live().page(new java.util.UUID(8, 3)), 3)));
+        STEPS.put("menu_job_done", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> jobPage(JobsPage.live().page(new java.util.UUID(8, 6)), 3)));
         STEPS.put("menu_job", new Step(DevShotSteps::plans, () -> menuPage("jobs"), () -> {
             jobPage(JobsPage.live().page(new java.util.UUID(8, 0)), 3);
         }));
