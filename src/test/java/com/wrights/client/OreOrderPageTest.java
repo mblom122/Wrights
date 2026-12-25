@@ -33,6 +33,7 @@ class OreOrderPageTest {
     private static final String COAL = "c:ores/coal";
 
     private final List<CustomPacketPayload> sent = new ArrayList<>();
+    private final List<GlobalPos> chests = new ArrayList<>();
     private final OreMapPage.World world = new OreMapPage.World() {
         @Override
         public void send(CustomPacketPayload payload) {
@@ -66,6 +67,11 @@ class OreOrderPageTest {
         @Override
         public net.minecraft.world.item.ItemStack stack(int slot) {
             return net.minecraft.world.item.ItemStack.EMPTY;
+        }
+
+        @Override
+        public void chest(GlobalPos port) {
+            chests.add(port);
         }
     };
 
@@ -112,6 +118,30 @@ class OreOrderPageTest {
         assertEquals(PORT, last().port());
         assertEquals(List.of(new OrePayloads.Want(IRON, 0, 128)), last().wants());
         assertTrue(DigMode.at(last().mode()).keeps());
+    }
+
+    @Test
+    void itsButtonsAreBigEnoughAndFourKindsShow() {
+        List<String> kinds = java.util.stream.IntStream.range(0, 9).mapToObj(i -> "c:ores/kind_" + i).toList();
+        OreChips.accept(new OrePayloads.Sight(true, 4, Integer.MAX_VALUE, kinds, kinds));
+        hear(new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(kinds.get(0), 0, 64)), Component.translatable("message.wrights.order_no_chest"), true));
+        OreOrderPage page = new OreOrderPage(world, PORT);
+        var parts = ToolPageTest.parts(page).all();
+        MenuChecks.page(parts);
+        MenuChecks.big(parts, "want/", "remove/", "dig/", "ore_map", "end", "chest");
+        var whole = parts.stream().filter(part -> part.id().startsWith("remove/") && part.area().y() >= part.clip().y()
+                && part.area().y() + part.area().h() <= part.clip().y() + part.clip().h()).toList();
+        assertEquals(4, whole.size());
+    }
+
+    /** Only when that is what is missing. */
+    @Test
+    void withoutAChestOneCanBeChosen() {
+        OreOrderPage page = page(1, new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(IRON, 0, 64)), Component.translatable("message.wrights.order_no_chest"), true));
+        click(page, "chest");
+        assertEquals(List.of(PORT), chests);
+        assertFalse(has(page(1, order(IRON, 0, 64)), "chest"));
+        assertFalse(has(page(1, new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(IRON, 0, 64)), Component.translatable("message.wrights.order_full"), true)), "chest"));
     }
 
     @Test

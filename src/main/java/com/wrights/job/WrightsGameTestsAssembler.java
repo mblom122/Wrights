@@ -1521,10 +1521,19 @@ public final class WrightsGameTestsAssembler {
         }
     }
 
+    /**
+     * Takes away the assembler a test is done with, and what it drops. A new one set down on those items pushes them out,
+     * many blocks away, where another test that looks at the ground finds them.
+     */
+    static void clear(GameTestHelper helper, BlockPos pos) {
+        helper.getLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(1)).forEach(net.minecraft.world.entity.Entity::discard);
+    }
+
     /** An assembler of that player's, who gets all research; or one that is nobody's. */
     static AdvancedAssemblerBlockEntity assembler(GameTestHelper helper, ServerPlayer owner) {
         BlockPos pos = helper.absolutePos(AT);
-        helper.getLevel().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        clear(helper, pos);
         helper.getLevel().setBlockAndUpdate(pos, ModBlocks.ADVANCED_ASSEMBLER.get().defaultBlockState());
         var assembler = (AdvancedAssemblerBlockEntity) helper.getLevel().getBlockEntity(pos);
         if (owner != null) {

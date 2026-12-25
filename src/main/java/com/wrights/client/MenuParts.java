@@ -417,15 +417,15 @@ final class MenuParts {
                 () -> number.put(number.value().getAsInt() + WrightsUi.nudgeStep())).tip(tip);
     }
 
-    /** A number alone in a row, to type or to step with minus and plus beside it. It is 78 wide. */
+    /** A number alone in a row, to type or to step with minus and plus beside it. It is 94 wide and 20 high. */
     void count(int x, int y, MenuNumber number, int step) {
         boolean open = number.id().equals(typing);
-        button(number.id() + "/less", new Area(x, y, 12, 12), Component.literal("-"), false, () -> number.put(number.value().getAsInt() - step));
-        add(number.id() + "/value", new Area(x + 14, y, 50, 12), (draw, at, hover) -> {
+        button(number.id() + "/less", new Area(x, y, 20, 20), Component.literal("-"), false, () -> number.put(number.value().getAsInt() - step));
+        add(number.id() + "/value", new Area(x + 22, y, 50, 20), (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, open ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
-            draw.centered(Component.literal(open ? text + "_" : WrightsUi.count(number.value().getAsInt())), at.x() + at.w() / 2F, at.y() + 2, at.w() - 4, 1F, HoloStyle.TEXT);
+            draw.centered(Component.literal(open ? text + "_" : WrightsUi.count(number.value().getAsInt())), at.x() + at.w() / 2F, at.y() + 6, at.w() - 4, 1F, HoloStyle.TEXT);
         }).click(() -> type(number)).tip(Component.translatable("menu.wrights.type_number"));
-        button(number.id() + "/more", new Area(x + 66, y, 12, 12), Component.literal("+"), false, () -> number.put(number.value().getAsInt() + step));
+        button(number.id() + "/more", new Area(x + 74, y, 20, 20), Component.literal("+"), false, () -> number.put(number.value().getAsInt() + step));
     }
 
     /** A list that can be longer than its place: call this, then add what is in it, then {@code clip(null)}. */

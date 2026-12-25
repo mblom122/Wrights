@@ -55,7 +55,9 @@ final class ResearchMap {
     private static final double NAMES_IN = 1.08;
     private static final double SLICE_CLOSEST = 1.25;
     /** For the buttons at the bottom of the map. */
-    private static final double BUTTON_ROW = 24;
+    static final double BUTTON_ROW = 24;
+    /** How near the bottom a name may come when a slice opens. */
+    static final double NAMES_TO = 23;
     private static final double SLICE_RIM = 8;
     private static final float R = (float) ResearchMapLayout.R;
     private static final float R_SELECTED = 24;
@@ -186,7 +188,7 @@ final class ResearchMap {
         // The window names can be read in: all of the map's width, and its height but for the row of buttons.
         double w = area.w() / zoom;
         double top = 2 / zoom;
-        double h = (area.h() - 20) / zoom + top;
+        double h = (area.h() - NAMES_TO) / zoom + top;
         double[] best = null;
         int most = atLeast;
         double nearest = 0;
@@ -223,6 +225,12 @@ final class ResearchMap {
             now = left.stream().filter(node -> node.age() == first).toList();
         }
         return now.isEmpty() ? here : now;
+    }
+
+    /** Where it says that the map can be dragged. */
+    static Area hint(Area map, int width) {
+        // On a narrow screen the buttons take the whole row, and it stands over them.
+        return new Area(map.x() + (map.w() - width) / 2, map.y() + map.h() - (map.w() < 404 ? 41 : 19), width, 15);
     }
 
     /** A slice is open that goes on outside the window, and the player has never moved the map. */
@@ -417,12 +425,11 @@ final class ResearchMap {
         }
         if (hint()) {
             Component text = Component.translatable("screen.wrights.lab_drag");
-            float middle = area.x() + area.w() / 2F;
-            float width = Math.min(140, draw.font.width(text)) + 12;
+            Area at = hint(area, Math.min(140, draw.font.width(text)) + 12);
             // Solid, so a name under it does not shine through.
-            draw.framed(middle - width / 2, area.y() + area.h() - 19, width, 15, 3, 0xFF0B1622, 0xFF0B1622, HoloStyle.TEXT);
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 3, 0xFF0B1622, 0xFF0B1622, HoloStyle.TEXT);
             draw.graphics.flush();
-            draw.centered(text, middle, area.y() + area.h() - 15, 140, 1F, HoloStyle.TEXT);
+            draw.centered(text, at.x() + at.w() / 2F, at.y() + 4, 140, 1F, HoloStyle.TEXT);
         }
         graphics.flush();
         graphics.pose().popPose();

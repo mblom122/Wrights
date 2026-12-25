@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -170,7 +171,9 @@ public final class WrightsGameTestsSpectatorPays {
         void expect(int blocks, int paid) {
             int change = work == Work.BUILD ? -paid : paid;
             boolean ok = job.finished() && done() == blocks && stones() - stones == change && energy - energy() == paid * price();
-            List<ItemEntity> ground = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(AT)).inflate(4));
+            // The tests beside this one run at the same time. No job here has to do with the mod's own items, so those are theirs.
+            List<ItemEntity> ground = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(AT)).inflate(4),
+                    item -> !BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).getNamespace().equals(WrightsMod.MOD_ID));
             String how = state() + ", on the ground " + ground;
             close();
             helper.assertTrue(ok && ground.isEmpty(), "Expected " + blocks + " blocks and " + paid + " paid: " + how);

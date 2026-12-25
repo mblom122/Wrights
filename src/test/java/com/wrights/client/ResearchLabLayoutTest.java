@@ -111,6 +111,11 @@ class ResearchLabLayoutTest {
             apart(where, List.of(layout.samplePanel()), layout.map());
             apart(where, layout.plates(), layout.map());
             apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.back(), layout.open()), layout.map());
+            // An opened slice keeps the row of buttons free of projects, so its name stands there and covers none.
+            assertTrue(layout.open().y() >= layout.map().y() + layout.map().h() - ResearchMap.BUTTON_ROW, where + layout.open());
+            // What tells the player to drag has room beside it.
+            Area hint = ResearchMap.hint(layout.map(), 106);
+            apart(where, List.of(hint, layout.zoomIn(), layout.zoomOut(), layout.back(), layout.open()), layout.map());
             var list = layout.queueList();
             apart(where, List.of(list.panel()), layout.map());
             assertTrue(list.rows() >= 4, where + list.rows());

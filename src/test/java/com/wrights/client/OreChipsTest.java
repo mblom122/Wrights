@@ -101,6 +101,8 @@ class OreChipsTest {
         for (int turn = 0; turn < 60; turn++) {
             var parts = ToolPageTest.parts(page);
             MenuChecks.page(parts.all());
+            MenuChecks.big(parts.all(), "ore/", "ores_next", "ores_stop");
+            assertTrue(parts.all().stream().anyMatch(part -> part.id().equals("tunnels")), "It does not say whether tunnels are on");
             parts.all().stream().map(MenuParts.Part::id).filter(id -> id.startsWith("ore/")).forEach(seen::add);
             var next = ToolPageTest.part(parts, "ores_next");
             if (next.click() == null) {

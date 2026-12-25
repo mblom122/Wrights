@@ -68,6 +68,9 @@ final class OreMapPage implements MenuPage {
         List<Carried> bag();
 
         ItemStack stack(int slot);
+
+        /** Closes the menu, and the next chest the player points at becomes that port's. */
+        void chest(GlobalPos port);
     }
 
     private static final int RICH = 0xFFFFC83D;
@@ -77,11 +80,11 @@ final class OreMapPage implements MenuPage {
     private static final Area GRID = new Area(24, 38, CELL * CHUNKS, CELL * CHUNKS);
     private static final int X = 218;
     private static final int W = 238;
-    private static final Area NAME = new Area(X, 36, W, 14);
+    private static final Area NAME = new Area(X, 36, W, 20);
     private static final int ROW = 14;
-    private static final int LIST_Y = 53;
+    private static final int LIST_Y = 59;
     private static final int LIST_BOTTOM = 152;
-    private static final Area BAG = new Area(X, 137, W, 15);
+    private static final Area BAG = new Area(X, 132, W, 20);
     private static final Area PICK = new Area(X, 156, W, 64);
     private static final Area SURVEY = new Area(112, 228, 92, 22);
     private static final Area STATE = new Area(210, 227, 96, 25);
@@ -199,7 +202,7 @@ final class OreMapPage implements MenuPage {
         var at = view.port().get().pos();
         Component name = view.name().isBlank() ? text("port", at.getX(), at.getY(), at.getZ()) : Component.literal(view.name());
         if (view.ports().size() < 2) {
-            parts.name(new Area(place.x(), place.y() + 3, place.w(), 9), name, 1F, HoloStyle.TEXT);
+            parts.name(new Area(place.x(), place.y() + (place.h() - 9) / 2, place.w(), 9), name, 1F, HoloStyle.TEXT);
             return;
         }
         int next = (view.ports().indexOf(view.port().get()) + 1) % view.ports().size();
@@ -368,16 +371,16 @@ final class OreMapPage implements MenuPage {
 
     /** Ore blocks the player carries. A click looks for that kind too, also when none was found. */
     private void bag(MenuParts parts) {
-        parts.text(new Area(BAG.x(), BAG.y() + 4, 60, 9), text("add"), 0.9F, HoloStyle.LIGHT_CYAN);
-        List<Carried> carried = world.bag().stream().filter(each -> !OreChips.picks().contains(each.kind())).limit(10).toList();
+        parts.text(new Area(BAG.x(), BAG.y() + 6, 60, 9), text("add"), 0.9F, HoloStyle.LIGHT_CYAN);
+        List<Carried> carried = world.bag().stream().filter(each -> !OreChips.picks().contains(each.kind())).limit(8).toList();
         if (carried.isEmpty()) {
-            parts.text(new Area(BAG.x() + 64, BAG.y() + 4, BAG.w() - 66, 9), text("add_how"), 0.8F, HoloStyle.MUTED);
+            parts.text(new Area(BAG.x() + 64, BAG.y() + 6, BAG.w() - 66, 9), text("add_how"), 0.8F, HoloStyle.MUTED);
         }
         for (int i = 0; i < carried.size(); i++) {
             Carried ore = carried.get(i);
-            parts.add("add/" + ore.kind(), new Area(BAG.x() + 64 + i * 17, BAG.y(), 15, 15), (draw, at, hover) -> {
+            parts.add("add/" + ore.kind(), new Area(BAG.x() + 64 + i * 22, BAG.y(), 20, 20), (draw, at, hover) -> {
                 draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
-                draw.item(world.stack(ore.slot()), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 12);
+                draw.item(world.stack(ore.slot()), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 16);
             }).click(() -> send(new OrePayloads.MapAdd(ore.slot()))).tip(text("add_tip", OreKind.name(ore.kind())));
         }
     }
@@ -402,7 +405,7 @@ final class OreMapPage implements MenuPage {
         parts.text(new Area(x, PICK.y() + 17, w - 88, 9), text("blocks", WrightsUi.count(plan.blocks()), WrightsUi.count(plan.veins())), 0.9F, HoloStyle.LIGHT_CYAN);
         parts.text(new Area(x, PICK.y() + 29, w - 88, 9), cost(plan), 0.9F, plan.blocks() > 0 && plan.energy() < 0 ? JobText.WAITS : HoloStyle.LIGHT_CYAN);
         DigMode[] modes = DigMode.values();
-        List<Area> places = QuickEditLayout.split(new Area(x, PICK.y() + 41, w, 17), modes.length, 3);
+        List<Area> places = QuickEditLayout.split(new Area(x, PICK.y() + 40, w, 20), modes.length, 3);
         for (DigMode mode : modes) {
             parts.button("dig/" + mode.id(), places.get(mode.ordinal()), Component.translatable(DigCards.key(mode, "")), mode == WrightsClientConfig.digMode(), () -> {
                 WrightsClientConfig.setDigMode(mode);
@@ -416,7 +419,7 @@ final class OreMapPage implements MenuPage {
         boolean has = view.order().isPresent();
         Component lock = !world.done(ResearchNode.STANDING_ORDER) ? Research.needs(ResearchNode.STANDING_ORDER)
                 : !has && OreChips.picks().isEmpty() ? Component.translatable("message.wrights.ore_map_no_pick") : null;
-        parts.button("order", new Area(PICK.x() + PICK.w() - 90, PICK.y() + 15, 84, 15), text(has ? "order_see" : "order"), has,
+        parts.button("order", new Area(PICK.x() + PICK.w() - 90, PICK.y() + 16, 84, 20), text(has ? "order_see" : "order"), has,
                 () -> frame.open(new OreOrderPage(world, view.port().get()))).lock(lock).tip(has ? view.order().get().text() : text("order_tip"));
     }
 
@@ -513,6 +516,14 @@ final class OreMapPage implements MenuPage {
         public ItemStack stack(int slot) {
             var player = Minecraft.getInstance().player;
             return player == null ? ItemStack.EMPTY : player.getInventory().getItem(slot);
+        }
+
+        @Override
+        public void chest(GlobalPos port) {
+            var game = Minecraft.getInstance();
+            if (game.level != null && game.level.dimension().equals(port.dimension()) && WrightsClientState.beginPortChest(port.pos())) {
+                game.setScreen(null);
+            }
         }
     }
 }

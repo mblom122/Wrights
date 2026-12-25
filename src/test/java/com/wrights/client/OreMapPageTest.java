@@ -92,6 +92,10 @@ class OreMapPageTest {
             public ItemStack stack(int slot) {
                 return ItemStack.EMPTY;
             }
+
+            @Override
+            public void chest(GlobalPos port) {
+            }
         }, PORT);
     }
 
@@ -128,6 +132,15 @@ class OreMapPageTest {
 
     private static String key(Component text) {
         return text != null && text.getContents() instanceof TranslatableContents words ? words.getKey() : String.valueOf(text);
+    }
+
+    @Test
+    void itsButtonsAreBigEnough() {
+        bag = java.util.stream.IntStream.range(0, 20).mapToObj(i -> new OreMapPage.Carried(i, "c:ores/other_" + i)).toList();
+        sight(4, Integer.MAX_VALUE, List.of(IRON, GOLD), IRON);
+        OreMapPage.hear(view(1, State.NONE, 9, tile(0, 0, Map.of(IRON, 9))));
+        MenuChecks.big(parts().all(), "order", "dig/", "port", "add/", "survey");
+        MenuChecks.page(parts().all());
     }
 
     @Test

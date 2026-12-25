@@ -31,7 +31,7 @@ final class RoutinesPage implements MenuPage {
     private static final int CARD_H = 45;
     private static final int CARD_STEP = 47;
     private static final Area LIST = new Area(24, 189, 432, 34);
-    private static final int ROW = 18;
+    private static final int ROW = 22;
 
     private final Supplier<List<HoldMenu.Entry>> tree;
     private final JobList jobs;
@@ -234,15 +234,14 @@ final class RoutinesPage implements MenuPage {
         Component count = Component.translatable("menu.wrights.harvest_count", WrightsUi.count(on.ready()), WrightsUi.count(on.taken()));
         parts.add("harvest/" + id, new Area(LIST.x(), y, LIST.w() - 8, ROW - 2), (draw, at, hover) -> {
             draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
-            draw.text(draw.cut(on.name(), 110, 0.9F), at.x() + 7, at.y() + 5, 110, 0.9F, HoloStyle.TEXT);
-            draw.text(count, at.x() + 122, at.y() + 5, 100, 0.8F, HoloStyle.LIGHT_CYAN);
-            draw.text(on.state(), at.x() + 228, at.y() + 5, 114, 0.8F, on.wrong() ? JobText.WAITS : HoloStyle.MUTED);
+            draw.text(draw.cut(on.name(), 110, 0.9F), at.x() + 7, at.y() + 6, 110, 0.9F, HoloStyle.TEXT);
+            draw.text(on.state(), at.x() + 126, at.y() + 6, 214, 0.9F, on.wrong() ? JobText.WAITS : HoloStyle.MUTED);
         }).click(steady(id, () -> {
             if (frame != null) {
                 frame.open(JobsPage.live().page(id));
             }
         })).tip(Component.literal(on.name()).append("\n").append(on.state()).append("\n").append(count));
-        parts.button("on/" + id, new Area(LIST.x() + 346, y + 1, 72, 14), Component.translatable(on.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false,
+        parts.button("on/" + id, new Area(LIST.x() + 346, y, 72, 20), Component.translatable(on.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false,
                 steady(id, () -> jobs.pause(id))).lock(lock.get()).onTop();
     }
 

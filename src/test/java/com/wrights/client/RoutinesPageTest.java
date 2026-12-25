@@ -94,6 +94,12 @@ class RoutinesPageTest {
     }
 
     @Test
+    void pauseIsBigEnough() {
+        harvests(3);
+        MenuChecks.big(parts().all(), "on/", "harvest/");
+    }
+
+    @Test
     void threeCardsAndManyHarvestsFit() {
         offered = List.of("storage", "harvest", "ore_orders");
         MenuChecks.page(parts().all());

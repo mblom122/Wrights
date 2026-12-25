@@ -333,14 +333,15 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         int color = ResearchMap.color(branch);
         draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, hover ? HoloStyle.TEXT : color);
         draw.graphics.flush();
-        boolean small = at.h() < ResearchLabLayout.PLATE_H;
+        boolean small = at.h() < ResearchLabLayout.OPEN_H;
+        int up = at.h() < ResearchLabLayout.PLATE_H ? 2 : 0;
         branchPicture(draw, branch, at.x() + (small ? 9 : 13), at.y() + at.h() / 2F, small ? 11 : 16);
-        draw.text(Component.translatable(branch.nameKey()), at.x() + (small ? 17 : 25), at.y() + (small ? 3 : 4), at.w() - (small ? 20 : 29), 1F, color);
+        draw.text(Component.translatable(branch.nameKey()), at.x() + (small ? 17 : 25), at.y() + (small ? 3 : 4 - up), at.w() - (small ? 20 : 29), 1F, color);
         if (small) {
             return;
         }
         int ready = rules.ready(branch);
-        draw.text(text("ready", ready), at.x() + 25, at.y() + 14, at.w() - 29, 0.8F, ready > 0 ? HoloStyle.TEXT : HoloStyle.MUTED);
+        draw.text(text("ready", ready), at.x() + 25, at.y() + 14 - up, at.w() - 29, 0.8F, ready > 0 ? HoloStyle.TEXT : HoloStyle.MUTED);
     }
 
     /** Every project in the queue, with buttons to move and remove it. */

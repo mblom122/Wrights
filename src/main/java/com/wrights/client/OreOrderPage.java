@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.Mth;
 
 import com.wrights.WrightsClientConfig;
@@ -28,12 +29,13 @@ final class OreOrderPage implements MenuPage {
     static final int STACK = 64;
     private static final int X = 24;
     private static final int W = 432;
-    private static final int ROW = 16;
-    private static final Area NAME = new Area(X, 49, 238, 14);
-    private static final Area MAP = new Area(372, 34, 84, 16);
-    private static final Area LIST = new Area(X, 68, W - 6, 98);
-    private static final Area STATE = new Area(X, 172, W, 12);
-    private static final Area MODES = new Area(X, 192, W, 17);
+    private static final int ROW = 22;
+    private static final Area NAME = new Area(X, 47, 238, 20);
+    private static final Area MAP = new Area(372, 34, 84, 20);
+    private static final Area LIST = new Area(X, 71, W - 6, 86);
+    private static final Area STATE = new Area(X, 162, W, 20);
+    private static final int CHEST_W = 100;
+    private static final Area MODES = new Area(X, 188, W, 20);
     private static final Area END = new Area(116, 228, 100, 22);
 
     private final OreMapPage.World world;
@@ -172,7 +174,11 @@ final class OreOrderPage implements MenuPage {
         }
         parts.clip(null);
         if (order != null) {
-            parts.text(STATE, order.text(), 1F, order.waits() ? JobText.WAITS : HoloStyle.LIGHT_CYAN);
+            boolean chest = needsChest(order);
+            parts.text(new Area(STATE.x(), STATE.y() + 6, STATE.w() - (chest ? CHEST_W + 8 : 0), 9), order.text(), 1F, order.waits() ? JobText.WAITS : HoloStyle.LIGHT_CYAN);
+            if (chest) {
+                parts.button("chest", new Area(STATE.x() + STATE.w() - CHEST_W, STATE.y(), CHEST_W, STATE.h()), text("chest"), false, () -> world.chest(at)).lock(world.lock()).tip(text("chest_tip"));
+            }
             parts.button("end", END, text("end"), false, () -> {
                 world.send(new OrePayloads.MapOrder(at, mode.ordinal(), List.of()));
                 wants.clear();
@@ -187,22 +193,27 @@ final class OreOrderPage implements MenuPage {
         }
     }
 
+    /** It waits because the port has nowhere to put the ore. */
+    private static boolean needsChest(OrePayloads.Order order) {
+        return order.waits() && order.text().getContents() instanceof TranslatableContents text && text.getKey().equals("message.wrights.order_no_chest");
+    }
+
     private void row(MenuParts parts, int y, String kind, @Nullable OrePayloads.Order order) {
         OrePayloads.Want now = order == null ? null : order.wants().stream().filter(want -> want.kind().equals(kind)).findFirst().orElse(null);
         Component name = OreKind.name(kind);
         parts.add("kind/" + kind, new Area(X, y, 250, ROW - 2), (draw, at, hover) -> {
-            draw.rect(at.x() + 2, at.y() + 3, 7, 7, 0xFF000000 | OreKind.color(kind));
-            draw.text(name, at.x() + 14, at.y() + 3, 120, 1F, HoloStyle.TEXT);
+            draw.rect(at.x() + 2, at.y() + 6, 7, 7, 0xFF000000 | OreKind.color(kind));
+            draw.text(name, at.x() + 14, at.y() + 6, 120, 1F, HoloStyle.TEXT);
             if (now != null) {
-                draw.text(text("have", WrightsUi.count(now.have())), at.x() + 140, at.y() + 3, 108, 0.9F, now.have() < now.want() ? HoloStyle.MUTED : HoloStyle.LIGHT_CYAN);
+                draw.text(text("have", WrightsUi.count(now.have())), at.x() + 140, at.y() + 6, 108, 0.9F, now.have() < now.want() ? HoloStyle.MUTED : HoloStyle.LIGHT_CYAN);
             }
         });
-        parts.count(X + 268, y + 1, new MenuNumber("want/" + kind, "", null, 1, OreOrder.MOST, () -> wants.getOrDefault(kind, STACK), value -> {
+        parts.count(X + 296, y, new MenuNumber("want/" + kind, "", null, 1, OreOrder.MOST, () -> wants.getOrDefault(kind, STACK), value -> {
             if (wants.containsKey(kind)) {
                 wants.put(kind, step(wants.get(kind), value));
             }
         }), STACK);
-        parts.button("remove/" + kind, new Area(X + W - 24, y + 1, 12, 12), Component.literal("x"), false, () -> wants.remove(kind)).tip(text("remove", name));
+        parts.button("remove/" + kind, new Area(X + W - 28, y, 20, 20), Component.literal("x"), false, () -> wants.remove(kind)).tip(text("remove", name));
     }
 
     /** From 1, plus goes to 64 and not to 65. */

@@ -180,9 +180,9 @@ final class ToolPage implements MenuPage {
         }
         boolean ores = view.id().equals("mine_ores") && OreChips.ready();
         if (ores) {
-            ores(parts);
+            ores(parts, view);
         }
-        List<Area> places = QuickEditLayout.split(new Area(24, ores ? 58 : 61, view.blocks() < 0 ? 432 : 318, ores ? 16 : MenuParts.NUMBER_H), view.simple().size(), 12);
+        List<Area> places = ores ? List.of() : QuickEditLayout.split(new Area(24, 61, view.blocks() < 0 ? 432 : 318, MenuParts.NUMBER_H), view.simple().size(), 12);
         for (int i = 0; i < places.size(); i++) {
             Area at = places.get(i);
             MenuSetting setting = view.simple().get(i);
@@ -222,10 +222,10 @@ final class ToolPage implements MenuPage {
         parts.button("ore_map", new Area(360, 181, 88, 20), Component.translatable("menu.wrights.routine_open"), false, () -> open.accept("ore_map")).lock(lock);
     }
 
-    /** Which ores to look for, a line at a time, with how many are picked. */
-    private void ores(MenuParts parts) {
+    /** Which ores to look for, a line at a time, with how many are picked, what is marked, and whether tunnels are dug. */
+    private void ores(MenuParts parts, ToolView view) {
         List<OreChips.Chip> chips = OreChips.chips();
-        Area at = new Area(24, 76, 312, OreChips.H);
+        Area at = new Area(24, 58, 298, 20);
         int[] widths = chips.stream().mapToInt(chip -> chip.width(MenuParts.wide(chip.name()))).toArray();
         List<List<Integer>> lines = OreChips.lines(widths, at.w(), OreChips.GAP);
         oreLine = Math.floorMod(oreLine, lines.size());
@@ -237,9 +237,20 @@ final class ToolPage implements MenuPage {
             x += wide + OreChips.GAP;
         }
         if (lines.size() > 1) {
-            parts.button("ores_next", new Area(340, at.y(), 16, at.h()), Component.literal(">"), false, () -> oreLine++).tip(Component.translatable("menu.wrights.ore_more"));
+            parts.button("ores_next", new Area(326, at.y(), 20, at.h()), Component.literal(">"), false, () -> oreLine++).tip(Component.translatable("menu.wrights.ore_more"));
         }
-        parts.text(new Area(360, at.y() + 3, 96, 9), OreChips.count(), 0.9F, HoloStyle.LIGHT_CYAN).tip(Component.translatable("menu.wrights.ore_filter_tip"));
+        parts.text(new Area(24, 80, 130, 9), OreChips.count(), 0.9F, HoloStyle.LIGHT_CYAN).tip(Component.translatable("menu.wrights.ore_filter_tip"));
+        int left = 160;
+        for (MenuSetting setting : view.simple()) {
+            if (setting instanceof MenuSetting.Line line) {
+                parts.add(line.id(), new Area(left, 80, left == 160 ? 190 : 96, 9), (draw, area, hover) -> draw.text(line.text(), area.x(), area.y(), area.w(), 0.9F, line.color())).tip(line.tip());
+                left = 360;
+            } else if (setting instanceof MenuSetting.Buttons buttons) {
+                for (MenuSetting.Press press : buttons.presses()) {
+                    parts.button(press.id(), new Area(350, at.y(), 106, at.h()), Component.translatable(press.labelKey()), false, press.run()).tip(MenuSetting.text(press.tipKey()));
+                }
+            }
+        }
     }
 
     private void rail(MenuParts parts) {

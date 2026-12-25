@@ -680,7 +680,7 @@ public final class WrightsGameTestsSwap {
 
     private static BasicAssemblerBlockEntity bench(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(5, 1, 1));
-        helper.getLevel().removeBlock(pos, false);
+        WrightsGameTestsAssembler.clear(helper, pos);
         helper.getLevel().setBlockAndUpdate(pos, ModBlocks.BASIC_ASSEMBLER.get().defaultBlockState());
         return (BasicAssemblerBlockEntity) helper.getLevel().getBlockEntity(pos);
     }

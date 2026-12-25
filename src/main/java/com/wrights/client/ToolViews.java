@@ -763,8 +763,10 @@ final class ToolViews {
             }
             case MineTool.MINE_ORES -> {
                 about = "ores";
-                simple.add(flag("ore_tunnel", "menu.wrights.mine_tunnel", WrightsClientConfig::oreTunnel, WrightsClientConfig::setOreTunnel));
                 simple.add(marks());
+                simple.add(new Line("tunnels", Component.translatable("menu.wrights.ore_tunnels", Component.translatable(WrightsClientConfig.oreTunnel() ? "menu.wrights.on" : "menu.wrights.off")), 1,
+                        HoloStyle.LIGHT_CYAN, Component.translatable("menu.wrights.mine_tunnel_hint"), null));
+                more.add(Category.DIG, List.of(flag("ore_tunnel", "menu.wrights.mine_tunnel", WrightsClientConfig::oreTunnel, WrightsClientConfig::setOreTunnel)), WrightsClientConfig.ORE_TUNNEL);
                 simple.add(new Buttons(new Press("ores_stop", "menu.wrights.mine_ores_stop_all", "menu.wrights.mine_ores_stop_all_hint", null, () -> {
                     PacketDistributor.sendToServer(new BlueprintPayloads.MineOresStop());
                     close();

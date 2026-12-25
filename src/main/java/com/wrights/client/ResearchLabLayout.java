@@ -16,7 +16,7 @@ import com.wrights.research.ResearchNode.Branch;
  *
  * @param branches the button of each category that has projects, in the order of {@link ResearchNode#slices}
  * @param plates the name of each, in the corners of the map
- * @param open   the name of the slice that is open
+ * @param open   the name of the slice that is open, in the row of buttons that no project is under
  * @param more   opens the whole queue
  * @param goals the bar towards the next age, or null when there is no room for it
  */
@@ -26,6 +26,8 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     static final int PLATE_H = 24;
     /** Has room for the name only. */
     private static final int SMALL_PLATE_H = 14;
+    /** The name of an open slice, beside the way back. */
+    static final int OPEN_H = 20;
     private static final int QUEUE = 3;
     private static final int ZOOM = 18;
     private static final int CARD_W = 164;
@@ -101,7 +103,7 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
         int cardY = y + 36;
         Area card = new Area(x + w - 10 - CARD_W, cardY, CARD_W, Math.min(CARD_H, zoomOut.y() - 4 - cardY));
         return new ResearchLabLayout(window, new Area(x + 12, y + 7, 64, 20), List.copyOf(branches), samples, map, zoomOut, zoomIn,
-                plates(map, places), new Area(map.x() + map.w() - 4 - plateW(map), map.y() + 4, plateW(map), PLATE_H), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
+                plates(map, places), new Area(map.x() + 85, map.y() + map.h() - 23, plateW(map), OPEN_H), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
                 new Area(x + 6, bar + 1, 122, 27), List.copyOf(queue), new Area(x + 132 + QUEUE * 26, bar + 3, 22, 22), queueList(map), wide ? new Area(x + 244, bar + 2, 122, 24) : null,
                 new Area(see, bar + 4, x + w - 8 - see, 20), card,
                 new Area(x + w - 6 - PANEL_W, y + 33, PANEL_W, PANEL_H), agePage(window));

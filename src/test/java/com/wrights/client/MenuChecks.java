@@ -11,6 +11,17 @@ final class MenuChecks {
     private MenuChecks() {
     }
 
+    /** There are such parts, and a finger's worth of room to click each of them. */
+    static void big(List<MenuParts.Part> parts, String... starts) {
+        for (String start : starts) {
+            List<MenuParts.Part> found = parts.stream().filter(part -> part.id().startsWith(start)).toList();
+            assertFalse(found.isEmpty(), "There is no " + start);
+            for (MenuParts.Part part : found) {
+                assertTrue(part.area().w() >= 20 && part.area().h() >= 20, part.id() + " is small: " + part.area());
+            }
+        }
+    }
+
     static boolean overlap(Area a, Area b) {
         return a.x() < b.x() + b.w() && b.x() < a.x() + a.w() && a.y() < b.y() + b.h() && b.y() < a.y() + a.h();
     }

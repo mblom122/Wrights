@@ -37,7 +37,7 @@ class HarvestListTest {
         List<HarvestList.On> on = HarvestList.on();
         assertEquals(List.of(new UUID(9, 1), new UUID(9, 2)), on.stream().map(HarvestList.On::id).toList());
         assertTrue(on.get(0).ready() == 0 && on.get(0).taken() == 7 && !on.get(0).wrong(), "Waiting for crystals is no fault");
-        assertEquals("menu.wrights.why_grow_taken", ((TranslatableContents) on.get(0).state().getContents()).getKey());
+        assertEquals("menu.wrights.why_grow", ((TranslatableContents) on.get(0).state().getContents()).getKey());
         assertTrue(on.get(1).ready() == 2 && on.get(1).taken() == 4 && on.get(1).wrong(), "A full storage is for the player to see to");
     }
 }

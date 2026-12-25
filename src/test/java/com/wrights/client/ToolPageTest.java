@@ -132,7 +132,7 @@ class ToolPageTest {
         assertEquals(List.of(Category.WHERE, Category.BLOCKS, Category.DIG, Category.ORDER), categories("build", "mirror"));
         assertEquals(List.of(), categories("build", "copy"));
         assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("dig", "quarry"));
-        assertEquals(List.of(Category.BLOCKS, Category.CREW), categories("dig", "mine_ores"));
+        assertEquals(List.of(Category.BLOCKS, Category.DIG, Category.CREW), categories("dig", "mine_ores"));
         assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("routines", "harvest"));
         assertEquals(List.of(), categories("dig", "scan"));
     }

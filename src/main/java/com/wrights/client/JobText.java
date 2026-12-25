@@ -92,7 +92,7 @@ final class JobText {
                     return Component.translatable("menu.wrights.why_full");
                 }
                 case BuildJob.WAIT_GROW -> {
-                    return job.done() > 0 ? Component.translatable("menu.wrights.why_grow_taken", WrightsUi.count(job.done())) : Component.translatable("menu.wrights.why_grow");
+                    return Component.translatable("menu.wrights.why_grow");
                 }
                 default -> {
                 }
