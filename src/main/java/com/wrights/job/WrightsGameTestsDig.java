@@ -1413,22 +1413,25 @@ public final class WrightsGameTestsDig {
         return blocks;
     }
 
-    /** A Scout starts at the bottom of a pillar and takes the block above with it, so nine blocks are five turns. */
+    /** A Scout stops where it reaches the most blocks, three of a pillar at best, so nine blocks are four turns. */
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void operationsAreCountedOnceForEachTurn(GameTestHelper helper) {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), stones(9));
         helper.assertTrue(site.start(DigMode.KEEP), "The job did not start");
-        site.done(it -> it.check(it.job.placed() == 9 && it.job.operations() == 5, it.job.placed() + " blocks in " + it.job.operations() + " operations"));
+        site.done(it -> it.check(it.job.placed() == 9 && it.job.operations() == 4, it.job.placed() + " blocks in " + it.job.operations() + " operations"));
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void aBlockThatIsRefusedIsNoOperation(GameTestHelper helper) {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.OBSIDIAN);
         helper.assertTrue(site.start(DigMode.KEEP), "The job did not start");
-        site.done(it -> it.check(it.job.placed() == 1 && it.job.tooHard() == 4 && it.job.operations() == 1, it.job.placed() + " blocks in " + it.job.operations() + " operations"));
+        site.waits(it -> {
+            it.check(it.job.placed() == 1 && it.is(1, Blocks.OBSIDIAN) && it.is(4, Blocks.OBSIDIAN) && it.job.operations() == 1, it.job.placed() + " blocks in " + it.job.operations() + " operations");
+            helper.succeed();
+        });
     }
 
-    /** Two of them share a row of seven, two turns each. The next test stands on the eighth block, and their turns are added up. The count is saved with the job. */
+    /** Two of them share a row of seven, three turns in all. The next test stands on the eighth block, and their turns are added up. The count is saved with the job. */
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void twoWrightsAddUpTheirOperationsAndTheyAreSaved(GameTestHelper helper) {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT), tier(WrightTier.SCOUT)), net.minecraft.core.Direction.EAST, stones(7));
@@ -1438,7 +1441,7 @@ public final class WrightsGameTestsDig {
             site.job.hands().stream().filter(hand -> !hand.digs.cells().isEmpty()).forEach(dug::add);
             if (site.job.finished()) {
                 site.check(dug.size() == 2, dug.size() + " wrights dug");
-                site.check(site.job.placed() == 7 && site.job.operations() == 4, site.job.placed() + " blocks in " + site.job.operations() + " operations");
+                site.check(site.job.placed() == 7 && site.job.operations() == 3, site.job.placed() + " blocks in " + site.job.operations() + " operations");
                 var access = site.level.registryAccess();
                 var tag = site.job.save(access);
                 site.check(BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), access).operations() == site.job.operations(), "The count was not saved");

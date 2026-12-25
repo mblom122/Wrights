@@ -236,7 +236,7 @@
   "menu.wrights.order_same": "Nothing is changed",
   "menu.wrights.order_chest": "Choose a chest",
   "menu.wrights.order_chest_tip": "Closes this page. Right-click the chest the ore should go in.",
-  "menu.wrights.order_chest_world": "This port is in another world. Go there first.",
+  "menu.wrights.order_chest_world": "This port is in another world. Travel there first.",
   "menu.wrights.ore_tunnels": "Tunnels: %s",
   "menu.wrights.order_end": "End the order",
   "menu.wrights.order_end_tip": "Your wrights stop mining for it. Your stock stays.",
