@@ -141,6 +141,32 @@ public final class HudAnchor {
         return y(spot, WrightsClientConfig.HUD_MODE_Y.get(), screen, size);
     }
 
+    /** The widest a line of help may be before it goes on to the next line. */
+    public static int lineWidth(int screen) {
+        return Math.min(320, screen - 20);
+    }
+
+    /**
+     * Where a box of the mode menu goes: beside the hotbar when it fits there, else over the bars, and never on the help lines.
+     *
+     * @param help left, top, right and bottom of the help lines over the hotbar
+     */
+    public static int[] modeBox(int screenW, int screenH, int width, int height, int[] help) {
+        return clear(modeX(screenW, width), modeY(screenH, height), screenW, screenH, width, height, help);
+    }
+
+    /** The same for a box that would stand at {@code x, y}. */
+    static int[] clear(int x, int y, int screenW, int screenH, int width, int height, int[] help) {
+        int bars = screenH - HOTBAR_CLEARANCE;
+        if (x < hotbarRight(screenW) && x + width > hotbarLeft(screenW) && y + height > bars) {
+            y = bars - height;
+        }
+        if (x < help[2] && x + width > help[0] && y < help[3] && y + height > help[1]) {
+            y = help[1] - 4 - height;
+        }
+        return new int[] {x, Math.max(2, y)};
+    }
+
     public static int fraction(int center, int screen) {
         if (screen <= 0) {
             return 500;

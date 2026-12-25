@@ -260,30 +260,23 @@ public final class WrightsHud {
         }
         GuiGraphics graphics = event.getGuiGraphics();
         int taskWidth = minecraft.font.width(task) + 16;
-        int detailWidth = 0;
-        int detailHeight = 0;
+        // Every line of help with its colour. A long one goes on below, so nothing is cut on a small screen.
+        List<FormattedCharSequence> help = new java.util.ArrayList<>();
+        List<Integer> colors = new java.util.ArrayList<>();
+        int room = HudAnchor.lineWidth(graphics.guiWidth());
         if (!look.isEmpty()) {
-            for (Component row : look) {
-                detailWidth = Math.max(detailWidth, minecraft.font.width(row));
+            for (int i = 0; i < look.size(); i++) {
+                addHelp(minecraft, help, colors, look.get(i), i == 0 ? WrightsUi.TEXT : WrightsUi.MUTED, room);
             }
-            detailWidth += 16;
-            detailHeight = 6 + look.size() * 12;
         } else if (line != null) {
-            boolean hideNote = note != null && showCtrlHelp(minecraft);
-            detailWidth = minecraft.font.width(line);
-            if (sub != null) {
-                detailWidth = Math.max(detailWidth, minecraft.font.width(sub));
-            }
-            if (note != null && !hideNote) {
-                detailWidth = Math.max(detailWidth, minecraft.font.width(note));
-            }
-            if (offset != null) {
-                detailWidth = Math.max(detailWidth, minecraft.font.width(offset));
-            }
-            detailWidth += 16;
-            int rows = 1 + (sub == null ? 0 : 1) + (note == null || hideNote ? 0 : 1) + (offset == null ? 0 : 1);
-            detailHeight = 6 + rows * 12;
+            addHelp(minecraft, help, colors, line, WrightsUi.TEXT, room);
+            addHelp(minecraft, help, colors, sub, WrightsUi.MUTED, room);
+            // Hide the one-line Ctrl tip while the full Ctrl hold panel is open.
+            addHelp(minecraft, help, colors, showCtrlHelp(minecraft) ? null : note, 0xFFF0C14A, room);
+            addHelp(minecraft, help, colors, offset, WrightsUi.TEAL, room);
         }
+        int detailWidth = help.isEmpty() ? 0 : help.stream().mapToInt(minecraft.font::width).max().getAsInt() + 16;
+        int detailHeight = help.isEmpty() ? 0 : 6 + help.size() * 12;
         // Mode title + timed help use Options → Move messages (default: Bottom = above hotbar / hearts).
         int taskH = 14;
         int stackWidth = Math.max(taskWidth, Math.max(detailWidth, 1));
@@ -305,31 +298,12 @@ public final class WrightsHud {
         if (line == null && look.isEmpty() && !showChange(minecraft) && !showCtrlHelp(minecraft) && !keyHintsShown()) {
             return;
         }
-        if (!look.isEmpty() || line != null) {
+        if (!help.isEmpty()) {
             int x = center - detailWidth / 2;
             graphics.fill(x, detailTop, x + detailWidth, detailTop + detailHeight, 0xC0101822);
             graphics.fill(x, detailTop, x + 2, detailTop + detailHeight, WrightsUi.COPPER);
-            int textY = detailTop + 4;
-            if (!look.isEmpty()) {
-                for (int i = 0; i < look.size(); i++) {
-                    graphics.drawString(minecraft.font, look.get(i), x + 8, textY, i == 0 ? WrightsUi.TEXT : WrightsUi.MUTED, false);
-                    textY += 12;
-                }
-            } else {
-                graphics.drawString(minecraft.font, line, x + 8, textY, WrightsUi.TEXT, false);
-                if (sub != null) {
-                    textY += 12;
-                    graphics.drawString(minecraft.font, sub, x + 8, textY, WrightsUi.MUTED, false);
-                }
-                // Hide the one-line Ctrl tip while the full Ctrl hold panel is open.
-                if (note != null && !showCtrlHelp(minecraft)) {
-                    textY += 12;
-                    graphics.drawString(minecraft.font, note, x + 8, textY, 0xFFF0C14A, false);
-                }
-                if (offset != null) {
-                    textY += 12;
-                    graphics.drawString(minecraft.font, offset, x + 8, textY, WrightsUi.TEAL, false);
-                }
+            for (int i = 0; i < help.size(); i++) {
+                graphics.drawString(minecraft.font, help.get(i), x + 8, detailTop + 4 + i * 12, colors.get(i), false);
             }
         }
         if (WrightsClientState.placeToolActive() && WrightsClientConfig.placePathStyle()) {
@@ -341,23 +315,29 @@ public final class WrightsHud {
         if (!showCtrlHelp(minecraft) && !showChange(minecraft)) {
             drawMissingSetupBanner(graphics, minecraft);
         }
+        // Boxes beside the hotbar keep clear of the mode title and its help lines.
+        int[] avoid = {taskX, taskY, taskX + taskWidth, taskY + taskH};
+        if (!help.isEmpty()) {
+            avoid = new int[] {Math.min(taskX, center - detailWidth / 2), stackY,
+                    Math.max(taskX + taskWidth, center - detailWidth / 2 + detailWidth), stackY + stackHeight};
+        }
         if (showChange(minecraft)) {
-            drawChange(graphics, minecraft);
+            drawChange(graphics, minecraft, avoid);
         } else if (showCtrlHelp(minecraft)) {
-            drawCtrlHelp(graphics, minecraft);
+            drawCtrlHelp(graphics, minecraft, avoid);
         } else if (keyHintsShown()) {
-            // The list keeps clear of the mode title and its help lines.
-            int avoidLeft = taskX;
-            int avoidRight = taskX + taskWidth;
-            int avoidTop = taskY;
-            int avoidBottom = taskY + taskH;
-            if (!look.isEmpty() || line != null) {
-                avoidLeft = Math.min(avoidLeft, center - detailWidth / 2);
-                avoidRight = Math.max(avoidRight, center - detailWidth / 2 + detailWidth);
-                avoidTop = stackY;
-                avoidBottom = stackY + stackHeight;
+            drawKeyHints(graphics, minecraft, new int[] {Math.min(avoid[0], HudAnchor.hotbarLeft(graphics.guiWidth())), avoid[1],
+                    Math.max(avoid[2], HudAnchor.hotbarRight(graphics.guiWidth())), graphics.guiHeight()});
+        }
+    }
+
+    /** Nothing is added for a line that is not there. */
+    private static void addHelp(Minecraft minecraft, List<FormattedCharSequence> help, List<Integer> colors, Component text, int color, int room) {
+        if (text != null) {
+            for (FormattedCharSequence row : minecraft.font.split(text, room)) {
+                help.add(row);
+                colors.add(color);
             }
-            drawKeyHints(graphics, minecraft, new int[] {avoidLeft, avoidTop, avoidRight, avoidBottom});
         }
     }
 
@@ -610,7 +590,7 @@ public final class WrightsHud {
         return CtrlHelp.NONE;
     }
 
-    private static void drawCtrlHelp(GuiGraphics graphics, Minecraft minecraft) {
+    private static void drawCtrlHelp(GuiGraphics graphics, Minecraft minecraft, int[] avoid) {
         CtrlHelp kind = ctrlHelpKind();
         boolean bridgeScroll = kind == CtrlHelp.SIZE
                 && WrightsClientState.placeToolActive()
@@ -648,8 +628,9 @@ public final class WrightsHud {
         width = Math.max(width, minecraft.font.width(down) + 28);
         width = Math.max(width, minecraft.font.width(tip) + 28);
         int height = 28 + 18 * 2 + 16;
-        int x = HudAnchor.modeX(graphics.guiWidth(), width);
-        int y = HudAnchor.modeY(graphics.guiHeight(), height);
+        int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid);
+        int x = at[0];
+        int y = at[1];
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, title, x + 12, y + 8, WrightsUi.TEXT, false);
         graphics.fill(x + 8, y + 21, x + width - 8, y + 35, 0xA0C47A3A);
@@ -801,12 +782,13 @@ public final class WrightsHud {
     }
 
     /** One line that says which mode the controller is on now. */
-    private static void drawChange(GuiGraphics graphics, Minecraft minecraft) {
+    private static void drawChange(GuiGraphics graphics, Minecraft minecraft, int[] avoid) {
         Component text = Component.translatable("hud.wrights.mode_now", taskLine());
         int width = minecraft.font.width(text) + 24;
         int height = 22;
-        int x = HudAnchor.modeX(graphics.guiWidth(), width);
-        int y = HudAnchor.modeY(graphics.guiHeight(), height);
+        int[] at = HudAnchor.modeBox(graphics.guiWidth(), graphics.guiHeight(), width, height, avoid);
+        int x = at[0];
+        int y = at[1];
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, text, x + 12, y + 7, 0xFFF2C14E, false);
     }

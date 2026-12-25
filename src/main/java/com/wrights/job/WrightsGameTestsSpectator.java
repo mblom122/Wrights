@@ -44,11 +44,16 @@ import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.blueprint.BlueprintActions;
+import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.drone.CraftDeliveries;
 import com.wrights.drone.HangarOps;
+import com.wrights.dig.DigMode;
 import com.wrights.drone.Loadout;
+import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightModules;
 import com.wrights.drone.Wrightports;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
@@ -56,6 +61,7 @@ import com.wrights.menu.ResearchLabMenu;
 import com.wrights.menu.WrightportMenu;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.UpgradePayloads;
+import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
 /** The game opens a block's screen another way in Spectator. The screen must open there too, and only be looked at. */
@@ -311,5 +317,105 @@ public final class WrightsGameTestsSpectator {
     @GameTest(template = "test_empty")
     public static void aSpectatorAsksForNoMoreWrights(GameTestHelper helper) {
         crewMessage(helper, (unit, job) -> new BlueprintPayloads.SetJobQuota(job.id(), 2), (unit, job) -> job.crewQuota() == 2);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorFetchesNoModule(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
+            helper.setBlock(AT, Blocks.AIR);
+            WrightportBlockEntity port = port(helper);
+            port.setSwarm(crew());
+            Guest guest = Guest.join(helper, mode);
+            boolean may = mode == GameType.SURVIVAL;
+            try {
+                ServerPlayer player = guest.player();
+                port.assignOwner(player.getUUID(), "Guest");
+                for (ResearchNode node : ResearchNode.values()) {
+                    ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+                }
+                ItemStack module = new ItemStack(ModItems.FORTUNE_MODULE_1.get());
+                player.getInventory().setItem(20, module.copy());
+                guest.send(new UpgradePayloads.WrightModuleFetch(CraftDeliveries.Hangar.placed(player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(AT)),
+                        port.swarm().units().getFirst().id(), ModuleSlot.MINING, module.copy()));
+                helper.assertTrue(WrightModules.of(port.swarm().units().getFirst()).in(ModuleSlot.MINING).isEmpty() != may, mode + " put a module in: " + !may);
+                helper.assertTrue(player.getInventory().getItem(20).isEmpty() == may, mode + " has " + player.getInventory().getItem(20));
+            } finally {
+                guest.leave();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorCopiesAndSavesNothing(GameTestHelper helper) {
+        helper.setBlock(AT, Blocks.STONE);
+        BlockPos at = helper.absolutePos(AT);
+        Guest guest = Guest.join(helper, GameType.SURVIVAL);
+        ServerPlayer player = guest.player();
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        Runnable check = () -> {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+            ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.BLUEPRINTS);
+            BlueprintActions.startCapture(player);
+            BlueprintActions.pick(player, at, BlueprintPayloads.CapturePick.BOX_BEGIN);
+            BlueprintActions.pick(player, at, BlueprintPayloads.CapturePick.BOX_COMMIT);
+            player.setGameMode(GameType.SPECTATOR);
+            guest.send(new BlueprintPayloads.QuickCopy(true, false, false, false, false));
+            helper.assertTrue(BlueprintSessions.get(player).mode() == BlueprintSessions.Mode.CAPTURE, "A spectator copied");
+            player.setGameMode(GameType.SURVIVAL);
+            guest.send(new BlueprintPayloads.QuickCopy(true, false, false, false, false));
+            helper.assertTrue(BlueprintSessions.get(player).mode() != BlueprintSessions.Mode.CAPTURE, "A player could not copy");
+        };
+        leaveOnError(guest, check);
+        helper.runAfterDelay(10, () -> {
+            leaveOnError(guest, () -> {
+                helper.assertTrue(BlueprintSessions.get(player).copyInHand(), "No copy in hand");
+                player.setGameMode(GameType.SPECTATOR);
+                guest.send(new BlueprintPayloads.KeepCopy());
+                helper.assertTrue(!BlueprintSessions.get(player).copy().saved(), "A spectator saved a blueprint");
+                player.setGameMode(GameType.SURVIVAL);
+                guest.send(new BlueprintPayloads.KeepCopy());
+                helper.assertTrue(BlueprintSessions.get(player).copy().saved(), "A player could not save");
+            });
+            guest.leave();
+            helper.succeed();
+        });
+    }
+
+    private static void leaveOnError(Guest guest, Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException e) {
+            guest.leave();
+            throw e;
+        }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorHarvestsNothing(GameTestHelper helper) {
+        BlockPos bud = helper.absolutePos(AT);
+        for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
+            helper.setBlock(AT, Blocks.BUDDING_AMETHYST);
+            helper.setBlock(AT.above(), Blocks.AMETHYST_CLUSTER);
+            Guest guest = Guest.join(helper, mode);
+            ServerPlayer player = guest.player();
+            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            try {
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+                for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {
+                    ResearchLedger.get(player.getServer()).finish(player.getUUID(), node);
+                }
+                ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+                Swarm.write(port, crew());
+                WrightsGameTestsCarryFollow.wear(player, port);
+                guest.send(new BlueprintPayloads.HarvestArea(bud, bud.above(), DigMode.VOID, 0));
+                int jobs = library.jobsFor(player.getUUID()).size();
+                helper.assertTrue(jobs == (mode == GameType.SURVIVAL ? 1 : 0), mode + " started " + jobs + " jobs");
+            } finally {
+                List.copyOf(library.jobsFor(player.getUUID())).forEach(library::removeJob);
+                guest.leave();
+            }
+        }
+        helper.succeed();
     }
 }

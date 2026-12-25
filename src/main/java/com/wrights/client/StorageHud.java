@@ -22,13 +22,44 @@ final class StorageHud {
     private StorageHud() {
     }
 
+    /** Where the roles and the head over them go on the canvas. */
+    record Places(float scale, float row, float head) {
+        /** Bottom of the line under a role's name. */
+        float rowBottom() {
+            return row + RADIUS * HoldMenuLayout.SQUASH + 18;
+        }
+
+        float headTop() {
+            return head - 20;
+        }
+
+        float headBottom() {
+            return head + 24;
+        }
+    }
+
+    /** @param bars how high the hearts and the other bars at the bottom stand, in GUI pixels */
+    static Places places(int guiW, int guiH, int bars) {
+        float scale = Math.min(1F, Math.min(guiW / (float) HoldMenuLayout.WIDTH, guiH / (float) HoldMenuLayout.HEIGHT));
+        float under = RADIUS * HoldMenuLayout.SQUASH + 18;
+        float row = Math.min(ROW_Y, HoldMenuLayout.HEIGHT - (bars + 1) / scale - under);
+        float head = row - (ROW_Y - HEAD_Y);
+        // The head goes over what is aimed at, not on it.
+        float aim = HoldMenuLayout.HEIGHT - guiH / 2F / scale;
+        if (head - 20 < aim + 8 && head + 24 > aim - 8) {
+            head = aim - 8 - 24;
+        }
+        return new Places(scale, row, head);
+    }
+
     /** False when no chest is looked at, and the ordinary lines of the task show instead. */
     static boolean draw(GuiGraphics graphics, Minecraft minecraft) {
         BlockPos pos = StorageTool.aimed(minecraft);
         if (pos == null) {
             return false;
         }
-        float scale = Math.min(1F, Math.min(graphics.guiWidth() / (float) HoldMenuLayout.WIDTH, graphics.guiHeight() / (float) HoldMenuLayout.HEIGHT));
+        Places places = places(graphics.guiWidth(), graphics.guiHeight(), Math.max(minecraft.gui.leftHeight, minecraft.gui.rightHeight));
+        float scale = places.scale();
         graphics.flush();
         graphics.pose().pushPose();
         graphics.pose().translate((graphics.guiWidth() - HoldMenuLayout.WIDTH * scale) / 2F, graphics.guiHeight() - HoldMenuLayout.HEIGHT * scale, 0F);
@@ -43,7 +74,7 @@ final class StorageHud {
         StorageClicks.Aim aim = StorageTool.aim(minecraft.level, pos);
         // What wrights do with a chest of the picked role, in one sentence, over what the buttons do now.
         Component tip = pick.role() == null ? null : Component.translatable("hud.wrights.storage_role_tip_" + pick.role().id());
-        head(draw, middle, block, tag, fixed != null, tip, hint(pick, aim, block));
+        head(draw, middle, places.head(), block, tag, fixed != null, tip, hint(pick, aim, block));
         ChestRole[] roles = StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
@@ -51,9 +82,9 @@ final class StorageHud {
             ChestRole role = roles[i];
             // The roles a chest of the mod's own cannot have are dimmed, not locked: there is nothing to unlock.
             boolean dimmed = fixed != null && role != fixed;
-            draw.platform(x, ROW_Y, RADIUS, selected && !dimmed, dimmed);
-            draw.hologram(StorageTool.icon(role), x, ROW_Y, 0.55F, selected && !dimmed, dimmed, i);
-            float nameY = ROW_Y + RADIUS * HoldMenuLayout.SQUASH + 7;
+            draw.platform(x, places.row(), RADIUS, selected && !dimmed, dimmed);
+            draw.hologram(StorageTool.icon(role), x, places.row(), 0.55F, selected && !dimmed, dimmed, i);
+            float nameY = places.row() + RADIUS * HoldMenuLayout.SQUASH + 7;
             draw.centered(Component.translatable(StorageTool.nameKey(role)), x, nameY, STEP - 4, 1F,
                     dimmed ? HoloStyle.MUTED : selected ? HoloStyle.TEXT : StorageTool.color(role));
             // A line under the role the chest has now.
@@ -68,7 +99,7 @@ final class StorageHud {
     }
 
     /** "Looking at: Chest", and under it what the chest is tagged as. */
-    private static void head(HoloDraw draw, float middle, Component block, StoragePayloads.TagView tag, boolean builtIn, @javax.annotation.Nullable Component tip, Component hint) {
+    private static void head(HoloDraw draw, float middle, float y, Component block, StoragePayloads.TagView tag, boolean builtIn, @javax.annotation.Nullable Component tip, Component hint) {
         Component looking = Component.translatable("hud.wrights.storage_looking", block);
         MutableComponent now = Component.translatable(StorageTool.nameKey(tag == null ? null : tag.role()));
         Component summary = tag == null ? null : StorageTool.summary(tag);
@@ -80,15 +111,15 @@ final class StorageHud {
         }
         float width = Math.min(440F, Math.max(tip == null ? 0 : draw.font.width(tip), Math.max(draw.font.width(hint), Math.max(draw.font.width(looking), draw.font.width(now)))) + 16F);
         float lift = tip == null ? 0F : 10F;
-        draw.framed(middle - width / 2, HEAD_Y - 10 - lift, width, 34 + lift, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
+        draw.framed(middle - width / 2, y - 10 - lift, width, 34 + lift, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
         draw.graphics.flush();
-        draw.centered(looking, middle, HEAD_Y - 7 - lift, width - 10, 1F, HoloStyle.TEXT);
-        draw.centered(now, middle, HEAD_Y + 3 - lift, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
+        draw.centered(looking, middle, y - 7 - lift, width - 10, 1F, HoloStyle.TEXT);
+        draw.centered(now, middle, y + 3 - lift, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
         if (tip != null) {
-            draw.centered(tip, middle, HEAD_Y + 3, width - 10, 1F, HoloStyle.LIGHT_CYAN);
+            draw.centered(tip, middle, y + 3, width - 10, 1F, HoloStyle.LIGHT_CYAN);
         }
         // What the buttons do right now.
-        draw.centered(hint, middle, HEAD_Y + 13, width - 10, 1F, HoloStyle.TEXT);
+        draw.centered(hint, middle, y + 13, width - 10, 1F, HoloStyle.TEXT);
     }
 
     /** The line that names the buttons for what is picked and looked at. */

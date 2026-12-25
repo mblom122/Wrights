@@ -260,6 +260,9 @@
 
 ### Fixes
 
+- The help lines over the hotbar are no longer cut on a small screen: a long line goes on below. "Changed to …" and the Ctrl help no longer run in behind the hotbar.
+- With the Storage tool, the names of the roles stand over your hearts, and the box with the chest's name no longer lies on what you aim at.
+- In Spectator you can no longer put a module in a wright from the module list, copy to paste, keep that copy as a blueprint or start a harvest.
 - The lesson card and the list of controls no longer lie on top of each other.
 - A Research Lab, a Basic Research Lab or a Wrightport no longer crashes the game when you open it in Spectator. You can look at the screen there, but not change anything in it. In Spectator you cannot move wrights between jobs either.
 - Dedicated servers can start without loading the client configuration. The client no longer forces the game window into focus on startup.

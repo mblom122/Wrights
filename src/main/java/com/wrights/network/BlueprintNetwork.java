@@ -30,7 +30,7 @@ public final class BlueprintNetwork {
     private BlueprintNetwork() {
     }
 
-    /** A message that changes a port or its wrights. The game stops a spectator's clicks in a screen, but not these. */
+    /** A message that changes something: a port, its wrights, a blueprint or a job. The game stops a spectator's clicks in a screen, but not these. */
     private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> void change(PayloadRegistrar registrar,
             net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<T> type,
             net.minecraft.network.codec.StreamCodec<? super net.minecraft.network.RegistryFriendlyByteBuf, T> codec,
@@ -68,9 +68,9 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.CapturePick.TYPE, BlueprintPayloads.CapturePick.STREAM_CODEC, BlueprintNetwork::pick);
         registrar.playToServer(BlueprintPayloads.CaptureConfirm.TYPE, BlueprintPayloads.CaptureConfirm.STREAM_CODEC, BlueprintNetwork::confirm);
         registrar.playToServer(BlueprintPayloads.CaptureCancel.TYPE, BlueprintPayloads.CaptureCancel.STREAM_CODEC, BlueprintNetwork::cancel);
-        registrar.playToServer(BlueprintPayloads.QuickCopy.TYPE, BlueprintPayloads.QuickCopy.STREAM_CODEC, BlueprintNetwork::quickCopy);
+        change(registrar, BlueprintPayloads.QuickCopy.TYPE, BlueprintPayloads.QuickCopy.STREAM_CODEC, BlueprintNetwork::quickCopy);
         registrar.playToServer(BlueprintPayloads.CopyBack.TYPE, BlueprintPayloads.CopyBack.STREAM_CODEC, BlueprintNetwork::copyBack);
-        registrar.playToServer(BlueprintPayloads.KeepCopy.TYPE, BlueprintPayloads.KeepCopy.STREAM_CODEC, BlueprintNetwork::keepCopy);
+        change(registrar, BlueprintPayloads.KeepCopy.TYPE, BlueprintPayloads.KeepCopy.STREAM_CODEC, BlueprintNetwork::keepCopy);
         registrar.playToClient(BlueprintPayloads.CopyHeld.TYPE, BlueprintPayloads.CopyHeld.STREAM_CODEC, BlueprintNetwork::clientCopyHeld);
         registrar.playToServer(BlueprintPayloads.Resume.TYPE, BlueprintPayloads.Resume.STREAM_CODEC, BlueprintNetwork::resume);
         registrar.playToServer(BlueprintPayloads.DeleteBlueprint.TYPE, BlueprintPayloads.DeleteBlueprint.STREAM_CODEC, BlueprintNetwork::delete);
@@ -85,7 +85,7 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.MirrorPlace.TYPE, BlueprintPayloads.MirrorPlace.STREAM_CODEC, BlueprintNetwork::mirrorPlace);
         registrar.playToServer(BlueprintPayloads.MirrorMine.TYPE, BlueprintPayloads.MirrorMine.STREAM_CODEC, BlueprintNetwork::mirrorMine);
         registrar.playToServer(BlueprintPayloads.MineArea.TYPE, BlueprintPayloads.MineArea.STREAM_CODEC, BlueprintNetwork::mineArea);
-        registrar.playToServer(BlueprintPayloads.HarvestArea.TYPE, BlueprintPayloads.HarvestArea.STREAM_CODEC, BlueprintNetwork::harvestArea);
+        change(registrar, BlueprintPayloads.HarvestArea.TYPE, BlueprintPayloads.HarvestArea.STREAM_CODEC, BlueprintNetwork::harvestArea);
         registrar.playToServer(BlueprintPayloads.MineStairs.TYPE, BlueprintPayloads.MineStairs.STREAM_CODEC, BlueprintNetwork::mineStairs);
         registrar.playToServer(BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
         registrar.playToServer(BlueprintPayloads.MineOres.TYPE, BlueprintPayloads.MineOres.STREAM_CODEC, BlueprintNetwork::mineOres);
@@ -119,7 +119,7 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.PortItemClick.TYPE, BlueprintPayloads.PortItemClick.STREAM_CODEC, BlueprintNetwork::portItemClick);
         registrar.playToServer(BlueprintPayloads.PlacedPortsAsk.TYPE, BlueprintPayloads.PlacedPortsAsk.STREAM_CODEC, BlueprintNetwork::placedPortsAsk);
         registrar.playToServer(UpgradePayloads.Ask.TYPE, UpgradePayloads.Ask.STREAM_CODEC, BlueprintNetwork::upgradeAsk);
-        registrar.playToServer(UpgradePayloads.WrightModuleFetch.TYPE, UpgradePayloads.WrightModuleFetch.STREAM_CODEC, BlueprintNetwork::wrightModuleFetch);
+        change(registrar, UpgradePayloads.WrightModuleFetch.TYPE, UpgradePayloads.WrightModuleFetch.STREAM_CODEC, BlueprintNetwork::wrightModuleFetch);
         registrar.playToServer(UpgradePayloads.ModulesAsk.TYPE, UpgradePayloads.ModulesAsk.STREAM_CODEC, BlueprintNetwork::modulesAsk);
         registrar.playToServer(UpgradePayloads.AwayAsk.TYPE, UpgradePayloads.AwayAsk.STREAM_CODEC, BlueprintNetwork::awayAsk);
         change(registrar, UpgradePayloads.RecallAsk.TYPE, UpgradePayloads.RecallAsk.STREAM_CODEC, BlueprintNetwork::recallAsk);
