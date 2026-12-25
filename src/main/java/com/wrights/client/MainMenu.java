@@ -119,11 +119,14 @@ final class MainMenu {
     private static MenuPage made(String name) {
         return switch (name) {
             case "build" -> new ToolPage(name, HoldMenuTree.lastBuild(), HoldMenuTree::build, MainMenu::open);
-            case "place", "shape", "copy", "swap", "mirror" -> new ToolPage("build", name, HoldMenuTree::build, MainMenu::open);
-            case "dig" -> new ToolPage(name, ToolViews.id(MineTool.style()), HoldMenuTree::build, MainMenu::open);
+            case "place", "shape", "copy", "swap", "mirror", "carry" -> new ToolPage("build", name, HoldMenuTree::build, MainMenu::open);
+            case "dig" -> new ToolPage(name, ToolViews.id(HoldMenuTree.lastDig()), HoldMenuTree::build, MainMenu::open);
             case "blueprints" -> new BlueprintsPage(new PlanShelf(PacketDistributor::sendToServer), PlanActions::lock, new PlanActions());
-            case "wrights", "jobs" -> JobsPage.live();
+            case "wrights" -> CrewPage.live(CrewPage.View.WRIGHTS);
+            case "jobs" -> JobsPage.live();
             case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
+            case "routines" -> RoutinesPage.live();
+            case "harvest" -> RoutineTabs.harvest();
             case "settings" -> settings();
             case "research" -> new ResearchPage(ResearchPage::found);
             case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries);

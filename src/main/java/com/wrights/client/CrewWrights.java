@@ -37,6 +37,18 @@ final class CrewWrights {
         return game == null || game.player == null ? List.of() : WrightHomes.nearby(game.player).units();
     };
 
+    /** Your own ports near you, the closest first. Swapped in tests. */
+    static Supplier<List<WrightHomes.Port>> ports = () -> {
+        Minecraft game = Minecraft.getInstance();
+        return game == null || game.player == null ? List.of() : WrightHomes.nearby(game.player).ports();
+    };
+
+    /** The places for modules the player sees on a wright, with what is in them. Swapped in tests. */
+    static java.util.function.Function<Swarm.Unit, List<WrightModuleRow.Place>> modules = unit -> {
+        Minecraft game = Minecraft.getInstance();
+        return game == null ? List.of() : WrightModuleRow.of(game.player, com.wrights.drone.WrightModules.of(unit));
+    };
+
     private CrewWrights() {
     }
 

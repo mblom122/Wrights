@@ -528,9 +528,12 @@ public final class WrightHomes {
         return level == player.level() ? findNearby(player, id) : null;
     }
 
-    /** Wrights in the worn port and in placed wrightports within {@link #BLOCK_RANGE}, kept when {@code include} says so. */
-    /** The wrights of a player's worn port and of the ports near them, and the energy in those ports. */
-    public record Nearby(List<Swarm.Unit> units, long energy, long capacity) {
+    /** A placed port and what is in it. */
+    public record Port(BlockPos pos, net.minecraft.network.chat.Component name, Swarm swarm) {
+    }
+
+    /** The wrights of a player's worn port and of the ports near them, the energy in those ports, and the placed ones by themselves. */
+    public record Nearby(List<Swarm.Unit> units, long energy, long capacity, List<Port> ports) {
         /** -1 without a port. */
         public int energyPercent() {
             return capacity <= 0 ? -1 : (int) Math.min(100, energy * 100 / capacity);
@@ -542,6 +545,7 @@ public final class WrightHomes {
         net.minecraft.world.item.ItemStack worn = Wrightports.worn(player);
         long energy = worn.isEmpty() ? 0 : com.wrights.energy.PortEnergy.itemStored(worn);
         long capacity = worn.isEmpty() ? 0 : com.wrights.energy.PortEnergy.itemCapacity(worn);
+        List<Port> ports = new ArrayList<>();
         BlockPos center = player.blockPosition();
         int chunks = SectionPos.blockToSectionCoord(BLOCK_RANGE) + 1;
         for (int x = -chunks; x <= chunks; x++) {
@@ -557,15 +561,18 @@ public final class WrightHomes {
                     if (entity instanceof WrightportBlockEntity port && ownedBy(port, player) && Math.abs(pos.getX() - center.getX()) <= BLOCK_RANGE
                             && Math.abs(pos.getY() - center.getY()) <= 8 && Math.abs(pos.getZ() - center.getZ()) <= BLOCK_RANGE) {
                         units.addAll(port.swarm().units());
+                        ports.add(new Port(pos, port.title(), port.swarm()));
                         energy += port.energyStored();
                         capacity += port.energyCapacity();
                     }
                 }
             }
         }
-        return new Nearby(List.copyOf(units), energy, capacity);
+        ports.sort(java.util.Comparator.comparingDouble(port -> port.pos().distSqr(center)));
+        return new Nearby(List.copyOf(units), energy, capacity, List.copyOf(ports));
     }
 
+    /** Wrights in the worn port and in placed wrightports within {@link #BLOCK_RANGE}, kept when {@code include} says so. */
     public static int countUnits(Player player, Predicate<UUID> include) {
         int count = 0;
         if (player == null) {

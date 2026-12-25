@@ -12,7 +12,9 @@ import java.util.function.Supplier;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
@@ -20,6 +22,9 @@ import net.minecraft.util.Mth;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
+import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightTier;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
 import com.wrights.network.CrewPayloads;
@@ -30,20 +35,21 @@ final class CrewPage implements MenuPage {
         WRIGHTS, JOBS, TABLE
     }
 
-    private static final Area LIST = new Area(24, 56, 226, 166);
+    private static final Area LIST = new Area(24, 54, 226, 168);
     private static final Area SIDE = new Area(266, 54, 190, 168);
-    private static final Area MOVES = new Area(272, 138, 172, 80);
-    private static final Area PICK = new Area(196, 72, 260, 132);
-    private static final Area TABLE = new Area(24, 78, 432, 128);
+    private static final Area MOVES = new Area(272, 139, 172, 79);
+    private static final Area PICK = new Area(196, 54, 260, 148);
+    private static final Area TABLE = new Area(24, 62, 432, 144);
     private static final int NAME_W = 104;
     private static final int COLUMN_W = 53;
     private static final int TABLE_ROW = 20;
     /** So many kinds of job at a time in the table. A click shows the next ones. */
     private static final int COLUMNS = 6;
-    private static final Area KINDS = new Area(24, 56, 162, 166);
+    private static final Area KINDS = new Area(24, 38, 162, 184);
     private static final int KIND_ROW = 28;
-    private static final Area MAY = new Area(272, 138, 172, 60);
-    private static final int ROW = 24;
+    private static final Area MAY = new Area(272, 139, 172, 59);
+    private static final int ROW = 28;
+    private static final int HEAD = 17;
     private static final int MOVE_ROW = 19;
 
     private final Consumer<CustomPacketPayload> send;
@@ -58,13 +64,19 @@ final class CrewPage implements MenuPage {
     private int kindScroll;
     private int mayScroll;
     private int tablePage;
-    /** What was looked at last, also after the page has been closed. */
-    private static View view = View.WRIGHTS;
+    private View view = View.WRIGHTS;
+    /** The kind looked at last, also after the page has been closed. */
     private static JobType kind = JobType.BUILD;
     /** Tests and pictures put more in, to see that there is room for them. */
     static List<JobType> kinds = JobType.SHOWN;
-    /** The wright's card shows what it may do, or where it can go now. */
-    private boolean goes;
+    /** What the wright's card shows: its modules, the jobs it may do, or where it can go now. */
+    private enum Card {
+        MODULES, MAY, GOES
+    }
+
+    private Card card = Card.MODULES;
+    /** The wrights in the ports nearby are shown, and not those in the port the player wears. */
+    private boolean near;
     private final CrewPicker picker = new CrewPicker();
 
     CrewPage(Consumer<CustomPacketPayload> send, Supplier<Component> lock) {
@@ -72,9 +84,13 @@ final class CrewPage implements MenuPage {
         this.lock = lock;
     }
 
+    static CrewPage live(View view) {
+        return new CrewPage(net.neoforged.neoforge.network.PacketDistributor::sendToServer, PlanActions::carries).on(view, kind);
+    }
+
     @Override
     public Component title() {
-        return Component.translatable("menu.wrights.jobs_title");
+        return WrightsTabs.title();
     }
 
     @Override
@@ -84,7 +100,7 @@ final class CrewPage implements MenuPage {
 
     /** The same page on one kind of job. */
     CrewPage on(View view, JobType kind) {
-        CrewPage.view = view;
+        this.view = view;
         CrewPage.kind = kind;
         return this;
     }
@@ -96,11 +112,11 @@ final class CrewPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        JobsPage.tabs(parts, JobsPage.Tab.CREW, frame);
-        for (View each : View.values()) {
-            String key = each.name().toLowerCase(java.util.Locale.ROOT);
-            parts.button("view/" + key, new Area(24 + each.ordinal() * 76, 34, 74, 16), Component.translatable("menu.wrights.crew_view_" + key), view == each, () -> view = each);
-        }
+        WrightsTabs.add(parts, switch (view) {
+            case WRIGHTS -> WrightsTabs.INFO;
+            case JOBS -> WrightsTabs.WHO;
+            case TABLE -> WrightsTabs.TABLE;
+        }, frame);
         switch (view) {
             case WRIGHTS -> wrights(parts);
             case JOBS -> jobs(parts);
@@ -135,7 +151,7 @@ final class CrewPage implements MenuPage {
         }
         parts.clip(null);
         CrewChoice now = CrewState.choice(kind);
-        parts.text(new Area(PICK.x(), 58, PICK.w(), 10), CrewWrights.question(kind), 1.1F, HoloStyle.TEXT);
+        parts.text(new Area(PICK.x(), 40, PICK.w(), 10), CrewWrights.question(kind), 1.1F, HoloStyle.TEXT);
         picker.parts(parts, PICK, now, choice -> set(kind, choice), lock.get());
         parts.toggle("ask", new Area(PICK.x(), 206, PICK.w(), 16), Component.translatable("menu.wrights.crew_ask"), now.ask(), () -> set(kind, now.withAsk(!now.ask())))
                 .lock(lock.get()).tip(Component.translatable("menu.wrights.crew_ask_tip"));
@@ -159,11 +175,11 @@ final class CrewPage implements MenuPage {
         List<JobType> shown = kinds.subList(tablePage * COLUMNS, Math.min(kinds.size(), (tablePage + 1) * COLUMNS));
         if (pages > 1) {
             boolean last = tablePage == pages - 1;
-            parts.button("more", new Area(24, 54, NAME_W - 8, 20), Component.translatable(last ? "menu.wrights.crew_table_first" : "menu.wrights.crew_table_more"), false, () -> tablePage = last ? 0 : tablePage + 1);
+            parts.button("more", new Area(24, 38, NAME_W - 8, 20), Component.translatable(last ? "menu.wrights.crew_table_first" : "menu.wrights.crew_table_more"), false, () -> tablePage = last ? 0 : tablePage + 1);
         }
         for (int i = 0; i < shown.size(); i++) {
             JobType type = shown.get(i);
-            parts.add("head/" + type.id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, 54, COLUMN_W - 2, 23), (draw, at, hover) -> {
+            parts.add("head/" + type.id(), new Area(TABLE.x() + NAME_W + i * COLUMN_W, 38, COLUMN_W - 2, 23), (draw, at, hover) -> {
                 draw.icon(CrewWrights.icon(type) + "_c", at.x() + at.w() / 2F - 8, at.y(), 16, 13, 1F);
                 draw.centered(CrewWrights.name(type), at.x() + at.w() / 2F, at.y() + 14, at.w(), 0.8F, HoloStyle.LIGHT_CYAN);
             }).tip(CrewWrights.name(type).copy().append("\n").append(CrewPicker.brief(CrewState.choice(type))));
@@ -203,37 +219,87 @@ final class CrewPage implements MenuPage {
 
     // ------------------------------------------------------------------ the wrights
 
-    private void wrights(MenuParts parts) {
-        List<JobCrew.Wright> wrights = new ArrayList<>(JobCrew.all());
-        wrights.sort(Comparator.comparing(wright -> wright.job() != null));
-        long free = wrights.stream().filter(wright -> wright.job() == null).count();
-        parts.text(new Area(266, 39, 190, 9), wrights.isEmpty() ? Component.translatable("menu.wrights.front_none") : Component.translatable("menu.wrights.jobs_free", free, wrights.size()), 0.9F, HoloStyle.LIGHT_CYAN);
-        int content = wrights.size() * ROW - 2;
-        scroll = Mth.clamp(scroll, 0, Math.max(0, content - LIST.h()));
-        parts.scroll(LIST, content, scroll, ROW, value -> scroll = value);
-        for (int i = 0; i < wrights.size(); i++) {
-            JobCrew.Wright wright = wrights.get(i);
-            int y = LIST.y() + i * ROW - scroll;
-            if (y + ROW <= LIST.y() || y >= LIST.y() + LIST.h()) {
-                continue;
-            }
-            Component doing = wright.job() == null ? Component.translatable("menu.wrights.crew_is_free") : Component.translatable("screen.wrights.drone_on_other", wright.job().name());
-            parts.add("wright/" + wright.id(), new Area(LIST.x(), y, LIST.w() - 2, ROW - 2), (draw, at, hover) -> {
-                draw.button(at.x(), at.y(), at.w(), at.h(), wright.id().equals(chosen), hover);
-                draw.text(wright.name(), at.x() + 7, at.y() + 3, 140, 0.9F, HoloStyle.TEXT);
-                draw.text(doing, at.x() + 7, at.y() + 13, at.w() - 14, 0.75F, wright.job() == null ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN);
-                if (wright.tierName() != null) {
-                    float wide = Math.min(60, draw.font.width(wright.tierName()) * 0.8F);
-                    draw.text(wright.tierName(), at.x() + at.w() - 7 - wide, at.y() + 4, wide, 0.8F, HoloStyle.MUTED);
-                }
-            }).click(() -> {
-                chosen = wright.id();
-                moveScroll = 0;
-            });
+    /** @param port where it lives, or null for the port the player wears */
+    private record Row(Swarm.Unit unit, Component name, @Nullable BlockPos port) {
+        UUID id() {
+            return unit.id();
         }
-        parts.clip(null);
+
+        int tier() {
+            return WrightTier.clamp(unit.rotor());
+        }
+
+        @Nullable
+        JobLine job() {
+            return JobCrew.jobOf(unit.id());
+        }
+
+        WrightStatus status() {
+            WrightStatus status = WrightStatus.of(unit.id(), unit.parts().complete());
+            // It is on its way out, or waits in its port for its turn on the job.
+            return status == WrightStatus.READY && job() != null ? WrightStatus.WAITING : status;
+        }
+
+        /** One word, and the job when it has one. */
+        Component state() {
+            JobLine job = job();
+            return job == null ? status().text() : Component.translatable("menu.wrights.wrights_on_job", status().text(), job.name());
+        }
+    }
+
+    /** The ready ones first. */
+    private static List<Row> rows(Swarm swarm, @Nullable BlockPos port) {
+        List<Row> rows = new ArrayList<>();
+        for (int i = 0; i < swarm.units().size(); i++) {
+            Swarm.Unit unit = swarm.units().get(i);
+            rows.add(new Row(unit, unit.title(i + 1), port));
+        }
+        rows.sort(Comparator.comparing(row -> row.status() != WrightStatus.READY));
+        return rows;
+    }
+
+    private void wrights(MenuParts parts) {
+        List<Row> yours = rows(JobCrew.worn.get(), null);
+        List<WrightHomes.Port> ports = CrewWrights.ports.get();
+        List<Row> theirs = new ArrayList<>();
+        ports.forEach(port -> theirs.addAll(rows(port.swarm(), port.pos())));
+        parts.button("yours", new Area(24, 34, 112, 17), Component.translatable("menu.wrights.wrights_yours", yours.size()), !near, () -> look(false)).tip(Component.translatable("menu.wrights.wrights_yours_tip"));
+        parts.button("near", new Area(138, 34, 112, 17), Component.translatable("menu.wrights.wrights_near", ports.size()), near, () -> look(true)).tip(Component.translatable("menu.wrights.wrights_near_tip"));
+        List<Row> shown = near ? theirs : yours;
+        long ready = shown.stream().filter(row -> row.status() == WrightStatus.READY).count();
+        if (!shown.isEmpty()) {
+            parts.text(new Area(266, 39, 190, 9), Component.translatable("menu.wrights.jobs_free", ready, shown.size()), 0.9F, HoloStyle.LIGHT_CYAN);
+        }
+        if (near ? ports.isEmpty() : yours.isEmpty()) {
+            parts.wrapped(new Area(LIST.x() + 10, 110, LIST.w() - 20, 40), Component.translatable(near ? "menu.wrights.wrights_none_near" : "menu.wrights.wrights_none_worn"), 1F, HoloStyle.MUTED);
+        } else {
+            int content = shown.size() * ROW - 2;
+            for (WrightHomes.Port port : near ? ports : List.<WrightHomes.Port>of()) {
+                content += HEAD + (port.swarm().units().isEmpty() ? 12 : 0);
+            }
+            scroll = Mth.clamp(scroll, 0, Math.max(0, content - LIST.h()));
+            parts.scroll(LIST, content, scroll, ROW, value -> scroll = value);
+            int y = LIST.y() - scroll;
+            if (near) {
+                for (WrightHomes.Port port : ports) {
+                    y = head(parts, port, y);
+                    for (Row row : theirs) {
+                        if (port.pos().equals(row.port())) {
+                            row(parts, row, y);
+                            y += ROW;
+                        }
+                    }
+                }
+            } else {
+                for (Row row : yours) {
+                    row(parts, row, y);
+                    y += ROW;
+                }
+            }
+            parts.clip(null);
+        }
         parts.panel(SIDE, HoloStyle.INNER_EDGE);
-        JobCrew.Wright one = wrights.stream().filter(wright -> wright.id().equals(chosen)).findFirst().orElse(null);
+        Row one = shown.stream().filter(row -> row.id().equals(chosen)).findFirst().orElse(null);
         if (one == null) {
             parts.wrapped(new Area(SIDE.x() + 8, 110, SIDE.w() - 16, 40), Component.translatable("screen.wrights.roster_pick"), 1F, HoloStyle.MUTED);
         } else {
@@ -241,7 +307,66 @@ final class CrewPage implements MenuPage {
         }
     }
 
-    private void side(MenuParts parts, JobCrew.Wright wright) {
+    private void look(boolean near) {
+        this.near = near;
+        scroll = 0;
+    }
+
+    private static boolean shows(int y, int h) {
+        return y + h > LIST.y() && y < LIST.y() + LIST.h();
+    }
+
+    /** The name of a port over its wrights. @return where they start */
+    private static int head(MenuParts parts, WrightHomes.Port port, int y) {
+        Minecraft game = Minecraft.getInstance();
+        String dimension = game == null || game.level == null ? "" : game.level.dimension().location().toString();
+        int blocks = game == null || game.player == null ? 0 : (int) Math.round(Math.sqrt(port.pos().distToCenterSqr(game.player.position())));
+        if (shows(y, HEAD - 3)) {
+            boolean marked = WrightsClientState.portMarked(dimension, port.pos());
+            Component title = Component.translatable("menu.wrights.wrights_port_away", port.name(), blocks);
+            parts.add("port/" + port.pos().toShortString(), new Area(LIST.x(), y, LIST.w() - 6, HEAD - 3), (draw, at, hover) ->
+                    draw.text(draw.cut(title.getString(), at.w() - 6, 0.9F), at.x() + 3, at.y() + 4, at.w() - 6, 0.9F, marked ? 0xFFF2D48A : hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN))
+                    .click(() -> WrightsClientState.togglePortMark(dimension, port.pos()))
+                    .tip(title.copy().append("\n").append(JobCrew.at(port.pos())).append("\n").append(Component.translatable("menu.wrights.wrights_port_tip")));
+        }
+        if (!port.swarm().units().isEmpty()) {
+            return y + HEAD;
+        }
+        if (shows(y + HEAD, 10)) {
+            parts.text(new Area(LIST.x() + 8, y + HEAD, LIST.w() - 16, 9), Component.translatable("menu.wrights.wrights_port_empty"), 0.85F, HoloStyle.MUTED);
+        }
+        return y + HEAD + 12;
+    }
+
+    private void row(MenuParts parts, Row row, int y) {
+        if (!shows(y, ROW)) {
+            return;
+        }
+        WrightStatus status = row.status();
+        boolean ready = status == WrightStatus.READY;
+        Component tier = Component.translatable(WrightTier.nameKey(row.tier()));
+        List<WrightModuleRow.Place> modules = CrewWrights.modules.apply(row.unit()).stream().filter(place -> place.picture() != null).toList();
+        int signs = modules.size() * 15;
+        parts.add("wright/" + row.id(), new Area(LIST.x(), y, LIST.w() - 6, ROW - 2), (draw, at, hover) -> {
+            draw.button(at.x(), at.y(), at.w(), at.h(), row.id().equals(chosen), hover);
+            draw.item(WrightPicture.item(row.unit().parts()), at.x() + 14, at.y() + at.h() / 2F, 20);
+            for (int i = 0; i < modules.size(); i++) {
+                modules.get(i).picture().paint(draw, new Area(at.x() + at.w() - signs + i * 15 - 3, at.y() + 5, 15, 16));
+            }
+            MenuParts.overItems(draw, () -> {
+                float wide = Math.min(46, draw.font.width(tier) * 0.8F);
+                float end = at.x() + at.w() - 6 - signs;
+                draw.text(draw.cut(row.name().getString(), end - wide - 6 - at.x() - 30, 0.9F), at.x() + 30, at.y() + 4, end - wide - 6 - at.x() - 30, 0.9F, ready ? HoloStyle.TEXT : HoloStyle.MUTED);
+                draw.text(tier, end - wide, at.y() + 5, wide, 0.8F, WrightTier.textColor(row.tier()) | 0xFF000000);
+                draw.text(draw.cut(row.state().getString(), end - at.x() - 30, 0.8F), at.x() + 30, at.y() + 15, end - at.x() - 30, 0.8F, status.color());
+            });
+        }).click(() -> {
+            chosen = row.id();
+            moveScroll = 0;
+        }).tip(row.name().copy().append("\n").append(tier).append("\n").append(row.state()));
+    }
+
+    private void side(MenuParts parts, Row wright) {
         JobLine job = wright.job();
         parts.add("model", new Area(270, 57, 62, 58), (draw, at, hover) -> {
             draw.platform(301, 102, 26, false, false);
@@ -249,11 +374,9 @@ final class CrewPage implements MenuPage {
             AgePage.wright(draw.graphics, Math.max(1, wright.tier()), 301, 87, 44, LightTexture.FULL_BRIGHT);
         });
         parts.name(new Area(336, 60, 114, 10), wright.name(), 1F, HoloStyle.TEXT).tip(wright.name());
-        if (wright.tierName() != null) {
-            parts.text(new Area(336, 71, 114, 9), wright.tierName(), 0.9F, HoloStyle.MUTED);
-        }
-        Component doing = job == null ? Component.translatable("menu.wrights.crew_is_free") : JobCrew.doing(job, wright.id());
-        parts.wrapped(new Area(336, 81, 114, 17), doing, 0.8F, job == null ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN).tip(job == null ? doing : JobCrew.where(job, wright.id()));
+        parts.text(new Area(336, 71, 114, 9), Component.translatable(WrightTier.nameKey(wright.tier())), 0.9F, HoloStyle.MUTED);
+        Component doing = job == null ? wright.status().text() : JobCrew.doing(job, wright.id());
+        parts.wrapped(new Area(336, 81, 114, 17), doing, 0.8F, job == null ? wright.status().color() : HoloStyle.LIGHT_CYAN).tip(job == null ? doing : JobCrew.where(job, wright.id()));
         if (job != null) {
             boolean marked = WrightsClientState.wrightMarked(wright.id());
             boolean visits = JobCrew.visits();
@@ -268,13 +391,47 @@ final class CrewPage implements MenuPage {
                 });
             }
         }
-        parts.button("may", new Area(272, 119, 85, 15), Component.translatable("menu.wrights.crew_may"), !goes, () -> goes = false);
-        parts.button("goes", new Area(359, 119, 85, 15), Component.translatable("menu.wrights.crew_move"), goes, () -> goes = true);
-        if (goes) {
-            moves(parts, wright);
-        } else {
-            may(parts, wright.id());
+        String[] names = {"menu.wrights.wrights_modules", "menu.wrights.crew_may", "menu.wrights.crew_move"};
+        String[] ids = {"modules", "may", "goes"};
+        for (Card each : Card.values()) {
+            parts.button(ids[each.ordinal()], new Area(272 + each.ordinal() * 58, 119, 56, 16), Component.translatable(names[each.ordinal()]), card == each, () -> card = each);
         }
+        switch (card) {
+            case MODULES -> modules(parts, wright);
+            case MAY -> may(parts, wright.id());
+            case GOES -> moves(parts, wright);
+        }
+    }
+
+    /** What is in each place for a module, and the way to its port and its job. */
+    private void modules(MenuParts parts, Row wright) {
+        List<WrightModuleRow.Place> places = CrewWrights.modules.apply(wright.unit());
+        if (places.isEmpty()) {
+            parts.wrapped(new Area(272, 146, 172, 30), Component.translatable("menu.wrights.wrights_modules_closed"), 0.9F, HoloStyle.MUTED);
+        }
+        for (int i = 0; i < places.size(); i++) {
+            WrightModuleRow.Place place = places.get(i);
+            Component slot = Component.translatable(place.slot().nameKey());
+            Component says = place.name() == null ? Component.translatable("menu.wrights.wrights_module_empty", slot) : Component.translatable("menu.wrights.wrights_module_in", slot, place.name());
+            parts.add("place/" + place.slot().id(), new Area(272, 139 + i * 19, 172, 18), (draw, at, hover) -> {
+                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+                if (place.picture() != null) {
+                    place.picture().paint(draw, new Area(at.x() + 1, at.y(), 18, 18));
+                }
+                MenuParts.overItems(draw, () -> draw.text(draw.cut(says.getString(), at.w() - 26, 0.85F), at.x() + 22, at.y() + 6, at.w() - 26, 0.85F, place.name() == null ? HoloStyle.MUTED : HoloStyle.TEXT));
+            }).tip(says);
+        }
+        parts.button("to_port", new Area(272, 200, 85, 18), Component.translatable("menu.wrights.wrights_open_port"), false, () -> {
+            if (frame != null) {
+                frame.open(new HangarPage(HangarPage::live, send, lock).at(wright.port()));
+            }
+        });
+        JobLine job = wright.job();
+        parts.button("to_job", new Area(359, 200, 85, 18), Component.translatable("menu.wrights.wrights_open_job"), false, () -> {
+            if (frame != null && job != null) {
+                frame.open(JobsPage.live().page(job.id()));
+            }
+        }).lock(job == null ? Component.translatable("menu.wrights.wrights_no_job") : null);
     }
 
     /** Its kinds of job, and one click for all of them. */
@@ -301,7 +458,7 @@ final class CrewPage implements MenuPage {
         }).tip(Component.translatable("menu.wrights.crew_all_tip")).lock(lock.get());
     }
 
-    private void moves(MenuParts parts, JobCrew.Wright wright) {
+    private void moves(MenuParts parts, Row wright) {
         JobLine job = wright.job();
         List<JobLine> to = WrightsClientState.jobs.stream().filter(line -> !line.finished() && !line.saving()).toList();
         int content = (to.size() + 1) * MOVE_ROW - 2;
@@ -315,7 +472,7 @@ final class CrewPage implements MenuPage {
         parts.clip(null);
     }
 
-    private void move(MenuParts parts, int row, JobCrew.Wright wright, UUID job, Component label, boolean here) {
+    private void move(MenuParts parts, int row, Row wright, UUID job, Component label, boolean here) {
         parts.button("move/" + job, new Area(MOVES.x(), MOVES.y() + row * MOVE_ROW - moveScroll, MOVES.w() - 2, MOVE_ROW - 2), label, here, () -> {
             if (!here) {
                 send.accept(new BlueprintPayloads.MoveDrone(wright.id(), job));

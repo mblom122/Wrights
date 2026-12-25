@@ -26,18 +26,21 @@ final class FrontPage implements MenuPage {
      * @param held   a controller is in the hand
      * @param energy percent, or -1 without a port
      * @param tier   the best wright's tier, or 0 without one
+     * @param running how many jobs run
      * @param job    the first job that runs, or null
      */
-    record Status(boolean held, int wrights, int busy, int energy, int tier, @Nullable Job job) {
+    record Status(boolean held, int wrights, int busy, int energy, int tier, int running, @Nullable Job job) {
     }
 
     /** The colour of what is new. */
     static final int NEWS = 0xFFFFA62B;
-    private static final int[] PLATFORM_X = {212, 310, 408};
+    private static final int[] PLATFORM_X = {197, 271, 345, 419};
     private static final int PLATFORM_Y = 140;
-    private static final Area CREW = new Area(24, 154, 124, 10);
+    /** The wright itself is the button to the wrights. */
+    private static final Area WRIGHTS = new Area(24, 38, 124, 128);
     private static final Area CARD = new Area(24, 170, 124, 38);
     private static final Area LINE = new Area(160, 184, 296, 10);
+    private static final List<String> ORDER = List.of("build", "dig", "routines");
     private static final String[] BUTTONS = {"blueprints", "research", "hangar", "learn", "settings"};
     private static final String[] ICONS = {"copy", "sphere", "tower", "path", "cube"};
 
@@ -59,14 +62,15 @@ final class FrontPage implements MenuPage {
     static Status look() {
         var player = Minecraft.getInstance().player;
         if (player == null) {
-            return new Status(false, 0, 0, -1, 0, null);
+            return new Status(false, 0, 0, -1, 0, 0, null);
         }
         WrightHomes.Nearby near = WrightHomes.nearby(player);
         int busy = (int) near.units().stream().filter(unit -> !WrightsClientState.wrightFree(unit.id())).count();
         int tier = near.units().stream().mapToInt(unit -> unit.parts().chassis()).max().orElse(0);
         Job job = WrightsClientState.jobs.stream().filter(FrontPage::runs).findFirst()
                 .map(line -> new Job(Component.literal(line.name()), WrightsClientState.percent(line), WrightsClientState.timeLeft(line))).orElse(null);
-        return new Status(ControllerItem.isHeld(player), near.units().size(), busy, near.energyPercent(), tier, job);
+        int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
+        return new Status(ControllerItem.isHeld(player), near.units().size(), busy, near.energyPercent(), tier, running, job);
     }
 
     private static boolean runs(BlueprintPayloads.JobLine job) {
@@ -103,20 +107,37 @@ final class FrontPage implements MenuPage {
     @Override
     public void parts(MenuParts parts) {
         Status now = status.get();
-        parts.add("wright", new Area(30, 50, 112, 100), (draw, at, hover) -> {
-            draw.platform(86, 122, 56, false, now.tier() == 0);
+        MenuParts.Part wrights = parts.add("wrights", WRIGHTS, (draw, at, hover) -> {
+            draw.platform(86, 116, 50, hover, now.tier() == 0);
             draw.graphics.flush();
-            AgePage.wright(draw.graphics, Math.max(1, now.tier()), 86, 96, 92, now.tier() == 0 ? 0x500050 : LightTexture.FULL_BRIGHT);
-        });
-        parts.centered(CREW, crew(now), 1F, now.wrights() == 0 ? HoloStyle.MUTED : HoloStyle.TEXT);
+            AgePage.wright(draw.graphics, Math.max(1, now.tier()), 86, 92, 86, now.tier() == 0 ? 0x500050 : LightTexture.FULL_BRIGHT);
+            MenuParts.overItems(draw, () -> {
+                draw.centered(Component.translatable("hud.wrights.hold_wrights"), 86, 141, at.w(), 1.25F, hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+                draw.centered(crew(now), 86, 156, at.w(), 0.9F, now.wrights() == 0 ? HoloStyle.MUTED : HoloStyle.TEXT);
+            });
+        }).click(() -> open.accept("wrights"));
         job(parts, now);
 
         List<HoldMenu.Entry> entries = tools.get();
-        String over = null;
-        for (int i = 0; i < Math.min(PLATFORM_X.length, entries.size()); i++) {
-            HoldMenu.Entry entry = entries.get(i);
-            MenuParts.Part part = parts.platform(entry.id(), PLATFORM_X[i], PLATFORM_Y, 46, 1.25F, entry.icon(), Component.translatable(entry.labelKey()),
-                    1F, 92, false, i, () -> open.accept(entry.id())).lock(entry.locked() ? Component.translatable(entry.lockedKey()) : null);
+        String over = parts.over(wrights) ? "wrights" : null;
+        MenuParts.Part jobs = parts.platform("jobs", PLATFORM_X[0], PLATFORM_Y, 35, 1F, "parts", Component.translatable("hud.wrights.main_jobs"), 1F, 72, false, 0, () -> open.accept("jobs"));
+        if (parts.over(jobs)) {
+            over = "jobs";
+        }
+        if (now.running() > 0) {
+            parts.add("jobs_running", new Area(PLATFORM_X[0] + 18, PLATFORM_Y - 54, 17, 14), (draw, at, hover) -> MenuParts.overItems(draw, () -> {
+                draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.CYAN, HoloStyle.CYAN, HoloStyle.CYAN);
+                draw.graphics.flush();
+                draw.centered(Component.literal(now.running() > 99 ? "99+" : Integer.toString(now.running())), at.x() + at.w() / 2F + 0.3F, at.y() + 3.5F, at.w() - 2, 1F, 0xFF10161E);
+            }));
+        }
+        List<HoldMenu.Entry> groups = entries.stream().filter(entry -> !entry.id().equals("wrights") && !entry.id().equals("jobs"))
+                // Locked ones stand last in the Shift menu. Here each keeps its place.
+                .sorted(java.util.Comparator.comparing(entry -> ORDER.indexOf(entry.id()))).limit(PLATFORM_X.length - 1).toList();
+        for (int i = 0; i < groups.size(); i++) {
+            HoldMenu.Entry entry = groups.get(i);
+            MenuParts.Part part = parts.platform(entry.id(), PLATFORM_X[i + 1], PLATFORM_Y, 35, 1F, entry.icon(), Component.translatable(entry.labelKey()),
+                    1F, 72, false, i + 1, () -> open.accept(entry.id())).lock(entry.locked() && !entry.id().equals("routines") ? Component.translatable(entry.lockedKey()) : null);
             if (parts.over(part)) {
                 over = entry.id();
             }
@@ -164,6 +185,6 @@ final class FrontPage implements MenuPage {
             draw.text(Component.literal(job.left()), at.x() + at.w() - 7 - left, at.y() + 8, left, 0.8F, HoloStyle.LIGHT_CYAN);
             draw.bar(at.x() + 7, at.y() + 22, at.w() - 42, 8, 12, job.percent() / 100F, HoloStyle.CYAN);
             draw.text(Component.literal(job.percent() + "%"), at.x() + at.w() - 31, at.y() + 22, 26, 0.9F, HoloStyle.TEXT);
-        }).click(() -> open.accept("wrights")).tip(Component.translatable("menu.wrights.front_jobs_tip"));
+        }).click(() -> open.accept("jobs")).tip(Component.translatable("menu.wrights.front_jobs_tip"));
     }
 }

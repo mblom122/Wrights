@@ -154,7 +154,7 @@ final class DigCards {
 
     private static WrightHomes.Nearby ports() {
         Minecraft game = Minecraft.getInstance();
-        return game == null || game.player == null ? new WrightHomes.Nearby(List.of(), 0, 0) : WrightHomes.nearby(game.player);
+        return game == null || game.player == null ? new WrightHomes.Nearby(List.of(), 0, 0, List.of()) : WrightHomes.nearby(game.player);
     }
 
     /** About how long, or null when that cannot be told. */

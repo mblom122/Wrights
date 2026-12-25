@@ -57,6 +57,7 @@ final class ToolViews {
             case "swap" -> swap();
             case "mirror" -> mirror();
             case "shape" -> shape(open);
+            case "carry" -> carry();
             default -> dig(style(id), open);
         };
     }
@@ -417,6 +418,15 @@ final class ToolViews {
     }
 
     // ------------------------------------------------------------------ Swap
+
+    /** It has no settings: what is lifted and where it goes is chosen in the world. */
+    private static ToolView carry() {
+        return new ToolView("carry", "hud.wrights.main_carry", "cube", List.of(), Component.translatable("menu.wrights.carry_about"), List.of(), Map.of(), Map.of(), () -> null, null, -1, false, null,
+                CarryTool.carrying() ? "menu.wrights.carry_set_down" : "menu.wrights.carry_use", () -> {
+                    close();
+                    WrightsClientState.enterCarry();
+                });
+    }
 
     private static ToolView swap() {
         Shapes.ExchangeForm saved = WrightsClientConfig.exchangeForm();

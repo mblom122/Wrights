@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
@@ -64,6 +65,9 @@ final class HangarPage implements MenuPage {
     private int index;
     @Nullable
     private PlacedPort placed;
+    /** The placed port to open on, until the server has told of it. */
+    @Nullable
+    private BlockPos wanted;
     private int scroll;
     private int wrightScroll;
     private int ticks;
@@ -73,6 +77,12 @@ final class HangarPage implements MenuPage {
         this.carried = carried;
         this.send = send;
         this.lock = lock;
+    }
+
+    /** Opens on the placed port there, or with null on the one the player wears. */
+    HangarPage at(@Nullable BlockPos pos) {
+        wanted = pos;
+        return this;
     }
 
     static List<Carried> live() {
@@ -175,6 +185,14 @@ final class HangarPage implements MenuPage {
     /** A port that is gone is not chosen any more, and one is always chosen while there are any. */
     @Nullable
     private Carried settle(List<Carried> mine) {
+        Minecraft game = Minecraft.getInstance();
+        if (wanted != null && game != null && game.level != null) {
+            String here = game.level.dimension().location().toString();
+            WrightsClientState.placedPorts.stream().filter(port -> port.pos().equals(wanted) && port.dimension().equals(here)).findFirst().ifPresent(port -> {
+                wanted = null;
+                choose(port);
+            });
+        }
         if (placed != null) {
             for (PlacedPort port : WrightsClientState.placedPorts) {
                 if (same(port, placed)) {
@@ -246,14 +264,20 @@ final class HangarPage implements MenuPage {
         y = head(parts, y, "menu.wrights.hangar_carried", mine.isEmpty() ? "menu.wrights.manage_none" : null);
         for (Carried port : mine) {
             Component line = Component.translatable("menu.wrights.hangar_line", port.where(), port.swarm().units().size());
-            row(parts, "own/" + port.kind() + "/" + port.index(), y, () -> new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()), port.name(), line, port == own, false, () -> choose(port));
+            row(parts, "own/" + port.kind() + "/" + port.index(), y, () -> new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()), port.name(), line, port == own, false, () -> {
+                wanted = null;
+                choose(port);
+            });
             y += ROW;
         }
         y = head(parts, y, "menu.wrights.hangar_placed", ports.isEmpty() ? "menu.wrights.placed_none" : null);
         for (PlacedPort port : ports) {
             Component title = name(port).isBlank() ? Component.translatable("block.wrights.wrightport") : WrightportBlockEntity.titled(port.name());
             Component line = Component.translatable("menu.wrights.hangar_line", JobCrew.at(port.pos()), port.units());
-            row(parts, "placed/" + port.dimension() + "/" + port.pos().toShortString(), y, () -> new ItemStack(ModBlocks.WRIGHTPORT.get()), title, line, same(port, placed), WrightsClientState.portMarked(port.dimension(), port.pos()), () -> choose(port));
+            row(parts, "placed/" + port.dimension() + "/" + port.pos().toShortString(), y, () -> new ItemStack(ModBlocks.WRIGHTPORT.get()), title, line, same(port, placed), WrightsClientState.portMarked(port.dimension(), port.pos()), () -> {
+                wanted = null;
+                choose(port);
+            });
             y += ROW;
         }
         parts.clip(null);

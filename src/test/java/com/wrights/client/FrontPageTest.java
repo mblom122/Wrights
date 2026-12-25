@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FrontPageTest {
     private final List<String> went = new ArrayList<>();
-    private Status status = new Status(true, 6, 5, 84, 3, new Job(Component.literal("House"), 42, "2m"));
-    private List<HoldMenu.Entry> tools = List.of(tool("build", null), tool("wrights", null), tool("dig", null));
+    private Status status = new Status(true, 6, 5, 84, 3, 2, new Job(Component.literal("House"), 42, "2m"));
+    private List<HoldMenu.Entry> tools = List.of(tool("build", null), tool("wrights", null), tool("dig", null), tool("routines", null));
     private int news;
     private final FrontPage page = new FrontPage(() -> status, () -> tools, () -> news, went::add);
 
@@ -44,7 +44,7 @@ class FrontPageTest {
     @Test
     void everythingIsInTheWindowAndNothingLiesOnAnother() {
         MenuChecks.page(parts().all());
-        status = new Status(false, 0, 0, -1, 0, null);
+        status = new Status(false, 0, 0, -1, 0, 0, null);
         MenuChecks.page(parts().all());
         tools = List.of(tool("wrights", null));
         MenuChecks.page(parts().all());
@@ -52,10 +52,10 @@ class FrontPageTest {
 
     @Test
     void everyButtonOpensItsPage() {
-        for (String id : List.of("build", "wrights", "dig", "blueprints", "research", "hangar", "learn", "settings", "job")) {
+        for (String id : List.of("wrights", "jobs", "build", "dig", "routines", "blueprints", "research", "hangar", "learn", "settings", "job")) {
             part(parts(), id).click().run();
         }
-        assertEquals(List.of("build", "wrights", "dig", "blueprints", "research", "hangar", "learn", "settings", "wrights"), went);
+        assertEquals(List.of("wrights", "jobs", "build", "dig", "routines", "blueprints", "research", "hangar", "learn", "settings", "jobs"), went);
     }
 
     @Test
@@ -68,10 +68,37 @@ class FrontPageTest {
     }
 
     @Test
-    void theOrderIsThatOfTheShiftMenu() {
-        tools = List.of(tool("wrights", null), tool("build", null), tool("dig", "x"));
-        assertTrue(part(parts(), "wrights").area().x() < part(parts(), "build").area().x());
-        assertTrue(part(parts(), "build").area().x() < part(parts(), "dig").area().x());
+    void theWrightIsTheFirstButtonAndThenComeJobsBuildAndDig() {
+        tools = List.of(tool("wrights", null), tool("jobs", null), tool("build", null), tool("routines", null), tool("dig", "x"));
+        MenuParts parts = parts();
+        List<String> across = parts.all().stream().filter(part -> List.of("wrights", "jobs", "build", "dig", "routines").contains(part.id()))
+                .sorted(java.util.Comparator.comparing(part -> part.area().x())).map(MenuParts.Part::id).toList();
+        assertEquals(List.of("wrights", "jobs", "build", "dig", "routines"), across, "A locked one keeps its place");
+    }
+
+    /** Its page says what each routine needs, so it opens before anything in it is researched. */
+    @Test
+    void routinesOpensAlsoWhenEverythingInItIsLocked() {
+        tools = List.of(tool("routines", "hud.wrights.lock_mining"));
+        assertFalse(part(parts(), "routines").locked());
+        tools = List.of(tool("wrights", null));
+        assertTrue(parts().all().stream().noneMatch(part -> part.id().equals("routines")), "The server has both off");
+    }
+
+    /** Nobody has to take out the controller, or be allowed its Jobs tool, to look at jobs and wrights. */
+    @Test
+    void jobsAndWrightsAreAlwaysThere() {
+        tools = List.of();
+        assertNotNull(part(parts(), "jobs").click());
+        assertNotNull(part(parts(), "wrights").click());
+        MenuChecks.page(parts().all());
+    }
+
+    @Test
+    void theNumberOfJobsThatRunIsOnJobs() {
+        assertFalse(part(parts(), "jobs_running").live());
+        status = new Status(true, 6, 0, 84, 3, 0, null);
+        assertTrue(parts().all().stream().noneMatch(part -> part.id().equals("jobs_running")));
     }
 
     @Test
@@ -84,14 +111,14 @@ class FrontPageTest {
     void theTextTellsHowManyAreBusy() {
         assertEquals("menu.wrights.front_busy", key(FrontPage.crew(status)));
         assertArrayEquals(new Object[] {5, 6}, ((TranslatableContents) FrontPage.crew(status).getContents()).getArgs());
-        assertEquals("menu.wrights.front_none", key(FrontPage.crew(new Status(true, 0, 0, -1, 0, null))));
-        assertEquals("menu.wrights.front_free", key(FrontPage.crew(new Status(true, 6, 0, -1, 0, null))));
+        assertEquals("menu.wrights.front_none", key(FrontPage.crew(new Status(true, 0, 0, -1, 0, 0, null))));
+        assertEquals("menu.wrights.front_free", key(FrontPage.crew(new Status(true, 6, 0, -1, 0, 0, null))));
     }
 
     @Test
     void energyIsShownOnlyWhenThereIsAPort() {
         assertEquals("menu.wrights.front_energy", key(page.corner()));
-        status = new Status(true, 0, 0, -1, 0, null);
+        status = new Status(true, 0, 0, -1, 0, 0, null);
         assertNull(page.corner());
     }
 
@@ -99,7 +126,10 @@ class FrontPageTest {
     void theLineUnderThePlatformsExplainsTheOneUnderTheMouse() {
         assertEquals("menu.wrights.front_hint", key(FrontPage.line(status, null)));
         assertEquals("menu.wrights.front_dig", key(FrontPage.line(status, "dig")));
-        assertEquals("menu.wrights.front_no_controller", key(FrontPage.line(new Status(false, 1, 0, 50, 1, null), null)));
+        for (String id : List.of("wrights", "jobs", "build", "dig", "routines")) {
+            assertTrue(com.wrights.TestLang.has("menu.wrights.front_" + id), id);
+        }
+        assertEquals("menu.wrights.front_no_controller", key(FrontPage.line(new Status(false, 1, 0, 50, 1, 0, null), null)));
     }
 
     @Test

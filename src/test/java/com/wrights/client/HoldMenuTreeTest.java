@@ -71,15 +71,16 @@ class HoldMenuTreeTest {
 
     @Test
     void everyLevelIsInTheOrderThingsAreUnlocked() {
-        assertEquals(List.of("build", "wrights", "dig"), ids(level()));
-        assertEquals(List.of("place", "shape", "copy", "swap", "mirror"), ids(level("build")));
+        assertEquals(List.of("wrights", "jobs", "build", "dig", "routines"), ids(level()));
+        assertEquals(List.of("place", "shape", "copy", "swap", "mirror", "carry"), ids(level("build")));
         assertEquals(List.of("to_me", "bridge", "stairs_up", "stairs_down"), ids(level("build", "place")));
         assertEquals(10, level("build", "shape").size());
         assertEquals(List.of("floor", "wall", "pillar", "beam", "circle"), ids(level("build", "swap")));
         assertEquals(List.of("blocks", "blueprints"), ids(level("build", "mirror")));
-        assertEquals(List.of("jobs", "info", "link", "storage", "carry"), ids(level("wrights")));
-        assertEquals(List.of("pick_up", "drop"), ids(level("wrights", "carry")));
-        assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "harvest", "scan", "mine_ores"), ids(level("dig")));
+        assertEquals(List.of("info", "link"), ids(level("wrights")));
+        assertEquals(List.of("storage", "harvest"), ids(level("routines")));
+        assertEquals(List.of("pick_up", "drop"), ids(level("build", "carry")));
+        assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores"), ids(level("dig")));
     }
 
     @Test
@@ -95,16 +96,16 @@ class HoldMenuTreeTest {
     void lockedEntriesComeAfterTheOthersAndKeepTheirOrder() {
         player.locks.put("build/shape", "research");
         player.locks.put("build/swap", "research");
-        assertEquals(List.of("place", "copy", "mirror", "shape", "swap"), ids(level("build")));
-        assertTrue(level("build").get(3).locked());
+        assertEquals(List.of("place", "copy", "mirror", "carry", "shape", "swap"), ids(level("build")));
+        assertTrue(level("build").get(4).locked());
     }
 
     @Test
     void lockedEntriesComeLastOnTheFirstAndThirdLevelToo() {
         player.locks.put("wrights", "research");
         player.locks.put("dig/quarry", "research");
-        assertEquals(List.of("build", "dig", "wrights"), ids(level()));
-        assertEquals("quarry", ids(level("dig")).get(6));
+        assertEquals(List.of("jobs", "build", "dig", "routines", "wrights"), ids(level()));
+        assertEquals("quarry", ids(level("dig")).get(5));
     }
 
     @Test
@@ -112,14 +113,14 @@ class HoldMenuTreeTest {
         for (String path : List.of("build/shape", "build/copy", "build/swap", "build/mirror", "dig")) {
             player.locks.put(path, "research");
         }
-        assertEquals(List.of("build", "wrights", "dig"), ids(level()));
-        assertEquals(List.of("place", "shape", "copy", "swap", "mirror"), ids(level("build")));
+        assertEquals(List.of("wrights", "jobs", "build", "routines", "dig"), ids(level()));
+        assertEquals(List.of("place", "carry", "shape", "copy", "swap", "mirror"), ids(level("build")));
         assertFalse(level().get(0).locked());
     }
 
     @Test
     void aGroupIsLockedWhenEverythingInItIs() {
-        player.off.add("build/place");
+        player.off.addAll(List.of("build/place", "build/carry"));
         for (String tool : List.of("shape", "copy", "swap", "mirror")) {
             player.locks.put("build/" + tool, "research");
         }
@@ -130,13 +131,13 @@ class HoldMenuTreeTest {
     void whatTheServerTurnedOffIsHidden() {
         player.off.add("build/swap");
         player.off.add("dig/scan");
-        assertEquals(List.of("place", "shape", "copy", "mirror"), ids(level("build")));
+        assertEquals(List.of("place", "shape", "copy", "mirror", "carry"), ids(level("build")));
         assertFalse(ids(level("dig")).contains("scan"));
     }
 
     @Test
     void aGroupWithNothingInItIsHidden() {
-        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "wrights/jobs", "wrights/info", "wrights/link", "wrights/storage", "wrights/carry"));
+        player.off.addAll(List.of("build/mirror/blocks", "build/mirror/blueprints", "jobs", "wrights/info", "wrights/link", "routines/storage", "routines/harvest", "build/carry"));
         assertEquals(List.of("place", "shape", "copy", "swap"), ids(level("build")));
         assertEquals(List.of("build", "dig"), ids(level()));
         player.off.addAll(List.of("build/place", "build/shape", "build/copy", "build/swap"));
@@ -145,7 +146,7 @@ class HoldMenuTreeTest {
 
     @Test
     void buildGoesBackToTheToolLastUsedInIt() {
-        for (String tool : List.of("place", "shape", "copy", "swap", "mirror")) {
+        for (String tool : List.of("place", "shape", "copy", "swap", "mirror", "carry")) {
             player.last.put("build", tool);
             find(level(), "build").select().run();
             assertEquals("build/" + tool, player.using);
@@ -171,16 +172,29 @@ class HoldMenuTreeTest {
     }
 
     @Test
+    void routinesGoesBackToTheOneLastUsedAndIsLockedWhenBothAre() {
+        player.last.put("routines", "harvest");
+        find(level(), "routines").select().run();
+        assertEquals("routines/harvest", player.using);
+        player.locks.put("routines/harvest", "research");
+        find(level(), "routines").select().run();
+        assertEquals("routines/storage", player.using);
+        player.locks.put("routines/storage", "tags");
+        assertEquals("tags", find(level(), "routines").lockedKey());
+        assertEquals("routines", ids(level()).get(4));
+    }
+
+    @Test
     void whileAWrightCarriesCarryStandsOnDrop() {
-        player.last.put("wrights", "carry");
-        player.locks.put("wrights/carry/pick_up", "drop first");
-        assertEquals(List.of("drop", "pick_up"), ids(level("wrights", "carry")));
-        find(level(), "wrights").select().run();
-        assertEquals("wrights/carry", player.using);
-        player.using = "wrights/carry/drop";
+        player.last.put("build", "carry");
+        player.locks.put("build/carry/pick_up", "drop first");
+        assertEquals(List.of("drop", "pick_up"), ids(level("build", "carry")));
+        find(level(), "build").select().run();
+        assertEquals("build/carry", player.using);
+        player.using = "build/carry/drop";
         HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
         menu.open();
-        assertEquals("wrights/carry/drop", menu.path());
+        assertEquals("build/carry/drop", menu.path());
         menu.openTop();
         menu.enter();
         assertEquals("carry", menu.entries().get(menu.selected()).id());
@@ -190,7 +204,7 @@ class HoldMenuTreeTest {
 
     @Test
     void theMenuOpensOnBuildForEveryToolInside() {
-        for (String tool : List.of("place/bridge", "shape/sphere", "copy/use", "swap/wall", "mirror/blocks")) {
+        for (String tool : List.of("place/bridge", "shape/sphere", "copy/use", "swap/wall", "mirror/blocks", "carry/pick_up")) {
             player.using = "build/" + tool;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
             menu.open();
@@ -206,7 +220,7 @@ class HoldMenuTreeTest {
 
     @Test
     void theMenuOpensOnEveryOtherToolToo() {
-        for (String tool : List.of("dig/quarry", "dig/mine_ores", "wrights/jobs", "wrights/storage", "wrights/carry/pick_up")) {
+        for (String tool : List.of("dig/quarry", "dig/mine_ores", "jobs", "wrights/info", "routines/storage", "routines/harvest")) {
             player.using = tool;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
             menu.open();

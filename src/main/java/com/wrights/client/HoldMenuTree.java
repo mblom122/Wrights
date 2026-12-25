@@ -35,7 +35,7 @@ final class HoldMenuTree {
         /** It is in use, or something inside it is. */
         boolean on(String path);
 
-        /** Id of the entry last used inside a group that is not a tool itself (Build, Wrights), or null. */
+        /** Id of the entry last used inside a group that is not a tool itself (Build, Wrights, Routines), or null. */
         String last(String path);
 
         void pick(String path);
@@ -47,8 +47,12 @@ final class HoldMenuTree {
     private static String buildLast;
     /** Copy was last on New template rather than Use template. */
     private static boolean copyNew = true;
-    /** The one of Jobs, Info, Link, Storage and Carry used last. */
+    /** The one of Info and Link used last. */
     private static String wrightsLast;
+    /** The one of Storage and Harvest used last. */
+    private static String routinesLast;
+    /** The way to dig used last. Harvest is not one of them. */
+    private static int digLast = MineTool.QUARRY;
 
     private HoldMenuTree() {
     }
@@ -67,6 +71,10 @@ final class HoldMenuTree {
 
     static List<HoldMenu.Entry> build(Source source) {
         return level(
+                folder(source, "wrights", "hud.wrights.hold_wrights", "drone", level(
+                        leaf(source, "wrights/info", "hud.wrights.main_info", "tower"),
+                        leaf(source, "wrights/link", "hud.wrights.hold_link", "copy"))),
+                leaf(source, "jobs", "hud.wrights.main_jobs", "parts"),
                 folder(source, "build", "hud.wrights.main_build", "house", level(
                         tool(source, "build/place", "hud.wrights.tool_place", "path", level(
                                 leaf(source, "build/place/to_me", "menu.wrights.place_aim_me", "path"),
@@ -83,29 +91,33 @@ final class HoldMenuTree {
                         tool(source, "build/swap", "hud.wrights.hold_swap", "swap", forms(source)),
                         tool(source, "build/mirror", "hud.wrights.tool_mirror", "mirror", level(
                                 leaf(source, "build/mirror/blocks", "menu.wrights.mirror_blocks", "cube"),
-                                leaf(source, "build/mirror/blueprints", "menu.wrights.mirror_blueprints", "house"))))),
-                folder(source, "wrights", "hud.wrights.hold_wrights", "drone", level(
-                        leaf(source, "wrights/jobs", "hud.wrights.main_jobs", "drone"),
-                        leaf(source, "wrights/info", "hud.wrights.main_info", "tower"),
-                        leaf(source, "wrights/link", "hud.wrights.hold_link", "copy"),
-                        leaf(source, "wrights/storage", "hud.wrights.hold_storage", "box"),
+                                leaf(source, "build/mirror/blueprints", "menu.wrights.mirror_blueprints", "house"))),
                         // While a wright carries only Drop is open, so the menu stands on it.
-                        tool(source, "wrights/carry", "hud.wrights.main_carry", "cube", level(
-                                leaf(source, "wrights/carry/pick_up", "hud.wrights.carry_pick_up", "cube"),
-                                leaf(source, "wrights/carry/drop", "hud.wrights.carry_drop", "box"))))),
+                        tool(source, "build/carry", "hud.wrights.main_carry", "cube", level(
+                                leaf(source, "build/carry/pick_up", "hud.wrights.carry_pick_up", "cube"),
+                                leaf(source, "build/carry/drop", "hud.wrights.carry_drop", "box"))))),
                 tool(source, "dig", "hud.wrights.hold_dig", "pit", level(
                         leaf(source, "dig/quarry", "hud.wrights.mine_quarry", icon(MineTool.QUARRY)),
                         leaf(source, "dig/tunnel", "hud.wrights.mine_dig", icon(MineTool.TUNNEL)),
                         leaf(source, "dig/stairs_down", "hud.wrights.mine_stairs_down", icon(MineTool.STAIRS_DOWN)),
                         leaf(source, "dig/stairs_up", "hud.wrights.mine_stairs_up", icon(MineTool.STAIRS_UP)),
-                        leaf(source, "dig/harvest", "hud.wrights.mine_harvest", icon(MineTool.HARVEST)),
                         leaf(source, "dig/scan", "hud.wrights.mine_scan", icon(MineTool.SCAN)),
-                        leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)))));
+                        leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)))),
+                // Work that goes on by itself.
+                folder(source, "routines", "hud.wrights.main_routines", "swap", level(
+                        leaf(source, "routines/storage", "hud.wrights.hold_storage", "box"),
+                        leaf(source, "routines/harvest", "hud.wrights.mine_harvest", icon(MineTool.HARVEST)))));
     }
 
     /** The Build tool used last. */
     static String lastBuild() {
         return GAME.last("build");
+    }
+
+    /** The way to dig used last, for the pages and tools of Dig. */
+    static int lastDig() {
+        int style = MineTool.style();
+        return style == MineTool.HARVEST ? digLast : style;
     }
 
     private static List<HoldMenu.Entry> shapes(Source source) {
@@ -177,7 +189,8 @@ final class HoldMenuTree {
                 : WrightsClientState.placeToolActive() ? "place"
                 : WrightsClientState.shapeToolActive() ? "shape"
                 : WrightsClientState.exchangeToolActive() ? "swap"
-                : WrightsClientState.mirrorToolActive() ? "mirror" : null;
+                : WrightsClientState.mirrorToolActive() ? "mirror"
+                : CarryTool.active() ? "carry" : null;
         if (tool != null) {
             buildLast = tool;
         }
@@ -186,12 +199,17 @@ final class HoldMenuTree {
         } else if (WrightsClientState.blueprintToolActive()) {
             copyNew = false;
         }
+        if (MineTool.active()) {
+            if (MineTool.style() == MineTool.HARVEST) {
+                routinesLast = "harvest";
+            } else {
+                digLast = MineTool.style();
+            }
+        }
         switch (WrightsClientState.currentMainMode()) {
-            case JOBS -> wrightsLast = "jobs";
             case INFO -> wrightsLast = "info";
             case LINK -> wrightsLast = "link";
-            case STORAGE -> wrightsLast = "storage";
-            case CARRY -> wrightsLast = "carry";
+            case STORAGE -> routinesLast = "storage";
             default -> {
             }
         }
@@ -214,11 +232,12 @@ final class HoldMenuTree {
                 case "build/swap" -> WrightsConfig.allowExchange();
                 case "build/mirror/blocks" -> WrightsConfig.allowMirrorBlocks();
                 case "build/mirror/blueprints" -> WrightsConfig.allowMirrorBlueprints();
-                case "wrights/jobs" -> WrightsConfig.allowJobs();
+                case "jobs" -> WrightsConfig.allowJobs();
                 case "wrights/info" -> WrightsConfig.allowInfo();
                 case "wrights/link" -> WrightsConfig.allowLink();
-                case "wrights/storage" -> StorageTool.allowed();
-                case "wrights/carry" -> CarryTool.allowed();
+                case "routines/storage" -> StorageTool.allowed();
+                case "routines/harvest" -> WrightsConfig.allowMining();
+                case "build/carry" -> CarryTool.allowed();
                 case "dig" -> WrightsConfig.allowMining();
                 case "dig/scan", "dig/mine_ores" -> WrightsConfig.allowScan();
                 default -> true;
@@ -234,11 +253,11 @@ final class HoldMenuTree {
                 case "build/copy/move" -> making() && WrightsClientState.hasBox() ? null : "hud.wrights.mode_move_need";
                 case "build/swap" -> BuildModes.lockedKey(ResearchNode.EXCHANGE);
                 case "build/mirror" -> BuildModes.lockedKey(ResearchNode.MIRROR);
-                case "wrights/storage" -> StorageTool.lockedKey();
-                case "wrights/carry/pick_up" -> CarryTool.carrying() ? "hud.wrights.carry_full" : null;
-                case "wrights/carry/drop" -> CarryTool.carrying() ? null : "hud.wrights.carry_empty";
+                case "routines/storage" -> StorageTool.lockedKey();
+                case "build/carry/pick_up" -> CarryTool.carrying() ? "hud.wrights.carry_full" : null;
+                case "build/carry/drop" -> CarryTool.carrying() ? null : "hud.wrights.carry_empty";
                 case "dig" -> BuildModes.lockedKey(ResearchNode.MINING);
-                case "dig/harvest" -> BuildModes.lockedKey(ResearchNode.HARVEST);
+                case "routines/harvest" -> BuildModes.lockedKey(ResearchNode.HARVEST);
                 case "dig/scan", "dig/mine_ores" -> MineTool.oresLockedKey();
                 default -> null;
             };
@@ -248,7 +267,7 @@ final class HoldMenuTree {
         public boolean on(String path) {
             int main = WrightsClientState.currentMainMode();
             return switch (path) {
-                case "build" -> main == 0;
+                case "build" -> main == 0 || main == CARRY;
                 case "build/place" -> WrightsClientState.placeToolActive();
                 case "build/place/to_me" -> placing(1);
                 case "build/place/bridge" -> placing(2);
@@ -264,15 +283,17 @@ final class HoldMenuTree {
                 case "build/mirror" -> WrightsClientState.mirrorToolActive();
                 case "build/mirror/blocks" -> WrightsClientConfig.mirrorBlocks();
                 case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
-                case "wrights" -> main == JOBS || main == INFO || main == LINK || main == STORAGE || main == CARRY;
-                case "wrights/jobs" -> main == JOBS;
+                case "wrights" -> main == INFO || main == LINK;
+                case "routines" -> main == STORAGE || harvesting();
+                case "routines/harvest" -> harvesting();
+                case "jobs" -> main == JOBS;
                 case "wrights/info" -> main == INFO;
                 case "wrights/link" -> main == LINK;
-                case "wrights/storage" -> main == STORAGE;
-                case "wrights/carry" -> main == CARRY;
-                case "wrights/carry/pick_up" -> main == CARRY && !CarryTool.carrying();
-                case "wrights/carry/drop" -> main == CARRY && CarryTool.carrying();
-                case "dig" -> MineTool.active();
+                case "routines/storage" -> main == STORAGE;
+                case "build/carry" -> main == CARRY;
+                case "build/carry/pick_up" -> main == CARRY && !CarryTool.carrying();
+                case "build/carry/drop" -> main == CARRY && CarryTool.carrying();
+                case "dig" -> MineTool.active() && !harvesting();
                 default -> path.startsWith("build/shape/") ? kind(path).ordinal() == WrightsClientConfig.SHAPE_KIND.get()
                         : path.startsWith("build/swap/") ? form(path) == exchangeForm()
                         : path.startsWith("dig/") && digStyle(path) == MineTool.style();
@@ -282,7 +303,13 @@ final class HoldMenuTree {
         @Override
         public String last(String path) {
             if (path.equals("wrights")) {
-                return CarryTool.carrying() ? "carry" : wrightsLast;
+                return wrightsLast;
+            }
+            if (path.equals("routines")) {
+                return routinesLast;
+            }
+            if (CarryTool.carrying()) {
+                return "carry";
             }
             if (buildLast != null) {
                 return buildLast;
@@ -323,12 +350,19 @@ final class HoldMenuTree {
                 case "build/mirror" -> WrightsClientState.selectMirrorMode(WrightsClientConfig.mirrorBlocks());
                 case "build/mirror/blocks" -> WrightsClientState.selectMirrorTool();
                 case "build/mirror/blueprints" -> WrightsClientState.selectMirrorPlans();
-                case "wrights/jobs" -> WrightsClientState.enterJobs();
+                case "jobs" -> WrightsClientState.enterJobs();
                 case "wrights/info" -> WrightsClientState.enterInfo();
                 case "wrights/link" -> WrightsClientState.enterLink();
-                case "wrights/storage" -> WrightsClientState.enterStorage();
-                case "wrights/carry", "wrights/carry/pick_up", "wrights/carry/drop" -> WrightsClientState.enterCarry();
-                case "dig" -> WrightsClientState.enterMine();
+                case "routines/storage" -> WrightsClientState.enterStorage();
+                case "routines/harvest" -> {
+                    MineTool.choose(MineTool.HARVEST);
+                    WrightsClientState.enterMine();
+                }
+                case "build/carry", "build/carry/pick_up", "build/carry/drop" -> WrightsClientState.enterCarry();
+                case "dig" -> {
+                    WrightsClientConfig.setMineStyle(lastDig());
+                    WrightsClientState.enterMine();
+                }
                 default -> {
                     if (path.startsWith("build/shape/")) {
                         WrightsClientConfig.setShapeKind(kind(path).ordinal());
@@ -339,6 +373,10 @@ final class HoldMenuTree {
                     }
                 }
             }
+        }
+
+        private static boolean harvesting() {
+            return MineTool.active() && MineTool.style() == MineTool.HARVEST;
         }
 
         private static boolean placing(int style) {
@@ -372,7 +410,6 @@ final class HoldMenuTree {
                 case "dig/tunnel" -> MineTool.TUNNEL;
                 case "dig/stairs_down" -> MineTool.STAIRS_DOWN;
                 case "dig/stairs_up" -> MineTool.STAIRS_UP;
-                case "dig/harvest" -> MineTool.HARVEST;
                 case "dig/scan" -> MineTool.SCAN;
                 case "dig/mine_ores" -> MineTool.MINE_ORES;
                 default -> MineTool.QUARRY;

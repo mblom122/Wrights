@@ -14,9 +14,22 @@ import com.wrights.client.ControllerAim.Settings;
 class ControllerAimTest {
     private static final boolean DATA = true;
 
+    /** A spawner stays when it is dug, but a wright can move it. The hint says how, or what is missing for it. */
+    @Test
+    void aSpecialBlockSaysHowItCanBeMoved() {
+        assertEquals("hud.wrights.aim_special", ControllerAim.special(false, true, true, true));
+        assertEquals("hud.wrights.aim_special", ControllerAim.special(true, false, true, true));
+        assertEquals("hud.wrights.aim_carry_research", ControllerAim.special(true, true, false, false));
+        assertEquals("hud.wrights.aim_carry_module", ControllerAim.special(true, true, true, false));
+        assertEquals("hud.wrights.aim_carry", ControllerAim.special(true, true, true, true));
+        for (String key : List.of("aim_special", "aim_carry_research", "aim_carry_module", "aim_carry")) {
+            assertTrue(com.wrights.TestLang.has("hud.wrights." + key), key);
+        }
+    }
+
     @Test
     void toolsThatWorkWhereYouAimRestOverAChest() {
-        for (String path : List.of("dig/quarry", "dig/tunnel", "dig/stairs_down", "dig/stairs_up", "dig/mine_ores", "dig/harvest",
+        for (String path : List.of("dig/quarry", "dig/tunnel", "dig/stairs_down", "dig/stairs_up", "dig/mine_ores", "routines/harvest",
                 "build/shape/circle", "build/place/to_me", "build/place/bridge", "build/place/stairs_up", "build/swap/floor")) {
             assertTrue(ControllerAim.rests(path, DATA), path);
             assertFalse(ControllerAim.rests(path, false), path);
@@ -25,7 +38,7 @@ class ControllerAimTest {
 
     @Test
     void theOthersGoOnOverAChest() {
-        for (String path : List.of("wrights/carry/pick_up", "wrights/storage", "wrights/link", "wrights/jobs", "wrights/info", "dig/scan",
+        for (String path : List.of("build/carry/pick_up", "routines/storage", "wrights/link", "jobs", "wrights/info", "dig/scan",
                 "build/copy/corners", "build/copy/box", "build/copy/move", "build/copy/use", "build/mirror/blocks", "build", "")) {
             assertFalse(ControllerAim.rests(path, DATA), path);
         }
@@ -81,8 +94,9 @@ class ControllerAimTest {
         assertEquals(Settings.PASTE, ControllerAim.settings("build/copy/use"));
         assertEquals(Settings.BIND, ControllerAim.settings("wrights/link"));
         assertEquals(Settings.DIG, ControllerAim.settings("dig/quarry"));
-        assertEquals(Settings.NONE, ControllerAim.settings("wrights/jobs"));
-        assertEquals(Settings.NONE, ControllerAim.settings("wrights/carry/drop"));
+        assertEquals(Settings.DIG, ControllerAim.settings("routines/harvest"));
+        assertEquals(Settings.NONE, ControllerAim.settings("jobs"));
+        assertEquals(Settings.NONE, ControllerAim.settings("build/carry/drop"));
         assertEquals(Settings.NONE, ControllerAim.settings(""));
     }
 }

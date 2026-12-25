@@ -3,10 +3,18 @@ package com.wrights.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import com.wrights.WrightsConfig;
+import com.wrights.drone.Wrightports;
+import com.wrights.drone.carry.CarryActions;
+import com.wrights.drone.carry.CarryRules;
+import com.wrights.research.Research;
+import com.wrights.research.ResearchNode;
 import com.wrights.job.HarvestJobs;
 import com.wrights.util.KeptBlocks;
 
@@ -60,7 +68,7 @@ final class ControllerAim {
      * @param data whether the block aimed at {@link #keeps} tools away
      */
     static boolean rests(String path, boolean data) {
-        return data && (path.startsWith("dig/") && !path.equals("dig/scan")
+        return data && (path.startsWith("dig/") && !path.equals("dig/scan") || path.equals("routines/harvest")
                 || path.startsWith("build/shape/") || path.startsWith("build/place/") || path.startsWith("build/swap/"));
     }
 
@@ -91,7 +99,7 @@ final class ControllerAim {
     }
 
     static Settings settings(String path) {
-        if (path.startsWith("dig/")) {
+        if (path.startsWith("dig/") || path.equals("routines/harvest")) {
             return Settings.DIG;
         }
         if (path.equals("build/copy/use")) {
@@ -148,6 +156,24 @@ final class ControllerAim {
 
     /** Why nothing starts at this block. */
     static Component why(Level level, BlockPos pos) {
-        return Component.translatable(KeptBlocks.special(level.getBlockState(pos)) ? "hud.wrights.aim_special" : "hud.wrights.aim_stored");
+        BlockState state = level.getBlockState(pos);
+        if (!KeptBlocks.special(state)) {
+            return Component.translatable("hud.wrights.aim_stored");
+        }
+        Player player = Minecraft.getInstance().player;
+        return Component.translatable(player == null ? "hud.wrights.aim_special" : special(CarryRules.block(level, pos, state) == CarryRules.Refusal.NONE, WrightsConfig.carryEnabled(),
+                Research.has(player, ResearchNode.CARRY), Wrightports.swarm(player).units().stream().anyMatch(CarryActions::able)));
+    }
+
+    /**
+     * What to say at a block that is never dug.
+     *
+     * @param liftable   a wright could lift it
+     * @param on         the server has Carry on
+     * @param researched the player has researched it
+     * @param able       a wright in the port the player wears can carry
+     */
+    static String special(boolean liftable, boolean on, boolean researched, boolean able) {
+        return !liftable || !on ? "hud.wrights.aim_special" : !researched ? "hud.wrights.aim_carry_research" : !able ? "hud.wrights.aim_carry_module" : "hud.wrights.aim_carry";
     }
 }

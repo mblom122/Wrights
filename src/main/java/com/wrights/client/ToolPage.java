@@ -15,7 +15,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 
-/** Build and Dig: the tools, and the few settings of the chosen one. Dig has the four ways to dig too. Everything else is under More settings. */
+/** Build and Dig, and Harvest under Routines: the tools, and the few settings of the chosen one. Dig has the four ways to dig too. Everything else is under More settings. */
 final class ToolPage implements MenuPage {
     private static final int[] RAIL_X = {52, 116};
     private static final int RAIL_Y = 70;
@@ -27,7 +27,7 @@ final class ToolPage implements MenuPage {
     private static final Area LINE = new Area(312, 195, 144, 9);
     private static final Area MORE = new Area(312, 205, 144, 17);
 
-    /** "build" or "dig". */
+    /** "build", "dig" or "routines". */
     private final String group;
     private final Supplier<List<HoldMenu.Entry>> tree;
     private final Consumer<String> open;
@@ -66,7 +66,7 @@ final class ToolPage implements MenuPage {
 
     @Override
     public Component title() {
-        return Component.translatable(group.equals("dig") ? "hud.wrights.hold_dig" : "hud.wrights.main_build");
+        return group.equals("routines") ? RoutineTabs.title() : Component.translatable(group.equals("dig") ? "hud.wrights.hold_dig" : "hud.wrights.main_build");
     }
 
     @Override
@@ -125,6 +125,12 @@ final class ToolPage implements MenuPage {
         ToolView view = view();
         if (group.equals("dig")) {
             tabs(parts);
+            dig(parts, view);
+            return;
+        }
+        if (group.equals("routines")) {
+            RoutineTabs.add(parts, RoutineTabs.HARVEST, frame);
+            parts.wrapped(new Area(24, 36, 432, 20), view.about(), 0.9F, HoloStyle.LIGHT_CYAN);
             dig(parts, view);
             return;
         }

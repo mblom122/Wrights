@@ -167,6 +167,12 @@ final class StoragePage implements MenuPage {
         PAGES.keySet().removeIf(page -> page >= view.pages());
     }
 
+    /** What the server last sent, or null. */
+    @Nullable
+    static StoragePayloads.PageView heard() {
+        return heard;
+    }
+
     static void forget() {
         heard = null;
         PAGES.clear();
@@ -174,7 +180,7 @@ final class StoragePage implements MenuPage {
 
     @Override
     public Component title() {
-        return Component.translatable("menu.wrights.jobs_title");
+        return RoutineTabs.title();
     }
 
     @Override
@@ -246,7 +252,7 @@ final class StoragePage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        JobsPage.tabs(parts, JobsPage.Tab.STORAGE, frame);
+        RoutineTabs.add(parts, RoutineTabs.STORAGE, frame);
         StoragePayloads.PageView view = view();
         StorageBoard.Row picked = row(view, chosen);
         field(picked);

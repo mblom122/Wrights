@@ -37,7 +37,7 @@
   - The Storage button of the Wright Hangar opens the page of its tagged chests.
   - What the game answers is written on the screen, and long names are shown whole.
   - A click always means the wright you saw, also when someone else takes one out at the same moment.
-- **Wrights harvest crystals.** Research Harvest Crystals in the Vector age, pick Harvest under Dig and right-click Budding Amethyst once. From then on a free wright comes for each crystal as soon as it is full-grown, until you stop the job. More blocks nearby join the same job, and Ctrl + scroll takes in a whole geode. Buds and Budding Amethyst are left alone. Jobs shows how many crystals are ready and how many are taken. It goes on after a restart, never loads the world by itself, and waits when there is no room for the shards. Server and players need the same version of Wrights.
+- **Wrights harvest crystals.** Research Harvest Crystals in the Vector age, pick Harvest under Routines and right-click Budding Amethyst once. From then on a free wright comes for each crystal as soon as it is full-grown, until you stop the job. More blocks nearby join the same job, and Ctrl + scroll takes in a whole geode. Buds and Budding Amethyst are left alone. Jobs shows how many crystals are ready and how many are taken. It goes on after a restart, never loads the world by itself, and waits when there is no room for the shards. Server and players need the same version of Wrights.
   - Certus crystals from AE2 count too. Packs can add crystals to the block tag `wrights:crystal_clusters`, and what they grow on to `wrights:crystal_buds`.
 - **There are four ways to dig.** The Dig page shows them as cards, with the time, the energy and who digs. Void clears the place at once and gives nothing. Keep blocks digs block by block and brings you what drops. Fortune gets more from ores, and Silk Touch keeps blocks whole.
   - **Keep the Blocks** is a new project in the Scout age. Fortune I and Silk Touch follow in the Ranger age, Fortune II in the Vector age, and Fortune III and Own Pickaxe in the Apex age. Until Keep the Blocks is done, digging gives no blocks. The next age still opens when three quarters of an age's projects are done, so new projects raise the goal a little. An age you have reached is kept.
@@ -66,10 +66,16 @@
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.
 - **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. It opens on the tool you use, so Shift and scroll goes straight through the shapes when you are on Shape. Scroll to pick, click to go in, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
-  - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
-  - Hold Ctrl+Shift to go straight to Build, Wrights and Dig. Let go of Ctrl and go on from there. Scrolling goes round within a row.
+  - The menu starts with Wrights, Jobs, Build, Dig and Routines. Build holds Place, Shape, Copy, Swap, Mirror and Move block, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
+  - Hold Ctrl+Shift to go straight to Wrights, Jobs, Build, Dig and Routines. Let go of Ctrl and go on from there. Scrolling goes round within a row.
   - A click on a tool with nothing more inside opens its quick settings. The menu always says what scroll, click, right-click and Ctrl do.
 - **A chest or a machine is left alone by the tools you aim with.** Look at one with Quarry, Tunnel, Stairs, Mine ores, Harvest, Shape, To me, Bridge or Swap: the preview turns grey, a line says why, and nothing starts. Right-click opens the chest as usual. Digging an area with a chest inside it still works, and leaves the chest.
+- **A new front page.** Press B, and the wright on the left is a button to your wrights. Jobs has its own button beside Build and Dig, with the number of jobs that run.
+  - Wrights shows who is ready first, with tier, modules and what each one does. Ports nearby lists the wrightports close enough to help you, and the wrights in them. Click a wright for its modules, its jobs, its port and the job it is on.
+  - Who does what, Table, Stock and Link are tabs beside it.
+  - Carry is now Move block, under Build in both menus. Aim at a spawner with a tool that leaves it, and the line on the screen says that Move block can lift it, or what you need for that.
+  - Routines is new. It holds the work that goes on by itself: Storage, which was under Wrights, and Harvest, which was under Dig. A card for each says in words what it does now, or what to research first. The harvests are listed there, each with a button to pause it.
+  - The Shift menu has the same order: Wrights, Jobs, Build, Dig and Routines.
 - **Run your jobs with the Controller in your bag.** Who does what, how many wrights a job gets, Pause, Stop, Undo and sending wrights home only need a Controller somewhere on you. What aims in the world still needs it in your hand, and the button says so.
 - **Messages in the menu lie on top.** A message no longer hides behind the tabs. It shows at the top left, over the name of the page, where nothing can be clicked. Point at a long one to read all of it. What the server answers is shown there too.
 - **A port says which chest it is bound to.** Both port screens always show the chest's name and how far away it is. Without one they say "No chest bound" in yellow, with a Bind button beside it. They also say when the chest is gone, full or can't be reached. Look at a placed port with the Controller in hand to see a line to its chest.
@@ -85,7 +91,7 @@
   - A double-click on corner 2 never places anything. The copy has to be there for a moment first.
   - When nothing can be copied, a line says why, and corner 1 stays.
   - The page with name, turning and what to copy no longer opens by itself. Ctrl+Shift+right-click opens it while the box is there.
-- **The menu on B is new.** Build, Wrights and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Ports, Learn and Settings are below. Everything the old menu could do is still there.
+- **The menu on B is new.** Jobs, Build and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Ports, Learn and Settings are below. Everything the old menu could do is still there.
   - Each page shows the settings you use most, and More settings has the rest. Locked tools say which research they need.
   - Escape closes the menu and Backspace goes back one page. The menu opens on the front page. Settings > Screen can make it open the page you used last.
   - Research shows the whole map wherever you are. Projects are still started at a lab.
@@ -97,7 +103,7 @@
 
 - **New: Carry.** A wright from the Personal Wrightport you wear lifts one block with everything in it, such as a full chest, a machine or a spawner. It follows you, also to other dimensions, until you set the block down.
   - Research Carry in the Tempest age and make a **Carry Module** in the Advanced Assembler. Hold it and right-click to fit it to a wright in the port you wear. Sneak and right-click takes it back.
-  - Carry is under Wrights in the Shift menu. Right-click lifts a block and right-click sets it down. A preview shows where and how it will stand, and Ctrl+scroll turns it.
+  - Move block is under Build in the Shift menu. Right-click lifts a block and right-click sets it down. A preview shows where and how it will stand, and Ctrl+scroll turns it.
   - The wright stays behind you and to one side, out of your view and out of walls.
   - A tagged chest keeps its tag, with role, filter, priority, name and owner, and joins the net of the place where you set it down. Lift half of a double chest, and the tag stays with the other half.
   - A carried block is kept safe through logout, death and a crash. It waits until you wear a port with a wright that can carry it.
@@ -187,7 +193,7 @@
   - Blocks a wright digs up, and blocks handed back by an undo or an exchange, go to the chest the tags point to: a request chest that is short of them, a storage chest picked for them, one that already holds them, one that takes anything. After that come the digital store and you, as before.
   - The material list counts the tagged chests too.
   - A port or player with only the old bound chest works as before.
-- **Tag chests with the controller.** Hold Shift and pick Wrights > Storage.
+- **Tag chests with the controller.** Hold Shift and pick Routines > Storage.
   - Look at a chest: its name and its tag show, with a row of roles under them: Dump, Storage, Supply, Request and No tag. Scroll picks one, and a line under the chest's name says what each mouse button does now.
   - Right-click does the next thing: it tags an untagged chest with the picked role ("Tagged as Storage"), changes the role when another one is picked ("Now a Supply chest"), and opens a chest that already has the picked role. Left-click removes the tag; a tag with rules, a name, request lines or a priority asks for a second left-click first. Every click gets an answer on screen.
   - One of the mod's own chests keeps its role: the other roles are dimmed without a padlock, and the text names the chest ("This is a Supply Chest. Its role is fixed.").
@@ -240,7 +246,7 @@
   - As with all research, nothing is locked in creative mode, with a Creative Controller, or when research is switched off. The Scout and Ranger ages each ask for one project more before the next age opens; an age you have opened stays open.
 - A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, right-click tags a chest or opens one that has the picked role, and left-click removes the tag.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.
-- **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Wrights > Storage in the menu.
+- **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Routines > Storage in the menu.
   - Your chests: one row for each tagged chest of the net, with its role, its name, what it takes and how full it is. The bar turns red when a storage chest is nearly full. Show closes the menu and lights the chest up in the world.
   - Click a chest to name it, to set what a storage chest takes (Remember, Pick or Any), to find it, or to remove its tag. With Pick, click items in the grid to add or remove them. For a request chest, click an item in the grid to keep it there and set how many with minus and plus (Shift for 16).
   - The name you give a chest is also the first line of its tag in the world.

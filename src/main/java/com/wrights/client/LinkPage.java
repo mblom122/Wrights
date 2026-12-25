@@ -36,7 +36,7 @@ final class LinkPage implements MenuPage {
 
     @Override
     public Component title() {
-        return Component.translatable("menu.wrights.jobs_title");
+        return WrightsTabs.title();
     }
 
     @Override
@@ -73,7 +73,7 @@ final class LinkPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        JobsPage.tabs(parts, JobsPage.Tab.LINK, frame);
+        WrightsTabs.add(parts, WrightsTabs.LINK, frame);
         chest(parts);
         network(parts);
     }

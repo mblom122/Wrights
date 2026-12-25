@@ -1,0 +1,51 @@
+package com.wrights.client;
+
+import java.util.Locale;
+
+import org.jetbrains.annotations.Nullable;
+
+import net.minecraft.network.chat.Component;
+
+import com.wrights.client.QuickEditLayout.Area;
+
+/** The pages behind Routines on the front page, and the row of tabs each of them has. */
+enum RoutineTabs {
+    ALL, STORAGE, HARVEST;
+
+    private static final int LEFT = 256;
+    private static final int WIDE = 66;
+
+    static Component title() {
+        return Component.translatable("hud.wrights.main_routines");
+    }
+
+    private Component label() {
+        return Component.translatable(switch (this) {
+            case ALL -> "menu.wrights.routines_tab_all";
+            case STORAGE -> "hud.wrights.hold_storage";
+            case HARVEST -> "hud.wrights.mine_harvest";
+        });
+    }
+
+    private MenuPage page() {
+        return switch (this) {
+            case ALL -> RoutinesPage.live();
+            case STORAGE -> StoragePage.live(null);
+            case HARVEST -> harvest();
+        };
+    }
+
+    static ToolPage harvest() {
+        return new ToolPage("routines", "harvest", HoldMenuTree::build, MainMenu::open);
+    }
+
+    static void add(MenuParts parts, RoutineTabs now, @Nullable MenuFrame frame) {
+        for (RoutineTabs tab : values()) {
+            parts.button("tab/" + tab.name().toLowerCase(Locale.ROOT), new Area(LEFT + tab.ordinal() * (WIDE + 2), 13, WIDE, 16), tab.label(), tab == now, () -> {
+                if (frame != null && tab != now) {
+                    frame.swap(tab.page());
+                }
+            }).lock(tab == STORAGE ? StorageTool.lockedWhy() : tab == HARVEST ? RoutinesPage.harvestLock() : null);
+        }
+    }
+}

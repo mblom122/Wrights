@@ -19,15 +19,6 @@ import com.wrights.network.BlueprintPayloads.JobLine;
 
 /** What the wrights build and dig now, what waits, and what is finished. */
 final class JobsPage implements MenuPage {
-    /** The pages behind Wrights. */
-    enum Tab {
-        JOBS, CREW, STOCK, LINK, STORAGE;
-
-        String key() {
-            return name().toLowerCase(java.util.Locale.ROOT);
-        }
-    }
-
     static final Area VIEW = new Area(24, 52, 426, 170);
     private static final int CARD_H = 50;
     private static final int STEP = 55;
@@ -52,27 +43,9 @@ final class JobsPage implements MenuPage {
         return new JobsPage(new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::carries);
     }
 
-    /** The tabs, on each of their pages. */
-    static void tabs(MenuParts parts, Tab now, @Nullable MenuFrame frame) {
-        for (Tab tab : Tab.values()) {
-            parts.button("tab/" + tab.key(), new Area(226 + tab.ordinal() * 46, 13, 44, 16), Component.translatable("menu.wrights.jobs_tab_" + tab.key()), tab == now, () -> {
-                if (frame != null && tab != now) {
-                    java.util.function.Consumer<CustomPacketPayload> send = PacketDistributor::sendToServer;
-                    frame.swap(switch (tab) {
-                        case JOBS -> live();
-                        case CREW -> new CrewPage(send, PlanActions::carries);
-                        case STOCK -> new StockPage();
-                        case LINK -> new LinkPage(send, PlanActions::holds);
-                        case STORAGE -> StoragePage.live(null);
-                    });
-                }
-            }).lock(tab == Tab.STORAGE ? StorageTool.lockedWhy() : null);
-        }
-    }
-
     @Override
     public Component title() {
-        return Component.translatable("menu.wrights.jobs_title");
+        return Component.translatable("hud.wrights.main_jobs");
     }
 
     @Override
@@ -95,7 +68,6 @@ final class JobsPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        tabs(parts, Tab.JOBS, frame);
         List<JobLine> running = jobs.running();
         List<JobLine> waiting = jobs.waiting();
         List<JobLine> finished = jobs.finished();

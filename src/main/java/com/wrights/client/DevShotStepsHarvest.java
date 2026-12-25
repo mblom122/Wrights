@@ -41,7 +41,7 @@ final class DevShotStepsHarvest {
     static void add(Map<String, Step> steps) {
         Runnable nothing = () -> {
         };
-        steps.put("harvest_page", new Step(DevShotStepsHarvest::build, () -> DevShotSteps.menuPage(new ToolPage("dig", "harvest", HoldMenuTree::build, MainMenu::open)), nothing));
+        steps.put("harvest_page", new Step(DevShotStepsHarvest::build, () -> DevShotSteps.menuPage(RoutineTabs.harvest()), nothing));
         steps.put("harvest_shift", new Step(DevShotStepsHarvest::build, () -> {
             aim(3);
             Minecraft.getInstance().setScreen(new MineTweakScreen());

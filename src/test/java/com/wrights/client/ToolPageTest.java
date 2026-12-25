@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ToolPageTest {
     static final List<String> BUILD = List.of("place", "shape", "copy", "swap", "mirror");
-    static final List<String> DIG = List.of("quarry", "tunnel", "stairs_down", "stairs_up", "harvest", "scan", "mine_ores");
+    static final List<String> DIG = List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores");
 
     private final List<String> went = new ArrayList<>();
     private String lock;
@@ -29,7 +29,7 @@ class ToolPageTest {
     }
 
     private List<HoldMenu.Entry> tree() {
-        return List.of(group("build", BUILD), group("dig", DIG));
+        return List.of(group("build", BUILD), group("dig", DIG), group("routines", List.of("storage", "harvest")));
     }
 
     private HoldMenu.Entry group(String id, List<String> tools) {
@@ -87,6 +87,7 @@ class ToolPageTest {
         WrightsClientConfig.setMirrorMine(true);
         check.accept(page("build", "mirror"));
         DIG.forEach(tool -> check.accept(page("dig", tool)));
+        check.accept(page("routines", "harvest"));
     }
 
     @Test
@@ -118,7 +119,7 @@ class ToolPageTest {
         assertEquals(List.of(), categories("build", "copy"));
         assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("dig", "quarry"));
         assertEquals(List.of(Category.BLOCKS, Category.CREW), categories("dig", "mine_ores"));
-        assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("dig", "harvest"));
+        assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("routines", "harvest"));
         assertEquals(List.of(), categories("dig", "scan"));
     }
 
@@ -156,6 +157,9 @@ class ToolPageTest {
             }
             DIG.forEach(other -> assertTrue(has(parts, "rail/" + other), other));
         }
+        MenuParts harvest = parts(page("routines", "harvest"));
+        assertTrue(has(harvest, "way/keep") && has(harvest, "tab/storage"));
+        assertFalse(has(harvest, "rail/quarry"));
         // Nothing is researched in a unit test, so the blocks can only vanish.
         assertTrue(part(parts(page("dig", "quarry")), "way/keep").locked());
         assertFalse(part(parts(page("dig", "quarry")), "way/void").locked());

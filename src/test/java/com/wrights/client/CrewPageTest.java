@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -21,6 +22,7 @@ import com.wrights.crew.CrewChoice.Part;
 import com.wrights.crew.JobType;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
 import com.wrights.network.CrewPayloads;
 
 import static com.wrights.client.ToolPageTest.part;
@@ -29,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class CrewPageTest {
     private static final Supplier<List<Swarm.Unit>> REAL = CrewWrights.nearby;
     private static final Supplier<Swarm> WORN = JobCrew.worn;
+    private static final Supplier<List<WrightHomes.Port>> PORTS = CrewWrights.ports;
+    private static final java.util.function.Function<Swarm.Unit, List<WrightModuleRow.Place>> MODULES = CrewWrights.modules;
     private final List<CustomPacketPayload> sent = new ArrayList<>();
     private Component lock;
     private CrewPage page;
@@ -48,6 +52,8 @@ class CrewPageTest {
         CrewWrights.nearby = REAL;
         CrewPage.kinds = JobType.SHOWN;
         JobCrew.worn = WORN;
+        CrewWrights.ports = PORTS;
+        CrewWrights.modules = MODULES;
         CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of()));
         page.on(CrewPage.View.WRIGHTS, JobType.BUILD);
     }
@@ -96,6 +102,8 @@ class CrewPageTest {
             wrights(count);
             CrewPage.kinds = nine;
             assertEquals(9, seen(CrewPage.View.JOBS, "job/", 24));
+            choose(0);
+            part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "may").click().run();
             assertEquals(9, seen(CrewPage.View.WRIGHTS, "may/", 18));
             // The table goes on with a click.
             MenuParts first = parts(CrewPage.View.TABLE, JobType.BUILD);
@@ -138,6 +146,72 @@ class CrewPageTest {
             list.set().accept(list.now() + 1);
         }
         return seen.size();
+    }
+
+    private void choose(int n) {
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "wright/" + wright(n)).click().run();
+    }
+
+    private static Swarm.Unit unit(int n, Loadout parts) {
+        return new Swarm.Unit(wright(n), parts, "W" + n);
+    }
+
+    private static void ports(Swarm.Unit... units) {
+        CrewWrights.ports = () -> List.of(
+                new WrightHomes.Port(new BlockPos(10, 64, -3), Component.literal("A wrightport with a very long name indeed"), new Swarm(List.of(units), 0)),
+                new WrightHomes.Port(new BlockPos(20, 64, -3), Component.literal("Empty"), Swarm.EMPTY));
+    }
+
+    private List<String> listed() {
+        return parts(CrewPage.View.WRIGHTS, JobType.BUILD).all().stream().map(MenuParts.Part::id).filter(id -> id.startsWith("wright/")).toList();
+    }
+
+    @Test
+    void yourWrightsComeFirstAndThePortsNearbyHaveTheirOwnList() {
+        wrights(2);
+        ports(unit(7, Loadout.SCOUT));
+        assertEquals(List.of("wright/" + wright(0), "wright/" + wright(1)), listed());
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "near").click().run();
+        assertEquals(List.of("wright/" + wright(7)), listed());
+        MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
+        assertEquals(2, parts.all().stream().filter(part -> part.id().startsWith("port/")).count());
+        MenuChecks.page(parts.all());
+        part(parts, "yours").click().run();
+        assertEquals(2, listed().size());
+    }
+
+    /** The first ones in the list are those that can go now. */
+    @Test
+    void theOnesThatAreReadyStandFirst() {
+        Loadout broken = new Loadout(1, 1, 1, 1, 2);
+        assertFalse(broken.complete());
+        JobCrew.worn = () -> new Swarm(List.of(unit(0, broken), unit(1, Loadout.SCOUT)), 0);
+        assertEquals(List.of("wright/" + wright(1), "wright/" + wright(0)), listed());
+    }
+
+    @Test
+    void theCardShowsThePlacesForModulesAndTheWayToJobAndPort() {
+        CrewWrights.modules = unit -> List.of(new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.MINING, Component.literal("Fortune III with a very long name for a module"), (draw, at) -> {
+        }), new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.TOOL, null, null), new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.WORK, null, null));
+        choose(1);
+        MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
+        MenuChecks.page(parts.all());
+        for (String id : List.of("place/mining", "place/tool", "place/work", "to_port")) {
+            assertNotNull(part(parts, id));
+        }
+        assertTrue(part(parts, "to_job").locked(), "It has no job");
+        for (String id : List.of("may", "goes", "modules")) {
+            part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), id).click().run();
+            MenuChecks.page(parts(CrewPage.View.WRIGHTS, JobType.BUILD).all());
+        }
+    }
+
+    @Test
+    void everyTabHasAName() {
+        for (WrightsTabs tab : WrightsTabs.values()) {
+            assertTrue(com.wrights.TestLang.has("menu.wrights.wrights_tab_" + tab.name().toLowerCase(java.util.Locale.ROOT)), tab.name());
+        }
+        assertEquals(WrightsTabs.values().length, parts(CrewPage.View.TABLE, JobType.BUILD).all().stream().filter(part -> part.id().startsWith("tab/")).count());
     }
 
     @Test

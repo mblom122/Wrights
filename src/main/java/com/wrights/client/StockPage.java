@@ -30,7 +30,7 @@ final class StockPage implements MenuPage {
 
     @Override
     public Component title() {
-        return Component.translatable("menu.wrights.jobs_title");
+        return WrightsTabs.title();
     }
 
     @Override
@@ -53,7 +53,7 @@ final class StockPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        JobsPage.tabs(parts, JobsPage.Tab.STOCK, frame);
+        WrightsTabs.add(parts, WrightsTabs.STOCK, frame);
         boolean live = WrightsClientState.digitalBound && WrightsClientState.digitalOnline;
         List<BlueprintPayloads.DigitalInfoLine> lines = !live ? List.of() : WrightsClientState.digitalLines.stream().filter(line -> Item.byId(line.itemId()) != Items.AIR)
                 .sorted(Comparator.comparingInt(StockPage::rank).thenComparing(Comparator.comparingLong(BlueprintPayloads.DigitalInfoLine::stock).reversed())).toList();
