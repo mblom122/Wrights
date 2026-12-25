@@ -178,4 +178,11 @@ class ResearchMapRulesTest {
                     .forEach(text -> assertEquals(false, text.getValue().getAsString().toLowerCase(java.util.Locale.ROOT).contains("found"), text.toString()));
         }
     }
+
+    @Test
+    void onlyALabThatLacksPowerSaysSo() {
+        assertEquals(Wait.POWER, new ResearchMapRules(ResearchSet.EMPTY, 2, CORE_RANGER, List.of(), true, Wait.POWER, 5, true).waits());
+        assertEquals(Wait.SAMPLES, new ResearchMapRules(ResearchSet.EMPTY, 2, CORE_RANGER, List.of(), true, Wait.POWER, 5, false).waits(), "Another lab lacks power, this one samples");
+        assertEquals(Wait.LAB, new ResearchMapRules(done(CORE_RANGER), 3, CORE_VECTOR, List.of(), true, Wait.POWER, 2, false).waits());
+    }
 }

@@ -15,6 +15,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
+import com.wrights.WrightsConfig;
+import com.wrights.block.PortPower;
 import com.wrights.block.ResearchLabBlockEntity;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.research.Ages;
@@ -150,6 +152,39 @@ public class ResearchLabMenu extends AbstractContainerMenu {
     public LabTeam.Wait waits() {
         LabTeam.Wait[] all = LabTeam.Wait.values();
         return all[Math.clamp(data.get(ResearchLabBlockEntity.DATA_WAIT), 0, all.length - 1)];
+    }
+
+    /** The Forge Energy this lab holds. */
+    public int energy() {
+        int part = (1 << ResearchLabBlockEntity.DONE_BITS) - 1;
+        return data.get(ResearchLabBlockEntity.DATA_ENERGY) & part
+                | (data.get(ResearchLabBlockEntity.DATA_ENERGY + 1) & part) << ResearchLabBlockEntity.DONE_BITS;
+    }
+
+    /** What the Wrightports beside it do. */
+    public PortPower.Ports ports() {
+        PortPower.Ports[] all = PortPower.Ports.values();
+        return all[Math.clamp(data.get(ResearchLabBlockEntity.DATA_PORTS), 0, all.length - 1)];
+    }
+
+    /** The project this lab itself is on, or lacks only the power for. Null when it rests or waits for something else. */
+    public ResearchNode on() {
+        return ResearchNode.at(data.get(ResearchLabBlockEntity.DATA_ON) - 1);
+    }
+
+    /** Whether this lab stands still because it has no power. */
+    public boolean dark() {
+        return data.get(ResearchLabBlockEntity.DATA_DARK) != 0;
+    }
+
+    /** Whether something this lab can do takes power from its owner. */
+    public boolean usesPower() {
+        return data.get(ResearchLabBlockEntity.DATA_FREE) == 0 && WrightsConfig.researchMostPerTick(labAge) > 0;
+    }
+
+    /** Whether projects take power from the owner in any of their labs. */
+    public boolean paysPower() {
+        return data.get(ResearchLabBlockEntity.DATA_FREE) == 0 && WrightsConfig.researchMostPerTick(Ages.LAST) > 0;
     }
 
     /** Where the player's own slots start: there is one sample slot for each age the lab can do. */

@@ -418,6 +418,16 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue GROWER_MAX_INPUT = BUILDER
             .comment("Forge Energy a Crystal Grower can take in each tick.")
             .defineInRange("crystalGrowerMaxInput", 10_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> RESEARCH_FE_PER_TICK = BUILDER
+            .comment("Forge Energy a lab uses each tick it works on a project of the Scout, Ranger, Vector, Tempest and Apex age. 0 means no power for that age.",
+                    "Each lab pays the whole of it, also when several work on the same project. A sample takes researchSampleSeconds, 300 ticks as standard.")
+            .defineList("researchFePerTick", List.of(0, 20, 80, 300, 1_000), () -> 0, WrightsConfig::ageNumber);
+    public static final ModConfigSpec.IntValue LAB_CAPACITY = BUILDER
+            .comment("Forge Energy a Basic Research Lab or a Research Lab can store.")
+            .defineInRange("labCapacity", 200_000, 1_000, 1_000_000_000);
+    public static final ModConfigSpec.IntValue LAB_MAX_INPUT = BUILDER
+            .comment("Forge Energy a lab can take in each tick.")
+            .defineInRange("labMaxInput", 10_000, 1, 1_000_000_000);
     public static final ModConfigSpec.IntValue PERSONAL_ENERGY_RATE = BUILDER
             .comment("Forge Energy one personal-port block may pull from inventory energy items.")
             .defineInRange("personalEnergyRate", 10_000, 1, 1_000_000_000);
@@ -985,6 +995,29 @@ public final class WrightsConfig {
 
     public static int crystalGrowerMaxInput() {
         return read(GROWER_MAX_INPUT, 10_000);
+    }
+
+    /** What a lab uses each tick on a project of that age. 0 when it needs none, as when energy or research is switched off. */
+    public static int researchPerTick(int age) {
+        return read(ENERGY, true) && research() ? Math.min(1_000_000, ofAge(RESEARCH_FE_PER_TICK, age)) : 0;
+    }
+
+    /** The most a lab uses in a tick when it can do projects up to that age. 0 when it never needs power. */
+    public static int researchMostPerTick(int highestAge) {
+        int most = 0;
+        for (int age = 1; age <= highestAge; age++) {
+            most = Math.max(most, researchPerTick(age));
+        }
+        return most;
+    }
+
+    /** Never less than one tick needs, or it could not work at all. */
+    public static int labCapacity() {
+        return Math.max(read(LAB_CAPACITY, 200_000), researchMostPerTick(com.wrights.research.Ages.LAST));
+    }
+
+    public static int labMaxInput() {
+        return read(LAB_MAX_INPUT, 10_000);
     }
 
     public static int personalEnergyRate() {

@@ -146,6 +146,16 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
                 new Area(price.x() + 8, price.y() + price.h() - 26, price.w() - 16, 20));
     }
 
+    /** The title when the lab's power stands under it. */
+    Area titleOverPower() {
+        return new Area(title.x(), title.y() - 3, title.w(), 11);
+    }
+
+    /** What the lab holds, under the title: the number and a bar. */
+    Area power() {
+        return new Area(title.x(), title.y() + 8, title.w(), 14);
+    }
+
     /** What the slots' places are counted from. It is left of the window on a narrow screen, as they keep to its right side. */
     int slotsLeft() {
         return window.x() + window.w() - ResearchLabMenu.WIDTH;

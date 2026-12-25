@@ -1011,6 +1011,8 @@ public final class WrightsGameTests {
         helper.getLevel().setBlockAndUpdate(pos, block.defaultBlockState());
         var lab = (ResearchLabBlockEntity) helper.getLevel().getBlockEntity(pos);
         lab.assignOwner(owner.getUUID(), "Researcher");
+        // Enough for all these tests do. What a lab does without is tested in WrightsGameTestsLabPower.
+        lab.power().set(com.wrights.WrightsConfig.labCapacity());
         return lab;
     }
 

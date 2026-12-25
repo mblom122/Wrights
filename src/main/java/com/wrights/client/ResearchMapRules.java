@@ -20,8 +20,13 @@ import com.wrights.research.ResearchSet;
  * @param mine      whether the player looking is the owner
  * @param stopped   what all of the owner's labs stand still for
  * @param labAge    the last age the lab can do projects of
+ * @param dark      whether this lab stands still because it has no power
  */
-record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, Wait stopped, int labAge) {
+record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, Wait stopped, int labAge, boolean dark) {
+    ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target, List<ResearchNode> queue, boolean mine, Wait stopped, int labAge) {
+        this(mask, age, target, queue, mine, stopped, labAge, false);
+    }
+
     /** LATER: only its age is missing. UNKNOWN: something it needs is not found, so it stays a "?". */
     enum Look {
         FOUND, RUNNING, OPEN, LATER, UNKNOWN
@@ -136,12 +141,15 @@ record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target
         return mine && ResearchQueue.moved(queue, node, false, mask, target) != null;
     }
 
-    /** What to tell in this lab. One that cannot do the project itself says so, whatever the better ones miss. */
+    /**
+     * What to tell in this lab. One that cannot do the project itself says so, whatever the better ones miss. When another lab
+     * lacks only power and this one does not, this one has no samples.
+     */
     Wait waits() {
         if (target == null || stopped == Wait.NOTHING) {
             return Wait.NOTHING;
         }
-        return target.age() > labAge ? Wait.LAB : stopped;
+        return target.age() > labAge ? Wait.LAB : stopped == Wait.POWER && !dark ? Wait.SAMPLES : stopped;
     }
 
     /** The project to show first: the one being worked on, or else one that can be started. Null when there is none. */

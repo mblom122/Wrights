@@ -19,13 +19,17 @@ public final class LabTeam {
 
     /** What the labs stand still for. */
     public enum Wait {
-        NOTHING, SAMPLES, AGE, LAB
+        NOTHING, SAMPLES, AGE, LAB, POWER
     }
 
     private static final class Lab {
         private int highest;
         private int seen;
         private ResearchNode claim;
+        /** What it would work on if it had power. It has no claim then, so labs with power can take the place. */
+        private ResearchNode wants;
+        /** Whether it has been without power so long that it stands still. */
+        private boolean dark;
         /** How far its sample is, 0 to 1. */
         private double part;
     }
@@ -74,6 +78,33 @@ public final class LabTeam {
         }
     }
 
+    /** What this lab lacks only the power for, or null, and whether it stands still for it. */
+    void wants(Object key, ResearchNode node, boolean dark, double part) {
+        Lab lab = labs.get(key);
+        if (lab != null) {
+            lab.wants = node;
+            lab.dark = dark;
+            lab.part = node == null ? lab.part : part;
+        }
+    }
+
+    /**
+     * What the labs do about a project none of them has a claim in: POWER when one has all but power for it, NOTHING when that
+     * one just waits a moment for a weak supply, and null when none is ready for it.
+     */
+    Wait power(ResearchNode node) {
+        Wait wait = null;
+        for (Lab lab : labs.values()) {
+            if (lab.wants == node) {
+                if (!lab.dark) {
+                    return Wait.NOTHING;
+                }
+                wait = Wait.POWER;
+            }
+        }
+        return wait;
+    }
+
     /** What this lab has a claim in, or null. */
     public ResearchNode claim(Object key) {
         Lab lab = labs.get(key);
@@ -106,11 +137,11 @@ public final class LabTeam {
         return node == null ? 0 : claimed[node.ordinal()];
     }
 
-    /** How much of a sample all labs together have done of the ones they are on, for that project. */
+    /** How much of a sample all labs together have done of the ones they are on, for that project. One without power keeps what it did. */
     public double started(ResearchNode node) {
         double sum = 0;
         for (Lab lab : labs.values()) {
-            sum += node != null && lab.claim == node ? lab.part : 0;
+            sum += node != null && (lab.claim == node || lab.wants == node) ? lab.part : 0;
         }
         return sum;
     }
@@ -127,6 +158,15 @@ public final class LabTeam {
     /** Labs that are getting through a sample now. */
     public int working() {
         return working;
+    }
+
+    /** Labs a player is told are working: also one with a weak supply, that works only now and then. */
+    public int shown() {
+        int shown = working;
+        for (Lab lab : labs.values()) {
+            shown += lab.wants != null && !lab.dark ? 1 : 0;
+        }
+        return shown;
     }
 
     /** How fast each of them is, 1 for a lab on its own. */

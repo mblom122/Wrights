@@ -39,6 +39,9 @@ final class LabLabel {
         if (waiting == null) {
             return null;
         }
+        if (display.dark()) {
+            return LabPowerText.needs(waiting);
+        }
         if (waiting.age() > labAge) {
             return Component.translatable("screen.wrights.lab_needs_lab", name.apply(ResearchNode.RESEARCH_LAB));
         }
@@ -46,6 +49,12 @@ final class LabLabel {
             return Component.translatable("screen.wrights.lab_world_samples", name.apply(waiting));
         }
         return Component.translatable("screen.wrights.lab_waits_age", Component.translatable(Ages.nameKey(waiting.age())));
+    }
+
+    /** A line under it: how to get what is missing. Null when there is nothing to add. */
+    @Nullable
+    static Component more(LabDisplay display) {
+        return display.dark() ? Component.translatable("screen.wrights.lab_power_how") : null;
     }
 
     /** Draws it {@code height} blocks up, when the player looks at this lab. The pose is the block's corner. */
@@ -63,11 +72,22 @@ final class LabLabel {
         pose.translate(0.5F, height, 0.5F);
         pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
         pose.scale(SCALE, -SCALE, SCALE);
-        float left = -minecraft.font.width(text) / 2.0F;
+        Component more = more(lab.shown());
+        if (more != null) {
+            line(minecraft.font, text, -11.0F, WAITS, pose, buffers);
+            text = more;
+        }
+        line(minecraft.font, text, 0.0F, lab.shown().project() == null ? WAITS : HoloStyle.LIGHT_CYAN, pose, buffers);
+        pose.popPose();
+    }
+
+    private static void line(Font font, Component text, float y, int color, PoseStack pose, MultiBufferSource buffers) {
+        float left = -font.width(text) / 2.0F;
         // First the dark strip with nearly clear letters, then the letters a little nearer the eye, or the strip hides them.
-        minecraft.font.drawInBatch(text, left, 0.0F, 0x08FFFFFF, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, BACK, LightTexture.FULL_BRIGHT);
+        pose.pushPose();
+        font.drawInBatch(text, left, y, 0x08FFFFFF, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, BACK, LightTexture.FULL_BRIGHT);
         pose.translate(0.0F, 0.0F, 0.5F);
-        minecraft.font.drawInBatch(text, left, 0.0F, lab.shown().project() == null ? WAITS : HoloStyle.LIGHT_CYAN, false,
+        font.drawInBatch(text, left, y, color, false,
                 pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }

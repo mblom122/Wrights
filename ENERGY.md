@@ -53,7 +53,7 @@ Hotter Burn research also lifts the Fuel Generator Module: it burns as fast and 
 
 A **Coal Generator** is a block that burns furnace fuel and makes Forge Energy. It needs no research. Craft it from a furnace, 4 Copper Plating, 3 iron ingots and 1 redstone. Right-click it to put fuel in its one slot. Hoppers and pipes can fill it from every side, and take out the bucket a lava bucket leaves.
 
-It gives its power to every block that touches it and takes Forge Energy: a Wrightport, a Crystal Grower, an Advanced Assembler, an Energy Cable, or a machine or cable of another mod. All of them get equal shares. Generators that touch each other pass power along, so a row of them works as one.
+It gives its power to every block that touches it and takes Forge Energy: a Wrightport, a research lab, a Crystal Grower, an Advanced Assembler, an Energy Cable, or a machine or cable of another mod. All of them get equal shares. Generators that touch each other pass power along, so a row of them works as one.
 
 It holds 100,000 FE (`coalGeneratorCapacity`). When that is full it stops and burns nothing until there is room again. While it burns, the fire in its front glows and flickers, smoke rises from the chimney, and it gives light. A generator you break drops its fuel, and the power it held is lost.
 
@@ -157,6 +157,28 @@ A Fusion Core goes in a module slot of a Personal Wrightport. A placed Wrightpor
 It stays started through saving, dropping and moving the port. It only takes the price away: it never fills the port, and gives nothing to other items, cables or modules. Wrights from a placed port still use that port's own store.
 
 `fusionCore` in the server config turns it off. A core that had started goes on when it is turned on again.
+
+## Research labs
+
+Projects of the Scout age need no power. From the Ranger age on, a lab uses power while it works on a sample. The price follows the age of the **project**, not of the sample. It is the same in a Basic Research Lab and a Research Lab.
+
+| Age of the project | FE per tick for each lab | FE for one sample (15 seconds) |
+| --- | ---: | ---: |
+| Scout | 0 | 0 |
+| Ranger | 20 | 6,000 |
+| Vector | 80 | 24,000 |
+| Tempest | 300 | 90,000 |
+| Apex | 1,000 | 300,000 |
+
+- **How to give it power.** Put a Coal Generator beside the lab, or join them with an Energy Cable. Neither needs research. Solar Panels, Beam Links, and generators and cables of other mods work too. Power goes in from every side and never comes out again.
+- **From a Wrightport.** A lab also takes power from a placed Wrightport that touches it and has the same owner. It takes only what the port holds above half.
+- **Labs that work together** each pay the full price. Four labs on a Vector project use 320 FE per tick.
+- **Without power** a lab stands still. It keeps the sample and the time it has put in, and goes on when it has power again. Other labs with power go on meanwhile. The lab screen and the sign over the lab say how much power is missing.
+- **A lab that waits uses nothing**, whether it waits for samples, for a new project or for the next age.
+- A lab stores 200,000 FE (`labCapacity`) and takes in up to 10,000 FE per tick (`labMaxInput`). The charge is saved with the world. A lab you break drops its samples, and the power it held is lost.
+- `researchFePerTick` sets the price for each age, Scout first. 0 means that age needs no power.
+- A lab whose owner is online in Creative pays nothing.
+- **Worlds from before this change.** Their labs start with an empty store, so projects from the Ranger age on wait until the lab gets power. No samples and no progress are lost.
 
 ## Crystal Grower
 

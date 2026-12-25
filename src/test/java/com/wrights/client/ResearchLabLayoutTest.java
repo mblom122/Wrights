@@ -96,6 +96,10 @@ class ResearchLabLayoutTest {
                 all.add(layout.goals());
             }
             apart(where, all, layout.window());
+            // With the power gauge the title moves up, and both keep clear of everything else.
+            all.remove(layout.title());
+            all.addAll(List.of(layout.titleOverPower(), layout.power()));
+            apart(where, all, layout.window());
             apart(where, List.of(layout.zoomIn(), layout.zoomOut(), layout.card()), layout.map());
             apart(where, List.of(layout.samplePanel()), layout.map());
             apart(where, layout.plates(), layout.map());

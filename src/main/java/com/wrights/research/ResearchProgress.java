@@ -41,7 +41,11 @@ public final class ResearchProgress {
         if (target == null || labs.claimed(target) > 0) {
             return LabTeam.Wait.NOTHING;
         }
-        return target.age() > age ? LabTeam.Wait.AGE : labs.reaches(target.age()) ? LabTeam.Wait.SAMPLES : LabTeam.Wait.LAB;
+        if (target.age() > age) {
+            return LabTeam.Wait.AGE;
+        }
+        LabTeam.Wait power = labs.power(target);
+        return power != null ? power : labs.reaches(target.age()) ? LabTeam.Wait.SAMPLES : LabTeam.Wait.LAB;
     }
 
     public ResearchSet mask() {

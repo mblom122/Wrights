@@ -77,7 +77,8 @@ public final class BlueprintNetwork {
         // 17: The Storage page is sent what waits at the port because no chest took it, and can ask to take it.
         // 19: Scanned ores are sent with their kind, and what the player can tell apart and looks for. The ore map.
         // 20: A player in Spectator is told whether they came from Creative. A job can wait for an owner in Adventure.
-        PayloadRegistrar registrar = event.registrar("20");
+        // 21: The lab screen and the sign over a lab are sent the power it holds and whether it stands still without.
+        PayloadRegistrar registrar = event.registrar("21");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);

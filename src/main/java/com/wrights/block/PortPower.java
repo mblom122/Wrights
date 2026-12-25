@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
 /**
- * Power for a Crystal Grower from the Wrightports beside it, without a cable. It takes only from ports of its own owner, and only
+ * Power for a Crystal Grower or a lab from the Wrightports beside it, without a cable. It takes only from ports of its own owner, and only
  * what they hold above half, so the wrights there always keep the rest.
  */
 public final class PortPower {
@@ -31,7 +31,7 @@ public final class PortPower {
     }
 
     /** One tick. True when {@link #ports} changed. */
-    boolean tick(Level level, BlockPos pos, @Nullable UUID owner, GrowerPower power) {
+    boolean tick(Level level, BlockPos pos, @Nullable UUID owner, MachinePower power) {
         Ports before = ports();
         beside = false;
         left = Math.max(0, left - 1);

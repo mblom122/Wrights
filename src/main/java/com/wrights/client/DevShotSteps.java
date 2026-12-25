@@ -130,6 +130,48 @@ final class DevShotSteps {
         STEPS.put("desk_off", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, null, 0), () -> {
         }, () -> {
         }));
+        // Labs of a player who pays for the power, as in Survival. The number is how many FE the lab has.
+        for (int energy : new int[] {143_000, 0}) {
+            String name = energy > 0 ? "lab_power" : "lab_power_none";
+            STEPS.put(name, new Step((player, pos) -> {
+                lab(player, pos);
+                charge(player, pos, energy);
+            }, DevShots::use, () -> labScreen(null, null, false, false, false)));
+            STEPS.put(name + "_card", new Step((player, pos) -> {
+                lab(player, pos);
+                charge(player, pos, energy);
+            }, DevShots::use, () -> labScreen(ResearchNode.CHASSIS_VECTOR, null, false, false, false)));
+            STEPS.put(name + "_basic", new Step((player, pos) -> {
+                basicLab(player, pos, 2);
+                // A project of the Ranger age, as those of the Scout age need no power.
+                for (ResearchNode need : ResearchNode.RESEARCH_LAB.needs()) {
+                    ResearchLedger.get(player.getServer()).finish(player.getUUID(), need);
+                }
+                if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+                    lab.pick(ResearchNode.RESEARCH_LAB);
+                }
+                Research.sync(player);
+                charge(player, pos, energy);
+            }, DevShots::use, () -> labScreen(null, null, false, false, false)));
+            STEPS.put(name + "_team", new Step((player, pos) -> {
+                labTeam(player, pos);
+                charge(player, pos, energy);
+                charge(player, pos.above(), 200_000);
+                charge(player, pos.above(2), 200_000);
+            }, DevShots::use, () -> labScreen(null, null, false, false, false)));
+            STEPS.put(name + "_holo", new Step((player, pos) -> {
+                holo(player, ResearchNode.ROTOR_RANGER, 5);
+                charge(player, bayLab(player), energy);
+            }, () -> {
+            }, () -> {
+            }));
+            STEPS.put(name + "_desk", new Step((player, pos) -> {
+                desk(player, net.minecraft.core.Direction.SOUTH, ResearchNode.RESEARCH_LAB, 5);
+                charge(player, bayLab(player), energy);
+            }, () -> {
+            }, () -> {
+            }));
+        }
         STEPS.put("lab_holo_lab", new Step((player, pos) -> holo(player, ResearchNode.RESEARCH_LAB, 2), () -> {
         }, () -> {
         }));
@@ -858,6 +900,14 @@ final class DevShotSteps {
                 more.assignOwner(player.getUUID(), player.getGameProfile().getName());
                 more.samples().insertItem(2, new ItemStack(ModItems.sample(3), 5), false);
             }
+        }
+    }
+
+    /** The player pays for power from here, and the lab there has that much. */
+    private static void charge(ServerPlayer player, BlockPos pos, int energy) {
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        if (player.serverLevel().getBlockEntity(pos) instanceof ResearchLabBlockEntity lab) {
+            lab.power().set(energy);
         }
     }
 

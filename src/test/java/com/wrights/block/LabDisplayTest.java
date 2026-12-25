@@ -91,4 +91,15 @@ class LabDisplayTest {
         assertEquals(1F, fade.strength(0), 1e-4F);
         assertNull(fade.leaving());
     }
+
+    @Test
+    void aLabWithoutPowerIsSentToo() {
+        for (var node : ResearchNode.values()) {
+            var dark = new LabDisplay(null, 2, 5, 0, node, true);
+            assertEquals(dark, LabDisplay.unpack(dark.pack()));
+            assertTrue(LabDisplay.unpack(dark.pack()).dark());
+        }
+        assertEquals(new LabDisplay(ResearchNode.CORE_APEX, 2, 5, 10), new LabDisplay(ResearchNode.CORE_APEX, 2, 5, 10, null, true), "One that works has power");
+        assertEquals(0, new LabDisplay(null, 0, 0, 0, null, true).pack());
+    }
 }

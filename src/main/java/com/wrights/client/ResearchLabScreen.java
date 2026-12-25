@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
+import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlocks;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.client.ResearchMapRules.Act;
@@ -112,7 +113,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     private ResearchMapRules read() {
-        return new ResearchMapRules(menu.doneMask(), menu.age(), menu.target(), menu.queue(), menu.mine(), menu.waits(), menu.labAge());
+        return new ResearchMapRules(menu.doneMask(), menu.age(), menu.target(), menu.queue(), menu.mine(), menu.waits(), menu.labAge(), menu.dark());
     }
 
     // ------------------------------------------------------------------ what changes by itself
@@ -213,7 +214,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
 
     private void topBar(HoloDraw draw, int mouseX, int mouseY) {
         Area title = layout.title();
-        draw.text(text("title"), title.x(), title.y() + 6, title.w(), 1.1F, HoloStyle.TEXT);
+        if (menu.usesPower()) {
+            Area name = layout.titleOverPower();
+            draw.text(text("title"), name.x(), name.y() + 1, name.w(), 1.1F, HoloStyle.TEXT);
+            power(draw);
+        } else {
+            draw.text(text("title"), title.x(), title.y() + 6, title.w(), 1.1F, HoloStyle.TEXT);
+        }
         for (Branch branch : BRANCHES) {
             Area at = layout.branches().get(BRANCHES.indexOf(branch));
             draw.button(at.x(), at.y(), at.w(), at.h(), branch == map.slice(), at.has(mouseX, mouseY));
@@ -227,6 +234,17 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         draw.button(at.x(), at.y(), at.w(), at.h(), samplesOpen, at.has(mouseX, mouseY));
         draw.item(new ItemStack(ModItems.sample(age)), at.x() + 13, at.y() + at.h() / 2F, 16);
         draw.text(Component.literal("x " + menu.samplesFor(target)), at.x() + 25, at.y() + 6, at.w() - 30, 1F, asks ? WARNING : HoloStyle.TEXT);
+    }
+
+    /** What this lab holds. Orange when that is less than it needs. */
+    private void power(HoloDraw draw) {
+        Area at = layout.power();
+        int capacity = WrightsConfig.labCapacity();
+        int stored = Math.min(capacity, menu.energy());
+        ResearchNode node = menu.on() != null ? menu.on() : rules.target();
+        boolean low = menu.dark() || node != null && node.age() <= menu.labAge() && stored < WrightsConfig.researchPerTick(node.age());
+        draw.text(text("power_gauge", LabPowerText.number(stored)), at.x(), at.y(), at.w(), 0.75F, low ? WARNING : HoloStyle.LIGHT_CYAN);
+        draw.bar(at.x(), at.y() + 8, at.w(), 5, 10, (float) stored / capacity, low ? WARNING : HoloStyle.CYAN);
     }
 
     private static ItemStack sampleFor(@Nullable ResearchNode node) {
@@ -380,14 +398,15 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             float room = run.w() - 33;
             Wait waits = rules.waits();
             // With more labs their speed gets a line of its own, so the others move closer together.
-            boolean team = menu.labs() > 1;
-            draw.text(waits == Wait.NOTHING ? name(target) : waiting(), x, run.y() + (team ? 2 : 4), room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
+            boolean dark = rules.dark();
+            boolean team = menu.labs() > 1 || dark;
+            draw.text(waits == Wait.NOTHING ? name(target) : waits == Wait.POWER && menu.on() != null ? LabPowerText.needs(menu.on()) : waiting(), x, run.y() + (team ? 2 : 4), room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
             int cost = Research.cost(target);
             float bar = run.y() + (team ? 11 : 16);
             draw.bar(x, bar, 62, team ? 5 : 6, 10, progressOf(target), waits == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
             draw.text(Component.literal(menu.points(target) + "/" + cost), x + 65, bar - 1, room - 65, 0.85F, HoloStyle.TEXT);
             if (team) {
-                draw.text(speed(), x, run.y() + 19, room, 0.8F, HoloStyle.LIGHT_CYAN);
+                draw.text(dark ? darkLine() : speed(), x, run.y() + 19, room, 0.8F, dark ? WARNING : HoloStyle.LIGHT_CYAN);
             }
         }
 
@@ -439,9 +458,15 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         ResearchNode target = rules.target();
         return switch (rules.waits()) {
             case LAB -> needsLab();
+            case POWER -> text("power_out");
             case AGE -> text("waits_age", Component.translatable(Ages.nameKey(target.age())));
             default -> text("put_in", Component.translatable(WrightTier.nameKey(target.age())));
         };
+    }
+
+    /** Under the project: how to get power, or that only this lab stands still while others work. */
+    private Component darkLine() {
+        return rules.waits() == Wait.POWER ? LabPowerText.howShort(menu.ports()) : text("power_out");
     }
 
     /** How many labs work together, and how fast that makes them. */
@@ -517,6 +542,12 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         float bottom = button.y() - 4;
         if (look != Look.FOUND) {
             int cost = Research.cost(node);
+            Component price = menu.paysPower() ? LabPowerText.price(node) : null;
+            if (price != null) {
+                bottom -= 10;
+                draw.item(new ItemStack(ModBlocks.COAL_GENERATOR.get()), x + 5, bottom + 4, 10);
+                draw.text(price, x + 14, bottom, room - 14, 0.85F, HoloStyle.TEXT);
+            }
             bottom -= 11;
             Component samples = look == Look.RUNNING && rules.waits() == Wait.NOTHING
                     ? text("next_sample", menu.points(node), cost, WrightsHud.clock(menu.secondsLeft()))
@@ -649,8 +680,9 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 draw.text(speed(), x + 64, y + 9, room - 64, 0.8F, HoloStyle.LIGHT_CYAN);
             }
         } else {
-            draw.text(waiting(), x, y, room, 0.85F, WARNING);
-            draw.text(text("samples_for", name(target)), x, y + 9, room, 0.75F, HoloStyle.LIGHT_CYAN);
+            boolean dark = rules.waits() == Wait.POWER && menu.on() != null;
+            draw.text(dark ? LabPowerText.needs(menu.on()) : waiting(), x, y, room, 0.85F, WARNING);
+            draw.text(dark ? LabPowerText.how(menu.ports()) : text("samples_for", name(target)), x, y + 9, room, 0.75F, dark ? WARNING : HoloStyle.LIGHT_CYAN);
         }
     }
 
@@ -800,6 +832,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             int cost = Research.cost(target);
             List<Component> lines = new ArrayList<>(List.of(name(target), (rules.waits() == Wait.NOTHING ? text("next_sample", menu.points(target), cost, WrightsHud.clock(menu.secondsLeft()))
                     : waiting().copy()).withStyle(ChatFormatting.GRAY)));
+            if (rules.dark() && menu.on() != null) {
+                if (rules.waits() == Wait.NOTHING) {
+                    lines.add(text("power_out").withStyle(ChatFormatting.GOLD));
+                }
+                lines.add(LabPowerText.needs(menu.on()).withStyle(ChatFormatting.GOLD));
+                lines.add(LabPowerText.how(menu.ports()).withStyle(ChatFormatting.GOLD));
+            }
             if (menu.labs() > 1) {
                 lines.add(speed().withStyle(ChatFormatting.AQUA));
             }
@@ -812,7 +851,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (samplesOpen && hoveredSlot != null && isSample(hoveredSlot) && !hoveredSlot.hasItem()) {
             return List.of(new ItemStack(ModItems.sample(hoveredSlot.index + 1)).getHoverName());
         }
-        if (layout.title().has(mouseX, mouseY)) {
+        if (menu.usesPower() && layout.power().has(mouseX, mouseY)) {
+            ResearchNode next = target != null && target.age() <= menu.labAge() ? target : null;
+            return LabPowerText.gauge(menu.energy(), WrightsConfig.labCapacity(), menu.on(), menu.dark(), next, menu.ports());
+        }
+        if (layout.title().has(mouseX, mouseY) || menu.usesPower() && layout.titleOverPower().has(mouseX, mouseY)) {
             return List.of(text("home_tip"));
         }
         Branch slice = overSlice(mouseX, mouseY);
@@ -831,6 +874,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (look != Look.FOUND) {
             lines.add(text("samples_needed", menu.points(node), Research.cost(node), Component.translatable(WrightTier.nameKey(node.age())))
                     .withStyle(ChatFormatting.GOLD));
+            Component price = menu.paysPower() ? LabPowerText.price(node) : null;
+            if (price != null) {
+                lines.add(price.copy().withStyle(ChatFormatting.GOLD));
+            }
         }
         if (rules.act(node) == Act.NONE) {
             lines.add(why(node).copy().withStyle(look == Look.FOUND ? ChatFormatting.GREEN : ChatFormatting.RED));
@@ -902,7 +949,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 return;
             }
         }
-        if (layout.title().has(mouseX, mouseY)) {
+        if (menu.usesPower() && layout.power().has(mouseX, mouseY)) {
+            return;
+        }
+        if (layout.title().has(mouseX, mouseY) || menu.usesPower() && layout.titleOverPower().has(mouseX, mouseY)) {
             home();
             return;
         }

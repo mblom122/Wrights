@@ -20,6 +20,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -35,6 +36,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.wrapper.ForwardingItemHandler;
 
 import com.wrights.WrightsConfig;
+import com.wrights.item.FreeWork;
 import com.wrights.item.ModItems;
 import com.wrights.item.ResearchSampleItem;
 import com.wrights.menu.ResearchLabMenu;
@@ -79,7 +81,15 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     /** How many of the owner's labs work now, and why none does (a {@link LabTeam.Wait}). */
     public static final int DATA_LABS = DATA_FLOWN + 1;
     public static final int DATA_WAIT = DATA_LABS + 1;
-    public static final int DATA_COUNT = DATA_WAIT + 1;
+    /** The Forge Energy this lab holds ({@link #DONE_BITS} per number, the low ones first), and what the Wrightports beside it do. */
+    public static final int DATA_ENERGY = DATA_WAIT + 1;
+    public static final int DATA_PORTS = DATA_ENERGY + 2;
+    /** The project this lab itself is on or lacks only the power for, index plus one, and whether it stands still for power. */
+    public static final int DATA_ON = DATA_PORTS + 1;
+    public static final int DATA_DARK = DATA_ON + 1;
+    /** Whether the owner pays nothing, as in Creative. */
+    public static final int DATA_FREE = DATA_DARK + 1;
+    public static final int DATA_COUNT = DATA_FREE + 1;
     /** Parts of a sample {@link #DATA_PROGRESS} counts in. Many labs together can have several samples started. */
     public static final int SAMPLE_PARTS = 100;
 
@@ -127,6 +137,10 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     private UUID owner;
     private String ownerName = "";
     private final LabWork work = new LabWork();
+    private final LabPower power = new LabPower(this);
+    private final PortPower ports = new PortPower();
+    /** Whether the owner pays nothing now, as looked up each tick. */
+    private boolean free;
     /** The project and queue this lab was saved with before all labs shared one. They go to the owner's as soon as it ticks. */
     private final List<ResearchNode> oldQueue = new ArrayList<>();
     /** Samples from the lab's old single slot that none of the new ones takes. They drop beside it as soon as it ticks. */
@@ -170,7 +184,23 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
                 return at < research.line().waiting().size() ? research.line().waiting().get(at).ordinal() + 1 : 0;
             }
             if (index == DATA_LABS) {
-                return labs.working();
+                return labs.shown();
+            }
+            if (index == DATA_ENERGY || index == DATA_ENERGY + 1) {
+                return power.getEnergyStored() >>> (index - DATA_ENERGY) * DONE_BITS & (1 << DONE_BITS) - 1;
+            }
+            if (index == DATA_PORTS) {
+                return ports.ports().ordinal();
+            }
+            if (index == DATA_ON) {
+                ResearchNode on = work.wants() != null ? work.wants() : labs.claim(key());
+                return on == null ? 0 : on.ordinal() + 1;
+            }
+            if (index == DATA_DARK) {
+                return work.dark() ? 1 : 0;
+            }
+            if (index == DATA_FREE) {
+                return free ? 1 : 0;
             }
             if (index == DATA_WAIT) {
                 return research.waits().ordinal();
@@ -228,6 +258,11 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
 
     public IItemHandler pipes() {
         return pipes;
+    }
+
+    /** What cables see, from every side. */
+    public LabPower power() {
+        return power;
     }
 
     /** Takes out what is left from when labs grew crystals. The caller has to put it somewhere. */
@@ -360,7 +395,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ResearchLabBlockEntity lab) {
         if (level instanceof ServerLevel server) {
+            lab.ports.tick(level, pos, lab.owner, lab.power);
             lab.work(server);
+            lab.power.saveSoon();
             int display = lab.display().pack();
             if (display != lab.sentDisplay) {
                 lab.sentDisplay = display;
@@ -391,7 +428,11 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         }
         int cost = Research.cost(target);
         int points = research.points(target, cost);
-        if (research.labs().claim(key()) == null) {
+        if (work.dark()) {
+            return new LabDisplay(null, count, best, 0, work.wants(), true);
+        }
+        // Without a claim it still works when it only waits a moment for a weak supply.
+        if (research.labs().claim(key()) == null && work.wants() == null) {
             return new LabDisplay(null, count, best, 0, points + research.labs().claimed(target) < cost ? target : null);
         }
         int ticks = WrightsConfig.researchSampleTicks();
@@ -533,7 +574,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         if (research.line().settle(research.mask(), research.age())) {
             ledger.setDirty();
         }
-        ResearchNode node = work.tick(research, key(), stock, highestAge(), Research::cost, WrightsConfig.researchSampleTicks(), server.getServer().getTickCount());
+        ServerPlayer player = server.getServer().getPlayerList().getPlayer(owner);
+        free = player != null && FreeWork.of(player);
+        ResearchNode node = work.tick(research, key(), stock, (age, look) -> power.pay(free ? 0 : WrightsConfig.researchPerTick(age), look), highestAge(), Research::cost, WrightsConfig.researchSampleTicks(), server.getServer().getTickCount());
         if (node != null) {
             ledger.setDirty();
             if (research.has(node)) {
@@ -556,6 +599,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         }
         tag.putString("OwnerName", ownerName);
         tag.putInt("Started", work.started());
+        tag.putInt("Energy", power.getEnergyStored());
         ListTag spent = new ListTag();
         for (double ticks : work.spent()) {
             spent.add(DoubleTag.valueOf(ticks));
@@ -588,6 +632,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         oldCrystal.load(tag, registries);
         owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         ownerName = tag.getString("OwnerName");
+        power.set(tag.getInt("Energy"));
         oldQueue.clear();
         addOld(tag.getString("Target"));
         for (Tag node : tag.getList("Queue", Tag.TAG_STRING)) {

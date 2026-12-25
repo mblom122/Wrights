@@ -52,6 +52,7 @@ public final class HelpTopics {
     };
 
     private static final String GROWER = "help.wrights.research.p_grower";
+    private static final String LAB_POWER = "help.wrights.research.p_power";
     private static final String GROWER_PRICE = "help.wrights.research.p_grower_price";
 
     private HelpTopics() {
@@ -61,6 +62,11 @@ public final class HelpTopics {
     static Component words(String key) {
         if (GROWER.equals(key)) {
             return Component.translatable(key, CrystalGrowth.INGREDIENTS.stream().map(CrystalGrowth.Ingredient::count).toArray());
+        }
+        if (LAB_POWER.equals(key)) {
+            int most = WrightsConfig.researchMostPerTick(com.wrights.research.Ages.LAST);
+            return most <= 0 ? Component.translatable("help.wrights.research.p_power_free")
+                    : Component.translatable(key, java.util.stream.IntStream.rangeClosed(1, 5).mapToObj(age -> LabPowerText.number(WrightsConfig.researchPerTick(age))).toArray());
         }
         if (!GROWER_PRICE.equals(key)) {
             return Component.translatable(key);
@@ -102,6 +108,7 @@ public final class HelpTopics {
                     line("H", "help.wrights.research.h1"),
                     line("P", "help.wrights.research.p1"),
                     line("P", "help.wrights.research.p2"),
+                    line("P", LAB_POWER),
                     line("P", GROWER),
                     line("P", GROWER_PRICE),
                     line("H", "help.wrights.research.h2"),

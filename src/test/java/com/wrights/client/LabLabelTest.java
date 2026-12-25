@@ -50,4 +50,12 @@ class LabLabelTest {
         assertNull(text(LabDisplay.OFF, Ages.LAST));
         assertNull(text(new LabDisplay(null, 2, 1, 0), Ages.LAST));
     }
+
+    @Test
+    void aLabWithoutPowerSaysHowMuchItNeedsAndHowToGetIt() {
+        var dark = LabDisplay.unpack(new LabDisplay(null, 2, 4, 0, ResearchNode.CORE_TEMPEST, true).pack());
+        assertEquals("power_needs 300", text(dark, Ages.LAST));
+        assertEquals("Put a Coal Generator beside the lab", com.wrights.TestLang.text(LabLabel.more(dark)));
+        assertNull(LabLabel.more(new LabDisplay(null, 0, 0, 0, ResearchNode.MIRROR)));
+    }
 }
