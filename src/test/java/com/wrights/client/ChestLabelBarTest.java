@@ -153,7 +153,7 @@ class ChestLabelBarTest {
     }
 
     @Test
-    void theLineByTheBarSaysWhatTheChestTakesAndHasAButtonWhereThereIsSomethingToSet() {
+    void theLineByTheBarSaysWhatTheChestTakesAndEveryRoleHasAButton() {
         var any = ChestLabelBar.Takes.of(ChestRole.STORAGE, com.wrights.logistics.ChestFilter.Mode.ANY, false);
         assertEquals("menu.wrights.filter_any", any.textKey());
         assertEquals("menu.wrights.filter_button", any.buttonKey());
@@ -169,13 +169,89 @@ class ChestLabelBarTest {
         assertEquals("menu.wrights.feed_list", feed.textKey());
         assertEquals("menu.wrights.feed_button", feed.buttonKey());
         assertEquals("menu.wrights.feed_nothing", ChestLabelBar.Takes.of(ChestRole.MACHINE, com.wrights.logistics.ChestFilter.Mode.PICK, false).textKey());
-        // A dump and a supply chest have nothing to set: the line says what wrights do with them, and there is no button.
+        // A dump and a supply chest take no filter: the line says what wrights do with them, and the button opens their settings.
         for (ChestRole role : new ChestRole[] {ChestRole.DUMP, ChestRole.SUPPLY}) {
             var line = ChestLabelBar.Takes.of(role, com.wrights.logistics.ChestFilter.Mode.ANY, false);
             assertEquals("hud.wrights.storage_role_tip_" + role.id(), line.textKey());
-            assertNull(line.buttonKey());
-            assertNull(line.tipKey());
+            assertEquals("menu.wrights.filter_button", line.buttonKey());
+            assertEquals("menu.wrights.settings_tip", line.tipKey());
         }
+        // No role is without the button: it is the way in from the open chest.
+        for (ChestRole role : ChestRole.values()) {
+            for (boolean listed : new boolean[] {false, true}) {
+                var line = ChestLabelBar.Takes.of(role, com.wrights.logistics.ChestFilter.Mode.PICK, listed);
+                assertNotNull(line.buttonKey(), role + " has no button");
+                assertNotNull(line.tipKey(), role + " has no tooltip");
+            }
+        }
+    }
+
+    /** The scale the game draws its screens at: the one asked for, or the biggest that leaves 320 by 240. 0 asks for the biggest. */
+    private static int guiScale(int asked, int width, int height) {
+        int scale = 1;
+        while (scale != asked && scale < width && scale < height && width / (scale + 1) >= 320 && height / (scale + 1) >= 240) {
+            scale++;
+        }
+        return scale;
+    }
+
+    private static int scaled(int pixels, int scale) {
+        return (int) Math.ceil(pixels / (double) scale);
+    }
+
+    @Test
+    void theButtonIsOnTheScreenAtEveryGuiScaleAndWindowSizeForEveryChest() {
+        // Vanilla's chest of 27 and of 54 slots, and the mod's own, which is the biggest.
+        int[][] chests = {{176, 168, 0}, {176, 222, 0}, {RoleChestLayout.WIDTH, RoleChestLayout.HEIGHT, 1}};
+        int onLine = 0;
+        int inTitle = 0;
+        for (int[] window : new int[][] {{854, 480}, {1280, 720}, {1920, 1080}, {2560, 1440}}) {
+            for (int asked = 0; asked <= 4; asked++) {
+                int scale = guiScale(asked, window[0], window[1]);
+                int width = scaled(window[0], scale);
+                int height = scaled(window[1], scale);
+                for (int[] chest : chests) {
+                    // "Filter" and the longer "Request".
+                    for (int button : new int[] {ChestLabelBar.TAKES_BUTTON, 52}) {
+                        int left = (width - chest[0]) / 2;
+                        int top = chest[2] == 1 ? RoleChestLayout.top(height) : (height - chest[1]) / 2;
+                        String where = window[0] + " by " + window[1] + " at scale " + scale + ", chest " + chest[1] + " high at " + top;
+                        ChestLabelBar bar = ChestLabelBar.place(left, top, chest[0], chest[1], height);
+                        ChestLabelBar.Spot spot = ChestLabelBar.takesSpot(bar, left, top, chest[0], width, height, button);
+                        assertTrue(spot.x() >= 0 && spot.x() + spot.w() <= width && spot.y() >= 0 && spot.y() + spot.h() <= height, where + ": off the screen, " + spot);
+                        assertEquals(button, spot.w(), where);
+                        assertTrue(spot.h() >= 11, where + ": too low to read, " + spot);
+                        if (bar != null) {
+                            assertTrue(spot.y() + spot.h() <= bar.y() || spot.y() >= bar.y() + ChestLabelBar.HEIGHT, where + ": on the bar, " + spot + " and " + bar);
+                        }
+                        if (spot.onLine()) {
+                            onLine++;
+                            assertTrue(spot.y() + spot.h() <= top || spot.y() >= top + chest[1], where + ": the line lies on the chest, " + spot);
+                        } else {
+                            inTitle++;
+                            // In the chest's own title row, right of the title and over the first row of slots.
+                            assertTrue(spot.y() >= top + 3 && spot.y() + spot.h() <= top + 17, where + ": not in the title row, " + spot);
+                            assertTrue(spot.x() >= left + chest[0] / 2 && spot.x() + spot.w() <= left + chest[0] - 6, where + ": not at the right of the title row, " + spot);
+                        }
+                        assertTrue(spot.over(spot.x(), spot.y()) && spot.over(spot.x() + spot.w() - 1, spot.y() + spot.h() - 1), where);
+                        assertTrue(!spot.over(spot.x() - 1, spot.y()) && !spot.over(spot.x(), spot.y() + spot.h()), where);
+                    }
+                }
+            }
+        }
+        assertTrue(onLine > 0 && inTitle > 0, "Both places are used: " + onLine + " on the line, " + inTitle + " in the title row");
+        // The mod's own chest in a 1920 by 1080 window at the scale the game picks itself, 480 by 270: the line has
+        // no room over the bar, and the button is in the title row. Before, there was no button at all there.
+        int top = RoleChestLayout.top(270);
+        ChestLabelBar bar = ChestLabelBar.place(152, top, 176, RoleChestLayout.HEIGHT, 270);
+        assertNotNull(bar);
+        assertEquals(-1, bar.takesY(top, 270));
+        assertTrue(!ChestLabelBar.takesSpot(bar, 152, top, 176, 480, 270, 36).onLine());
+        // A screen too narrow for the bar, or with no room for it: the button is there all the same.
+        ChestLabelBar.Spot narrow = ChestLabelBar.takesSpot(null, 100, 60, 120, 320, 240, 36);
+        assertTrue(narrow.x() >= 100 && narrow.x() + narrow.w() <= 220 && narrow.y() >= 60 && narrow.y() + narrow.h() <= 77, "In the narrow window: " + narrow);
+        ChestLabelBar.Spot cramped = ChestLabelBar.takesSpot(null, 100, 0, 176, 376, 240, 36);
+        assertTrue(cramped.y() >= 0 && cramped.x() + cramped.w() <= 276, "At the top of the screen: " + cramped);
     }
 
     @Test
@@ -184,18 +260,21 @@ class ChestLabelBarTest {
         ChestLabelBar above = ChestLabelBar.place(152, 52, 176, 166, 270);
         int y = above.takesY(52, 270);
         assertTrue(y >= 1 && y + ChestLabelBar.TAKES_HEIGHT < above.y(), "Over the bar: " + y + " and " + above);
-        assertTrue(above.overTakes(above.x() + 5, y + 5, y));
-        assertTrue(!above.overTakes(above.x() + ChestLabelBar.TAKES_BUTTON + 1, y + 5, y), "Beside the button");
-        assertTrue(!above.overTakes(above.x() + 5, above.y() + 5, y), "On the bar");
+        ChestLabelBar.Spot spot = ChestLabelBar.takesSpot(above, 152, 52, 176, 480, 270, ChestLabelBar.TAKES_BUTTON);
+        assertTrue(spot.onLine() && spot.x() == above.x() && spot.y() == y, "On the line: " + spot);
+        assertTrue(spot.over(above.x() + 5, y + 5));
+        assertTrue(!spot.over(above.x() + ChestLabelBar.TAKES_BUTTON + 1, y + 5), "Beside the button");
+        assertTrue(!spot.over(above.x() + 5, above.y() + 5), "On the bar");
         assertEquals(Part.NONE, above.hit(above.x() + 5, y + 5, false).part());
         // Under a tall screen: the line is under the bar.
         ChestLabelBar below = ChestLabelBar.place(100, 4, 176, 200, 270);
         int under = below.takesY(4, 270);
         assertTrue(under > below.y() + ChestLabelBar.HEIGHT && under + ChestLabelBar.TAKES_HEIGHT <= 270, "Under the bar: " + under);
-        // No room for it: it is not shown, and nothing is clicked.
+        // No room for the line: the button moves into the chest's title row, and is clicked there.
         ChestLabelBar tight = ChestLabelBar.place(152, 24, 176, 166, 270);
         assertEquals(-1, tight.takesY(24, 270));
-        assertTrue(!tight.overTakes(tight.x() + 5, 2, -1));
+        ChestLabelBar.Spot inside = ChestLabelBar.takesSpot(tight, 152, 24, 176, 480, 270, ChestLabelBar.TAKES_BUTTON);
+        assertTrue(!inside.onLine() && inside.y() >= 24 && inside.over(inside.x() + 3, inside.y() + 3) && !inside.over(tight.x() + 5, 2), "In the title row: " + inside);
     }
 
     @Test

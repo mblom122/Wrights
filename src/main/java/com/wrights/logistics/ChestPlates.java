@@ -47,11 +47,35 @@ public final class ChestPlates {
     private static final Map<UUID, GlobalPos> OPEN = new HashMap<>();
     /** The tagged chest each player has open, whoever tagged it: it is looked at the moment they close it. */
     private static final Map<UUID, GlobalPos> LOOKING = new HashMap<>();
+    /** The player's own tagged chest they opened last. It stays theirs to set after its screen has closed for its settings. */
+    private static final Map<UUID, GlobalPos> AT_HAND = new HashMap<>();
+    private static final double AT_HAND_REACH = 8.0D;
 
     private ChestPlates() {
     }
 
+    /**
+     * Whether this is the player's own tagged chest that they opened last, and they still stand by it. Its settings
+     * open from a button in its screen, so they are set with no controller in hand.
+     */
+    public static boolean atHand(ServerPlayer player, BlockPos pos) {
+        GlobalPos opened = AT_HAND.get(player.getUUID());
+        if (opened == null || !opened.pos().equals(pos) || !atHand(player)) {
+            return false;
+        }
+        ChestTag tag = StorageNets.tagAt(player.serverLevel(), pos);
+        return tag != null && tag.ownedBy(player.getUUID());
+    }
+
+    /** Whether the player stands by a tagged chest of their own that they opened last. */
+    public static boolean atHand(ServerPlayer player) {
+        GlobalPos opened = AT_HAND.get(player.getUUID());
+        return opened != null && opened.dimension().equals(player.level().dimension())
+                && player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(opened.pos())) <= AT_HAND_REACH * AT_HAND_REACH;
+    }
+
     public static void reset() {
+        AT_HAND.clear();
         SENT.clear();
         CLICKED.clear();
         OPEN.clear();
@@ -59,6 +83,7 @@ public final class ChestPlates {
     }
 
     public static void forget(ServerPlayer player) {
+        AT_HAND.remove(player.getUUID());
         SENT.remove(player.getUUID());
         CLICKED.remove(player.getUUID());
         OPEN.remove(player.getUUID());
@@ -174,6 +199,7 @@ public final class ChestPlates {
         Click click = CLICKED.remove(player.getUUID());
         OPEN.remove(player.getUUID());
         LOOKING.remove(player.getUUID());
+        AT_HAND.remove(player.getUUID());
         if (click == null || player.server.getTickCount() - click.tick() > OPEN_TICKS || !click.pos().dimension().equals(player.level().dimension())) {
             return;
         }
@@ -183,7 +209,10 @@ public final class ChestPlates {
         }
         labelFor(player, click.pos().pos(), menu.containerId).ifPresent(label -> {
             OPEN.put(player.getUUID(), label.pos());
+            AT_HAND.put(player.getUUID(), label.pos());
             PacketDistributor.sendToPlayer(player, label);
+            // The tag itself, for the button that opens what the chest takes: it is otherwise sent only with the controller in hand.
+            StorageSync.push(player);
         });
     }
 

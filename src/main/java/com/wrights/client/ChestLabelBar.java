@@ -39,15 +39,18 @@ record ChestLabelBar(int x, int y, int w) {
     /** The height of the line that says what the chest takes, and the width of its button. */
     static final int TAKES_HEIGHT = 12;
     static final int TAKES_BUTTON = 36;
+    /** Where the button stands in a chest window's title row: this far from the window's right edge and its top. */
+    static final int TITLE_INSET = 7;
+    static final int TITLE_TOP = 4;
 
     /**
-     * What the line by the bar says for a chest, and whether it has a button.
+     * What the line by the bar says for a chest, and the button that opens its settings.
      *
      * @param textKey   the line; {@code %s} in it is the list of what the chest takes or wants
-     * @param buttonKey the word on the button, or null without one
-     * @param tipKey    the button's tooltip, or null
+     * @param buttonKey the word on the button
+     * @param tipKey    the button's tooltip
      */
-    record Takes(String textKey, @Nullable String buttonKey, @Nullable String tipKey) {
+    record Takes(String textKey, String buttonKey, String tipKey) {
         /**
          * @param listed whether there is anything to list: rules for a storage chest that picks, lines for a request chest
          */
@@ -59,9 +62,9 @@ record ChestLabelBar(int x, int y, int w) {
                     default -> listed ? "menu.wrights.filter_rules" : "menu.wrights.filter_nothing";
                 }, "menu.wrights.filter_button", "menu.wrights.filter_tip");
                 case REQUEST -> new Takes(listed ? "menu.wrights.wants_list" : "menu.wrights.wants_nothing", "menu.wrights.wants_button", "menu.wrights.wants_tip");
-                // Nothing to set: the line says what wrights do with such a chest.
-                case DUMP -> new Takes("hud.wrights.storage_role_tip_dump", null, null);
-                case SUPPLY -> new Takes("hud.wrights.storage_role_tip_supply", null, null);
+                // No filter to set: the line says what wrights do with such a chest, and the button opens its settings.
+                case DUMP -> new Takes("hud.wrights.storage_role_tip_dump", "menu.wrights.filter_button", "menu.wrights.settings_tip");
+                case SUPPLY -> new Takes("hud.wrights.storage_role_tip_supply", "menu.wrights.filter_button", "menu.wrights.settings_tip");
                 case MACHINE -> new Takes(listed ? "menu.wrights.feed_list" : "menu.wrights.feed_nothing", "menu.wrights.feed_button", "menu.wrights.feed_tip");
             };
         }
@@ -81,9 +84,28 @@ record ChestLabelBar(int x, int y, int w) {
         return top + TAKES_HEIGHT <= screenHeight ? top : -1;
     }
 
-    /** Whether the mouse is on the button of the line at {@code takesY}. */
-    boolean overTakes(double mouseX, double mouseY, int takesY) {
-        return takesY >= 0 && mouseX >= x && mouseX < x + TAKES_BUTTON && mouseY >= takesY && mouseY < takesY + TAKES_HEIGHT;
+    /** Where the button that opens what the chest takes stands. {@code onLine}: on the line by the bar, else in the chest's title row. */
+    record Spot(int x, int y, int w, int h, boolean onLine) {
+        boolean over(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        }
+    }
+
+    /**
+     * Where the button goes: on the line by the bar when that has room, else in the title row of the chest's own
+     * window, at its right end. It is never left out, whatever the size of the window and the scale of the screens.
+     *
+     * @param bar   the bar of this chest screen, or null when it has no room
+     * @param width the width of the button, from the word on it
+     */
+    static Spot takesSpot(@Nullable ChestLabelBar bar, int guiLeft, int guiTop, int guiWidth, int screenWidth, int screenHeight, int width) {
+        int lineY = bar == null ? -1 : bar.takesY(guiTop, screenHeight);
+        if (lineY >= 0) {
+            return new Spot(bar.x(), lineY, width, TAKES_HEIGHT, true);
+        }
+        int left = Math.max(0, Math.min(guiLeft + guiWidth - TITLE_INSET - width, screenWidth - width));
+        int top = Math.max(0, Math.min(guiTop + TITLE_TOP, screenHeight - TAKES_HEIGHT));
+        return new Spot(left, top, width, TAKES_HEIGHT, false);
     }
 
     /**

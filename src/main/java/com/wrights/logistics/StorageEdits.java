@@ -58,7 +58,8 @@ public final class StorageEdits {
         if (!unlocked(player)) {
             return Outcome.NEEDS_RESEARCH;
         }
-        if (!ControllerItem.isHeld(player)) {
+        // With the controller in hand, or from the button in the screen of the chest itself.
+        if (!ControllerItem.isHeld(player) && !ChestPlates.atHand(player, pos)) {
             return Outcome.NO_ACCESS;
         }
         if (StorageNets.fixedRole(player.serverLevel(), pos) && !chestsUnlocked(player)) {

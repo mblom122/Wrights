@@ -7,7 +7,10 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -16,6 +19,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import com.wrights.WrightsMod;
 import com.wrights.item.ModItems;
 import com.wrights.logistics.ChestFilter;
+import com.wrights.logistics.ChestPlates;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.NetKey;
 import com.wrights.logistics.StorageCommand;
@@ -99,6 +103,77 @@ public final class WrightsGameTestsTagging {
                 .outcome() == Outcome.TOO_FAR, "Filter set from far away");
         var tag = StorageNets.tagAt(level, pos);
         helper.assertTrue(tag != null && tag.role() == ChestRole.STORAGE && tag.priority() == 0 && tag.ownedBy(owner.getUUID()), "The tag changed: " + tag);
+        helper.succeed();
+    }
+
+    /** The player clicks the container and its screen opens, as the game tells the mod of it. */
+    private static void open(ServerPlayer player, BlockPos pos, Container container, int id) {
+        var menu = new ChestMenu(MenuType.GENERIC_9x3, id, player.getInventory(), container, 3);
+        player.containerMenu = menu;
+        ChestPlates.clicked(player, pos);
+        ChestPlates.opened(player, menu);
+    }
+
+    /**
+     * The button in an open chest opens what the chest takes, with no controller in hand. So the server lets the
+     * owner set the tag of the chest they opened last, sends them its tag, and lets nothing else through.
+     */
+    @GameTest(template = "test_empty")
+    public static void theChestAPlayerOpenedIsSetWithoutTheController(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = holder(helper, "Opener");
+        var visitor = holder(helper, "Peeker");
+        WrightsGameTestsStorage.port(helper, owner);
+        var pos = helper.absolutePos(CHEST);
+        var other = helper.absolutePos(new BlockPos(2, 1, 2));
+        var plain = helper.absolutePos(new BlockPos(0, 1, 2));
+        Container chest = WrightsGameTestsStorage.barrel(helper, CHEST);
+        Container second = WrightsGameTestsStorage.barrel(helper, new BlockPos(2, 1, 2));
+        Container untagged = WrightsGameTestsStorage.barrel(helper, new BlockPos(0, 1, 2));
+        helper.assertTrue(StorageEdits.setRole(owner, role(pos, ChestRole.STORAGE)).ok() && StorageEdits.setRole(owner, role(other, ChestRole.STORAGE)).ok(), "The owner could not tag");
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        visitor.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        var filter = new StoragePayloads.SetFilter(pos, ChestFilter.Mode.PICK, List.of(DIRT), List.of());
+        // Not opened yet: as before, nothing without the controller.
+        helper.assertTrue(StorageEdits.setFilter(owner, filter).outcome() == Outcome.NO_ACCESS, "Filter set without a controller on a chest that was not opened");
+        helper.assertTrue(!StorageSync.watching(owner), "Tags are sent to a player with no controller and no chest open");
+
+        open(owner, pos, chest, 7);
+        helper.assertTrue(StorageSync.watching(owner), "The tag of the open chest is not sent, so its button has nothing to show");
+        helper.assertTrue(StorageEdits.setFilter(owner, filter).ok(), "The filter of the open chest could not be set without a controller");
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(pos, 5)).ok(), "The priority of the open chest could not be set");
+        var tag = StorageNets.tagAt(level, pos);
+        helper.assertTrue(tag != null && tag.filter().mode() == ChestFilter.Mode.PICK && tag.priority() == 5, "The tag is " + tag);
+        // The settings open in a screen of their own, and the chest closes for it.
+        ChestPlates.closed(owner);
+        owner.containerMenu = owner.inventoryMenu;
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(pos, 6)).ok(), "Nothing can be set once the chest has closed for its settings");
+        helper.assertTrue(StorageEdits.setRole(owner, role(pos, ChestRole.DUMP)).ok() && StorageEdits.setRole(owner, role(pos, ChestRole.STORAGE)).ok(), "The role could not be set");
+        // Only that chest.
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(other, 5)).outcome() == Outcome.NO_ACCESS, "A chest that was not opened was set");
+        // Another player who opens it sets nothing.
+        open(visitor, pos, chest, 8);
+        helper.assertTrue(!StorageSync.watching(visitor), "Another player is sent tags for opening the chest");
+        helper.assertTrue(!StorageEdits.setPriority(visitor, new StoragePayloads.SetPriority(pos, 9)).ok() && StorageNets.tagAt(level, pos).priority() == 6, "Another player set the chest");
+        // From far off it is not at hand.
+        double x = owner.getX();
+        owner.setPos(pos.getX() + 20.5D, pos.getY(), pos.getZ());
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(pos, 7)).outcome() == Outcome.NO_ACCESS, "Set from far away");
+        helper.assertTrue(!StorageSync.watching(owner), "Tags are still sent from far away");
+        owner.setPos(x, owner.getY(), owner.getZ());
+        // Opening another chest moves it there.
+        open(owner, other, second, 9);
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(other, 3)).ok(), "The chest opened now could not be set");
+        helper.assertTrue(StorageEdits.setPriority(owner, new StoragePayloads.SetPriority(pos, 7)).outcome() == Outcome.NO_ACCESS, "The chest opened before was set");
+        // A chest without a tag is tagged with the controller only, open or not. So is one whose tag was just taken off.
+        open(owner, plain, untagged, 10);
+        helper.assertTrue(StorageEdits.setRole(owner, role(plain, ChestRole.STORAGE)).outcome() == Outcome.NO_ACCESS && StorageNets.tagAt(level, plain) == null,
+                "A chest was tagged without the controller");
+        helper.assertTrue(!StorageSync.watching(owner), "Tags are sent for opening a chest without a tag");
+        open(owner, other, second, 11);
+        helper.assertTrue(StorageEdits.setRole(owner, role(other, null)).ok() && StorageNets.tagAt(level, other) == null, "The tag could not be taken off");
+        helper.assertTrue(StorageEdits.setRole(owner, role(other, ChestRole.STORAGE)).outcome() == Outcome.NO_ACCESS, "Tagged again without the controller");
+        helper.assertTrue(StorageNets.tagAt(level, pos).priority() == 6, "The first chest changed: " + StorageNets.tagAt(level, pos));
         helper.succeed();
     }
 

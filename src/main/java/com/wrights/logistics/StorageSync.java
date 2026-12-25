@@ -39,12 +39,20 @@ public final class StorageSync {
         SENT.remove(player.getUUID());
     }
 
+    /**
+     * Whether the player is sent their tags as they change: with the controller in hand, and by the chest they
+     * opened last, whose button shows and sets its tag with nothing in hand.
+     */
+    public static boolean watching(ServerPlayer player) {
+        return ControllerItem.isHeld(player) || ChestPlates.atHand(player);
+    }
+
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % EVERY_TICKS != 0) {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (ControllerItem.isHeld(player)) {
+            if (watching(player)) {
                 send(player, false);
             } else {
                 // Sent again in full the next time the controller comes out.
