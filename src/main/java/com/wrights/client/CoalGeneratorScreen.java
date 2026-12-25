@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import com.wrights.WrightsConfig;
 import com.wrights.item.PortItems;
 import com.wrights.menu.CoalGeneratorMenu;
+import com.wrights.power.StatusRoom;
 import com.wrights.power.CoalGeneratorBlockEntity;
 
 /** The window of a Coal Generator. */
@@ -105,16 +106,17 @@ public class CoalGeneratorScreen extends PixelContainerScreen<CoalGeneratorMenu>
         draw.text(makes, from, y, room, 1F, burning ? HoloStyle.TEXT : HoloStyle.MUTED);
         draw.bar(from, y + 10, room, 6, 10, menu.burn(), burning ? FIRE : WARNING);
         draw.graphics.flush();
-        float lineY = y + 21F;
+        float lineY = y + StatusRoom.FIRST_LINE;
         Component says = switch (state) {
             case BURNING -> text("burning", number(WrightsConfig.coalGeneratorPerCoal(level)));
             case FULL -> text("full");
             case OFF -> text("off");
             case NO_FUEL -> text("no_fuel");
         };
-        for (var line : draw.font.getSplitter().splitLines(says, (int) ((imageWidth - 18) / 0.8F), Style.EMPTY)) {
-            draw.text(Component.literal(line.getString()), leftPos + 9, lineY, imageWidth - 18, 0.8F, burning ? HoloStyle.LIGHT_CYAN : WARNING);
-            lineY += 9F;
+        // No more lines than fit over the line that says what it holds.
+        for (var line : StatusRoom.held(draw.font.getSplitter().splitLines(says, StatusRoom.WIDTH, Style.EMPTY))) {
+            draw.text(Component.literal(line.getString()), leftPos + 9, lineY, imageWidth - 18, StatusRoom.SCALE, burning ? HoloStyle.LIGHT_CYAN : WARNING);
+            lineY += StatusRoom.LINE_HEIGHT;
         }
     }
 

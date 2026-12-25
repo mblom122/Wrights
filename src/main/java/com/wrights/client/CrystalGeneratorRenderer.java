@@ -27,12 +27,15 @@ import org.joml.Vector3f;
 
 import com.wrights.power.CrystalGeneratorBlock;
 import com.wrights.power.CrystalGeneratorBlockEntity;
+import com.wrights.power.StripPulse;
 
 /**
  * What moves on a Crystal Generator: the crystal, the flat ring round it, and the light. Still and dim while nothing burns. While
  * it does the crystal turns and glows, the ring turns the other way round it with its inner face lit, a ring of violet plasma
  * runs inside it, four thin bars of light reach in to the crystal, and each of the four claws over it shoots a thin violet laser
- * down on it, as the Crystal Grower's. Stronger and faster under Resonance Overdrive.
+ * down on it, as the Crystal Grower's. A pulse of light runs up the cyan strips on the four arms outside the ring, from the foot
+ * of each post to the gold tip of its claw, which flashes as it arrives; between two pulses the strips are dimmer than a still
+ * generator's. Stronger and faster under Resonance Overdrive.
  */
 public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGeneratorBlockEntity> {
     private static final int VIOLET = 0xC79BFF;
@@ -65,6 +68,26 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
     /** Ticks between two pulses down a laser. */
     private static final float PULSE_EVERY = 26.0F;
     private static final float PULSE_EVERY_OVERDRIVE = 13.0F;
+    // The cyan strips on the arms, in model pixels: how far from the middle the arm's face and the strip's face lie, and half its width.
+    private static final int STRIP_LIGHT = 0xD8FFFF;
+    private static final int STRIP_GLOW = 0x58E6FF;
+    private static final float POST_FACE = 6.9F;
+    private static final float POST_STRIP = 7.125F;
+    private static final float CLAW_FACE = 10.3F;
+    private static final float CLAW_STRIP = 10.525F;
+    private static final float STRIP_HALF = 0.25F;
+    /** The light lies this far outside the strip, so the two never fight for the same place. */
+    private static final float STRIP_LIFT = 0.02F;
+    /** The pulse is drawn in pieces no higher than this. */
+    private static final float STRIP_PIECE = 0.5F;
+    /** The soft light round the pulse reaches this far to each side of the strip's middle, over the arm's face. */
+    private static final float STRIP_GLOW_HALF = 0.65F;
+    /** The middle of a claw's gold tip, where the flash is: how far from the middle of the block, and how high. */
+    private static final float TIP_OUT = 3.0F;
+    private static final float TIP_Y = 24.9F;
+    private static final float TIP_HALF_OUT = 0.7F;
+    private static final float TIP_HALF_Y = 0.6F;
+    private static final float TIP_HALF_WIDE = 0.65F;
     private static final Direction[] SIDES = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null};
 
     public CrystalGeneratorRenderer(BlockEntityRendererProvider.Context context) {
@@ -116,8 +139,11 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         pose.popPose();
 
         if (glow > 0.01F) {
+            dim(buffers, pose, glow);
             VertexConsumer out = buffers.getBuffer(RenderType.lightning());
-            lasers(out, pose, now, glow, over, bob * 16.0F, Minecraft.getInstance().gameRenderer.getMainCamera());
+            Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+            strips(out, pose, now, glow, over, camera);
+            lasers(out, pose, now, glow, over, bob * 16.0F, camera);
             pose.translate(0.0F, PLASMA_HEIGHT, 0.0F);
             float strong = over ? 1.3F : 1.0F;
             // The plasma runs round: a wave of light goes along it.
@@ -169,6 +195,161 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
                 out.putBulkData(at, quad, shade, shade, shade, 1.0F, light, OverlayTexture.NO_OVERLAY);
             }
         }
+    }
+
+    /**
+     * The strips of a burning generator are drawn dimmer than they are, so the pulse stands out: a thin dark sheet over each. It
+     * comes with {@code glow} and goes with it, so a still generator's strips are as bright as ever. {@code pose} is in the
+     * middle of the block.
+     */
+    private static void dim(MultiBufferSource buffers, PoseStack pose, float glow) {
+        int dark = argb(1.0F - StripPulse.strips(glow), 0x000000);
+        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        for (int arm = 0; arm < 4; arm++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(45.0F + arm * 90.0F));
+            sheet(out, pose, POST_FACE, POST_STRIP + STRIP_LIFT, STRIP_HALF + STRIP_LIFT, StripPulse.BOTTOM, StripPulse.POST_TOP, dark, dark);
+            sheet(out, pose, CLAW_FACE, CLAW_STRIP + STRIP_LIFT, STRIP_HALF + STRIP_LIFT, StripPulse.CLAW_BOTTOM, StripPulse.TOP, dark, dark);
+            pose.popPose();
+        }
+        pose.popPose();
+        // Before the light of the pulse, which lies just outside it.
+        if (buffers instanceof MultiBufferSource.BufferSource source) {
+            source.endBatch(RenderType.debugQuads());
+        }
+    }
+
+    /**
+     * The pulse of light that runs up the cyan strips on the four arms, all four in step: up the strip on the lower post and on up
+     * the strip on the claw, a long bright head with a soft light round it and a fading tail, and a flash at the gold tip as it
+     * arrives there. It fades with {@code glow} when the fire goes out. {@code pose} is in the middle of the block.
+     */
+    private static void strips(VertexConsumer out, PoseStack pose, double now, float glow, boolean over, Camera camera) {
+        float phase = StripPulse.phase(now, over);
+        float head = StripPulse.head(phase);
+        float strength = glow * StripPulse.strength(over);
+        float flash = strength * StripPulse.flash(phase);
+        // The soft spot of light sits in the middle of the bright head.
+        float middle = head - StripPulse.HEAD / 2.0F;
+        float spot = strength * StripPulse.onStrip(middle);
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        for (int arm = 0; arm < 4; arm++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(45.0F + arm * 90.0F));
+            strip(out, pose, POST_FACE, POST_STRIP, StripPulse.BOTTOM, StripPulse.POST_TOP, head, strength, over);
+            strip(out, pose, CLAW_FACE, CLAW_STRIP, StripPulse.CLAW_BOTTOM, StripPulse.TOP, head, strength, over);
+            if (spot > 0.01F) {
+                float face = (middle < StripPulse.CLAW_BOTTOM ? POST_STRIP : CLAW_STRIP) + 5.0F * STRIP_LIFT;
+                dot(out, pose, face, middle, over ? 2.0F : 1.6F, argb(0.55F * spot, STRIP_GLOW), camera);
+            }
+            if (flash > 0.01F) {
+                float size = (over ? 1.25F : 1.0F) * (0.7F + 0.5F * flash);
+                // The gold tip itself lights up, with a soft light round it.
+                box(out, pose, TIP_OUT - TIP_HALF_OUT, TIP_Y - TIP_HALF_Y, -TIP_HALF_WIDE, TIP_OUT + TIP_HALF_OUT, TIP_Y + TIP_HALF_Y, TIP_HALF_WIDE,
+                        argb(0.9F * flash, STRIP_LIGHT));
+                dot(out, pose, TIP_OUT, TIP_Y, 3.2F * size, argb(0.75F * flash, STRIP_GLOW), camera);
+            }
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    /**
+     * The light of the pulse on one strip, which lies over +x and stands from {@code low} to {@code high}: on its outer face and on
+     * its two narrow sides, from the arm's face at {@code inner} out to its own at {@code outer}, and a wider soft light over the
+     * arm's face to both sides of it.
+     */
+    private static void strip(VertexConsumer out, PoseStack pose, float inner, float outer, float low, float high, float head, float strength, boolean over) {
+        var at = pose.last();
+        float x = outer + 2.0F * STRIP_LIFT;
+        float z = STRIP_HALF + 2.0F * STRIP_LIFT;
+        float wide = STRIP_GLOW_HALF;
+        float soft = over ? 0.7F : 0.5F;
+        float a = low;
+        while (a < high) {
+            float b = Math.min(a + STRIP_PIECE, high);
+            // A piece ends wherever the pulse changes: at its front, at both ends of its head, and where its tail ends.
+            b = cut(a, b, head - StripPulse.HEAD - StripPulse.TAIL);
+            b = cut(a, b, head - StripPulse.HEAD);
+            b = cut(a, b, head);
+            b = cut(a, b, head + StripPulse.FRONT);
+            float lightA = strength * StripPulse.brightness(a, head);
+            float lightB = strength * StripPulse.brightness(b, head);
+            if (lightA > 0.004F || lightB > 0.004F) {
+                int ca = argb(lightA, STRIP_LIGHT);
+                int cb = argb(lightB, STRIP_LIGHT);
+                sheet(out, at, inner, x, z, a, b, ca, cb);
+                int ga = argb(soft * lightA, STRIP_GLOW);
+                int gb = argb(soft * lightB, STRIP_GLOW);
+                int clear = STRIP_GLOW;
+                float gx = inner + STRIP_LIFT;
+                for (int side = -1; side <= 1; side += 2) {
+                    out.addVertex(at, gx, a, side * z).setColor(ga);
+                    out.addVertex(at, gx, b, side * z).setColor(gb);
+                    out.addVertex(at, gx, b, side * wide).setColor(clear);
+                    out.addVertex(at, gx, a, side * wide).setColor(clear);
+                    out.addVertex(at, gx, a, side * wide).setColor(clear);
+                    out.addVertex(at, gx, b, side * wide).setColor(clear);
+                    out.addVertex(at, gx, b, side * z).setColor(gb);
+                    out.addVertex(at, gx, a, side * z).setColor(ga);
+                }
+            }
+            a = b;
+        }
+    }
+
+    /** Where a piece that starts at {@code a} ends: at {@code turn} if that comes before {@code b}. */
+    private static float cut(float a, float b, float turn) {
+        return turn > a + 1.0E-3F && turn < b ? turn : b;
+    }
+
+    /** The six faces of a box, a little outside the part they light, seen from outside. */
+    private static void box(VertexConsumer out, PoseStack pose, float x0, float y0, float z0, float x1, float y1, float z1, int colour) {
+        var at = pose.last();
+        float l = 3.0F * STRIP_LIFT;
+        x0 -= l;
+        y0 -= l;
+        z0 -= l;
+        x1 += l;
+        y1 += l;
+        z1 += l;
+        face(out, at, colour, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+        face(out, at, colour, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1);
+        face(out, at, colour, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+        face(out, at, colour, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0);
+        face(out, at, colour, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0);
+        face(out, at, colour, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+    }
+
+    private static void face(VertexConsumer out, PoseStack.Pose at, int colour, float ax, float ay, float az, float bx, float by, float bz,
+            float cx, float cy, float cz, float dx, float dy, float dz) {
+        out.addVertex(at, ax, ay, az).setColor(colour);
+        out.addVertex(at, bx, by, bz).setColor(colour);
+        out.addVertex(at, cx, cy, cz).setColor(colour);
+        out.addVertex(at, dx, dy, dz).setColor(colour);
+    }
+
+    private static void sheet(VertexConsumer out, PoseStack pose, float inner, float x, float z, float a, float b, int ca, int cb) {
+        sheet(out, pose.last(), inner, x, z, a, b, ca, cb);
+    }
+
+    /** Three faces of a strip over +x, from height {@code a} to {@code b}: its outer face at {@code x} and its two narrow sides. */
+    private static void sheet(VertexConsumer out, PoseStack.Pose at, float inner, float x, float z, float a, float b, int ca, int cb) {
+        out.addVertex(at, x, a, -z).setColor(ca);
+        out.addVertex(at, x, b, -z).setColor(cb);
+        out.addVertex(at, x, b, z).setColor(cb);
+        out.addVertex(at, x, a, z).setColor(ca);
+        out.addVertex(at, inner, a, z).setColor(ca);
+        out.addVertex(at, x, a, z).setColor(ca);
+        out.addVertex(at, x, b, z).setColor(cb);
+        out.addVertex(at, inner, b, z).setColor(cb);
+        out.addVertex(at, inner, a, -z).setColor(ca);
+        out.addVertex(at, inner, b, -z).setColor(cb);
+        out.addVertex(at, x, b, -z).setColor(cb);
+        out.addVertex(at, x, a, -z).setColor(ca);
     }
 
     /**
