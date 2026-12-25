@@ -283,6 +283,63 @@ public final class BlueprintPayloads {
         }
     }
 
+    /** Copies the box and goes on to paste. {@code keepBox}: the box stays when there is nothing in it. */
+    public record QuickCopy(boolean fluids, boolean nbtBlocks, boolean nbtSettings, boolean nbtAll, boolean keepBox) implements CustomPacketPayload {
+        public static final Type<QuickCopy> TYPE = payloadType("quick_copy");
+        public static final StreamCodec<RegistryFriendlyByteBuf, QuickCopy> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeBoolean(value.fluids);
+                    buf.writeBoolean(value.nbtBlocks);
+                    buf.writeBoolean(value.nbtSettings);
+                    buf.writeBoolean(value.nbtAll);
+                    buf.writeBoolean(value.keepBox);
+                },
+                buf -> new QuickCopy(buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Left-click with the Copy tool: one step back. */
+    public record CopyBack() implements CustomPacketPayload {
+        public static final Type<CopyBack> TYPE = payloadType("copy_back");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CopyBack> STREAM_CODEC = empty(new CopyBack());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Saves the copy in hand as a blueprint. */
+    public record KeepCopy() implements CustomPacketPayload {
+        public static final Type<KeepCopy> TYPE = payloadType("keep_copy");
+        public static final StreamCodec<RegistryFriendlyByteBuf, KeepCopy> STREAM_CODEC = empty(new KeepCopy());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** What is placed next is this copy, and whether it was saved as a blueprint. Sent before its preview. */
+    public record CopyHeld(UUID id, boolean saved) implements CustomPacketPayload {
+        public static final Type<CopyHeld> TYPE = payloadType("copy_held");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CopyHeld> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeUUID(value.id);
+                    buf.writeBoolean(value.saved);
+                },
+                buf -> new CopyHeld(buf.readUUID(), buf.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record CaptureCancel() implements CustomPacketPayload {
         public static final Type<CaptureCancel> TYPE = payloadType("capture_cancel");
         public static final StreamCodec<RegistryFriendlyByteBuf, CaptureCancel> STREAM_CODEC = empty(new CaptureCancel());

@@ -40,6 +40,7 @@ public final class WrightsInput {
     private static final int HOLD_MENU_TICKS = 5;
     static final HoldMenu HOLD_MENU = new HoldMenu(HoldMenuTree::build);
     private static final HoldMenuPress ATTACK_PRESS = new HoldMenuPress();
+    private static final HoldMenuPress BACK_PRESS = new HoldMenuPress();
     private static final HoldMenuPress USE_PRESS = new HoldMenuPress();
     private static int shiftTicks;
     private static int holdSlot = -1;
@@ -184,6 +185,7 @@ public final class WrightsInput {
 
     private static void tickHoldMenu(Minecraft minecraft, boolean held) {
         ATTACK_PRESS.tick(minecraft.options.keyAttack.isDown());
+        BACK_PRESS.tick(minecraft.options.keyAttack.isDown());
         USE_PRESS.tick(minecraft.options.keyUse.isDown());
         int slot = minecraft.player.getInventory().selected;
         if (held) {
@@ -264,6 +266,18 @@ public final class WrightsInput {
                 ? ATTACK_PRESS.click(open, true)
                 : USE_PRESS.click(open, !controlHeld());
         if (result == HoldMenuPress.Result.PASS) {
+            // The Copy tool: a left-click is one step back, and the block behind is not hit however long it is held.
+            if (event.isAttack() && !open) {
+                HoldMenuPress.Result back = BACK_PRESS.click(copyGoesBack(), true);
+                if (back != HoldMenuPress.Result.PASS) {
+                    event.setCanceled(true);
+                    event.setSwingHand(false);
+                    if (back == HoldMenuPress.Result.STEP) {
+                        WrightsClientState.copyBack();
+                    }
+                    return;
+                }
+            }
             // Tagging chests: a left-click takes the tag away, and never breaks the chest.
             if (event.isAttack() && !open && StorageTool.click(Minecraft.getInstance())) {
                 event.setCanceled(true);
@@ -288,6 +302,12 @@ public final class WrightsInput {
                 }
             }
         }
+    }
+
+    private static boolean copyGoesBack() {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.screen == null && minecraft.player != null && com.wrights.item.ControllerItem.isHeld(minecraft.player)
+                && !WrightsClientState.portChestAim() && WrightsClientState.copyGoesBack();
     }
 
     /** Whether a left-click opens the settings of what the Shift menu stands on. */
@@ -690,6 +710,10 @@ public final class WrightsInput {
         event.setCanceled(true);
         WrightsHud.wakeKeyHints();
         event.setSwingHand(false);
+        if (WrightsClientState.copyUnsaved()) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.KeepCopy());
+            return;
+        }
         if (WrightsClientState.exchangeToolActive() && com.wrights.WrightsConfig.allowExchange()) {
             pickMaterialBlock(minecraft.player, true);
             return;

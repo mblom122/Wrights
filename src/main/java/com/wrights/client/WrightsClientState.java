@@ -218,6 +218,12 @@ public final class WrightsClientState {
     private static int pickCooldown;
     /** The button of the last pick has not been let go of. */
     private static boolean pickHeld;
+    /** The last copy made in the world, as {@link BlueprintPayloads.CopyHeld} told of it. */
+    private static UUID copyId;
+    private static BlueprintPayloads.Summary copyKnown;
+    private static boolean copySaved;
+    /** Ticks before a click may place the copy: see {@link CaptureClicks#wait}. */
+    private static int pasteWait;
     private static int boxSlot = -1;
     private static int moveSlot = -1;
     private static int moveOffX;
@@ -800,7 +806,9 @@ public final class WrightsClientState {
         rememberedStyle = style;
         rememberedTool = tool;
         rememberedBuild = id;
-        com.wrights.WrightsClientConfig.setLastMode(modeId, style, tool, id);
+        // A copy that is not saved is gone in the next game, so the blueprint before it is the one to come back to.
+        com.wrights.WrightsClientConfig.setLastMode(modeId, style, tool,
+                !copySaved && copyId != null && id.equals(copyId.toString()) ? com.wrights.WrightsClientConfig.LAST_BUILD.get() : id);
     }
 
     /** Drop Shape / Mirror / Exchange / Bind-inventory aims without changing mode or remembered tool. */
@@ -876,7 +884,10 @@ public final class WrightsClientState {
         pendingShape = null;
         solidA = solidB = moveOriginA = moveOriginB = null;
         solidCount = boxSlot = moveSlot = -1;
-        styleHudTicks = bridgeCooldown = buildCooldown = pickCooldown = 0;
+        styleHudTicks = bridgeCooldown = buildCooldown = pickCooldown = pasteWait = 0;
+        copyId = null;
+        copyKnown = null;
+        copySaved = false;
         styleAnnounce = mainPicker = false;
         rememberedMode = rememberedStyle = rememberedTool = -1;
         rememberedBuild = "";
@@ -1314,7 +1325,64 @@ public final class WrightsClientState {
                 return entry;
             }
         }
-        return null;
+        // A copy that is not saved is in no library, and can still be placed.
+        return id.equals(copyId) ? copyKnown : null;
+    }
+
+    public static void applyCopyHeld(BlueprintPayloads.CopyHeld payload) {
+        if (!payload.id().equals(copyId)) {
+            copyKnown = null;
+        }
+        boolean kept = payload.saved() && !copySaved;
+        copyId = payload.id();
+        copySaved = payload.saved();
+        if (kept && copyInHand()) {
+            rememberedMode = -1;
+            rememberMode();
+        }
+    }
+
+    /** Whether the next click of the paste tool places what was copied last. */
+    static boolean copyInHand() {
+        return mode == Mode.BUILD && buildId != null && buildId.equals(copyId) && blueprintToolActive();
+    }
+
+    /** Whether the copy in hand is not a blueprint yet. */
+    static boolean copyUnsaved() {
+        return copyInHand() && !copySaved;
+    }
+
+    /** Whether a finished box is copied and goes on to paste, instead of to the page with its settings. */
+    static boolean quickCopies() {
+        return editingId == null && WrightsConfig.allowPlace();
+    }
+
+    private static void sendQuickCopy() {
+        PacketDistributor.sendToServer(new BlueprintPayloads.QuickCopy(
+                WrightsClientConfig.COPY_FLUIDS.get(),
+                WrightsClientConfig.COPY_NBT_BLOCKS.get(),
+                WrightsConfig.copySettings() && WrightsClientConfig.COPY_NBT_SETTINGS.get(),
+                WrightsConfig.copyAll() && WrightsClientConfig.COPY_NBT_ALL.get(),
+                captureStyle == CaptureStyle.MOVE));
+    }
+
+    /** Whether a left-click goes one step back with the Copy tool. */
+    static boolean copyGoesBack() {
+        return CaptureClicks.back(mode == Mode.SAVING && quickCopies() || copyInHand(), mode == Mode.CAPTURE && cornerA != null && quickCopies(),
+                captureStyle == CaptureStyle.MOVE, mode == Mode.CAPTURE && moveGrabbed);
+    }
+
+    static void copyBack() {
+        if (mode == Mode.CAPTURE && moveGrabbed) {
+            cancelMove();
+            return;
+        }
+        if (boxDragging) {
+            // Corner 2 was not set yet, so the step back is corner 1.
+            boxDragging = false;
+            cornerB = null;
+        }
+        PacketDistributor.sendToServer(new BlueprintPayloads.CopyBack());
     }
 
     private static UUID parseId(String raw) {
@@ -1544,12 +1612,13 @@ public final class WrightsClientState {
         }
         Minecraft minecraft = Minecraft.getInstance();
         boolean hasBoth = cornerA != null && cornerB != null;
-        if (apply && !boxDragging && mode == Mode.CAPTURE && hasBoth && (!hadBoth || payload.generation() > previousGeneration)) {
+        // The page opens by itself only where the box does not go straight on to paste.
+        if (apply && !boxDragging && mode == Mode.CAPTURE && hasBoth && !quickCopies() && (!hadBoth || payload.generation() > previousGeneration)) {
             if (!(minecraft.screen instanceof BlueprintAdjustScreen)) {
                 minecraft.setScreen(new BlueprintAdjustScreen());
             }
         }
-        if (previous == Mode.SAVING && mode == Mode.CAPTURE && hasBoth && minecraft.screen == null) {
+        if (previous == Mode.SAVING && mode == Mode.CAPTURE && hasBoth && !quickCopies() && minecraft.screen == null) {
             minecraft.setScreen(new BlueprintAdjustScreen());
         }
         if (minecraft.screen instanceof BlueprintAdjustScreen adjust) {
@@ -1639,6 +1708,12 @@ public final class WrightsClientState {
             }
             cornerA = null;
             cornerB = null;
+            if (payload.id().equals(copyId)) {
+                if (copyKnown == null) {
+                    pasteWait = CaptureClicks.SHOWN;
+                }
+                copyKnown = new BlueprintPayloads.Summary(copyId, buildName, fullX, fullY, fullZ, blockCount, "", Util.NIL_UUID, 0, false, 0, 0L);
+            }
         } else if (switching || payload.openEditor()) {
             applySavedPlacementOptions(payload);
             restorePlacementPending = false;
@@ -1979,7 +2054,7 @@ public final class WrightsClientState {
         if (minecraft.player == null || !ControllerItem.isHeld(minecraft.player)) {
             return false;
         }
-        if (mode != Mode.BUILD || buildId == null || anchor == null || buildCooldown > 0) {
+        if (mode != Mode.BUILD || buildId == null || anchor == null || buildCooldown > 0 || pasteWait > 0 && copyInHand()) {
             return false;
         }
         clampDeploy();
@@ -2675,6 +2750,7 @@ public final class WrightsClientState {
         if (buildCooldown > 0) {
             buildCooldown--;
         }
+        pasteWait = CaptureClicks.wait(pasteWait, Minecraft.getInstance().options.keyUse.isDown());
         Minecraft minecraft = Minecraft.getInstance();
         if (mode == Mode.BUILD && follow && minecraft.player != null && ControllerItem.isHeld(minecraft.player)
                 && (minecraft.screen == null || minecraft.screen instanceof PlacementScreen)
@@ -3131,7 +3207,11 @@ public final class WrightsClientState {
             if (moveGrabbed) {
                 moveGrabbed = false;
                 sendUpdate();
-                minecraft.setScreen(new BlueprintAdjustScreen());
+                if (quickCopies()) {
+                    sendQuickCopy();
+                } else {
+                    minecraft.setScreen(new BlueprintAdjustScreen());
+                }
                 return;
             }
             if (grabMove()) {
@@ -3153,6 +3233,10 @@ public final class WrightsClientState {
                     cornerB = aimCorner(cornerA);
                     return;
                 }
+                if (hasBox() && quickCopies()) {
+                    sendQuickCopy();
+                    return;
+                }
                 if (hasBox() && aimingAtSelection()) {
                     minecraft.setScreen(new BlueprintAdjustScreen());
                     return;
@@ -3170,10 +3254,18 @@ public final class WrightsClientState {
             cornerB = pos;
             boxDragging = false;
             PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(pos, BlueprintPayloads.CapturePick.BOX_COMMIT));
+            if (quickCopies()) {
+                sendQuickCopy();
+            }
             return;
         }
-        // Two corners: right-click sets corner A, and the next one corner B. Shift+right-click sets / moves corner B too.
-        // Never clear the other corner here — only leaving New / capture clears the box.
+        // Two corners: right-click sets corner A, the next one corner B, and the box is copied. Shift+right-click sets / moves corner B too.
+        // Never clear the other corner here — only a left-click and leaving New / capture do.
+        CaptureClicks.Do next = CaptureClicks.next(cornerA != null, cornerB != null, shift, quickCopies());
+        if (next == CaptureClicks.Do.COPY) {
+            sendQuickCopy();
+            return;
+        }
         if (hasBox() && !shift && aimingAtSelection()) {
             minecraft.setScreen(new BlueprintAdjustScreen());
             return;
@@ -3181,13 +3273,15 @@ public final class WrightsClientState {
         if (clicked == null) {
             return;
         }
-        CaptureClicks.Do next = CaptureClicks.corner(cornerA != null, cornerB != null, shift);
         if (next == CaptureClicks.Do.NOTHING) {
             return;
         }
         if (next == CaptureClicks.Do.SECOND) {
             cornerB = clicked;
             PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.SECOND));
+            if (quickCopies()) {
+                sendQuickCopy();
+            }
             return;
         }
         cornerA = clicked;

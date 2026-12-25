@@ -118,6 +118,9 @@ public final class BuildJob {
     /** Apply a full NBT copy. Creative only, and only when the blueprint still has one. */
     private boolean placeAll = true;
     private UUID replaceSchematicId;
+    /** A copy that goes to the player's hand and not into the library. */
+    private boolean quickCopy;
+    private boolean quickKeepsBox;
     private int clipX = Integer.MAX_VALUE;
     private int clipY = Integer.MAX_VALUE;
     private int clipZ = Integer.MAX_VALUE;
@@ -942,6 +945,20 @@ public final class BuildJob {
         this.placeAll = placeAll;
     }
 
+    public boolean quickCopy() {
+        return quickCopy;
+    }
+
+    /** Whether the box stays when a quick copy finds nothing in it. */
+    public boolean quickKeepsBox() {
+        return quickKeepsBox;
+    }
+
+    public void setQuickCopy(boolean keepsBox) {
+        quickCopy = true;
+        quickKeepsBox = keepsBox;
+    }
+
     public UUID replaceSchematicId() {
         return replaceSchematicId;
     }
@@ -1762,6 +1779,9 @@ public final class BuildJob {
         if (replaceSchematicId != null) {
             tag.putUUID("replace", replaceSchematicId);
         }
+        if (quickCopy) {
+            tag.putBoolean("quickCopy", true);
+        }
         if (supplyPos != null) {
             tag.put("supply", NbtUtils.writeBlockPos(supplyPos));
             if (supplyDimension != null) {
@@ -1985,6 +2005,7 @@ public final class BuildJob {
         if (tag.hasUUID("replace")) {
             job.replaceSchematicId = tag.getUUID("replace");
         }
+        job.quickCopy = tag.getBoolean("quickCopy");
         if (tag.contains("supply")) {
             job.supplyPos = NbtUtils.readBlockPos(tag, "supply").orElse(null);
             if (tag.contains("supplyDim")) {

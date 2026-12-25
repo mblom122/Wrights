@@ -91,9 +91,11 @@ public final class WrightsHud {
         } else if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE) {
             boolean box = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.BOX;
             boolean move = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.MOVE;
+            // Each line says what the next click does, and what a left-click takes back.
+            boolean quick = WrightsClientState.quickCopies();
             if (move && WrightsClientState.moveGrabbed && WrightsClientState.hasBox()) {
                 line = volumeLine();
-                sub = Component.translatable("hud.wrights.move_sub");
+                sub = Component.translatable(quick ? "hud.wrights.move_drop" : "hud.wrights.move_sub");
                 note = Component.translatable("hud.wrights.resize_side");
             } else if (move) {
                 line = Component.translatable(WrightsClientState.hasBox() ? "hud.wrights.move_aim" : "hud.wrights.mode_move_need");
@@ -103,11 +105,11 @@ public final class WrightsHud {
                 }
             } else if (box && WrightsClientState.boxDragging && WrightsClientState.hasBox()) {
                 line = volumeLine();
-                sub = Component.translatable("hud.wrights.box_sub");
+                sub = Component.translatable(quick ? "hud.wrights.box_set" : "hud.wrights.box_sub");
             } else if (box && WrightsClientState.cornerA != null) {
                 if (WrightsClientState.hasBox()) {
                     line = volumeLine();
-                    sub = Component.translatable("hud.wrights.shape_open");
+                    sub = Component.translatable(quick ? "hud.wrights.copy_it" : "hud.wrights.shape_open");
                     note = Component.translatable("hud.wrights.resize_side");
                 } else {
                     line = Component.translatable("hud.wrights.box_idle");
@@ -117,13 +119,15 @@ public final class WrightsHud {
                 line = Component.translatable("hud.wrights.capture");
             } else if (WrightsClientState.cornerB == null) {
                 line = Component.translatable("hud.wrights.capture_second");
+                sub = quick ? Component.translatable("hud.wrights.capture_undo") : null;
             } else {
                 line = volumeLine();
-                sub = Component.translatable("hud.wrights.shape_open");
+                sub = Component.translatable(quick ? "hud.wrights.copy_it" : "hud.wrights.shape_open");
                 note = Component.translatable("hud.wrights.resize_side");
             }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
-            line = Component.translatable("hud.wrights.saving", WrightsClientState.name);
+            line = WrightsClientState.quickCopies() ? Component.translatable("hud.wrights.copying")
+                    : Component.translatable("hud.wrights.saving", WrightsClientState.name);
         } else if (WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
             if (WrightsClientState.placeToolActive()) {
                 line = placeStatusLine();
@@ -152,6 +156,11 @@ public final class WrightsHud {
                 sub = supplyChoice(minecraft);
             } else if (WrightsClientState.buildId == null) {
                 line = Component.translatable("hud.wrights.pick_blueprint");
+            } else if (WrightsClientState.copyInHand()) {
+                line = WrightsClientState.copyUnsaved() ? Component.translatable("hud.wrights.copy_held", WrightsClientState.blockCount)
+                        : Component.translatable("hud.wrights.build", WrightsClientState.buildName);
+                sub = Component.translatable("hud.wrights.copy_place");
+                note = Component.translatable(WrightsClientState.copyUnsaved() ? "hud.wrights.copy_turn_save" : "hud.wrights.rotate_scroll");
             } else {
                 line = Component.translatable("hud.wrights.build", WrightsClientState.buildName);
                 sub = Component.translatable(WrightsClientState.supplyBound ? "hud.wrights.build_chest" : "hud.wrights.build_inventory");
@@ -402,6 +411,12 @@ public final class WrightsHud {
         if (WrightsClientState.shapeToolActive() || WrightsClientState.exchangeToolActive()
                 || WrightsClientState.placeToolActive()) {
             keyRow(rows, "hud.wrights.keys_pick", "hud.wrights.keys_pick_do");
+        }
+        if (WrightsClientState.copyGoesBack()) {
+            keyRow(rows, "hud.wrights.keys_attack", "hud.wrights.keys_attack_back");
+        }
+        if (WrightsClientState.copyUnsaved()) {
+            keyRow(rows, "hud.wrights.keys_pick", "hud.wrights.keys_pick_save");
         }
         rows.add(new Component[] {
                 WrightsInput.MENU.getTranslatedKeyMessage(),

@@ -52,7 +52,8 @@ public final class BlueprintNetwork {
         // 7: A digging job is sent with its way to dig, and each wright on a job with whether it digs.
         // 8: Who does which kind of job.
         // 9: Harvest crystals.
-        PayloadRegistrar registrar = event.registrar("10");
+        // 12: A copy goes straight on to paste.
+        PayloadRegistrar registrar = event.registrar("12");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -63,6 +64,10 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.CapturePick.TYPE, BlueprintPayloads.CapturePick.STREAM_CODEC, BlueprintNetwork::pick);
         registrar.playToServer(BlueprintPayloads.CaptureConfirm.TYPE, BlueprintPayloads.CaptureConfirm.STREAM_CODEC, BlueprintNetwork::confirm);
         registrar.playToServer(BlueprintPayloads.CaptureCancel.TYPE, BlueprintPayloads.CaptureCancel.STREAM_CODEC, BlueprintNetwork::cancel);
+        registrar.playToServer(BlueprintPayloads.QuickCopy.TYPE, BlueprintPayloads.QuickCopy.STREAM_CODEC, BlueprintNetwork::quickCopy);
+        registrar.playToServer(BlueprintPayloads.CopyBack.TYPE, BlueprintPayloads.CopyBack.STREAM_CODEC, BlueprintNetwork::copyBack);
+        registrar.playToServer(BlueprintPayloads.KeepCopy.TYPE, BlueprintPayloads.KeepCopy.STREAM_CODEC, BlueprintNetwork::keepCopy);
+        registrar.playToClient(BlueprintPayloads.CopyHeld.TYPE, BlueprintPayloads.CopyHeld.STREAM_CODEC, BlueprintNetwork::clientCopyHeld);
         registrar.playToServer(BlueprintPayloads.Resume.TYPE, BlueprintPayloads.Resume.STREAM_CODEC, BlueprintNetwork::resume);
         registrar.playToServer(BlueprintPayloads.DeleteBlueprint.TYPE, BlueprintPayloads.DeleteBlueprint.STREAM_CODEC, BlueprintNetwork::delete);
         registrar.playToServer(BlueprintPayloads.RenameBlueprint.TYPE, BlueprintPayloads.RenameBlueprint.STREAM_CODEC, BlueprintNetwork::rename);
@@ -328,6 +333,26 @@ public final class BlueprintNetwork {
                 payload.hasB(),
                 payload.cornerB(),
                 payload.name()));
+    }
+
+    private static void quickCopy(BlueprintPayloads.QuickCopy payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> BlueprintActions.quickCopy(
+                player, payload.fluids(), payload.nbtBlocks(), payload.nbtSettings(), payload.nbtAll(), payload.keepBox()));
+    }
+
+    private static void copyBack(BlueprintPayloads.CopyBack payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> BlueprintActions.copyBack(player));
+    }
+
+    private static void keepCopy(BlueprintPayloads.KeepCopy payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> BlueprintActions.keepCopy(player));
+    }
+
+    public static void copyHeld(ServerPlayer player, com.wrights.blueprint.BlueprintSessions.Copy copy) {
+        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.CopyHeld(copy.schematic().id(), copy.saved()));
     }
 
     private static void confirm(BlueprintPayloads.CaptureConfirm payload, IPayloadContext context) {
@@ -886,6 +911,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyPreview(payload));
+    }
+
+    private static void clientCopyHeld(BlueprintPayloads.CopyHeld payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyCopyHeld(payload));
     }
 
     private static void clientFinished(BlueprintPayloads.CaptureFinished payload, IPayloadContext context) {

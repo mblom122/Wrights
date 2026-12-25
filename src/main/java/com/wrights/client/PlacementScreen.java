@@ -288,9 +288,9 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
             buildButton.setMessage(Component.translatable("screen.wrights.confirm"));
         }
         if (saveButton != null) {
-            boolean dirty = WrightsClientState.hasUnsavedBlueprintChanges(false);
-            saveButton.active = dirty;
-            saveButton.setMessage(Component.translatable("screen.wrights.save_changes"));
+            boolean copy = WrightsClientState.copyUnsaved();
+            saveButton.active = copy || WrightsClientState.hasUnsavedBlueprintChanges(false);
+            saveButton.setMessage(Component.translatable(copy ? "screen.wrights.save_copy" : "screen.wrights.save_changes"));
         }
         suppress = false;
     }
@@ -546,7 +546,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     }
 
     private void saveBlueprint() {
-        if (!WrightsClientState.hasUnsavedBlueprintChanges(false)) {
+        if (!WrightsClientState.copyUnsaved() && !WrightsClientState.hasUnsavedBlueprintChanges(false)) {
             return;
         }
         PacketDistributor.sendToServer(new BlueprintPayloads.SaveSession(

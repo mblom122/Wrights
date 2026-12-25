@@ -73,6 +73,19 @@ public final class BlueprintSessions {
         }
     }
 
+    /**
+     * Something copied in the world and held, without being a blueprint in the library.
+     *
+     * @param first  corner 1 of the box it came from
+     * @param second corner 2
+     * @param saved  whether it was saved as a blueprint since
+     */
+    public record Copy(Schematic schematic, BlockPos first, BlockPos second, ResourceKey<Level> dimension, boolean saved) {
+        Copy with(Schematic schematic, boolean saved) {
+            return new Copy(schematic, first, second, dimension, saved);
+        }
+    }
+
     public static final class BlueprintSession {
         private Mode mode = Mode.NONE;
         private BlockPos cornerA;
@@ -91,6 +104,7 @@ public final class BlueprintSessions {
         private boolean instantJobs;
         private boolean portPlayerFirst = true;
         private boolean buildAfterSave;
+        private Copy copy;
         private int generation;
         private int seq;
         private boolean libraryGlobal;
@@ -243,6 +257,20 @@ public final class BlueprintSessions {
             boolean value = buildAfterSave;
             buildAfterSave = false;
             return value;
+        }
+
+        /** The last thing copied in the world, or null. Another tool leaves it, so the paste tool still has it afterwards. */
+        public Copy copy() {
+            return copy;
+        }
+
+        public void setCopy(Copy copy) {
+            this.copy = copy;
+        }
+
+        /** Whether the last copy is what the next click places. */
+        public boolean copyInHand() {
+            return mode == Mode.BUILD && copy != null && copy.schematic().id().equals(buildId);
         }
 
         public int generation() {

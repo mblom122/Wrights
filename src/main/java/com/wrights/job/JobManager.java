@@ -743,6 +743,29 @@ public final class JobManager {
     }
 
     public static boolean startBlueprintSave(ServerPlayer player, String name, UUID replaceId, ResourceKey<Level> dimension, BlockPos cornerA, BlockPos cornerB, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, byte[] turns) {
+        return startCopy(player, name, replaceId, dimension, cornerA, cornerB, copyFluids, copyNbtBlocks, copyNbtSettings, copyNbtAll, turns, null);
+    }
+
+    /** Copies a box to the player's hand: see {@link BlueprintActions#quickCopy}. */
+    public static boolean startQuickCopy(ServerPlayer player, String name, ResourceKey<Level> dimension, BlockPos cornerA, BlockPos cornerB, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, boolean keepBox) {
+        return startCopy(player, name, null, dimension, cornerA, cornerB, copyFluids, copyNbtBlocks, copyNbtSettings, copyNbtAll, null, keepBox);
+    }
+
+    /** Stops the player's quick copy, if one is running. */
+    public static boolean dropQuickCopy(ServerPlayer player) {
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        boolean found = false;
+        for (BuildJob job : List.copyOf(library.jobsFor(player.getUUID()))) {
+            if (job.quickCopy()) {
+                library.removeJob(job);
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    /** @param quick null for a blueprint, else a copy to the hand, and whether the box stays when it is empty */
+    private static boolean startCopy(ServerPlayer player, String name, UUID replaceId, ResourceKey<Level> dimension, BlockPos cornerA, BlockPos cornerB, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, byte[] turns, Boolean quick) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         if (hasCopy(library, player.getUUID())) {
             Messages.actionBar(player, "message.wrights.busy");
@@ -764,12 +787,18 @@ public final class JobManager {
                 Math.max(cornerA.getY(), cornerB.getY()),
                 Math.max(cornerA.getZ(), cornerB.getZ()));
         BuildJob job = BuildJob.copy(player.getUUID(), player.getUUID(), dimension, min, max);
+        if (quick != null) {
+            job.setQuickCopy(quick);
+        }
         job.setBlueprintName(JobTitles.blueprintJobTitle(name == null || name.isBlank() ? "Saving" : name));
         job.setCopyFluids(copyFluids);
         job.setCopyNbt(copyNbtBlocks, copyNbtSettings, copyNbtAll);
         job.setCopyTurns(turns);
         job.setReplaceSchematicId(replaceId);
         library.addJob(job);
+        if (quick != null) {
+            return true;
+        }
         Messages.actionBar(player, "message.wrights.saving");
         JobAnnouncements.noteHistory(
                 player,
@@ -1281,8 +1310,10 @@ public final class JobManager {
             }
             return;
         }
-        finishCopy(library, job);
-        tryBindCopy(server, library, job);
+        finishCopy(player, library, job);
+        if (!job.quickCopy()) {
+            tryBindCopy(server, library, job);
+        }
     }
 
     private static boolean canStore(ServerLevel level, BuildJob job, BlockPos pos, BlockState state) {
@@ -1310,13 +1341,18 @@ public final class JobManager {
         return schematic;
     }
 
-    private static void finishCopy(SchematicLibrary library, BuildJob job) {
+    private static void finishCopy(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         int sizeX = job.max().getX() - job.min().getX() + 1;
         int sizeY = job.max().getY() - job.min().getY() + 1;
         int sizeZ = job.max().getZ() - job.min().getZ() + 1;
         List<Schematic.Entry> entries = new ArrayList<>(job.partial());
         entries.sort(Schematic.BUILD_ORDER);
         if (entries.isEmpty()) {
+            if (job.quickCopy()) {
+                library.removeJob(job);
+                BlueprintActions.finishQuickCopy(player, null, job.skippedSpecial(), job.quickKeepsBox());
+                return;
+            }
             job.setPhase(BuildJob.Phase.BINDING);
             job.setResultSchematicId(null);
             return;
@@ -1364,6 +1400,12 @@ public final class JobManager {
         }
         schematic = schematic.withPaste(placeFluids, voidBlocks, voidFluids, voidNbt);
         schematic = applyCopyTurns(schematic, job.copyTurns());
+        if (job.quickCopy()) {
+            job.partial().clear();
+            library.removeJob(job);
+            BlueprintActions.finishQuickCopy(player, schematic, job.skippedSpecial(), job.quickKeepsBox());
+            return;
+        }
         library.putSchematic(schematic);
         job.setResultSchematicId(schematic.id());
         job.setPhase(BuildJob.Phase.BINDING);

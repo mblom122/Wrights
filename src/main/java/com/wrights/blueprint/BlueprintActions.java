@@ -441,11 +441,144 @@ public final class BlueprintActions {
         }
     }
 
+    /**
+     * Copies the box and goes on to paste, without a page in between. The copy is held, and is no blueprint until
+     * {@link #keepCopy}.
+     *
+     * @param keepBox whether the box stays when there is nothing in it (Move needs it). Else corner 1 stays.
+     */
+    public static void quickCopy(ServerPlayer player, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, boolean keepBox) {
+        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())
+                || WrightsConfig.refuse(player, WrightsConfig.allowPlace())
+                || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
+            return;
+        }
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        if (session.mode() != BlueprintSessions.Mode.CAPTURE) {
+            return;
+        }
+        if (session.cornerA() == null || session.cornerB() == null) {
+            // The corner was refused, and the player has been told why.
+            BlueprintNetwork.syncCapture(player);
+            return;
+        }
+        if (session.dimension() == null || !session.dimension().equals(player.level().dimension())) {
+            Messages.actionBar(player, "message.wrights.different_dimension");
+            BlueprintNetwork.syncCapture(player);
+            return;
+        }
+        if (!acceptBox(player, session.cornerA(), session.cornerB())) {
+            BlueprintNetwork.syncCapture(player);
+            return;
+        }
+        boolean all = copyNbtBlocks && copyNbtAll && WrightsConfig.copyAll() && player.getAbilities().instabuild && !player.isSpectator();
+        session.setMode(BlueprintSessions.Mode.SAVING);
+        BlueprintNetwork.syncCapture(player);
+        if (!JobManager.startQuickCopy(player, session.name(), session.dimension(), session.cornerA(), session.cornerB(),
+                copyFluids && WrightsConfig.allowCopyFluids(), copyNbtBlocks,
+                copyNbtBlocks && copyNbtSettings && WrightsConfig.copySettings() && !all, all, keepBox)) {
+            session.setMode(BlueprintSessions.Mode.CAPTURE);
+            BlueprintNetwork.syncCapture(player);
+        }
+    }
+
+    /**
+     * A quick copy is done.
+     *
+     * @param copy    what was in the box, or null when that was nothing
+     * @param skipped blocks that can't be copied
+     */
+    public static void finishQuickCopy(ServerPlayer player, Schematic copy, int skipped, boolean keepBox) {
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        if (session.mode() != BlueprintSessions.Mode.SAVING) {
+            // Another tool was taken meanwhile.
+            return;
+        }
+        session.setMode(BlueprintSessions.Mode.CAPTURE);
+        if (copy == null) {
+            if (!keepBox) {
+                session.setCornerB(null);
+            }
+            session.bump();
+            deny(player);
+            if (skipped > 0) {
+                Messages.actionBar(player, "message.wrights.copy_none_skipped", skipped);
+            } else {
+                Messages.actionBar(player, "message.wrights.copy_none");
+            }
+            BlueprintNetwork.syncCapture(player);
+            return;
+        }
+        session.setCopy(new BlueprintSessions.Copy(copy, session.cornerA(), session.cornerB(), session.dimension(), false));
+        BlueprintNetwork.syncCapture(player);
+        beginBuild(player, copy.id());
+        if (session.copyInHand()) {
+            com.wrights.learn.Lessons.did(player, com.wrights.learn.Lesson.COPY);
+            if (skipped > 0) {
+                Messages.actionBar(player, "message.wrights.copied_skipped", copy.blockCount(), skipped);
+            } else {
+                Messages.actionBar(player, "message.wrights.copied", copy.blockCount());
+            }
+        }
+    }
+
+    /** One step back: from paste to the box, then corner 2 is gone, then corner 1. */
+    public static void copyBack(ServerPlayer player) {
+        if (!requireTool(player)) {
+            return;
+        }
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        if (session.copyInHand()) {
+            BlueprintSessions.Copy copy = session.copy();
+            session.startCapture(copy.dimension(), suggestName(libraryNames(player, null)));
+            session.setCornerA(copy.first());
+            session.setCornerB(copy.second());
+        } else if (session.mode() == BlueprintSessions.Mode.SAVING && JobManager.dropQuickCopy(player)) {
+            session.setMode(BlueprintSessions.Mode.CAPTURE);
+        } else if (session.mode() != BlueprintSessions.Mode.CAPTURE || session.cornerA() == null) {
+            return;
+        } else if (session.cornerB() != null) {
+            session.setCornerB(null);
+        } else {
+            session.setCornerA(null);
+        }
+        session.bump();
+        WrightSounds.tell(player, ModSounds.BLUEPRINT_CANCEL.get(), 0.6F);
+        BlueprintNetwork.syncCapture(player);
+    }
+
+    /** Saves the copy in hand as a blueprint. It stays in hand. */
+    public static void keepCopy(ServerPlayer player) {
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        if (session.draft() != null) {
+            keepCopy(player, session.draft());
+        }
+    }
+
+    private static void keepCopy(ServerPlayer player, Schematic copy) {
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())
+                || Research.refuse(player, ResearchNode.BLUEPRINTS)
+                || !session.copyInHand() || session.copy().saved()) {
+            return;
+        }
+        Schematic saved = copy.withName(uniqueName(copy.name(), libraryNames(player, null)));
+        storeSaved(player, saved);
+        session.setName(saved.name());
+        session.setCopy(session.copy().with(saved, true));
+        session.loadDraft(saved);
+        BlueprintNetwork.syncLibrary(player);
+        BlueprintNetwork.copyHeld(player, session.copy());
+        BlueprintNetwork.preview(player, saved, true, false);
+        Messages.actionBar(player, "message.wrights.copy_kept", saved.name());
+    }
+
     public static void cancel(ServerPlayer player) {
         if (!requireTool(player)) {
             return;
         }
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        JobManager.dropQuickCopy(player);
         // Also sent when the tool is only put away, which cancels nothing until a point is set.
         if (session.mode() == BlueprintSessions.Mode.CAPTURE && session.cornerA() != null) {
             WrightSounds.tell(player, ModSounds.BLUEPRINT_CANCEL.get(), 0.6F);
@@ -1086,6 +1219,10 @@ public final class BlueprintActions {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
             return;
         }
+        if (session.copyInHand() && !session.copy().saved()) {
+            keepCopy(player, draft.withStored(placeFluids, placeNbt, placeSettings, placeAll).withPaste(placeFluids, voidBlocks, voidFluids, voidNbt));
+            return;
+        }
         Schematic stored = held(player, session.buildId());
         if (!canSave(player, session.draftSource(), stored)) {
             return;
@@ -1121,18 +1258,32 @@ public final class BlueprintActions {
             schematic = GlobalBlueprintStore.get().schematic(id).orElse(null);
             fromGlobal = schematic != null;
         }
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        boolean held = session.copy() != null && session.copy().schematic().id().equals(id);
+        boolean unsaved = held && schematic == null;
+        if (unsaved) {
+            schematic = session.copy().schematic();
+        }
         if (schematic == null || schematic.blockCount() == 0) {
             Messages.actionBar(player, "message.wrights.blueprint_missing");
             BlueprintNetwork.syncLibrary(player);
             return;
         }
-        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         session.clear();
         session.setMode(BlueprintSessions.Mode.BUILD);
         session.setBuildId(id);
         session.setName(schematic.name());
         session.loadDraft(schematic);
-        if (fromGlobal) {
+        if (held) {
+            if (unsaved && session.copy().saved()) {
+                // The blueprint it was saved as has been deleted since.
+                session.setCopy(session.copy().with(schematic, false));
+            }
+            BlueprintNetwork.copyHeld(player, session.copy());
+        }
+        if (unsaved) {
+            // Not in any library, so there is no use to count.
+        } else if (fromGlobal) {
             GlobalBlueprintStore store = GlobalBlueprintStore.get();
             store.shelf().noteUse(player.getUUID(), id);
             store.markShelfChanged();
@@ -1531,6 +1682,9 @@ public final class BlueprintActions {
             BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
             session.setDraft(updated);
             session.setDraftDirty(true);
+            if (session.copyInHand() && !session.copy().saved()) {
+                session.setCopy(session.copy().with(updated, false));
+            }
             BlueprintNetwork.preview(player, updated, true, false);
             return;
         }

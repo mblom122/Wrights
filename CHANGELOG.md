@@ -69,6 +69,12 @@
   - A click on a tool with nothing more inside opens its quick settings. The menu always says what scroll, click, right-click and Ctrl do.
 - **A chest or a machine is left alone by the tools you aim with.** Look at one with Quarry, Tunnel, Stairs, Mine ores, Harvest, Shape, To me, Bridge or Swap: the preview turns grey, a line says why, and nothing starts. Right-click opens the chest as usual. Digging an area with a chest inside it still works, and leaves the chest.
 - **Two corners needs no Shift any more.** Right-click corner 1, then right-click corner 2. The line above the hotbar says which one is next, and a held button never sets both.
+- **Copy goes straight on to paste.** When the box is set, with Two corners, Box or Move, it is copied and the copy hangs where you look. Right-click places it, and it stays in hand for the next one.
+  - Left-click goes one step back: from paste to the box, then corner 2, then corner 1.
+  - Middle-click saves the copy as a blueprint. Until then it is not in your Blueprints list, and it is gone when you leave the world.
+  - A double-click on corner 2 never places anything. The copy has to be there for a moment first.
+  - When nothing can be copied, a line says why, and corner 1 stays.
+  - The page with name, turning and what to copy no longer opens by itself. Ctrl+Shift+right-click opens it while the box is there.
 - **The menu on B is new.** Build, Wrights and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Ports, Learn and Settings are below. Everything the old menu could do is still there.
   - Each page shows the settings you use most, and More settings has the rest. Locked tools say which research they need.
   - Escape closes the menu and Backspace goes back one page. The menu opens on the front page. Settings > Screen can make it open the page you used last.

@@ -37,7 +37,7 @@ Creative mode and a Creative Wright Controller bypass research. The server can a
 
 With the controller in hand, hold **Shift** for the tool menu. It opens on the tool you use: scroll to pick, click to go in or to open the tool's quick settings, right-click to go back, and let go to use it. **Ctrl + Shift** goes straight to Build, Wrights and Dig. Over a chest or a machine the tools rest, and a right-click opens it as usual. **B** opens the menu, with Build, Wrights and Dig on the front and Blueprints, Research, Hangar, Learn and Settings under them.
 
-**New template** marks a blueprint. Select two corners or drag a box. Move lets you reposition the box before saving. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
+**New template** copies a build. Right-click two corners or aim a box, and the copy hangs where you look: right-click places it, left-click goes one step back, and middle-click saves it as a blueprint. Move lets you reposition the box and copies there. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
 
 **Use template** places a blueprint. A hologram follows where you look. The list shows every block and where it will come from. Survival spends those items. Creative builds for free. A job waits in the queue when no wright is free.
 
