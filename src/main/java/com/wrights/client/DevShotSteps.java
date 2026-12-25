@@ -28,6 +28,7 @@ final class DevShotSteps {
     static {
         DevShotAssembler.add(STEPS);
         DevShotStepsPorts.add(STEPS);
+        DevShotStepsPortMap.add(STEPS);
         DevShotStepsDig.add(STEPS);
         DevShotStepsOreMap.add(STEPS);
         DevShotStepsDigLive.add(STEPS);

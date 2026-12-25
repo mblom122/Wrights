@@ -33,6 +33,10 @@
   - The rings on the Energy Cable are white, like the machines.
   - A Wrightport takes no power through its top or its upper half, so the air over the hatch stays free. **Move cables that go to the upper half down one block.** A Beam Link there comes off as an item when a block beside it changes.
   - **A Crystal Grower takes power, ingredients and pipes only through its bottom, and gives crystals out there.** Growers with cables, hoppers or a Wrightport beside them need their connection moved under them.
+- **A map of your ports.** Ports has two tabs, List and Map. The map shows your placed ports from above in chunk squares, how far each reaches, and lines between those that connect. Two ports connect when their areas share a chunk. Drag to move, turn the wheel to zoom, and click a port to see its energy, wrights and connections.
+  - Each placed port has a switch, Works with other ports. It is on, also in worlds you already have.
+  - While you hold a Wrightport, the world shows the area it would get and which ports it would connect to.
+  - The map shows ports far away without loading them. Their energy is then not known.
 - **Parts are changed only in an assembler.** The hangar, a right-click with a part and the crafting grid no longer put parts in a wright or take them out, and no longer build one. The Basic Assembler builds a Scout and upgrades up to Vector, and the Advanced Assembler does every tier.
   - Wrights with mixed parts from older worlds keep their parts and still fly. They can be made whole in an assembler, which takes only the parts they lack and gives the old ones back. After that they can be upgraded.
   - A hangar still takes finished wrights from your inventory, a bound chest or a linked network. If you want more than there are, your Advanced Assembler can build the rest as Scouts, and they fly to that hangar.

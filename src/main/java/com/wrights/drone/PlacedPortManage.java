@@ -36,6 +36,38 @@ public final class PlacedPortManage {
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.PlacedPorts(ports));
     }
 
+    /** Tells the player where all their placed ports are and how they do. What is not loaded stays so. */
+    public static void map(ServerPlayer player) {
+        if (player.getServer() == null) {
+            return;
+        }
+        var ports = WrightLedger.get(player.getServer()).listed(player.getUUID()).stream().limit(com.wrights.network.PortPayloads.MOST).map(placed -> {
+            WrightportBlockEntity port = loaded(player.getServer(), placed);
+            return port == null
+                    ? new com.wrights.network.PortPayloads.Spot(placed.dimension(), placed.pos(), placed.name(), placed.units(), placed.bays(), placed.joins(), false, 0, 0)
+                    : new com.wrights.network.PortPayloads.Spot(placed.dimension(), placed.pos(), placed.name(), placed.units(), placed.bays(), placed.joins(), true, port.energyStored(), port.energyCapacity());
+        }).toList();
+        PacketDistributor.sendToPlayer(player, new com.wrights.network.PortPayloads.PortMap(ports));
+    }
+
+    @javax.annotation.Nullable
+    private static WrightportBlockEntity loaded(net.minecraft.server.MinecraftServer server, WrightLedger.Placed placed) {
+        ResourceLocation id = ResourceLocation.tryParse(placed.dimension());
+        ServerLevel level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        var chunk = level == null ? null : level.getChunkSource().getChunkNow(net.minecraft.core.SectionPos.blockToSectionCoord(placed.pos().getX()),
+                net.minecraft.core.SectionPos.blockToSectionCoord(placed.pos().getZ()));
+        return chunk != null && chunk.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity port ? port : null;
+    }
+
+    /** Lets that port work with the player's other ports, or not. */
+    public static void join(ServerPlayer player, String dimension, BlockPos pos, boolean joins) {
+        WrightportBlockEntity port = ownedPort(player, dimension, pos);
+        if (port != null) {
+            port.setJoins(joins);
+        }
+        map(player);
+    }
+
     public static void swarm(ServerPlayer player, String dimension, BlockPos pos) {
         WrightportBlockEntity port = ownedPort(player, dimension, pos);
         if (port == null) {

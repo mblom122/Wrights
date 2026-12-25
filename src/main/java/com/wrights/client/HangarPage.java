@@ -68,6 +68,9 @@ final class HangarPage implements MenuPage {
     /** The placed port to open on, until the server has told of it. */
     @Nullable
     private BlockPos wanted;
+    /** Its dimension, or null for the one the player is in. */
+    @Nullable
+    private String wantedIn;
     private int scroll;
     private int wrightScroll;
     private int ticks;
@@ -83,6 +86,12 @@ final class HangarPage implements MenuPage {
     HangarPage at(@Nullable BlockPos pos) {
         wanted = pos;
         return this;
+    }
+
+    /** Opens on that placed port, in any dimension, or with null on the one the player wears. */
+    HangarPage on(@Nullable PortTabs.Chosen port) {
+        wantedIn = port == null ? null : port.dimension();
+        return at(port == null ? null : port.pos());
     }
 
     static List<Carried> live() {
@@ -186,8 +195,8 @@ final class HangarPage implements MenuPage {
     @Nullable
     private Carried settle(List<Carried> mine) {
         Minecraft game = Minecraft.getInstance();
-        if (wanted != null && game != null && game.level != null) {
-            String here = game.level.dimension().location().toString();
+        if (wanted != null && (wantedIn != null || game != null && game.level != null)) {
+            String here = wantedIn != null ? wantedIn : game.level.dimension().location().toString();
             WrightsClientState.placedPorts.stream().filter(port -> port.pos().equals(wanted) && port.dimension().equals(here)).findFirst().ifPresent(port -> {
                 wanted = null;
                 choose(port);
@@ -228,6 +237,7 @@ final class HangarPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
+        PortTabs.add(parts, PortTabs.LIST, frame, placed == null ? null : new PortTabs.Chosen(placed.dimension(), placed.pos()));
         Component closed = !WrightsConfig.allowManage() ? Component.translatable("menu.wrights.learn_off") : null;
         if (closed != null) {
             if (name != null) {

@@ -297,6 +297,8 @@ public final class HelpTopics {
                     line("H", "help.wrights.ports.h2"),
                     line("P", "help.wrights.ports.p2"),
                     line("P", "help.wrights.ports.p3"),
+                    line("H", "help.wrights.ports.h_map"),
+                    line("P", "help.wrights.ports.p_map"),
                     line("H", "help.wrights.ports.h3"),
                     line("P", "help.wrights.ports.p4"),
                     line("T", "help.wrights.ports.tip")

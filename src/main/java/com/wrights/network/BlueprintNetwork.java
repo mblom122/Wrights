@@ -85,7 +85,9 @@ public final class BlueprintNetwork {
         // 26: A wright shows where it is on its way through a portal, and a survey can say that its port is blocked.
         // 27: The label of a Beam Link is sent how many links its network has.
         // 28: The choice of which storage a port uses is sent both ways, with the reason a job waits for that storage.
-        PayloadRegistrar registrar = event.registrar("28");
+        // 29: The map of a player's ports, and the switch that lets a port work with others.
+        PayloadRegistrar registrar = event.registrar("29");
+        PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);

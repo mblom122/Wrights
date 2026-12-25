@@ -936,6 +936,7 @@ public final class WrightsClientState {
         markedWrights.clear();
         wrightSpots = Map.of();
         placedPorts = List.of();
+        PortSpots.forget();
         markedPorts.clear();
         placedDim = "";
         placedPos = BlockPos.ZERO;

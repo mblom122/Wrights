@@ -473,7 +473,7 @@ public final class WrightsGameTestsSpectatorAsks {
     private static final Set<String> SHOWS = Set.of(
             // Asks for something to show.
             "clipboard_preview", "copy_clipboard", "deploy_ask", "digital_info_request", "library_request", "materials_request", "modules_ask", "ore_map_ask", "placed_ports_ask",
-            "placed_swarm_ask", "preview_blueprint", "request_blueprint_items", "request_folder_items", "request_slip_library", "stock_request", "storage_page_ask",
+            "placed_swarm_ask", "port_map_ask", "preview_blueprint", "request_blueprint_items", "request_folder_items", "request_slip_library", "stock_request", "storage_page_ask",
             "upgrade_ask", "upgrade_away_ask",
             // What the player has picked themself, and sees alone. Nothing is copied or built before another message, and that one is refused.
             "begin_build", "capture_cancel", "capture_pick", "capture_update", "controller_click", "copy_back", "port_hold", "resume", "start_capture",

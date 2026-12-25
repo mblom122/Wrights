@@ -195,6 +195,11 @@ final class MenuParts {
         clip = null;
     }
 
+    /** Whether any of it is inside the other. */
+    static boolean shows(Area part, Area inside) {
+        return part.x() < inside.x() + inside.w() && inside.x() < part.x() + part.w() && part.y() < inside.y() + inside.h() && inside.y() < part.y() + part.h();
+    }
+
     /** What comes after this shows only inside {@code area}. Null shows everything again. */
     void clip(@Nullable Area area) {
         clip = area;

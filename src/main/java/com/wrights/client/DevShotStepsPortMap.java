@@ -1,0 +1,91 @@
+package com.wrights.client;
+
+import java.util.Map;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+
+import com.wrights.block.ModBlocks;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.client.DevShotSteps.Step;
+import com.wrights.drone.WrightLedger;
+
+/** Pictures of the map of the placed ports, and of holding one. Development only, see {@link DevShots}. */
+final class DevShotStepsPortMap {
+    private DevShotStepsPortMap() {
+    }
+
+    static void add(Map<String, Step> steps) {
+        steps.put("ports_list", new Step(DevShotStepsPortMap::ports, () -> DevShotSteps.menuPage("hangar"), () -> {
+        }));
+        steps.put("ports_map", new Step(DevShotStepsPortMap::ports, DevShotStepsPortMap::map, () -> {
+        }));
+        steps.put("ports_map_all", new Step(DevShotStepsPortMap::ports, DevShotStepsPortMap::map, () -> {
+            if (Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof PortMapPage page) {
+                MenuParts parts = new MenuParts();
+                page.parts(parts);
+                parts.all().stream().filter(part -> part.id().equals("all")).forEach(part -> part.click().run());
+                PortSpots.all().stream().filter(port -> port.name().startsWith("A port")).findFirst().ifPresent(page::choose);
+            }
+        }));
+        steps.put("ports_hold", hold(0));
+        steps.put("ports_hold_alone", hold(400));
+    }
+
+    private static void map() {
+        DevShotSteps.menuPage(PortMapPage.live(null));
+    }
+
+    /** Two ports that stand there, and some of which only the list knows, as their chunks are not loaded. */
+    private static void ports(ServerPlayer player, BlockPos pos) {
+        // The world of the pictures has ports of other steps.
+        var ledger = WrightLedger.get(player.server);
+        for (WrightLedger.Placed old : ledger.listed(player.getUUID())) {
+            if (old.dimension().equals(player.level().dimension().location().toString())) {
+                player.serverLevel().removeBlock(old.pos(), false);
+                ledger.forget(player.level().dimension(), old.pos());
+            }
+        }
+        DevShotSteps.menuPlayer(player, pos);
+        DevShotSteps.hangar(player, pos);
+        name(player, pos, "Home");
+        BlockPos beside = pos.offset(4 * 16, 0, 16);
+        DevShotSteps.hangar(player, beside);
+        name(player, beside, "Sawmill");
+        far(player, pos.offset(20 * 16, 0, 0), "Iron mine", true);
+        far(player, pos.offset(25 * 16, 0, 5 * 16), "", true);
+        far(player, pos.offset(30 * 16, 0, 0), "A port with a long name", true);
+        far(player, pos.offset(23 * 16, 0, -9 * 16), "Alone", false);
+    }
+
+    private static void name(ServerPlayer player, BlockPos pos, String name) {
+        if (player.serverLevel().getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+            port.setLabel(name);
+        }
+    }
+
+    private static void far(ServerPlayer player, BlockPos pos, String name, boolean joins) {
+        WrightLedger.get(player.server).remember(player.getUUID(), player.level().dimension(), pos, 4, name, 6, joins);
+    }
+
+    /** A port in the hand, that many blocks from the others, with the ground in sight. */
+    private static Step hold(int away) {
+        return new Step((player, pos) -> {
+            if (away == 0) {
+                ports(player, pos);
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModBlocks.WRIGHTPORT.get()));
+            var level = player.serverLevel();
+            BlockPos ground = player.blockPosition().offset(0, 0, -away - 24);
+            for (BlockPos floor : BlockPos.betweenClosed(ground.offset(-4, -1, -6), ground.offset(4, -1, 2))) {
+                level.setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            player.teleportTo(level, ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D, 180.0F, 40.0F);
+        }, () -> {
+        }, () -> {
+        });
+    }
+}

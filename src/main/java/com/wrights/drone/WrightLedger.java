@@ -47,6 +47,12 @@ public final class WrightLedger extends SavedData {
 
     // Reconcile only the chunk that loaded, regardless of how many ports exist elsewhere.
     private final Map<PortChunk, Map<Long, Port>> ports = new HashMap<>();
+    /** Worked out when asked for, and again only after a port of that player came, went or changed its switch. */
+    private final Map<Realm, PortNetworks> networks = new HashMap<>();
+
+    /** The ports of one player in one dimension. */
+    private record Realm(UUID owner, String dimension) {
+    }
 
     private record PortChunk(String dimension, int x, int z) {
         static PortChunk at(String dimension, BlockPos pos) {
@@ -55,7 +61,41 @@ public final class WrightLedger extends SavedData {
     }
 
     private Port put(String dimension, BlockPos pos, Port value) {
-        return ports.computeIfAbsent(PortChunk.at(dimension, pos), ignored -> new HashMap<>()).put(pos.asLong(), value);
+        Port previous = ports.computeIfAbsent(PortChunk.at(dimension, pos), ignored -> new HashMap<>()).put(pos.asLong(), value);
+        changed(dimension, previous, value);
+        return previous;
+    }
+
+    /** Forgets the networks one of these ports belongs to, when they differ in what decides who connects. */
+    private void changed(String dimension, Port before, Port after) {
+        if (before != null && after != null && java.util.Objects.equals(before.owner, after.owner) && before.joins == after.joins) {
+            return;
+        }
+        for (Port port : new Port[] {before, after}) {
+            if (port != null && port.owner != null) {
+                networks.remove(new Realm(port.owner, dimension));
+            }
+        }
+    }
+
+    /** Which of that player's ports in the dimension work together. Also counts ports in chunks that are not loaded. */
+    public PortNetworks networks(UUID owner, ResourceKey<Level> dimension) {
+        if (owner == null || dimension == null) {
+            return PortNetworks.NONE;
+        }
+        return networks.computeIfAbsent(new Realm(owner, dimension.location().toString()), realm -> {
+            List<PortNetworks.Port> mine = new ArrayList<>();
+            ports.forEach((chunk, entries) -> {
+                if (chunk.dimension.equals(realm.dimension)) {
+                    entries.forEach((pos, port) -> {
+                        if (realm.owner.equals(port.owner)) {
+                            mine.add(new PortNetworks.Port(BlockPos.of(pos), port.joins));
+                        }
+                    });
+                }
+            });
+            return PortNetworks.of(mine);
+        });
     }
 
     private Port get(String dimension, BlockPos pos) {
@@ -84,7 +124,7 @@ public final class WrightLedger extends SavedData {
             }
             UUID owner = entry.hasUUID("owner") ? entry.getUUID("owner") : null;
             String name = entry.contains("name") ? WrightportBlockEntity.cleanLabel(entry.getString("name")) : "";
-            ledger.put(dimension.toString(), pos, new Port(owner, Math.max(0, entry.getInt("units")), name));
+            ledger.put(dimension.toString(), pos, new Port(owner, Math.max(0, entry.getInt("units")), name, Math.max(0, entry.getInt("bays")), !entry.getBoolean("alone")));
         }
         return ledger;
     }
@@ -103,10 +143,18 @@ public final class WrightLedger extends SavedData {
     }
 
     public void remember(@javax.annotation.Nullable UUID owner, ResourceKey<Level> dimension, BlockPos pos, int units, String name) {
+        remember(owner, dimension, pos, units, name, 0, true);
+    }
+
+    /**
+     * @param bays  how many wrights it has room for, 0 when that is not known
+     * @param joins whether it works with other ports
+     */
+    public void remember(@javax.annotation.Nullable UUID owner, ResourceKey<Level> dimension, BlockPos pos, int units, String name, int bays, boolean joins) {
         if (dimension == null || pos == null) {
             return;
         }
-        Port next = new Port(owner, Math.max(0, units), name == null ? "" : name);
+        Port next = new Port(owner, Math.max(0, units), name == null ? "" : name, bays, joins);
         Port previous = put(dimension.location().toString(), pos, next);
         if (!next.equals(previous)) {
             setDirty();
@@ -119,7 +167,9 @@ public final class WrightLedger extends SavedData {
         }
         PortChunk key = PortChunk.at(dimension.location().toString(), pos);
         Map<Long, Port> chunk = ports.get(key);
-        if (chunk != null && chunk.remove(pos.asLong()) != null) {
+        Port gone = chunk == null ? null : chunk.remove(pos.asLong());
+        if (gone != null) {
+            changed(key.dimension, gone, null);
             if (chunk.isEmpty()) {
                 ports.remove(key);
             }
@@ -135,7 +185,7 @@ public final class WrightLedger extends SavedData {
         }
         ports.forEach((chunk, entries) -> entries.forEach((pos, port) -> {
             if (owner.equals(port.owner)) {
-                list.add(new Placed(chunk.dimension, BlockPos.of(pos), port.units, false, port.name));
+                list.add(new Placed(chunk.dimension, BlockPos.of(pos), port.units, false, port.name, port.bays, port.joins));
             }
         }));
         list.sort((a, b) -> {
@@ -174,14 +224,15 @@ public final class WrightLedger extends SavedData {
                 if (live == null) {
                     live = new HashMap<>();
                 }
-                live.put(entity.getBlockPos().asLong(), new Port(port.owner(), port.swarm().units().size(), port.label()));
+                live.put(entity.getBlockPos().asLong(), new Port(port.owner(), port.swarm().units().size(), port.label(), port.swarm().slots(), port.joins()));
             }
         }
-        if (live == null) {
-            if (ports.remove(key) != null) {
-                setDirty();
-            }
-        } else if (!live.equals(ports.put(key, live))) {
+        Map<Long, Port> before = live == null ? ports.remove(key) : ports.put(key, live);
+        if (!java.util.Objects.equals(before, live)) {
+            Map<Long, Port> old = before == null ? Map.of() : before;
+            Map<Long, Port> now = live == null ? Map.of() : live;
+            old.forEach((pos, port) -> changed(key.dimension, port, now.get(pos)));
+            now.forEach((pos, port) -> changed(key.dimension, old.get(pos), port));
             setDirty();
         }
     }
@@ -215,6 +266,12 @@ public final class WrightLedger extends SavedData {
             if (!port.name.isBlank()) {
                 saved.putString("name", port.name);
             }
+            if (port.bays > 0) {
+                saved.putInt("bays", port.bays);
+            }
+            if (!port.joins) {
+                saved.putBoolean("alone", true);
+            }
             list.add(saved);
         }));
         tag.put("ports", list);
@@ -237,9 +294,9 @@ public final class WrightLedger extends SavedData {
         return port == null || port.name == null ? "" : port.name;
     }
 
-    public record Placed(String dimension, BlockPos pos, int units, boolean unowned, String name) {
+    public record Placed(String dimension, BlockPos pos, int units, boolean unowned, String name, int bays, boolean joins) {
     }
 
-    private record Port(UUID owner, int units, String name) {
+    private record Port(UUID owner, int units, String name, int bays, boolean joins) {
     }
 }

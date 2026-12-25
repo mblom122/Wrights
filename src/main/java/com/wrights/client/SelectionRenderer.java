@@ -106,6 +106,7 @@ public final class SelectionRenderer {
         viewLook = Vec3.directionFromRotation(event.getCamera().getXRot(), event.getCamera().getYRot());
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         drawPortBounds(pose, buffers, camera, minecraft);
+        drawPortPlacing(pose, buffers, camera);
         drawPersonalBounds(pose, buffers, camera, minecraft);
         drawPortGlow(pose, buffers, camera, minecraft);
         drawMarkedPorts(pose, buffers, camera, minecraft);
@@ -1003,6 +1004,18 @@ public final class SelectionRenderer {
         if (any) {
             buffers.endBatch(RenderType.lines());
         }
+    }
+
+    /** The area a held port would get, and fainter those of the ports it would connect to. */
+    private static void drawPortPlacing(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
+        PortPlacing.Plan plan = PortPlacing.plan();
+        if (plan == null) {
+            return;
+        }
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        plan.connects().forEach(port -> drawBox(pose, lines, WrightportBounds.cube(port.pos()), camera, 0.13F, 0.88F, 0.95F, 0.45F));
+        drawBox(pose, lines, WrightportBounds.cube(plan.pos()), camera, 0.77F, 0.48F, 0.23F, 1.0F);
+        buffers.endBatch(RenderType.lines());
     }
 
     private static void drawPersonalBounds(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {

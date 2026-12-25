@@ -71,6 +71,8 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     /** Which storage the player picked for this port, or null when they picked nothing. */
     @org.jetbrains.annotations.Nullable
     private com.wrights.logistics.PortStorage.Choice storage;
+    /** Whether it works with the owner's other ports whose areas meet its own. */
+    private boolean joins = true;
 
     public WrightportBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
@@ -109,6 +111,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         bayUpgrades = baysNow;
         energy.setUpgrades(energyNow);
         setChanged();
+        remember();
         sync();
     }
 
@@ -230,6 +233,19 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         sync();
     }
 
+    public boolean joins() {
+        return joins;
+    }
+
+    public void setJoins(boolean joins) {
+        if (this.joins != joins) {
+            this.joins = joins;
+            setChanged();
+            remember();
+            sync();
+        }
+    }
+
     public void setLabel(String name) {
         String next = cleanLabel(name);
         if (next.equals(label())) {
@@ -269,7 +285,8 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
 
     private void remember() {
         if (level instanceof ServerLevel server) {
-            com.wrights.drone.WrightLedger.get(server.getServer()).remember(owner, server.dimension(), worldPosition, swarm().units().size(), label());
+            Swarm swarm = swarm();
+            com.wrights.drone.WrightLedger.get(server.getServer()).remember(owner, server.dimension(), worldPosition, swarm.units().size(), label(), swarm.slots(), joins);
         }
     }
 
@@ -487,6 +504,9 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         if (storage != null) {
             tag.putString("Storage", storage.id());
         }
+        if (!joins) {
+            tag.putBoolean("Alone", true);
+        }
         energy.save(tag);
         tag.putInt("PortLayout", UPGRADE_LAYOUT);
         CompoundTag held = new CompoundTag();
@@ -519,6 +539,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         label = tag.contains("Label") ? cleanLabel(tag.getString("Label")) : "";
         supplyChest = tag.contains("SupplyChest") ? NbtUtils.readBlockPos(tag, "SupplyChest").orElse(null) : null;
         storage = com.wrights.logistics.PortStorage.Choice.byId(tag.getString("Storage"));
+        joins = !tag.getBoolean("Alone");
         net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
         if (tag.contains("Modules", Tag.TAG_COMPOUND)) {
             net.minecraft.world.ContainerHelper.loadAllItems(tag.getCompound("Modules"), held, registries);
