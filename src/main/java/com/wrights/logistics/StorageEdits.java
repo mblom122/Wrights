@@ -74,13 +74,40 @@ public final class StorageEdits {
         if (refused != null) {
             return done(player, Result.of(refused));
         }
-        if (ask.role() == null) {
-            return done(player, StorageNets.untag(player, level, ask.pos(), false));
-        }
-        // Setting the role a chest already has keeps what it was told to take.
         ChestTag old = StorageNets.tagAt(level, ask.pos());
-        ChestFilter kept = old != null && old.role() == ask.role() ? old.filter() : null;
-        return done(player, StorageNets.tag(player, level, ask.pos(), ask.role(), kept));
+        Result result;
+        if (ask.role() == null) {
+            result = StorageNets.untag(player, level, ask.pos(), false);
+        } else {
+            // Setting the role a chest already has keeps what it was told to take.
+            ChestFilter kept = old != null && old.role() == ask.role() ? old.filter() : null;
+            result = StorageNets.tag(player, level, ask.pos(), ask.role(), kept);
+        }
+        if (result.outcome() == Outcome.ROLE_FIXED) {
+            // Named, so that it does not read as something still to unlock.
+            player.displayClientMessage(Component.translatable("commands.wrights.storage.role_fixed_named", level.getBlockState(ask.pos()).getBlock().getName()), true);
+            return result;
+        }
+        done(player, result);
+        // Every click gets an answer the player can see, also one that worked.
+        Component answer = result.ok() ? answer(old == null ? null : old.role(), ask.role()) : null;
+        if (answer != null) {
+            player.displayClientMessage(answer, true);
+        }
+        return result;
+    }
+
+    /** What the player is told when a chest's role was set, changed or taken away; null when nothing changed. */
+    @javax.annotation.Nullable
+    public static Component answer(@javax.annotation.Nullable ChestRole before, @javax.annotation.Nullable ChestRole after) {
+        if (before == after) {
+            return null;
+        }
+        if (after == null) {
+            return Component.translatable("commands.wrights.storage.tag_removed");
+        }
+        Component role = Component.translatable("hud.wrights.storage_role_" + after.id());
+        return Component.translatable(before == null ? "commands.wrights.storage.now_tagged" : "commands.wrights.storage.now_role", role);
     }
 
     public static Result setFilter(ServerPlayer player, StoragePayloads.SetFilter ask) {

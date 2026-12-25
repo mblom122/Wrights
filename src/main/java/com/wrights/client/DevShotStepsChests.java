@@ -59,6 +59,10 @@ final class DevShotStepsChests {
     private static final int RULE_SHOTS = 25;
     private static final int SPACE_SHOTS = 15;
     private static final int STACK_SHOTS = 12;
+    /** Open, pick up, then nine points with a moving mouse and nine with a still one, each to lay and to take; then the tab beside the slot, a right-click and the sum. */
+    private static final int UPGRADE_SHOTS = 2 + 36 + 4;
+    private static int upgradeOk;
+    private static int upgradeTried;
     private static final int KEPT_SHOTS = 9;
     private static final Map<String, BlockPos> CHESTS = new LinkedHashMap<>();
     private static BlockPos base;
@@ -94,6 +98,14 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(KEPT_SHOTS, TAG_EVERY, DevShotStepsChests::keeping)));
         steps.put("chest_stacks", new Step(DevShotStepsChests::stackScene, () -> {
         }, () -> DevShots.burst(STACK_SHOTS, TAG_EVERY, DevShotStepsChests::stacking)));
+        steps.put("chest_upgrade_click", new Step((player, pos) -> {
+            stackScene(player, pos);
+            var own = (com.wrights.block.RoleChestBlockEntity) player.serverLevel().getBlockEntity(CHESTS.get("space"));
+            own.inside().clearContent();
+            own.upgrades().clearContent();
+            own.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        }, () -> {
+        }, () -> DevShots.burst(UPGRADE_SHOTS, 8, DevShotStepsChests::upgradeClicks)));
         steps.put("chest_tags", new Step((player, pos) -> scene(player, pos, true), WrightsClientState::enterStorage,
                 () -> DevShots.burst(TAG_SHOTS, TAG_EVERY, DevShotStepsChests::tagging)));
     }
@@ -108,16 +120,16 @@ final class DevShotStepsChests {
             case 6 -> look(-3.5D, 2.3D, 22.0F);
             case 7 -> StorageTool.scroll(minecraft, 1);
             case 8 -> look(0.5D, 1.3D, 22.0F);
-            case 9 -> StorageTool.click(minecraft);
+            case 9 -> StorageTool.use(StorageTool.aimed(minecraft));
             case 10 -> look(-1.5D, 7.3D, 22.0F);
-            case 11 -> StorageTool.use(CHESTS.get("metals"), true);
+            case 11 -> StorageTool.settings(CHESTS.get("metals"));
             case 12 -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.StoragePayloads.SetFilter(
                     CHESTS.get("metals"), ChestFilter.Mode.PICK, List.of(ResourceLocation.parse("minecraft:iron_ingot")), List.of()));
             case 13 -> {
                 minecraft.setScreen(null);
                 look(-3.5D, 6.3D, 22.0F);
             }
-            case 14 -> StorageTool.use(CHESTS.get("request"), true);
+            case 14 -> StorageTool.settings(CHESTS.get("request"));
             case 15 -> {
                 minecraft.setScreen(null);
                 look(0.5D, -0.5D, 4.0F);
@@ -345,7 +357,7 @@ final class DevShotStepsChests {
                 stand(-0.5D, 1.4D, 0.0F, 30.0F);
                 WrightsClientState.enterStorage();
             }
-            case 10 -> StorageTool.use(CHESTS.get("dump"), true);
+            case 10 -> StorageTool.settings(CHESTS.get("dump"));
             case 11 -> {
                 minecraft.setScreen(null);
                 WrightsClientState.mode = WrightsClientState.Mode.NONE;
@@ -632,6 +644,93 @@ final class DevShotStepsChests {
         player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
     }
 
+    /** One press of a mouse button on the open screen as the mouse sends it: down, perhaps a pixel of movement, and up. */
+    private static void gesture(double x, double y, int button, boolean moving) {
+        var screen = net.minecraft.client.Minecraft.getInstance().screen;
+        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseClickedPre(screen, x, y, button)) {
+            screen.mouseClicked(x, y, button);
+        }
+        double upX = x;
+        if (moving) {
+            // A hand is seldom still for a whole click: the mouse moves a little while the button is down.
+            upX = x + 0.4D;
+            if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseDragPre(screen, upX, y, button, 0.4D, 0.0D)) {
+                screen.mouseDragged(upX, y, button, 0.4D, 0.0D);
+            }
+        }
+        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseReleasedPre(screen, upX, y, button)) {
+            screen.mouseReleased(upX, y, button);
+        }
+    }
+
+    /**
+     * A Stack Upgrade laid into the upgrade slot and taken out again by clicks all over the slot, through the
+     * screen's own handling of the mouse, first with a mouse that moves a little during the click and then with a
+     * still one.
+     */
+    private static void upgradeClicks(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (shot == 1) {
+            upgradeOk = 0;
+            upgradeTried = 0;
+            open("space");
+            return;
+        }
+        if (!(minecraft.screen instanceof RoleChestScreen screen)) {
+            WrightsMod.LOGGER.error("QA upgrade: shot {} and no chest is open", shot);
+            return;
+        }
+        var menu = screen.getMenu();
+        var slot = menu.slots.get(com.wrights.menu.RoleChestMenu.UPGRADE);
+        double left = screen.getGuiLeft() + slot.x;
+        double top = screen.getGuiTop() + slot.y;
+        if (shot == 2) {
+            // The first upgrade in the player's own slots, with a still mouse.
+            var from = menu.slots.get(54);
+            gesture(screen.getGuiLeft() + from.x + 8.0D, screen.getGuiTop() + from.y + 8.0D, 0, false);
+            WrightsMod.LOGGER.info("QA upgrade: in hand {}", menu.getCarried());
+            return;
+        }
+        if (shot <= 38) {
+            int step = shot - 3;
+            boolean moving = step < 18;
+            int point = step % 18 / 2;
+            boolean lay = step % 2 == 0;
+            double[] offsets = {0.5D, 8.0D, 15.2D};
+            double x = left + offsets[point % 3];
+            double y = top + offsets[point / 3];
+            gesture(x, y, 0, moving);
+            boolean ok = lay ? slot.hasItem() && menu.getCarried().isEmpty() : !slot.hasItem() && !menu.getCarried().isEmpty();
+            upgradeTried++;
+            upgradeOk += ok ? 1 : 0;
+            WrightsMod.LOGGER.info("QA upgrade: {} mouse, {} at {}, {} in the slot: {}; slot {} hand {}", moving ? "moving" : "still", lay ? "lay" : "take",
+                    String.format(java.util.Locale.ROOT, "%.1f", offsets[point % 3]), String.format(java.util.Locale.ROOT, "%.1f", offsets[point / 3]), ok ? "OK" : "NOTHING HAPPENED",
+                    slot.getItem(), menu.getCarried());
+            return;
+        }
+        switch (shot) {
+            case 39 -> {
+                // On the tab beside the slot with the upgrade in hand: nothing is thrown on the ground.
+                if (menu.getCarried().isEmpty()) {
+                    gesture(left + 8.0D, top + 8.0D, 0, false);
+                }
+                ItemStack before = menu.getCarried().copy();
+                gesture(left - 3.0D, top + 19.0D, 0, true);
+                WrightsMod.LOGGER.info("QA upgrade: a click on the tab beside the slot with {} in hand leaves {} in hand: {}", before, menu.getCarried(),
+                        ItemStack.matches(before, menu.getCarried()) && !before.isEmpty() ? "OK" : "LOST");
+            }
+            case 40 -> {
+                // A right-click lays it in as well.
+                gesture(left + 8.0D, top + 8.0D, 1, true);
+                WrightsMod.LOGGER.info("QA upgrade: a right-click lays it in: {}; slot {} hand {}", slot.hasItem() && menu.getCarried().isEmpty() ? "OK" : "NOTHING HAPPENED",
+                        slot.getItem(), menu.getCarried());
+            }
+            case 41 -> WrightsMod.LOGGER.info("QA upgrade: {} of {} clicks on the upgrade slot did what they should", upgradeOk, upgradeTried);
+            default -> {
+            }
+        }
+    }
+
     /** Slots with large counts, what one says, the upgrade slot with and without an upgrade, and the projects on the map. */
     private static void stacking(int shot) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
@@ -800,7 +899,7 @@ final class DevShotStepsChests {
                 });
             }
             case 22 -> WrightsClientState.enterStorage();
-            case 23 -> StorageTool.use(CHESTS.get("metals"), true);
+            case 23 -> StorageTool.settings(CHESTS.get("metals"));
             case 25 -> minecraft.setScreen(null);
             default -> {
             }

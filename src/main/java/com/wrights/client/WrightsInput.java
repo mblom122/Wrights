@@ -196,7 +196,10 @@ public final class WrightsInput {
             return;
         }
         if (!HOLD_MENU.isOpen()) {
-            if (++shiftTicks >= HOLD_MENU_TICKS) {
+            if (!StorageClicks.shiftOpensMenu(StorageTool.overContainer(minecraft), controlHeld())) {
+                // Over a chest Shift + right-click is the chest's settings; the menu stays away. Ctrl + Shift opens it anywhere.
+                shiftTicks = 0;
+            } else if (++shiftTicks >= HOLD_MENU_TICKS) {
                 openHoldMenu(minecraft);
             }
         } else if (controlHeld() && HOLD_MENU.level() > 0) {
@@ -234,13 +237,21 @@ public final class WrightsInput {
         if (!event.isAttack() && !event.isUseItem()) {
             return;
         }
+        // Shift + right-click on a chest or another container opens its storage settings, whatever tool is picked.
+        // Not while the Shift menu is open: there a right-click goes back.
+        BlockPos chest = event.isUseItem() && !HOLD_MENU.isOpen() ? StorageTool.shiftAim(Minecraft.getInstance()) : null;
+        if (chest != null && StorageTool.openSettings(chest)) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         boolean open = HOLD_MENU.isOpen() && Minecraft.getInstance().screen == null;
         // Right-click at the first level still opens the quick settings.
         HoldMenuPress.Result result = event.isAttack()
                 ? ATTACK_PRESS.click(open, true)
                 : USE_PRESS.click(open, open && HOLD_MENU.level() > 0 && !controlHeld());
         if (result == HoldMenuPress.Result.PASS) {
-            // Tagging chests: a left-click sets the tag too, and never breaks the chest.
+            // Tagging chests: a left-click takes the tag away, and never breaks the chest.
             if (event.isAttack() && !open && StorageTool.click(Minecraft.getInstance())) {
                 event.setCanceled(true);
                 event.setSwingHand(false);
@@ -384,9 +395,8 @@ public final class WrightsInput {
             return;
         }
         if (StorageTool.active() && Minecraft.getInstance().screen == null) {
-            if (!event.getEntity().isShiftKeyDown() && !menuChord(event.getEntity())
-                    && com.wrights.item.ControllerItem.opens(event.getLevel(), event.getPos())) {
-                // A plain right-click opens the chest. Tags are set with a left click, and Shift + right-click opens the quick settings.
+            // A right-click does the next thing for the container: tags it, changes its role, or opens it as usual.
+            if (!menuChord(event.getEntity()) && !StorageTool.use(event.getPos())) {
                 return;
             }
             event.setCanceled(true);
@@ -395,8 +405,6 @@ public final class WrightsInput {
             boundThisClick = true;
             if (menuChord(event.getEntity())) {
                 openToolMenu();
-            } else {
-                StorageTool.use(event.getPos(), event.getEntity().isShiftKeyDown());
             }
             return;
         }
@@ -894,7 +902,7 @@ public final class WrightsInput {
             return;
         }
         // Tagging chests: plain scroll picks the role while a chest is looked at.
-        if (!shift && !control && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1)) {
+        if (StorageClicks.scrollPicksRole(true, control, shift, HOLD_MENU.isOpen()) && StorageTool.scroll(minecraft, event.getScrollDeltaY() > 0.0D ? -1 : 1)) {
             event.setCanceled(true);
             return;
         }

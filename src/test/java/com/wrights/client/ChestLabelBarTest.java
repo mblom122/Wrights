@@ -151,4 +151,54 @@ class ChestLabelBarTest {
         assertEquals(com.wrights.menu.RoleChestMenu.CHEST_Y + 6 * 18 + 1, RoleChestLayout.CUT_FROM);
         assertEquals(222 - RoleChestLayout.CUT, RoleChestLayout.HEIGHT);
     }
+
+    @Test
+    void theLineByTheBarSaysWhatTheChestTakesAndHasAButtonWhereThereIsSomethingToSet() {
+        var any = ChestLabelBar.Takes.of(ChestRole.STORAGE, com.wrights.logistics.ChestFilter.Mode.ANY, false);
+        assertEquals("menu.wrights.filter_any", any.textKey());
+        assertEquals("menu.wrights.filter_button", any.buttonKey());
+        assertEquals("menu.wrights.filter_remember", ChestLabelBar.Takes.of(ChestRole.STORAGE, com.wrights.logistics.ChestFilter.Mode.REMEMBER, false).textKey());
+        assertEquals("menu.wrights.filter_rules", ChestLabelBar.Takes.of(ChestRole.STORAGE, com.wrights.logistics.ChestFilter.Mode.PICK, true).textKey());
+        assertEquals("menu.wrights.filter_nothing", ChestLabelBar.Takes.of(ChestRole.STORAGE, com.wrights.logistics.ChestFilter.Mode.PICK, false).textKey());
+        var wants = ChestLabelBar.Takes.of(ChestRole.REQUEST, com.wrights.logistics.ChestFilter.Mode.ANY, true);
+        assertEquals("menu.wrights.wants_list", wants.textKey());
+        assertEquals("menu.wrights.wants_button", wants.buttonKey());
+        assertEquals("menu.wrights.wants_nothing", ChestLabelBar.Takes.of(ChestRole.REQUEST, com.wrights.logistics.ChestFilter.Mode.ANY, false).textKey());
+        // A dump and a supply chest have nothing to set: the line says what wrights do with them, and there is no button.
+        for (ChestRole role : new ChestRole[] {ChestRole.DUMP, ChestRole.SUPPLY}) {
+            var line = ChestLabelBar.Takes.of(role, com.wrights.logistics.ChestFilter.Mode.ANY, false);
+            assertEquals("hud.wrights.storage_role_tip_" + role.id(), line.textKey());
+            assertNull(line.buttonKey());
+            assertNull(line.tipKey());
+        }
+    }
+
+    @Test
+    void theLineLiesOnTheFarSideOfTheBarAndItsButtonTakesOnlyItsOwnClicks() {
+        // Above a vanilla chest: the line is over the bar, on the screen, and does not touch it.
+        ChestLabelBar above = ChestLabelBar.place(152, 52, 176, 166, 270);
+        int y = above.takesY(52, 270);
+        assertTrue(y >= 1 && y + ChestLabelBar.TAKES_HEIGHT < above.y(), "Over the bar: " + y + " and " + above);
+        assertTrue(above.overTakes(above.x() + 5, y + 5, y));
+        assertTrue(!above.overTakes(above.x() + ChestLabelBar.TAKES_BUTTON + 1, y + 5, y), "Beside the button");
+        assertTrue(!above.overTakes(above.x() + 5, above.y() + 5, y), "On the bar");
+        assertEquals(Part.NONE, above.hit(above.x() + 5, y + 5, false).part());
+        // Under a tall screen: the line is under the bar.
+        ChestLabelBar below = ChestLabelBar.place(100, 4, 176, 200, 270);
+        int under = below.takesY(4, 270);
+        assertTrue(under > below.y() + ChestLabelBar.HEIGHT && under + ChestLabelBar.TAKES_HEIGHT <= 270, "Under the bar: " + under);
+        // No room for it: it is not shown, and nothing is clicked.
+        ChestLabelBar tight = ChestLabelBar.place(152, 24, 176, 166, 270);
+        assertEquals(-1, tight.takesY(24, 270));
+        assertTrue(!tight.overTakes(tight.x() + 5, 2, -1));
+    }
+
+    @Test
+    void anUntaggedChestSaysHowToTagItOnlyToAPlayerWhoCan() {
+        assertTrue(ChestLabelBar.untaggedLine(true, true, true, false));
+        assertTrue(!ChestLabelBar.untaggedLine(false, true, true, false), "Without the research");
+        assertTrue(!ChestLabelBar.untaggedLine(true, false, true, false), "Without the controller");
+        assertTrue(!ChestLabelBar.untaggedLine(true, true, false, false), "Not a container in the world");
+        assertTrue(!ChestLabelBar.untaggedLine(true, true, true, true), "Tagged already");
+    }
 }

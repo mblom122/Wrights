@@ -45,6 +45,8 @@ public final class ChestLabelOverlay {
     private static boolean colors;
     /** The bar took the last press of the mouse, so its release is not the chest's either. */
     private static boolean pressed;
+    /** The open screen is a container in the world that the player could tag and has not. */
+    private static boolean untagged;
 
     private ChestLabelOverlay() {
     }
@@ -106,8 +108,41 @@ public final class ChestLabelOverlay {
         }
     }
 
+    /** The line by the bar for the chest that is open, or null when the client has not heard of its tag. */
+    @Nullable
+    private static StoragePayloads.TagView tag() {
+        return label == null ? null : StorageTool.tagAt(label.pos().pos());
+    }
+
+    private static int takesY(Screen screen, ChestLabelBar bar) {
+        return tag() != null && screen instanceof AbstractContainerScreen<?> chest ? bar.takesY(chest.getGuiTop(), chest.height) : -1;
+    }
+
+    /** What the chest takes, in a line: "Filter: anything", "Filter: all ingots, not Gold Ingot", "Wants: 64 Torch". */
+    private static Component takesText(StoragePayloads.TagView tag, ChestLabelBar.Takes takes) {
+        Component list = StorageTool.summary(tag);
+        return Component.translatable(takes.textKey(), list == null ? Component.empty() : list);
+    }
+
+    private static ChestLabelBar.Takes takes(StoragePayloads.TagView tag) {
+        boolean listed = tag.role() == com.wrights.logistics.ChestRole.REQUEST ? !tag.filter().wanted().isEmpty() : !tag.filter().rules().isEmpty();
+        return ChestLabelBar.Takes.of(tag.role(), tag.filter().mode(), listed);
+    }
+
+    /** Whether the screen that just opened is a container in the world the player looks at, could tag and has not. */
+    private static boolean untagged(Screen screen) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!(screen instanceof AbstractContainerScreen<?> chest) || minecraft.player == null || minecraft.level == null || chest.getMenu() == minecraft.player.inventoryMenu
+                || !(minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return false;
+        }
+        return ChestLabelBar.untaggedLine(StorageTool.usable(), com.wrights.item.ControllerItem.isHeld(minecraft.player),
+                StorageTool.holdsItems(minecraft.level, hit.getBlockPos()), StorageTool.tagAt(hit.getBlockPos()) != null);
+    }
+
     @SubscribeEvent
     public static void onInit(ScreenEvent.Init.Post event) {
+        untagged = label == null && untagged(event.getScreen());
         if (label == null) {
             return;
         }
@@ -130,6 +165,7 @@ public final class ChestLabelOverlay {
 
     private static void clear() {
         label = null;
+        untagged = false;
         name = null;
         colors = false;
         pressed = false;
@@ -138,6 +174,15 @@ public final class ChestLabelOverlay {
     @SubscribeEvent
     public static void onRender(ScreenEvent.Render.Post event) {
         ChestLabelBar bar = bar(event.getScreen());
+        if (bar == null && label == null && untagged && event.getScreen() instanceof AbstractContainerScreen<?> chest && chest.getGuiTop() >= 14) {
+            GuiGraphics graphics = event.getGuiGraphics();
+            Component line = Component.translatable("menu.wrights.chest_no_tag");
+            int width = Minecraft.getInstance().font.width(line);
+            int left = chest.getGuiLeft() + (chest.getXSize() - width) / 2;
+            graphics.fill(left - 3, chest.getGuiTop() - 13, left + width + 3, chest.getGuiTop() - 1, PANEL);
+            graphics.drawString(Minecraft.getInstance().font, line, left, chest.getGuiTop() - 11, 0xFF9FD8E8, false);
+            return;
+        }
         if (bar == null || name == null) {
             return;
         }
@@ -194,6 +239,27 @@ public final class ChestLabelOverlay {
                 case GLOW -> Component.translatable(label.glow() ? "menu.wrights.label_glow_on_tip" : "menu.wrights.label_glow_off_tip");
                 default -> null;
             };
+        }
+        // The line that says what the chest takes, with the button that opens it.
+        int takesY = takesY(event.getScreen(), bar);
+        StoragePayloads.TagView tag = tag();
+        if (takesY >= 0 && tag != null) {
+            ChestLabelBar.Takes takes = takes(tag);
+            graphics.fill(bar.x() - 2, takesY - 2, bar.x() + bar.w() + 2, takesY + ChestLabelBar.TAKES_HEIGHT + 2, PANEL);
+            graphics.renderOutline(bar.x() - 2, takesY - 2, bar.w() + 4, ChestLabelBar.TAKES_HEIGHT + 4, role);
+            int textX = bar.x() + 2;
+            if (takes.buttonKey() != null) {
+                boolean over = bar.overTakes(event.getMouseX(), event.getMouseY(), takesY);
+                graphics.fill(bar.x(), takesY, bar.x() + ChestLabelBar.TAKES_BUTTON, takesY + ChestLabelBar.TAKES_HEIGHT, 0xFF1C2430);
+                graphics.renderOutline(bar.x(), takesY, ChestLabelBar.TAKES_BUTTON, ChestLabelBar.TAKES_HEIGHT, over ? 0xFFFFFFFF : role);
+                graphics.drawCenteredString(minecraft.font, Component.translatable(takes.buttonKey()), bar.x() + ChestLabelBar.TAKES_BUTTON / 2, takesY + 2, over ? 0xFFFFFFFF : 0xFF9FD8E8);
+                textX = bar.x() + ChestLabelBar.TAKES_BUTTON + 4;
+                if (over && !colors) {
+                    tip = Component.translatable(takes.tipKey());
+                }
+            }
+            String text = minecraft.font.plainSubstrByWidth(takesText(tag, takes).getString(), bar.x() + bar.w() - textX);
+            graphics.drawString(minecraft.font, text, textX, takesY + 2, 0xFFD8E4F0, false);
         }
         if (tip != null) {
             graphics.renderTooltip(minecraft.font, tip, event.getMouseX(), event.getMouseY());
@@ -258,6 +324,17 @@ public final class ChestLabelOverlay {
             return;
         }
         Hit hit = bar.hit(event.getMouseX(), event.getMouseY(), colors);
+        StoragePayloads.TagView tag = tag();
+        if (tag != null && takes(tag).buttonKey() != null && bar.overTakes(event.getMouseX(), event.getMouseY(), takesY(event.getScreen(), bar))) {
+            // What the chest takes is set in the tag's own screen: the chest closes, as it does for any other screen.
+            event.setCanceled(true);
+            leave();
+            Minecraft minecraft = Minecraft.getInstance();
+            net.minecraft.core.BlockPos at = tag.pos();
+            minecraft.player.closeContainer();
+            minecraft.setScreen(new StorageTweakScreen(at));
+            return;
+        }
         if (!bar.over(event.getMouseX(), event.getMouseY())) {
             // A click on the chest itself leaves the field, and is the chest's as always.
             leave();

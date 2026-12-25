@@ -26,7 +26,10 @@ class StorageTagsTest {
         assertEquals("Sand pit", lines.get(0).text().getString());
         assertEquals(HoloStyle.TEXT, lines.get(0).color());
         assertEquals(StorageTool.color(ChestRole.STORAGE), lines.get(1).color());
-        assertEquals("Sand", lines.get(2).text().getString());
+        // What a storage chest takes is called its filter.
+        var filter = (net.minecraft.network.chat.contents.TranslatableContents) lines.get(2).text().getContents();
+        assertEquals("menu.wrights.filter_rules", filter.getKey());
+        assertEquals("Sand", ((Component) filter.getArgs()[0]).getString());
     }
 
     @Test
@@ -34,5 +37,30 @@ class StorageTagsTest {
         assertEquals(2, StorageTags.lines(tag(""), Component.literal("Sand"), false).size());
         assertEquals(1, StorageTags.lines(tag("  "), null, false).size());
         assertEquals(StorageTags.lines(tag(""), null, false).get(0).color(), StorageTags.lines(tag("Named"), null, false).get(1).color());
+    }
+
+    @Test
+    void aTagFloatsOverChestsCloseByAndOverTheOneLookedAtAndOnlyWithTheController() {
+        net.minecraft.world.phys.Vec3 eye = new net.minecraft.world.phys.Vec3(0.5D, 64.5D, 0.5D);
+        var five = new StoragePayloads.TagView(new BlockPos(5, 64, 0), Optional.empty(), ChestRole.STORAGE, ChestFilter.any(), 0, "");
+        var six = new StoragePayloads.TagView(new BlockPos(6, 64, 0), Optional.empty(), ChestRole.STORAGE, ChestFilter.any(), 0, "");
+        var far = new StoragePayloads.TagView(new BlockPos(30, 64, 0), Optional.empty(), ChestRole.STORAGE, ChestFilter.any(), 0, "");
+        // Within five blocks, in any direction, without looking at it.
+        assertEquals(true, StorageTags.shows(five, eye, null, true));
+        assertEquals(true, StorageTags.shows(new StoragePayloads.TagView(new BlockPos(0, 59, 0), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, ""), eye, null, true));
+        assertEquals(true, StorageTags.shows(new StoragePayloads.TagView(new BlockPos(-3, 66, -3), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, ""), eye, null, true));
+        // Six blocks away: not shown.
+        assertEquals(false, StorageTags.shows(six, eye, null, true));
+        // Looked straight at from thirty blocks: shown. Through either half of a double chest.
+        assertEquals(true, StorageTags.shows(far, eye, new BlockPos(30, 64, 0), true));
+        var pair = new StoragePayloads.TagView(new BlockPos(30, 64, 0), Optional.of(new BlockPos(31, 64, 0)), ChestRole.STORAGE, ChestFilter.any(), 0, "");
+        assertEquals(true, StorageTags.shows(pair, eye, new BlockPos(31, 64, 0), true));
+        // A wall in between is the block that is looked at: the chest behind it shows nothing.
+        assertEquals(false, StorageTags.shows(far, eye, new BlockPos(20, 64, 0), true));
+        // Without the controller in hand nothing floats, near or looked at.
+        assertEquals(false, StorageTags.shows(five, eye, null, false));
+        assertEquals(false, StorageTags.shows(far, eye, new BlockPos(30, 64, 0), false));
+        assertEquals(5.0D, StorageTags.NEAR_BLOCKS);
+        assertEquals(64.0D, StorageTags.AIM_BLOCKS);
     }
 }

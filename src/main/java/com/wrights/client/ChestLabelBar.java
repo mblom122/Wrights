@@ -31,7 +31,66 @@ record ChestLabelBar(int x, int y, int w) {
     static final int ESCAPE = 256;
 
     enum Part {
-        NONE, ICON, NAME, SORT, MODE, COLOR, GLOW, SWATCH
+        NONE, ICON, NAME, SORT, MODE, COLOR, GLOW, SWATCH,
+        /** The button on the line under or over the bar that opens what the chest takes, or what a request chest wants. */
+        TAKES
+    }
+
+    /** The height of the line that says what the chest takes, and the width of its button. */
+    static final int TAKES_HEIGHT = 12;
+    static final int TAKES_BUTTON = 36;
+
+    /**
+     * What the line by the bar says for a chest, and whether it has a button.
+     *
+     * @param textKey   the line; {@code %s} in it is the list of what the chest takes or wants
+     * @param buttonKey the word on the button, or null without one
+     * @param tipKey    the button's tooltip, or null
+     */
+    record Takes(String textKey, @Nullable String buttonKey, @Nullable String tipKey) {
+        /**
+         * @param listed whether there is anything to list: rules for a storage chest that picks, lines for a request chest
+         */
+        static Takes of(com.wrights.logistics.ChestRole role, com.wrights.logistics.ChestFilter.Mode mode, boolean listed) {
+            return switch (role) {
+                case STORAGE -> new Takes(switch (mode) {
+                    case ANY -> "menu.wrights.filter_any";
+                    case REMEMBER -> "menu.wrights.filter_remember";
+                    default -> listed ? "menu.wrights.filter_rules" : "menu.wrights.filter_nothing";
+                }, "menu.wrights.filter_button", "menu.wrights.filter_tip");
+                case REQUEST -> new Takes(listed ? "menu.wrights.wants_list" : "menu.wrights.wants_nothing", "menu.wrights.wants_button", "menu.wrights.wants_tip");
+                // Nothing to set: the line says what wrights do with such a chest.
+                case DUMP -> new Takes("hud.wrights.storage_role_tip_dump", null, null);
+                case SUPPLY -> new Takes("hud.wrights.storage_role_tip_supply", null, null);
+            };
+        }
+    }
+
+    /**
+     * Where the line that says what the chest takes goes: on the far side of the bar from the chest's screen.
+     *
+     * @return its top, or -1 when it does not fit on the screen
+     */
+    int takesY(int guiTop, int screenHeight) {
+        if (y < guiTop) {
+            int top = y - TAKES_HEIGHT - 4;
+            return top >= 1 ? top : -1;
+        }
+        int top = y + HEIGHT + 4;
+        return top + TAKES_HEIGHT <= screenHeight ? top : -1;
+    }
+
+    /** Whether the mouse is on the button of the line at {@code takesY}. */
+    boolean overTakes(double mouseX, double mouseY, int takesY) {
+        return takesY >= 0 && mouseX >= x && mouseX < x + TAKES_BUTTON && mouseY >= takesY && mouseY < takesY + TAKES_HEIGHT;
+    }
+
+    /**
+     * Whether an open container shows the line "No tag. Right-click it with the Storage tool to tag it.": only to a
+     * player who can tag, with the controller in hand, on a container in the world that has no tag.
+     */
+    static boolean untaggedLine(boolean mayTag, boolean controller, boolean containerInWorld, boolean tagged) {
+        return mayTag && controller && containerInWorld && !tagged;
     }
 
     /** What lies under the mouse. {@code swatch} is the place in the colour row, counted from 0, for {@link Part#SWATCH}. */
@@ -156,7 +215,7 @@ record ChestLabelBar(int x, int y, int w) {
             case SWATCH -> Optional.of(StoragePayloads.LabelSet.color(label.pos(), colorOf(hit.swatch())));
             case SORT -> Optional.of(new StoragePayloads.SortAsk(label.pos(), false));
             case MODE -> Optional.of(new StoragePayloads.SortAsk(label.pos(), true));
-            case NONE, NAME, COLOR -> Optional.empty();
+            case NONE, NAME, COLOR, TAKES -> Optional.empty();
         };
     }
 

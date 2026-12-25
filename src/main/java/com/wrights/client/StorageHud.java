@@ -17,8 +17,7 @@ final class StorageHud {
     private static final float RADIUS = 20F;
     private static final String[][] HINTS = {
             {"hud.wrights.hold_key_scroll", "hud.wrights.storage_do_pick"},
-            {"hud.wrights.hold_key_click", "hud.wrights.storage_do_set"},
-            {"hud.wrights.storage_key_filter", "hud.wrights.storage_do_filter"}};
+            {"hud.wrights.storage_key_settings", "hud.wrights.storage_settings"}};
 
     private StorageHud() {
     }
@@ -39,20 +38,27 @@ final class StorageHud {
         StoragePayloads.TagView tag = StorageTool.tagAt(pos);
         // One of the mod's own chests has its role built in: the head says so, and the other roles are greyed and cannot be set.
         ChestRole fixed = StorageTool.fixedRole(minecraft.level, pos);
-        head(draw, middle, minecraft.level.getBlockState(pos).getBlock().getName(), tag, fixed != null);
+        Component block = minecraft.level.getBlockState(pos).getBlock().getName();
+        StorageClicks.Pick pick = StorageTool.pick();
+        StorageClicks.Aim aim = StorageTool.aim(minecraft.level, pos);
+        // What wrights do with a chest of the picked role, in one sentence, over what the buttons do now.
+        Component tip = pick.role() == null ? null : Component.translatable("hud.wrights.storage_role_tip_" + pick.role().id());
+        head(draw, middle, block, tag, fixed != null, tip, hint(pick, aim, block));
         ChestRole[] roles = StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
             boolean selected = i == StorageTool.picked();
-            boolean locked = fixed != null && roles[i] != fixed;
-            draw.platform(x, ROW_Y, RADIUS, selected && !locked, locked);
-            draw.hologram(StorageTool.icon(roles[i]), x, ROW_Y, 0.55F, selected && !locked, locked, i);
+            ChestRole role = roles[i];
+            // The roles a chest of the mod's own cannot have are dimmed, not locked: there is nothing to unlock.
+            boolean dimmed = fixed != null && role != fixed;
+            draw.platform(x, ROW_Y, RADIUS, selected && !dimmed, dimmed);
+            draw.hologram(StorageTool.icon(role), x, ROW_Y, 0.55F, selected && !dimmed, dimmed, i);
             float nameY = ROW_Y + RADIUS * HoldMenuLayout.SQUASH + 7;
-            draw.centered(Component.translatable(StorageTool.nameKey(roles[i])), x, nameY, STEP - 4, 1F,
-                    locked ? HoloStyle.MUTED : selected ? HoloStyle.TEXT : StorageTool.color(roles[i]));
+            draw.centered(Component.translatable(StorageTool.nameKey(role)), x, nameY, STEP - 4, 1F,
+                    dimmed ? HoloStyle.MUTED : selected ? HoloStyle.TEXT : StorageTool.color(role));
             // A line under the role the chest has now.
-            if (tag == null ? roles[i] == null : tag.role() == roles[i]) {
-                draw.rect(x - 14, nameY + 10, 28, 1, StorageTool.color(roles[i]));
+            if (tag == null ? role == null : tag.role() == role) {
+                draw.rect(x - 14, nameY + 10, 28, 1, StorageTool.color(role));
             }
         }
         hints(draw);
@@ -62,7 +68,7 @@ final class StorageHud {
     }
 
     /** "Looking at: Chest", and under it what the chest is tagged as. */
-    private static void head(HoloDraw draw, float middle, Component block, StoragePayloads.TagView tag, boolean builtIn) {
+    private static void head(HoloDraw draw, float middle, Component block, StoragePayloads.TagView tag, boolean builtIn, @javax.annotation.Nullable Component tip, Component hint) {
         Component looking = Component.translatable("hud.wrights.storage_looking", block);
         MutableComponent now = Component.translatable(StorageTool.nameKey(tag == null ? null : tag.role()));
         Component summary = tag == null ? null : StorageTool.summary(tag);
@@ -72,11 +78,30 @@ final class StorageHud {
         if (builtIn) {
             now.append(" · ").append(Component.translatable("hud.wrights.storage_role_built_in"));
         }
-        float width = Math.min(300F, Math.max(draw.font.width(looking), draw.font.width(now)) + 16F);
-        draw.framed(middle - width / 2, HEAD_Y, width, 24, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
+        float width = Math.min(440F, Math.max(tip == null ? 0 : draw.font.width(tip), Math.max(draw.font.width(hint), Math.max(draw.font.width(looking), draw.font.width(now)))) + 16F);
+        float lift = tip == null ? 0F : 10F;
+        draw.framed(middle - width / 2, HEAD_Y - 10 - lift, width, 34 + lift, 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.CYAN);
         draw.graphics.flush();
-        draw.centered(looking, middle, HEAD_Y + 3, width - 10, 1F, HoloStyle.TEXT);
-        draw.centered(now, middle, HEAD_Y + 13, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
+        draw.centered(looking, middle, HEAD_Y - 7 - lift, width - 10, 1F, HoloStyle.TEXT);
+        draw.centered(now, middle, HEAD_Y + 3 - lift, width - 10, 1F, StorageTool.color(tag == null ? null : tag.role()));
+        if (tip != null) {
+            draw.centered(tip, middle, HEAD_Y + 3, width - 10, 1F, HoloStyle.LIGHT_CYAN);
+        }
+        // What the buttons do right now.
+        draw.centered(hint, middle, HEAD_Y + 13, width - 10, 1F, HoloStyle.TEXT);
+    }
+
+    /** The line that names the buttons for what is picked and looked at. */
+    static Component hint(StorageClicks.Pick pick, StorageClicks.Aim aim, Component block) {
+        String key = StorageClicks.hint(pick, aim);
+        if (aim.fixed() != null && aim.tagged() != null) {
+            return Component.translatable(key, block);
+        }
+        StorageClicks.Do next = StorageClicks.use(pick, aim);
+        if (next == StorageClicks.Do.TAG || next == StorageClicks.Do.CHANGE) {
+            return Component.translatable(key, Component.translatable(StorageTool.nameKey(StorageClicks.sets(pick, aim))));
+        }
+        return Component.translatable(key);
     }
 
     /** The keys and what they do, in the corner where the Shift menu has them. */

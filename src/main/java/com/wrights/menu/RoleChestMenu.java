@@ -263,6 +263,12 @@ public class RoleChestMenu extends AbstractContainerMenu {
 
     @Override
     public boolean canDragTo(Slot slot) {
+        // The upgrade slot is never part of a drag. A hand moves a little during most clicks, and the game then
+        // counts the click as a drag over the slot under it: that drag did nothing here, so most clicks did nothing.
+        // Left out of drags, the same click is an ordinary one.
+        if (slots.indexOf(slot) == UPGRADE) {
+            return false;
+        }
         // Dragging lays out counts of at most a stack. A slot that already holds that much is left alone.
         return !(slot instanceof Big) || slot.getItem().getCount() < slot.getItem().getMaxStackSize() || slot.getItem().isEmpty();
     }

@@ -169,8 +169,15 @@
   - The material list counts the tagged chests too.
   - A port or player with only the old bound chest works as before.
 - **Tag chests with the controller.** Hold Shift and pick Wrights > Storage.
-  - Look at a chest: its name and its tag show, with a row of roles under them: Dump, Storage, Supply, Request and No tag. Scroll picks a role and a click sets it on the chest.
-  - Shift + right-click a tagged chest for its quick settings: what a storage chest takes (Remember, Pick or Any), what a request chest asks for and how many, its priority, and Remove tag. In Pick and Request you choose among the items you carry.
+  - Look at a chest: its name and its tag show, with a row of roles under them: Dump, Storage, Supply, Request and No tag. Scroll picks one, and a line under the chest's name says what each mouse button does now.
+  - Right-click does the next thing: it tags an untagged chest with the picked role ("Tagged as Storage"), changes the role when another one is picked ("Now a Supply chest"), and opens a chest that already has the picked role. Left-click removes the tag; a tag with rules, a name, request lines or a priority asks for a second left-click first. Every click gets an answer on screen.
+  - One of the mod's own chests keeps its role: the other roles are dimmed without a padlock, and the text names the chest ("This is a Supply Chest. Its role is fixed.").
+  - Each role has one sentence on what wrights do with such a chest, under the row and in the quick settings.
+  - What a chest takes is called its Filter. An open tagged chest has a line by its bar that says it ("Filter: all ingots, not Gold Ingot", "Wants: 64 Torch") and a Filter or Wants button that opens it. Sort only tidies what is in the chest now. An untagged chest opened with the Controller in hand says how to tag it.
+  - The tag that floats over a tagged chest shows with the Controller in hand on the chests within 5 blocks of you, and on the one you look straight at up to 64 blocks away. Before, it showed on every tagged chest in sight.
+  - Fixed: a Stack Upgrade held on the mouse went into the upgrade slot only when the mouse was perfectly still during the click. Every click on the slot counts now, left or right.
+  - Holding Shift does not open the Shift menu while you look at a chest or another container; Ctrl + Shift opens it anywhere.
+  - Shift + right-click any chest or other container with the Controller in hand, whatever tool is picked, for its settings. A chest without a tag offers the four roles there. The settings hold: what a storage chest takes (Remember, Pick or Any), what a request chest asks for and how many, its priority, and Remove tag. In Pick and Request you choose among the items you carry.
   - While you hold the controller, each of your tagged chests near you shows a small tag over it: the role in its colour, and under it what the chest is for, such as "Iron Ingot, Gold Ingot +2", "Anything" or "Coal 64". A chest without a tag shows nothing.
   - A wright on its way between two chests shows the item it carries.
   - `/wrights storage` is still there for operators.
@@ -203,7 +210,7 @@
 - The Ranger, Vector, Tempest and Apex ages have one project more each (the Stack Upgrades), which counts toward the goal for the next age.
 - Storage filters are checked harder by the server: a picked list sent in one go is refused whole when it names an item tag the game does not have or more than 64 items and tags, a request chest takes no more than 64 lines by any way, and an item or tag name longer than 256 signs is not read. `/wrights storage tag ... pick` has the same cap of 64 and refuses a tag that does not exist. A long filter is now read once for each kind of item instead of once for each slot.
   - As with all research, nothing is locked in creative mode, with a Creative Controller, or when research is switched off. The Scout and Ranger ages each ask for one project more before the next age opens; an age you have opened stays open.
-- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, left-click sets the tag and Shift + right-click opens the chest's quick settings.
+- A plain right-click with the controller in hand now opens a chest, barrel or other block that holds items. Before, the controller took the click. With the Storage task on, right-click tags a chest or opens one that has the picked role, and left-click removes the tag.
 - In Spectator you can look at your chests' tags and the Storage page, but not change them.
 - **A Storage page for your tagged chests.** Open it with the STORAGE button in a placed wrightport, or under Wrights > Storage in the menu.
   - Your chests: one row for each tagged chest of the net, with its role, its name, what it takes and how full it is. The bar turns red when a storage chest is nearly full. Show closes the menu and lights the chest up in the world.

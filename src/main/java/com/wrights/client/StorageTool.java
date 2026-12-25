@@ -34,7 +34,10 @@ public final class StorageTool {
     private static List<StoragePayloads.TagView> tags = List.of();
     private static int picked = 1;
     private static BlockPos askedAt;
-    private static int askedRole = -1;
+    /** A second left-click within this long takes away a tag that carries settings. */
+    private static final long WARN_MILLIS = 3000L;
+    private static BlockPos warnedAt;
+    private static long warnedWhen;
     private static long askedWhen;
 
     private StorageTool() {
@@ -167,35 +170,156 @@ public final class StorageTool {
         return true;
     }
 
-    /** A left-click on a chest sets the picked role, as a right-click does. False when the click is not for this. */
+    /** What the row has picked. */
+    static StorageClicks.Pick pick() {
+        return StorageClicks.Pick.of(ROLES[picked]);
+    }
+
+    /** Picks a place in the row: 0 to 3 the roles, 4 "No tag". */
+    static void pick(int index) {
+        picked = Math.floorMod(index, ROLES.length);
+    }
+
+    /** The container at a block as the click rules see it. */
+    static StorageClicks.Aim aim(Level level, BlockPos pos) {
+        StoragePayloads.TagView tag = tagAt(pos);
+        return new StorageClicks.Aim(tag == null ? null : tag.role(), fixedRole(level, pos), com.wrights.item.ControllerItem.opens(level, pos), tag != null && carriesSettings(tag));
+    }
+
+    /** Whether a tag holds something the player set and would lose with it: rules, request lines, a name or a priority. */
+    static boolean carriesSettings(StoragePayloads.TagView tag) {
+        return !tag.filter().rules().isEmpty() || !tag.filter().wanted().isEmpty() || tag.priority() != 0 || !tag.name().isEmpty()
+                || tag.role() == ChestRole.STORAGE && tag.filter().mode() != com.wrights.logistics.ChestFilter.Mode.ANY;
+    }
+
+    /** A left-click on the container looked at with the Storage task on. False when the click is not for this. */
     static boolean click(Minecraft minecraft) {
         BlockPos pos = aimed(minecraft);
-        if (pos == null) {
+        return pos != null && back(pos);
+    }
+
+    /**
+     * A left-click with the Storage task on: takes the container's tag away, after a warning when the tag carries
+     * settings. Says so itself when it does not: a chest of the mod's own keeps its tag.
+     *
+     * @return true when the click was taken, which is always for a block that holds items
+     */
+    public static boolean back(BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null || !holdsItems(minecraft.level, pos)) {
             return false;
         }
-        set(pos);
+        long now = net.minecraft.Util.getMillis();
+        boolean warned = pos.equals(warnedAt) && now - warnedWhen < WARN_MILLIS;
+        if (warned && now - warnedWhen < REPEAT_MILLIS) {
+            // The same press, or a double click that was one click in the player's mind.
+            return true;
+        }
+        switch (StorageClicks.attack(aim(minecraft.level, pos), warned)) {
+            case REMOVE -> {
+                warnedAt = null;
+                ask(pos, null);
+            }
+            case WARN -> {
+                warnedAt = pos.immutable();
+                warnedWhen = now;
+                say(minecraft, Component.translatable("hud.wrights.storage_remove_warn"));
+            }
+            case FIXED -> say(minecraft, Component.translatable("commands.wrights.storage.role_fixed_named", minecraft.level.getBlockState(pos).getBlock().getName()));
+            default -> {
+            }
+        }
         return true;
     }
 
-    /** A right-click on a block: sets the picked role, or with Shift opens the chest's quick settings. */
-    static void use(BlockPos pos, boolean shift) {
+    /**
+     * A right-click on a block with the Storage task on: does the next thing for the container there, see
+     * {@link StorageClicks}: tags it, changes its role, or leaves the click alone so that the chest opens. Says so
+     * itself when it does nothing.
+     *
+     * @return false when the click is left to the game, which opens the container
+     */
+    public static boolean use(BlockPos pos) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) {
-            return;
+            return true;
         }
         if (!holdsItems(minecraft.level, pos)) {
-            minecraft.player.displayClientMessage(Component.translatable("commands.wrights.storage.not_storage"), true);
-            return;
+            say(minecraft, Component.translatable("commands.wrights.storage.not_storage"));
+            return true;
         }
-        if (!shift) {
-            set(pos);
-            return;
+        if (pos.equals(askedAt) && net.minecraft.Util.getMillis() - askedWhen < REPEAT_MILLIS) {
+            // The button is still down from the click that set the tag: it does not go on to open the chest.
+            askedWhen = net.minecraft.Util.getMillis();
+            return true;
         }
+        StorageClicks.Aim aim = aim(minecraft.level, pos);
+        StorageClicks.Pick pick = pick();
+        switch (StorageClicks.use(pick, aim)) {
+            case OPEN -> {
+                return false;
+            }
+            case TAG, CHANGE -> ask(pos, StorageClicks.sets(pick, aim));
+            case SETTINGS -> settings(pos);
+            default -> {
+            }
+        }
+        return true;
+    }
+
+    /** Opens the settings of the container at a block. Without a tag they offer the roles, and picking one tags it. */
+    static void settings(BlockPos pos) {
         StoragePayloads.TagView tag = tagAt(pos);
-        if (tag == null) {
-            minecraft.player.displayClientMessage(Component.translatable("hud.wrights.storage_tag_first"), true);
-        } else {
-            minecraft.setScreen(new StorageTweakScreen(tag.pos()));
+        Minecraft.getInstance().setScreen(new StorageTweakScreen(tag != null ? tag.pos() : pos));
+    }
+
+    /**
+     * Opens the storage settings of the container at a block, whatever tool is picked: its role, its filter or
+     * what it wants, its priority. Without a tag the settings offer the roles. Says why when the player cannot tag yet.
+     *
+     * @return false when the click is not taken: the block is nothing that can be tagged, or chest sorting is off
+     */
+    public static boolean openSettings(BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null) {
+            return false;
+        }
+        switch (StorageClicks.shiftUse(holdsItems(minecraft.level, pos), allowed(), lockedKey() == null)) {
+            case SETTINGS -> {
+                UiSounds.play(ModSounds.UI_CLICK);
+                settings(pos);
+            }
+            case LOCKED -> say(minecraft, lockedWhy());
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the player looks at a block that can be tagged, while chest sorting is on. */
+    static boolean overContainer(Minecraft minecraft) {
+        return allowed() && minecraft.level != null && minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && holdsItems(minecraft.level, hit.getBlockPos());
+    }
+
+    /**
+     * Whether this press is Shift + right-click with the controller in hand on a block: then {@link #openSettings}
+     * decides. Ctrl + Shift is the menu's own.
+     */
+    @Nullable
+    static BlockPos shiftAim(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || !minecraft.player.isShiftKeyDown()
+                || net.minecraft.client.gui.screens.Screen.hasControlDown() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)
+                || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
+        return hit.getBlockPos();
+    }
+
+    private static void say(Minecraft minecraft, Component text) {
+        if (minecraft.player != null) {
+            minecraft.player.displayClientMessage(text, true);
         }
     }
 
@@ -205,26 +329,12 @@ public final class StorageTool {
         return level == null ? null : com.wrights.block.RoleChestBlock.fixedRole(level.getBlockState(pos));
     }
 
-    private static void set(BlockPos pos) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ChestRole fixed = fixedRole(minecraft.level, pos);
-        if (fixed != null && ROLES[picked] != fixed) {
-            // The server would refuse it too; saying so here saves the trip.
-            if (minecraft.player != null) {
-                minecraft.player.displayClientMessage(Component.translatable("commands.wrights.storage.role_fixed"), true);
-            }
-            return;
-        }
-        long now = net.minecraft.Util.getMillis();
-        if (pos.equals(askedAt) && askedRole == picked && now - askedWhen < REPEAT_MILLIS) {
-            askedWhen = now;
-            return;
-        }
+    /** Asks the server for a role, or with null to take the tag away. The server answers in the action bar. */
+    private static void ask(BlockPos pos, @Nullable ChestRole role) {
         askedAt = pos.immutable();
-        askedRole = picked;
-        askedWhen = now;
+        askedWhen = net.minecraft.Util.getMillis();
         UiSounds.play(ModSounds.UI_CLICK);
-        PacketDistributor.sendToServer(new StoragePayloads.SetRole(pos, ROLES[picked]));
+        PacketDistributor.sendToServer(new StoragePayloads.SetRole(pos, role));
     }
 
     /** The colour of a role, also of "No tag" (null). */

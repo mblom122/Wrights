@@ -584,4 +584,42 @@ public final class WrightsGameTestsStackUpgrade {
             tidy(helper);
         });
     }
+
+    /**
+     * A click with a mouse that moves a little is a drag to the game. The upgrade slot is never part of one, so
+     * that such a click stays an ordinary click, which lays the upgrade in, swaps it and takes it out.
+     */
+    @GameTest(template = "test_empty")
+    public static void theUpgradeSlotIsNeverPartOfADragSoThatEveryClickOnItCounts(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "Clicker", 3, 4);
+        RoleChestBlockEntity chest = place(helper, owner, AT, ChestRole.STORAGE, 0);
+        RoleChestMenu menu = (RoleChestMenu) chest.createMenu(3, owner.getInventory(), owner);
+        var slot = menu.slots.get(RoleChestMenu.UPGRADE);
+        helper.assertTrue(!menu.canDragTo(slot), "The upgrade slot can be part of a drag");
+        helper.assertTrue(menu.canDragTo(menu.slots.get(0)) && menu.canDragTo(menu.slots.get(60)), "An ordinary slot cannot be dragged over");
+        // A click, left or right, lays one upgrade in.
+        for (int button = 0; button < 2; button++) {
+            menu.setCarried(new ItemStack(com.wrights.item.ModItems.stackUpgrade(1)));
+            menu.clicked(RoleChestMenu.UPGRADE, button, ClickType.PICKUP, owner);
+            helper.assertTrue(slot.getItem().is(com.wrights.item.ModItems.stackUpgrade(1)) && menu.getCarried().isEmpty(), "Button " + button + " laid in " + slot.getItem() + ", in hand " + menu.getCarried());
+            // A better one over it: they change places.
+            menu.setCarried(new ItemStack(com.wrights.item.ModItems.stackUpgrade(3)));
+            menu.clicked(RoleChestMenu.UPGRADE, button, ClickType.PICKUP, owner);
+            helper.assertTrue(slot.getItem().is(com.wrights.item.ModItems.stackUpgrade(3)) && menu.getCarried().is(com.wrights.item.ModItems.stackUpgrade(1)), "Swapped to " + slot.getItem() + ", in hand " + menu.getCarried());
+            menu.setCarried(ItemStack.EMPTY);
+            // And out again with an empty hand.
+            menu.clicked(RoleChestMenu.UPGRADE, button, ClickType.PICKUP, owner);
+            helper.assertTrue(!slot.hasItem() && menu.getCarried().is(com.wrights.item.ModItems.stackUpgrade(3)) && menu.getCarried().getCount() == 1, "Taken out: " + menu.getCarried());
+        }
+        // A double click, a number key and a throw key do nothing to it and lose nothing.
+        menu.setCarried(ItemStack.EMPTY);
+        chest.upgrades().setItem(0, new ItemStack(com.wrights.item.ModItems.stackUpgrade(2)));
+        for (ClickType type : new ClickType[] {ClickType.PICKUP_ALL, ClickType.SWAP, ClickType.THROW}) {
+            menu.clicked(RoleChestMenu.UPGRADE, 0, type, owner);
+            helper.assertTrue(slot.getItem().is(com.wrights.item.ModItems.stackUpgrade(2)) && slot.getItem().getCount() == 1 && menu.getCarried().isEmpty(), type + " changed the slot to " + slot.getItem());
+        }
+        chest.upgrades().clearContent();
+        tidy(helper);
+        helper.succeed();
+    }
 }

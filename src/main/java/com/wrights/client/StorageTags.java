@@ -21,8 +21,10 @@ import com.wrights.network.StoragePayloads;
  * the chest when it has one, the role in its colour, and under it what the chest is for. A chest without a tag shows nothing.
  */
 final class StorageTags {
-    /** Tags further away than this are not drawn. */
-    private static final double RANGE = 64.0D;
+    /** Every tag within this many blocks of the player is drawn. */
+    static final double NEAR_BLOCKS = 5.0D;
+    /** The tag of the chest the player looks straight at is drawn this far away. */
+    static final double AIM_BLOCKS = 64.0D;
     private static final float SCALE = 0.02F;
     /** From here on a tag grows with the distance, so it can still be read. */
     private static final double NEAR = 8.0D;
@@ -37,6 +39,15 @@ final class StorageTags {
         if (minecraft.level == null || StorageTool.tags().isEmpty() || !StorageTool.allowed()) {
             return;
         }
+        boolean controller = minecraft.player != null && com.wrights.item.ControllerItem.isHeld(minecraft.player);
+        // The first block in the line of sight, however far: a wall in between is what is looked at, not the chest behind it.
+        BlockPos looked = null;
+        if (controller && minecraft.getCameraEntity() != null) {
+            if (minecraft.getCameraEntity().pick(AIM_BLOCKS, 1.0F, false) instanceof net.minecraft.world.phys.BlockHitResult hit
+                    && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                looked = hit.getBlockPos();
+            }
+        }
         boolean any = false;
         for (StoragePayloads.TagView tag : StorageTool.tags()) {
             BlockPos pos = tag.pos();
@@ -45,7 +56,8 @@ final class StorageTags {
                 top = top.add(Vec3.atBottomCenterOf(tag.other().get()).add(0.0D, 1.0D, 0.0D)).scale(0.5D);
             }
             double distance = top.distanceTo(camera);
-            if (distance > RANGE || !minecraft.level.isLoaded(pos) || !StorageTool.holdsItems(minecraft.level, pos)) {
+            if (!shows(tag, minecraft.player == null ? camera : minecraft.player.getEyePosition(), looked, controller) || !minecraft.level.isLoaded(pos)
+                    || !StorageTool.holdsItems(minecraft.level, pos)) {
                 continue;
             }
             float scale = SCALE * (float) Math.min(MOST, Math.max(1.0D, distance / NEAR));
@@ -69,6 +81,25 @@ final class StorageTags {
     }
 
     /**
+     * Whether a chest's tag floats over it: with the controller in hand, on every tagged chest close by and on the
+     * one the player looks straight at, however far.
+     *
+     * @param eye    where the player's eyes are
+     * @param looked the first block in the player's line of sight within {@link #AIM_BLOCKS}, or null
+     */
+    static boolean shows(StoragePayloads.TagView tag, Vec3 eye, @Nullable BlockPos looked, boolean controller) {
+        if (!controller) {
+            return false;
+        }
+        if (looked != null && (looked.equals(tag.pos()) || tag.other().isPresent() && looked.equals(tag.other().get()))) {
+            return true;
+        }
+        // Counted to the middle of the chest: five blocks away is in, six is out.
+        double near = NEAR_BLOCKS + 0.5D;
+        return tag.pos().getCenter().distanceToSqr(eye) <= near * near || tag.other().isPresent() && tag.other().get().getCenter().distanceToSqr(eye) <= near * near;
+    }
+
+    /**
      * The lines of one tag from the top: the chest's own name when it has one, its role, and what it is for when that says something.
      *
      * @param plated the name already shows on the plate on the chest's front, and is not said twice
@@ -80,7 +111,12 @@ final class StorageTags {
         }
         lines.add(new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role())));
         if (summary != null) {
-            lines.add(new Line(summary, HoloStyle.LIGHT_CYAN));
+            // "Filter: all ingots" on a chest that keeps items, "Wants: 64 Torch" on one that asks for them.
+            lines.add(new Line(switch (tag.role()) {
+                case STORAGE -> Component.translatable("menu.wrights.filter_rules", summary);
+                case REQUEST -> Component.translatable("menu.wrights.wants_list", summary);
+                default -> summary;
+            }, HoloStyle.LIGHT_CYAN));
         }
         return lines;
     }

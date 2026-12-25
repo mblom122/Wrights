@@ -42,28 +42,32 @@ public class StorageTweakScreen extends QuickEditScreen {
 
     /** The server sent the tags again. A chest that lost its tag has nothing left to set. */
     void heard() {
-        if (StorageTool.tagAt(pos) == null) {
-            Minecraft.getInstance().setScreen(null);
-        } else {
-            changed();
-        }
+        changed();
     }
 
     @Override
     void addRows() {
         StoragePayloads.TagView tag = StorageTool.tagAt(pos);
-        if (tag == null) {
-            return;
-        }
-        // One of the mod's own chests has its role built in.
-        boolean fixed = this.minecraft != null && StorageTool.fixedRole(this.minecraft.level, pos) != null;
+        // One of the mod's own chests has its role built in, and shows that one role: the others are not locked, they are not there.
+        ChestRole own = this.minecraft == null ? null : StorageTool.fixedRole(this.minecraft.level, pos);
+        boolean fixed = own != null;
         List<Tile> roles = new ArrayList<>();
-        for (ChestRole role : ChestRole.values()) {
-            roles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), tag.role() == role,
-                    fixed && tag.role() != role ? "commands.wrights.storage.role_fixed" : null,
-                    () -> send(new StoragePayloads.SetRole(pos, role))));
+        for (ChestRole role : StorageClicks.roles(own)) {
+            roles.add(new Tile(StorageTool.nameKey(role), StorageTool.icon(role), tag != null && tag.role() == role, null, () -> send(new StoragePayloads.SetRole(pos, role))));
         }
         tiles(roles);
+        if (tag == null) {
+            // No tag yet: picking a role is tagging the chest.
+            info(Component.translatable("menu.wrights.storage_pick_role"), null, null);
+            for (ChestRole role : StorageClicks.roles(own)) {
+                info(Component.translatable("hud.wrights.storage_role_tip_" + role.id()), null, null);
+            }
+            return;
+        }
+        info(Component.translatable("hud.wrights.storage_role_tip_" + tag.role().id()), null, null);
+        if (fixed) {
+            info(Component.translatable("commands.wrights.storage.role_fixed_named", this.minecraft.level.getBlockState(pos).getBlock().getName()), null, null);
+        }
         ChestFilter filter = tag.filter();
         if (tag.role() == ChestRole.STORAGE) {
             choice("menu.wrights.storage_takes", "menu.wrights.storage_takes_tip",
@@ -95,10 +99,12 @@ public class StorageTweakScreen extends QuickEditScreen {
             items(requests(filter));
         }
         stepper("menu.wrights.storage_priority", -9, 9, () -> priority(), value -> send(new StoragePayloads.SetPriority(pos, Math.clamp(value, -9, 9))));
-        buttons(new Action("menu.wrights.storage_remove", !fixed, fixed ? "commands.wrights.storage.role_fixed" : null, () -> {
-            send(new StoragePayloads.SetRole(pos, null));
-            this.minecraft.setScreen(null);
-        }));
+        if (!fixed) {
+            buttons(new Action("menu.wrights.storage_remove", true, null, () -> {
+                send(new StoragePayloads.SetRole(pos, null));
+                this.minecraft.setScreen(null);
+            }));
+        }
     }
 
     /** The rules from the top, what they come to in plain words, and the tags the rule last added could cover instead. */
