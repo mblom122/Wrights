@@ -171,20 +171,6 @@ public final class WrightHomes {
         return player != null && ownedBy(port, player.getUUID());
     }
 
-    private static int chunkStart(BlockPos min, BlockPos max, boolean x) {
-        BlockPos high = max == null ? min : max;
-        int first = SectionPos.blockToSectionCoord(x ? min.getX() : min.getZ());
-        int second = SectionPos.blockToSectionCoord(x ? high.getX() : high.getZ());
-        return Math.min(first, second) - PORT_CHUNKS;
-    }
-
-    private static int chunkEnd(BlockPos min, BlockPos max, boolean x) {
-        BlockPos high = max == null ? min : max;
-        int first = SectionPos.blockToSectionCoord(x ? min.getX() : min.getZ());
-        int second = SectionPos.blockToSectionCoord(x ? high.getX() : high.getZ());
-        return Math.max(first, second) + PORT_CHUNKS;
-    }
-
     private static boolean ownedBy(WrightportBlockEntity port, UUID owner) {
         return owner != null && owner.equals(port.owner());
     }
@@ -244,7 +230,7 @@ public final class WrightHomes {
 
     /**
      * What can reach a build. Personal wrights only count as reachable while the player is near the site.
-     * A placed port counts while its 7 by 7 chunk square contains the site.
+     * A placed port counts while its 7 by 7 chunk square, or that of a port it works with, contains the site.
      */
     public record Reach(boolean playerNear, int personal, int personalFree, int ports, int portWrights, int portFree) {
     }
@@ -269,30 +255,13 @@ public final class WrightHomes {
         int ports = 0;
         int portWrights = 0;
         int portFree = 0;
-        if (level != null && site != null) {
-            int fromX = chunkStart(min, max, true);
-            int toX = chunkEnd(min, max, true);
-            int fromZ = chunkStart(min, max, false);
-            int toZ = chunkEnd(min, max, false);
-            for (int chunkX = fromX; chunkX <= toX; chunkX++) {
-                for (int chunkZ = fromZ; chunkZ <= toZ; chunkZ++) {
-                    if (!level.hasChunk(chunkX, chunkZ)) {
-                        continue;
-                    }
-                    for (BlockEntity entity : level.getChunk(chunkX, chunkZ).getBlockEntities().values()) {
-                        if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, player)) {
-                            continue;
-                        }
-                        if (!portCoversArea(level.dimension(), entity.getBlockPos(), level.dimension(), min, max)) {
-                            continue;
-                        }
-                        ports++;
-                        for (Swarm.Unit unit : port.swarm().units()) {
-                            portWrights++;
-                            if (unit.parts().complete() && free.test(unit.id())) {
-                                portFree++;
-                            }
-                        }
+        if (level != null && site != null && player != null) {
+            for (WrightportBlockEntity port : PortMoves.reaching(level, player.getUUID(), min, max == null ? min : max)) {
+                ports++;
+                for (Swarm.Unit unit : port.swarm().units()) {
+                    portWrights++;
+                    if (unit.parts().complete() && free.test(unit.id())) {
+                        portFree++;
                     }
                 }
             }
@@ -427,7 +396,7 @@ public final class WrightHomes {
 
     /**
      * Free wrights that can reach {@code site}. Personal ones count only while you are in range.
-     * Block ones count while their port's 7 by 7 chunk square contains the site.
+     * Block ones count while the 7 by 7 chunk square of their port, or of one it works with, contains the site, the nearest port first.
      */
     public static List<FreeWright> freeFor(ServerPlayer player, ServerLevel level, BlockPos site, boolean playerFirst, Predicate<UUID> free, int limit) {
         boolean near = player != null && level != null && playerCovers(player, level.dimension(), site);
@@ -450,29 +419,10 @@ public final class WrightHomes {
             }
         }
         BlockPos high = max == null ? site : max;
-        int fromX = chunkStart(site, high, true);
-        int toX = chunkEnd(site, high, true);
-        int fromZ = chunkStart(site, high, false);
-        int toZ = chunkEnd(site, high, false);
-        for (int chunkX = fromX; chunkX <= toX; chunkX++) {
-            for (int chunkZ = fromZ; chunkZ <= toZ; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
-                }
-                for (BlockEntity entity : level.getChunk(chunkX, chunkZ).getBlockEntities().values()) {
-                    if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, player)) {
-                        continue;
-                    }
-                    BlockPos home = entity.getBlockPos();
-                    if (!portCoversArea(level.dimension(), home, level.dimension(), site, high)) {
-                        continue;
-                    }
-                    for (Swarm.Unit unit : port.swarm().units()) {
-                        if (!unit.parts().complete() || !free.test(unit.id())) {
-                            continue;
-                        }
-                        blocks.add(new FreeWright(unit, home.immutable()));
-                    }
+        for (WrightportBlockEntity port : PortMoves.reaching(level, player.getUUID(), site, high)) {
+            for (Swarm.Unit unit : port.swarm().units()) {
+                if (unit.parts().complete() && free.test(unit.id())) {
+                    blocks.add(new FreeWright(unit, port.getBlockPos().immutable()));
                 }
             }
         }

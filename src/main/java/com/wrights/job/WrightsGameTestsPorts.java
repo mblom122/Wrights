@@ -21,6 +21,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PlacedPortManage;
 import com.wrights.drone.PortMoves;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
 
 /** Placed ports that work together. Every test has an owner of its own, so tests beside each other do not connect. */
@@ -196,6 +197,33 @@ public final class WrightsGameTestsPorts {
         helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> port == to).equals(two), "It stays in a port without power");
         fill(to);
         helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> true).equals(one), "It moves to a full port");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aPortReachesWhatItsNetworkCovers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var owner = player(helper, "Owner", pos.above(5000));
+        var port = port(helper, pos, owner.getUUID());
+        port.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "One"));
+        var ledger = WrightLedger.get(level.getServer());
+        var beside = pos.east(6 * 16);
+        var job = pos.east(9 * 16);
+        int loaded = level.getChunkSource().getLoadedChunksCount();
+        helper.assertTrue(WrightHomes.freeFor(owner, level, job, false, id -> true, 9).isEmpty(), "A port alone reached too far");
+        try {
+            ledger.remember(owner.getUUID(), level.dimension(), beside, 0, "Beside", 4, true);
+            helper.assertTrue(WrightHomes.freeFor(owner, level, job, false, id -> true, 9).size() == 1
+                    && WrightHomes.reach(owner, level, job, id -> true).portFree() == 1 && PortMoves.covers(level, owner.getUUID(), pos, job, job), "A connected port did not help");
+            helper.assertTrue(!PortMoves.covers(level, owner.getUUID(), pos, pos.east(10 * 16), pos.east(10 * 16)), "The network reaches past its last port");
+            port.setJoins(false);
+            helper.assertTrue(WrightHomes.freeFor(owner, level, job, false, id -> true, 9).isEmpty() && !PortMoves.covers(level, owner.getUUID(), pos, job, job), "A port that is switched off helped");
+            helper.assertTrue(WrightHomes.freeFor(owner, level, pos, false, id -> true, 9).size() == 1, "It does not work in its own area any more");
+            helper.assertTrue(level.getChunkSource().getLoadedChunksCount() == loaded, "Looking for wrights loaded a chunk");
+        } finally {
+            ledger.forget(level.dimension(), beside);
+        }
         helper.succeed();
     }
 }

@@ -612,13 +612,14 @@ public final class CrewRoster {
         return false;
     }
 
-    /** A personal port counts while you are near the build. A block port counts while its area meets the build. */
+    /** A personal port counts while you are near the build. A block port counts while its area, or that of a port it works with, meets the build. */
     static boolean coversJob(ServerPlayer player, BuildJob job, BlockPos home) {
         BlockPos[] box = JobManager.jobBox(job);
         if (home == null) {
             return WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         }
-        return WrightHomes.portCoversArea(job.dimension(), home, job.dimension(), box[0], box[1]);
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        return level != null && com.wrights.drone.PortMoves.covers(level, player.getUUID(), home, box[0], box[1]);
     }
 
     /**
@@ -1358,7 +1359,7 @@ public final class CrewRoster {
         int ports = level == null ? 0 : WrightHomes.coveringPortCount(level, job.min(), player.getUUID());
         if (fromBlock && origin != null && level != null && !level.isLoaded(origin)) {
             Messages.actionBar(player, "message.wrights.paused_chunk");
-        } else if (fromBlock && origin != null && !WrightHomes.portCoversArea(job.dimension(), origin, job.dimension(), box[0], box[1]) && !playerNear) {
+        } else if (fromBlock && origin != null && !coversJob(player, job, origin) && !playerNear) {
             tellPortAt(player, level, origin, "message.wrights.resume_port_far", "message.wrights.resume_port_far_named");
         } else if (!fromBlock && !playerNear && ports == 0) {
             Messages.actionBar(player, "message.wrights.resume_player_far");

@@ -2159,7 +2159,7 @@ public final class JobManager {
                 }
                 block = true;
                 BlockPos[] box = jobBox(job);
-                if (!WrightHomes.portCoversArea(job.dimension(), hand.homePort, job.dimension(), box[0], box[1])) {
+                if (!CrewRoster.coversJob(player, job, hand.homePort)) {
                     blockOk = false;
                     badPort = hand.homePort;
                 }

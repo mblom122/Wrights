@@ -1,6 +1,8 @@
 package com.wrights.drone;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -25,6 +27,25 @@ public final class PortMoves {
         return chunk != null && chunk.getBlockEntity(pos) instanceof WrightportBlockEntity port && !port.isRemoved() && owner != null && owner.equals(port.owner()) ? port : null;
     }
 
+    /** Whether that port, or one it works with, covers any part of the area. Also counts ports in chunks that are not loaded. */
+    public static boolean covers(ServerLevel level, UUID owner, BlockPos port, BlockPos min, BlockPos max) {
+        return WrightHomes.portCoversArea(level.dimension(), port, level.dimension(), min, max) || covers(level, network(level, owner, port), min, max);
+    }
+
+    private static boolean covers(ServerLevel level, List<BlockPos> network, BlockPos min, BlockPos max) {
+        return network.stream().anyMatch(pos -> WrightHomes.portCoversArea(level.dimension(), pos, level.dimension(), min, max));
+    }
+
+    private static List<BlockPos> network(ServerLevel level, UUID owner, BlockPos port) {
+        return WrightLedger.get(level.getServer()).networks(owner, level.dimension()).network(port);
+    }
+
+    /** The loaded ports of the player's whose wrights may work in that area, the nearest first. */
+    static List<WrightportBlockEntity> reaching(ServerLevel level, UUID owner, BlockPos min, BlockPos max) {
+        return WrightLedger.get(level.getServer()).networks(owner, level.dimension()).networks().stream().filter(network -> covers(level, network, min, max))
+                .flatMap(List::stream).sorted(Comparator.comparingDouble(pos -> away(pos, min, max))).map(pos -> port(level, owner, pos)).filter(Objects::nonNull).toList();
+    }
+
     /**
      * Where a wright of {@code from} lives while it does a job: the port nearest the job among those that cover it, or else
      * among all in the network. Where it is now when no other is better or has a free bay.
@@ -35,8 +56,7 @@ public final class PortMoves {
         BlockPos best = from;
         boolean bestCovers = false;
         double bestAway = Double.MAX_VALUE;
-        List<BlockPos> network = WrightLedger.get(level.getServer()).networks(owner, level.dimension()).network(from);
-        for (BlockPos pos : network) {
+        for (BlockPos pos : network(level, owner, from)) {
             WrightportBlockEntity port = port(level, owner, pos);
             if (port == null || !pos.equals(from) && port.swarm().room() <= 0 || !power.test(port)) {
                 continue;
@@ -54,7 +74,11 @@ public final class PortMoves {
     }
 
     private static double away(BlockPos pos, BlockPos min, BlockPos max) {
-        return pos.distSqr(new BlockPos(Math.clamp(pos.getX(), min.getX(), max.getX()), Math.clamp(pos.getY(), min.getY(), max.getY()), Math.clamp(pos.getZ(), min.getZ(), max.getZ())));
+        return pos.distSqr(new BlockPos(near(pos.getX(), min.getX(), max.getX()), near(pos.getY(), min.getY(), max.getY()), near(pos.getZ(), min.getZ(), max.getZ())));
+    }
+
+    private static int near(int at, int one, int two) {
+        return Math.clamp(at, Math.min(one, two), Math.max(one, two));
     }
 
     /**
@@ -63,7 +87,7 @@ public final class PortMoves {
      * @return whether it lives in {@code to} now; when not, nothing has changed
      */
     public static boolean move(ServerLevel level, UUID owner, UUID wright, BlockPos from, BlockPos to) {
-        if (from.equals(to) || !WrightLedger.get(level.getServer()).networks(owner, level.dimension()).network(from).contains(to)) {
+        if (from.equals(to) || !network(level, owner, from).contains(to)) {
             return false;
         }
         WrightportBlockEntity old = port(level, owner, from);
