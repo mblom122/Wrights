@@ -120,7 +120,7 @@ public final class WrightsGameTestsAssembler {
             if (tier == 1) {
                 assembler.orders().stream().skip(made).toList().forEach(order -> assembler.cancel(order.id()));
             }
-            run(assembler, made * (2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 3) + 5);
+            run(assembler, made * (3 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 3) + 5);
             ItemStack out = assembler.wrights().getStackInSlot(AdvancedAssemblerBlockEntity.OUT);
             helper.assertTrue(out.getCount() == made && WrightItem.parts(out).equals(new Loadout(tier, tier, tier, tier)), "Tier " + tier + " gave " + out);
         }
@@ -158,7 +158,8 @@ public final class WrightsGameTestsAssembler {
         helper.assertTrue(assembler.job() != null && assembler.job().target() == 1, "The Scout did not go first");
         helper.assertTrue(assembler.waits(assembler.orders().getFirst()) == Wait.PARTS, "The Ranger does not wait for parts");
         load(assembler, 2, 1);
-        run(assembler, 2 * (2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks()) + 10);
+        // The first one is put down before the second comes.
+        run(assembler, 2 * (2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks()) + AdvancedAssemblerBlockEntity.MOVE_TICKS + 10);
         helper.assertTrue(assembler.done().size() == 2 && assembler.orders().isEmpty(), "Not both were made: " + assembler.done());
         helper.succeed();
     }

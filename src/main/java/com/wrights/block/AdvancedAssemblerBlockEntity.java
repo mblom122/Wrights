@@ -1,6 +1,7 @@
 package com.wrights.block;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -98,14 +99,17 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     public static final int WRIGHT_SLOTS = GOODS + 5;
     /** The player's own slots a wright may be taken from: those that the inventory shows, but not the armor and the other hand. */
     public static final int BAG = Inventory.INVENTORY_SIZE;
-    /** Finished wrights that lie on the bench under the last one. */
-    private static final int LAID = 8;
     private static final int CARE_TICKS = 10;
     private static final int SUPPLY_TICKS = 20;
     /** An item is ordered once, until it has come or this long has passed. */
     private static final int ORDER_TICKS = 20 * 60 * 10;
     /** After this it is ordered again if the network is not making it: it said no, or somebody cancelled it. */
     private static final int RETRY_TICKS = 20 * 30;
+
+    /** Through the teleport ring from elsewhere, up out of the bench, or from where it rests on the deck. */
+    public enum Comes {
+        RING, HATCH, DECK
+    }
 
     public enum Mode {
         IDLE, ARRIVING, WORKING, LEAVING
@@ -315,16 +319,19 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
      * A wright that lies on the bench until it is taken out or worked on again.
      *
      * @param order what it waits as between two steps, or null when it is finished
+     * @param down whether it was put down into the bench. Of the others there is never more than one
      */
-    private record Laid(@Nullable UUID order, ItemStack wright) {
+    private record Laid(@Nullable UUID order, ItemStack wright, boolean down) {
     }
 
-    /** The last one on top. Only shown: the wrights themselves are among the finished ones or in line. */
+    /** Only shown: the wrights themselves are among the finished ones or in line. */
     private final List<Laid> laid = new ArrayList<>();
     /** The last component that was made, while it still lies here. */
     private ItemStack laidItem = ItemStack.EMPTY;
-    /** For clients: whether the wright that comes to be worked on lay on the bench already. */
-    private boolean fromBench;
+    /** While a wright comes: where from, and what is put down into the bench first to make room. */
+    private Comes comes = Comes.HATCH;
+    private ItemStack clears = ItemStack.EMPTY;
+    private ItemStack clearsItem = ItemStack.EMPTY;
 
     public AdvancedAssemblerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ADVANCED_ASSEMBLER.get(), pos, state);
@@ -379,7 +386,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /** Ticks this job takes to come, and to leave. */
     public int moveTicks() {
-        return speed(job, MOVE_TICKS);
+        // The one that rests on the deck is put down first.
+        return speed(job, MOVE_TICKS) * (mode == Mode.ARRIVING && !clears.isEmpty() ? 2 : 1);
     }
 
     private static int speed(@Nullable Order job, int ticks) {
@@ -691,8 +699,13 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         int taken = 0;
         while (taken < count && !full()) {
             Start start = start(wrights, inventory, tier);
-            if (missingResearch(start, tier) != null || !add(start.order(tier))) {
+            Order order = start.order(tier);
+            if (missingResearch(start, tier) != null || !add(order)) {
                 break;
+            }
+            if (start.place() == Place.FINISHED) {
+                // The one that rests on the deck is fetched from there.
+                laid.replaceAll(each -> each.order() == null && ItemStack.isSameItemSameComponents(each.wright(), start.wright()) ? new Laid(order.id(), each.wright(), false) : each);
             }
             switch (start.place()) {
                 case SLOT, FINISHED -> wrights.extractItem(start.slot(), 1, false);
@@ -709,7 +722,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     /** The wright that rests on the bench: the last finished one until it is taken out, or one between two steps. Empty when there is none. */
     public ItemStack laid() {
-        return laid.isEmpty() ? ItemStack.EMPTY : laid.getLast().wright();
+        return laid.stream().filter(each -> !each.down()).findFirst().map(Laid::wright).orElse(ItemStack.EMPTY);
     }
 
     /** The component that was made last, while it still lies here. */
@@ -717,16 +730,24 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return laidItem;
     }
 
-    /** On a client: whether the wright that comes to be worked on was seen on the bench before. */
-    public boolean fromBench() {
-        return fromBench;
+    /** Where the wright comes from that is on its way to be worked on. */
+    public Comes comes() {
+        return comes;
+    }
+
+    /** The wright that is put down into the bench now, before another one comes. */
+    public ItemStack clears() {
+        return clears;
+    }
+
+    /** The same for a component. */
+    public ItemStack clearsItem() {
+        return clearsItem;
     }
 
     private void lay(@Nullable UUID order, ItemStack wright) {
-        laid.add(new Laid(order, wright.copyWithCount(1)));
-        if (laid.size() > LAID) {
-            laid.removeFirst();
-        }
+        putDown();
+        laid.add(new Laid(order, wright.copyWithCount(1), false));
     }
 
     /** Forgets what has been taken out, sent on or begun again. False when that is nothing. */
@@ -772,17 +793,13 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         recount();
     }
 
-    /** Whether the bare chassis of a new wright is on its way out of the bench, in an arm's hand. */
-    public boolean lifts() {
-        return mode == Mode.ARRIVING && job.component() == null && job.wright() == null && brought(PartSlot.CHASSIS.item(job.target())) == 0;
-    }
-
     /** Whether something comes or goes through the teleport ring now: a wright from or to its port, or the bare chassis of a new one that a storage network brought. */
     public boolean ring() {
         if (job == null || job.component() != null) {
             return false;
         }
-        return mode == Mode.ARRIVING && (job.wright() == null ? !lifts() : job.home() != null) || mode == Mode.LEAVING && job.home() != null;
+        // One that goes on later stays here.
+        return mode == Mode.ARRIVING && comes == Comes.RING || mode == Mode.LEAVING && job.home() != null && job.last();
     }
 
     /**
@@ -963,6 +980,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
      */
     public boolean cancel(UUID id) {
         Order order = queue.cancel(id);
+        boolean worked = order == null;
         if (order == null && job != null && job.id().equals(id) && product.isEmpty() && !job.own()) {
             order = job;
             if (!order.network()) {
@@ -980,8 +998,11 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             return false;
         }
         if (order.wright() != null) {
+            UUID its = order.id();
+            boolean rested = laid.removeIf(each -> its.equals(each.order()) && !each.down());
             finished(order, order.wright());
-            if (order.home() == null) {
+            // One that was in the bench stays there.
+            if (order.home() == null && (rested || worked && laid().isEmpty())) {
                 lay(null, order.wright());
             }
         }
@@ -1119,7 +1140,50 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         hyper = researched(ResearchNode.ASSEMBLER_HYPER);
         ticks = speed(order, AssemblyPlan.advancedTicks(hyper));
         job = order;
+        if (first == Mode.ARRIVING) {
+            comes(order);
+        }
         enter(first);
+    }
+
+    /** Settles where it comes from, and what makes room for it on the deck. */
+    private void comes(Order order) {
+        if (order.component() != null) {
+            clearsItem = laidItem;
+            laidItem = ItemStack.EMPTY;
+            return;
+        }
+        Laid its = laid.stream().filter(each -> order.id().equals(each.order())).findFirst().orElse(null);
+        if (its != null) {
+            laid.remove(its);
+            comes = its.down() ? Comes.HATCH : Comes.DECK;
+        } else {
+            comes = comesNew(order);
+        }
+        if (order.home() == null || !order.last()) {
+            clears = putDown();
+        }
+    }
+
+    private Comes comesNew(Order order) {
+        boolean outside = order.wright() == null ? brought(PartSlot.CHASSIS.item(order.target())) > 0 : order.home() != null;
+        return outside ? Comes.RING : Comes.HATCH;
+    }
+
+    /** Takes what rests on the deck down into the bench. A finished one is then only in its slot. */
+    private ItemStack putDown() {
+        for (int i = 0; i < laid.size(); i++) {
+            Laid each = laid.get(i);
+            if (!each.down()) {
+                if (each.order() == null) {
+                    laid.remove(i);
+                } else {
+                    laid.set(i, new Laid(each.order(), each.wright(), true));
+                }
+                return each.wright();
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     /** Takes up to that many of an item out of the slots from {@code first} on, and returns how many it got. */
@@ -1169,6 +1233,10 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     private void enter(Mode next) {
         mode = next;
+        if (next != Mode.ARRIVING) {
+            clears = ItemStack.EMPTY;
+            clearsItem = ItemStack.EMPTY;
+        }
         elapsed = 0;
         changed();
     }
@@ -1180,6 +1248,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         job = null;
         paid = 0;
         product = ItemStack.EMPTY;
+        clears = ItemStack.EMPTY;
+        clearsItem = ItemStack.EMPTY;
         brought.clear();
     }
 
@@ -1852,12 +1922,20 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                     entry.putUUID("Order", each.order());
                 }
                 entry.put("Wright", each.wright().save(registries));
+                entry.putBoolean("Down", each.down());
                 lie.add(entry);
             }
             tag.put("Laid", lie);
         }
         if (!laidItem.isEmpty()) {
             tag.put("LaidItem", laidItem.save(registries));
+        }
+        tag.putString("Comes", comes.name());
+        if (!clears.isEmpty()) {
+            tag.put("Clears", clears.save(registries));
+        }
+        if (!clearsItem.isEmpty()) {
+            tag.put("ClearsItem", clearsItem.save(registries));
         }
     }
 
@@ -1906,8 +1984,6 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        Mode before = mode;
-        ItemStack lay = laid();
         mode = Mode.values()[Math.clamp(tag.getByte("Mode"), 0, Mode.values().length - 1)];
         elapsed = tag.getInt("Elapsed");
         ticks = tag.getInt("Ticks");
@@ -1930,20 +2006,19 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
                 homeward.add(new Homeward(order.id(), order.wright(), order.home()));
             }
         }
-        if (mode != Mode.ARRIVING) {
-            fromBench = false;
-        } else if (before != Mode.ARRIVING) {
-            fromBench = job.wright() != null && ItemStack.isSameItemSameComponents(lay, job.wright());
-        }
         laid.clear();
         for (Tag each : tag.getList("Laid", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) each;
             ItemStack wright = ItemStack.parseOptional(registries, entry.getCompound("Wright"));
             if (!wright.isEmpty()) {
-                laid.add(new Laid(entry.hasUUID("Order") ? entry.getUUID("Order") : null, wright));
+                laid.add(new Laid(entry.hasUUID("Order") ? entry.getUUID("Order") : null, wright, entry.getBoolean("Down")));
             }
         }
         laidItem = tag.contains("LaidItem") ? ItemStack.parseOptional(registries, tag.getCompound("LaidItem")) : ItemStack.EMPTY;
+        clears = tag.contains("Clears") ? ItemStack.parseOptional(registries, tag.getCompound("Clears")) : ItemStack.EMPTY;
+        clearsItem = tag.contains("ClearsItem") ? ItemStack.parseOptional(registries, tag.getCompound("ClearsItem")) : ItemStack.EMPTY;
+        comes = Arrays.stream(Comes.values()).filter(each -> each.name().equals(tag.getString("Comes"))).findFirst()
+                .orElseGet(() -> job == null || job.component() != null ? Comes.HATCH : comesNew(job));
         if (!tag.contains("Stock")) {
             // What clients are sent ends here.
             return;

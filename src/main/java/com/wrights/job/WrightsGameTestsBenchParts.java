@@ -28,12 +28,14 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import com.wrights.WrightsMod;
 import com.wrights.block.AdvancedAssemblerBlockEntity;
+import com.wrights.block.AdvancedAssemblerBlockEntity.Comes;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Mode;
 import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.AssemblyQueue.Order;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.item.ModItems;
+import com.wrights.item.WrightItem;
 import com.wrights.recipe.AssemblerRecipe;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
@@ -106,6 +108,130 @@ public final class WrightsGameTestsBenchParts {
             helper.assertTrue(assembler.job() == null && assembler.laid().getItem() == ModItems.WRIGHT.get(), "It is not done");
             for (PartSlot part : PartSlot.values()) {
                 same(helper, assembler.fromNetwork(part.item(1)), 0, "Old " + part + " from the network");
+            }
+        });
+    }
+
+    /** A second wright comes up out of the bench, and the first is put down there before it. Then only the second rests on the deck. */
+    @GameTest(batch = BATCH, template = "test_empty")
+    public static void theRestingWrightMakesRoom(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            load(assembler, 1, 1);
+            helper.assertTrue(assembler.order(1, 1, player) == 1, "Not ordered");
+            begin(helper, assembler);
+            helper.assertTrue(assembler.comes() == Comes.HATCH && assembler.clears().isEmpty(), "The first one comes from " + assembler.comes());
+            same(helper, assembler.moveTicks(), AdvancedAssemblerBlockEntity.MOVE_TICKS, "Ticks to come with a clear deck");
+            run(assembler, whole());
+            helper.assertTrue(assembler.laid().getItem() == ModItems.WRIGHT.get(), "The first one does not rest");
+            ItemStack first = assembler.laid();
+            put(assembler, WrightItem.stack(WrightsGameTestsChain.whole(3), "Berta", 1));
+            load(assembler, 4, 1);
+            helper.assertTrue(assembler.order(4, 1, player) == 1, "The second is not ordered");
+            begin(helper, assembler);
+            helper.assertTrue(assembler.comes() == Comes.HATCH && !assembler.ring(), "One put in comes from " + assembler.comes());
+            helper.assertTrue(ItemStack.isSameItemSameComponents(assembler.clears(), first) && assembler.laid().isEmpty(), "The first one makes no room: " + assembler.clears());
+            same(helper, assembler.moveTicks(), 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS, "Ticks to come while the first is put down");
+            assembler = reload(helper, assembler, tag -> {
+            });
+            helper.assertTrue(ItemStack.isSameItemSameComponents(assembler.clears(), first) && assembler.comes() == Comes.HATCH, "After a reload it is not being put down");
+            run(assembler, whole() + AdvancedAssemblerBlockEntity.MOVE_TICKS);
+            helper.assertTrue(assembler.job() == null && assembler.clears().isEmpty() && WrightsGameTestsChain.whole(4).equals(WrightItem.parts(assembler.laid())), "The second does not rest: " + assembler.laid());
+            same(helper, assembler.done().size(), 2, "Finished wrights");
+            for (int slot = AdvancedAssemblerBlockEntity.OUT; slot < AdvancedAssemblerBlockEntity.GOODS; slot++) {
+                if (ItemStack.isSameItemSameComponents(assembler.wrights().getStackInSlot(slot), assembler.laid())) {
+                    assembler.wrights().extractItem(slot, 1, false);
+                }
+            }
+            run(assembler, 12);
+            helper.assertTrue(assembler.laid().isEmpty() && assembler.done().size() == 1, "The first one is on the deck again");
+        });
+    }
+
+    /** One that waits for a part is fetched from the deck, or out of the bench when another has rested there since. */
+    @GameTest(batch = BATCH, template = "test_empty")
+    public static void aWaitingWrightIsFetchedFromWhereItLies(GameTestHelper helper) {
+        for (boolean another : new boolean[] {false, true}) {
+            online(helper, player -> {
+                var assembler = assembler(helper, player);
+                charge(assembler, FULL);
+                load(assembler, 1, 1);
+                helper.assertTrue(assembler.order(2, 1, player) == 1, "Not ordered");
+                run(assembler, whole());
+                helper.assertTrue(assembler.job() == null && !assembler.laid().isEmpty() && assembler.orders().size() == 1, "It does not wait on the deck");
+                if (another) {
+                    load(assembler, 1, 1);
+                    helper.assertTrue(assembler.order(1, 1, player) == 1, "No other ordered");
+                    begin(helper, assembler);
+                    helper.assertTrue(!assembler.clears().isEmpty(), "The waiting one makes no room");
+                    run(assembler, whole() + AdvancedAssemblerBlockEntity.MOVE_TICKS);
+                }
+                charge(assembler, FULL);
+                load(assembler, 2, 1);
+                begin(helper, assembler);
+                Comes wanted = another ? Comes.HATCH : Comes.DECK;
+                helper.assertTrue(assembler.comes() == wanted && assembler.job().target() == 2, "It comes from " + assembler.comes() + ", not " + wanted);
+                helper.assertTrue(assembler.clears().isEmpty() != another && assembler.laid().isEmpty(), "Something is still on the deck");
+                run(assembler, whole() + AdvancedAssemblerBlockEntity.MOVE_TICKS);
+                helper.assertTrue(WrightsGameTestsChain.whole(2).equals(WrightItem.parts(assembler.laid())), "It does not rest there as a Ranger: " + assembler.laid());
+            });
+        }
+    }
+
+    /** The finished one on the deck is ordered up a tier: an arm fetches it from there, and nothing else has to make room. */
+    @GameTest(batch = BATCH, template = "test_empty")
+    public static void aFinishedWrightIsFetchedFromTheDeck(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            load(assembler, 1, 1);
+            helper.assertTrue(assembler.order(1, 1, player) == 1, "No Scout ordered");
+            run(assembler, whole());
+            load(assembler, 2, 1);
+            helper.assertTrue(!assembler.laid().isEmpty() && assembler.order(2, 1, player) == 1, "No Ranger ordered");
+            begin(helper, assembler);
+            helper.assertTrue(assembler.comes() == Comes.DECK && assembler.clears().isEmpty() && assembler.laid().isEmpty(), "It comes from " + assembler.comes());
+        });
+    }
+
+    /** Cancelled in line, one that is down in the bench is only in its slot, and one on the deck stays there. */
+    @GameTest(batch = BATCH, template = "test_empty")
+    public static void cancellingPutsNothingOnTheDeck(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            put(assembler, WrightItem.stack(WrightsGameTestsChain.whole(1), "Berta", 1));
+            helper.assertTrue(assembler.order(2, 1, player) == 1, "Not ordered");
+            helper.assertTrue(assembler.cancel(assembler.orders().getFirst().id()), "Not cancelled");
+            helper.assertTrue(assembler.laid().isEmpty() && assembler.done().size() == 1, "It came up by itself: " + assembler.laid());
+        });
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            load(assembler, 1, 1);
+            helper.assertTrue(assembler.order(2, 1, player) == 1, "Not ordered");
+            run(assembler, whole());
+            ItemStack waits = assembler.laid();
+            helper.assertTrue(!waits.isEmpty() && assembler.cancel(assembler.orders().getFirst().id()), "Not cancelled");
+            helper.assertTrue(ItemStack.isSameItemSameComponents(assembler.laid(), waits) && assembler.done().size() == 1, "It is gone from the deck");
+        });
+    }
+
+    /** A component that lies there is put away before the next one is laid aside. */
+    @GameTest(batch = BATCH, template = "test_empty")
+    public static void aComponentMakesRoomToo(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            charge(assembler, FULL);
+            feed(helper, assembler, Items.IRON_INGOT, 16);
+            Item plating = ModItems.PLATINGS.get(1).get();
+            var recipe = AssemblerRecipe.making(AssemblerRecipe.all(helper.getLevel()), plating);
+            for (int i = 0; i < 2; i++) {
+                helper.assertTrue(assembler.order(recipe, 1) == 1, "Not ordered");
+                begin(helper, assembler);
+                helper.assertTrue(assembler.laidItem().isEmpty() && assembler.clearsItem().is(plating) == (i == 1), "Put away in job " + i + ": " + assembler.clearsItem());
+                run(assembler, whole());
+                helper.assertTrue(assembler.laidItem().is(plating) && assembler.clearsItem().isEmpty(), "It is not laid aside in job " + i);
             }
         });
     }

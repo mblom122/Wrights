@@ -65,12 +65,6 @@ final class CellDraw {
             case ITEM -> {
                 // An item is drawn by the game (see AdvancedAssemblerRenderer).
             }
-            case BODY -> {
-                DroneMesh body = DroneMeshes.get(plan.tier, DroneMeshes.BODY);
-                if (body != null) {
-                    body.draw(draw, pose, body.pose(), light);
-                }
-            }
             case OLD_BODY -> BenchUpgrade.body(draw, pose, plan.old, seconds, light);
             case LEFT, RIGHT, HOOD -> {
                 DroneMesh skin = DroneMeshes.get(plan.tier, DroneMeshes.SKIN);

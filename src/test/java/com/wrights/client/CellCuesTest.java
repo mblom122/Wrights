@@ -157,7 +157,7 @@ class CellCuesTest {
     @Test
     void theBenchIsSilentButForTheArms() {
         for (boolean ring : new boolean[] {false, true}) {
-            CellPlan plan = ring ? CellPlan.of(0, 1, false, 0) : CellPlan.lifting(1);
+            CellPlan plan = ring ? CellPlan.of(0, 1, false, 0) : CellPlan.carrying(CellPlan.Carry.WRIGHT_UP);
             CellCues cues = new CellCues(Mode.IDLE, null, 0, 0.0F);
             UUID id = UUID.randomUUID();
             int arms = 0;
@@ -169,6 +169,34 @@ class CellCuesTest {
             }
             assertEquals(ring ? 1 : 0, rings);
             assertTrue(ring ? arms == 1 : arms > 1, arms + " times an arm");
+        }
+    }
+
+    /** What the arms carry before and after the work: they are heard, and the ring only for what comes through it, when the deck is clear. */
+    @Test
+    void carryingIsHeardAsArms() {
+        record Case(Mode mode, boolean ring, CellPlan.Carry... steps) {
+        }
+        for (Case each : List.of(new Case(Mode.ARRIVING, false, CellPlan.Carry.WRIGHT_TO_WORK), new Case(Mode.ARRIVING, false, CellPlan.Carry.OLD_WRIGHT_DOWN, CellPlan.Carry.WRIGHT_UP),
+                new Case(Mode.ARRIVING, true, CellPlan.Carry.OLD_WRIGHT_DOWN), new Case(Mode.ARRIVING, false, CellPlan.Carry.OLD_ITEM_DOWN), new Case(Mode.LEAVING, false, CellPlan.Carry.WRIGHT_ASIDE),
+                new Case(Mode.LEAVING, false, CellPlan.Carry.ITEM_ASIDE), new Case(Mode.LEAVING, false, CellPlan.Carry.ITEM_DOWN))) {
+            CellPlan plan = CellPlan.carrying(each.steps);
+            int ticks = plan.makesRoom() ? 2 * MOVE : MOVE;
+            CellCues cues = new CellCues(Mode.IDLE, null, 0, 0.0F);
+            UUID id = UUID.randomUUID();
+            int arms = 0;
+            List<Integer> rings = new java.util.ArrayList<>();
+            for (int tick = 0; tick < ticks; tick++) {
+                Set<Cue> now = cues.tick(tick, each.mode, id, 1, (float) tick / ticks, each.ring, plan).cues();
+                arms += now.contains(Cue.ARM) ? 1 : 0;
+                if (now.contains(Cue.TELEPORT)) {
+                    rings.add(tick);
+                }
+            }
+            String name = java.util.Arrays.toString(each.steps);
+            assertTrue(arms > 1 && arms < 9, name + ": " + arms + " times an arm");
+            assertEquals(each.ring ? 1 : 0, rings.size(), name);
+            assertTrue(rings.stream().allMatch(tick -> tick >= CellPlan.ROOM * ticks), name + " " + rings);
         }
     }
 

@@ -89,9 +89,10 @@ final class CellCues {
             case ARRIVING -> {
                 add(cues, Cue.ARM, 0.0F, before, now);
                 if (ring) {
-                    add(cues, Cue.TELEPORT, AdvancedAssemblerRenderer.READY, before, now);
+                    boolean waits = plan != null && plan.makesRoom();
+                    add(cues, Cue.TELEPORT, waits ? CellPlan.ROOM + AdvancedAssemblerRenderer.READY * (1.0F - CellPlan.ROOM) : AdvancedAssemblerRenderer.READY, before, now);
                 }
-                if (plan != null && plan.lifts()) {
+                if (plan != null && plan.carries()) {
                     plan.moves().forEach(at -> add(cues, Cue.ARM, at, before, now));
                 }
             }
@@ -104,6 +105,9 @@ final class CellCues {
             case LEAVING -> {
                 if (ring) {
                     add(cues, Cue.TELEPORT, 0.0F, before, now);
+                }
+                if (plan != null && plan.carries()) {
+                    plan.moves().forEach(at -> add(cues, Cue.ARM, at, before, now));
                 }
                 add(cues, Cue.DONE, GONE, before, now);
                 add(cues, Cue.ARM, GONE, before, now);

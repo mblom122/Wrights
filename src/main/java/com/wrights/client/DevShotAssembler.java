@@ -139,6 +139,29 @@ final class DevShotAssembler {
                 AdvancedAssemblerBlockEntity.serverTick(bench.getLevel(), bench.getBlockPos(), bench.getBlockState(), bench);
             }
         }, NOTHING, NOTHING));
+        // One rests there and is put down before another comes up, and one that a port sent.
+        steps.put("wright_room", new Step((player, pos) -> {
+            var bench = build(player, at(player), 3, true, 6000L);
+            bench.order(3, 1);
+            for (int tick = 0; tick < 300; tick++) {
+                AdvancedAssemblerBlockEntity.serverTick(bench.getLevel(), bench.getBlockPos(), bench.getBlockState(), bench);
+            }
+            for (PartSlot part : PartSlot.values()) {
+                stock(bench, part, 1, part.perWright());
+            }
+        }, NOTHING, () -> {
+            order(1);
+            DevShots.burst(80, 2);
+        }));
+        steps.put("wright_port", new Step((player, pos) -> build(player, at(player), 3, true, 6000L), NOTHING, () -> {
+            DevShots.server((player, pos) -> {
+                if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+                    var home = com.wrights.drone.CraftDeliveries.Hangar.placed(player.getUUID(), player.serverLevel().dimension(), at(player).offset(-2, 0, 0));
+                    bench.add(new com.wrights.drone.AssemblyQueue.Order(java.util.UUID.randomUUID(), bench.wrights().extractItem(0, 1, false), home, 3));
+                }
+            });
+            DevShots.burst(70, 2);
+        }));
         java.util.function.BiConsumer<ServerPlayer, com.wrights.block.BasicAssemblerBlockEntity> plain = (player, bench) -> {
         };
         steps.put("make_menu_rotors", make(() -> PartSlot.ROTOR.item(2), 3, true, plain));

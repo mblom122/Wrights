@@ -59,7 +59,7 @@ public final class WrightsGameTestsChain {
     private WrightsGameTestsChain() {
     }
 
-    private static Loadout whole(int tier) {
+    static Loadout whole(int tier) {
         return new Loadout(tier, tier, tier, tier);
     }
 
@@ -293,10 +293,10 @@ public final class WrightsGameTestsChain {
             // Another one behind it is not held up.
             load(assembler, 1, 1);
             helper.assertTrue(assembler.order(1, 1, player) == 1, "No Scout ordered");
-            run(assembler, WrightsGameTestsAssembler.whole());
+            run(assembler, WrightsGameTestsAssembler.whole() + MOVE);
             helper.assertTrue(assembler.done().size() == 1 && assembler.orders().getFirst().equals(order), "The Scout was held up");
             load(assembler, 4, 1);
-            run(assembler, 2 * MOVE + 2 * assemblerTicks() + 5);
+            run(assembler, 3 * MOVE + 2 * assemblerTicks() + 5);
             helper.assertTrue(assembler.job() == null && assembler.done().size() == 2 && assembler.done().stream().anyMatch(each -> WrightItem.parts(each).equals(whole(5))), "No Apex: " + assembler.done());
         });
     }
@@ -546,7 +546,8 @@ public final class WrightsGameTestsChain {
             UUID first = assembler.orders().getFirst().id();
             run(assembler, 2 * MOVE + 3 * assemblerTicks());
             helper.assertTrue(assembler.job() != null && assembler.job().id().equals(first) && assembler.orders().size() == 1, "The first was not done in one go");
-            run(assembler, 2 * MOVE + 3 * assemblerTicks() + 10);
+            // The first one is put down before the second comes.
+            run(assembler, 3 * MOVE + 3 * assemblerTicks() + 10);
             helper.assertTrue(assembler.done().size() == 1 && assembler.done().getFirst().getCount() == 2 && WrightItem.parts(assembler.done().getFirst()).equals(whole(3)), "Not two Vectors: " + assembler.done());
         });
     }

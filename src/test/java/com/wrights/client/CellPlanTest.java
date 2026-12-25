@@ -8,6 +8,7 @@ import java.util.TreeMap;
 import java.util.function.BiConsumer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.wrights.client.CellPlan.Carry;
 import com.wrights.drone.WrightTier;
 import org.joml.Intersectionf;
 import org.joml.Matrix3f;
@@ -258,16 +259,15 @@ class CellPlanTest {
     @Test
     void whatRestsOnTheBenchIsClearOfTheArms() {
         TreeMap<String, Float> close = new TreeMap<>();
-        float[] component = itemBox(CellPlan.laid(0F));
+        float[] component = itemBox(CellPlan.laid());
         List<float[]> resting = new ArrayList<>(List.of(component));
         every((name, plan) -> {
-            float[] box = box(plan, CellPlan.resting(0F));
+            float[] box = box(plan, CellPlan.resting());
             String at = name + " rests at " + java.util.Arrays.toString(box);
             if (box[0] < 0F || box[2] < 0F || box[3] > 16F || box[5] > 16F || box[1] < DECK || box[1] > DECK + 0.5F || meet(box, component)) {
                 close.put(at, box[1]);
             }
             resting.add(box);
-            assertTrue(CellPlan.resting(1F).equals(CellPlan.matrix(CellPlan.ON_ITS_FEET), 0.001F), name + " jumps when it comes to work");
         });
         BiConsumer<String, CellPlan> clear = (name, plan) -> {
             for (int s = 0; s <= 400; s++) {
@@ -286,31 +286,6 @@ class CellPlanTest {
         };
         every(clear);
         everyComponent(clear);
-        none(close);
-    }
-
-    /** On its way between the two places it goes round the arms, which wait over their feet, and over the component. */
-    @Test
-    void theWayAsideIsFree() {
-        TreeMap<String, Float> close = new TreeMap<>();
-        every((name, plan) -> {
-            for (int s = 0; s <= 40; s++) {
-                float share = s / 40F;
-                float[] box = box(plan, CellPlan.resting(share));
-                if (meet(box, itemBox(CellPlan.laid(0F)))) {
-                    close.merge(name + " and the component at " + share, 0F, Math::min);
-                }
-                for (int arm = 0; arm < 4; arm++) {
-                    Vector3f[] joints = joints(plan, arm, 1F);
-                    for (int link = 0; link < 3; link++) {
-                        float gap = gap(joints[link], joints[link + 1], box);
-                        if (gap < 0.35F) {
-                            close.merge(name + " arm " + (arm + 1) + "." + link + " at " + share, gap, Math::min);
-                        }
-                    }
-                }
-            }
-        });
         none(close);
     }
 
@@ -350,49 +325,163 @@ class CellPlanTest {
         }
     }
 
-    /** The bare chassis of a new wright: out of the third arm's hatch, up, and to where it is worked on, with nothing in the way. */
+    /** Every coming and leaving in which something is carried, but for those through the ring alone. */
+    private static final List<Carry[]> CARRIES = List.of(new Carry[] {Carry.WRIGHT_UP}, new Carry[] {Carry.OLD_WRIGHT_DOWN, Carry.WRIGHT_UP}, new Carry[] {Carry.OLD_WRIGHT_DOWN},
+            new Carry[] {Carry.WRIGHT_TO_WORK}, new Carry[] {Carry.WRIGHT_ASIDE}, new Carry[] {Carry.OLD_ITEM_DOWN}, new Carry[] {Carry.ITEM_ASIDE}, new Carry[] {Carry.ITEM_DOWN});
+
+    /** Nothing floats: it lies in its place, is in a hand, or lies in the next place, without a jump. */
     @Test
-    void anArmLiftsTheBareChassisOut() {
-        CellPlan plan = CellPlan.lifting(WrightTier.SCOUT);
-        CellPlan.Piece body = plan.pieces.getFirst();
-        TreeMap<String, Float> close = new TreeMap<>();
-        assertTrue(plan.lifts() && plan.pieces.size() == 1 && plan.welds.isEmpty());
-        Vector3f before = null;
-        for (int s = 0; s <= 300; s++) {
-            float progress = s / 300F;
-            Vector3f[][] arms = new Vector3f[4][];
-            for (int arm = 0; arm < 4; arm++) {
-                arms[arm] = joints(plan, arm, progress);
-                assertTrue(arms[arm][3].distance(CellArm.point(plan.tip(arm, progress))) < 0.05F, "Arm " + (arm + 1) + " is out of reach at " + progress);
+    void whatIsCarriedIsAlwaysInAHand() {
+        for (Carry[] steps : CARRIES) {
+            CellPlan plan = CellPlan.carrying(steps);
+            int ticks = plan.makesRoom() ? 60 : 30;
+            assertEquals(steps.length, plan.carried.size());
+            for (CellPlan.Carried each : plan.carried) {
+                Vector3f grip = each.what().item() ? new Vector3f(0F, 0.16F, 0F) : new Vector3f(BenchUpgrade.BODY_GRIP);
+                Matrix4f before = null;
+                boolean moved = false;
+                for (int s = 0; s <= 100 * ticks; s++) {
+                    float progress = s / (100F * ticks);
+                    String at = each.what() + " at " + progress;
+                    Matrix4f on = plan.carried(each, progress);
+                    Vector3f held = on.transformPosition(new Vector3f(grip));
+                    boolean hand = progress >= each.taken() && progress < each.put();
+                    if (before != null) {
+                        float step = held.distance(before.transformPosition(new Vector3f(grip)));
+                        assertTrue(step < 0.045F, at + " jumps " + step);
+                        assertTrue(hand || step < 1.0E-4F, at + " moves by itself");
+                        moved |= step > 0F;
+                    }
+                    if (hand) {
+                        assertTrue(joints(plan, each.arm(), progress)[3].distance(held) < 0.05F, at + " is not in the hand");
+                    }
+                    before = on;
+                }
+                assertTrue(moved, each.what() + " stays");
             }
-            // A tenth of a tick.
-            assertTrue(before == null || arms[body.arm()][3].distance(before) < 0.4F, "It jumps at " + progress);
-            before = arms[body.arm()][3];
-            for (int arm = 0; arm < 4; arm++) {
-                for (int i = 0; arm != body.arm() && i < 9; i++) {
-                    float gap = gap(arms[arm][i / 3], arms[arm][i / 3 + 1], arms[body.arm()][i % 3], arms[body.arm()][i % 3 + 1]);
-                    if (gap < 1F) {
-                        close.merge("arm " + (arm + 1) + " at " + progress, gap, Math::min);
+        }
+        assertTrue(CellPlan.carrying(Carry.WRIGHT_UP).carried(CellPlan.carrying(Carry.WRIGHT_UP).carried.getFirst(), 1F).equals(CellPlan.matrix(CellPlan.ON_ITS_FEET), 0.001F));
+        assertTrue(CellPlan.carrying(Carry.WRIGHT_ASIDE).carried(CellPlan.carrying(Carry.WRIGHT_ASIDE).carried.getFirst(), 1F).equals(CellPlan.resting(), 0.001F));
+        assertTrue(CellPlan.carrying(Carry.ITEM_ASIDE).carried(CellPlan.carrying(Carry.ITEM_ASIDE).carried.getFirst(), 1F).equals(CellPlan.laid(), 0.001F));
+    }
+
+    /** The arms reach, never jump and never meet, and what they carry meets no arm, nothing that rests, no post and no shut deck. */
+    @Test
+    void whatIsCarriedHasRoom() {
+        TreeMap<String, Float> close = new TreeMap<>();
+        CellPlan shown = CellPlan.of(0, 5, false, 0);
+        float[] restingWright = box(shown, CellPlan.resting());
+        float[] component = itemBox(CellPlan.laid());
+        for (Carry[] steps : CARRIES) {
+            CellPlan plan = CellPlan.carrying(steps);
+            String name = java.util.Arrays.toString(steps);
+            int ticks = plan.makesRoom() ? 60 : 30;
+            Vector3f[] before = new Vector3f[4];
+            for (int s = 0; s <= 10 * ticks; s++) {
+                float progress = s / (10F * ticks);
+                String at = " at " + Math.round(progress * 50F) / 50F;
+                Vector3f[][] arms = new Vector3f[4][];
+                for (int arm = 0; arm < 4; arm++) {
+                    arms[arm] = joints(plan, arm, progress);
+                    if (arms[arm][3].distance(CellArm.point(plan.tip(arm, progress))) > 0.05F) {
+                        close.put(name + " arm " + (arm + 1) + " is out of reach" + at, 0F);
+                    }
+                    if (before[arm] != null && arms[arm][3].distance(before[arm]) > 0.4F) {
+                        close.merge(name + " arm " + (arm + 1) + " jumps" + at, arms[arm][3].distance(before[arm]), Math::max);
+                    }
+                    before[arm] = arms[arm][3];
+                    for (int link = 1; link < 4; link++) {
+                        if (arms[arm][link].y < CellPlan.DECK + 0.1F) {
+                            close.merge(name + " arm " + (arm + 1) + " is in the deck" + at, arms[arm][link].y, Math::min);
+                        }
+                    }
+                }
+                for (int a = 0; a < 4; a++) {
+                    for (int b = a + 1; b < 4; b++) {
+                        for (int i = 0; i < 9; i++) {
+                            float thick = (i / 3 == 2 ? 0.35F : 0.5F) + (i % 3 == 2 ? 0.35F : 0.5F);
+                            float gap = gap(arms[a][i / 3], arms[a][i / 3 + 1], arms[b][i % 3], arms[b][i % 3 + 1]);
+                            if (gap < thick) {
+                                close.merge(name + " arms " + (a + 1) + "." + i / 3 + " and " + (b + 1) + "." + i % 3 + at, gap, Math::min);
+                            }
+                        }
+                    }
+                }
+                for (CellPlan.Carried each : plan.carried) {
+                    if (!plan.seen(each, progress)) {
+                        continue;
+                    }
+                    Matrix4f on = plan.carried(each, progress);
+                    float[] box = each.what().item() ? itemBox(on) : box(shown, on);
+                    float[] rests = each.what().item() ? restingWright : component;
+                    // In the hatch it is under the deck.
+                    float[] seen = box.clone();
+                    seen[1] = Math.max(seen[1], CellPlan.DECK);
+                    if (seen[4] > seen[1] && meet(seen, rests)) {
+                        close.put(name + " meets what rests" + at, 0F);
+                    }
+                    if (box[2] < 2.9F && box[0] < 11.4F && box[3] > 4.6F) {
+                        close.put(name + " meets the post" + at, box[2]);
+                    }
+                    if (box[1] < CellPlan.DECK - 0.01F) {
+                        boolean item = each.what().item();
+                        Vector3f hatch = item ? CellPlan.HATCHES[0] : CellPlan.WIDE;
+                        float x = (item ? CellPlan.HATCH : CellPlan.WIDE_X) / 2F;
+                        float z = (item ? CellPlan.HATCH : CellPlan.WIDE_Z) / 2F;
+                        if (box[0] < hatch.x - x || box[3] > hatch.x + x || box[2] < hatch.z - z || box[5] > hatch.z + z) {
+                            close.put(name + " goes through the deck" + at, box[1]);
+                        }
+                        // Its own size of opening while any of it is above the deck and any below.
+                        if (box[4] > CellPlan.DECK + 0.25F && (item ? plan.open(0, progress) : plan.wide(progress)) < 0.99F) {
+                            close.put(name + " goes through a shut hatch" + at, box[1]);
+                        }
+                    }
+                    for (int arm = 0; arm < 4; arm++) {
+                        for (int link = 0; link < (arm == each.arm() ? 2 : 3); link++) {
+                            float gap = seen[4] > seen[1] ? gap(arms[arm][link], arms[arm][link + 1], seen) : 9F;
+                            if (gap < 0.35F) {
+                                close.merge(name + " " + each.what() + " meets arm " + (arm + 1) + "." + link + at, gap, Math::min);
+                            }
+                        }
+                    }
+                }
+                for (int arm = 0; arm < 4; arm++) {
+                    boolean one = plan.carried.stream().anyMatch(each -> !each.what().item() && (each.what().old() || each.what() == Carry.WRIGHT_TO_WORK || each.what() == Carry.WRIGHT_ASIDE));
+                    for (int link = 0; link < 3; link++) {
+                        if (!one && gap(arms[arm][link], arms[arm][link + 1], restingWright) < 0.35F) {
+                            close.put(name + " arm " + (arm + 1) + " meets the resting wright" + at, 0F);
+                        }
                     }
                 }
             }
-            assertEquals(0F, plan.teleporting(progress));
+            assertEquals(0F, plan.wide(0F) + plan.wide(1F) + plan.open(0, 0F) + plan.open(0, 1F), 0.001F, name + " leaves a hatch open");
+            for (int arm = 0; arm < 4; arm++) {
+                assertTrue(joints(plan, arm, 1F)[3].distance(CellArm.point(CellArm.ARMS.get(arm).waiting())) < 0.05F, name + " arm " + (arm + 1) + " is not back");
+            }
+            assertEquals(0F, plan.teleporting(0.3F));
         }
         none(close);
-        assertTrue(plan.loose(body, body.first()).transformPosition(new Vector3f(8F, 8F, 8F)).y < CellPlan.DECK, "It does not begin in the bench");
-        assertTrue(plan.loose(body, body.third() - 1.0E-4F).equals(CellPlan.matrix(CellPlan.ON_ITS_FEET), 0.02F), "It jumps when it is let go");
-        assertTrue(body.first() < AdvancedAssemblerRenderer.READY && body.second() > AdvancedAssemblerRenderer.READY, "The hand takes it before the arm is ready");
-        for (int arm = 0; arm < 4; arm++) {
-            assertTrue(joints(plan, arm, 1F)[3].distance(CellArm.point(CellArm.ARMS.get(arm).waiting())) < 0.05F, "Arm " + (arm + 1) + " is not back");
+    }
+
+    /** The arms unfold in the first part of a coming and fold in the last part of a leaving; nothing is in a hand then. */
+    @Test
+    void theArmsAreReadyBeforeTheyHoldAnything() {
+        for (Carry[] steps : CARRIES) {
+            CellPlan plan = CellPlan.carrying(steps);
+            boolean leaves = steps[0] == Carry.WRIGHT_ASIDE || steps[0] == Carry.ITEM_ASIDE || steps[0] == Carry.ITEM_DOWN;
+            float ready = AdvancedAssemblerRenderer.READY * (plan.makesRoom() ? CellPlan.ROOM : 1F);
+            for (CellPlan.Carried each : plan.carried) {
+                assertTrue(leaves ? each.put() < 1F - ready : each.taken() > ready, each.what() + " is taken at " + each.taken());
+            }
         }
     }
 
     /** The hatches lie in the deck, apart from each other, from the arms' feet and from what rests on the bench. */
     @Test
     void theHatchesHaveRoom() {
-        List<float[]> taken = new ArrayList<>(List.of(itemBox(CellPlan.laid(0F))));
+        List<float[]> taken = new ArrayList<>(List.of(itemBox(CellPlan.laid())));
         for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
-            taken.add(box(CellPlan.of(tier - 1, tier, false, 0), CellPlan.resting(0F)));
+            taken.add(box(CellPlan.of(tier - 1, tier, false, 0), CellPlan.resting()));
         }
         // The round foot plates of the arms.
         CellArm.ARMS.forEach(arm -> taken.add(new float[] {arm.shoulder().x - 1.6F, 5F, arm.shoulder().z - 1.6F, arm.shoulder().x + 1.6F, 8F, arm.shoulder().z + 1.6F}));
@@ -404,6 +493,10 @@ class CellPlanTest {
                 assertFalse(meet(box, other), hatch + " is under " + java.util.Arrays.toString(other));
             }
             taken.add(box);
+        }
+        float[] wide = {CellPlan.WIDE.x - CellPlan.WIDE_X / 2F, 5F, CellPlan.WIDE.z - CellPlan.WIDE_Z / 2F, CellPlan.WIDE.x + CellPlan.WIDE_X / 2F, 6.5F, CellPlan.WIDE.z + CellPlan.WIDE_Z / 2F};
+        for (float[] other : taken) {
+            assertFalse(meet(wide, other), "The large hatch is under " + java.util.Arrays.toString(other));
         }
     }
 

@@ -48,7 +48,7 @@ final class CellPlan {
     /** A part in a hatch is lifted this far off the deck for the hand, and the hand this high before it goes over to the wright. */
     private static final float UP = 0.3F;
     private static final float CARRIED = 12.5F;
-    /** The arm that lifts the bare chassis of a new wright out of the bench. */
+    /** The arm that lifts a wright, or the bare chassis of a new one, out of the bench. */
     private static final int LIFTS = 2;
     /** What a hatch takes to open or shut. */
     private static final float LID = 0.02F;
@@ -72,7 +72,7 @@ final class CellPlan {
     private static final float SWAY = 0.12F;
 
     enum Kind {
-        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD, ITEM, BODY;
+        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD, ITEM;
 
         boolean old() {
             return this == OLD_BODY || this == OLD_CORE || this == OLD_HEAD;
@@ -116,7 +116,7 @@ final class CellPlan {
 
     private static final Map<Key, CellPlan> PLANS = new HashMap<>();
     private static final Map<Mix, CellPlan> COMPONENTS = new HashMap<>();
-    private static final Map<Integer, CellPlan> LIFTED = new HashMap<>();
+    private static final Map<Move, CellPlan> MOVES = new HashMap<>();
     /** Where the ingredients of a component lie: this high, and this far from the middle towards the arm that brings them. */
     private static final float LIES = 8.6F;
     private static final float SPREAD = 2.3F;
@@ -150,6 +150,12 @@ final class CellPlan {
     /** Where a finished component is laid, beside it. */
     private static final Vector3f LAID = new Vector3f(8.0F, 5.65F, 13.4F);
     private static final float LAID_SCALE = 0.55F;
+    /** The size of a component in a hatch. */
+    private static final float ITEM_SMALL = 0.36F;
+    /** How high the hand is while it carries something across, and what it takes to grip and to turn back. */
+    private static final float CARRY_Y = 11.0F;
+    private static final float HOLD = 0.03F;
+    private static final float BACK = 0.12F;
 
     /** What an arm takes to get out of the way. */
     private final float away;
@@ -208,12 +214,101 @@ final class CellPlan {
         rest();
     }
 
-    /** The third arm lifts the bare chassis of a new wright out of the bench. Its time is that of the coming, not of the work. */
-    private CellPlan(int tier) {
+    // ------------------------------------------------------------------ wrights and components on their way
+
+    /** What an arm carries before or after the work. {@code OLD} is what lies finished and makes room for another. */
+    enum Carry {
+        OLD_WRIGHT_DOWN, WRIGHT_UP, WRIGHT_TO_WORK, WRIGHT_ASIDE, OLD_ITEM_DOWN, ITEM_ASIDE, ITEM_DOWN;
+
+        boolean old() {
+            return this == OLD_WRIGHT_DOWN || this == OLD_ITEM_DOWN;
+        }
+
+        boolean item() {
+            return this == OLD_ITEM_DOWN || this == ITEM_ASIDE || this == ITEM_DOWN;
+        }
+    }
+
+    /** A place for a wright or a component: its middle there, how it is turned, and its size. */
+    private record Place(Vector3f at, float yaw, float size) {
+        /** Where the hand holds it. */
+        Vector3f grip(boolean item) {
+            return matrix(item).transformPosition(new Vector3f(held(item)));
+        }
+
+        Matrix4f matrix(boolean item) {
+            Matrix4f on = new Matrix4f().translate(at).rotateY((float) Math.toRadians(yaw)).scale(size);
+            return item ? on : on.translate(-AXIS.x, -AXIS.y, -AXIS.z);
+        }
+
+        static Vector3f held(boolean item) {
+            return item ? ITEM_TOP : BenchUpgrade.BODY_GRIP;
+        }
+    }
+
+    /**
+     * Something in the hand of an arm.
+     *
+     * @param taken when the hand takes it
+     * @param put when it lets go
+     */
+    record Carried(Carry what, int arm, Place from, Place to, float taken, float put) {
+        private float share(float progress) {
+            float share = (progress - taken) / (put - taken);
+            return ease(switch (what) {
+                // Out of the hatch it goes straight up, and turns when it is over the deck and what lies there.
+                case WRIGHT_UP -> (share - 0.48F) / 0.5F;
+                // Near the place on the deck there is no room to turn beside the arm.
+                case WRIGHT_TO_WORK -> (share - 0.2F) / 0.8F;
+                case WRIGHT_ASIDE -> share / 0.8F;
+                default -> share;
+            });
+        }
+
+        private float yaw(float progress) {
+            return CellArm.near(to.yaw - from.yaw) * share(progress);
+        }
+    }
+
+    /** The steps of a coming or a leaving. */
+    record Move(List<Carry> steps) {
+    }
+
+    /** For a coming where something old has to make room first: when the other comes. The coming is then twice as long. */
+    static final float ROOM = 0.5F;
+    private static final int GRIPS = 0;
+    private static final Vector3f ITEM_TOP = new Vector3f(0.0F, 0.16F, 0.0F);
+    /** The middle of the large hatch, where wrights come up and go down, and its size with its rim. */
+    static final Vector3f WIDE = new Vector3f(8.0F, DECK, 8.7F);
+    static final float WIDE_X = 4.85F;
+    static final float WIDE_Z = 6.5F;
+    /** Something in a hatch is below the deck, but for its very top. */
+    private static final float SUNK = DECK + 0.15F;
+    private static final float WIDE_LID = 0.06F;
+
+    /** What is carried in this plan. Empty while there is work. */
+    final List<Carried> carried = new ArrayList<>();
+
+    private static Place work(boolean item) {
+        return item ? new Place(new Vector3f(MIDDLE.x, LIES, MIDDLE.z), 0.0F, 1.0F) : new Place(MIDDLE, YAW, SCALE);
+    }
+
+    private static Place aside(boolean item) {
+        return item ? new Place(LAID, 0.0F, LAID_SCALE) : new Place(REST, REST_YAW, REST_SCALE);
+    }
+
+    /** In its hatch, with the hand just over the deck. */
+    private static Place sunk(boolean item, float size) {
+        Vector3f at = item ? HATCHES[GRIPS] : WIDE;
+        Place place = new Place(new Vector3f(at.x, 0.0F, at.z), item ? 0.0F : 90.0F, size);
+        return new Place(new Vector3f(at.x, SUNK - place.grip(item).y, at.z), place.yaw, size);
+    }
+
+    private CellPlan(Move move) {
         this.ring = FROM_BENCH;
         this.away = 0.1F;
         this.old = 0;
-        this.tier = tier;
+        this.tier = 0;
         this.body = null;
         this.over = new float[] {2.0F, 1.0F};
         this.back = over;
@@ -221,37 +316,110 @@ final class CellPlan {
             ways.add(new ArrayList<>());
             add(ways.size() - 1, 0.0F, arm.waiting());
         }
-        Part part = known(Kind.BODY);
-        Vector3f grip = part.grip;
-        Vector3f meets = hatch(part, LIFTS);
-        waits(LIFTS, 0.05F);
-        go(LIFTS, 0.32F, meets.x, meets.y + 0.9F, meets.z);
-        go(LIFTS, 0.38F, meets);
-        go(LIFTS, 0.42F, meets);
-        go(LIFTS, 0.55F, meets.x, CARRIED, meets.z);
-        go(LIFTS, 0.7F, grip.x, grip.y + CLEAR, grip.z);
-        go(LIFTS, 0.78F, grip);
-        go(LIFTS, 0.81F, grip);
-        go(LIFTS, 0.86F, grip.x, grip.y + CLEAR, grip.z);
-        add(LIFTS, 1.0F, CellArm.ARMS.get(LIFTS).waiting());
-        pieces.add(new Piece(Kind.BODY, 0, LIFTS, grip, 0.12F, 0.4F, 0.79F, meets, false, small(part)));
+        boolean room = move.steps.contains(Carry.OLD_WRIGHT_DOWN);
+        for (Carry step : move.steps) {
+            switch (step) {
+                case OLD_WRIGHT_DOWN -> carry(step, GRIPS, aside(false), sunk(false, REST_SCALE), true, 0.05F, 0.18F, 0.21F, 0.28F, 0.34F, 0.39F, 0.44F, 0.6F);
+                case WRIGHT_UP -> {
+                    // By the other gripper, which can be on its way while the first one lets go.
+                    if (room) {
+                        carry(step, LIFTS, sunk(false, SCALE), work(false), false, 0.47F, 0.61F, 0.66F, 0.0F, 0.0F, 0.0F, 0.85F, 1.0F);
+                    } else {
+                        carry(step, LIFTS, sunk(false, SCALE), work(false), false, 0.05F, 0.37F, 0.43F, 0.0F, 0.0F, 0.0F, 0.76F, 1.0F);
+                    }
+                }
+                case WRIGHT_TO_WORK -> carry(step, GRIPS, aside(false), work(false), true, 0.05F, 0.36F, 0.42F, 0.51F, 0.6F, 0.69F, 0.77F, 1.0F);
+                case WRIGHT_ASIDE -> carry(step, GRIPS, work(false), aside(false), true, 0.0F, 0.12F, 0.17F, 0.26F, 0.36F, 0.47F, 0.56F, 1.0F);
+                case OLD_ITEM_DOWN -> carry(step, GRIPS, aside(true), sunk(true, ITEM_SMALL), false, 0.05F, 0.32F, 0.38F, 0.49F, 0.0F, 0.61F, 0.69F, 1.0F);
+                case ITEM_ASIDE -> carry(step, GRIPS, work(true), aside(true), false, 0.0F, 0.13F, 0.19F, 0.28F, 0.0F, 0.46F, 0.55F, 1.0F);
+                case ITEM_DOWN -> carry(step, GRIPS, work(true), sunk(true, ITEM_SMALL), false, 0.0F, 0.13F, 0.19F, 0.28F, 0.0F, 0.46F, 0.55F, 1.0F);
+            }
+        }
         for (int arm = 0; arm < ways.size(); arm++) {
             waits(arm, 1.0F);
         }
     }
 
-
-    /** The plan for while the bare chassis of a new wright comes out of the bench. */
-    static CellPlan lifting(int tier) {
-        return LIFTED.computeIfAbsent(tier, CellPlan::new);
+    /**
+     * An arm takes something, carries it and lets go.
+     *
+     * @param round whether it goes round the second arm
+     * @param lifted when it is up, or 0 to go straight there; {@code turns} is when it is half way round, {@code over} when it is over the place
+     */
+    private void carry(Carry what, int arm, Place from, Place to, boolean round, float begins, float above, float grips, float lifted, float turns, float over, float put,
+            float ends) {
+        Vector3f a = from.grip(what.item());
+        Vector3f b = to.grip(what.item());
+        waits(arm, begins);
+        go(arm, above, a.x, a.y + CLEAR, a.z);
+        go(arm, grips, a);
+        go(arm, grips + HOLD, a);
+        if (lifted > 0.0F) {
+            go(arm, lifted, a.x, Math.max(a.y + CLEAR, CARRY_Y), a.z);
+            if (round) {
+                go(arm, turns, ROUND.x, CARRY_Y, ROUND.z);
+            }
+            go(arm, over, b.x, Math.max(b.y + CLEAR, CARRY_Y), b.z);
+        }
+        go(arm, put, b);
+        go(arm, put + HOLD, b);
+        go(arm, put + 0.35F * (ends - put), b.x, b.y + CLEAR, b.z);
+        add(arm, ends, CellArm.ARMS.get(arm).waiting());
+        carried.add(new Carried(what, arm, from, to, grips + HOLD / 2.0F, put + HOLD / 2.0F));
     }
 
-    /** Whether this is what the arms do before the work begins. */
-    boolean lifts() {
-        return pieces.getFirst().kind == Kind.BODY;
+    /** The plan for a coming or a leaving in which arms carry these. */
+    static CellPlan carrying(Carry... steps) {
+        return MOVES.computeIfAbsent(new Move(List.of(steps)), CellPlan::new);
     }
 
-    /** The plan for a component with so many ingredients, those with their bit in {@code ring} from a storage network. */
+    /** Whether this is what the arms do before or after the work. */
+    boolean carries() {
+        return !carried.isEmpty();
+    }
+
+    /** Whether something old makes room for what comes, so that the coming is twice as long. */
+    boolean makesRoom() {
+        return carried.stream().anyMatch(each -> each.what == Carry.OLD_WRIGHT_DOWN);
+    }
+
+    /** Where that is: from chassis pixels, or those of an item one pixel thick about its middle, to the block's. */
+    Matrix4f carried(Carried each, float progress) {
+        boolean item = each.what.item();
+        if (progress < each.taken || progress >= each.put) {
+            return (progress < each.taken ? each.from : each.to).matrix(item);
+        }
+        Vector3f held = Place.held(item);
+        return new Matrix4f().translate(CellArm.point(tip(each.arm, progress))).rotateY((float) Math.toRadians(each.from.yaw + each.yaw(progress)))
+                .scale(each.from.size + (each.to.size - each.from.size) * each.share(progress)).translate(-held.x, -held.y, -held.z);
+    }
+
+    /** Whether it is to be seen: not while it is down in the bench. The next one comes to the open hatch when the hand is out of it. */
+    boolean seen(Carried each, float progress) {
+        if (each.what == Carry.WRIGHT_UP) {
+            return progress >= each.taken - 0.1F;
+        }
+        return progress < each.put || each.what == Carry.WRIGHT_TO_WORK || each.what == Carry.WRIGHT_ASIDE || each.what == Carry.ITEM_ASIDE;
+    }
+
+    /** 0 to 1: how far the large hatch is open. It is open before the hand is there, and shuts when all is through it. */
+    float wide(float progress) {
+        float most = 0.0F;
+        for (Carried each : carried) {
+            if (each.what == Carry.WRIGHT_UP) {
+                most = Math.max(most, lid(progress, each.taken - 3.0F * WIDE_LID, each.put, WIDE_LID));
+            } else if (each.what == Carry.OLD_WRIGHT_DOWN) {
+                most = Math.max(most, lid(progress, each.put - 3.0F * WIDE_LID, each.put + 2.0F * WIDE_LID, WIDE_LID));
+            }
+        }
+        return ease(most);
+    }
+
+    private static float lid(float progress, float from, float to, float lasts) {
+        return Math.min((progress - from) / lasts, (to - progress) / lasts);
+    }
+
+        /** The plan for a component with so many ingredients, those with their bit in {@code ring} from a storage network. */
     static CellPlan component(int ingredients, int ring) {
         return COMPONENTS.computeIfAbsent(new Mix(ingredients, ring), mix -> new CellPlan(mix.ingredients, mix.ring));
     }
@@ -268,7 +436,7 @@ final class CellPlan {
             case LEFT, RIGHT, HOOD -> (ring & KIT) != 0;
             case CORE -> (ring & CORE) != 0;
             case HEAD -> (ring & HEAD) != 0;
-            case OLD_BODY, OLD_CORE, OLD_HEAD, BODY -> false;
+            case OLD_BODY, OLD_CORE, OLD_HEAD -> false;
         };
     }
 
@@ -364,16 +532,14 @@ final class CellPlan {
                 .rotateZ((float) Math.PI * turn.over()).scale(SCALE).translate(-AXIS.x, -AXIS.y, -AXIS.z);
     }
 
-    /** The same for a wright between where it rests on the deck, at 0, and where it is worked on, at 1. */
-    static Matrix4f resting(float share) {
-        Vector3f at = new Vector3f(REST).lerp(ROUND, share).lerp(new Vector3f(ROUND).lerp(MIDDLE, share), share);
-        return new Matrix4f().translate(at).rotateY((float) Math.toRadians(REST_YAW + CellArm.near(YAW - REST_YAW) * share))
-                .scale(REST_SCALE + (SCALE - REST_SCALE) * share).translate(-AXIS.x, -AXIS.y, -AXIS.z);
+    /** The same for a wright that rests on the deck. */
+    static Matrix4f resting() {
+        return aside(false).matrix(false);
     }
 
-    /** Where the middle of a component is between where it is laid, at 0, and where it was made, at 1, and how big it is. */
-    static Matrix4f laid(float share) {
-        return new Matrix4f().translate(new Vector3f(LAID).lerp(new Vector3f(MIDDLE.x, LIES, MIDDLE.z), share)).scale(LAID_SCALE + (1.0F - LAID_SCALE) * share);
+    /** Where the middle of a component is that was laid aside, and how big it is. */
+    static Matrix4f laid() {
+        return aside(true).matrix(true);
     }
 
     AssemblyPlan.Turn turn(float progress) {
@@ -418,7 +584,14 @@ final class CellPlan {
         CellArm it = CellArm.ARMS.get(arm);
         float[] tip = tip(arm, progress);
         float[] waiting = it.waiting();
-        return CellArm.near(it.bearing(tip[0], tip[2]) - it.bearing(waiting[0], waiting[2]));
+        float roll = it.bearing(tip[0], tip[2]) - it.bearing(waiting[0], waiting[2]);
+        for (Carried each : carried) {
+            if (each.arm == arm) {
+                // It turns with what it holds, and back again on its way home.
+                roll -= progress < each.put ? each.yaw(progress) : each.yaw(each.put) * (1.0F - ease((progress - each.put) / BACK));
+            }
+        }
+        return CellArm.near(roll);
     }
 
     /** From chassis pixels to the block's for a part on its way. */
@@ -470,6 +643,11 @@ final class CellPlan {
                 float from = piece.kind.old() ? piece.second : piece.first;
                 float to = piece.kind.old() ? piece.third : piece.second;
                 most = Math.max(most, Math.min((progress - from) / LID + 1.0F, (to - progress) / LID + STAYS));
+            }
+        }
+        for (Carried each : carried) {
+            if (arm == GRIPS && (each.what == Carry.OLD_ITEM_DOWN || each.what == Carry.ITEM_DOWN)) {
+                most = Math.max(most, lid(progress, each.put - 3.0F * WIDE_LID, each.put + 2.0F * WIDE_LID, WIDE_LID));
             }
         }
         return ease(most);
@@ -642,7 +820,7 @@ final class CellPlan {
 
     /** How big a part is in a hatch. */
     private static float small(Part part) {
-        return part.kind == Kind.OLD_BODY || part.kind == Kind.BODY ? 0.36F : part.kind == Kind.LEFT || part.kind == Kind.RIGHT || part.kind == Kind.HOOD ? 0.7F : part.kind == Kind.ITEM ? 0.4F : 1.0F;
+        return part.kind == Kind.OLD_BODY ? 0.36F : part.kind == Kind.LEFT || part.kind == Kind.RIGHT || part.kind == Kind.HOOD ? 0.7F : part.kind == Kind.ITEM ? 0.4F : 1.0F;
     }
 
     /** Where the hand of an arm takes a part out of its hatch, or lets go of one over it. */
