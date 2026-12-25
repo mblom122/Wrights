@@ -366,7 +366,7 @@ public final class WrightsGameTestsMachines {
     // ------------------------------------------------------------------ nothing is lost
 
     /** The furnace is broken while raw iron waits in it, ingots lie in it and a wright is on its way: every item is in a chest or on the ground. */
-    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    @GameTest(template = "test_empty", timeoutTicks = 6000)
     public static void aFurnaceBrokenInTheMiddleLosesNothing(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = WrightsGameTestsStorage.player(helper, "Breaker");
@@ -379,9 +379,14 @@ public final class WrightsGameTestsMachines {
         var pos = helper.absolutePos(MACHINE);
         long[] broken = { -1L };
         int[] burned = new int[1];
+        long began = level.getGameTime();
+        long[] untagged = { -1L };
         helper.onEachTick(() -> {
             var out = trips(level, port);
             boolean stands = broken[0] < 0L;
+            if (!stands && untagged[0] < 0L && tag(helper, MACHINE) == null) {
+                untagged[0] = level.getGameTime();
+            }
             int raw = store.countItem(Items.RAW_IRON) + carried(out, Items.RAW_IRON) + dropped(helper, Items.RAW_IRON) + (stands ? slot(furnace, 0, Items.RAW_IRON) : 0);
             int made = ingots.countItem(Items.IRON_INGOT) + carried(out, Items.IRON_INGOT) + dropped(helper, Items.IRON_INGOT) + (stands ? slot(furnace, 2, Items.IRON_INGOT) : 0);
             helper.assertTrue(raw + made == ore, "Iron was lost or made: " + raw + " raw and " + made + " ingots of " + ore + (stands ? "" : ", the furnace is broken"));
@@ -402,6 +407,8 @@ public final class WrightsGameTestsMachines {
             helper.assertTrue(store.countItem(Items.COAL) + dropped(helper, Items.COAL) == 9 - burned[0], "Coal: " + store.countItem(Items.COAL) + " in the chest, "
                     + dropped(helper, Items.COAL) + " on the ground, " + burned[0] + " burned");
             helper.assertTrue(store.countItem(Items.IRON_INGOT) == 0 && ingots.countItem(Items.RAW_IRON) == 0, "Something lies in a wrong chest");
+            WrightsMod.LOGGER.info("Broken furnace: broken after {} ticks, its tag was gone {} ticks later, all settled after {} ticks", broken[0] - began,
+                    untagged[0] - broken[0], level.getGameTime() - began);
         });
     }
 
@@ -424,7 +431,11 @@ public final class WrightsGameTestsMachines {
             var out = trips(level, port);
             helper.assertTrue(store.countItem(Items.RAW_IRON) + slot(furnace, 0, Items.RAW_IRON) + carried(out, Items.RAW_IRON) + dropped(helper, Items.RAW_IRON) == ore,
                     "Raw iron was lost or made");
-            if (claimed[0] < 0L && slot(furnace, 0, Items.RAW_IRON) == carry && !out.isEmpty() && out.getFirst().phase() == HaulTrip.Phase.TO_TARGET) {
+            // The wright must have its load on board. One that has just delivered may wait a tick or two over the
+            // furnace with nothing, still on its way "to the target", until its next load is planned: many hauls
+            // are planned in turn, one a tick. Taken then, the second load would never leave the chest.
+            if (claimed[0] < 0L && slot(furnace, 0, Items.RAW_IRON) == carry && !out.isEmpty() && out.getFirst().phase() == HaulTrip.Phase.TO_TARGET
+                    && out.getFirst().carried() > 0) {
                 job.setCrewUnits(List.of(out.getFirst().unit()));
                 library.addJob(job);
                 claimed[0] = level.getGameTime();

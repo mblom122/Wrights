@@ -331,8 +331,11 @@ public final class WrightsGameTestsDigitalSeen {
      * Twenty request chests' worth of lines the network has none of: 27 kinds asked for, in a network that holds
      * hundreds or thousands of kinds. Planning reads the network once and answers every line from that, where it
      * walked the whole network once for each line before. The time of both ways is written to the log.
+     *
+     * <p>In a batch of its own: the walks are counted for every network in the game together, so another test's
+     * network would be counted as this one's.
      */
-    @GameTest(template = "test_empty", timeoutTicks = 900)
+    @GameTest(batch = "digital_walks", template = "test_empty", timeoutTicks = 900)
     public static void planningReadsABigNetworkOnceHoweverManyLinesAskIt(GameTestHelper helper) {
         if (WrightsGameTestsDigital.none()) {
             helper.succeed();
