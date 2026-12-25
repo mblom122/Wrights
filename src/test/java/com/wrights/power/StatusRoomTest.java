@@ -67,7 +67,9 @@ class StatusRoomTest {
             for (String status : List.of("burning", "no_fuel", "full", "off")) {
                 String key = "screen.wrights." + generator + "_" + status;
                 assertTrue(TestLang.has(key), key);
-                String text = TestLang.text(net.minecraft.network.chat.Component.translatable(key, MOST));
+                // The Crystal Generator names its fuel and the time left; the longest of both.
+                String text = TestLang.text(generator.startsWith("crystal") ? net.minecraft.network.chat.Component.translatable(key, "Resonance Crystal", "59:59")
+                        : net.minecraft.network.chat.Component.translatable(key, MOST));
                 List<String> lines = wrap(text, StatusRoom.WIDTH);
                 assertTrue(lines.size() <= StatusRoom.LINES, key + " needs " + lines.size() + " lines: " + lines);
                 lines.forEach(line -> assertTrue(width(line) <= StatusRoom.WIDTH, key + " has a word too long for a line: " + line));

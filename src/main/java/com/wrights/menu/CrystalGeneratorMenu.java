@@ -15,7 +15,7 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlockEntity;
 
-/** The window of a Crystal Generator: one slot for amethyst. Laid out as the Coal Generator's. */
+/** The window of a Crystal Generator: one slot for amethyst or Resonance Crystals. Laid out as the Coal Generator's. */
 public class CrystalGeneratorMenu extends AbstractContainerMenu {
     public static final int PLAYER_INV_START = 1;
     public static final int PLAYER_INV_END = PLAYER_INV_START + 27;
@@ -62,14 +62,40 @@ public class CrystalGeneratorMenu extends AbstractContainerMenu {
         return (data.get(CrystalGeneratorBlockEntity.DATA_ENERGY_HIGH) & 0xFFFF) << 15 | data.get(CrystalGeneratorBlockEntity.DATA_ENERGY_LOW) & 0x7FFF;
     }
 
-    /** How much of the burning amethyst is left, 0 to 1. */
+    /** How much of the burning fuel is left, 0 to 1. */
     public float burn() {
         return Math.clamp(data.get(CrystalGeneratorBlockEntity.DATA_BURN), 0, 1000) / 1000.0F;
     }
 
-    /** Whether the owner has the Resonance Overdrive research. */
+    /** Its level of Resonance Overdrive, 0 to 3. */
+    public int level() {
+        return com.wrights.power.CrystalLevels.level(data.get(CrystalGeneratorBlockEntity.DATA_LEVEL));
+    }
+
     public boolean overdrive() {
-        return data.get(CrystalGeneratorBlockEntity.DATA_OVERDRIVE) != 0;
+        return level() > 0;
+    }
+
+    /** The fuel that burns now. Null when none does. */
+    @org.jetbrains.annotations.Nullable
+    public CrystalFuel.Kind burning() {
+        return CrystalFuel.Kind.byNumber(data.get(CrystalGeneratorBlockEntity.DATA_FUEL));
+    }
+
+    /** Whole seconds the burning fuel has left at full speed. */
+    public int seconds() {
+        return Math.max(0, data.get(CrystalGeneratorBlockEntity.DATA_SECONDS));
+    }
+
+    /** Whether an Overdrive Core is fitted. */
+    public boolean core() {
+        return (data.get(CrystalGeneratorBlockEntity.DATA_FLAGS) & CrystalGeneratorBlockEntity.FLAG_CORE) != 0;
+    }
+
+    /** Whether the owner has Resonance Overdrive III and the generator has no Overdrive Core, so it stays at level II. */
+    public boolean coreMissing() {
+        int flags = data.get(CrystalGeneratorBlockEntity.DATA_FLAGS);
+        return (flags & CrystalGeneratorBlockEntity.FLAG_THIRD) != 0 && (flags & CrystalGeneratorBlockEntity.FLAG_CORE) == 0;
     }
 
     public CrystalGeneratorBlockEntity.State state() {

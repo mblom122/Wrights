@@ -28,7 +28,9 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "art" / "models" / "block"
+# After --only come the names of the models to build; without it all of them are built.
+ONLY = sys.argv[sys.argv.index("--only") + 1:] if "--only" in sys.argv else []
+SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "--only" else ROOT / "art" / "models" / "block"
 ASSETS = ROOT / "src" / "main" / "resources" / "assets" / "wrights"
 GLOW = {"block_light": 15, "sky_light": 15}
 FACINGS = (("south", 0), ("west", 90), ("north", 180), ("east", 270))
@@ -51,6 +53,8 @@ def element(el, textures, glow):
         if face.get("texture") is None:
             continue
         out["faces"][side] = {"uv": [r4(v) for v in face["uv"]], "texture": textures[face["texture"]]}
+        if face.get("tint", -1) is not None and face.get("tint", -1) >= 0:
+            out["faces"][side]["tintindex"] = face["tint"]
         if glow:
             out["faces"][side]["neoforge_data"] = dict(GLOW)
     if not out["faces"]:
@@ -129,12 +133,13 @@ def coal_generator():
     print(f"coal generator: {len(rest)} parts at rest, {len(fire)} of fire, 3 lamps")
 
 
-def energy_cable():
-    source = load("energy_cable")
-    P = "energy_cable_"
-    save(picture(source, "energy_cable.png"), "energy_cable", "cable")
-    save(picture(source, "energy_cable_line.png"), "energy_cable", "line", frametime=2)
-    path = "wrights:block/energy_cable/"
+def energy_cable(name="energy_cable"):
+    """The Energy Cable, and the Resonance Cable, which has the same parts under its own name."""
+    source = load(name)
+    P = name + "_"
+    save(picture(source, name + ".png"), name, "cable")
+    save(picture(source, name + "_line.png"), name, "line", frametime=2)
+    path = f"wrights:block/{name}/"
     keys = {0: "#cable", 1: "#line"}
     plain = {"cable": path + "cable", "particle": path + "cable"}
     block = ASSETS / "models" / "block"
@@ -146,25 +151,25 @@ def energy_cable():
     if len(core) != 1 or len(arm) != 3 or len(arm_on) != 1:
         sys.exit("the cable needs a core, three parts of the north arm and its lit line")
     glow = lambda e: e["name"].startswith(P + "line_")
-    write(block / "energy_cable_core.json", model(plain, [element(e, keys, False) for e in core]))
-    write(block / "energy_cable_arm.json", model(plain, [element(e, keys, glow(e)) for e in arm], parent=None))
-    write(block / "energy_cable_arm_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in arm_on], parent=None))
+    write(block / f"{name}_core.json", model(plain, [element(e, keys, False) for e in core]))
+    write(block / f"{name}_arm.json", model(plain, [element(e, keys, glow(e)) for e in arm], parent=None))
+    write(block / f"{name}_arm_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in arm_on], parent=None))
     turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
-    parts = [{"apply": {"model": "wrights:block/energy_cable_core"}}]
+    parts = [{"apply": {"model": f"wrights:block/{name}_core"}}]
     for side, turn in turns.items():
-        parts.append({"when": {side: "true"}, "apply": {"model": "wrights:block/energy_cable_arm", **turn}})
-        parts.append({"when": {side: "true", "powered": "true"}, "apply": {"model": "wrights:block/energy_cable_arm_on", **turn}})
-    write(ASSETS / "blockstates" / "energy_cable.json", {"multipart": parts})
+        parts.append({"when": {side: "true"}, "apply": {"model": f"wrights:block/{name}_arm", **turn}})
+        parts.append({"when": {side: "true", "powered": "true"}, "apply": {"model": f"wrights:block/{name}_arm_on", **turn}})
+    write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
     # In the hand and in a slot it is a straight piece, drawn larger than a block would be: it is thin.
     big = [1.6, 1.6, 1.6]
-    write(ASSETS / "models" / "item" / "energy_cable.json", model(plain, [element(e, keys, False) for e in whole], display={
+    write(ASSETS / "models" / "item" / f"{name}.json", model(plain, [element(e, keys, False) for e in whole], display={
         "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": big},
         "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": big},
         "ground": {"translation": [0, 2, 0], "scale": [0.6, 0.6, 0.6]},
         "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
         "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]},
         "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]}}))
-    print(f"energy cable: core, arm of {len(arm)} parts, item of {len(whole)}")
+    print(f"{name}: core, arm of {len(arm)} parts, item of {len(whole)}")
 
 
 def solar_panel(tier):
@@ -329,7 +334,46 @@ def beam_link():
     print(f"{name}: {len(foot)} parts of the foot, 2 tips")
 
 
+def crystal_generator_fuels():
+    """What stands on the Crystal Generator's pedestal while it burns amethyst: a cluster of shards, and a small Amethyst Block.
+    Both have the game's own Amethyst Block picture. The shards are tinted, so the renderer can draw them darker; the block is
+    written upright and the renderer stands it on one corner, as its Blockbench file shows it."""
+    amethyst = "minecraft:block/amethyst_block"
+    keys = {0: "#amethyst"}
+    part = ASSETS / "models" / "part"
+    for name, count in (("crystal_generator_shards", 14), ("crystal_generator_amethyst_block", 1)):
+        source = load(name)
+        if len(source["elements"]) != count or source["textures"][0]["name"] != "amethyst_block.png":
+            sys.exit(f"{name}: {len(source['elements'])} parts, and its picture is {source['textures'][0]['name']}")
+        write(part / f"{name}.json", {"textures": {"amethyst": amethyst, "particle": amethyst}, "elements": [element(e, keys, False) for e in source["elements"]]})
+        print(f"{name}: {count} parts")
+
+
+def overdrive_core():
+    """The Overdrive Core, an item: art/models/item/overdrive_core.bbmodel. Parts whose name ends in _glow give their own light."""
+    name = "overdrive_core"
+    source = json.loads((SOURCE.parent / "item" / f"{name}.bbmodel").read_text(encoding="utf-8"))
+    path = ASSETS / "textures" / "item" / "part" / f"{name}.png"
+    picture(source, name + ".png").save(path)
+    keys = {0: "#0"}
+    gem = f"wrights:item/part/{name}"
+    elements = [element(e, keys, e["name"].endswith("_glow")) for e in source["elements"]]
+    show = lambda scale, y=0, turn=(0, 0, 0): {"rotation": list(turn), "translation": [0, y, 0], "scale": [scale] * 3}
+    write(ASSETS / "models" / "item" / f"{name}.json", {"gui_light": "side", "textures": {"0": gem, "particle": gem}, "elements": elements, "display": {
+        "gui": show(1.25, 0, (30, 225, 0)), "ground": show(0.45, 3), "fixed": show(0.9, 0, (0, 180, 0)),
+        "thirdperson_righthand": show(0.45, 2.5, (60, 30, 0)), "thirdperson_lefthand": show(0.45, 2.5, (60, 30, 0)),
+        "firstperson_righthand": show(0.55, 2.5, (0, -30, 0)), "firstperson_lefthand": show(0.55, 2.5, (0, -30, 0))}})
+    print(f"{name}: {len(elements)} parts")
+
+
 if __name__ == "__main__":
+    if ONLY:
+        for wanted in ONLY:
+            {"resonance_cable": lambda: energy_cable("resonance_cable"), "crystal_generator_fuels": crystal_generator_fuels, "overdrive_core": overdrive_core}[wanted]()
+        sys.exit(0)
+    energy_cable("resonance_cable")
+    crystal_generator_fuels()
+    overdrive_core()
     beam_link()
     crystal_generator()
     coal_generator()

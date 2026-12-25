@@ -482,6 +482,81 @@ public final class WrightsGameTestsPower {
         helper.succeed();
     }
 
+    /** A Resonance Cable put down as a player would. */
+    private static void resonance(GameTestHelper helper, BlockPos at) {
+        var pos = helper.absolutePos(at);
+        helper.getLevel().setBlockAndUpdate(pos, Block.updateFromNeighbourShapes(ModBlocks.RESONANCE_CABLE.get().defaultBlockState(), helper.getLevel(), pos));
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aRunOfResonanceCablesCarriesAMillionAndAMixedRunWhatItsWeakestCableDoes(GameTestHelper helper) {
+        helper.assertTrue(ModBlocks.RESONANCE_CABLE.get().transfer() == 1_000_000 && ModBlocks.ENERGY_CABLE.get().transfer() == 10_000,
+                "The cables carry " + ModBlocks.ENERGY_CABLE.get().transfer() + " and " + ModBlocks.RESONANCE_CABLE.get().transfer());
+        resonance(helper, WEST);
+        resonance(helper, AT);
+        var lab = lab(helper, EAST);
+        helper.assertTrue(helper.getBlockState(WEST).getValue(EnergyCableBlock.ARMS.get(Direction.EAST)) && helper.getBlockState(AT).getValue(EnergyCableBlock.ARMS.get(Direction.WEST))
+                && helper.getBlockState(AT).getValue(EnergyCableBlock.ARMS.get(Direction.EAST)), "Resonance Cables do not join each other and the machine");
+        WrightsConfig.RESONANCE_CABLE_TRANSFER.set(900);
+        WrightsConfig.ENERGY_CABLE_TRANSFER.set(300);
+        try {
+            var socket = EnergyCableBlock.socket(helper.getLevel(), helper.absolutePos(WEST), null);
+            helper.assertTrue(socket.receiveEnergy(5_000, true) == 900, "A run of Resonance Cables would take " + socket.receiveEnergy(5_000, true));
+            helper.assertTrue(socket.receiveEnergy(800, false) == 800 && socket.receiveEnergy(5_000, false) == 100 && socket.receiveEnergy(5_000, false) == 0
+                    && lab.power().getEnergyStored() == 900, "More than 900 went through in one tick: " + lab.power().getEnergyStored());
+            // One Energy Cable in the run, joined to the other kind, and the whole run carries what that one does.
+            cable(helper, AT);
+            helper.assertTrue(helper.getBlockState(WEST).getValue(EnergyCableBlock.ARMS.get(Direction.EAST)) && helper.getBlockState(AT).getValue(EnergyCableBlock.ARMS.get(Direction.WEST)),
+                    "The two kinds of cable do not join");
+            helper.runAfterDelay(2, () -> {
+                try {
+                    WrightsConfig.RESONANCE_CABLE_TRANSFER.set(900);
+                    WrightsConfig.ENERGY_CABLE_TRANSFER.set(300);
+                    var mixed = EnergyCableBlock.socket(helper.getLevel(), helper.absolutePos(WEST), null);
+                    int before = lab.power().getEnergyStored();
+                    helper.assertTrue(mixed.receiveEnergy(5_000, true) == 300, "A mixed run would take " + mixed.receiveEnergy(5_000, true));
+                    helper.assertTrue(mixed.receiveEnergy(5_000, false) == 300 && mixed.receiveEnergy(5_000, false) == 0 && lab.power().getEnergyStored() - before == 300,
+                            "Through a mixed run came " + (lab.power().getEnergyStored() - before));
+                } finally {
+                    WrightsConfig.RESONANCE_CABLE_TRANSFER.set(1_000_000);
+                    WrightsConfig.ENERGY_CABLE_TRANSFER.set(10_000);
+                }
+                helper.succeed();
+            });
+        } finally {
+            WrightsConfig.RESONANCE_CABLE_TRANSFER.set(1_000_000);
+            WrightsConfig.ENERGY_CABLE_TRANSFER.set(10_000);
+        }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aResonanceCableDropsItselfAndIsMadeEightAtATime(GameTestHelper helper) {
+        var cable = ModBlocks.RESONANCE_CABLE.get().defaultBlockState();
+        var drops = Block.getDrops(cable, helper.getLevel(), helper.absolutePos(AT), null, null, new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(ModBlocks.RESONANCE_CABLE_ITEM.get()) && cable.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE),
+                "A Resonance Cable dropped " + drops);
+        var recipe = helper.getLevel().getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "resonance_cable"));
+        helper.assertTrue(recipe.isPresent(), "No recipe for the Resonance Cable");
+        ItemStack made = recipe.get().value().getResultItem(helper.getLevel().registryAccess());
+        helper.assertTrue(made.is(ModBlocks.RESONANCE_CABLE_ITEM.get()) && made.getCount() == 8, "The recipe makes " + made);
+        helper.succeed();
+    }
+
+    /** A generator may be set to hold all an int can: the shares are still right, and nothing is made or lost. */
+    @GameTest(template = "test_empty")
+    public static void sharesAreRightWhenABufferHoldsAllAnIntCan(GameTestHelper helper) {
+        var west = lab(helper, WEST);
+        var east = lab(helper, EAST);
+        helper.setBlock(AT, ModBlocks.CRYSTAL_GENERATOR.get());
+        var generator = (com.wrights.power.CrystalGeneratorBlockEntity) helper.getBlockEntity(AT);
+        generator.buffer().set(Integer.MAX_VALUE);
+        com.wrights.power.PowerShare.tick(helper.getLevel(), helper.absolutePos(AT), generator.buffer());
+        long all = (long) generator.buffer().getEnergyStored() + west.power().getEnergyStored() + east.power().getEnergyStored();
+        helper.assertTrue(west.power().getEnergyStored() > 0 && east.power().getEnergyStored() > 0 && all == Integer.MAX_VALUE,
+                "West got " + west.power().getEnergyStored() + ", east " + east.power().getEnergyStored() + ", in all " + all);
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty")
     public static void aRingOfCablesGivesPowerOnce(GameTestHelper helper) {
         BlockPos[] ring = {new BlockPos(0, 1, 0), new BlockPos(1, 1, 0), WEST, AT};

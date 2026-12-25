@@ -190,6 +190,9 @@ public final class ModItems {
     public static final DeferredItem<PartMaterialItem> SWARM_THREAD = material("swarm_thread", new Item.Properties());
     public static final DeferredItem<PartMaterialItem> RESONANCE_CRYSTAL = material("resonance_crystal", new Item.Properties());
 
+    /** Fitted to a Crystal Generator with a right-click, for Resonance Overdrive III ({@code CrystalLevels}). */
+    public static final DeferredItem<OverdriveCoreItem> OVERDRIVE_CORE = ITEMS.register("overdrive_core", () -> new OverdriveCoreItem(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+
     private static DeferredItem<PartMaterialItem> material(String id, Item.Properties properties) {
         return ITEMS.register(id, () -> new PartMaterialItem(properties));
     }

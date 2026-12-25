@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "GRG",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "wrights:energy_cable"
+    },
+    "G": {
+      "item": "wrights:gold_plating"
+    },
+    "R": {
+      "item": "wrights:resonance_crystal"
+    }
+  },
+  "result": {
+    "id": "wrights:resonance_cable",
+    "count": 8
+  }
+}

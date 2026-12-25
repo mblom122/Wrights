@@ -27,12 +27,17 @@ public enum CrystalGeneratorJadeProvider implements IBlockComponentProvider {
         if (!(state.getBlock() instanceof CrystalGeneratorBlock)) {
             return;
         }
-        boolean over = state.getValue(CrystalGeneratorBlock.OVERDRIVE);
-        tooltip.add(state.getValue(CrystalGeneratorBlock.LIT)
-                ? Component.translatable("jade.wrights.crystal_generator_burning", String.format(Locale.ROOT, "%,d", WrightsConfig.crystalGeneratorPerTick(over)))
+        // What a client knows of a generator it has no window open on: what stands on its pedestal, and its core. Its level it is not told.
+        var generator = CrystalGeneratorBlock.at(accessor.getLevel(), accessor.getPosition(), state);
+        var fuel = generator == null ? null : generator.shown();
+        tooltip.add(state.getValue(CrystalGeneratorBlock.LIT) && fuel != null
+                ? Component.translatable("jade.wrights.crystal_generator_burning", Component.translatable(fuel.nameKey()))
                 : Component.translatable("jade.wrights.crystal_generator_idle"));
-        if (over) {
-            tooltip.add(Component.translatable("research.wrights.resonance_overdrive"));
+        if (state.getValue(CrystalGeneratorBlock.OVERDRIVE)) {
+            tooltip.add(Component.translatable("jade.wrights.crystal_generator_overdrive"));
+        }
+        if (generator != null && generator.core()) {
+            tooltip.add(Component.translatable("item.wrights.overdrive_core"));
         }
     }
 

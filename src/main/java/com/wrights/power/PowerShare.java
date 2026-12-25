@@ -64,7 +64,8 @@ public final class PowerShare {
     private static void give(PowerBuffer buffer, List<IEnergyStorage> takers) {
         for (int i = 0; i < takers.size() && buffer.getEnergyStored() > 0; i++) {
             int left = takers.size() - i;
-            int share = (buffer.getEnergyStored() + left - 1) / left;
+            // Rounded up, and never past what an int holds.
+            int share = (buffer.getEnergyStored() - 1) / left + 1;
             buffer.take(takers.get(i).receiveEnergy(share, false));
         }
         for (int i = 0; i < takers.size() - 1 && buffer.getEnergyStored() > 0; i++) {

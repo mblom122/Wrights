@@ -8,7 +8,7 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.core.particles.SimpleParticleType;
 
-/** A splinter of the crystal that burns in a Crystal Generator: it drifts up and out, turns a little, and fades. */
+/** A splinter of the fuel that burns in a Crystal Generator: it drifts up and out, turns a little, and fades. */
 final class SplinterParticle extends TextureSheetParticle {
     private final float spin;
 
@@ -42,6 +42,17 @@ final class SplinterParticle extends TextureSheetParticle {
     @Override
     public ParticleRenderType getRenderType() {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    }
+
+    /** A splinter of amethyst as it is found: the same, in a darker violet. */
+    record Amethyst(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double dx, double dy, double dz) {
+            var splinter = new SplinterParticle(level, x, y, z, dx, dy, dz);
+            splinter.pickSprite(sprites);
+            splinter.setColor(0.62F, 0.42F, 0.86F);
+            return splinter;
+        }
     }
 
     record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {

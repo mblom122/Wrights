@@ -151,6 +151,7 @@ public class WrightsClient {
     @SubscribeEvent
     public static void registerParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(com.wrights.block.ModParticles.CRYSTAL_SPLINTER.get(), SplinterParticle.Provider::new);
+        event.registerSpriteSet(com.wrights.block.ModParticles.AMETHYST_SPLINTER.get(), SplinterParticle.Amethyst::new);
     }
 
     @SubscribeEvent

@@ -92,9 +92,15 @@ public enum ResearchNode {
     /** Carry: a wright lifts a block with everything in it and follows the player. */
     CARRY("carry", Branch.WRIGHTS, 4, Group.TOOLS, 0, 20, FABRICATOR_VECTOR),
 
-    /** The Crystal Generator, which the Advanced Assembler makes, and the research that doubles what it gives. */
+    /**
+     * The Crystal Generator, which the Advanced Assembler makes, and the three levels of Resonance Overdrive that lift what it
+     * gives ({@code CrystalLevels}). The second is saved as "resonance_overdrive", from when it was the only one; the third also
+     * needs an Overdrive Core fitted to the generator.
+     */
     CRYSTAL_GENERATOR("crystal_generator", Branch.POWER, 4, Group.GENERATOR, 4, 24, ADVANCED_ASSEMBLER, CORE_TEMPEST),
-    RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, CRYSTAL_GENERATOR),
+    RESONANCE_OVERDRIVE_1("resonance_overdrive_1", Branch.POWER, 4, Group.GENERATOR, 4, 24, CRYSTAL_GENERATOR),
+    RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, RESONANCE_OVERDRIVE_1),
+    RESONANCE_OVERDRIVE_3("resonance_overdrive_3", Branch.POWER, 5, Group.GENERATOR, 5, 64, RESONANCE_OVERDRIVE, CORE_APEX),
 
     /** Beam Links, which send power without cables, and the research that lets them reach further and carry more. */
     BEAM_LINKS("beam_links", Branch.POWER, 4, Group.GENERATOR, 4, 20, ADVANCED_ASSEMBLER),

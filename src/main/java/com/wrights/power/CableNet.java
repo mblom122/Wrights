@@ -20,7 +20,8 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import com.wrights.WrightsConfig;
 
 /**
- * One run of Energy Cables that touch. It holds no power: what is pushed in at one end is handed to the blocks at its other ends in
+ * One run of Energy Cables and Resonance Cables that touch. It carries each tick what its weakest cable carries: a run of only
+ * Resonance Cables a hundred times what a run with an Energy Cable in it does. It holds no power: what is pushed in at one end is handed to the blocks at its other ends in
  * the same call, and what they do not take is never accepted. So none is lost and none is made, and a ring of cables is only one run.
  */
 public final class CableNet {
@@ -40,6 +41,8 @@ public final class CableNet {
     private final LongArrayList cables = new LongArrayList();
     private final List<End> ends = new ArrayList<>();
     private final long built;
+    /** The kinds of cable in it, so its limit follows the settings without a look at every cable. */
+    private final List<EnergyCableBlock> kinds = new ArrayList<>(2);
     /** The game tick power last went through, and how much has gone through in that tick. */
     private long lastFlow;
     private int moved;
@@ -60,7 +63,11 @@ public final class CableNet {
         while (!open.isEmpty()) {
             BlockPos at = open.poll();
             cables.add(at.asLong());
-            if (level.getBlockState(at).getValue(EnergyCableBlock.POWERED)) {
+            BlockState here = level.getBlockState(at);
+            if (here.getBlock() instanceof EnergyCableBlock kind && !kinds.contains(kind)) {
+                kinds.add(kind);
+            }
+            if (here.getValue(EnergyCableBlock.POWERED)) {
                 // Lit before this was built: it goes dim a while from now, not at once.
                 lastFlow = built;
             }
@@ -97,6 +104,15 @@ public final class CableNet {
         return cables.size();
     }
 
+    /** Forge Energy the run carries each tick: what its weakest kind of cable carries. */
+    public int transfer() {
+        int least = Integer.MAX_VALUE;
+        for (int i = 0; i < kinds.size(); i++) {
+            least = Math.min(least, kinds.get(i).transfer());
+        }
+        return kinds.isEmpty() ? WrightsConfig.energyCableTransfer() : least;
+    }
+
     /** Ticks since power last went through. */
     long idle(long now) {
         return now - lastFlow;
@@ -117,7 +133,7 @@ public final class CableNet {
         }
         long now = level.getGameTime();
         int before = now == lastFlow ? moved : 0;
-        int budget = Math.min(amount, WrightsConfig.energyCableTransfer() - before);
+        int budget = Math.min(amount, transfer() - before);
         if (budget <= 0) {
             return 0;
         }

@@ -97,6 +97,8 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addIngredientInfo(new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.crystal_generator"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.BEAM_LINK_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.beam_link"));
         registration.addIngredientInfo(new ItemStack(ModBlocks.ENERGY_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.energy_cable"));
+        registration.addIngredientInfo(new ItemStack(ModBlocks.RESONANCE_CABLE_ITEM.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.resonance_cable"));
+        registration.addIngredientInfo(new ItemStack(com.wrights.item.ModItems.OVERDRIVE_CORE.get()), VanillaTypes.ITEM_STACK, Component.translatable("jei.wrights.overdrive_core"));
         registration.addIngredientInfo(ModBlocks.SOLAR_PANEL_ITEMS.stream().map(panel -> new ItemStack(panel.get())).toList(), VanillaTypes.ITEM_STACK,
                 Component.translatable("jei.wrights.solar_panel"));
         for (int tier = WrightTier.RANGER; tier <= WrightTier.APEX; tier++) {

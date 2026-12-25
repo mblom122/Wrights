@@ -20,6 +20,7 @@ public final class BlockEntityNbt {
             "Items", "items", "Inventory", "inventory", "Item", "item", "Contents", "contents",
             "Storage", "storage", "Slots", "slots", "Slot", "slot", "Stacks", "stacks",
             "Fuel", "fuel", "BurnTime", "burnTime", "CookTime", "cookTime",
+            "BurnLeft", "BurnTotal", "Burning", "OverdriveCore",
             "Energy", "energy", "EnergyContainer", "energyContainer", "EnergyContainers", "energyContainers",
             "Mana", "mana", "FE", "fe", "Power", "power",
             "Fluid", "fluid", "Fluids", "fluids", "Tank", "tank", "Tanks", "tanks",

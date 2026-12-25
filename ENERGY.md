@@ -70,21 +70,28 @@ Other fuels give by their burn time: a block of coal ten times a coal, a lava bu
 
 ## Crystal Generator
 
-The **Crystal Generator** is the strong generator of the late game. It is two blocks high: a broad ring lying flat over a foot, with a crystal that stands in the middle of the ring. It burns raw amethyst and nothing else.
+The **Crystal Generator** is the strong generator of the late game. It is two blocks high: a broad ring lying flat over a foot, with its fuel standing on a pedestal in the middle of the ring. It burns Amethyst Shards, Amethyst Blocks and Resonance Crystals, and nothing else.
 
-| | Without research | With Resonance Overdrive | Config keys |
-| --- | ---: | ---: | --- |
-| FE per tick | 2,000 | 4,000 | `crystalGeneratorFePerTick`, `resonanceOverdriveFePerTick` |
-| FE from one Amethyst Shard | 1,200,000 | 2,400,000 | `crystalGeneratorFePerShard`, `resonanceOverdriveFePerShard` |
-| One shard lasts | 30 seconds | 30 seconds | |
-| Holds | 400,000 | 800,000 | `crystalGeneratorBufferSeconds` (10) |
+Forge Energy per tick, by fuel and by level of Resonance Overdrive:
 
-- **Fuel.** An Amethyst Shard, or an Amethyst Block, which counts as 4 shards (`crystalGeneratorBlockShards`). The fuel slot holds one stack. Hoppers and pipes fill it from every side of both blocks, and take nothing out. At full speed one generator burns 120 shards an hour.
-- **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new shard.
-- **Power out.** It gives its power out through the four outlets on the sides of its lower block, through its bottom, and through the seat on its lid. The sides of the upper block are closed.
-- **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive is a project of the Apex age and needs Crystal Generator. The overdrive follows the player who placed the generator.
-- **What you see.** While it burns the crystal turns and glows, the inside of the ring pulses, a ring of violet plasma runs round the crystal, and it hums. With Resonance Overdrive it turns faster and glows stronger. When it has nothing to burn the crystal is still and dim. It gives light while it burns.
+| | Amethyst (shard or block) | Resonance Crystal | Holds | Config keys |
+| --- | ---: | ---: | ---: | --- |
+| Without research | 2,000 | 10,000 | 2,000,000 | `crystalGeneratorFePerTick`, `crystalGeneratorCrystalFePerTick` |
+| Resonance Overdrive I | 5,000 | 25,000 | 5,000,000 | `resonanceOverdrive1FePerTick`, `resonanceOverdrive1CrystalFePerTick` |
+| Resonance Overdrive II | 20,000 | 100,000 | 20,000,000 | `resonanceOverdriveFePerTick`, `resonanceOverdrive2CrystalFePerTick` |
+| Resonance Overdrive III | 100,000 | 500,000 | 100,000,000 | `resonanceOverdrive3FePerTick`, `resonanceOverdrive3CrystalFePerTick` |
+
+- **How long a piece burns** is the same at every level: an Amethyst Shard 30 seconds (`crystalGeneratorShardSeconds`), an Amethyst Block as long as 4 shards, 2 minutes (`crystalGeneratorBlockShards`), a Resonance Crystal 2 minutes (`crystalGeneratorCrystalSeconds`). So a shard is worth 1,200,000 FE without research and 60,000,000 at level III, and a Resonance Crystal 24,000,000 without research and 1,200,000,000 at level III.
+- **It holds** what it makes from Resonance Crystals in ten seconds at its level (`crystalGeneratorBufferSeconds`).
+- **Fuel.** The fuel slot holds one stack of one fuel. Hoppers and pipes fill it from every side of both blocks, and take nothing out. The piece that burns is always burnt out, at its own rate, before the next is lit, also when the next is another fuel.
+- **It wastes nothing.** When nothing takes its power and it is full, it stops and lights no new piece.
+- **Power out.** It gives its power out through the four outlets on the sides of its lower block, through its bottom, and through the seat on its lid. The sides of the upper block are closed. An Energy Cable carries 10,000 FE per tick, so from Resonance Overdrive II on, or with Resonance Crystals, use Resonance Cables or Beam Links.
+- **Research.** Crystal Generator is a project of the Tempest age in the Power part of the research map, and needs the Advanced Assembler and the Tempest Power Core, which its recipe takes. Resonance Overdrive I is a project of the Tempest age (24 samples) and needs Crystal Generator. Resonance Overdrive II is of the Apex age (40 samples) and needs I. Resonance Overdrive III is of the Apex age (64 samples) and needs II and the Apex Power Core. The level follows the player who placed the generator. Someone who researched Resonance Overdrive before it had three levels has level II, and keeps it.
+- **Overdrive Core.** Level III also needs an Overdrive Core fitted to the generator: right-click the generator with it, once. Without it the generator stays at level II, and its window says so. The core comes off when the generator is broken. It is made in the Advanced Assembler, after Resonance Overdrive III, from 1 Apex Power Core, 4 Resonance Crystal and 1 Nether Star.
+- **What you see.** The fuel stands still on the pedestal: a cluster of dark amethyst shards, a small Amethyst Block on one corner, or a Resonance Crystal. While it burns it glows and a white wave rises through it, the ring turns round it, a ring of violet plasma runs inside the ring, four claws shoot thin lasers down on it, a pulse of light runs up the strips on the arms, and it hums. A Resonance Crystal is brighter than amethyst, with a pale heart. With Resonance Overdrive everything is faster and stronger. With fuel but nothing to do, the next piece stands there unlit; an empty generator's pedestal is bare. It gives light while it burns.
+- **The window** names the fuel that burns and the time it has left, and writes large numbers short: 20M is 20,000,000 and 1.2G is 1,200,000,000.
 - **Recipe.** It is made in the Advanced Assembler from 4 Obsidian Plating, 2 Resonance Crystal, 4 Lift Coil and 1 Tempest Power Core.
+- **Settings from before the three levels.** `crystalGeneratorFePerShard` and `resonanceOverdriveFePerShard` are no longer read: what a piece gives is its rate times the time it burns. A server that still had the old 4,000 in `resonanceOverdriveFePerTick` gets the new 20,000 once; a number you chose yourself stays.
 
 ## Solar Panels
 
@@ -119,6 +126,10 @@ An **Energy Cable** carries Forge Energy. It needs no research. Craft 6 from 2 C
 A run of cables holds no power. What goes in at one end is handed to the machines at the other ends in the same tick, in equal shares, and what they cannot take is never accepted. So nothing is lost on the way, whatever the length. A run moves up to 10,000 FE per tick in all (`energyCableTransfer`). A run can be up to 4,096 cables; more than that are left out. Loops are fine.
 
 The line along a cable pulses while power goes through it, and is steady and dim two seconds after the power stops.
+
+### Resonance Cable
+
+A **Resonance Cable** is the same thin cable for the late game: a run of only Resonance Cables moves up to 1,000,000 FE per tick in all (`resonanceCableTransfer`). It has white rings with a violet stud and a violet line, where the Energy Cable's line is cyan. It joins to Energy Cables too, and a run with both kinds in it moves what an Energy Cable does, so keep a strong line pure. It is opened by Resonance Overdrive I. Craft 8 from 8 Energy Cables round the edge, with 2 Gold Plating and 1 Resonance Crystal through the middle.
 
 ## Beam Link
 

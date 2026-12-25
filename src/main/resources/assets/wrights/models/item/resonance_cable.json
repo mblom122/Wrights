@@ -1,0 +1,503 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "cable": "wrights:block/resonance_cable/cable",
+  "particle": "wrights:block/resonance_cable/cable"
+ },
+ "elements": [
+  {
+   "name": "resonance_cable_core",
+   "from": [
+    6.8,
+    6.8,
+    6.8
+   ],
+   "to": [
+    9.2,
+    9.2,
+    9.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "east": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "south": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "up": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "down": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_rod_north",
+   "from": [
+    7,
+    7,
+    0
+   ],
+   "to": [
+    9,
+    9,
+    6.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5625,
+      0.0625,
+      0.9375,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "east": {
+     "uv": [
+      1,
+      0.0625,
+      2.25,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      1,
+      0.0625,
+      2.25,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "up": {
+     "uv": [
+      2.3125,
+      0.0625,
+      2.6875,
+      1.3125
+     ],
+     "texture": "#cable"
+    },
+    "down": {
+     "uv": [
+      2.3125,
+      0.0625,
+      2.6875,
+      1.3125
+     ],
+     "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_band_north",
+   "from": [
+    6.8,
+    6.8,
+    2.4
+   ],
+   "to": [
+    9.2,
+    9.2,
+    4.4
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "east": {
+     "uv": [
+      2.75,
+      0.0625,
+      3.125,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "south": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      2.75,
+      0.0625,
+      3.125,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "up": {
+     "uv": [
+      3.1875,
+      0.0625,
+      3.625,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "down": {
+     "uv": [
+      3.1875,
+      0.0625,
+      3.625,
+      0.4375
+     ],
+     "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_line_north",
+   "from": [
+    6.85,
+    7.7,
+    0
+   ],
+   "to": [
+    9.15,
+    8.3,
+    6.8
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      3.6875,
+      0.0625,
+      4.9375,
+      0.1875
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      3.6875,
+      0.0625,
+      4.9375,
+      0.1875
+     ],
+     "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_rod_south",
+   "from": [
+    7,
+    7,
+    9.2
+   ],
+   "to": [
+    9,
+    9,
+    16
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      1,
+      0.0625,
+      2.25,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "south": {
+     "uv": [
+      0.5625,
+      0.0625,
+      0.9375,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      1,
+      0.0625,
+      2.25,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "up": {
+     "uv": [
+      2.3125,
+      0.0625,
+      2.6875,
+      1.3125
+     ],
+     "texture": "#cable"
+    },
+    "down": {
+     "uv": [
+      2.3125,
+      0.0625,
+      2.6875,
+      1.3125
+     ],
+     "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_band_south",
+   "from": [
+    6.8,
+    6.8,
+    11.6
+   ],
+   "to": [
+    9.2,
+    9.2,
+    13.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "east": {
+     "uv": [
+      2.75,
+      0.0625,
+      3.125,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "south": {
+     "uv": [
+      0.0625,
+      0.0625,
+      0.5,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      2.75,
+      0.0625,
+      3.125,
+      0.5
+     ],
+     "texture": "#cable"
+    },
+    "up": {
+     "uv": [
+      3.1875,
+      0.0625,
+      3.625,
+      0.4375
+     ],
+     "texture": "#cable"
+    },
+    "down": {
+     "uv": [
+      3.1875,
+      0.0625,
+      3.625,
+      0.4375
+     ],
+     "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_line_south",
+   "from": [
+    6.85,
+    7.7,
+    9.2
+   ],
+   "to": [
+    9.15,
+    8.3,
+    16
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      3.6875,
+      0.0625,
+      4.9375,
+      0.1875
+     ],
+     "texture": "#cable"
+    },
+    "west": {
+     "uv": [
+      3.6875,
+      0.0625,
+      4.9375,
+      0.1875
+     ],
+     "texture": "#cable"
+    }
+   }
+  }
+ ],
+ "display": {
+  "gui": {
+   "rotation": [
+    30,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1.6,
+    1.6,
+    1.6
+   ]
+  },
+  "fixed": {
+   "rotation": [
+    0,
+    90,
+    0
+   ],
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1.6,
+    1.6,
+    1.6
+   ]
+  },
+  "ground": {
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    75,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    3,
+    0
+   ],
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    3,
+    0
+   ],
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  }
+ }
+}

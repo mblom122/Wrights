@@ -257,7 +257,7 @@ public final class WrightsGameTestsParts {
     @GameTest(template = "test_empty")
     public static void noComponentIsNeededBeforeTheAssembler(GameTestHelper helper) {
         List<Item> components = AssemblerRecipe.all(helper.getLevel()).stream().filter(each -> each.maker() == AssemblerRecipe.Maker.ADVANCED).map(each -> each.makes().getItem()).toList();
-        helper.assertTrue(components.size() == 13, "Components: " + components);
+        helper.assertTrue(components.size() == 14, "Components: " + components);
         Set<Item> before = new LinkedHashSet<>();
         walk(helper, com.wrights.block.ModBlocks.ADVANCED_ASSEMBLER_ITEM.get(), new LinkedHashSet<>(), before);
         walk(helper, item("research_sample_tempest"), new LinkedHashSet<>(), before);

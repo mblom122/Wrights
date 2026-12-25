@@ -41,7 +41,7 @@ import com.wrights.power.EnergyCableBlock;
 import com.wrights.power.PowerJoint;
 
 /**
- * Draws the Energy Cable on into the machine beside it, and the Beam Link down into the one it sits on, as {@link PowerJoint} says.
+ * Draws the Energy Cable and the Resonance Cable on into the machine beside it, and the Beam Link down into the one it sits on, as {@link PowerJoint} says.
  * What is drawn follows the block next to it, so there is no block state for it, and nothing to save or send.
  */
 final class JointModels {
@@ -54,22 +54,28 @@ final class JointModels {
 
     static void wrap(ModelEvent.ModifyBakingResult event) {
         ResourceLocation cable = ModBlocks.ENERGY_CABLE.getId();
+        ResourceLocation strong = ModBlocks.RESONANCE_CABLE.getId();
         ResourceLocation link = ModBlocks.BEAM_LINK.getId();
-        Pictures pictures = new Pictures(event.getTextureGetter().apply(picture("cable")), event.getTextureGetter().apply(picture("line")));
+        Pictures pictures = pictures(event, "energy_cable");
+        Pictures violet = pictures(event, "resonance_cable");
         event.getModels().replaceAll((at, model) -> {
             // The model in the hand and in a slot stays as it is.
             if (at.variant().equals("inventory") || at.variant().equals("standalone")) {
                 return model;
             }
-            return at.id().equals(cable) ? new Cable(model, pictures) : at.id().equals(link) ? new Link(model, pictures) : model;
+            return at.id().equals(cable) ? new Cable(model, pictures) : at.id().equals(strong) ? new Cable(model, violet) : at.id().equals(link) ? new Link(model, pictures) : model;
         });
     }
 
-    private static Material picture(String name) {
-        return new Material(TextureAtlas.LOCATION_BLOCKS, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "block/energy_cable/" + name));
+    private static Pictures pictures(ModelEvent.ModifyBakingResult event, String cable) {
+        return new Pictures(event.getTextureGetter().apply(picture(cable + "/cable")), event.getTextureGetter().apply(picture(cable + "/line")));
     }
 
-    /** The cable's own picture and the one of its lit line. */
+    private static Material picture(String name) {
+        return new Material(TextureAtlas.LOCATION_BLOCKS, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "block/" + name));
+    }
+
+    /** A cable's own picture and the one of its lit line. */
     private record Pictures(TextureAtlasSprite cable, TextureAtlasSprite line) {
     }
 

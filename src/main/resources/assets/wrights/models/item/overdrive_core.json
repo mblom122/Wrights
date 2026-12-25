@@ -1,0 +1,1588 @@
+{
+ "gui_light": "side",
+ "textures": {
+  "0": "wrights:item/part/overdrive_core",
+  "particle": "wrights:item/part/overdrive_core"
+ },
+ "elements": [
+  {
+   "name": "overdrive_core_base_1",
+   "from": [
+    4.4,
+    2.6,
+    5.6
+   ],
+   "to": [
+    11.6,
+    3.8,
+    10.4
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_base_2",
+   "from": [
+    5.6,
+    2.6,
+    4.4
+   ],
+   "to": [
+    10.4,
+    3.8,
+    11.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_base_rim",
+   "from": [
+    5,
+    3.8,
+    5
+   ],
+   "to": [
+    11,
+    4.2,
+    11
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4,
+      0,
+      8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4,
+      0,
+      8,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_top_1",
+   "from": [
+    4.4,
+    12.2,
+    5.6
+   ],
+   "to": [
+    11.6,
+    13.4,
+    10.4
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_top_2",
+   "from": [
+    5.6,
+    12.2,
+    4.4
+   ],
+   "to": [
+    10.4,
+    13.4,
+    11.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1.2
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_top_rim",
+   "from": [
+    5,
+    11.8,
+    5
+   ],
+   "to": [
+    11,
+    12.2,
+    11
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4,
+      0,
+      8,
+      0.4
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4,
+      0,
+      8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4,
+      0,
+      8,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_post_1",
+   "from": [
+    5,
+    4.2,
+    5
+   ],
+   "to": [
+    5.8,
+    11.8,
+    5.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_post_2",
+   "from": [
+    10.2,
+    4.2,
+    5
+   ],
+   "to": [
+    11,
+    11.8,
+    5.8
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_post_3",
+   "from": [
+    5,
+    4.2,
+    10.2
+   ],
+   "to": [
+    5.8,
+    11.8,
+    11
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_post_4",
+   "from": [
+    10.2,
+    4.2,
+    10.2
+   ],
+   "to": [
+    11,
+    11.8,
+    11
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      4
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      4,
+      0,
+      4.8,
+      0.8
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_band_1",
+   "from": [
+    5.8,
+    7.5,
+    5.1
+   ],
+   "to": [
+    10.2,
+    8.5,
+    5.7
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      0.6
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      0.6
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_band_2",
+   "from": [
+    5.8,
+    7.5,
+    10.3
+   ],
+   "to": [
+    10.2,
+    8.5,
+    10.9
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      0.6
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      0.6
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_band_3",
+   "from": [
+    5.1,
+    7.5,
+    5.8
+   ],
+   "to": [
+    5.7,
+    8.5,
+    10.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_band_4",
+   "from": [
+    10.3,
+    7.5,
+    5.8
+   ],
+   "to": [
+    10.9,
+    8.5,
+    10.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      1
+     ],
+     "texture": "#0"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#0"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      4
+     ],
+     "texture": "#0"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      0.6,
+      4
+     ],
+     "texture": "#0"
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_crystal_glow",
+   "from": [
+    6.8,
+    4.2,
+    6.8
+   ],
+   "to": [
+    9.2,
+    11.8,
+    9.2
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      8,
+      0,
+      10.4,
+      4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      8,
+      0,
+      10.4,
+      4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      8,
+      0,
+      10.4,
+      4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      8,
+      0,
+      10.4,
+      4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      8,
+      0,
+      10.4,
+      2.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      8,
+      0,
+      10.4,
+      2.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_crystal_heart_glow",
+   "from": [
+    6.5,
+    6.9,
+    6.5
+   ],
+   "to": [
+    9.5,
+    9.1,
+    9.5
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      12,
+      0,
+      15,
+      2.2
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      12,
+      0,
+      15,
+      2.2
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      12,
+      0,
+      15,
+      2.2
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      12,
+      0,
+      15,
+      2.2
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      12,
+      0,
+      15,
+      3
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      12,
+      0,
+      15,
+      3
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_star_1_glow",
+   "from": [
+    7.3,
+    13.4,
+    7.3
+   ],
+   "to": [
+    8.7,
+    14,
+    8.7
+   ],
+   "rotation": {
+    "angle": 45,
+    "axis": "y",
+    "origin": [
+     8,
+     13.7,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      12,
+      0,
+      13.4,
+      0.6
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      12,
+      0,
+      13.4,
+      0.6
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      12,
+      0,
+      13.4,
+      0.6
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      12,
+      0,
+      13.4,
+      0.6
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      12,
+      0,
+      13.4,
+      1.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      12,
+      0,
+      13.4,
+      1.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_star_2_glow",
+   "from": [
+    6.4,
+    13.4,
+    7.7
+   ],
+   "to": [
+    9.6,
+    13.8,
+    8.3
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      12,
+      0,
+      15.2,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      12,
+      0,
+      12.6,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      12,
+      0,
+      15.2,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      12,
+      0,
+      12.6,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      12,
+      0,
+      15.2,
+      0.6
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      12,
+      0,
+      15.2,
+      0.6
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "overdrive_core_star_3_glow",
+   "from": [
+    7.7,
+    13.4,
+    6.4
+   ],
+   "to": [
+    8.3,
+    13.8,
+    9.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      12,
+      0,
+      12.6,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      12,
+      0,
+      15.2,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      12,
+      0,
+      12.6,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      12,
+      0,
+      15.2,
+      0.4
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      12,
+      0,
+      12.6,
+      3.2
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      12,
+      0,
+      12.6,
+      3.2
+     ],
+     "texture": "#0",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  }
+ ],
+ "display": {
+  "gui": {
+   "rotation": [
+    30,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1.25,
+    1.25,
+    1.25
+   ]
+  },
+  "ground": {
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "translation": [
+    0,
+    3,
+    0
+   ],
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "fixed": {
+   "rotation": [
+    0,
+    180,
+    0
+   ],
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    0.9,
+    0.9,
+    0.9
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    60,
+    30,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "thirdperson_lefthand": {
+   "rotation": [
+    60,
+    30,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    -30,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.55,
+    0.55,
+    0.55
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    -30,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.55,
+    0.55,
+    0.55
+   ]
+  }
+ }
+}

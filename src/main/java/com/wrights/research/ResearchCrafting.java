@@ -58,6 +58,12 @@ public final class ResearchCrafting {
         if (item == com.wrights.block.ModBlocks.CRYSTAL_GENERATOR_ITEM.get()) {
             return ResearchNode.CRYSTAL_GENERATOR;
         }
+        if (item == com.wrights.block.ModBlocks.RESONANCE_CABLE_ITEM.get()) {
+            return ResearchNode.RESONANCE_OVERDRIVE_1;
+        }
+        if (item == ModItems.OVERDRIVE_CORE.get()) {
+            return ResearchNode.RESONANCE_OVERDRIVE_3;
+        }
         if (item instanceof net.minecraft.world.item.BlockItem block && block.getBlock() instanceof com.wrights.power.SolarPanelBlock panel) {
             return switch (panel.tier()) {
                 case SCOUT -> ResearchNode.SOLAR;

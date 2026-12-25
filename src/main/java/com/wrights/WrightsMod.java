@@ -150,7 +150,7 @@ public class WrightsMod {
         event.registerBlock(
                 Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, be, side) -> com.wrights.power.EnergyCableBlock.socket(level, pos, side),
-                ModBlocks.ENERGY_CABLE.get());
+                ModBlocks.ENERGY_CABLE.get(), ModBlocks.RESONANCE_CABLE.get());
         event.registerItem(
                 Capabilities.EnergyStorage.ITEM,
                 (stack, context) -> com.wrights.energy.PortEnergy.itemStorage(stack),

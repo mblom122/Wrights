@@ -44,8 +44,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import com.wrights.block.ModBlockEntities;
 
 /**
- * The late generator: a broad ring that turns, lying flat over a foot, two blocks high, that burns raw amethyst into Forge Energy
- * round a crystal that stands in its middle. Four claws stand still round the ring and reach in over the crystal. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
+ * The late generator: a broad ring that turns, lying flat over a foot, two blocks high, that burns amethyst and
+ * Resonance Crystals into Forge Energy. Its fuel stands in the middle of the ring. Four claws stand still round the ring and reach in over the crystal. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
  * power on to the lower one.
  */
 public class CrystalGeneratorBlock extends BaseEntityBlock {
@@ -54,7 +54,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
-    /** Whether its owner has the Resonance Overdrive research. */
+    /** Whether it burns with any level of Resonance Overdrive. */
     public static final BooleanProperty OVERDRIVE = BooleanProperty.create("overdrive");
 
     // One shape for both blocks, so it outlines and collides as one machine: the foot, the pedestal, the room the ring turns in,
@@ -207,6 +207,31 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
                 : createTickerHelper(type, ModBlockEntities.CRYSTAL_GENERATOR.get(), CrystalGeneratorBlockEntity::serverTick);
     }
 
+    /** An Overdrive Core in the hand is fitted to it, once. Everything else opens its window. */
+    @Override
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+            net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (!stack.is(com.wrights.item.ModItems.OVERDRIVE_CORE.get())) {
+            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        CrystalGeneratorBlockEntity generator = at(level, pos, state);
+        if (generator == null) {
+            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level.isClientSide) {
+            return net.minecraft.world.ItemInteractionResult.SUCCESS;
+        }
+        generator.claim(player);
+        if (!generator.fitCore()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted_already"), true);
+            return net.minecraft.world.ItemInteractionResult.CONSUME;
+        }
+        stack.consume(1, player);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 1.4F);
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted"), true);
+        return net.minecraft.world.ItemInteractionResult.CONSUME;
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         CrystalGeneratorBlockEntity generator = at(level, pos, state);
@@ -238,6 +263,10 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock()) && !isUpper(state)) {
             if (level.getBlockEntity(pos) instanceof CrystalGeneratorBlockEntity generator) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), generator.fuel().getStackInSlot(0));
+                if (generator.core()) {
+                    // The fitted core comes off with it.
+                    Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(com.wrights.item.ModItems.OVERDRIVE_CORE.get()));
+                }
             }
             level.updateNeighbourForOutputSignal(pos, this);
         }

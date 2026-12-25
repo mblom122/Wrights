@@ -12,12 +12,13 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import com.wrights.WrightsConfig;
 import com.wrights.menu.CoalGeneratorMenu;
 import com.wrights.menu.CrystalGeneratorMenu;
 import com.wrights.power.StatusRoom;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlockEntity;
+import com.wrights.power.CrystalLevels;
+import com.wrights.power.CrystalText;
 
 /** The window of a Crystal Generator. */
 public class CrystalGeneratorScreen extends PixelContainerScreen<CrystalGeneratorMenu> {
@@ -83,7 +84,17 @@ public class CrystalGeneratorScreen extends PixelContainerScreen<CrystalGenerato
         }
     }
 
-    /** The fuel that burns now, what it makes and what it waits for. */
+    /** The fuel the numbers are about: the one that burns, else the one in the slot, else amethyst. */
+    private CrystalFuel.Kind fuel() {
+        CrystalFuel.Kind burning = menu.burning();
+        if (burning != null) {
+            return burning;
+        }
+        CrystalFuel.Kind next = CrystalFuel.kind(menu.fuelSlot().getItem());
+        return next != null ? next : CrystalFuel.Kind.SHARD;
+    }
+
+    /** The fuel that burns now, what it makes, how long it has left and what the generator waits for. */
     private void fire(HoloDraw draw) {
         Slot slot = menu.fuelSlot();
         if (!slot.hasItem()) {
@@ -102,14 +113,14 @@ public class CrystalGeneratorScreen extends PixelContainerScreen<CrystalGenerato
         float from = leftPos + CoalGeneratorMenu.FUEL_X + 24;
         float room = imageWidth - 9 - (from - leftPos);
         float y = topPos + CoalGeneratorMenu.FUEL_Y;
-        boolean over = menu.overdrive();
-        Component makes = text("makes", number(WrightsConfig.crystalGeneratorPerTick(over)));
+        CrystalFuel.Kind fuel = fuel();
+        Component makes = text("makes", number(CrystalLevels.perTick(fuel, menu.level())));
         draw.text(makes, from, y, room, 1F, burning ? HoloStyle.TEXT : HoloStyle.MUTED);
         draw.bar(from, y + 10, room, 6, 10, menu.burn(), burning ? FIRE : WARNING);
         draw.graphics.flush();
         float lineY = y + StatusRoom.FIRST_LINE;
         Component says = switch (state) {
-            case BURNING -> text("burning", number(WrightsConfig.crystalGeneratorPerShard(over)));
+            case BURNING -> text("burning", Component.translatable(fuel.nameKey()), CrystalText.time(menu.seconds()));
             case FULL -> text("full");
             case OFF -> text("off");
             case NO_FUEL -> text("no_fuel");
@@ -121,16 +132,17 @@ public class CrystalGeneratorScreen extends PixelContainerScreen<CrystalGenerato
         }
     }
 
-    /** What it holds until a block beside it takes it. */
+    /** What it holds until a block beside it takes it, and its level: or that Resonance Overdrive III waits for an Overdrive Core. */
     private void power(HoloDraw draw) {
         float y = topPos + CoalGeneratorMenu.POWER_Y;
         float room = imageWidth - 18;
-        int capacity = WrightsConfig.crystalGeneratorCapacity(menu.overdrive());
+        int capacity = CrystalLevels.capacity(menu.level());
         int stored = Math.min(capacity, menu.energy());
-        Component research = menu.overdrive() ? Component.translatable("research.wrights.resonance_overdrive") : text("level_none");
-        float wide = draw.font.width(research) * 0.8F;
-        draw.text(text("stored", number(stored), number(capacity)), leftPos + 9, y, room - wide - 4, 0.8F, HoloStyle.TEXT);
-        draw.text(research, leftPos + 9 + room - wide, y, wide + 1, 0.8F, HoloStyle.MUTED);
+        boolean missing = menu.coreMissing();
+        Component level = text(missing ? "core_missing" : "level_" + menu.level());
+        float wide = draw.font.width(level) * 0.8F;
+        draw.text(text("stored", CrystalText.compact(stored), CrystalText.compact(capacity)), leftPos + 9, y, room - wide - 4, 0.8F, HoloStyle.TEXT);
+        draw.text(level, leftPos + 9 + room - wide, y, wide + 1, 0.8F, missing ? WARNING : HoloStyle.MUTED);
         draw.bar(leftPos + 9, y + 9, room, 5, 20, (float) stored / capacity, HoloStyle.CYAN);
     }
 }

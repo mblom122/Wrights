@@ -56,6 +56,12 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> ENERGY_CABLE_ITEM = ModItems.ITEMS.register("energy_cable",
             () -> new BlockItem(ENERGY_CABLE.get(), new Item.Properties()));
 
+    /** The cable of the late game: as an Energy Cable, and a run of only these carries a hundred times as much. */
+    public static final DeferredBlock<com.wrights.power.ResonanceCableBlock> RESONANCE_CABLE = BLOCKS.register("resonance_cable",
+            () -> new com.wrights.power.ResonanceCableBlock(BlockBehaviour.Properties.of()));
+    public static final DeferredItem<BlockItem> RESONANCE_CABLE_ITEM = ModItems.ITEMS.register("resonance_cable",
+            () -> new BlockItem(RESONANCE_CABLE.get(), new Item.Properties()));
+
     public static final DeferredBlock<com.wrights.power.CrystalGeneratorBlock> CRYSTAL_GENERATOR = BLOCKS.register("crystal_generator",
             () -> new com.wrights.power.CrystalGeneratorBlock(BlockBehaviour.Properties.of()));
     public static final DeferredItem<BlockItem> CRYSTAL_GENERATOR_ITEM = ModItems.ITEMS.register("crystal_generator",

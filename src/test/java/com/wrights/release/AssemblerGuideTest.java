@@ -112,7 +112,7 @@ class AssemblerGuideTest {
     void theHelpNamesWhatOnlyAnAssemblerMakes() {
         Set<String> only = new TreeSet<>(assembler.keySet());
         only.removeAll(table.keySet());
-        Set<String> expected = new TreeSet<>(Set.of("obsidian_plating", "netherite_plating", "fusion_core_module", "carry_module", "crystal_generator"));
+        Set<String> expected = new TreeSet<>(Set.of("obsidian_plating", "netherite_plating", "fusion_core_module", "carry_module", "crystal_generator", "overdrive_core"));
         for (String part : List.of("chassis", "rotor", "fabricator", "core")) {
             for (int tier = 2; tier <= 5; tier++) {
                 expected.add(part + "_mk" + tier);

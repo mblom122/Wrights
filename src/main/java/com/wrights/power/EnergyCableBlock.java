@@ -47,7 +47,11 @@ public class EnergyCableBlock extends Block {
     private static final IEnergyStorage DRAWN = new Socket(null, null, null);
 
     public EnergyCableBlock(Properties properties) {
-        super(properties.strength(0.8F, 3.0F).sound(SoundType.COPPER).mapColor(MapColor.COLOR_GRAY).noOcclusion());
+        this(properties, MapColor.COLOR_GRAY);
+    }
+
+    protected EnergyCableBlock(Properties properties, MapColor colour) {
+        super(properties.strength(0.8F, 3.0F).sound(SoundType.COPPER).mapColor(colour).noOcclusion());
         BlockState state = stateDefinition.any().setValue(POWERED, false);
         for (BooleanProperty arm : ARMS.values()) {
             state = state.setValue(arm, false);
@@ -73,6 +77,11 @@ public class EnergyCableBlock extends Block {
             all[mask] = shape.optimize();
         }
         return all;
+    }
+
+    /** Forge Energy a run of only this kind of cable carries each tick. A run of more than one kind carries what its weakest carries. */
+    public int transfer() {
+        return WrightsConfig.energyCableTransfer();
     }
 
     @Override
@@ -194,7 +203,7 @@ public class EnergyCableBlock extends Block {
 
         @Override
         public int getMaxEnergyStored() {
-            return WrightsConfig.energyCableTransfer();
+            return level != null && pos != null && level.getBlockState(pos).getBlock() instanceof EnergyCableBlock cable ? cable.transfer() : WrightsConfig.energyCableTransfer();
         }
 
         @Override

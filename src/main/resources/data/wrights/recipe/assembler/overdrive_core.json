@@ -1,0 +1,23 @@
+{
+  "type": "wrights:advanced_assembler",
+  "assembler": "advanced",
+  "tier": 5,
+  "ingredients": [
+    {
+      "id": "wrights:core_mk5",
+      "count": 1
+    },
+    {
+      "id": "wrights:resonance_crystal",
+      "count": 4
+    },
+    {
+      "id": "minecraft:nether_star",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "wrights:overdrive_core",
+    "count": 1
+  }
+}

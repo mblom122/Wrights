@@ -14,6 +14,8 @@ import com.wrights.util.Messages;
 
 public final class WrightsConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    /** The most a Crystal Generator can be set to make in a tick. What a fuel item gives in all is counted in a long. */
+    private static final int CRYSTAL_RATE_MOST = 10_000_000;
 
     public static final ModConfigSpec.IntValue MAX_WRIGHTS_PER_JOB = BUILDER
             .comment(
@@ -522,23 +524,45 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue ENERGY_CABLE_TRANSFER = BUILDER
             .comment("Forge Energy one run of Energy Cables carries each tick.")
             .defineInRange("energyCableTransfer", 10_000, 1, 1_000_000_000);
+    public static final ModConfigSpec.IntValue RESONANCE_CABLE_TRANSFER = BUILDER
+            .comment("Forge Energy one run of only Resonance Cables carries each tick. A run with an Energy Cable in it carries energyCableTransfer.")
+            .defineInRange("resonanceCableTransfer", 1_000_000, 1, 1_000_000_000);
     public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_FE_PER_TICK = BUILDER
-            .comment("Forge Energy per tick a Crystal Generator makes while it burns amethyst. 0 switches it off.")
-            .defineInRange("crystalGeneratorFePerTick", 2_000, 0, 1_000_000);
-    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_FE_PER_SHARD = BUILDER
-            .comment("Forge Energy a Crystal Generator gets from one Amethyst Shard. With the two defaults a shard burns for 30 seconds.")
-            .defineInRange("crystalGeneratorFePerShard", 1_200_000, 1, 1_000_000_000);
+            .comment(
+                    "Forge Energy per tick a Crystal Generator makes while it burns amethyst (shards or blocks). 0 switches it off.",
+                    "What a fuel item gives in all is this times the time it burns, so no setting holds that number.")
+            .defineInRange("crystalGeneratorFePerTick", 2_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_1_FE_PER_TICK = BUILDER
+            .comment("The same with Resonance Overdrive I, II and III. III also needs an Overdrive Core fitted to the generator.")
+            .defineInRange("resonanceOverdrive1FePerTick", 5_000, 0, CRYSTAL_RATE_MOST);
     public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_FE_PER_TICK = BUILDER
-            .comment("The same two for a Crystal Generator whose owner has the Resonance Overdrive research.")
-            .defineInRange("resonanceOverdriveFePerTick", 4_000, 0, 1_000_000);
-    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_FE_PER_SHARD = BUILDER
-            .defineInRange("resonanceOverdriveFePerShard", 2_400_000, 1, 1_000_000_000);
+            .defineInRange("resonanceOverdriveFePerTick", 20_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_3_FE_PER_TICK = BUILDER
+            .defineInRange("resonanceOverdrive3FePerTick", 100_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_CRYSTAL_FE_PER_TICK = BUILDER
+            .comment("Forge Energy per tick a Crystal Generator makes while it burns a Resonance Crystal: without research, and with Resonance Overdrive I, II and III.")
+            .defineInRange("crystalGeneratorCrystalFePerTick", 10_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_1_CRYSTAL_FE_PER_TICK = BUILDER
+            .defineInRange("resonanceOverdrive1CrystalFePerTick", 25_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_2_CRYSTAL_FE_PER_TICK = BUILDER
+            .defineInRange("resonanceOverdrive2CrystalFePerTick", 100_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_3_CRYSTAL_FE_PER_TICK = BUILDER
+            .defineInRange("resonanceOverdrive3CrystalFePerTick", 500_000, 0, CRYSTAL_RATE_MOST);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_SHARD_SECONDS = BUILDER
+            .comment("Seconds one Amethyst Shard burns in a Crystal Generator, at every level.")
+            .defineInRange("crystalGeneratorShardSeconds", 30, 1, 3_600);
+    public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_CRYSTAL_SECONDS = BUILDER
+            .comment("Seconds one Resonance Crystal burns in a Crystal Generator, at every level. 0: it does not burn.")
+            .defineInRange("crystalGeneratorCrystalSeconds", 120, 0, 3_600);
     public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_BLOCK_SHARDS = BUILDER
-            .comment("How many Amethyst Shards an Amethyst Block is worth as fuel in a Crystal Generator. 0: it does not burn.")
+            .comment("How many Amethyst Shards an Amethyst Block is worth as fuel in a Crystal Generator: it burns that many times as long. 0: it does not burn.")
             .defineInRange("crystalGeneratorBlockShards", 4, 0, 64);
     public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_BUFFER_SECONDS = BUILDER
-            .comment("A Crystal Generator holds what it makes in this many seconds, until a neighbour or a cable takes it.")
+            .comment("A Crystal Generator holds what it makes from Resonance Crystals in this many seconds at its level, until a neighbour or a cable takes it.")
             .defineInRange("crystalGeneratorBufferSeconds", 10, 0, 3_600);
+    public static final ModConfigSpec.IntValue CRYSTAL_LEVELS = BUILDER
+            .comment("Leave this alone. It remembers that resonanceOverdriveFePerTick has been moved to its new default once.")
+            .defineInRange("crystalLevels", 0, 0, 1);
     public static final ModConfigSpec.IntValue BEAM_LINK_RANGE = BUILDER
             .comment("How many blocks a Send Beam Link reaches, with the Beam Links research of the Tempest age.")
             .defineInRange("beamLinkRange", 32, 1, 256);
@@ -739,6 +763,7 @@ public final class WrightsConfig {
      */
     public static void movePrices() {
         unsaved |= movedPrices();
+        unsaved |= movedCrystalLevels();
     }
 
     private static volatile boolean unsaved;
@@ -784,6 +809,21 @@ public final class WrightsConfig {
             ENERGY_VOID.set(ENERGY_VOID.getDefault());
         }
         ENERGY_PRICES.set(1);
+        return true;
+    }
+
+    /**
+     * Once for each settings file, as {@link #movedPrices}: Resonance Overdrive, now the second of three levels, made 4,000 FE per
+     * tick and makes 20,000. A number the owner of the server chose stays. False when that was done before.
+     */
+    public static boolean movedCrystalLevels() {
+        if (CRYSTAL_LEVELS.get() > 0) {
+            return false;
+        }
+        if (RESONANCE_OVERDRIVE_FE_PER_TICK.get() == 4_000) {
+            RESONANCE_OVERDRIVE_FE_PER_TICK.set(RESONANCE_OVERDRIVE_FE_PER_TICK.getDefault());
+        }
+        CRYSTAL_LEVELS.set(1);
         return true;
     }
 
@@ -912,27 +952,46 @@ public final class WrightsConfig {
         return read(HOTTER_BURN_FUEL_MODULE, true);
     }
 
-    /** Forge Energy per tick a Crystal Generator makes, with or without Resonance Overdrive. 0 when energy is switched off. */
-    public static int crystalGeneratorPerTick(boolean overdrive) {
-        if (!read(ENERGY, true)) {
-            return 0;
+    /**
+     * Forge Energy per tick a Crystal Generator makes at a level of Resonance Overdrive, 0 to 3, from amethyst or from a Resonance
+     * Crystal. The one place these numbers are read; {@code CrystalLevels} is what the rest of the game asks.
+     */
+    public static int crystalGeneratorRate(boolean crystal, int level) {
+        if (crystal) {
+            return switch (level) {
+                case 1 -> read(RESONANCE_OVERDRIVE_1_CRYSTAL_FE_PER_TICK, 25_000);
+                case 2 -> read(RESONANCE_OVERDRIVE_2_CRYSTAL_FE_PER_TICK, 100_000);
+                case 3 -> read(RESONANCE_OVERDRIVE_3_CRYSTAL_FE_PER_TICK, 500_000);
+                default -> read(CRYSTAL_GENERATOR_CRYSTAL_FE_PER_TICK, 10_000);
+            };
         }
-        return overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_TICK, 4_000) : read(CRYSTAL_GENERATOR_FE_PER_TICK, 2_000);
+        return switch (level) {
+            case 1 -> read(RESONANCE_OVERDRIVE_1_FE_PER_TICK, 5_000);
+            case 2 -> read(RESONANCE_OVERDRIVE_FE_PER_TICK, 20_000);
+            case 3 -> read(RESONANCE_OVERDRIVE_3_FE_PER_TICK, 100_000);
+            default -> read(CRYSTAL_GENERATOR_FE_PER_TICK, 2_000);
+        };
     }
 
-    /** Forge Energy it gets from one Amethyst Shard. */
-    public static int crystalGeneratorPerShard(boolean overdrive) {
-        return overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_SHARD, 2_400_000) : read(CRYSTAL_GENERATOR_FE_PER_SHARD, 1_200_000);
+    /** False when energy is switched off: then no generator makes any. */
+    public static boolean energyOn() {
+        return read(ENERGY, true);
+    }
+
+    public static int crystalGeneratorShardSeconds() {
+        return read(CRYSTAL_GENERATOR_SHARD_SECONDS, 30);
+    }
+
+    public static int crystalGeneratorCrystalSeconds() {
+        return read(CRYSTAL_GENERATOR_CRYSTAL_SECONDS, 120);
     }
 
     public static int crystalGeneratorBlockShards() {
         return read(CRYSTAL_GENERATOR_BLOCK_SHARDS, 4);
     }
 
-    /** What it holds: so many seconds of what it makes. As large with energy switched off, so nothing it held is lost. */
-    public static int crystalGeneratorCapacity(boolean overdrive) {
-        int perTick = overdrive ? read(RESONANCE_OVERDRIVE_FE_PER_TICK, 4_000) : read(CRYSTAL_GENERATOR_FE_PER_TICK, 2_000);
-        return com.wrights.power.SolarMath.capacity(perTick, read(CRYSTAL_GENERATOR_BUFFER_SECONDS, 10));
+    public static int crystalGeneratorBufferSeconds() {
+        return read(CRYSTAL_GENERATOR_BUFFER_SECONDS, 10);
     }
 
     /** Blocks a Send Beam Link reaches: tier 1 in the Tempest age, 2 with the second research. */
@@ -954,6 +1013,10 @@ public final class WrightsConfig {
 
     public static int energyCableTransfer() {
         return read(ENERGY_CABLE_TRANSFER, 10_000);
+    }
+
+    public static int resonanceCableTransfer() {
+        return read(RESONANCE_CABLE_TRANSFER, 1_000_000);
     }
 
     /** Forge Energy per tick a Solar Panel of that tier makes in full sun. 0 when energy is switched off. */

@@ -32,8 +32,9 @@ import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 /**
- * A Crystal Generator: one slot of amethyst, the piece that burns now, what it holds, and the player whose Resonance Overdrive
- * research it burns with. It lives in the lower of its two blocks.
+ * A Crystal Generator: one slot of amethyst or Resonance Crystals, the piece that burns now, what it holds, the Overdrive Core
+ * that may be fitted to it, and the player whose Resonance Overdrive research it burns with ({@link CrystalLevels}). It lives in
+ * the lower of its two blocks.
  */
 public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProvider, PowerSource {
     /** What it does, for its window. */
@@ -43,20 +44,29 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
 
     public static final int DATA_ENERGY_LOW = 0;
     public static final int DATA_ENERGY_HIGH = 1;
-    /** How much of the burning amethyst is left, in thousandths. */
+    /** How much of the burning fuel is left, in thousandths. */
     public static final int DATA_BURN = 2;
-    public static final int DATA_OVERDRIVE = 3;
+    /** Its level of Resonance Overdrive, 0 to 3. */
+    public static final int DATA_LEVEL = 3;
     public static final int DATA_STATE = 4;
-    public static final int DATA_COUNT = 5;
+    /** The fuel that burns, as {@link CrystalFuel.Kind#number}. */
+    public static final int DATA_FUEL = 5;
+    /** Whole seconds the burning fuel has left at full speed. */
+    public static final int DATA_SECONDS = 6;
+    /** {@link #FLAG_CORE} and {@link #FLAG_THIRD}. */
+    public static final int DATA_FLAGS = 7;
+    public static final int DATA_COUNT = 8;
+    /** An Overdrive Core is fitted. */
+    public static final int FLAG_CORE = 1;
+    /** Its owner has Resonance Overdrive III, which does nothing without the core. */
+    public static final int FLAG_THIRD = 2;
     /** Ticks it stays lit after it last made power, so a full buffer that is emptied in sips does not make it flicker. */
     static final int GLOWS = 10;
     /** Ticks between two looks at its owner's research. */
     private static final int LOOK_EVERY = 20;
     /** The middle of the ring, where the crystal floats, in blocks above the foot. */
     public static final float CRYSTAL_HEIGHT = 17.0F / 16.0F;
-    /** Degrees the crystal turns in a tick, and how fast it gets there. */
-    private static final float SPIN = 2.5F;
-    private static final float SPIN_OVERDRIVE = 7.0F;
+    /** How fast its glow comes and goes. */
     private static final float EASE = 0.04F;
     /** Ticks between two hums, and between two sparks. */
     private static final int HUM_EVERY = 70;
@@ -68,20 +78,20 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     /** How likely a splinter comes loose from the crystal in a tick. */
     private static final float SPLINTERS = 0.25F;
     private static final float SPLINTERS_OVERDRIVE = 0.45F;
-    /** The crystal in model pixels: where it stands, how tall it is, how far its sides are from the middle, and where it narrows. */
-    private static final float CRYSTAL_FOOT = 11.6F;
-    private static final float CRYSTAL_TALL = 10.9F;
-    private static final float CRYSTAL_HALF = 2.3F;
-    private static final float CRYSTAL_NARROWS = 0.62F;
+    /** Where a splinter that comes loose stops narrowing with the fuel it comes from. */
+    private static final float NARROWS = 0.62F;
     private static final String OWNER = "Owner";
     private static final String ENERGY = "Energy";
     private static final String FUEL = "Fuel";
     private static final String BURN_LEFT = "BurnLeft";
     private static final String BURN_TOTAL = "BurnTotal";
+    private static final String BURNING = "Burning";
+    private static final String CORE = "OverdriveCore";
+    private static final String SHOWN = "Shown";
 
     @Nullable
     private UUID owner;
-    private final PowerBuffer buffer = new PowerBuffer(this, () -> WrightsConfig.crystalGeneratorCapacity(overdrive()));
+    private final PowerBuffer buffer = new PowerBuffer(this, () -> CrystalLevels.capacity(level()));
     private final ItemStackHandler fuel = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
@@ -94,19 +104,24 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         }
     };
     private final IItemHandler pipes = new Pipes();
-    /** Forge Energy the amethyst that burns now still holds, and what it held when it was lit. */
-    private int burnLeft;
-    private int burnTotal;
-    /** The owner's research, looked up now and then. Null until the first look. */
+    /** Forge Energy the fuel that burns now still holds, and what it held when it was lit. */
+    private long burnLeft;
+    private long burnTotal;
+    /** The fuel that burns now. Null when none does. */
     @Nullable
-    private Boolean overdrive;
+    private CrystalFuel.Kind burning;
+    /** Whether an Overdrive Core is fitted. */
+    private boolean core;
+    /** Its level from the owner's research and the core, looked up now and then. Below 0 until the first look. */
+    private int overdriveLevel = -1;
+    private boolean third;
     private int sinceLook;
+    /** What stands on its pedestal: the fuel that burns, or else the next in the slot. The clients are told when it changes. */
+    @Nullable
+    private CrystalFuel.Kind shown;
     private long glowsUntil = Long.MIN_VALUE;
     private State state = State.NO_FUEL;
-    // What only the client keeps: how the crystal and the ring turn, and how the crystal glows.
-    private float spin;
-    private float spinBefore;
-    private float speed;
+    // What only the client keeps: how the ring turns, and how the fuel glows. The fuel itself stands still.
     private float glow;
     private float glowBefore;
     private float ring;
@@ -126,7 +141,7 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     public void claim(Player player) {
         if (owner == null) {
             owner = player.getUUID();
-            overdrive = null;
+            overdriveLevel = -1;
             setChanged();
         }
     }
@@ -141,23 +156,76 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         return fuel;
     }
 
-    /** What hoppers and pipes see, from every side of both its blocks: amethyst goes in, nothing comes out. */
+    /** What hoppers and pipes see, from every side of both its blocks: fuel goes in, nothing comes out. */
     public IItemHandler pipes() {
         return pipes;
     }
 
-    /** Whether its owner has the Resonance Overdrive research, as last looked up. */
+    /** Its level of Resonance Overdrive, 0 to 3, as last looked up. */
+    public int level() {
+        return Math.max(0, overdriveLevel);
+    }
+
+    /** Whether it burns with any level of Resonance Overdrive. */
     public boolean overdrive() {
-        return overdrive != null && overdrive;
+        return level() > 0;
+    }
+
+    /** Whether an Overdrive Core is fitted. */
+    public boolean core() {
+        return core;
+    }
+
+    /** Fits an Overdrive Core. False when it has one already. */
+    public boolean fitCore() {
+        if (core) {
+            return false;
+        }
+        core = true;
+        overdriveLevel = -1;
+        if (level != null && !level.isClientSide) {
+            // At once, so its window and its next tick agree.
+            lookUp(level);
+        }
+        setChanged();
+        show();
+        return true;
+    }
+
+    /** The fuel that burns now. Null when none does. */
+    @Nullable
+    public CrystalFuel.Kind burning() {
+        return burning;
+    }
+
+    /** What stands on its pedestal: the fuel that burns, or else the next in the slot. Null when it is empty. */
+    @Nullable
+    public CrystalFuel.Kind shown() {
+        return shown;
     }
 
     public State state() {
         return state;
     }
 
-    /** Forge Energy the burning amethyst still holds. */
-    public int burnLeft() {
+    /** Forge Energy the burning fuel still holds. */
+    public long burnLeft() {
         return burnLeft;
+    }
+
+    /** Its owner's research and its core, looked up now. */
+    private void lookUp(Level world) {
+        sinceLook = 0;
+        var server = world.getServer();
+        third = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_3);
+        overdriveLevel = CrystalLevels.level(Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_1), Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE), third, core);
+    }
+
+    /** Tells the clients what stands on its pedestal now. */
+    private void show() {
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, CrystalGeneratorBlockEntity generator) {
@@ -166,32 +234,40 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
 
     private void tick(Level world, BlockPos pos, BlockState blockState) {
         long now = world.getGameTime();
-        if (overdrive == null || ++sinceLook >= LOOK_EVERY) {
-            sinceLook = 0;
-            overdrive = Research.has(world.getServer(), owner, ResearchNode.RESONANCE_OVERDRIVE);
+        if (overdriveLevel < 0 || ++sinceLook >= LOOK_EVERY) {
+            lookUp(world);
         }
-        boolean over = overdrive;
-        int perTick = WrightsConfig.crystalGeneratorPerTick(over);
+        int level = overdriveLevel;
+        boolean over = level > 0;
         ItemStack stack = fuel.getStackInSlot(0);
-        int shards = CrystalFuel.shards(stack);
-        int fuelEnergy = CrystalFuel.energy(shards, WrightsConfig.crystalGeneratorPerShard(over));
-        CoalBurn.Step step = CoalBurn.tick(burnLeft, shards > 0 ? stack.getCount() : 0, fuelEnergy, perTick, buffer.room());
+        CrystalFuel.Kind next = CrystalFuel.kind(stack);
+        CrystalLevels.Step step = CrystalLevels.tick(burnLeft, burning, next, level, buffer.room());
         if (step.lit()) {
-            ItemStack next = stack.copy();
-            next.shrink(1);
-            fuel.setStackInSlot(0, next);
-            burnTotal = fuelEnergy;
+            ItemStack rest = stack.copy();
+            rest.shrink(1);
+            fuel.setStackInSlot(0, rest);
+            burnTotal = CrystalLevels.energy(next, level);
+            if (rest.isEmpty()) {
+                next = null;
+            }
             world.updateNeighbourForOutputSignal(pos, blockState.getBlock());
         }
-        if (step.left() != burnLeft || step.lit()) {
+        if (step.left() != burnLeft || step.burning() != burning || step.lit()) {
             burnLeft = step.left();
+            burning = step.burning();
             setChanged();
         }
         buffer.add(step.made());
         if (step.made() > 0) {
             glowsUntil = now + GLOWS;
         }
-        state = perTick <= 0 ? State.OFF : step.made() > 0 ? State.BURNING : burnLeft > 0 || shards > 0 ? State.FULL : State.NO_FUEL;
+        CrystalFuel.Kind onPedestal = burning != null ? burning : next;
+        if (onPedestal != shown) {
+            shown = onPedestal;
+            show();
+        }
+        boolean off = !WrightsConfig.energyOn() || onPedestal != null && CrystalLevels.rate(onPedestal, level) <= 0;
+        state = off ? State.OFF : step.made() > 0 ? State.BURNING : onPedestal != null ? State.FULL : State.NO_FUEL;
         // It hands power on from both its blocks.
         PowerShare.tick(world, buffer, pos, pos.above());
         buffer.saveSoon();
@@ -214,14 +290,6 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     private void show(Level world, BlockPos pos, BlockState blockState) {
         boolean lit = blockState.getValue(CrystalGeneratorBlock.LIT);
         boolean over = lit && blockState.getValue(CrystalGeneratorBlock.OVERDRIVE);
-        float wanted = !lit ? 0.0F : over ? SPIN_OVERDRIVE : SPIN;
-        speed += (wanted - speed) * EASE;
-        spinBefore = spin;
-        spin += speed;
-        if (spin >= 360.0F) {
-            spin -= 360.0F;
-            spinBefore -= 360.0F;
-        }
         glowBefore = glow;
         glow += ((lit ? 1.0F : 0.0F) - glow) * EASE * 2.0F;
         ringSpeed = RingTurn.speed(ring, ringSpeed, lit, over, world.getGameTime());
@@ -249,28 +317,27 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         }
     }
 
-    /** Now and then a splinter comes loose from the side of the burning crystal and drifts out and up. More under Resonance Overdrive. */
+    /**
+     * Now and then a splinter comes loose from the side of the burning fuel and drifts out and up, in the colour of that fuel.
+     * More under Resonance Overdrive.
+     */
     private void splinter(Level world, BlockPos pos, boolean over) {
         var random = world.random;
-        if (random.nextFloat() >= (over ? SPLINTERS_OVERDRIVE : SPLINTERS)) {
+        if (shown == null || random.nextFloat() >= (over ? SPLINTERS_OVERDRIVE : SPLINTERS)) {
             return;
         }
+        CrystalLook look = CrystalLook.of(shown);
         double angle = random.nextDouble() * Math.PI * 2.0;
         double up = random.nextDouble();
-        double wide = (up < CRYSTAL_NARROWS ? CRYSTAL_HALF : CRYSTAL_HALF * (1.0 - 0.8 * (up - CRYSTAL_NARROWS) / (1.0 - CRYSTAL_NARROWS))) / 16.0;
+        double wide = (up < NARROWS || !look.pointed() ? look.half() : look.half() * (1.0 - 0.8 * (up - NARROWS) / (1.0 - NARROWS))) / 16.0;
         double out = over ? 0.016 : 0.011;
-        world.addParticle(ModParticles.CRYSTAL_SPLINTER.get(), pos.getX() + 0.5 + Math.cos(angle) * wide, pos.getY() + (CRYSTAL_FOOT + 0.4 + up * (CRYSTAL_TALL - 0.6)) / 16.0,
+        world.addParticle(shown.amethyst() ? ModParticles.AMETHYST_SPLINTER.get() : ModParticles.CRYSTAL_SPLINTER.get(), pos.getX() + 0.5 + Math.cos(angle) * wide, pos.getY() + (look.foot() + 0.4 + up * (look.tall() - 0.6)) / 16.0,
                 pos.getZ() + 0.5 + Math.sin(angle) * wide, Math.cos(angle) * out, 0.008 + random.nextDouble() * 0.01, Math.sin(angle) * out);
     }
 
     /** Degrees the ring has turned round the crystal, the other way than the crystal turns. */
     public float ring(float partialTick) {
         return ringBefore + (ring - ringBefore) * partialTick;
-    }
-
-    /** Degrees the crystal has turned. */
-    public float spin(float partialTick) {
-        return spinBefore + (spin - spinBefore) * partialTick;
     }
 
     /** 0 while it is still, to 1 when it burns. */
@@ -286,9 +353,12 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
                 return switch (index) {
                     case DATA_ENERGY_LOW -> buffer.getEnergyStored() & 0x7FFF;
                     case DATA_ENERGY_HIGH -> buffer.getEnergyStored() >> 15;
-                    case DATA_BURN -> burnTotal <= 0 ? 0 : (int) Math.clamp((long) burnLeft * 1000 / burnTotal, 0, 1000);
-                    case DATA_OVERDRIVE -> overdrive() ? 1 : 0;
+                    case DATA_BURN -> burnTotal <= 0 ? 0 : (int) Math.clamp(burnLeft * 1000 / burnTotal, 0, 1000);
+                    case DATA_LEVEL -> level();
                     case DATA_STATE -> state.ordinal();
+                    case DATA_FUEL -> CrystalFuel.Kind.number(burning);
+                    case DATA_SECONDS -> burning == null ? 0 : Math.min(Short.MAX_VALUE, CrystalLevels.secondsLeft(burnLeft, CrystalLevels.rate(burning, level())));
+                    case DATA_FLAGS -> (core ? FLAG_CORE : 0) | (third ? FLAG_THIRD : 0);
                     default -> 0;
                 };
             }
@@ -312,8 +382,14 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         }
         tag.putInt(ENERGY, buffer.getEnergyStored());
         tag.put(FUEL, fuel.serializeNBT(registries));
-        tag.putInt(BURN_LEFT, burnLeft);
-        tag.putInt(BURN_TOTAL, burnTotal);
+        tag.putLong(BURN_LEFT, burnLeft);
+        tag.putLong(BURN_TOTAL, burnTotal);
+        if (burning != null) {
+            tag.putString(BURNING, burning.id());
+        }
+        if (core) {
+            tag.putBoolean(CORE, true);
+        }
     }
 
     @Override
@@ -323,10 +399,38 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         if (tag.contains(FUEL)) {
             fuel.deserializeNBT(registries, tag.getCompound(FUEL));
         }
-        burnLeft = Math.max(0, tag.getInt(BURN_LEFT));
-        burnTotal = Math.max(burnLeft, tag.getInt(BURN_TOTAL));
+        if (tag.contains(SHOWN)) {
+            // What a client is told: only what it draws.
+            shown = CrystalFuel.Kind.byNumber(tag.getInt(SHOWN));
+            core = tag.getBoolean(CORE);
+            return;
+        }
+        // Written as ints before there were Resonance Crystals to burn; a number of either size is read here.
+        burnLeft = Math.max(0L, tag.getLong(BURN_LEFT));
+        burnTotal = Math.max(burnLeft, tag.getLong(BURN_TOTAL));
+        // A piece that burnt before the fuels had names was amethyst.
+        burning = burnLeft <= 0 ? null : tag.contains(BURNING) ? CrystalFuel.Kind.byId(tag.getString(BURNING)) : CrystalFuel.Kind.SHARD;
+        if (burnLeft > 0 && burning == null) {
+            burning = CrystalFuel.Kind.SHARD;
+        }
+        core = tag.getBoolean(CORE);
         buffer.set(tag.getInt(ENERGY));
-        overdrive = null;
+        overdriveLevel = -1;
+    }
+
+    /** What the clients are told: what stands on the pedestal, and whether the core is fitted. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        CrystalFuel.Kind there = level != null && !level.isClientSide && shown == null ? (burning != null ? burning : CrystalFuel.kind(fuel.getStackInSlot(0))) : shown;
+        tag.putInt(SHOWN, CrystalFuel.Kind.number(there));
+        tag.putBoolean(CORE, core);
+        return tag;
+    }
+
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override

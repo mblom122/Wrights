@@ -28,16 +28,21 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.ResearchLabBlockEntity;
+import com.wrights.item.ModItems;
 import com.wrights.menu.CrystalGeneratorMenu;
 import com.wrights.power.CrystalFuel;
 import com.wrights.power.CrystalGeneratorBlock;
 import com.wrights.power.CrystalGeneratorBlockEntity;
 import com.wrights.power.CrystalGeneratorBlockEntity.State;
+import com.wrights.power.CrystalLevels;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
 
-/** The Crystal Generator: what burns in it and what that gives, Resonance Overdrive, its two blocks, and how it hands power on. */
+/**
+ * The Crystal Generator: its three fuels and what each gives, the three levels of Resonance Overdrive and the Overdrive Core, its two
+ * blocks, and how it hands power on.
+ */
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsCrystalGenerator {
@@ -45,6 +50,9 @@ public final class WrightsGameTestsCrystalGenerator {
     private static final BlockPos AT = new BlockPos(1, 1, 1);
     private static final BlockPos EAST = new BlockPos(2, 1, 1);
     private static final int SHARD = 1_200_000;
+    /** What it holds without research: ten seconds of what a Resonance Crystal gives. */
+    private static final int HOLDS = 2_000_000;
+    private static final ResearchNode[] ALL_THREE = {ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.RESONANCE_OVERDRIVE, ResearchNode.RESONANCE_OVERDRIVE_3};
 
     private WrightsGameTestsCrystalGenerator() {
     }
@@ -99,14 +107,17 @@ public final class WrightsGameTestsCrystalGenerator {
     @GameTest(template = "test_empty")
     public static void aShardBurnsThirtySecondsAtTwoThousand(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        helper.assertTrue(WrightsConfig.crystalGeneratorPerTick(false) == 2_000 && WrightsConfig.crystalGeneratorPerShard(false) == SHARD
-                && WrightsConfig.crystalGeneratorCapacity(false) == 400_000, "The settings are not the standard ones");
+        helper.assertTrue(CrystalLevels.rate(CrystalFuel.Kind.SHARD, 0) == 2_000 && CrystalLevels.energy(CrystalFuel.Kind.SHARD, 0) == SHARD
+                && CrystalLevels.capacity(0) == HOLDS, "The settings are not the standard ones");
         generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD));
         tick(generator, 1);
-        helper.assertTrue(stored(generator) == 2_000 && fuel(generator) == 0 && generator.state() == State.BURNING && generator.burnLeft() == SHARD - 2_000,
-                "After a tick it holds " + stored(generator));
+        helper.assertTrue(stored(generator) == 2_000 && fuel(generator) == 0 && generator.state() == State.BURNING && generator.burnLeft() == SHARD - 2_000
+                && generator.burning() == CrystalFuel.Kind.SHARD && generator.shown() == CrystalFuel.Kind.SHARD, "After a tick it holds " + stored(generator));
         tick(generator, 598);
-        helper.assertTrue(stored(generator) == 400_000 && generator.state() == State.FULL, "Its buffer holds " + stored(generator));
+        helper.assertTrue(stored(generator) == SHARD - 2_000 && generator.state() == State.BURNING, "A tick before the end it holds " + stored(generator));
+        tick(generator, 2);
+        helper.assertTrue(stored(generator) == SHARD && generator.state() == State.NO_FUEL && generator.burning() == null && generator.shown() == null,
+                "After thirty seconds it holds " + stored(generator) + " and is " + generator.state());
         helper.succeed();
     }
 
@@ -115,17 +126,56 @@ public final class WrightsGameTestsCrystalGenerator {
         var generator = generator(helper, AT);
         var lab = lab(helper, EAST);
         generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD));
-        // A small shard, so the machine and the buffer hold all of it.
-        WrightsConfig.CRYSTAL_GENERATOR_FE_PER_SHARD.set(11_000);
+        // A small shard, so the machine and the buffer hold all of it: 20 ticks at 550.
+        WrightsConfig.CRYSTAL_GENERATOR_FE_PER_TICK.set(550);
+        WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(1);
         try {
-            tick(generator, 5);
-            helper.assertTrue(generator.state() == State.BURNING && lab.power().getEnergyStored() + stored(generator) == 10_000,
-                    "5 ticks came to " + (lab.power().getEnergyStored() + stored(generator)));
-            tick(generator, 5);
+            tick(generator, 10);
+            helper.assertTrue(generator.state() == State.BURNING && lab.power().getEnergyStored() + stored(generator) == 5_500,
+                    "10 ticks came to " + (lab.power().getEnergyStored() + stored(generator)));
+            tick(generator, 11);
             helper.assertTrue(generator.burnLeft() == 0 && generator.state() == State.NO_FUEL && lab.power().getEnergyStored() + stored(generator) == 11_000,
                     "One shard came to " + (lab.power().getEnergyStored() + stored(generator)) + " with " + generator.burnLeft() + " left");
         } finally {
-            WrightsConfig.CRYSTAL_GENERATOR_FE_PER_SHARD.set(SHARD);
+            WrightsConfig.CRYSTAL_GENERATOR_FE_PER_TICK.set(2_000);
+            WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(30);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aResonanceCrystalBurnsTwoMinutesAtTenThousand(GameTestHelper helper) {
+        var generator = generator(helper, AT);
+        var crystal = new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 2);
+        helper.assertTrue(CrystalFuel.kind(crystal) == CrystalFuel.Kind.CRYSTAL && CrystalLevels.ticks(CrystalFuel.Kind.CRYSTAL) == 2_400
+                && generator.fuel().insertItem(0, crystal, false).isEmpty(), "A Resonance Crystal does not go in");
+        tick(generator, 1);
+        helper.assertTrue(stored(generator) == 10_000 && fuel(generator) == 1 && generator.burning() == CrystalFuel.Kind.CRYSTAL && generator.burnLeft() == 24_000_000L - 10_000,
+                "After a tick it holds " + stored(generator) + " with " + generator.burnLeft() + " left");
+        var menu = new CrystalGeneratorMenu(1, player(helper).getInventory(), generator);
+        helper.assertTrue(menu.burning() == CrystalFuel.Kind.CRYSTAL && menu.seconds() == 120, "The window says " + menu.burning() + ", " + menu.seconds() + " s");
+        helper.succeed();
+    }
+
+    /** The piece that burns is burnt out at its own rate before the next is lit, also when the next is another fuel. */
+    @GameTest(template = "test_empty")
+    public static void whatBurnsIsBurntOutBeforeTheNextFuelIsLit(GameTestHelper helper) {
+        var generator = generator(helper, AT);
+        WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(1);
+        try {
+            generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD));
+            tick(generator, 1);
+            generator.fuel().setStackInSlot(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 3));
+            tick(generator, 18);
+            helper.assertTrue(stored(generator) == 38_000 && generator.burning() == CrystalFuel.Kind.SHARD && generator.shown() == CrystalFuel.Kind.SHARD && fuel(generator) == 3,
+                    "While the shard burns it holds " + stored(generator) + " and burns " + generator.burning());
+            tick(generator, 1);
+            helper.assertTrue(stored(generator) == 40_000 && generator.burning() == null && generator.shown() == CrystalFuel.Kind.CRYSTAL && fuel(generator) == 3,
+                    "As the shard ends it holds " + stored(generator));
+            tick(generator, 1);
+            helper.assertTrue(stored(generator) == 50_000 && generator.burning() == CrystalFuel.Kind.CRYSTAL && fuel(generator) == 2, "The crystal after it gave " + (stored(generator) - 40_000));
+        } finally {
+            WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(30);
         }
         helper.succeed();
     }
@@ -144,7 +194,7 @@ public final class WrightsGameTestsCrystalGenerator {
     public static void nothingElseBurns(GameTestHelper helper) {
         var generator = generator(helper, AT);
         for (var item : java.util.List.of(Items.COAL, Items.DIAMOND, Items.LAVA_BUCKET, Items.AMETHYST_CLUSTER, Items.BUDDING_AMETHYST, ModBlocks.COAL_GENERATOR_ITEM.get(),
-                com.wrights.item.ModItems.RESONANCE_CRYSTAL.get())) {
+                ModItems.OVERDRIVE_CORE.get())) {
             var stack = new ItemStack(item);
             helper.assertTrue(!CrystalFuel.is(stack) && generator.fuel().insertItem(0, stack, false).getCount() == 1, item + " goes in");
         }
@@ -156,18 +206,72 @@ public final class WrightsGameTestsCrystalGenerator {
     @GameTest(template = "test_empty")
     public static void aFullOneWaitsAndBurnsNothing(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        generator.buffer().set(400_000);
+        generator.buffer().set(HOLDS);
         generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD, 3));
         tick(generator, 40);
         helper.assertTrue(fuel(generator) == 3 && generator.burnLeft() == 0 && generator.state() == State.FULL && !lit(helper, AT), "Full, it lit a shard: " + fuel(generator) + " left");
+        helper.assertTrue(generator.shown() == CrystalFuel.Kind.SHARD, "The shard that waits is not on the pedestal");
         generator.buffer().take(1);
         tick(generator, 1);
-        helper.assertTrue(fuel(generator) == 2 && stored(generator) == 400_000 && generator.burnLeft() == SHARD - 1, "With room for 1 it holds " + stored(generator));
+        helper.assertTrue(fuel(generator) == 2 && stored(generator) == HOLDS && generator.burnLeft() == SHARD - 1, "With room for 1 it holds " + stored(generator));
+        helper.succeed();
+    }
+
+    /** What a tick makes from a fresh piece of each fuel in a generator of this owner, and what such a generator holds. */
+    private static void level(GameTestHelper helper, ServerPlayer owner, boolean core, int level, int amethyst, int crystal, int holds) {
+        int[] made = new int[2];
+        for (int i = 0; i < 2; i++) {
+            var generator = generator(helper, AT, owner);
+            if (core) {
+                generator.fitCore();
+            }
+            generator.fuel().setStackInSlot(0, i == 0 ? new ItemStack(Items.AMETHYST_BLOCK) : new ItemStack(ModItems.RESONANCE_CRYSTAL.get()));
+            tick(generator, 1);
+            made[i] = stored(generator);
+            long worth = made[i] * 2_400L;
+            helper.assertTrue(generator.level() == level && generator.overdrive() == level > 0 && generator.buffer().getMaxEnergyStored() == holds
+                    && generator.burnLeft() == worth - made[i], "Level " + generator.level() + " holds " + generator.buffer().getMaxEnergyStored() + ", lit " + generator.burnLeft());
+            helper.assertTrue(helper.getBlockState(AT).getValue(CrystalGeneratorBlock.OVERDRIVE) == level > 0
+                    && helper.getBlockState(AT.above()).getValue(CrystalGeneratorBlock.OVERDRIVE) == level > 0, "Its blocks do not show level " + level);
+            helper.getLevel().removeBlock(helper.absolutePos(AT), false);
+            helper.killAllEntities();
+        }
+        helper.assertTrue(made[0] == amethyst && made[1] == crystal, "At level " + level + " a tick made " + made[0] + " from amethyst and " + made[1] + " from a crystal");
+    }
+
+    @GameTest(template = "test_empty")
+    public static void eachLevelOfResonanceOverdriveGivesItsOwnRates(GameTestHelper helper) {
+        var owner = player(helper);
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        level(helper, owner, false, 0, 2_000, 10_000, 2_000_000);
+        ledger.finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_1);
+        level(helper, owner, false, 1, 5_000, 25_000, 5_000_000);
+        ledger.finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE);
+        level(helper, owner, false, 2, 20_000, 100_000, 20_000_000);
+        // The third level also needs the part: without it the generator stays at II, with it and without the project too.
+        level(helper, owner, true, 2, 20_000, 100_000, 20_000_000);
+        ledger.finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_3);
+        level(helper, owner, false, 2, 20_000, 100_000, 20_000_000);
+        level(helper, owner, true, 3, 100_000, 500_000, 100_000_000);
+        helper.succeed();
+    }
+
+    /** Resonance Overdrive II was the only project once. Someone who has it and not the first keeps what it gives. */
+    @GameTest(template = "test_empty")
+    public static void theSecondLevelWorksWithoutTheFirst(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.RESONANCE_OVERDRIVE);
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        helper.assertTrue(ledger.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE) && !ledger.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_1),
+                "The test does not show someone with only the second project");
+        var again = ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        helper.assertTrue(again.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE), "The second project is lost in a save");
+        level(helper, owner, false, 2, 20_000, 100_000, 20_000_000);
+        helper.assertTrue("resonance_overdrive".equals(ResearchNode.RESONANCE_OVERDRIVE.id()), "The second project has a new name");
         helper.succeed();
     }
 
     @GameTest(template = "test_empty")
-    public static void resonanceOverdriveDoublesWhatItGives(GameTestHelper helper) {
+    public static void researchReachesAGeneratorThatAlreadyStands(GameTestHelper helper) {
         var owner = player(helper);
         var generator = generator(helper, AT, owner);
         var other = generator(helper, WEST.north(), player(helper));
@@ -175,22 +279,180 @@ public final class WrightsGameTestsCrystalGenerator {
         tick(generator, 1);
         helper.assertTrue(stored(generator) == 2_000 && !generator.overdrive(), "Without the research it made " + stored(generator));
         // The research belongs to the player, and reaches a generator that already stands at its next look.
-        ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE);
+        ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_1);
         tick(generator, 21);
         tick(other, 21);
-        helper.assertTrue(generator.overdrive() && !other.overdrive(), "The research reached " + generator.overdrive() + " and " + other.overdrive());
-        helper.assertTrue(helper.getBlockState(AT).getValue(CrystalGeneratorBlock.OVERDRIVE) && helper.getBlockState(AT.above()).getValue(CrystalGeneratorBlock.OVERDRIVE),
-                "Its blocks do not show the research");
-        helper.assertTrue(WrightsConfig.crystalGeneratorPerTick(true) == 4_000 && WrightsConfig.crystalGeneratorPerShard(true) == 2 * SHARD
-                && generator.buffer().getMaxEnergyStored() == 800_000, "With the research it holds up to " + generator.buffer().getMaxEnergyStored());
+        helper.assertTrue(generator.level() == 1 && other.level() == 0, "The research reached " + generator.level() + " and " + other.level());
         int before = stored(generator);
         tick(generator, 1);
-        helper.assertTrue(stored(generator) - before == 4_000, "With the research a tick made " + (stored(generator) - before));
-        // A shard lit with the research is worth twice as much, so it burns as long.
-        var second = generator(helper, EAST, owner);
-        second.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD));
-        tick(second, 1);
-        helper.assertTrue(second.burnLeft() == 2 * SHARD - 4_000, "A shard lit with the research holds " + second.burnLeft());
+        helper.assertTrue(stored(generator) - before == 5_000, "With the research a tick made " + (stored(generator) - before));
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void anOverdriveCoreIsFittedByHandOnceAndComesOffWithTheGenerator(GameTestHelper helper) {
+        var owner = player(helper, ALL_THREE);
+        var generator = generator(helper, AT, owner);
+        var pos = helper.absolutePos(AT);
+        var menu = new CrystalGeneratorMenu(1, owner.getInventory(), generator);
+        tick(generator, 1);
+        menu.broadcastChanges();
+        helper.assertTrue(generator.level() == 2 && !generator.core() && menu.coreMissing(), "Without the part it is at level " + generator.level());
+        var cores = new ItemStack(ModItems.OVERDRIVE_CORE.get(), 2);
+        owner.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, cores);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.NORTH, pos.above(), false);
+        // On its upper block, which is the same generator.
+        helper.getBlockState(AT.above()).useItemOn(cores, helper.getLevel(), owner, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(generator.core() && generator.level() == 3 && cores.getCount() == 1, "After fitting: core " + generator.core() + ", level " + generator.level() + ", " + cores.getCount() + " left");
+        helper.getBlockState(AT).useItemOn(cores, helper.getLevel(), owner, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(cores.getCount() == 1, "A second core went in");
+        menu.broadcastChanges();
+        helper.assertTrue(menu.core() && !menu.coreMissing() && menu.level() == 3, "The window says level " + menu.level());
+        // Saved, and told to the clients.
+        var registries = helper.getLevel().registryAccess();
+        var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
+        back.setLevel(helper.getLevel());
+        back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
+        var client = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
+        client.loadWithComponents(generator.getUpdateTag(registries), registries);
+        helper.assertTrue(back.core() && client.core(), "The core is not saved or not shown");
+        helper.getLevel().destroyBlock(pos, false);
+        var items = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2.0));
+        int dropped = items.stream().filter(item -> item.getItem().is(ModItems.OVERDRIVE_CORE.get())).mapToInt(item -> item.getItem().getCount()).sum();
+        helper.assertTrue(dropped == 1, "It dropped " + dropped + " cores");
+        helper.succeed();
+    }
+
+    /** At the top level a crystal is worth more than an int holds once the settings make it burn longer. */
+    @GameTest(template = "test_empty")
+    public static void aLongBurnIsCountedInFullAndSaved(GameTestHelper helper) {
+        var owner = player(helper, ALL_THREE);
+        var generator = generator(helper, AT, owner);
+        generator.fitCore();
+        WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_SECONDS.set(600);
+        try {
+            generator.fuel().setStackInSlot(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()));
+            tick(generator, 2);
+            long left = 6_000_000_000L - 1_000_000;
+            helper.assertTrue(generator.burnLeft() == left && stored(generator) == 1_000_000, "Two ticks left " + generator.burnLeft());
+            var registries = helper.getLevel().registryAccess();
+            var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
+            back.setLevel(helper.getLevel());
+            back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
+            helper.assertTrue(back.burnLeft() == left && back.burning() == CrystalFuel.Kind.CRYSTAL, "Loaded " + back.burnLeft() + " of " + back.burning());
+            var menu = new CrystalGeneratorMenu(1, owner.getInventory(), generator);
+            menu.broadcastChanges();
+            helper.assertTrue(menu.seconds() == 600 && menu.burn() > 0.99F && menu.burn() <= 1.0F, "The window says " + menu.seconds() + " s, " + menu.burn());
+        } finally {
+            WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_SECONDS.set(120);
+        }
+        helper.succeed();
+    }
+
+    /** A generator saved before the fuels had names: its burning piece was amethyst, and its numbers were ints. */
+    @GameTest(template = "test_empty")
+    public static void anOlderSaveIsReadAsAmethyst(GameTestHelper helper) {
+        var generator = generator(helper, AT);
+        generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_SHARD, 2));
+        tick(generator, 5);
+        var registries = helper.getLevel().registryAccess();
+        var tag = generator.saveWithoutMetadata(registries);
+        tag.remove("Burning");
+        tag.putInt("BurnLeft", 777_000);
+        tag.putInt("BurnTotal", SHARD);
+        var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
+        back.setLevel(helper.getLevel());
+        back.loadWithComponents(tag, registries);
+        helper.assertTrue(back.burnLeft() == 777_000 && back.burning() == CrystalFuel.Kind.SHARD && !back.core() && fuel(back) == 1,
+                "Loaded " + back.burnLeft() + " of " + back.burning());
+        helper.succeed();
+    }
+
+    private static CrystalGeneratorBlockEntity reload(GameTestHelper helper, net.minecraft.nbt.CompoundTag tag) {
+        var pos = helper.absolutePos(AT);
+        var back = new CrystalGeneratorBlockEntity(pos, helper.getBlockState(AT));
+        back.loadWithComponents(tag, helper.getLevel().registryAccess());
+        // In the place of the one that was there, as when its chunk is read again.
+        helper.getLevel().setBlockEntity(back);
+        return back;
+    }
+
+    /** Saved and read again after every tick, each fuel still gives exactly what it is worth, and each piece is used once. */
+    @GameTest(template = "test_empty")
+    public static void fuelIsNeitherLostNorBurntTwiceOverSaves(GameTestHelper helper) {
+        WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(1);
+        WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_SECONDS.set(1);
+        try {
+            for (var item : java.util.List.of(Items.AMETHYST_SHARD, Items.AMETHYST_BLOCK, ModItems.RESONANCE_CRYSTAL.get())) {
+                var generator = generator(helper, AT);
+                generator.fuel().setStackInSlot(0, new ItemStack(item, 3));
+                long worth = 3 * CrystalLevels.energy(CrystalFuel.kind(new ItemStack(item)), 0);
+                int ticks = 0;
+                while (ticks < 400 && (generator.burnLeft() > 0 || fuel(generator) > 0)) {
+                    tick(generator, 1);
+                    ticks++;
+                    long there = stored(generator) + generator.burnLeft() + fuel(generator) * (worth / 3);
+                    helper.assertTrue(there == worth, item + ": after " + ticks + " ticks there is " + there + " of " + worth);
+                    generator = reload(helper, generator.saveWithoutMetadata(helper.getLevel().registryAccess()));
+                }
+                helper.assertTrue(stored(generator) == worth && fuel(generator) == 0, item + " gave " + stored(generator) + " of " + worth);
+                helper.getLevel().removeBlock(helper.absolutePos(AT), false);
+                helper.killAllEntities();
+            }
+        } finally {
+            WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(30);
+            WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_SECONDS.set(120);
+        }
+        helper.succeed();
+    }
+
+    /** What a large generator holds stays when it is read again, before it knows its owner's research. */
+    @GameTest(template = "test_empty")
+    public static void aFullTopLevelGeneratorKeepsItsPowerWhenItIsRead(GameTestHelper helper) {
+        var generator = generator(helper, AT, player(helper, ALL_THREE));
+        generator.fitCore();
+        generator.buffer().set(100_000_000);
+        generator = reload(helper, generator.saveWithoutMetadata(helper.getLevel().registryAccess()));
+        helper.assertTrue(stored(generator) == 100_000_000 && generator.core(), "Read, it holds " + stored(generator));
+        tick(generator, 1);
+        helper.assertTrue(stored(generator) == 100_000_000 && generator.level() == 3 && generator.buffer().getMaxEnergyStored() == 100_000_000,
+                "After a tick it holds " + stored(generator) + " at level " + generator.level());
+        helper.succeed();
+    }
+
+    /** Broken by its upper block after it was saved and read: one generator, one core and the fuel in the slot, no more. */
+    @GameTest(template = "test_empty")
+    public static void breakingTheTopDropsTheCoreOnce(GameTestHelper helper) {
+        var owner = player(helper, ALL_THREE);
+        var generator = generator(helper, AT, owner);
+        generator.fitCore();
+        generator.fuel().setStackInSlot(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 3));
+        tick(generator, 1);
+        reload(helper, generator.saveWithoutMetadata(helper.getLevel().registryAccess()));
+        var pos = helper.absolutePos(AT);
+        BlockState upper = helper.getBlockState(AT.above());
+        upper.getBlock().playerWillDestroy(helper.getLevel(), pos.above(), upper, owner);
+        helper.getLevel().removeBlock(pos.above(), false);
+        var items = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2.0));
+        var counts = new java.util.HashMap<net.minecraft.world.item.Item, Integer>();
+        items.forEach(item -> counts.merge(item.getItem().getItem(), item.getItem().getCount(), Integer::sum));
+        helper.assertTrue(counts.equals(java.util.Map.of(ModItems.OVERDRIVE_CORE.get(), 1, ModItems.RESONANCE_CRYSTAL.get(), 2, ModBlocks.CRYSTAL_GENERATOR_ITEM.get(), 1)),
+                "It dropped " + counts);
+        helper.succeed();
+    }
+
+    /** A copy with settings must not make a second core, or a second piece of fuel that burns. */
+    @GameTest(template = "test_empty")
+    public static void aCopyWithSettingsHasNoCoreAndNoFire(GameTestHelper helper) {
+        var generator = generator(helper, AT, player(helper, ALL_THREE));
+        generator.fitCore();
+        generator.fuel().setStackInSlot(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 2));
+        tick(generator, 1);
+        var registries = helper.getLevel().registryAccess();
+        var settings = com.wrights.util.BlockEntityNbt.settings(generator.saveWithoutMetadata(registries));
+        var copy = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
+        copy.loadWithComponents(settings == null ? new net.minecraft.nbt.CompoundTag() : settings, registries);
+        helper.assertTrue(!copy.core() && copy.burnLeft() == 0 && copy.burning() == null && fuel(copy) == 0 && stored(copy) == 0, "The copy got " + settings);
         helper.succeed();
     }
 
@@ -202,7 +464,7 @@ public final class WrightsGameTestsCrystalGenerator {
         tick(generator, 1);
         helper.assertTrue(lit(helper, AT) && lit(helper, AT.above()), "It is dark while it burns");
         helper.assertTrue(helper.getBlockState(AT).getLightEmission(helper.getLevel(), helper.absolutePos(AT)) == 13, "It gives no light");
-        generator.buffer().set(400_000);
+        generator.buffer().set(HOLDS);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(!lit(helper, AT) && !lit(helper, AT.above()), "It is lit while it waits");
             helper.succeed();
@@ -227,19 +489,46 @@ public final class WrightsGameTestsCrystalGenerator {
     public static void theNumbersAreServerSettings(GameTestHelper helper) {
         var generator = generator(helper, AT);
         WrightsConfig.CRYSTAL_GENERATOR_FE_PER_TICK.set(500);
-        WrightsConfig.CRYSTAL_GENERATOR_FE_PER_SHARD.set(1_200);
+        WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(2);
         WrightsConfig.CRYSTAL_GENERATOR_BLOCK_SHARDS.set(9);
         WrightsConfig.CRYSTAL_GENERATOR_BUFFER_SECONDS.set(1);
+        WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_FE_PER_TICK.set(700);
         try {
             generator.fuel().setStackInSlot(0, new ItemStack(Items.AMETHYST_BLOCK));
             tick(generator, 1);
-            helper.assertTrue(stored(generator) == 500 && generator.burnLeft() == 9 * 1_200 - 500 && generator.buffer().getMaxEnergyStored() == 10_000,
+            helper.assertTrue(stored(generator) == 500 && generator.burnLeft() == 9 * 40 * 500 - 500 && generator.buffer().getMaxEnergyStored() == 14_000,
                     "Set to 500 it made " + stored(generator) + " and has " + generator.burnLeft() + " left");
+            // A fuel that is switched off does not go in.
+            WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_SECONDS.set(0);
+            helper.assertTrue(!CrystalFuel.is(new ItemStack(ModItems.RESONANCE_CRYSTAL.get())), "A crystal that burns no time is fuel");
         } finally {
             WrightsConfig.CRYSTAL_GENERATOR_FE_PER_TICK.set(2_000);
-            WrightsConfig.CRYSTAL_GENERATOR_FE_PER_SHARD.set(SHARD);
+            WrightsConfig.CRYSTAL_GENERATOR_SHARD_SECONDS.set(30);
             WrightsConfig.CRYSTAL_GENERATOR_BLOCK_SHARDS.set(4);
             WrightsConfig.CRYSTAL_GENERATOR_BUFFER_SECONDS.set(10);
+            WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_FE_PER_TICK.set(10_000);
+            WrightsConfig.CRYSTAL_GENERATOR_CRYSTAL_SECONDS.set(120);
+        }
+        helper.succeed();
+    }
+
+    /** A server that still had the old 4,000 for Resonance Overdrive gets the new 20,000 once; a number an admin chose stays. */
+    @GameTest(template = "test_empty")
+    public static void theOldOverdriveRateMovesUpOnce(GameTestHelper helper) {
+        int flag = WrightsConfig.CRYSTAL_LEVELS.get();
+        try {
+            WrightsConfig.CRYSTAL_LEVELS.set(0);
+            WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.set(4_000);
+            helper.assertTrue(WrightsConfig.movedCrystalLevels() && WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.get() == 20_000 && WrightsConfig.CRYSTAL_LEVELS.get() == 1,
+                    "4,000 became " + WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.get());
+            WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.set(4_000);
+            helper.assertTrue(!WrightsConfig.movedCrystalLevels() && WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.get() == 4_000, "It was moved a second time");
+            WrightsConfig.CRYSTAL_LEVELS.set(0);
+            WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.set(7_500);
+            helper.assertTrue(WrightsConfig.movedCrystalLevels() && WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.get() == 7_500, "A chosen number was changed");
+        } finally {
+            WrightsConfig.RESONANCE_OVERDRIVE_FE_PER_TICK.set(20_000);
+            WrightsConfig.CRYSTAL_LEVELS.set(flag);
         }
         helper.succeed();
     }
@@ -350,20 +639,23 @@ public final class WrightsGameTestsCrystalGenerator {
         helper.assertTrue(low != null && high != null, "No slot for pipes");
         helper.assertTrue(low.insertItem(0, new ItemStack(Items.AMETHYST_SHARD, 10), false).isEmpty() && high.insertItem(0, new ItemStack(Items.AMETHYST_SHARD, 6), false).isEmpty(),
                 "Shards do not go in");
-        helper.assertTrue(high.insertItem(0, new ItemStack(Items.COAL), false).getCount() == 1 && high.insertItem(0, new ItemStack(Items.AMETHYST_BLOCK), false).getCount() == 1,
-                "Something that is not a shard went in with the shards");
+        helper.assertTrue(high.insertItem(0, new ItemStack(Items.COAL), false).getCount() == 1 && high.insertItem(0, new ItemStack(Items.AMETHYST_BLOCK), false).getCount() == 1
+                && low.insertItem(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get()), false).getCount() == 1, "Something that is not a shard went in with the shards");
         helper.assertTrue(fuel(generator) == 16 && low.extractItem(0, 64, false).isEmpty() && fuel(generator) == 16, "A pipe took fuel out");
+        generator.fuel().setStackInSlot(0, ItemStack.EMPTY);
+        helper.assertTrue(high.insertItem(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 5), false).isEmpty() && low.insertItem(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 2), false).isEmpty()
+                && fuel(generator) == 7 && generator.fuel().getStackInSlot(0).is(ModItems.RESONANCE_CRYSTAL.get()), "Resonance Crystals do not go in through a pipe");
         helper.succeed();
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void aHopperFeedsItFromAbove(GameTestHelper helper) {
         var generator = generator(helper, AT);
-        generator.buffer().set(400_000);
+        generator.buffer().set(HOLDS);
         helper.setBlock(AT.above(2), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         HopperBlockEntity hopper = helper.getBlockEntity(AT.above(2));
-        hopper.setItem(0, new ItemStack(Items.AMETHYST_SHARD, 3));
-        helper.succeedWhen(() -> helper.assertTrue(fuel(generator) == 3, "The hopper put in " + fuel(generator)));
+        hopper.setItem(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 3));
+        helper.succeedWhen(() -> helper.assertTrue(fuel(generator) == 3 && generator.fuel().getStackInSlot(0).is(ModItems.RESONANCE_CRYSTAL.get()), "The hopper put in " + fuel(generator)));
     }
 
     // ------------------------------------------------------------------ window, saving, research
@@ -380,7 +672,9 @@ public final class WrightsGameTestsCrystalGenerator {
         helper.assertTrue(fuel(generator) == 8 && owner.getInventory().getItem(10).getCount() == 8 || owner.getInventory().countItem(Items.COAL) == 8 && fuel(generator) == 8,
                 "Shift-click put in " + fuel(generator));
         tick(generator, 2);
-        helper.assertTrue(menu.state() == State.BURNING && menu.overdrive() && menu.energy() == 8_000 && menu.burn() > 0.9F, "The window says " + menu.state() + ", " + menu.energy());
+        menu.broadcastChanges();
+        helper.assertTrue(menu.state() == State.BURNING && menu.overdrive() && menu.level() == 2 && menu.energy() == 40_000 && menu.burn() > 0.9F
+                && menu.burning() == CrystalFuel.Kind.SHARD && menu.seconds() == 30 && !menu.coreMissing(), "The window says " + menu.state() + ", " + menu.energy() + ", " + menu.seconds() + " s");
         helper.succeed();
     }
 
@@ -393,7 +687,8 @@ public final class WrightsGameTestsCrystalGenerator {
         var back = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
         back.setLevel(helper.getLevel());
         back.loadWithComponents(generator.saveWithoutMetadata(registries), registries);
-        helper.assertTrue(stored(back) == 20_000 && back.burnLeft() == SHARD - 20_000 && fuel(back) == 6 && generator.owner().equals(back.owner()),
+        helper.assertTrue(stored(back) == 20_000 && back.burnLeft() == SHARD - 20_000 && fuel(back) == 6 && generator.owner().equals(back.owner())
+                && back.burning() == CrystalFuel.Kind.SHARD && !back.core(),
                 "Loaded " + stored(back) + " FE, " + back.burnLeft() + " to burn and " + fuel(back) + " shards");
         helper.succeed();
     }
@@ -420,6 +715,22 @@ public final class WrightsGameTestsCrystalGenerator {
         helper.assertTrue(ledger.has(early.getUUID(), ResearchNode.CRYSTAL_GENERATOR) && again.has(early.getUUID(), ResearchNode.CRYSTAL_GENERATOR),
                 "The project is lost for someone who had it before it needed the Tempest Power Core");
         helper.assertTrue(ResearchCrafting.lockedFor(early, new ItemStack(ModBlocks.CRYSTAL_GENERATOR_ITEM.get()), null) == null, "They can no longer make the generator");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void thePartAndTheCableAreBehindTheirProjects(GameTestHelper helper) {
+        var core = new ItemStack(ModItems.OVERDRIVE_CORE.get());
+        var cable = new ItemStack(ModBlocks.RESONANCE_CABLE_ITEM.get());
+        helper.assertTrue(ResearchCrafting.nodeFor(core) == ResearchNode.RESONANCE_OVERDRIVE_3 && ResearchCrafting.nodeFor(cable) == ResearchNode.RESONANCE_OVERDRIVE_1,
+                "They are behind " + ResearchCrafting.nodeFor(core) + " and " + ResearchCrafting.nodeFor(cable));
+        helper.assertTrue(ResearchCrafting.lockedFor(player(helper), cable, null) == ResearchNode.RESONANCE_OVERDRIVE_1
+                && ResearchCrafting.lockedFor(player(helper, ResearchNode.RESONANCE_OVERDRIVE_1), cable, null) == null, "Resonance Overdrive I does not open the cable");
+        helper.assertTrue(ResearchCrafting.lockedFor(player(helper, ResearchNode.RESONANCE_OVERDRIVE), core, null) == ResearchNode.RESONANCE_OVERDRIVE_3
+                && ResearchCrafting.lockedFor(player(helper, ALL_THREE), core, null) == null, "Resonance Overdrive III does not open the core");
+        var recipes = helper.getLevel().getRecipeManager();
+        helper.assertTrue(recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "resonance_cable")).isPresent()
+                && recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "assembler/overdrive_core")).isPresent(), "A recipe is missing");
         helper.succeed();
     }
 }
