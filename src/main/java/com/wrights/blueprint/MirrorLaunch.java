@@ -344,6 +344,11 @@ public final class MirrorLaunch {
      * Returns every drop given to the player (merged by item) so the wright can tally its haul icon.
      */
     public static List<ItemStack> harvest(ServerPlayer player, ServerLevel level, BlockPos pos, ItemStack tool, boolean voiding) {
+        return harvest(player, level, pos, tool, voiding, com.wrights.util.EarlierMode.creative(player));
+    }
+
+    /** @param creative nothing drops, and what comes back is only the block, to be shown */
+    public static List<ItemStack> harvest(ServerPlayer player, ServerLevel level, BlockPos pos, ItemStack tool, boolean voiding, boolean creative) {
         List<ItemStack> signs = takeSigns(player, level, pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), sign -> true, tool, voiding);
         if (voiding) {
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS);
@@ -352,7 +357,6 @@ public final class MirrorLaunch {
         BlockState state = level.getBlockState(pos);
         BlockEntity entity = level.getBlockEntity(pos);
         ItemStack used = tool == null ? ItemStack.EMPTY : tool;
-        boolean creative = com.wrights.util.EarlierMode.creative(player);
         Set<UUID> already = creative ? Set.of() : nearbyItems(level, pos);
         if (!creative) {
             net.minecraft.world.level.block.Block.dropResources(state, level, pos, entity, player, used);

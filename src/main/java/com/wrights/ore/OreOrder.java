@@ -2,8 +2,10 @@ package com.wrights.ore;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
@@ -24,7 +26,7 @@ public final class OreOrder {
 
     /** What the port does for its order, or what it waits for. */
     public enum State {
-        MINING, SURVEYING, DONE, FULL, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS;
+        MINING, SURVEYING, DONE, FULL, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT;
 
         /** @param what the kind or the number it is about, or nothing */
         public Component text(Object what) {
@@ -49,8 +51,19 @@ public final class OreOrder {
     final Map<String, Integer> rests = new HashMap<>();
     /** Kinds the digital storage did not take, and the tick to try them again. */
     final Map<String, Integer> full = new HashMap<>();
-    /** What was in stock when the last job for that kind began. */
+    /** What was in stock when the last jobs for that kind began. */
     final Map<String, Long> before = new HashMap<>();
+    /** Kinds the last jobs dug, and those that came into stock from it. */
+    final Set<String> dug = new HashSet<>();
+    final Set<String> gained = new HashSet<>();
+    /** How many times in a row the jobs for a kind dug nothing. */
+    final Map<String, Integer> tries = new HashMap<>();
+    /** Kinds that did not fit in the digital storage last time. One block is dug to see whether they do now. */
+    final Set<String> careful = new HashSet<>();
+    /** Kinds of which only blocks are left that may not be dug. */
+    final Set<String> barred = new HashSet<>();
+    /** Kinds it has given up, and why. A new order starts them again. */
+    final Map<String, State> stopped = new LinkedHashMap<>();
     final Map<String, Long> stock = new HashMap<>();
     /** Rises with each job, so that every kind gets its turn. */
     int turn;
@@ -104,7 +117,7 @@ public final class OreOrder {
     /** What it does now, or what it waits for, in words. */
     public Component text() {
         return state.text(switch (state) {
-            case NO_ORE -> OreKind.name(about);
+            case NO_ORE, NO_GAIN, NO_DIG, MAY_NOT -> OreKind.name(about);
             case NO_POWER -> com.wrights.energy.PortEnergy.fe(power);
             default -> "";
         });

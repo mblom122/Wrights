@@ -370,18 +370,24 @@ public final class WrightsGameTestsSurvey {
         camp.start();
         Set<UUID> seen = new HashSet<>();
         helper.onEachTick(() -> camp.port.swarm().units().stream().map(Swarm.Unit::id).filter(id -> SurveyFleet.out(server, id)).forEach(seen::add));
-        helper.runAfterDelay(60, () -> {
-            camp.check(seen.size() == 2 && !seen.contains(never), "One that never goes went");
-            SurveyFleet.stop(server, camp.at);
-            CrewBook.get(server).answer(camp.player, JobType.SURVEY, new CrewChoice(CrewChoice.Mode.ONLY, Set.of(only), Set.of(), false));
-            camp.start();
-            seen.clear();
-        });
-        helper.runAfterDelay(120, () -> {
-            camp.check(seen.equals(Set.of(only)), "The answer did not count: " + seen.size());
-            camp.over();
-            helper.succeed();
-        });
+        // How soon they leave is up to when the land is awake. Who leaves is not.
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(seen.size() >= 2, "Out so far: " + seen.size()))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    camp.check(seen.size() == 2 && !seen.contains(never), "One that never goes went");
+                    SurveyFleet.stop(server, camp.at);
+                    CrewBook.get(server).answer(camp.player, JobType.SURVEY, new CrewChoice(CrewChoice.Mode.ONLY, Set.of(only), Set.of(), false));
+                    camp.start();
+                    seen.clear();
+                })
+                .thenWaitUntil(() -> camp.check(!seen.isEmpty(), "Nobody goes"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    camp.check(seen.equals(Set.of(only)), "The answer did not count: " + seen.size());
+                    camp.over();
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 600)

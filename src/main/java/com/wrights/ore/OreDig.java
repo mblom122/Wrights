@@ -61,8 +61,9 @@ public final class OreDig {
      * @param ids  the jobs it started
      * @param away chunks that were not loaded
      * @param full the player has no room for more jobs
+     * @param barred there is ore, and none of it may be dug
      */
-    public record Outcome(List<UUID> ids, int blocks, int away, boolean full) {
+    public record Outcome(List<UUID> ids, int blocks, int away, boolean full, boolean barred) {
         public int jobs() {
             return ids.size();
         }
@@ -80,6 +81,8 @@ public final class OreDig {
         private final List<UUID> jobs = new ArrayList<>();
         private int blocks;
         private int away;
+        private boolean barred;
+        private boolean minable;
 
         private Request(ServerPlayer player, ServerLevel level, Wish wish, Collection<ChunkPos> chunks, Consumer<UUID> launched, Consumer<Outcome> done) {
             this.player = player;
@@ -125,7 +128,7 @@ public final class OreDig {
         MinecraftServer server = event.getServer();
         for (var entry : List.copyOf(REQUESTS.entrySet())) {
             Request request = entry.getValue();
-            Outcome outcome = request.player.hasDisconnected() || request.player.getServer() != server ? new Outcome(request.jobs, request.blocks, request.away, false) : step(request);
+            Outcome outcome = request.player.hasDisconnected() || request.player.getServer() != server ? new Outcome(request.jobs, request.blocks, request.away, false, false) : step(request);
             if (outcome != null) {
                 REQUESTS.remove(entry.getKey(), request);
                 request.done.accept(outcome);
@@ -139,7 +142,7 @@ public final class OreDig {
         if (request.reading == null) {
             ChunkPos chunk = request.blocks < request.wish.most ? request.left.poll() : null;
             if (chunk == null) {
-                return new Outcome(request.jobs, request.blocks, request.away, false);
+                return new Outcome(request.jobs, request.blocks, request.away, false, request.barred && !request.minable);
             }
             // At the edge of what is loaded a chunk can be read, but nobody can work there.
             if (SurveyFleet.awake(request.level, chunk)) {
@@ -165,6 +168,9 @@ public final class OreDig {
                 }
             }
             reading.save(player);
+            boolean minable = ores.stream().anyMatch(pos -> MineLaunch.minable(request.player, request.level, pos));
+            request.minable |= minable;
+            request.barred |= !minable && !ores.isEmpty();
             Set<UUID> before = jobs(request.player);
             if (request.wish.crew != null) {
                 // Each of the jobs asks who goes, and gets the same answer.
@@ -173,7 +179,7 @@ public final class OreDig {
             IntSupplier launch = () -> MineLaunch.chunk(request.player, request.level, ores, request.wish.mode, request.wish.drones, request.wish.most - request.blocks);
             int taken = request.wish.quiet ? Messages.quietly(launch) : launch.getAsInt();
             if (taken < 0) {
-                return new Outcome(request.jobs, request.blocks, request.away, true);
+                return new Outcome(request.jobs, request.blocks, request.away, true, false);
             }
             if (taken > 0) {
                 jobs(request.player).stream().filter(job -> !before.contains(job)).forEach(job -> {

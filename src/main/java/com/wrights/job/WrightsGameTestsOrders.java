@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.mojang.authlib.GameProfile;
 
@@ -22,7 +23,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -31,7 +36,9 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.blueprint.MineLaunch;
 import com.wrights.dig.DigMode;
+import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightModules;
 import com.wrights.item.ModItems;
 import com.wrights.job.WrightsGameTestsSurvey.Camp;
 import com.wrights.network.OrePayloads;
@@ -55,12 +62,17 @@ public final class WrightsGameTestsOrders {
     private static final String GOLD = "c:ores/gold";
     private static final String DIAMOND = "c:ores/diamond";
     private static final String REDSTONE = "c:ores/redstone";
+    private static final String LAPIS = "c:ores/lapis";
     private static final int VEIN = 12;
 
     private WrightsGameTestsOrders() {
     }
 
-    /** A port with a chest beside it, and a player who may give orders. */
+    /**
+     * A port with a chest beside it, and a player who may give orders.
+     *
+     * @param number where the camp lies. Tests stand up to a thousand blocks apart, so a new one is best ten from the others
+     */
     private static Camp camp(GameTestHelper helper, int number, int wrights) {
         ServerPlayer player = WrightsGameTestsCarryPlayer.join(helper, new GameProfile(UUID.randomUUID(), "Orders" + number));
         player.setGameMode(GameType.SURVIVAL);
@@ -162,6 +174,209 @@ public final class WrightsGameTestsOrders {
                 .thenExecute(() -> {
                     camp.check(chest(camp, camp.at.pos()).countItem(Items.RAW_IRON) == 5, "The chest is not filled again");
                     camp.check(order(camp, camp.at, DigMode.KEEP, Map.of()) && order(camp) == null, "It does not end");
+                    over(camp);
+                })
+                .thenSucceed();
+    }
+
+    private static void vein(Camp camp, Block ore) {
+        for (int i = 0; i < VEIN; i++) {
+            camp.level.setBlockAndUpdate(vein(camp, i), ore.defaultBlockState());
+        }
+    }
+
+    private static long left(Camp camp, Block ore) {
+        return java.util.stream.IntStream.range(0, VEIN).filter(i -> camp.level.getBlockState(vein(camp, i)).is(ore)).count();
+    }
+
+    /** Digging in creative gives nothing, but an order is about the stock. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderInCreativeIsFilledAndStops(GameTestHelper helper) {
+        creative(helper, 100, false);
+    }
+
+    /** With instant jobs no wright goes, and the ore still comes to the port. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderWithInstantJobsIsFilledAndStops(GameTestHelper helper) {
+        creative(helper, 110, true);
+    }
+
+    private static void creative(GameTestHelper helper, int number, boolean instant) {
+        Camp camp = camp(helper, number, 2);
+        camp.player.setGameMode(GameType.CREATIVE);
+        com.wrights.blueprint.BlueprintSessions.get(camp.player).setInstantJobs(instant);
+        vein(camp);
+        survey(camp, 2);
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, IRON) == VEIN, "Not on the map"))
+                .thenExecute(() -> start(camp, 5))
+                .thenWaitUntil(() -> says(camp, State.DONE))
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    says(camp, State.DONE);
+                    camp.check(chest(camp, camp.at.pos()).countItem(Items.RAW_IRON) == 5 && left(camp) == VEIN - 5, "In the chest " + chest(camp, camp.at.pos()).countItem(Items.RAW_IRON) + ", left " + left(camp));
+                    // Other digging gives nothing in creative, as before.
+                    com.wrights.ore.OreSight.pick(camp.player, IRON);
+                    camp.check(OreBoard.mine(camp.player, new OrePayloads.MapMine(camp.at, DigMode.KEEP.ordinal(), 0)), "The map did not start");
+                })
+                .thenWaitUntil(() -> camp.check(left(camp) == 0 && jobs(camp).isEmpty(), "Left " + left(camp)))
+                .thenExecute(() -> {
+                    camp.check(stock(camp, camp.at.pos()) == 5, "The map gave ore in creative: " + stock(camp, camp.at.pos()));
+                    com.wrights.blueprint.BlueprintSessions.get(camp.player).setInstantJobs(false);
+                    over(camp);
+                })
+                .thenSucceed();
+    }
+
+    /** Something eats all the drops. One job is enough to see it, and the order can be started again. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderThatGetsNothingStops(GameTestHelper helper) {
+        Camp camp = camp(helper, 120, 2);
+        vein(camp);
+        survey(camp, 2);
+        Consumer<BlockDropsEvent> eats = event -> {
+            if (new ChunkPos(event.getPos()).equals(camp.middle)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockDropsEvent.class, eats);
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, IRON) == VEIN, "Not on the map"))
+                .thenExecute(() -> start(camp, 5))
+                .thenWaitUntil(() -> says(camp, State.NO_GAIN))
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    says(camp, State.NO_GAIN);
+                    camp.check(left(camp) == VEIN - 5 && jobs(camp).isEmpty(), "It went on, left " + left(camp));
+                    camp.check(order(camp).text().getString().equals("Stopped: the Iron your wrights dug did not reach the stock."), order(camp).text().getString());
+                    NeoForge.EVENT_BUS.unregister(eats);
+                    start(camp, 5);
+                })
+                .thenWaitUntil(() -> says(camp, State.DONE))
+                .thenExecute(() -> over(camp))
+                .thenSucceed();
+    }
+
+    /** Another mod protects the ore. The wrights try a few times and not for ever. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderForOreNobodyMayDigStops(GameTestHelper helper) {
+        Camp camp = camp(helper, 130, 2);
+        vein(camp);
+        survey(camp, 2);
+        Consumer<BlockEvent.BreakEvent> guards = event -> {
+            if (new ChunkPos(event.getPos()).equals(camp.middle)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, guards);
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, IRON) == VEIN, "Not on the map"))
+                .thenExecute(() -> start(camp, 5))
+                .thenWaitUntil(() -> says(camp, State.NO_DIG))
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    says(camp, State.NO_DIG);
+                    camp.check(left(camp) == VEIN && jobs(camp).isEmpty(), "Left " + left(camp));
+                    camp.check(order(camp).text().getString().equals("Stopped: your wrights tried 3 times and got no Iron."), order(camp).text().getString());
+                    NeoForge.EVENT_BUS.unregister(guards);
+                    over(camp);
+                })
+                .thenSucceed();
+    }
+
+    /** Ore under a banner with a name is left alone. The order says that all the time, also when it tries again. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderSaysWhenTheOreMayNotBeMined(GameTestHelper helper) {
+        mayNot(helper, 180, 2);
+    }
+
+    /** The same when there is land around that is not loaded and never looked at. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderSaysTheSameWithMoreLandAround(GameTestHelper helper) {
+        mayNot(helper, 190, 1);
+    }
+
+    private static void mayNot(GameTestHelper helper, int number, int radius) {
+        Camp camp = camp(helper, number, 2);
+        ItemStack banner = new ItemStack(Items.RED_BANNER);
+        banner.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Ours"));
+        for (int i = 0; i < 6; i++) {
+            camp.level.setBlockAndUpdate(vein(camp, i), Blocks.IRON_ORE.defaultBlockState());
+            camp.level.setBlockAndUpdate(vein(camp, i).above(), Blocks.RED_BANNER.defaultBlockState());
+            ((net.minecraft.world.level.block.entity.BannerBlockEntity) camp.level.getBlockEntity(vein(camp, i).above())).applyComponentsFromItemStack(banner);
+        }
+        survey(camp, radius);
+        java.util.Set<String> said = new java.util.LinkedHashSet<>();
+        boolean[] watching = {false};
+        helper.onEachTick(() -> {
+            if (watching[0]) {
+                said.add(order(camp).text().getString());
+            }
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, IRON) == 6, "Not on the map"))
+                .thenExecute(() -> start(camp, 5))
+                .thenWaitUntil(() -> says(camp, State.MAY_NOT))
+                .thenExecute(() -> watching[0] = true)
+                // It tries again twice in this time.
+                .thenIdle(1400)
+                .thenExecute(() -> {
+                    watching[0] = false;
+                    camp.check(said.equals(java.util.Set.of("The Iron that is left may not be mined.")), "It said " + said);
+                    for (int i = 0; i < 6; i++) {
+                        camp.level.removeBlock(vein(camp, i).above(), false);
+                    }
+                })
+                .thenWaitUntil(() -> says(camp, State.DONE))
+                .thenExecute(() -> over(camp))
+                .thenSucceed();
+    }
+
+    /** One block gives several of these, so fewer blocks are dug. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void redstoneIsNotDugFarOverTheNumber(GameTestHelper helper) {
+        gives(helper, 140, REDSTONE, Blocks.REDSTONE_ORE, Items.REDSTONE, DigMode.KEEP);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void lapisIsNotDugFarOverTheNumber(GameTestHelper helper) {
+        gives(helper, 150, LAPIS, Blocks.LAPIS_ORE, Items.LAPIS_LAZULI, DigMode.KEEP);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void redstoneWithFortuneIsNotDugFarOverTheNumber(GameTestHelper helper) {
+        gives(helper, 160, REDSTONE, Blocks.REDSTONE_ORE, Items.REDSTONE, DigMode.FORTUNE);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void lapisWithFortuneIsNotDugFarOverTheNumber(GameTestHelper helper) {
+        gives(helper, 170, LAPIS, Blocks.LAPIS_ORE, Items.LAPIS_LAZULI, DigMode.FORTUNE);
+    }
+
+    private static void gives(GameTestHelper helper, int number, String kind, Block ore, Item item, DigMode mode) {
+        Camp camp = camp(helper, number, 2);
+        var ledger = ResearchLedger.get(camp.level.getServer());
+        for (ResearchNode node : List.of(ResearchNode.FORTUNE_1, ResearchNode.FORTUNE_2, ResearchNode.FORTUNE_3)) {
+            ledger.finish(camp.id, node);
+        }
+        if (mode == DigMode.FORTUNE) {
+            Swarm swarm = camp.port.swarm();
+            for (int i = 0; i < 2; i++) {
+                swarm = swarm.withModules(i, WrightModules.NONE.with(ModuleSlot.MINING, new ItemStack(ModItems.FORTUNE_MODULE_3.get())));
+            }
+            camp.port.setSwarm(swarm);
+        }
+        vein(camp, ore);
+        survey(camp, 2);
+        // Without a thought for what one block gives, all twelve blocks would go.
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, kind) == VEIN, "Not on the map"))
+                .thenExecute(() -> camp.check(order(camp, camp.at, mode, Map.of(kind, 20)) && order(camp).mode() == mode, "No order"))
+                .thenWaitUntil(() -> says(camp, State.DONE))
+                .thenExecute(() -> {
+                    long dug = VEIN - left(camp, ore);
+                    int got = chest(camp, camp.at.pos()).countItem(item);
+                    camp.check(got >= 20 && dug <= 8, "Dug " + dug + " and got " + got);
                     over(camp);
                 })
                 .thenSucceed();
@@ -270,7 +485,7 @@ public final class WrightsGameTestsOrders {
                 .thenWaitUntil(() -> camp.check(stock(camp, camp.at.pos()) >= VEIN, "Stock " + stock(camp, camp.at.pos()) + ", " + order(camp).state()))
                 .thenExecute(() -> camp.check(left(camp) == 0, "Left " + left(camp)))
                 // The ring of chunks outside those that are loaded has never been looked at.
-                .thenWaitUntil(() -> says(camp, State.NOT_LOADED))
+                .thenWaitUntil(() -> says(camp, State.LAND_AWAY))
                 .thenExecute(() -> camp.around(2).forEach(chunk -> camp.hold(chunk, true)))
                 .thenWaitUntil(() -> says(camp, State.NO_ORE))
                 .thenExecute(() -> {
@@ -400,7 +615,7 @@ public final class WrightsGameTestsOrders {
     }
 
     /** What a client may ask for. */
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void anOrderIsOnlyForWhatThePlayerMay(GameTestHelper helper) {
         Camp camp = camp(helper, 6, 1);
         helper.startSequence().thenWaitUntil(() -> camp.check(awake(camp), "Not loaded")).thenExecute(() -> onlyWhatThePlayerMay(camp)).thenSucceed();
@@ -430,7 +645,7 @@ public final class WrightsGameTestsOrders {
     }
 
     /** Review focus 6: an ore of a mod that is gone is dropped, and the rest of the order goes on. */
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void anOreThatIsGoneIsDropped(GameTestHelper helper) {
         Camp camp = camp(helper, 7, 1);
         helper.startSequence().thenWaitUntil(() -> camp.check(awake(camp), "Not loaded")).thenExecute(() -> goneIsDropped(camp)).thenSucceed();

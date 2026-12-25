@@ -139,6 +139,16 @@ class OreOrderPageTest {
         assertEquals(List.of(), last().wants());
     }
 
+    /** What stopped it may be put right, and then the same order is wanted again. */
+    @Test
+    void anOrderThatWaitsCanBeTriedAgain() {
+        OreOrderPage page = page(1, new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(IRON, 0, 64)), Component.literal("Stopped"), true));
+        assertNull(page.action().lock());
+        assertTrue(Component.translatable("menu.wrights.order_again").equals(page.action().label()));
+        page.action().run().run();
+        assertEquals(List.of(new OrePayloads.Want(IRON, 0, 64)), last().wants());
+    }
+
     @Test
     void anOrderThatIsTheSameIsNotSentAgain() {
         assertTrue(page(1, order(IRON, 10, 64), COAL).action().lock() != null, "The lens has room for one, so coal stays out");

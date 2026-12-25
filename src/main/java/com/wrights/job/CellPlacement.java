@@ -179,10 +179,15 @@ public final class CellPlacement {
                 return PlaceResult.ENERGY;
             }
         }
+        // A standing order is about the stock, so its ore comes in creative too.
+        com.wrights.ore.OreOrders.Delivery order = com.wrights.ore.OreOrders.delivery(level, player, job);
+        boolean free = creative(player) && order == null;
         java.util.List<ItemStack> drops = com.wrights.ore.OreOrbs.dig(level, job, pos,
-                () -> com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid()));
-        if (!job.mineVoid() && !creative(player) && !drops.isEmpty()) {
-            if (job.harvests()) {
+                () -> com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid(), free));
+        if (!job.mineVoid() && !free && (order != null || !drops.isEmpty())) {
+            if (order != null) {
+                order.store(() -> JobSupply.giveReturns(level, player, job, hand != null ? hand : BuildJob.Hand.of(order.port()), drops));
+            } else if (job.harvests()) {
                 HarvestJobs.store(level, player, job, hand, drops);
             } else {
                 JobSupply.giveReturns(level, player, job, hand, drops);

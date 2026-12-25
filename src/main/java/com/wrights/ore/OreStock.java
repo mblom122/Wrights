@@ -23,6 +23,8 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.Tags;
 
 import com.wrights.dig.DigMode;
+import com.wrights.dig.DigTools;
+import com.wrights.drone.WrightTier;
 import com.wrights.job.JobSupply;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.storage.DigitalLink;
@@ -39,12 +41,16 @@ public final class OreStock {
 
     /** What counts for each kind, in ninths. Worked out when it is asked for, as the drops need a world. */
     private static final Map<String, Map<Item, Integer>> ITEMS = new HashMap<>();
+    /** What one block gives, for each kind and way of digging. */
+    private static final Map<String, Double> YIELDS = new HashMap<>();
+    private static final int SAMPLES = 200;
 
     private OreStock() {
     }
 
     public static void reset() {
         ITEMS.clear();
+        YIELDS.clear();
     }
 
     /** The items that count for that kind. */
@@ -77,6 +83,10 @@ public final class OreStock {
     }
 
     public static long count(ServerPlayer owner, ServerLevel level, BlockPos port, String kind) {
+        return ninths(owner, level, port, kind) / WHOLE;
+    }
+
+    static long ninths(ServerPlayer owner, ServerLevel level, BlockPos port, String kind) {
         ItemAccess chests = JobSupply.portStock(level, port);
         DigitalLink link = link(owner);
         long ninths = 0;
@@ -84,7 +94,34 @@ public final class OreStock {
             long many = (chests == null ? 0 : chests.count(item.getKey())) + (link == null ? 0 : DigitalNetworks.count(level, link, item.getKey()));
             ninths += many * item.getValue();
         }
-        return ninths / WHOLE;
+        return ninths;
+    }
+
+    /**
+     * How many blocks of that kind it usually takes to get that many. One block of redstone gives four or five.
+     *
+     * @param level how strong the Fortune is
+     */
+    static int blocks(ServerLevel world, String kind, DigMode mode, int level, long missing) {
+        double each = YIELDS.computeIfAbsent(kind + ' ' + mode.id() + ' ' + level, key -> perBlock(world, kind, mode, level));
+        return (int) Math.clamp((long) Math.ceil(missing / each - 1e-6), 1, missing);
+    }
+
+    /** What one block gives, on average. At least one, as an order never digs more blocks than it lacks. */
+    private static double perBlock(ServerLevel world, String kind, DigMode mode, int level) {
+        Map<Item, Integer> items = items(world, kind);
+        ItemStack tool = DigTools.of(world.registryAccess(), WrightTier.APEX, mode, level);
+        long ninths = 0;
+        int dug = 0;
+        for (Block block : OreKinds.blocks(kind)) {
+            for (int i = 0; i < SAMPLES; i++) {
+                dug++;
+                for (ItemStack drop : Block.getDrops(block.defaultBlockState(), world, BlockPos.ZERO, null, null, tool)) {
+                    ninths += (long) drop.getCount() * items.getOrDefault(drop.getItem(), 0);
+                }
+            }
+        }
+        return dug == 0 ? 1 : Math.max(1, ninths / (double) (dug * WHOLE));
     }
 
     /** Whether that port has anywhere to put ore. */

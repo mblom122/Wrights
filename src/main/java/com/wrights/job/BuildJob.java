@@ -2128,6 +2128,13 @@ public final class BuildJob {
     }
 
     public static final class Hand {
+        /** Nobody's hand, for work that is done at once: what it gives goes to that port. */
+        static Hand of(BlockPos port) {
+            Hand hand = new Hand();
+            hand.homePort = port;
+            return hand;
+        }
+
         public int lane;
         public int lanes;
         /** Rotor tier; flight speed. */

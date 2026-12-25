@@ -57,6 +57,8 @@ public final class OreOrders extends SavedData {
     private static final int EVERY_TICKS = 20;
     /** How long a kind that gave no job is left alone. */
     private static final int REST_TICKS = 600;
+    /** How many jobs in a row may dig nothing. */
+    private static final int TRIES = 3;
 
     private final Map<GlobalPos, OreOrder> orders = new LinkedHashMap<>();
 
@@ -132,7 +134,7 @@ public final class OreOrders extends SavedData {
         BlockPos at = order.port().pos();
         ServerLevel level = server.getLevel(order.port().dimension());
         if (level == null || !level.isLoaded(at) || !level.isPositionEntityTicking(at)) {
-            order.say(State.NOT_LOADED);
+            order.say(State.PORT_AWAY);
             return;
         }
         if (!(level.getBlockEntity(at) instanceof WrightportBlockEntity port) || !order.owner().equals(port.owner())) {
@@ -181,6 +183,8 @@ public final class OreOrders extends SavedData {
             if (job != null && !job.finished()
                     && (!lacking.contains(each.getValue()) || !OreStock.room(owner, level, order.port().pos(), each.getValue(), order.mode()))) {
                 JobManager.stop(owner, job);
+                // It was not given the time to show what it brings.
+                order.before.remove(each.getValue());
                 job = null;
             }
             if (job == null || job.finished()) {
@@ -238,7 +242,15 @@ public final class OreOrders extends SavedData {
         }
         order.rests.values().removeIf(until -> server.getTickCount() >= until);
         List<String> kinds = new ArrayList<>(lacking);
-        kinds.removeIf(kind -> !OreStock.room(owner, level, port.getBlockPos(), kind, order.mode()) || lost(level, order, kind));
+        kinds.forEach(kind -> judge(level, order, kind));
+        kinds.removeIf(order.stopped::containsKey);
+        if (kinds.isEmpty()) {
+            String kind = lacking.iterator().next();
+            order.say(order.stopped.get(kind), kind, 0);
+            return;
+        }
+        int now = server.getTickCount();
+        kinds.removeIf(kind -> !OreStock.room(owner, level, port.getBlockPos(), kind, order.mode()) || order.full.getOrDefault(kind, now) > now);
         if (kinds.isEmpty()) {
             order.say(State.FULL);
             return;
@@ -252,16 +264,65 @@ public final class OreOrders extends SavedData {
             }
         }
         look(owner, port, order, kinds.getFirst());
+        // Ore that may not be dug is a better reason than that there is no more to be found.
+        if (order.state == State.NO_ORE || order.state == State.LAND_AWAY || order.state == State.NO_MODULE) {
+            lacking.stream().filter(order.barred::contains).findFirst().ifPresent(kind -> order.say(State.MAY_NOT, kind, 0));
+        }
     }
 
-    /** The last job brought nothing into a digital storage. It is full, or does not take this, and more would end up on the ground. */
-    private static boolean lost(ServerLevel level, OreOrder order, String kind) {
-        int now = level.getServer().getTickCount();
+    /** Looks at what the last jobs for that kind brought. An order that gets nothing would dig for ever, so it stops. */
+    private static void judge(ServerLevel level, OreOrder order, String kind) {
         Long before = order.before.remove(kind);
-        if (before != null && order.stock(kind) <= before && !OreStock.chestRoom(level, order.port().pos(), kind, order.mode())) {
-            order.full.put(kind, now + REST_TICKS);
+        if (before == null) {
+            return;
         }
-        return order.full.getOrDefault(kind, now) > now;
+        if (order.gained.contains(kind) || order.stock(kind) > before) {
+            order.tries.remove(kind);
+            order.careful.remove(kind);
+        } else if (!order.dug.contains(kind)) {
+            if (order.tries.merge(kind, 1, Integer::sum) >= TRIES) {
+                order.stopped.put(kind, State.NO_DIG);
+            }
+        } else if (!OreStock.chestRoom(level, order.port().pos(), kind, order.mode())) {
+            // A digital storage is full, or does not take this, and more would end up on the ground.
+            order.full.put(kind, level.getServer().getTickCount() + REST_TICKS);
+            order.careful.add(kind);
+        } else {
+            order.stopped.put(kind, State.NO_GAIN);
+        }
+    }
+
+    /** Where a job of an order brings what it digs. */
+    public record Delivery(ServerLevel level, ServerPlayer owner, OreOrder order, String kind) {
+        public BlockPos port() {
+            return order.port().pos();
+        }
+
+        /** Runs {@code store} for one block that is dug, and notes whether it came into stock. Once is enough for each job. */
+        public void store(Runnable store) {
+            order.dug.add(kind);
+            if (order.gained.contains(kind)) {
+                store.run();
+                return;
+            }
+            long before = OreStock.ninths(owner, level, port(), kind);
+            store.run();
+            if (OreStock.ninths(owner, level, port(), kind) > before) {
+                order.gained.add(kind);
+            }
+        }
+    }
+
+    /** The order that job digs for, or null. */
+    @Nullable
+    public static Delivery delivery(ServerLevel level, ServerPlayer owner, BuildJob job) {
+        for (OreOrder order : get(level.getServer()).orders.values()) {
+            String kind = order.jobs.get(job.id());
+            if (kind != null) {
+                return new Delivery(level, owner, order, kind);
+            }
+        }
+        return null;
     }
 
     private void mine(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind, List<ChunkPos> chunks) {
@@ -270,14 +331,21 @@ public final class OreOrders extends SavedData {
             order.say(State.BUSY);
             return;
         }
-        int missing = (int) Math.max(1, order.wants().get(kind) - order.stock(kind));
-        var wish = new OreDig.Wish(List.of(kind), order.mode(), 0, missing, crew, true);
+        long had = order.stock(kind);
+        long missing = Math.max(1, order.wants().get(kind) - had);
+        // Some ores give several for each block. The stock is counted again before the next job, so a few too few is fine.
+        int most = order.careful.contains(kind) ? 1 : OreStock.blocks(owner.serverLevel(), kind, order.mode(), best(port, crew, order), missing);
+        order.dug.remove(kind);
+        order.gained.remove(kind);
+        var wish = new OreDig.Wish(List.of(kind), order.mode(), 0, most, crew, true);
         boolean started = OreDig.start(owner, order.port(), wish, chunks, job -> {
             order.jobs.put(job, kind);
+            order.barred.remove(kind);
+            order.say(State.MINING);
             setDirty();
         }, outcome -> {
             if (outcome.jobs() > 0) {
-                order.before.put(kind, order.stock(kind));
+                order.before.put(kind, had);
             }
             setDirty();
             if (outcome.jobs() == 0) {
@@ -287,12 +355,27 @@ public final class OreOrders extends SavedData {
                 } else if (outcome.away() > 0) {
                     order.say(State.NOT_LOADED);
                 }
+                if (outcome.barred() && outcome.away() == 0) {
+                    order.barred.add(kind);
+                    order.say(State.MAY_NOT, kind, 0);
+                } else {
+                    order.barred.remove(kind);
+                }
             }
         });
         if (started) {
             order.turn++;
-            order.say(State.MINING);
+            if (!order.waits()) {
+                // While it only tries again, it goes on saying what it waits for.
+                order.say(State.MINING);
+            }
         }
+    }
+
+    /** How well the best of that crew digs that way. */
+    private static int best(WrightportBlockEntity port, CrewChoice crew, OreOrder order) {
+        return port.swarm().units().stream().filter(unit -> crew.chosen().contains(unit.id()))
+                .mapToInt(unit -> DigGear.level(WrightModules.of(unit), order.mode())).max().orElse(0);
     }
 
     /** The wrights of that port that may mine ores. What they dig then comes to its own chest. Null when there is none. */
@@ -324,14 +407,16 @@ public final class OreOrders extends SavedData {
                 order.say(State.NO_MODULE);
                 return;
             }
-            // The first wright leaves in the next tick.
-            order.say(State.SURVEYING);
+            // The first wright leaves in the next tick, if the land is loaded. A better reason stands until then.
+            if (order.state != State.MAY_NOT) {
+                order.say(State.SURVEYING);
+            }
             return;
         }
         switch (SurveyFleet.state(server, order.port())) {
             case NO_MODULE -> order.say(State.NO_MODULE);
             case NO_POWER -> order.say(State.NO_POWER, "", FreeWork.of(owner) ? 0 : WrightsConfig.surveyEnergy());
-            case NOT_LOADED -> order.say(State.NOT_LOADED);
+            case NOT_LOADED -> order.say(State.LAND_AWAY);
             case NO_WRIGHT -> order.say(State.BUSY);
             default -> order.say(State.SURVEYING);
         }

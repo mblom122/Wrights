@@ -336,7 +336,7 @@ public final class MineLaunch {
     }
 
     /** A block this player's wrights may mine: loaded, breakable, not a fluid or a container, and not protected. */
-    private static boolean minable(ServerPlayer player, ServerLevel level, BlockPos pos) {
+    public static boolean minable(ServerPlayer player, ServerLevel level, BlockPos pos) {
         return !level.isOutsideBuildHeight(pos.getY())
                 && level.isLoaded(pos)
                 && MirrorLaunch.accepts(level, pos, null, true)

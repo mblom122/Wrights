@@ -231,8 +231,9 @@ final class OreOrderPage implements MenuPage {
         }
         fill();
         OrePayloads.Order order = order();
-        Component lock = world.lock() != null ? world.lock() : wants.isEmpty() ? text("empty") : order != null && same(order) ? text("same") : null;
-        return new Action(text(order == null ? "start" : "change"), lock, () -> {
+        Component lock = world.lock() != null ? world.lock() : wants.isEmpty() ? text("empty") : order != null && same(order) && !order.waits() ? text("same") : null;
+        // What it waits for may be put right, or it has stopped: then the same order can be sent again.
+        return new Action(text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> {
             world.send(new OrePayloads.MapOrder(view.port().get(), mode.ordinal(), wanted()));
             wait = 0;
         });
