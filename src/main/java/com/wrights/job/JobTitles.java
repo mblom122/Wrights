@@ -19,15 +19,15 @@ public final class JobTitles {
         boolean mineTool = job.mining() && com.wrights.blueprint.MineLaunch.mineTitle(job.blueprintName());
         String mode;
         if (mineTool) {
-            mode = "hud.wrights.tool_mine";
+            mode = job.harvests() ? "hud.wrights.main_routines" : "hud.wrights.hold_dig";
         } else if (job.exchangeJob()) {
-            mode = "hud.wrights.tool_exchange";
+            mode = "hud.wrights.hold_swap";
         } else if (job.kind() == BuildJob.Kind.SHAPE) {
             mode = "hud.wrights.tool_shape";
         } else if (mirror) {
             mode = "hud.wrights.tool_mirror";
         } else if (job.kind() == BuildJob.Kind.COPY) {
-            mode = "hud.wrights.tool_new";
+            mode = "hud.wrights.hold_copy";
         } else {
             mode = "hud.wrights.tool_build";
         }
@@ -132,8 +132,24 @@ public final class JobTitles {
         return name;
     }
 
-    /** Jobs card / stored title: {@code Shape - Ring}, {@code Exchange - Wall}, {@code Blueprint - Dock}. */
+    /** Title on the Jobs page and in the history: {@code Shape - Ring}, {@code Swap - Wall}, {@code Blueprint - Dock}. */
     public static String jobCardTitle(BuildJob job, SchematicLibrary library) {
+        return shown(savedTitle(job, library));
+    }
+
+    /** The name of a job with the words of the menu. Jobs are saved, and told apart, by the names the tools had before. */
+    static String shown(String saved) {
+        return switch (saved) {
+            case com.wrights.blueprint.MineLaunch.TITLE_DIG -> "Dig - Tunnel";
+            case com.wrights.blueprint.MineLaunch.TITLE_ORES -> "Dig - Mine ores";
+            case com.wrights.blueprint.MineLaunch.TITLE_HARVEST -> "Harvest";
+            case "Mirror - Mine" -> "Mirror - Dig";
+            default -> saved.startsWith("Mine - ") ? "Dig - " + saved.substring("Mine - ".length())
+                    : saved.startsWith("Exchange - ") ? "Swap - " + saved.substring("Exchange - ".length()) : saved;
+        };
+    }
+
+    private static String savedTitle(BuildJob job, SchematicLibrary library) {
         if (job == null) {
             return "Build";
         }

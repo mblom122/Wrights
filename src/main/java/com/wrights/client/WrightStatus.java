@@ -58,6 +58,12 @@ enum WrightStatus {
         return digs ? DIGGING : BUILDING;
     }
 
+    /** What it does now. One that is on its way out, or waits in its port for its turn on a job, is not ready. */
+    static WrightStatus of(com.wrights.drone.Swarm.Unit unit) {
+        WrightStatus status = of(unit.id(), unit.parts().complete());
+        return status == READY && JobCrew.jobOf(unit.id()) != null ? WAITING : status;
+    }
+
     /** As the server last told. @param complete it has all its parts */
     static WrightStatus of(UUID wright, boolean complete) {
         if (!WrightsClientState.wrightAway(wright)) {

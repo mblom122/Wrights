@@ -181,13 +181,13 @@ The configured values are base costs. Parts scale the cost of each block.
 | --- | --- | ---: |
 | Place | `energyPlace` | 75 |
 | Place a mirrored copy | `energyMirrorPlace` | 100 |
-| Exchange | `energyExchange` | 150 |
+| Swap | `energyExchange` | 150 |
 | Dig and keep | `energyMine` | 200 |
 | Dig with Fortune I, II and III | `energyFortune` | 500, 600, 700 |
 | Dig with Silk Touch | `energySilk` | 800 |
 | Void | `energyVoid` | 100 |
 
-Clearing a cell before placing adds the void cost to the placement cost before applying the part multiplier. Exchange pays only the swap cost. Digging with Void pays only the void cost. A pickaxe with more than Fortune III costs 100 FE more for each level. Worlds that still had the old defaults for `energyMine` (125) and `energyVoid` (250) get the new ones once.
+Clearing a cell before placing adds the void cost to the placement cost before applying the part multiplier. Swap pays only the swap cost. Digging with Void pays only the void cost. A pickaxe with more than Fortune III costs 100 FE more for each level. Worlds that still had the old defaults for `energyMine` (125) and `energyVoid` (250) get the new ones once.
 
 **Carry** costs `carryEnergy` (500,000 FE by default) for each block lifted, from the port you wear and carried energy items. A port holds 250,000 FE without Energy Upgrades. Carrying and setting down cost nothing.
 

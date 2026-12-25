@@ -54,6 +54,7 @@ public final class ServerLifecycle {
             ManageLock.clear(player);
             DockRecovery.clear(player.getUUID());
             DigitalNetworks.disconnect(player.getUUID());
+            com.wrights.drone.ModuleStore.forget(player.getUUID());
         }
     }
 
@@ -74,6 +75,7 @@ public final class ServerLifecycle {
         DockRecovery.reset();
         MirrorLaunch.reset();
         DigitalNetworks.reset();
+        com.wrights.drone.ModuleStore.reset();
         com.wrights.power.CableNets.reset();
         com.wrights.logistics.StorageIndex.reset();
         com.wrights.logistics.HaulPlanner.reset();

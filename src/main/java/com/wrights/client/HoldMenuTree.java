@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
@@ -54,6 +56,9 @@ final class HoldMenuTree {
     /** The way to dig used last. Harvest is not one of them. */
     private static int digLast = MineTool.QUARRY;
 
+    private static Component named;
+    private static int namedAt;
+
     private HoldMenuTree() {
     }
 
@@ -67,6 +72,23 @@ final class HoldMenuTree {
         HoldMenu menu = new HoldMenu(HoldMenuTree::build);
         menu.open();
         return menu.path();
+    }
+
+    /** The tool in use by the names of the menu: "Dig > Quarry". Empty with none. Read once a tick, as it is on the screen all the time. */
+    static Component name() {
+        var player = Minecraft.getInstance().player;
+        int tick = player == null ? -1 : player.tickCount;
+        if (named == null || tick != namedAt) {
+            named = name(HoldMenuTree::build);
+            namedAt = tick;
+        }
+        return named;
+    }
+
+    static Component name(Supplier<List<HoldMenu.Entry>> tree) {
+        HoldMenu menu = new HoldMenu(tree);
+        menu.open();
+        return QuickEditScreen.path(menu.names().toArray(String[]::new));
     }
 
     static List<HoldMenu.Entry> build(Source source) {

@@ -75,6 +75,10 @@ final class CrewPage implements MenuPage {
     }
 
     private Card card = Card.MODULES;
+    /** The wright whose modules show, or null. */
+    @Nullable
+    private Row asks;
+    private int ticks;
     /** The wrights in the ports nearby are shown, and not those in the port the player wears. */
     private boolean near;
     private final CrewPicker picker = new CrewPicker();
@@ -235,9 +239,7 @@ final class CrewPage implements MenuPage {
         }
 
         WrightStatus status() {
-            WrightStatus status = WrightStatus.of(unit.id(), unit.parts().complete());
-            // It is on its way out, or waits in its port for its turn on the job.
-            return status == WrightStatus.READY && job() != null ? WrightStatus.WAITING : status;
+            return WrightStatus.of(unit);
         }
 
         /** One word, and the job when it has one. */
@@ -266,9 +268,8 @@ final class CrewPage implements MenuPage {
         parts.button("yours", new Area(24, 34, 112, 17), Component.translatable("menu.wrights.wrights_yours", yours.size()), !near, () -> look(false)).tip(Component.translatable("menu.wrights.wrights_yours_tip"));
         parts.button("near", new Area(138, 34, 112, 17), Component.translatable("menu.wrights.wrights_near", ports.size()), near, () -> look(true)).tip(Component.translatable("menu.wrights.wrights_near_tip"));
         List<Row> shown = near ? theirs : yours;
-        long ready = shown.stream().filter(row -> row.status() == WrightStatus.READY).count();
         if (!shown.isEmpty()) {
-            parts.text(new Area(266, 39, 190, 9), Component.translatable("menu.wrights.jobs_free", ready, shown.size()), 0.9F, HoloStyle.LIGHT_CYAN);
+            parts.text(new Area(266, 39, 190, 9), CrewCount.of(shown.stream().map(Row::unit).toList()).text(), 0.9F, HoloStyle.LIGHT_CYAN);
         }
         if (near ? ports.isEmpty() : yours.isEmpty()) {
             parts.wrapped(new Area(LIST.x() + 10, 110, LIST.w() - 20, 40), Component.translatable(near ? "menu.wrights.wrights_none_near" : "menu.wrights.wrights_none_worn"), 1F, HoloStyle.MUTED);
@@ -300,6 +301,11 @@ final class CrewPage implements MenuPage {
         }
         parts.panel(SIDE, HoloStyle.INNER_EDGE);
         Row one = shown.stream().filter(row -> row.id().equals(chosen)).findFirst().orElse(null);
+        Row before = asks;
+        asks = card == Card.MODULES ? one : null;
+        if (before == null || asks == null || !before.id().equals(asks.id())) {
+            ticks = 0;
+        }
         if (one == null) {
             parts.wrapped(new Area(SIDE.x() + 8, 110, SIDE.w() - 16, 40), Component.translatable("menu.wrights.wrights_pick"), 1F, HoloStyle.MUTED);
         } else {
@@ -403,6 +409,23 @@ final class CrewPage implements MenuPage {
         }
     }
 
+    private void toPort(Row wright) {
+        if (frame != null) {
+            frame.open(new HangarPage(HangarPage::live, send, lock).at(wright.port()));
+        }
+    }
+
+    /** While the places for modules show, the server is asked once a second what the player has for them. */
+    @Override
+    public void tick() {
+        if (asks != null && view == View.WRIGHTS && ticks++ % 20 == 0) {
+            var home = CrewWrights.home(asks.id(), asks.port());
+            if (home != null) {
+                ModuleHave.ask(home);
+            }
+        }
+    }
+
     /** What is in each place for a module, and the way to its port and its job. */
     private void modules(MenuParts parts, Row wright) {
         List<WrightModuleRow.Place> places = CrewWrights.modules.apply(wright.unit());
@@ -412,20 +435,25 @@ final class CrewPage implements MenuPage {
         for (int i = 0; i < places.size(); i++) {
             WrightModuleRow.Place place = places.get(i);
             Component slot = Component.translatable(place.slot().nameKey());
-            Component says = place.name() == null ? Component.translatable("menu.wrights.wrights_module_empty", slot) : Component.translatable("menu.wrights.wrights_module_in", slot, place.name());
-            parts.add("place/" + place.slot().id(), new Area(272, 139 + i * 19, 172, 18), (draw, at, hover) -> {
-                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+            long have = place.name() == null ? CrewWrights.have.of(wright.id(), wright.port(), place.slot()) : 0;
+            Component says = place.name() != null ? Component.translatable("menu.wrights.wrights_module_in", slot, place.name())
+                    : have > 0 ? Component.translatable("menu.wrights.wrights_module_have", slot, ModulePick.brief(have)) : Component.translatable("menu.wrights.wrights_module_empty", slot);
+            int color = place.name() != null ? HoloStyle.TEXT : have > 0 ? HoloStyle.LIGHT_CYAN : HoloStyle.MUTED;
+            MenuParts.Part line = parts.add("place/" + place.slot().id(), new Area(272, 139 + i * 19, 172, 18), (draw, at, hover) -> {
+                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover && have > 0 ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
                 if (place.picture() != null) {
                     place.picture().paint(draw, new Area(at.x() + 1, at.y(), 18, 18));
+                } else if (have > 0) {
+                    draw.rect(at.x() + 6, at.y() + 8.5F, 8, 1, color);
+                    draw.rect(at.x() + 9.5F, at.y() + 5, 1, 8, color);
                 }
-                MenuParts.overItems(draw, () -> draw.text(draw.cut(says.getString(), at.w() - 26, 0.85F), at.x() + 22, at.y() + 6, at.w() - 26, 0.85F, place.name() == null ? HoloStyle.MUTED : HoloStyle.TEXT));
-            }).tip(says);
-        }
-        parts.button("to_port", new Area(272, 200, 85, 18), Component.translatable("menu.wrights.wrights_open_port"), false, () -> {
-            if (frame != null) {
-                frame.open(new HangarPage(HangarPage::live, send, lock).at(wright.port()));
+                MenuParts.overItems(draw, () -> draw.text(draw.cut(says.getString(), at.w() - 26, 0.85F), at.x() + 22, at.y() + 6, at.w() - 26, 0.85F, color));
+            }).tip(have > 0 ? says.copy().append("\n").append(Component.translatable("menu.wrights.wrights_module_go")) : says);
+            if (have > 0) {
+                line.click(() -> toPort(wright));
             }
-        });
+        }
+        parts.button("to_port", new Area(272, 200, 85, 18), Component.translatable("menu.wrights.wrights_open_port"), false, () -> toPort(wright));
         JobLine job = wright.job();
         parts.button("to_job", new Area(359, 200, 85, 18), Component.translatable("menu.wrights.wrights_open_job"), false, () -> {
             if (frame != null && job != null) {

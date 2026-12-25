@@ -573,13 +573,13 @@ public final class WrightHomes {
     }
 
     /** Wrights in the worn port and in placed wrightports within {@link #BLOCK_RANGE}, kept when {@code include} says so. */
-    public static int countUnits(Player player, Predicate<UUID> include) {
+    public static int countUnits(Player player, Predicate<Swarm.Unit> include) {
         int count = 0;
         if (player == null) {
             return 0;
         }
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (include.test(unit.id())) {
+            if (include.test(unit)) {
                 count++;
             }
         }
@@ -610,7 +610,7 @@ public final class WrightHomes {
                         continue;
                     }
                     for (Swarm.Unit unit : port.swarm().units()) {
-                        if (include.test(unit.id())) {
+                        if (include.test(unit)) {
                             count++;
                         }
                     }
@@ -620,14 +620,14 @@ public final class WrightHomes {
         return count;
     }
 
-    /** Highest fabricator tier among units that pass {@code include}. Apex when none are visible. */
+    /** Highest fabricator tier among whole units that pass {@code include}. Apex when none are visible. */
     public static int bestFabricator(Player player, Predicate<UUID> include) {
         int best = -1;
         if (player == null) {
             return WrightTier.APEX;
         }
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (include.test(unit.id())) {
+            if (unit.parts().complete() && include.test(unit.id())) {
                 best = Math.max(best, WrightTier.clamp(unit.fabricator()));
             }
         }
@@ -658,7 +658,7 @@ public final class WrightHomes {
                         continue;
                     }
                     for (Swarm.Unit unit : port.swarm().units()) {
-                        if (include.test(unit.id())) {
+                        if (unit.parts().complete() && include.test(unit.id())) {
                             best = Math.max(best, WrightTier.clamp(unit.fabricator()));
                         }
                     }

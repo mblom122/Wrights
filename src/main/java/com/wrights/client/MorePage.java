@@ -85,7 +85,7 @@ final class MorePage implements MenuPage {
         if (view.more().containsKey(Category.CREW)) {
             int crew = Math.min(WrightsClientState.freeWrights(), WrightsClientConfig.droneCount());
             int seconds = crew == 0 ? -1 : BlockNeed.seconds(view.blocks(), crew, WrightTier.actionsPerTick(WrightsClientState.bestFreeFabricator()));
-            parts.text(new Area(PANEL.x(), PANEL.y() + 133, PANEL.w(), 9), seconds < 0 ? ToolPage.ready(crew)
+            parts.text(new Area(PANEL.x(), PANEL.y() + 133, PANEL.w(), 9), seconds < 0 ? CrewCount.now().text()
                     : Component.translatable("menu.wrights.tool_time", WrightsHud.clock(seconds), crew), 0.9F, HoloStyle.LIGHT_CYAN);
         }
         Runnable reset = view.resets().get(category);

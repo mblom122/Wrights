@@ -9,14 +9,19 @@ import java.util.function.Supplier;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 import com.wrights.crew.JobType;
 import com.wrights.crew.WrightNames;
+import com.wrights.drone.CraftDeliveries.Hangar;
 import com.wrights.drone.Loadout;
+import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
+import com.wrights.drone.WrightportPlaces;
 
 /** The wrights the player can choose between: those in the ports nearby, and chosen ones that are elsewhere. */
 final class CrewWrights {
@@ -48,6 +53,34 @@ final class CrewWrights {
         Minecraft game = Minecraft.getInstance();
         return game == null ? List.of() : WrightModuleRow.of(game.player, com.wrights.drone.WrightModules.of(unit));
     };
+
+    /** How many the player has for that place on a wright, or -1 until it is known. */
+    interface Have {
+        long of(UUID wright, @Nullable BlockPos port, ModuleSlot slot);
+    }
+
+    /** Swapped in tests. */
+    static Have have = (wright, port, slot) -> {
+        Hangar home = home(wright, port);
+        List<ModulePick.Have> found = home == null ? null : ModuleHave.of(home, slot, ItemStack.EMPTY);
+        return found == null ? -1 : found.stream().mapToLong(ModulePick.Have::total).sum();
+    };
+
+    /** The port a wright lives in. @param port where that stands, or null for one the player carries */
+    @Nullable
+    static Hangar home(UUID wright, @Nullable BlockPos port) {
+        Minecraft game = Minecraft.getInstance();
+        if (game == null || game.player == null) {
+            return null;
+        }
+        UUID player = game.player.getUUID();
+        if (port != null) {
+            return Hangar.placed(player, game.player.level().dimension(), port);
+        }
+        return WrightportPlaces.list(game.player).stream()
+                .filter(spot -> Swarm.from(WrightportPlaces.stack(game.player, spot.kind(), spot.index())).units().stream().anyMatch(unit -> unit.id().equals(wright)))
+                .findFirst().map(spot -> Hangar.personal(player, spot.kind(), spot.index())).orElse(null);
+    }
 
     private CrewWrights() {
     }

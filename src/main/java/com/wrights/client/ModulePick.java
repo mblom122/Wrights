@@ -21,7 +21,7 @@ final class ModulePick {
     /** Modules of one kind that the player has. @param one what is asked for, @param bag in the inventory, @param chest in the port's chests, @param net in the digital storage */
     record Have(Component name, HangarView.Sign picture, @Nullable ItemStack one, int bag, int chest, int net) {
         long total() {
-            return com.wrights.drone.ModuleStore.total(bag, chest, net);
+            return (long) bag + chest + net;
         }
 
         /** "2 in your bag, 12 in storage" */

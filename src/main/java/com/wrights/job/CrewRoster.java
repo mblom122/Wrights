@@ -1269,15 +1269,15 @@ public final class CrewRoster {
         return null;
     }
 
-    /** Wrights near the player that are not out on a job. Home wrights waiting on items count as free. */
+    /** Whole wrights near the player that are not out on a job. Home wrights waiting on items count as free. */
     public static int freeWrightCount(ServerPlayer player) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        return WrightHomes.countUnits(player, id -> !claimedByOther(player, library, null, id));
+        return WrightHomes.countUnits(player, unit -> unit.parts().complete() && !claimedByOther(player, library, null, unit.id()));
     }
 
     /** Wrights in the worn port and in nearby placed wrightports, including ones already out. */
     public static int storedWrightCount(ServerPlayer player) {
-        return WrightHomes.countUnits(player, id -> true);
+        return WrightHomes.countUnits(player, unit -> true);
     }
 
     private static void fitCrew(ServerPlayer player, SchematicLibrary library, BuildJob job, List<UUID> ids) {

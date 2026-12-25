@@ -480,13 +480,16 @@ public final class WrightsGameTestsDig {
 
     @GameTest(template = "test_empty", timeoutTicks = 600)
     public static void onlyWrightsWithFortuneGo(GameTestHelper helper) {
-        var site = new Site(helper, 100_000, List.of(tier(WrightTier.VECTOR), with(WrightTier.RANGER, ModItems.FORTUNE_MODULE_3)),
-                Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE, Blocks.COAL_ORE);
+        // Two ores in five give nothing extra, and a test world always draws the same row of luck: six in a row do come. Twenty do not.
+        Block[] ores = new Block[20];
+        java.util.Arrays.fill(ores, Blocks.COAL_ORE);
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.VECTOR), with(WrightTier.RANGER, ModItems.FORTUNE_MODULE_3)), ores);
         site.start(DigMode.FORTUNE);
         helper.assertTrue(site.job.hands().size() == 1 && site.job.hands().getFirst().fabricator == WrightTier.RANGER, "The wrong wrights went");
         site.done(it -> {
-            it.check(it.got(Items.COAL) > 6, "Fortune gave " + it.got(Items.COAL) + " coal");
-            it.check(it.paid() == 6 * price(700, 2), "Paid " + it.paid());
+            // The price tells the level, whatever the luck.
+            it.check(it.paid() == ores.length * price(700, 2), "Paid " + it.paid());
+            it.check(it.got(Items.COAL) > ores.length, "Fortune gave " + it.got(Items.COAL) + " coal");
         });
     }
 

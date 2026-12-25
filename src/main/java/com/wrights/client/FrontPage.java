@@ -24,15 +24,16 @@ final class FrontPage implements MenuPage {
 
     /**
      * @param held   a controller is in the hand
+     * @param crew   how many wrights are ready, and what the others do
      * @param energy percent, or -1 without a port
      * @param tier   the best wright's tier, or 0 without one
      * @param running how many jobs run
      * @param job    the first job that runs, or null
      * @param waiting how many jobs wait
      */
-    record Status(boolean held, int wrights, int busy, int energy, int tier, int running, @Nullable Job job, int waiting) {
-        Status(boolean held, int wrights, int busy, int energy, int tier, int running, @Nullable Job job) {
-            this(held, wrights, busy, energy, tier, running, job, 0);
+    record Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting) {
+        Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job) {
+            this(held, crew, energy, tier, running, job, 0);
         }
     }
 
@@ -66,15 +67,14 @@ final class FrontPage implements MenuPage {
     static Status look() {
         var player = Minecraft.getInstance().player;
         if (player == null) {
-            return new Status(false, 0, 0, -1, 0, 0, null);
+            return new Status(false, CrewCount.NONE, -1, 0, 0, null);
         }
         WrightHomes.Nearby near = WrightHomes.nearby(player);
-        int busy = (int) near.units().stream().filter(unit -> !WrightsClientState.wrightFree(unit.id())).count();
         int tier = near.units().stream().mapToInt(unit -> unit.parts().chassis()).max().orElse(0);
         Job job = WrightsClientState.jobs.stream().filter(FrontPage::runs).findFirst()
                 .map(line -> new Job(Component.literal(line.name()), WrightsClientState.percent(line), WrightsClientState.timeLeft(line))).orElse(null);
         int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
-        return new Status(ControllerItem.isHeld(player), near.units().size(), busy, near.energyPercent(), tier, running, job,
+        return new Status(ControllerItem.isHeld(player), CrewCount.of(near.units()), near.energyPercent(), tier, running, job,
                 (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving()).count());
     }
 
@@ -99,12 +99,6 @@ final class FrontPage implements MenuPage {
         MainMenu.atFront();
     }
 
-    static Component crew(Status now) {
-        return now.wrights() == 0 ? Component.translatable("menu.wrights.front_none")
-                : now.busy() == 0 ? Component.translatable("menu.wrights.front_free", now.wrights())
-                : Component.translatable("menu.wrights.front_busy", now.busy(), now.wrights());
-    }
-
     /** What the card says when no job runs. */
     static Component idle(Status now) {
         return now.waiting() == 0 ? Component.translatable("menu.wrights.front_idle")
@@ -123,8 +117,13 @@ final class FrontPage implements MenuPage {
             draw.graphics.flush();
             AgePage.wright(draw.graphics, Math.max(1, now.tier()), 86, 92, 86, now.tier() == 0 ? 0x500050 : LightTexture.FULL_BRIGHT);
             MenuParts.overItems(draw, () -> {
-                draw.centered(Component.translatable("hud.wrights.hold_wrights"), 86, 141, at.w(), 1.25F, hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
-                draw.centered(crew(now), 86, 156, at.w(), 0.9F, now.wrights() == 0 ? HoloStyle.MUTED : HoloStyle.TEXT);
+                Component rest = now.crew().rest();
+                int up = rest == null ? 0 : 5;
+                draw.centered(Component.translatable("hud.wrights.hold_wrights"), 86, 141 - up, at.w(), 1.25F, hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
+                draw.centered(now.crew().first(), 86, 156 - up, at.w(), 0.9F, now.crew().all() == 0 ? HoloStyle.MUTED : HoloStyle.TEXT);
+                if (rest != null) {
+                    draw.centered(rest, 86, 161, at.w(), 0.85F, HoloStyle.MUTED);
+                }
             });
         }).click(() -> open.accept("wrights"));
         job(parts, now);

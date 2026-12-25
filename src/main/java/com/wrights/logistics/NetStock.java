@@ -33,15 +33,7 @@ public final class NetStock {
      */
     @Nullable
     public static ItemAccess forBuild(MinecraftServer server, StorageNet net, @Nullable ItemAccess first, @Nullable GlobalPos firstPos) {
-        if (!WrightsConfig.chestSorting() || net.isEmpty()) {
-            return first;
-        }
-        List<ChestTag> chests = new ArrayList<>();
-        for (ChestTag chest : net.chests()) {
-            if (HaulRules.feedsBuilds(chest.role()) && !stands(chest, firstPos)) {
-                chests.add(chest);
-            }
-        }
+        List<ChestTag> chests = feeding(net, firstPos);
         if (chests.isEmpty()) {
             return first;
         }
@@ -62,6 +54,19 @@ public final class NetStock {
             return null;
         }
         return parts.size() == 1 && first != null ? first : ItemAccess.join(parts, first != null);
+    }
+
+    /** The supply and storage chests of the net besides the bound chest, in no order. */
+    public static List<ChestTag> feeding(StorageNet net, @Nullable GlobalPos firstPos) {
+        List<ChestTag> chests = new ArrayList<>();
+        if (WrightsConfig.chestSorting()) {
+            for (ChestTag chest : net.chests()) {
+                if (HaulRules.feedsBuilds(chest.role()) && !stands(chest, firstPos)) {
+                    chests.add(chest);
+                }
+            }
+        }
+        return chests;
     }
 
     private static boolean stands(ChestTag chest, @Nullable GlobalPos pos) {

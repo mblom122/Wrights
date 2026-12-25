@@ -23,8 +23,8 @@ A **Crystal Grower** grows **Resonance Crystals** for the Advanced Assembler and
 
 A **Coal Generator** burns furnace fuel and makes power for what touches it, and **Energy Cables** carry it further. Both can be crafted from the start. **Hotter Burn** research makes the generator, and the Fuel Generator Module of your ports, burn faster and get more from each coal. See [ENERGY.md](ENERGY.md).
 
-- **Blueprints** unlocks New template and Use template, then opens the path to Mirror. **Shape** leads to Exchange.
-- **Mining** unlocks Quarry, Tunnel and Stairs. Research Scanning after it to find and mine ores.
+- **Blueprints** unlocks Copy with Use template, then opens the path to Mirror. **Shape** leads to Swap.
+- **Dig** unlocks Quarry, Tunnel and Stairs. Research Scanning after it to find and mine ores.
 - Digging clears the place and gives nothing at first. **Keep the Blocks** brings you what is dug. **Fortune** and **Silk Touch** make modules for single wrights, and **Own Pickaxe** lets a wright dig with the enchantments of a pickaxe you give it. A better build head digs faster, digs harder blocks and digs more of them at once. Obsidian and other blocks that need a diamond pickaxe take a Vector or better.
 - **Harvest Crystals**, in the Vector age, lets wrights look after Budding Amethyst. Pick Harvest under Routines and right-click a block once: from then on a free wright comes for each crystal on it as soon as it is full-grown, until you stop the job under Jobs. Click more blocks nearby to add them to the same job, or use Ctrl + scroll to take in a whole geode. Wrights never take buds or Budding Amethyst. It works where the world is loaded, and it waits when there is no room for the shards. AE2 certus crystals count too, and packs can add more to the block tags `wrights:crystal_clusters` and `wrights:crystal_buds`.
 - Research the **Personal Wrightport** to carry your hangar in your inventory or wear it in the Curios slot. Its wrights can use blocks and energy from your inventory.
@@ -37,15 +37,15 @@ Creative mode and a Creative Wright Controller bypass research. The server can a
 
 With the controller in hand, hold **Shift** for the tool menu. It opens on the tool you use: scroll to pick, click to go in or to open the tool's quick settings, right-click to go back, and let go to use it. **Ctrl + Shift** goes straight to Wrights, Jobs, Build, Dig and Routines. In every tool right-click does the next thing and left-click lets go of the last one, and the line above the hotbar names both. Over a chest or a machine the tools rest, and a right-click opens it as usual. **B** opens the menu, with Wrights, Jobs, Build, Dig and Routines on the front and Blueprints, Research, Hangar, Learn and Settings under them.
 
-**New template** copies a build. Right-click two corners or aim a box, and the copy hangs where you look: right-click places it, left-click goes one step back, and middle-click saves it as a blueprint. Move lets you reposition the box and copies there. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
+**Copy** copies a build. Right-click two corners or aim a box, and the copy hangs where you look: right-click places it, left-click goes one step back, and middle-click saves it as a blueprint. Move lets you reposition the box and copies there. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
 
 **Use template** places a blueprint. A hologram follows where you look. The list shows every block and where it will come from. Survival spends those items. Creative builds for free. A job waits in the queue when no wright is free.
 
-**Mirror** uses an anchor. Ctrl-right-click a block face to set it, and Ctrl-right-click air to clear it. Blocks mode places the block in your other hand. Blueprints mode builds mirrored copies of the blueprint you are placing. Choose up to 32 copies around the anchored face, or mirror across the X, Y and Z axes. Breaking a block can send wrights to mine the copies as one job.
+**Mirror** uses an anchor. Ctrl-right-click a block face to set it, and Ctrl-right-click air to clear it. Blocks mode places the block in your other hand. Blueprints mode builds mirrored copies of the blueprint you are placing. Choose up to 32 copies around the anchored face, or mirror across the X, Y and Z axes. Breaking a block can send wrights to dig the copies as one job.
 
 **Place** builds paths, bridges and stairs. **Shape** builds forms such as spheres, rings and walls from a material palette.
 
-**Exchange** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
+**Swap** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
 
 When a job runs out of blocks or energy, its crew flies home. The job waits for supplies and resumes automatically.
 

@@ -87,14 +87,9 @@ final class ToolPage implements MenuPage {
         preview.released();
     }
 
-    static Component ready(int wrights) {
-        return wrights == 0 ? Component.translatable("menu.wrights.tool_nobody") : wrights == 1 ? Component.translatable("menu.wrights.tool_one_ready")
-                : Component.translatable("menu.wrights.tool_ready", wrights);
-    }
-
     @Override
     public Component foot() {
-        return ready(WrightsClientState.freeWrights());
+        return CrewCount.now().text();
     }
 
     @Override

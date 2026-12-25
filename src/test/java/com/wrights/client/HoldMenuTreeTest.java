@@ -247,4 +247,17 @@ class HoldMenuTreeTest {
             }
         }
     }
+
+    /** The line over the hotbar has the same names as the menu. */
+    @Test
+    void theToolInUseIsNamedAsInTheMenu() {
+        Map.of("dig/quarry", "Dig > Quarry", "build/copy/corners", "Build > Copy > Two corners", "build/swap/floor", "Build > Swap > Floor",
+                "build/copy", "Build > Copy", "build/carry/pick_up", "Build > Move block > Pick up", "routines/harvest", "Routines > Harvest", "wrights/link", "Wrights > Link", "jobs", "Jobs")
+                .forEach((path, name) -> {
+                    player.using = path;
+                    assertEquals(name, com.wrights.TestLang.text(HoldMenuTree.name(() -> HoldMenuTree.build(player))));
+                });
+        player.using = "";
+        assertEquals("", com.wrights.TestLang.text(HoldMenuTree.name(() -> HoldMenuTree.build(player))));
+    }
 }

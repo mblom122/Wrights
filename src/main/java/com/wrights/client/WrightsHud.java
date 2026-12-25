@@ -780,40 +780,19 @@ public final class WrightsHud {
         return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }
 
+    /** What the controller does now, with the names of the menu. */
     private static Component taskLine() {
-        if (WrightsClientState.portChestAim()) {
-            return Component.translatable("hud.wrights.task_build_tool", Component.translatable("hud.wrights.tool_bind"));
-        }
-        if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
-                || WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
-            return WrightsClientState.shiftTask();
-        }
-        if (MineTool.active()) {
-            return Component.translatable("hud.wrights.task_mine_tool", Component.translatable(MineTool.styleKey()));
-        }
-        if (WrightsClientState.mode == WrightsClientState.Mode.JOBS) {
-            return Component.translatable("hud.wrights.task_jobs");
+        if (WrightsClientState.portChestAim() || WrightsClientState.bindSupply && WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
+            return Component.translatable("hud.wrights.tool_bind");
         }
         if (WrightsClientState.mode == WrightsClientState.Mode.MANAGE) {
             return Component.translatable("hud.wrights.task_manage");
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.INFO) {
-            return Component.translatable("hud.wrights.task_info");
-        }
-        if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
-            return Component.translatable("hud.wrights.task_link");
-        }
-        if (StorageTool.active()) {
-            return Component.translatable("hud.wrights.task_storage");
-        }
-        if (CarryTool.active()) {
-            return Component.translatable("hud.wrights.task_carry",
-                    Component.translatable(CarryTool.carrying() ? "hud.wrights.carry_drop" : "hud.wrights.carry_pick_up"));
-        }
         if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
             return Component.translatable("hud.wrights.task_saving");
         }
-        return Component.translatable("hud.wrights.task_ready");
+        Component tool = HoldMenuTree.name();
+        return tool.getSiblings().isEmpty() ? Component.translatable("hud.wrights.task_ready") : tool;
     }
 
     /** The mode was just changed from a menu or with Ctrl+Shift+scroll. */
@@ -823,29 +802,13 @@ public final class WrightsHud {
 
     /** One line that says which mode the controller is on now. */
     private static void drawChange(GuiGraphics graphics, Minecraft minecraft) {
-        int current = WrightsClientState.currentMainMode();
-        Component now = WrightsClientState.mainPicker || current < 0 || current > 0 && current != 4
-                ? Component.translatable(mainModeKey(current))
-                : current == 4 ? Component.translatable(MineTool.styleKey()) : WrightsClientState.shiftAnnounce();
-        Component text = Component.translatable("hud.wrights.mode_now", now);
+        Component text = Component.translatable("hud.wrights.mode_now", taskLine());
         int width = minecraft.font.width(text) + 24;
         int height = 22;
         int x = HudAnchor.modeX(graphics.guiWidth(), width);
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, text, x + 12, y + 7, 0xFFF2C14E, false);
-    }
-
-    private static String mainModeKey(int id) {
-        return switch (id) {
-            case 1 -> "hud.wrights.main_jobs";
-            case 2 -> "hud.wrights.main_info";
-            case 3 -> "hud.wrights.main_link";
-            case 4 -> "hud.wrights.main_mine";
-            case 5 -> "hud.wrights.hold_storage";
-            case 6 -> "hud.wrights.main_carry";
-            default -> "hud.wrights.main_build";
-        };
     }
 
     /** Effective wrights a new job will ask for — always capped by server maxWrightsPerJob. */
@@ -1269,7 +1232,6 @@ public final class WrightsHud {
     static int sampleModeMenuWidth(Minecraft minecraft) {
         int width = Math.max(188, minecraft.font.width(Component.translatable("hud.wrights.build_modes")) + 28);
         width = Math.max(width, minecraft.font.width(buildModesCrewLine()) + 28);
-        width = Math.max(width, minecraft.font.width(Component.translatable("hud.wrights.mode_blueprint")) + 28);
         return width;
     }
 

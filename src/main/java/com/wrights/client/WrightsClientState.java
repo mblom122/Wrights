@@ -1900,7 +1900,7 @@ public final class WrightsClientState {
         if (minecraft == null || minecraft.player == null) {
             return 0;
         }
-        return com.wrights.drone.WrightHomes.countUnits(minecraft.player, WrightsClientState::wrightFree);
+        return com.wrights.drone.WrightHomes.countUnits(minecraft.player, unit -> unit.parts().complete() && wrightFree(unit.id()));
     }
 
     private static int knownStored() {
@@ -1911,7 +1911,7 @@ public final class WrightsClientState {
         if (minecraft.player == null) {
             return 0;
         }
-        return com.wrights.drone.WrightHomes.countUnits(minecraft.player, id -> true);
+        return com.wrights.drone.WrightHomes.countUnits(minecraft.player, unit -> true);
     }
 
     static boolean wrightFree(java.util.UUID id) {
@@ -2822,111 +2822,11 @@ public final class WrightsClientState {
         cornerB = aimCorner(cornerA);
     }
 
-    /** Hotbar title: main mode and the selected leaf (Shape · Circle, Stairs · Up, …). */
-    public static Component shiftTask() {
-        return Component.translatable("hud.wrights.task_path",
-                Component.translatable(branchLabel(shiftBranch())),
-                shiftAnnounce());
-    }
-
-    /** Name used in the "Changed to" line. */
-    public static Component shiftAnnounce() {
-        if (shapeToolActive()) {
-            Shapes.Kind kind = Shapes.Kind.byId(WrightsClientConfig.SHAPE_KIND.get());
-            return Component.translatable("hud.wrights.task_shape_kind",
-                    Component.translatable("menu.wrights.shape_kind_" + kind.name().toLowerCase()));
-        }
-        if (placeToolActive() && WrightsClientConfig.placeStairsStyle()) {
-            return Component.translatable("hud.wrights.task_stairs",
-                    Component.translatable(WrightsClientConfig.placeStairsUp()
-                            ? "menu.wrights.place_stairs_up"
-                            : "menu.wrights.place_stairs_down"));
-        }
-        if (mode == Mode.CAPTURE) {
-            return Component.translatable("hud.wrights.task_path",
-                    Component.translatable("hud.wrights.tool_new"),
-                    Component.translatable(captureStyleKey()));
-        }
-        if (exchangeAim) {
-            Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
-            if (form.stairsPath()) {
-                form = Shapes.ExchangeForm.FLOOR;
-            }
-            return Component.translatable(form.langKey());
-        }
-        if (mirrorAim) {
-            boolean blocks = WrightsClientConfig.mirrorBlocks() && WrightsConfig.allowMirrorBlocks();
-            if (!blocks && !WrightsConfig.allowMirrorBlueprints()) {
-                blocks = WrightsConfig.allowMirrorBlocks();
-            }
-            return Component.translatable(blocks ? "menu.wrights.mirror_blocks" : "menu.wrights.mirror_blueprints");
-        }
-        if (mode == Mode.BUILD && (bindSupply || bindPort != null)) {
-            return Component.translatable("hud.wrights.tool_bind");
-        }
-        String leaf = shiftLeafKey();
-        return Component.translatable(leaf);
-    }
-
-    private static String captureStyleKey() {
-        return switch (captureStyle) {
-            case BOX -> "hud.wrights.mode_box";
-            case MOVE -> "hud.wrights.mode_move";
-            case CORNERS -> "hud.wrights.mode_corners";
-        };
-    }
-
-    private enum ShiftBranch {
-        BUILD,
-        BLUEPRINT,
-        EXCHANGE,
-        MIRROR
-    }
-
     static void enterNewTemplate() {
         CaptureStyle style = captureStyle == CaptureStyle.MOVE && !hasBox()
                 ? CaptureStyle.CORNERS
                 : captureStyle;
         selectNewStyle(style);
-    }
-
-    private static ShiftBranch shiftBranch() {
-        if (mode == Mode.CAPTURE || mode == Mode.SAVING) {
-            return ShiftBranch.BLUEPRINT;
-        }
-        if (shapeAim || placeAim) {
-            return ShiftBranch.BUILD;
-        }
-        if (exchangeAim) {
-            return ShiftBranch.EXCHANGE;
-        }
-        if (mirrorAim) {
-            return ShiftBranch.MIRROR;
-        }
-        return ShiftBranch.BLUEPRINT;
-    }
-
-    private static String branchLabel(ShiftBranch branch) {
-        return switch (branch) {
-            case BUILD -> "hud.wrights.main_build";
-            case BLUEPRINT -> "hud.wrights.mode_blueprint";
-            case EXCHANGE -> "hud.wrights.tool_exchange";
-            case MIRROR -> "hud.wrights.tool_mirror";
-        };
-    }
-
-    private static String shiftLeafKey() {
-        if (placeAim) {
-            return switch (WrightsClientConfig.placeStyle()) {
-                case 2 -> "menu.wrights.place_aim_bridge";
-                case 3 -> "menu.wrights.place_aim_stairs";
-                default -> "menu.wrights.place_aim_me";
-            };
-        }
-        if (mode == Mode.SAVING) {
-            return "hud.wrights.tool_new";
-        }
-        return blueprintToolActive() ? "hud.wrights.tool_build" : branchLabel(shiftBranch());
     }
 
     /** Use template is in hand: Build with no other tool aimed. */

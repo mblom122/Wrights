@@ -235,10 +235,4 @@ class ToolPageTest {
             assertNotNull(((ToolPage) page).view().resets().get(category), category.name());
         }));
     }
-
-    @Test
-    void theFootTellsHowManyAreReady() {
-        Map<Integer, String> texts = new java.util.HashMap<>(Map.of(0, "menu.wrights.tool_nobody", 1, "menu.wrights.tool_one_ready", 3, "menu.wrights.tool_ready"));
-        texts.forEach((count, key) -> assertEquals(key, ((TranslatableContents) ToolPage.ready(count).getContents()).getKey()));
-    }
 }

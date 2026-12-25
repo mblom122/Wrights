@@ -65,6 +65,17 @@ final class HoldMenu {
         return ids.toString();
     }
 
+    /** The names from the first level to the selection, as the menu shows them. */
+    List<String> names() {
+        List<String> names = new ArrayList<>();
+        for (Level level : levels()) {
+            if (level.selected() >= 0) {
+                names.add(level.entries().get(level.selected()).labelKey());
+            }
+        }
+        return names;
+    }
+
     void close() {
         reset();
         open = false;

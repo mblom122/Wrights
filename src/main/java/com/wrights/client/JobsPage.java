@@ -74,7 +74,7 @@ final class JobsPage implements MenuPage {
         jobs.shown(places(running, waiting, finished));
 
         Component credits = JobText.credits();
-        parts.text(new Area(24, 38, 200, 9), crew(), 0.9F, HoloStyle.LIGHT_CYAN);
+        parts.text(new Area(24, 38, 200, 9), CrewCount.now().text(), 0.9F, HoloStyle.LIGHT_CYAN);
         if (credits != null) {
             parts.text(new Area(250, 38, 200, 9), credits, 0.9F, JobText.creditColor()).tip(JobText.creditTip());
         }
@@ -119,15 +119,6 @@ final class JobsPage implements MenuPage {
             }
         }
         return places;
-    }
-
-    private static Component crew() {
-        var game = net.minecraft.client.Minecraft.getInstance();
-        if (game == null || game.player == null) {
-            return Component.translatable("menu.wrights.front_none");
-        }
-        FrontPage.Status now = FrontPage.look();
-        return now.wrights() == 0 ? FrontPage.crew(now) : Component.translatable("menu.wrights.jobs_free", now.wrights() - now.busy(), now.wrights());
     }
 
     private static boolean shows(int y, int h) {

@@ -33,6 +33,7 @@ class CrewPageTest {
     private static final Supplier<Swarm> WORN = JobCrew.worn;
     private static final Supplier<List<WrightHomes.Port>> PORTS = CrewWrights.ports;
     private static final java.util.function.Function<Swarm.Unit, List<WrightModuleRow.Place>> MODULES = CrewWrights.modules;
+    private static final CrewWrights.Have HAVE = CrewWrights.have;
     private final List<CustomPacketPayload> sent = new ArrayList<>();
     private Component lock;
     private CrewPage page;
@@ -54,6 +55,7 @@ class CrewPageTest {
         JobCrew.worn = WORN;
         CrewWrights.ports = PORTS;
         CrewWrights.modules = MODULES;
+        CrewWrights.have = HAVE;
         CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of()));
         page.on(CrewPage.View.WRIGHTS, JobType.BUILD);
     }
@@ -268,5 +270,21 @@ class CrewPageTest {
         assertFalse(CrewAsk.asks(CrewChoice.EVERYONE, 2, false));
         assertFalse(CrewAsk.asks(ask, 1, false));
         assertFalse(CrewAsk.asks(ask, 2, true));
+    }
+
+    /** An empty place tells how many the player has for it, and a click on it leads to where one is put in. */
+    @Test
+    void anEmptyPlaceTellsWhatThePlayerHas() {
+        CrewWrights.modules = unit -> List.of(new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.MINING, null, null), new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.TOOL, null, null),
+                new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.WORK, Component.literal("Carry Module"), (draw, at) -> {
+                }));
+        CrewWrights.have = (wright, port, slot) -> slot == com.wrights.drone.ModuleSlot.MINING ? 3 : 0;
+        choose(1);
+        MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
+        assertTrue(com.wrights.TestLang.text(part(parts, "place/mining").tip()).contains("you have 3"));
+        assertNotNull(part(parts, "place/mining").click());
+        assertTrue(com.wrights.TestLang.text(part(parts, "place/tool").tip()).contains("empty"));
+        assertNull(part(parts, "place/work").click());
+        MenuChecks.page(parts.all());
     }
 }

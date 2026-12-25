@@ -2,11 +2,14 @@ package com.wrights.drone;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -23,8 +26,10 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.CraftDeliveries.Hangar;
 import com.wrights.item.WrightModuleItem;
 import com.wrights.job.JobSupply;
+import com.wrights.logistics.ChestSpots;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.NetStock;
+import com.wrights.logistics.StorageNet;
 import com.wrights.logistics.StorageNets;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
@@ -41,24 +46,63 @@ public final class ModuleStore {
     private ModuleStore() {
     }
 
-    /** One kind, and how many of it lie where. @param one what it is, a stack of one */
+    /**
+     * One kind, and how many of it lie where.
+     *
+     * @param one what it is, a stack of one
+     * @param net how many the network has besides those in the chests: it can reach into them, and then holds the same ones
+     */
     public record Found(ModuleSlot slot, ItemStack one, int bag, int chest, int net) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Found> STREAM_CODEC = StreamCodec.composite(
                 NeoForgeStreamCodecs.enumCodec(ModuleSlot.class), Found::slot, ItemStack.STREAM_CODEC, Found::one,
                 ByteBufCodecs.VAR_INT, Found::bag, ByteBufCodecs.VAR_INT, Found::chest, ByteBufCodecs.VAR_INT, Found::net, Found::new);
 
         public long total() {
-            return ModuleStore.total(bag, chest, net);
+            return (long) bag + chest + net;
         }
-
     }
 
-    /**
-     * How many there are for certain. A network can see into the chest, and then the same ones lie in both, so only the
-     * larger of the two counts.
-     */
-    public static long total(int bag, int chest, int net) {
-        return (long) bag + Math.max(chest, net);
+    /** What a player's network held when it was last read. @param until the server tick it is read again */
+    private record Read(DigitalLink link, int until, List<Kind> kinds) {
+    }
+
+    private record Kind(ItemStack one, long count) {
+    }
+
+    /** An open port asks every second, and a network can hold thousands of kinds, so it is read this seldom for each player. */
+    private static final int FRESH_TICKS = 100;
+    /** After a change it is read again this soon. Not at once: a network may tell the old number for a moment. */
+    private static final int SETTLE_TICKS = 20;
+    private static final Map<UUID, Read> READ = new HashMap<>();
+
+    /** Reads the player's network again the next time it is asked for. */
+    public static void forget(UUID player) {
+        READ.remove(player);
+    }
+
+    public static void reset() {
+        READ.clear();
+    }
+
+    /** So many more or fewer of it were just put into the network or taken out. */
+    private static void moved(ServerPlayer player, ItemStack one, int more) {
+        Read read = READ.get(player.getUUID());
+        if (read == null) {
+            return;
+        }
+        List<Kind> kinds = new ArrayList<>();
+        long before = 0;
+        for (Kind kind : read.kinds()) {
+            if (ItemStack.isSameItemSameComponents(kind.one(), one)) {
+                before += kind.count();
+            } else {
+                kinds.add(kind);
+            }
+        }
+        if (before + more > 0) {
+            kinds.add(new Kind(one.copyWithCount(1), before + more));
+        }
+        READ.put(player.getUUID(), new Read(read.link(), Math.min(read.until(), player.server.getTickCount() + SETTLE_TICKS), List.copyOf(kinds)));
     }
 
     private static final class Tally {
@@ -100,9 +144,86 @@ public final class ModuleStore {
             tally.add(player, chest.stack(i), chest.stack(i).getCount(), 1);
         }
         DigitalLink link = ItemSource.linkOf(player);
-        DigitalNetworks.variants(network(player, link), link, ModuleStore::fits, (stack, count) -> tally.add(player, stack, count, 2));
+        ServerLevel level = network(player, link);
+        List<Kind> kinds = kinds(player, level, link);
+        if (!kinds.isEmpty()) {
+            List<ItemAccess> reached = reached(player, home, level, link);
+            for (Kind kind : kinds) {
+                tally.add(player, kind.one(), kind.count() - held(reached, kind.one()), 2);
+            }
+        }
         Comparator<Found> best = Comparator.comparing(Found::slot);
         return tally.found.stream().sorted(best.thenComparing(each -> -level(each.one()))).limit(MAX).toList();
+    }
+
+    /** The modules and pickaxes in the network, as read a few seconds ago at most. Nothing from one that is off. */
+    private static List<Kind> kinds(ServerPlayer player, @Nullable ServerLevel level, @Nullable DigitalLink link) {
+        if (level == null || !DigitalNetworks.online(level, link)) {
+            forget(player.getUUID());
+            return List.of();
+        }
+        int now = player.server.getTickCount();
+        Read read = READ.get(player.getUUID());
+        if (read == null || !read.link().equals(link) || now >= read.until() || read.until() - now > FRESH_TICKS) {
+            List<Kind> kinds = new ArrayList<>();
+            DigitalNetworks.variants(level, link, ModuleStore::fits, (stack, count) -> kinds.add(new Kind(stack.copyWithCount(1), count)));
+            read = new Read(link, now + FRESH_TICKS, List.copyOf(kinds));
+            READ.put(player.getUUID(), read);
+        }
+        return read.kinds();
+    }
+
+    /** Those of the port's chests that the network reaches into. */
+    private static List<ItemAccess> reached(ServerPlayer player, Hangar home, ServerLevel level, DigitalLink link) {
+        List<GlobalPos> places = new ArrayList<>();
+        StorageNet net;
+        GlobalPos own;
+        if (home.placed()) {
+            ServerLevel at = port(player, home) == null ? null : player.server.getLevel(home.dimension());
+            if (at == null) {
+                return List.of();
+            }
+            own = JobSupply.portChest(at, home.pos()) == null ? null : GlobalPos.of(home.dimension(), port(player, home).supplyChest());
+            net = StorageNets.netOfPort(at, home.pos());
+        } else {
+            own = ItemSource.chestOf(player);
+            net = StorageNets.netOfPlayer(player.server, player.getUUID());
+        }
+        if (own != null) {
+            places.add(own);
+        }
+        NetStock.feeding(net, own).forEach(chest -> places.add(chest.pos()));
+        List<ItemAccess> reached = new ArrayList<>();
+        for (GlobalPos place : places) {
+            if (!place.dimension().equals(level.dimension()) || !level.isLoaded(place.pos())) {
+                continue;
+            }
+            BlockPos other = ChestSpots.partner(level, place.pos());
+            if (DigitalNetworks.reaches(level, link, place.pos()) || other != null && level.isLoaded(other) && DigitalNetworks.reaches(level, link, other)) {
+                ItemAccess access = ItemAccess.at(level, place.pos());
+                if (access != null) {
+                    reached.add(access);
+                }
+            }
+        }
+        return reached;
+    }
+
+    private static long held(List<ItemAccess> chests, ItemStack one) {
+        long held = 0;
+        for (ItemAccess chest : chests) {
+            for (int i = 0; i < chest.slots(); i++) {
+                held += ItemStack.isSameItemSameComponents(chest.stack(i), one) ? chest.stack(i).getCount() : 0;
+            }
+        }
+        return held;
+    }
+
+    /** That placed port, when it is loaded and the player's own. */
+    @Nullable
+    private static WrightportBlockEntity port(ServerPlayer player, Hangar home) {
+        ServerLevel level = player.server.getLevel(home.dimension());
+        return level != null && level.isLoaded(home.pos()) && level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port && player.getUUID().equals(port.owner()) ? port : null;
     }
 
     /** A quick look, for the many kinds of item in a network. */
@@ -124,9 +245,7 @@ public final class ModuleStore {
     @Nullable
     private static ItemAccess chest(ServerPlayer player, Hangar home) {
         if (home.placed()) {
-            ServerLevel level = player.server.getLevel(home.dimension());
-            return level != null && level.isLoaded(home.pos()) && level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port && player.getUUID().equals(port.owner())
-                    ? JobSupply.portStock(level, home.pos()) : null;
+            return port(player, home) == null ? null : JobSupply.portStock(player.server.getLevel(home.dimension()), home.pos());
         }
         GlobalPos at = ItemSource.chestOf(player);
         return NetStock.forBuild(player.server, StorageNets.netOfPlayer(player.server, player.getUUID()), ItemSource.access(player, at), at);
@@ -182,7 +301,11 @@ public final class ModuleStore {
                 }
             }
             from = -1;
-            return level != null && DigitalNetworks.online(level, link) && DigitalNetworks.extractExact(player, level, link, wanted, 1) == 1 ? wanted.copyWithCount(1) : ItemStack.EMPTY;
+            if (level == null || !DigitalNetworks.online(level, link) || DigitalNetworks.extractExact(player, level, link, wanted, 1) != 1) {
+                return ItemStack.EMPTY;
+            }
+            moved(player, wanted, -1);
+            return wanted.copyWithCount(1);
         }
 
         /** Stores one there. False when there is no room. */
@@ -194,7 +317,15 @@ public final class ModuleStore {
                     return true;
                 }
             }
-            return level != null && DigitalNetworks.insert(player, level, link, one) == 1;
+            return send(one);
+        }
+
+        private boolean send(ItemStack one) {
+            if (level == null || DigitalNetworks.insert(player, level, link, one) != 1) {
+                return false;
+            }
+            moved(player, one, 1);
+            return true;
         }
 
         /** Puts back what {@link #take} gave. */
@@ -203,7 +334,7 @@ public final class ModuleStore {
             if (from >= 0) {
                 left = chest.restore(from, one);
                 chest.changed();
-            } else if (level != null && DigitalNetworks.insert(player, level, link, one) == 1) {
+            } else if (send(one)) {
                 left = ItemStack.EMPTY;
             }
             if (!left.isEmpty()) {

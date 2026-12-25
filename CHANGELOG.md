@@ -75,6 +75,9 @@
   - Who does what, Table, Stock and Link are tabs beside it.
   - Carry is now Move block, under Build in both menus. Aim at a spawner with a tool that leaves it, and the line on the screen says that Move block can lift it, or what you need for that.
   - Routines is new. It holds the work that goes on by itself: Storage, which was under Wrights, and Harvest, which was under Dig. A card for each says in words what it does now, or what to research first. The harvests are listed there, each with a button to pause it.
+  - Every page tells the same number of ready wrights, and what the others do: "4 ready, 5 at work, 1 missing parts". A wright without all its parts no longer counts as ready.
+  - The tools have one name everywhere. The line over the hotbar follows the menu, like Dig > Quarry or Build > Copy > Two corners. Jobs, research, help and settings say Dig, Swap and Copy where they said Mining, Exchange and New template.
+  - On the page of a wright an empty place for a module tells how many you have for it. Click it to go to the port.
   - The Shift menu has the same order: Wrights, Jobs, Build, Dig and Routines.
 - **Run your jobs with the Controller in your bag.** Who does what, how many wrights a job gets, Pause, Stop, Undo and sending wrights home only need a Controller somewhere on you. What aims in the world still needs it in your hand, and the button says so.
 - **Messages in the menu lie on top.** A message no longer hides behind the tabs. It shows at the top left, over the name of the page, where nothing can be clicked. Point at a long one to read all of it. What the server answers is shown there too.

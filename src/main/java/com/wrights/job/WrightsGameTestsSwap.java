@@ -271,6 +271,8 @@ public final class WrightsGameTestsSwap {
             player.setPos(near.getX(), near.getY(), near.getZ());
             way.set.accept(Swarm.EMPTY.addUnit(MIXED, "Mixed"));
             helper.assertTrue(CrewRoster.freeWrightCount(player) == 1, "It is not free for work");
+            way.set.accept(way.swarm.get().addUnit(new Loadout(1, 1, 1, 1, 2), "Broken"));
+            helper.assertTrue(CrewRoster.freeWrightCount(player) == 1 && CrewRoster.storedWrightCount(player) == 2, "One that misses parts counts as free for work");
             var unit = way.swarm.get().units().getFirst();
             helper.assertTrue(unit.parts().equals(MIXED) && unit.parts().complete() && unit.rotor() == 2 && unit.fabricator() == 1 && unit.core() == 3, "Its parts changed: " + unit);
         });

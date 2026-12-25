@@ -288,7 +288,72 @@ public final class WrightsGameTestsModuleStore {
         helper.succeedWhen(() -> {
             helper.assertTrue(DigitalNetworks.online(helper.getLevel(), link) && DigitalNetworks.count(helper.getLevel(), link, fortune(3, 1).getItem()) == 4, "The network does not see the chest yet");
             var all = ModuleStore.find(player, scene.home);
-            helper.assertTrue(found(scene).equals(List.of("mining fortune_module_3 2/4/4")) && all.getFirst().total() == 6, "Found " + found(scene) + ", in all " + all.getFirst().total());
+            helper.assertTrue(found(scene).equals(List.of("mining fortune_module_3 2/4/0")) && all.getFirst().total() == 6, "Found " + found(scene) + ", in all " + all.getFirst().total());
+            logout(player);
+        });
+    }
+
+    /** What lies in a chest the network does not reach is counted besides what the network holds. */
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aChestTheNetworkCannotSeeIsCountedToo(GameTestHelper helper) {
+        if (WrightsGameTestsDigital.none()) {
+            helper.succeed();
+            return;
+        }
+        var player = login(helper);
+        research(helper, player);
+        Scene scene = scene(helper, player, false);
+        scene.chest.setItem(0, fortune(3, 4));
+        DigitalLink link = WrightsGameTestsDigitalSeen.network(helper, player);
+        helper.setBlock(new BlockPos(2, 1, 1), Blocks.AIR);
+        boolean[] filled = new boolean[1];
+        helper.succeedWhen(() -> {
+            helper.assertTrue(DigitalNetworks.online(helper.getLevel(), link), "The network is not up yet");
+            filled[0] = filled[0] || DigitalNetworks.insert(player, helper.getLevel(), link, fortune(3, 3)) == 3;
+            var all = ModuleStore.find(player, scene.home);
+            helper.assertTrue(found(scene).equals(List.of("mining fortune_module_3 0/4/3")) && all.getFirst().total() == 7, "Found " + found(scene));
+            logout(player);
+        });
+    }
+
+    /** An open port asks every second. That must not read through a whole big network each time, but a change shows at once. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void askingOftenReadsABigNetworkOnce(GameTestHelper helper) {
+        if (WrightsGameTestsDigital.none()) {
+            helper.succeed();
+            return;
+        }
+        var player = login(helper);
+        research(helper, player);
+        Scene scene = scene(helper, player, false);
+        scene.port.setSupplyChest(null);
+        DigitalLink link = WrightsGameTestsDigitalSeen.network(helper, player);
+        var level = helper.getLevel();
+        // An AE2 cell holds 63 kinds.
+        int kinds = link.kind() == DigitalLink.Kind.RS ? 900 : 50;
+        boolean[] filled = new boolean[1];
+        helper.succeedWhen(() -> {
+            helper.assertTrue(DigitalNetworks.online(level, link), "The network is not up yet");
+            if (!filled[0]) {
+                helper.assertTrue(DigitalNetworks.insert(player, level, link, fortune(2, 3)) == 3, "It takes nothing yet");
+                filled[0] = true;
+                for (int kind = 0; kind < kinds; kind++) {
+                    ItemStack named = new ItemStack(Items.STICK);
+                    named.set(DataComponents.CUSTOM_NAME, Component.literal("kind " + kind));
+                    DigitalNetworks.insert(player, level, link, named);
+                }
+            }
+            helper.assertTrue(found(scene).equals(List.of("mining fortune_module_2 0/0/3")), "Found " + found(scene));
+            long before = DigitalNetworks.walks();
+            for (int i = 0; i < 100; i++) {
+                found(scene);
+            }
+            helper.assertTrue(DigitalNetworks.walks() == before, "Asking 100 times read the network " + (DigitalNetworks.walks() - before) + " times");
+            helper.assertTrue(scene.put(ModuleSlot.MINING, fortune(2, 1)), "Not taken from the network");
+            helper.assertTrue(found(scene).equals(List.of("mining fortune_module_2 0/0/2")), "The change does not show: " + found(scene));
+            before = DigitalNetworks.walks();
+            found(scene);
+            helper.assertTrue(DigitalNetworks.walks() == before, "It read the network again");
             logout(player);
         });
     }
