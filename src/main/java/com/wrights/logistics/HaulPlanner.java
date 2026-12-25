@@ -131,6 +131,23 @@ public final class HaulPlanner {
         return true;
     }
 
+    /**
+     * The next haul for a wright that has just delivered and is still out, from where it is. Null when it should
+     * fly home: its net has nothing more to carry, it is no longer whole, a job or its owner has taken it, or the
+     * port cannot pay for another load.
+     */
+    @Nullable
+    static Move onward(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, Swarm.Unit wright) {
+        ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
+        if (!WrightsConfig.chestSorting() || !wright.parts().complete() || onJob(server, port.owner(), wright.id())
+                || owner != null && ManageLock.blocks(owner, wright.id())) {
+            return null;
+        }
+        Move move = next(server, ledger, level, ledger.net(NetKey.placed(GlobalPos.of(level.dimension(), port.getBlockPos()))),
+                WrightsConfig.haulCarry(wright.fabricator()));
+        return move == null || !port.energyStorage().canPay(WrightsConfig.haulEnergy(move.count())) ? null : move;
+    }
+
     /** The idle wright that carries the most: in the port, whole, and not out on a job, a haul or its way home. */
     @Nullable
     static Swarm.Unit idleWright(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {

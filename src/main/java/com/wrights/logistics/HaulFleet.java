@@ -38,6 +38,9 @@ public final class HaulFleet {
     private static final double ARRIVE_SQR = 0.36D;
     private static final double HOVER = 1.15D;
 
+    /** Wrights sent straight on to a next load this tick. No more of them a tick than the planner starts hauls. */
+    private static int chained;
+
     private HaulFleet() {
     }
 
@@ -53,6 +56,7 @@ public final class HaulFleet {
         if (ledger.trips().isEmpty()) {
             return;
         }
+        chained = 0;
         for (HaulTrip trip : List.copyOf(ledger.trips())) {
             step(server, ledger, trip);
         }
@@ -143,6 +147,11 @@ public final class HaulFleet {
 
     private static void arrived(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port,
             HaulTrip trip, DroneEntity drone) {
+        if (trip.phase() != HaulTrip.Phase.TO_SOURCE && trip.cargo().isEmpty()) {
+            // It has delivered and waited a tick over the chest for its turn to be planned.
+            onward(server, ledger, level, port, trip, drone);
+            return;
+        }
         switch (trip.phase()) {
             case TO_SOURCE -> {
                 if (!pickUp(server, ledger, level, port, trip)) {
@@ -166,9 +175,38 @@ public final class HaulFleet {
         }
         ledger.setDirty();
         show(trip, drone);
-        if (trip.cargo().isEmpty() || !redirect(ledger, level, trip)) {
+        if (trip.cargo().isEmpty()) {
+            onward(server, ledger, level, port, trip, drone);
+        } else if (!redirect(ledger, level, trip)) {
             end(server, ledger, level, trip);
         }
+    }
+
+    /**
+     * A wright that has delivered everything goes for the next load of its net from where it is, with no flight
+     * home in between. The new load is a haul of its own: reserved, paid for at its pick-up and timed like any
+     * other. With nothing more to carry the haul ends and the wright flies home.
+     */
+    private static void onward(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip,
+            DroneEntity drone) {
+        Swarm.Unit wright = port == null ? null : unit(port, trip.unit());
+        if (wright != null && chained >= WrightsConfig.haulTripsPerTick()) {
+            // Planning is spread over the ticks. It hovers where it is and is planned on one of the next.
+            return;
+        }
+        HaulPlanner.Move move = wright == null ? null : HaulPlanner.onward(server, ledger, level, port, wright);
+        if (move == null) {
+            end(server, ledger, level, trip);
+            return;
+        }
+        chained++;
+        ledger.removeTrip(trip.id());
+        HaulTrip next = new HaulTrip(UUID.randomUUID(), trip.port(), trip.unit(), move.source().pos(), move.target().pos(), move.item(), move.count(),
+                level.getGameTime());
+        next.entityId(drone.getUUID());
+        ledger.addTrip(next);
+        drone.setHaulTrip(next.id());
+        show(next, drone);
     }
 
     /** Takes the items out of the source chest and pays for the haul. False when there is nothing to carry. */
@@ -194,6 +232,8 @@ public final class HaulFleet {
             }
         }
         if (trip.cargo().isEmpty()) {
+            // Someone emptied it first. Looked at again now, so that no other wright is sent for what is not there.
+            StorageIndex.look(server, ledger, trip.source());
             return false;
         }
         if (!port.energyStorage().consume(WrightsConfig.haulEnergy(trip.carried()))) {
