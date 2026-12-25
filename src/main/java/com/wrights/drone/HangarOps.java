@@ -18,6 +18,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.item.ModItems;
 import com.wrights.item.PersonalWrightportItem;
 import com.wrights.item.WrightItem;
+import com.wrights.logistics.SafeGive;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -436,21 +437,12 @@ public final class HangarOps {
         if (stack.isEmpty()) {
             return true;
         }
-        if (player.getAbilities().instabuild) {
-            player.getInventory().add(stack.copy());
-            return true;
-        }
-        if (!canFit(player, stack)) {
-            return false;
-        }
-        ItemStack copy = stack.copy();
-        player.getInventory().add(copy);
-        return copy.isEmpty();
+        return canFit(player, stack) && SafeGive.give(player, stack.copy()).isEmpty();
     }
 
-    /** True when every stack fits in the player inventory (main + hotbar). */
+    /** True when every stack fits in the player inventory (main + hotbar). Asked in Creative too, where the game would let the rest vanish. */
     private static boolean canFitAll(ServerPlayer player, List<ItemStack> stacks) {
-        if (stacks == null || stacks.isEmpty() || player.getAbilities().instabuild) {
+        if (stacks == null || stacks.isEmpty()) {
             return true;
         }
         NonNullList<ItemStack> sim = copyPlayerItems(player);

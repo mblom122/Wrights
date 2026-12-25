@@ -78,9 +78,7 @@ public final class BlueprintFolders {
             stack.shrink(1);
             ItemStack one = new ItemStack(ModItems.BLUEPRINT_FOLDER.get());
             one.set(ModDataComponents.FOLDER.get(), tag);
-            if (!inventory.add(one)) {
-                player.drop(one, false);
-            }
+            inventory.placeItemBackInInventory(one);
         }
         inventory.setChanged();
         player.containerMenu.broadcastChanges();

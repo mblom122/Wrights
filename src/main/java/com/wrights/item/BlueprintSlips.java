@@ -86,9 +86,7 @@ public final class BlueprintSlips {
             stack.shrink(1);
             ItemStack one = new ItemStack(ModItems.BLUEPRINT.get());
             one.set(ModDataComponents.BLUEPRINT.get(), tag);
-            if (!inventory.add(one)) {
-                player.drop(one, false);
-            }
+            inventory.placeItemBackInInventory(one);
         }
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();

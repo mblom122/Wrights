@@ -31,6 +31,7 @@ import com.wrights.blueprint.MirrorLaunch;
 import com.wrights.dig.DigMode;
 import com.wrights.dig.DigRules;
 import com.wrights.item.ControllerItem;
+import com.wrights.logistics.SafeGive;
 import com.wrights.network.BlueprintNetwork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.research.Research;
@@ -278,9 +279,9 @@ public final class HarvestJobs {
     /** Where digging sends its finds. What there is no room for stays with the job, which then waits. */
     static void store(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BuildJob.Hand hand, List<ItemStack> stacks) {
         for (ItemStack left : JobSupply.storeReturns(level, player, job, hand, stacks)) {
-            player.getInventory().add(left);
-            if (!left.isEmpty()) {
-                job.harvestHeld().add(left);
+            ItemStack rest = SafeGive.give(player, left);
+            if (!rest.isEmpty()) {
+                job.harvestHeld().add(rest);
             }
         }
     }

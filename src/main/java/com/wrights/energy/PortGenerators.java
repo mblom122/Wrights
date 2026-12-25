@@ -160,10 +160,7 @@ public final class PortGenerators {
                 items.set(PortItems.FUEL, left);
             } else if (!left.isEmpty()) {
                 left.setCount(Math.min(left.getMaxStackSize(), left.getCount() * burned.lit()));
-                player.getInventory().add(left);
-                if (!left.isEmpty()) {
-                    player.drop(left, false);
-                }
+                player.getInventory().placeItemBackInInventory(left);
             }
             PortItems.write(port, items);
         }

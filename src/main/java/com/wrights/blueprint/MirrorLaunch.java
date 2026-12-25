@@ -431,21 +431,6 @@ public final class MirrorLaunch {
         claimed.add(stack.copy());
     }
 
-    private static void giveOrDrop(ServerPlayer player, ItemStack stack) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        player.getInventory().add(stack);
-        if (stack.isEmpty()) {
-            return;
-        }
-        ServerLevel level = player.serverLevel();
-        ItemEntity dropped = new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack);
-        dropped.setPickUpDelay(0);
-        dropped.setDeltaMovement(0.0D, 0.05D, 0.0D);
-        level.addFreshEntity(dropped);
-    }
-
     /** Same block, or any block. Never one that can store something, can't be moved, or holds up something with contents. */
     public static boolean accepts(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.level.block.Block mined, boolean any) {
         BlockState state = level.getBlockState(pos);

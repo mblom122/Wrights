@@ -89,6 +89,11 @@ public abstract class ItemAccess {
     /** Adds to matching stacks first, then to empty slots. Returns what did not fit; use that, not {@code stack}. */
     public abstract ItemStack insert(ItemStack stack);
 
+    /** {@link #insert}, but into the storage that this slot is a part of, when several are joined. */
+    public ItemStack insertBeside(int slot, ItemStack stack) {
+        return insert(stack);
+    }
+
     /**
      * Puts items into one slot: the slot they came from, or an empty one. Never more than the slot holds. Returns
      * what the slot did not take, which may be a part of the stack; use that, not {@code stack}.
@@ -393,6 +398,18 @@ public abstract class ItemAccess {
         @Override
         public ItemStack insert(ItemStack stack) {
             return insertIntoFirst && !parts.isEmpty() ? parts.getFirst().insert(stack) : stack;
+        }
+
+        @Override
+        public ItemStack insertBeside(int slot, ItemStack stack) {
+            int[] inner = new int[1];
+            ItemAccess part = part(slot, inner);
+            if (part == null || part.gone()) {
+                return stack;
+            }
+            ItemStack left = part.insertBeside(inner[0], stack);
+            part.changed();
+            return left;
         }
 
         @Override

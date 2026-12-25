@@ -308,10 +308,10 @@ public final class ModuleStore {
             return wanted.copyWithCount(1);
         }
 
-        /** Stores one there. False when there is no room. */
+        /** Stores one there: in the very chest the last one was taken from. False when there is no room. */
         boolean store(ItemStack one) {
             if (chest != null) {
-                boolean in = chest.insert(one.copy()).isEmpty();
+                boolean in = (from >= 0 ? chest.insertBeside(from, one.copy()) : chest.insert(one.copy())).isEmpty();
                 chest.changed();
                 if (in) {
                     return true;

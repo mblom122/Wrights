@@ -315,9 +315,7 @@ public final class JobSupply {
             }
             return;
         }
-        if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
-        }
+        player.getInventory().placeItemBackInInventory(stack);
     }
 
     private static ItemAccess supply(ServerLevel level, ServerPlayer player, BuildJob job) {

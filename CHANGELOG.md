@@ -260,6 +260,8 @@
 
 ### Fixes
 
+- **Nothing is lost when your inventory is full in Creative.** Before, wrights you took out of a port were gone, with their names and modules. Now those with no room stay in the port, and you are told why. The same went for modules, fuel and upgrades taken out of a personal port with Shift, written blueprints and folders, blocks an undo pays back and empty buckets: they now fall at your feet, as in Survival. Shards from a harvest stay with the job until there is room.
+- With a full inventory you can swap a wright's module with one from a storage chest. The old module goes into the chest the new one came from.
 - The help lines over the hotbar are no longer cut on a small screen: a long line goes on below. "Changed to …" and the Ctrl help no longer run in behind the hotbar.
 - With the Storage tool, the names of the roles stand over your hearts, and the box with the chest's name no longer lies on what you aim at.
 - In Spectator you can no longer put a module in a wright from the module list, copy to paste, keep that copy as a blueprint or start a harvest.

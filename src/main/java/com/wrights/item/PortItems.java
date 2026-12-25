@@ -305,15 +305,12 @@ public final class PortItems {
         return true;
     }
 
-    /** What came out of a slot goes onto the cursor, or with Shift straight into the inventory. */
+    /** What came out of a slot goes onto the cursor, or with Shift straight into the inventory, and to the feet when that is full. */
     private static void hand(ServerPlayer player, PersonalHangarMenu menu, ItemStack out, boolean shift) {
         if (!shift) {
             menu.setCarried(out);
             return;
         }
-        player.getInventory().add(out);
-        if (!out.isEmpty()) {
-            player.drop(out, false);
-        }
+        player.getInventory().placeItemBackInInventory(out);
     }
 }
