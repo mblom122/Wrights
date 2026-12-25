@@ -50,6 +50,31 @@ public final class MachineAccess {
     /** Mods whose blocks are parts of a digital storage network: none of them is offered the Machine role. */
     private static final java.util.Set<String> NOT_MACHINES = java.util.Set.of("ae2", "refinedstorage");
 
+    /**
+     * The machines wrights know and may feed, besides every furnace kind. A pack maker adds a block here once they
+     * have seen that it only takes what it works on from above and gives what it made below. Nothing is guessed
+     * from a block's sides: a bin, a tank or a heater answers for its sides too, and swallows what it is fed.
+     */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> MACHINES = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "machines"));
+
+    /** Blocks that are never a machine, whatever else says they are. */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> NOT_MACHINES_TAG = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.wrights.WrightsMod.MOD_ID, "not_machines"));
+
+    /** Set by test builds only: the stand-in machines the game tests place. Null in the released mod. */
+    @Nullable
+    public static java.util.function.BiPredicate<Level, BlockPos> alsoKnown;
+
+    /** Whether wrights know this block as a machine: a furnace of any kind, or a block on the list. */
+    public static boolean known(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.is(NOT_MACHINES_TAG)) {
+            return false;
+        }
+        return level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity || state.is(MACHINES) || alsoKnown != null && alsoKnown.test(level, pos);
+    }
+
     public static boolean is(Level level, BlockPos pos) {
         return at(level, pos) != null;
     }
@@ -62,7 +87,10 @@ public final class MachineAccess {
         }
         BlockState state = level.getBlockState(pos);
         BlockEntity entity = level.getBlockEntity(pos);
-        if (state.isAir() || state.getBlock() instanceof ChestBlock || entity instanceof RoleChestBlockEntity) {
+        if (state.isAir() || state.getBlock() instanceof ChestBlock || entity instanceof RoleChestBlockEntity || brews(level, pos)) {
+            return null;
+        }
+        if (!known(level, pos)) {
             return null;
         }
         if (NOT_MACHINES.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace())) {
@@ -84,6 +112,16 @@ public final class MachineAccess {
         IItemHandler beside = furnace ? side(level, pos, state, entity, Direction.NORTH) : null;
         return new Sides(ItemAccess.of(top, entity), beside == null ? null : ItemAccess.of(beside, entity), ItemAccess.of(bottom, entity),
                 !furnace ? null : entity instanceof BlastFurnaceBlockEntity ? RecipeType.BLASTING : entity instanceof SmokerBlockEntity ? RecipeType.SMOKING : RecipeType.SMELTING);
+    }
+
+    /**
+     * A brewing stand is no machine yet, though it has sides. Its top takes only the ingredient: the bottles go in
+     * from the side, where wrights put fuel and nothing else, and blaze powder is no furnace fuel. And its bottom
+     * gives every bottle at once, brewed or not, so wrights would carry off the water bottles a player has just
+     * put in. So the role is not offered on it, and the player is told why.
+     */
+    public static boolean brews(Level level, BlockPos pos) {
+        return level != null && pos != null && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
     }
 
     /** What a side of the block lets through: the block's own answer, and for a vanilla machine without one, its slots for that face. */

@@ -97,6 +97,8 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(SPACE_SHOTS, TAG_EVERY, DevShotStepsChests::spacing)));
         steps.put("chest_digital", new Step(DevShotStepsChests::digitalScene, DevShotStepsChests::openPort,
                 () -> DevShots.burst(6, TAG_EVERY * 2, DevShotStepsChests::digital)));
+        steps.put("chest_held", new Step(DevShotStepsChests::pageScene, DevShotStepsChests::openPort,
+                () -> DevShots.burst(7, TAG_EVERY * 2, DevShotStepsChests::held)));
         steps.put("chest_unreadable", new Step(DevShotStepsChests::unreadableScene, () -> {
         }, () -> DevShots.burst(4, TAG_EVERY, shot -> {
             switch (shot) {
@@ -634,6 +636,45 @@ final class DevShotStepsChests {
         com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(),
                 new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2, net.minecraft.core.GlobalPos.of(level.dimension(), core)));
         WrightsMod.LOGGER.info("QA digital: network at {} is {}", core, level.getBlockState(core));
+    }
+
+    /** What waits at the port on the Storage page: nothing, then the red line with its button, then after the owner took it. */
+    private static void held(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (shot == 1) {
+            if (minecraft.screen instanceof WrightportScreen port) {
+                StorageTool.openPage(port.getMenu().pos());
+            } else {
+                WrightsMod.LOGGER.error("QA held: the port's screen is not open, but {}", minecraft.screen);
+            }
+            return;
+        }
+        var heard = StoragePage.heard();
+        WrightsMod.LOGGER.info("QA held: before shot {} the client has the page of {} with held {}, screen {}", shot, heard == null ? null : heard.port(),
+                heard == null ? null : heard.held(), minecraft.screen == null ? "none" : minecraft.screen.getClass().getSimpleName());
+        if (shot == 3 || shot == 5) {
+            DevShots.server((player, pos) -> {
+                var port = net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), base.offset(0, 0, 6));
+                var ledger = com.wrights.logistics.StorageLedger.get(player.getServer());
+                if (shot == 3) {
+                    // A full inventory: who stands by their port with room is handed what waits there at once, and the line is gone.
+                    for (int slot = 0; slot < 36; slot++) {
+                        player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+                    }
+                    ledger.hold(port, new ItemStack(Items.IRON_INGOT, 12));
+                    ledger.hold(port, new ItemStack(Items.NETHER_STAR, 3));
+                    var sent = com.wrights.logistics.StorageBoards.ask(player, new com.wrights.network.StoragePayloads.PageAsk(java.util.Optional.of(port), false, 0));
+                    WrightsMod.LOGGER.info("QA held: the server sent the page of {} with held {}", sent.port(), sent.held());
+                } else {
+                    // Room again, and what the Take button asks for.
+                    player.getInventory().clearContent();
+                    var said = com.wrights.logistics.StorageBoards.takeHeld(player, new com.wrights.network.StoragePayloads.PageHeld(port));
+                    WrightsMod.LOGGER.info("QA held: taking answered {}, the player has {} ingots and {} stars", said, player.getInventory().countItem(Items.IRON_INGOT),
+                            player.getInventory().countItem(Items.NETHER_STAR));
+                }
+                WrightsMod.LOGGER.info("QA held: shot {}, {} ingots and {} stars wait at the port", shot, ledger.heldCount(port, Items.IRON_INGOT), ledger.heldCount(port, Items.NETHER_STAR));
+            });
+        }
     }
 
     /** The network's row on the Storage page: off, switched on, and with a higher priority. */

@@ -75,7 +75,7 @@ final class StorageHud {
         // What wrights do with a chest of the picked role, in one sentence, over what the buttons do now.
         Component tip = pick.role() == null ? null : Component.translatable("hud.wrights.storage_role_tip_" + pick.role().id());
         boolean machine = StorageTool.machine(minecraft.level, pos);
-        head(draw, middle, places.head(), block, tag, fixed != null, tip, hint(pick, aim, block, machine));
+        head(draw, middle, places.head(), block, tag, fixed != null, tip, hint(pick, aim, block, machine, com.wrights.logistics.MachineAccess.brews(minecraft.level, pos)));
         ChestRole[] roles = StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
             float x = middle + (i - (roles.length - 1) / 2F) * STEP;
@@ -125,8 +125,11 @@ final class StorageHud {
     }
 
     /** The line that names the buttons for what is picked and looked at. */
-    static Component hint(StorageClicks.Pick pick, StorageClicks.Aim aim, Component block, boolean machine) {
+    static Component hint(StorageClicks.Pick pick, StorageClicks.Aim aim, Component block, boolean machine, boolean brewing) {
         String key = StorageClicks.hint(pick, aim, machine);
+        if (key.equals("hud.wrights.storage_hint_not_machine") && brewing) {
+            return Component.translatable("hud.wrights.storage_hint_not_machine_brewing");
+        }
         if (aim.fixed() != null && aim.tagged() != null) {
             return Component.translatable(key, block);
         }

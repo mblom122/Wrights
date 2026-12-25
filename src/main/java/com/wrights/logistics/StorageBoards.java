@@ -91,7 +91,8 @@ public final class StorageBoards {
         long now = server.overworld().getGameTime();
         for (ChestTag chest : mine) {
             StorageIndex.Entry seen = StorageIndex.of(chest.pos());
-            rows.add(StorageBoard.row(chest, seen, block(server, chest.pos())).inDigital(network != null && DigitalSeen.part(chest.pos(), network, now)));
+            rows.add(StorageBoard.row(chest, seen, block(server, chest.pos())).inDigital(network != null && DigitalSeen.part(chest.pos(), network, now))
+                    .stopped(ledger.stopped(chest.pos())));
             seen.counts().forEach((item, count) -> counts.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
         }
         List<StorageBoard.Total> totals = StorageBoard.totals(counts);
@@ -129,8 +130,27 @@ public final class StorageBoards {
                 digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(), DigitalStore.reachable(level, link)));
             }
         }
+        // Nothing waits at the port shown: what waits at another of the player's ports is told of, the nearest first,
+        // so the page says it wherever it was opened from. Each port's is taken on its own.
+        Optional<GlobalPos> heldPort = held.isEmpty() ? Optional.empty() : port;
+        int heldMore = 0;
+        List<GlobalPos> others = new ArrayList<>();
+        for (GlobalPos other : ledger.heldPorts()) {
+            ServerLevel there = server.getLevel(other.dimension());
+            if (!(port.isPresent() && other.equals(port.get())) && !ledger.held(other).isEmpty() && there != null && there.isLoaded(other.pos())
+                    && there.getBlockEntity(other.pos()) instanceof WrightportBlockEntity theirs && id.equals(theirs.owner())) {
+                others.add(other);
+            }
+        }
+        others.sort(Comparator.comparing((GlobalPos at) -> !at.dimension().equals(player.level().dimension()))
+                .thenComparingDouble(at -> at.pos().distSqr(player.blockPosition())));
+        if (held.isEmpty() && !others.isEmpty()) {
+            heldPort = Optional.of(others.removeFirst());
+            ledger.held(heldPort.get()).forEach(stack -> held.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), (long) stack.getCount(), Long::sum));
+        }
+        heldMore = others.size();
         return new StoragePayloads.PageView(port, !own(ledger.net(NetKey.personal(id)), id).isEmpty(), nets, StorageBoard.ordered(rows), carrying, wrights,
-                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital, StorageBoard.noRoom(held));
+                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital, StorageBoard.noRoom(held), heldPort, heldMore);
     }
 
     /**
@@ -158,7 +178,8 @@ public final class StorageBoards {
             PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(Component.translatable("message.wrights.storage_held_no_room"), false, 0));
         }
         Watch watch = WATCHING.get(player.getUUID());
-        PacketDistributor.sendToPlayer(player, view(player, Optional.of(ask.port()), false, watch == null ? 0 : watch.page()));
+        // The page stays on the net it shows, also when what was taken waited at another port.
+        PacketDistributor.sendToPlayer(player, view(player, watch == null ? Optional.of(ask.port()) : watch.port(), false, watch == null ? 0 : watch.page()));
         return Outcome.OK;
     }
 
@@ -184,7 +205,9 @@ public final class StorageBoards {
             }
         }
         List<GlobalPos> nets = new ArrayList<>(found);
-        nets.sort(Comparator.comparing((GlobalPos at) -> !at.dimension().equals(player.level().dimension()))
+        // A port where something waits because no chest took it comes first: that is what the player has to see.
+        nets.sort(Comparator.comparing((GlobalPos at) -> ledger.held(at).isEmpty())
+                .thenComparing((GlobalPos at) -> !at.dimension().equals(player.level().dimension()))
                 .thenComparingDouble(at -> at.pos().distSqr(player.blockPosition())));
         return nets.subList(0, Math.min(StorageBoard.MAX_NETS, nets.size()));
     }

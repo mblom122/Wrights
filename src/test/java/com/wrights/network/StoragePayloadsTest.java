@@ -265,6 +265,14 @@ class StoragePayloadsTest {
         }
         assertEquals(many.subList(0, StorageBoard.MAX_NO_ROOM), sent(StoragePayloads.PageView.STREAM_CODEC,
                 new StoragePayloads.PageView(Optional.of(at(0)), false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of(), Optional.empty(), many)).held());
+        // The page of one port, or of none, that tells of what waits at another, and of a row that is no longer fed.
+        for (Optional<net.minecraft.core.GlobalPos> shown : List.of(Optional.of(at(0)), Optional.<net.minecraft.core.GlobalPos>empty())) {
+            var other = new StoragePayloads.PageView(shown, false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of(), Optional.empty(), waiting, Optional.of(at(9)), 2);
+            var heard = sent(StoragePayloads.PageView.STREAM_CODEC, other);
+            assertEquals(other, heard);
+            assertEquals(Optional.of(at(9)), heard.heldPort());
+            assertEquals(2, heard.heldMore());
+        }
         var ask = new StoragePayloads.PageHeld(at(7));
         assertEquals(ask, sent(StoragePayloads.PageHeld.STREAM_CODEC, ask));
     }

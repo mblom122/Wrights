@@ -397,11 +397,15 @@ final class StoragePage implements MenuPage {
             Component role = Component.translatable(StorageTool.nameKey(row.role()));
             float wide = draw.text(role, at.x() + 30, at.y() + 14, 44, 0.75F, color);
             // A chest the digital storage sees says so in place of what it takes: nothing is carried between the two.
-            String what = row.digital() ? Component.translatable("menu.wrights.storage_in_digital").getString() : summary(row);
+            // A machine that lost what it was given says that first: it is not fed until it is tagged anew.
+            String what = row.stopped() ? Component.translatable("menu.wrights.storage_stopped").getString()
+                    : row.digital() ? Component.translatable("menu.wrights.storage_in_digital").getString() : summary(row);
             if (what != null) {
-                draw.text(draw.cut(what, 100 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 100 - wide, 0.75F, row.digital() ? 0xFFFFC85A : HoloStyle.MUTED);
+                draw.text(draw.cut(what, 100 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 100 - wide, 0.75F,
+                        row.stopped() ? MenuParts.BAD : row.digital() ? 0xFFFFC85A : HoloStyle.MUTED);
             }
-        }).tip(row.digital() ? Component.translatable("menu.wrights.storage_in_digital_tip") : null).click(() -> {
+        }).tip(row.stopped() ? Component.translatable("menu.wrights.storage_stopped_tip")
+                : row.digital() ? Component.translatable("menu.wrights.storage_in_digital_tip") : null).click(() -> {
             chosen = row.pos();
             removing = null;
             ruleSel = null;
@@ -780,18 +784,20 @@ final class StoragePage implements MenuPage {
      * about the Dump chests does, and before it: this is what a wright had to bring home.
      */
     private boolean held(MenuParts parts, StoragePayloads.PageView view) {
-        if (view.held().isEmpty() || view.port().isEmpty()) {
+        if (view.held().isEmpty() || view.heldPort().isEmpty()) {
             return false;
         }
+        GlobalPos port = view.heldPort().get();
         StorageBoard.Stuck first = view.held().getFirst();
         Component line = Component.translatable(view.held().size() > 1 ? "menu.wrights.storage_held_more" : "menu.wrights.storage_held",
-                WrightsUi.count(first.count()), world.itemName(first.item()), view.held().size() - 1);
+                coords(port), WrightsUi.count(first.count()), world.itemName(first.item()), view.held().size() - 1);
         StringBuilder all = new StringBuilder();
         for (StorageBoard.Stuck stuck : view.held()) {
             all.append(all.isEmpty() ? "" : ", ").append(WrightsUi.count(stuck.count())).append(' ').append(world.itemName(stuck.item()));
         }
-        parts.text(new Area(116, 234, 298, 9), line, 0.85F, MenuParts.BAD).tip(Component.translatable("menu.wrights.storage_held_tip", all.toString()));
-        GlobalPos port = view.port().get();
+        parts.text(new Area(116, 234, 298, 9), line, 0.85F, MenuParts.BAD).tip(view.heldMore() > 0
+                ? Component.translatable("menu.wrights.storage_held_tip", all.toString()).append(" ").append(Component.translatable("menu.wrights.storage_held_ports", view.heldMore()))
+                : Component.translatable("menu.wrights.storage_held_tip", all.toString()));
         parts.button("held/take", new Area(418, 231, 38, 13), Component.translatable("menu.wrights.storage_held_take"), false,
                 () -> send.accept(new StoragePayloads.PageHeld(port))).onTop().tip(Component.translatable("menu.wrights.storage_held_take_tip"));
         return true;

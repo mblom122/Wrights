@@ -460,10 +460,27 @@ class StoragePageTest {
         assertTrue(has("held/take"), "No button to take what waits at the port");
         part("held/take").click().run();
         assertEquals(new StoragePayloads.PageHeld(PORT), sent.getLast());
+        // Both would stand in the same place: what waits at the port is shown, and the Dump chests' line comes back after it.
+        assertEquals(1, parts().all().stream().filter(part -> part.area().y() == 234).count(), "Two red lines are laid out in one place");
+        assertEquals(298, parts().all().stream().filter(part -> part.area().y() == 234).findFirst().orElseThrow().area().w(), "The line shown is not the one about the port");
+        StoragePage.hear(view(someRows(), someTotals(), List.of(new StorageBoard.Stuck(GOLD, 5))));
+        assertFalse(has("held/take"), "The button stays when nothing waits");
+        assertEquals(340, parts().all().stream().filter(part -> part.area().y() == 234).findFirst().orElseThrow().area().w(), "The Dump chests' line did not come back");
 
         // The personal net has no port, and so nothing waits at it.
         StoragePage.hear(new StoragePayloads.PageView(Optional.empty(), true, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1, List.of(), Optional.empty(), waiting));
         assertFalse(has("held/take"), "The personal net shows the button");
+
+        // What waits at another of the player's ports is told of too, and the button takes it there.
+        for (Optional<GlobalPos> shown : List.of(Optional.of(PORT))) {
+            GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().offset(40, 0, 0));
+            StoragePage.hear(new StoragePayloads.PageView(shown, shown.isEmpty(), List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1,
+                    List.of(new StorageBoard.Stuck(GOLD, 5)), Optional.empty(), waiting, Optional.of(other), 1));
+            MenuChecks.page(parts().all());
+            part("held/take").click().run();
+            assertEquals(new StoragePayloads.PageHeld(other), sent.getLast());
+            assertEquals(1, parts().all().stream().filter(part -> part.area().y() == 234).count(), "Two red lines are laid out in one place");
+        }
     }
 
     @Test

@@ -145,6 +145,10 @@ public final class StorageNets {
                 old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label(),
                 kept.restRules(), kept.restLines(), old == null ? null : old.fuel());
         ledger.put(tag);
+        if (old == null || old.role() != role) {
+            // Tagged anew: a machine that was stopped for not holding what it was given gets another try.
+            ledger.resume(spot);
+        }
         // A remembering chest learns what is in it right away.
         ChestTag seen = StorageIndex.look(level.getServer(), ledger, spot);
         return new Result(Outcome.OK, seen == null ? tag : seen);

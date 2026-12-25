@@ -90,6 +90,13 @@ public final class StorageLedger extends SavedData {
                 ledger.digital.put(port, DigitalMember.load(digital.getCompound(i)));
             }
         }
+        ListTag stops = tag.getList("stopped", Tag.TAG_COMPOUND);
+        for (int i = 0; i < stops.size(); i++) {
+            GlobalPos pos = ChestTag.readPos(stops.getCompound(i), "pos");
+            if (pos != null) {
+                ledger.stopped.add(pos);
+            }
+        }
         ListTag waiting = tag.getList("held", Tag.TAG_COMPOUND);
         for (int i = 0; i < waiting.size(); i++) {
             GlobalPos port = ChestTag.readPos(waiting.getCompound(i), "port");
@@ -163,6 +170,13 @@ public final class StorageLedger extends SavedData {
             }
         }
         tag.put("held", waiting);
+        ListTag stops = new ListTag();
+        for (GlobalPos pos : stopped) {
+            CompoundTag entry = new CompoundTag();
+            ChestTag.writePos(entry, "pos", pos);
+            stops.add(entry);
+        }
+        tag.put("stopped", stops);
         return tag;
     }
 
@@ -264,7 +278,28 @@ public final class StorageLedger extends SavedData {
         changed();
     }
 
+    /** Machines that did not hold what they were given. They are not fed until they are tagged anew. */
+    private final java.util.Set<GlobalPos> stopped = new java.util.LinkedHashSet<>();
+
+    public boolean stopped(GlobalPos machine) {
+        return stopped.contains(machine);
+    }
+
+    public void stop(GlobalPos machine) {
+        if (stopped.add(machine)) {
+            changed();
+        }
+    }
+
+    /** The machine was tagged anew, or its tag is gone: it may be fed again. */
+    public void resume(GlobalPos machine) {
+        if (stopped.remove(machine)) {
+            changed();
+        }
+    }
+
     public ChestTag remove(GlobalPos pos) {
+        stopped.remove(pos);
         ChestTag removed = tags.remove(pos);
         if (removed != null) {
             changed();

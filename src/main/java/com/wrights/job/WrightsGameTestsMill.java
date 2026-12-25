@@ -33,6 +33,8 @@ public final class WrightsGameTestsMill {
         final ItemStackHandler out;
         /** While true the top takes nothing, as a machine that is switched off or full of something else. */
         volatile boolean closed;
+        /** While true the top says it took everything and keeps nothing, as a block that destroys what it is given. */
+        volatile boolean voids;
         private final IItemHandler top;
         private final IItemHandler bottom;
         private final IItemHandler whole;
@@ -63,6 +65,9 @@ public final class WrightsGameTestsMill {
 
                 @Override
                 public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                    if (voids && in.isItemValid(slot, stack)) {
+                        return ItemStack.EMPTY;
+                    }
                     return in.insertItem(slot, stack, simulate);
                 }
 
@@ -141,6 +146,8 @@ public final class WrightsGameTestsMill {
 
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
+        // The mills are machines the tests know: the released mod knows furnaces and the blocks on its list only.
+        com.wrights.logistics.MachineAccess.alsoKnown = (level, pos) -> level instanceof ServerLevel server && MILLS.containsKey(GlobalPos.of(server.dimension(), pos));
         event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) -> {
             Mill mill = level instanceof ServerLevel server ? MILLS.get(GlobalPos.of(server.dimension(), pos)) : null;
             return mill == null ? null : side == Direction.UP ? mill.top : side == Direction.DOWN ? mill.bottom : side == null ? mill.whole : null;

@@ -485,6 +485,64 @@ public final class WrightsGameTestsMachines {
         });
     }
 
+    /**
+     * A block that says it took what it was given and keeps none of it costs one item and no more: the first item
+     * of a load is put in alone and counted, and when it is not there the machine is never fed again.
+     */
+    @GameTest(template = "test_empty", timeoutTicks = 1800)
+    public static void aMachineThatDestroysWhatItIsGivenCostsOneItemAndIsThenLeftAlone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Voided");
+        var port = crewedPort(helper, owner, 2, 20000);
+        ResourceLocation sand = ResourceLocation.parse("minecraft:sand");
+        var store = tagged(helper, owner, STORE, ChestRole.STORAGE, ChestFilter.rules(List.of(Rule.take(sand))), new ItemStack(Items.SAND, 40));
+        var pos = helper.absolutePos(MACHINE);
+        var mill = WrightsGameTestsMill.place(level, pos, 2, 64, stack -> stack.is(Items.SAND));
+        mill.voids = true;
+        helper.assertTrue(StorageNets.tag(owner, level, pos, ChestRole.MACHINE, ChestFilter.rules(List.of(Rule.take(sand)))).ok(), "The mill could not be tagged");
+        helper.onEachTick(() -> {
+            int there = store.countItem(Items.SAND) + carried(trips(level, port), Items.SAND);
+            helper.assertTrue(there >= 39, (40 - there) + " sand is gone into a block that keeps nothing");
+        });
+        long[] since = { -1L };
+        helper.succeedWhen(() -> {
+            boolean done = store.countItem(Items.SAND) == 39 && trips(level, port).isEmpty();
+            since[0] = !done ? -1L : since[0] < 0L ? level.getGameTime() : since[0];
+            helper.assertTrue(done && level.getGameTime() - since[0] >= 700L, "Not stopped and settled yet: " + store.countItem(Items.SAND) + " sand in the chest");
+        });
+    }
+
+    /** A bucket or a bottle with something in it is never put into a machine, whatever its rules say: the machine could empty it. */
+    @GameTest(template = "test_empty", timeoutTicks = 1800)
+    public static void bucketsAndFilledBottlesAreNeverFedToAMachine(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Buckets");
+        var port = crewedPort(helper, owner, 2, 20000);
+        ItemStack bottle = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER);
+        var store = tagged(helper, owner, STORE, ChestRole.STORAGE, ChestFilter.any(), new ItemStack(Items.LAVA_BUCKET), new ItemStack(Items.LAVA_BUCKET),
+                new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.MILK_BUCKET), bottle.copy(), bottle.copy(), new ItemStack(Items.HONEY_BOTTLE, 3), new ItemStack(Items.SAND, 10));
+        var pos = helper.absolutePos(MACHINE);
+        var mill = WrightsGameTestsMill.place(level, pos, 4, 64, stack -> true);
+        List<Rule> rules = new java.util.ArrayList<>();
+        for (String id : List.of("sand", "lava_bucket", "water_bucket", "milk_bucket", "potion", "honey_bottle")) {
+            rules.add(Rule.take(ResourceLocation.parse("minecraft:" + id)));
+        }
+        helper.assertTrue(StorageNets.tag(owner, level, pos, ChestRole.MACHINE, ChestFilter.rules(rules)).ok(), "The mill could not be tagged");
+        helper.onEachTick(() -> {
+            for (Item item : List.of(Items.LAVA_BUCKET, Items.WATER_BUCKET, Items.MILK_BUCKET, Items.POTION, Items.HONEY_BOTTLE)) {
+                helper.assertTrue(mill.in(item) == 0 && carried(trips(level, port), item) == 0, item + " left its chest for a machine");
+            }
+        });
+        long[] since = { -1L };
+        helper.succeedWhen(() -> {
+            boolean done = mill.in(Items.SAND) == 10 && trips(level, port).isEmpty();
+            since[0] = !done ? -1L : since[0] < 0L ? level.getGameTime() : since[0];
+            helper.assertTrue(done && level.getGameTime() - since[0] >= 200L, "The sand is not in the mill yet: " + mill.in(Items.SAND));
+            helper.assertTrue(store.countItem(Items.LAVA_BUCKET) == 2 && store.countItem(Items.WATER_BUCKET) == 1 && store.countItem(Items.MILK_BUCKET) == 1
+                    && store.countItem(Items.POTION) == 2 && store.countItem(Items.HONEY_BOTTLE) == 3, "A bucket or bottle is gone from the chest");
+        });
+    }
+
     /** The machine closes while a wright is on its way with a load: the whole load goes back into the chest it came from, and no wright tries again at once. */
     @GameTest(template = "test_empty", timeoutTicks = 1800)
     public static void aMachineThatRefusesALoadSendsItBackWhereItCameFrom(GameTestHelper helper) {
@@ -515,6 +573,151 @@ public final class WrightsGameTestsMachines {
             helper.assertTrue(store.countItem(Items.SAND) == 40 && mill.in(Items.SAND) == 0 && dropped(helper, Items.SAND) == 0,
                     "The chest holds " + store.countItem(Items.SAND) + " sand, the mill " + mill.in(Items.SAND));
             helper.assertTrue(loads[0] == 1, loads[0] + " loads were flown to a machine that takes nothing");
+        });
+    }
+
+    /**
+     * A brewing stand has sides, and still it is not offered as a Machine. Shown here why: its top takes the
+     * ingredient and no bottle, and its bottom gives a water bottle that was only just put in. With the role
+     * refused, wrights neither feed it nor take anything out of it.
+     */
+    @GameTest(template = "test_empty", timeoutTicks = 700)
+    public static void aBrewingStandIsNotOfferedAsAMachineAndIsLeftAlone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Brewer");
+        var port = crewedPort(helper, owner, 2, 20000);
+        var pos = helper.absolutePos(MACHINE);
+        level.setBlockAndUpdate(pos, Blocks.BREWING_STAND.defaultBlockState());
+        var stand = (net.minecraft.world.level.block.entity.BrewingStandBlockEntity) level.getBlockEntity(pos);
+        ItemStack water = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER);
+        // Why: asked of the stand itself, by its own rules for each side. Nothing is put in to find out.
+        helper.assertTrue(stand.canPlaceItemThroughFace(3, new ItemStack(Items.NETHER_WART), net.minecraft.core.Direction.UP)
+                && !java.util.stream.IntStream.of(stand.getSlotsForFace(net.minecraft.core.Direction.UP)).anyMatch(slot -> slot < 3),
+                "The top of a brewing stand takes bottles now: it could be fed, look at this again");
+        stand.setItem(0, water.copy());
+        helper.assertTrue(stand.canTakeItemThroughFace(0, stand.getItem(0), net.minecraft.core.Direction.DOWN),
+                "The bottom of a brewing stand no longer gives an unbrewed bottle: look at this again");
+        helper.assertTrue(MachineAccess.brews(level, pos) && !MachineAccess.is(level, pos), "A brewing stand is taken for a machine");
+        var outcome = StorageNets.tag(owner, level, pos, ChestRole.MACHINE, null).outcome();
+        helper.assertTrue(outcome == Outcome.NOT_MACHINE, "A brewing stand as a machine: " + outcome);
+        var click = StorageEdits.setRole(owner, new StoragePayloads.SetRole(pos, ChestRole.MACHINE));
+        helper.assertTrue(!click.ok(), "A click made a brewing stand a machine: " + click.outcome());
+        helper.assertTrue(tag(helper, MACHINE) == null, "The brewing stand got a tag");
+        // With nether wart and bottles to be had and a chest for potions, wrights still leave it alone.
+        stand.setItem(1, water.copy());
+        stand.setItem(4, new ItemStack(Items.BLAZE_POWDER, 3));
+        var dump = tagged(helper, owner, STORE, ChestRole.DUMP, null, new ItemStack(Items.NETHER_WART, 8), new ItemStack(Items.BLAZE_POWDER, 8));
+        var store = tagged(helper, owner, INGOTS, ChestRole.STORAGE, ChestFilter.any());
+        int energy = port.energyStored();
+        helper.runAfterDelay(500, () -> {
+            helper.assertTrue(stand.getItem(0).is(Items.POTION) && stand.getItem(1).is(Items.POTION) && stand.getItem(3).isEmpty(),
+                    "The brewing stand was touched: " + stand.getItem(0) + " " + stand.getItem(1) + " " + stand.getItem(3));
+            helper.assertTrue(store.countItem(Items.POTION) == 0 && dump.countItem(Items.POTION) == 0, "A bottle was carried off");
+            // The wart and the powder go where a Dump chest's things go, to the Storage chest, and not into the stand.
+            helper.assertTrue(dump.countItem(Items.NETHER_WART) + store.countItem(Items.NETHER_WART) + carried(trips(level, port), Items.NETHER_WART) == 8,
+                    "Nether wart is missing");
+            WrightsMod.LOGGER.info("Brewing stand: refused as a machine, untouched after 500 ticks, {} FE paid for the Dump chest's own hauls", energy - port.energyStored());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A full stop and start of the server, as far as the storage net goes: the ledger is written as it goes into
+     * the world's save and read again, the port and the blocks given are read again from what their chunks hold,
+     * the flying wrights are gone, since one that carries is not saved, and everything kept in memory is forgotten.
+     */
+    private static WrightportBlockEntity restart(GameTestHelper helper, WrightportBlockEntity port, BlockPos... blocks) {
+        ServerLevel level = helper.getLevel();
+        var server = level.getServer();
+        var registries = level.registryAccess();
+        StorageLedger read = StorageLedger.load(StorageLedger.get(server).save(new net.minecraft.nbt.CompoundTag(), registries), registries);
+        server.overworld().getDataStorage().set(StorageLedger.DATA_ID, read);
+        BlockPos home = port.getBlockPos();
+        for (var flyer : level.getEntitiesOfClass(com.wrights.entity.DroneEntity.class, new AABB(home).inflate(24.0D))) {
+            flyer.discard();
+        }
+        WrightsGameTestsBigChestNetworks.reload(level, home, new net.minecraft.nbt.CompoundTag());
+        for (BlockPos relative : blocks) {
+            WrightsGameTestsBigChestNetworks.reload(level, helper.absolutePos(relative), new net.minecraft.nbt.CompoundTag());
+        }
+        com.wrights.logistics.StorageIndex.reset();
+        com.wrights.logistics.HaulPlanner.reset();
+        com.wrights.logistics.StorageSync.reset();
+        com.wrights.logistics.StorageBoards.reset();
+        com.wrights.logistics.ChestSorter.reset();
+        helper.assertTrue(StorageLedger.get(server) == read, "The ledger that was read is not the one in use");
+        return (WrightportBlockEntity) level.getBlockEntity(home);
+    }
+
+    /** The server stops while a wright is in the air with a load from a Dump chest: after the start every item arrives. */
+    @GameTest(batch = "stop_and_start_3", template = "test_empty", timeoutTicks = 2400)
+    public static void aServerStoppedInTheMiddleOfAHaulLosesNothing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Stopper");
+        WrightportBlockEntity[] port = {crewedPort(helper, owner, 2, 20000)};
+        int stone = 37;
+        tagged(helper, owner, STORE, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, stone));
+        tagged(helper, owner, INGOTS, ChestRole.STORAGE, ChestFilter.any());
+        int[] stops = {0, 0};
+        helper.onEachTick(() -> {
+            Container dump = (Container) level.getBlockEntity(helper.absolutePos(STORE));
+            Container store = (Container) level.getBlockEntity(helper.absolutePos(INGOTS));
+            var out = trips(level, port[0]);
+            int all = dump.countItem(Items.COBBLESTONE) + store.countItem(Items.COBBLESTONE) + carried(out, Items.COBBLESTONE);
+            helper.assertTrue(all == stone, "There are " + all + " cobblestone of " + stone + " after " + stops[0] + " stops");
+            // Twice: once with the first load in the air, and once more a little later, wherever the wrights are then.
+            if (stops[0] == 0 && carried(out, Items.COBBLESTONE) > 0 || stops[0] == 1 && helper.getTick() == stops[1] + 45) {
+                port[0] = restart(helper, port[0], STORE, INGOTS);
+                stops[0]++;
+                stops[1] = (int) helper.getTick();
+            }
+        });
+        helper.succeedWhen(() -> {
+            Container store = (Container) level.getBlockEntity(helper.absolutePos(INGOTS));
+            helper.assertTrue(stops[0] == 2 && store.countItem(Items.COBBLESTONE) == stone && trips(level, port[0]).isEmpty(),
+                    "Not all there yet: " + store.countItem(Items.COBBLESTONE) + " of " + stone + " after " + stops[0] + " stops");
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(port[0].getBlockPos()).inflate(12.0D)).isEmpty(), "Something lies on the ground");
+            WrightsMod.LOGGER.info("Stop and start in a haul: {} of {} cobblestone arrived after two stops, {} FE paid", store.countItem(Items.COBBLESTONE), stone,
+                    20000 - port[0].energyStored());
+        });
+    }
+
+    /** The server stops while a furnace is being fed and has made its first ingots: after the start every ingot ends in its chest. */
+    @GameTest(batch = "stop_and_start_4", template = "test_empty", timeoutTicks = 4000)
+    public static void aServerStoppedInTheMiddleOfFeedingAFurnaceLosesNothing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Stoker");
+        WrightportBlockEntity[] port = {crewedPort(helper, owner, 2, 20000)};
+        int ore = 13;
+        tagged(helper, owner, STORE, ChestRole.STORAGE, ChestFilter.rules(List.of(Rule.take(RAW_IRON), Rule.take(COAL))), new ItemStack(Items.RAW_IRON, ore), new ItemStack(Items.COAL, 16));
+        tagged(helper, owner, INGOTS, ChestRole.STORAGE, ChestFilter.rules(List.of(Rule.take(IRON_INGOT))));
+        machine(helper, owner, Blocks.FURNACE, List.of(Rule.take(RAW_IRON)));
+        int[] stops = {0};
+        helper.onEachTick(() -> {
+            Container store = (Container) level.getBlockEntity(helper.absolutePos(STORE));
+            Container ingots = (Container) level.getBlockEntity(helper.absolutePos(INGOTS));
+            Container furnace = (Container) level.getBlockEntity(helper.absolutePos(MACHINE));
+            var out = trips(level, port[0]);
+            int raw = store.countItem(Items.RAW_IRON) + slot(furnace, 0, Items.RAW_IRON) + carried(out, Items.RAW_IRON);
+            int made = slot(furnace, 2, Items.IRON_INGOT) + ingots.countItem(Items.IRON_INGOT) + carried(out, Items.IRON_INGOT);
+            helper.assertTrue(raw + made == ore, "Iron after " + stops[0] + " stops: " + raw + " raw and " + made + " ingots of " + ore);
+            // Once with a load for the furnace in the air, once with ingots lying in it and more to smelt, once with ingots in the air.
+            boolean now = stops[0] == 0 && carried(out, Items.RAW_IRON) + carried(out, Items.COAL) > 0
+                    || stops[0] == 1 && slot(furnace, 2, Items.IRON_INGOT) >= 1 && slot(furnace, 0, Items.RAW_IRON) > 0
+                    || stops[0] == 2 && carried(out, Items.IRON_INGOT) > 0;
+            if (now) {
+                port[0] = restart(helper, port[0], STORE, INGOTS, MACHINE);
+                stops[0]++;
+                helper.assertTrue(tag(helper, MACHINE) != null && tag(helper, MACHINE).role() == ChestRole.MACHINE && tag(helper, MACHINE).filter().rules().equals(List.of(Rule.take(RAW_IRON))),
+                        "The furnace is no machine with its rule after the start: " + tag(helper, MACHINE));
+            }
+        });
+        helper.succeedWhen(() -> {
+            Container ingots = (Container) level.getBlockEntity(helper.absolutePos(INGOTS));
+            helper.assertTrue(stops[0] == 3 && ingots.countItem(Items.IRON_INGOT) == ore && trips(level, port[0]).isEmpty(),
+                    "Not all smelted and carried yet: " + ingots.countItem(Items.IRON_INGOT) + " of " + ore + " ingots after " + stops[0] + " stops");
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(port[0].getBlockPos()).inflate(12.0D)).isEmpty(), "Something lies on the ground");
+            WrightsMod.LOGGER.info("Stop and start in feeding: {} of {} ingots in their chest after three stops", ingots.countItem(Items.IRON_INGOT), ore);
         });
     }
 }

@@ -48,7 +48,16 @@ final class StorageTags {
                 looked = hit.getBlockPos();
             }
         }
-        boolean any = false;
+        // First every tag that shows, with where its text would be on the screen. Then they are given room.
+        var eye = minecraft.gameRenderer.getMainCamera();
+        Vec3 look = new Vec3(eye.getLookVector());
+        Vec3 up = new Vec3(eye.getUpVector());
+        Vec3 left = new Vec3(eye.getLeftVector());
+        List<Vec3> tops = new ArrayList<>();
+        List<Float> scales = new ArrayList<>();
+        List<List<Line>> texts = new ArrayList<>();
+        List<Line> roles = new ArrayList<>();
+        List<TagLayout.Ask> asks = new ArrayList<>();
         for (StoragePayloads.TagView tag : StorageTool.tags()) {
             BlockPos pos = tag.pos();
             Vec3 top = Vec3.atBottomCenterOf(pos).add(0.0D, 1.0D, 0.0D);
@@ -62,9 +71,40 @@ final class StorageTags {
             }
             float scale = SCALE * (float) Math.min(MOST, Math.max(1.0D, distance / NEAR));
             List<Line> lines = lines(tag, StorageTool.summary(tag), ChestPlateRenderer.shows(pos, camera));
+            int widest = 0;
+            for (Line line : lines) {
+                widest = Math.max(widest, minecraft.font.width(line.text()));
+            }
+            Vec3 from = top.add(0.0D, 0.3D, 0.0D).subtract(camera);
+            double depth = Math.max(from.dot(look), 0.0D);
+            double far = depth <= 0.0D ? 1.0D : depth;
+            boolean aimed = looked != null && (looked.equals(pos) || tag.other().isPresent() && looked.equals(tag.other().get()));
+            asks.add(new TagLayout.Ask(-from.dot(left) / far, from.dot(up) / far, depth, widest * scale / far, minecraft.font.width(role(tag).text()) * scale / far,
+                    LINE * scale / far, lines.size(), aimed));
+            tops.add(top);
+            scales.add(scale);
+            texts.add(lines);
+            roles.add(role(tag));
+        }
+        List<TagLayout.Placed> placed = TagLayout.place(asks);
+        boolean any = false;
+        for (int at = 0; at < asks.size(); at++) {
+            TagLayout.Placed where = placed.get(at);
+            if (!where.shown()) {
+                continue;
+            }
+            Vec3 top = tops.get(at);
+            float scale = scales.get(at);
+            List<Line> lines = texts.get(at);
+            if (where.brief()) {
+                // Only its role: the rest is read by looking at the chest.
+                lines = List.of(roles.get(at));
+            }
             pose.pushPose();
-            pose.translate(top.x - camera.x, top.y - camera.y + 0.3D + LINE * scale * lines.size(), top.z - camera.z);
+            pose.translate(top.x - camera.x, top.y - camera.y + 0.3D, top.z - camera.z);
             pose.mulPose(minecraft.getEntityRenderDispatcher().cameraOrientation());
+            // Up on the screen, whichever way the player looks: the text's own height, and what it was moved to be free.
+            pose.translate(0.0D, LINE * scale * lines.size() + where.lift() * Math.max(asks.get(at).depth(), 0.0D), 0.0D);
             pose.scale(scale, -scale, scale);
             for (int i = 0; i < lines.size(); i++) {
                 line(minecraft.font, lines.get(i).text(), i * LINE, lines.get(i).color(), pose, buffers);
@@ -75,6 +115,10 @@ final class StorageTags {
         if (any) {
             buffers.endBatch();
         }
+    }
+
+    static Line role(StoragePayloads.TagView tag) {
+        return new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role()));
     }
 
     record Line(Component text, int color) {
@@ -109,7 +153,7 @@ final class StorageTags {
         if (!tag.name().isBlank() && !plated) {
             lines.add(new Line(Component.literal(tag.name()), HoloStyle.TEXT));
         }
-        lines.add(new Line(Component.literal(StorageTool.mark(tag.role()) + " ").append(Component.translatable(StorageTool.nameKey(tag.role()))), StorageTool.color(tag.role())));
+        lines.add(role(tag));
         if (summary != null) {
             // "Filter: all ingots" on a chest that keeps items, "Wants: 64 Torch" on one that asks for them.
             lines.add(new Line(switch (tag.role()) {

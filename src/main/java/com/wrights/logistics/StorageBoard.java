@@ -39,7 +39,17 @@ public final class StorageBoard {
      * @param digital   the owner's digital storage network sees this chest, so wrights carry nothing between the two
      */
     public record Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
-            int used, int slots, boolean reachable, boolean digital) {
+            int used, int slots, boolean reachable, boolean digital, boolean stopped) {
+        public Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
+                int used, int slots, boolean reachable, boolean digital) {
+            this(pos, role, filter, priority, name, block, used, slots, reachable, digital, false);
+        }
+
+        /** The same row for a machine that is no longer fed, because it did not hold what it was given. */
+        public Row stopped(boolean is) {
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, is);
+        }
+
         /** A chest no digital storage network sees. */
         public Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
                 int used, int slots, boolean reachable) {
@@ -48,7 +58,7 @@ public final class StorageBoard {
 
         /** The same row, known to be a part of the digital storage or not. */
         public Row inDigital(boolean part) {
-            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part);
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part, stopped);
         }
 
         /** How many parts of the fill bar are lit. A chest with anything in it lights at least one. */

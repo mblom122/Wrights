@@ -58,17 +58,12 @@ public final class HeldCargo {
     public static int give(StorageLedger ledger, GlobalPos port, ServerPlayer player) {
         int given = 0;
         for (ItemStack stack : ledger.takeAllHeld(port)) {
-            while (!stack.isEmpty()) {
-                ItemStack part = stack.split(stack.getMaxStackSize());
-                int before = part.getCount();
-                player.getInventory().add(part);
-                given += before - part.getCount();
-                if (!part.isEmpty()) {
-                    // No more room for this kind: it and the rest of it stay at the port.
-                    ledger.hold(port, part);
-                    ledger.hold(port, stack);
-                }
-            }
+            int had = stack.getCount();
+            // Never the game's own way of adding: in Creative it throws away what does not fit.
+            ItemStack rest = SafeGive.give(player, stack);
+            given += had - rest.getCount();
+            // No more room for this kind: the rest of it stays at the port.
+            ledger.hold(port, rest);
         }
         if (given > 0) {
             HaulPlanner.wake(NetKey.placed(port));

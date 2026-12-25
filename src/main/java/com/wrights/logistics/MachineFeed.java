@@ -12,6 +12,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import com.wrights.WrightsMod;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -61,7 +62,17 @@ public final class MachineFeed {
 
     /** Whether the item is one this machine is fed: its rules name it, and it is not one of its fuels. */
     public static boolean feed(ChestTag machine, ItemStack stack) {
-        return machine.feeds() && !fuel(machine, stack.getItem()) && machine.filter().matches(stack);
+        return machine.feeds() && !fuel(machine, stack.getItem()) && machine.filter().matches(stack) && safe(stack);
+    }
+
+    /**
+     * Whether a wright may put this into a machine at all: never something that leaves a thing behind when it is
+     * used, and never something that holds a fluid. A bucket of lava, a bottle of water or of honey stays in its
+     * chest whatever the rules say: the machine could empty it, and the bucket would be gone with it.
+     */
+    public static boolean safe(ItemStack stack) {
+        return !stack.isEmpty() && !stack.hasCraftingRemainingItem() && !stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)
+                && stack.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM) == null;
     }
 
     /**
@@ -121,7 +132,7 @@ public final class MachineFeed {
     static HaulPlanner.Move feed(StorageLedger ledger, ServerLevel level, StorageNet net, Set<Item> waiting) {
         Collection<HaulTrip> trips = ledger.trips();
         for (ChestTag machine : ordered(net.withRole(ChestRole.MACHINE))) {
-            if (!machine.feeds() || !HaulPlanner.usable(level, machine) || HaulPlanner.refusing(level, machine.pos())) {
+            if (!machine.feeds() || !HaulPlanner.usable(level, machine) || HaulPlanner.refusing(level, machine.pos()) || ledger.stopped(machine.pos())) {
                 continue;
             }
             MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
@@ -284,7 +295,8 @@ public final class MachineFeed {
      */
     static void put(ServerLevel level, ChestTag machine, HaulTrip trip) {
         MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
-        if (sides == null) {
+        StorageLedger ledger = StorageLedger.get(level.getServer());
+        if (sides == null || ledger.stopped(machine.pos())) {
             return;
         }
         for (java.util.Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
@@ -297,9 +309,23 @@ public final class MachineFeed {
             int room = (int) Math.max(0L, stack.getMaxStackSize() - side.count(stack.getItem()));
             int part = Math.min(Math.min(room, stack.getCount()), MachineAccess.takes(side, stack));
             if (part > 0) {
-                int rest = side.insert(stack.copyWithCount(part)).getCount();
-                stack.shrink(part - rest);
+                // One item goes in alone and is counted: a block that says it took it and keeps nothing costs that one item, never a load.
+                net.minecraft.world.item.Item item = stack.getItem();
+                long before = side.count(item);
+                int first = 1 - side.insert(stack.copyWithCount(1)).getCount();
+                stack.shrink(first);
+                int more = 0;
+                if (first == 1 && side.count(item) == before + 1 && part > 1) {
+                    more = part - 1 - side.insert(stack.copyWithCount(part - 1)).getCount();
+                    stack.shrink(more);
+                }
                 side.changed();
+                if (side.count(item) != before + first + more) {
+                    WrightsMod.LOGGER.warn("The machine at {} took {} {} and holds {} more than before: it is not fed again until it is tagged anew",
+                            machine.pos().pos().toShortString(), first + more, BuiltInRegistries.ITEM.getKey(item), side.count(item) - before);
+                    ledger.stop(machine.pos());
+                    return;
+                }
             }
             if (stack.isEmpty()) {
                 cargo.remove();

@@ -1,5 +1,6 @@
 package com.wrights.job;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -350,7 +351,7 @@ public final class WrightsGameTestsHeld {
 
     // ------------------------------------------------------------------ over a stop of the server, and far away
 
-    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    @GameTest(batch = "stop_and_start_1", template = "test_empty", timeoutTicks = 3000)
     public static void whatWaitsAtThePortIsThereAfterAStopAndStart(GameTestHelper helper) {
         var owner = WrightsGameTestsStorage.player(helper, "HeldStop");
         port(helper, owner, 1);
@@ -379,7 +380,7 @@ public final class WrightsGameTestsHeld {
     }
 
     /** The server stops while a wright is in the air with what a furnace made: after the start every ingot ends in its chest. */
-    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    @GameTest(batch = "stop_and_start_2", template = "test_empty", timeoutTicks = 3000)
     public static void aStopWhileAMachinesLoadIsInTheAirLosesNothing(GameTestHelper helper) {
         var owner = WrightsGameTestsStorage.player(helper, "AirStop");
         port(helper, owner, 1);
@@ -547,6 +548,179 @@ public final class WrightsGameTestsHeld {
                 && ledger.heldCount(home, Items.DIAMOND) == 5, "The second slot did not take the 36 ingots that were left");
         helper.assertTrue(ground(helper, null) == 0, "Something was dropped: " + lying(helper));
         ledger.takeAllHeld(home);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ handing over, in every game mode
+
+    private static int has(ServerPlayer player, ItemStack like) {
+        int count = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack there = player.getInventory().getItem(slot);
+            count += ItemStack.isSameItemSameComponents(there, like) ? there.getCount() : 0;
+        }
+        return count;
+    }
+
+    private static int waits(GameTestHelper helper, ItemStack like) {
+        int count = 0;
+        for (ItemStack there : ledger(helper).held(home(helper))) {
+            count += ItemStack.isSameItemSameComponents(there, like) ? there.getCount() : 0;
+        }
+        return count;
+    }
+
+    /**
+     * What waits at the port is handed over only as far as the bag has room, counted on both sides, and the rest
+     * waits on: a full bag, one free slot, stacks that are partly full, a named sword with an enchantment and
+     * named papers, and taking twice. The same in every game mode: Creative throws away what a bag cannot hold
+     * when the game is asked to add it, so the game is never asked.
+     */
+    private static void onlyWhatFitsIsHandedOver(GameTestHelper helper, String name, GameType mode) {
+        ServerLevel level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, name);
+        port(helper, owner, 0);
+        owner.setGameMode(mode);
+        helper.assertTrue(owner.hasInfiniteMaterials() == (mode == GameType.CREATIVE), "The player is not in " + mode);
+        ItemStack ingot = new ItemStack(Items.IRON_INGOT);
+        ItemStack stone = new ItemStack(Items.STONE);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Needle"));
+        sword.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
+        ItemStack paper = new ItemStack(Items.PAPER);
+        paper.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Deed"));
+        for (int slot = 0; slot < 36; slot++) {
+            owner.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        ledger(helper).hold(home(helper), new ItemStack(Items.IRON_INGOT, 64));
+        ledger(helper).hold(home(helper), new ItemStack(Items.IRON_INGOT, 64));
+        ledger(helper).hold(home(helper), new ItemStack(Items.IRON_INGOT, 22));
+        ledger(helper).hold(home(helper), sword.copy());
+        ledger(helper).hold(home(helper), paper.copyWithCount(10));
+        // {ingots in the bag, ingots waiting, papers in the bag, papers waiting, swords in the bag, swords waiting, stone in the bag}
+        java.util.function.BiConsumer<String, int[]> counted = (when, want) -> {
+            int[] is = {has(owner, ingot), waits(helper, ingot), has(owner, paper), waits(helper, paper), has(owner, sword), waits(helper, sword), has(owner, stone)};
+            helper.assertTrue(java.util.Arrays.equals(is, want), mode + ", " + when + ": " + java.util.Arrays.toString(is) + " and not " + java.util.Arrays.toString(want));
+        };
+        counted.accept("before", new int[] {0, 150, 0, 10, 0, 1, 36 * 64});
+        // A full bag: nothing moves, by walking up to the port or by the Take button, however often.
+        helper.assertTrue(HeldCargo.give(ledger(helper), home(helper), owner) == 0, "Something was handed to a full bag");
+        counted.accept("a full bag", new int[] {0, 150, 0, 10, 0, 1, 36 * 64});
+        helper.assertTrue(StorageBoards.takeHeld(owner, new StoragePayloads.PageHeld(home(helper))) == Outcome.OK, "Taking was refused");
+        StorageBoards.takeHeld(owner, new StoragePayloads.PageHeld(home(helper)));
+        counted.accept("a full bag, Take twice", new int[] {0, 150, 0, 10, 0, 1, 36 * 64});
+        // One slot free: one stack of the first kind, and not an item more.
+        owner.getInventory().setItem(7, ItemStack.EMPTY);
+        helper.assertTrue(HeldCargo.give(ledger(helper), home(helper), owner) == 64, "One free slot did not get one stack");
+        counted.accept("one slot free", new int[] {64, 86, 0, 10, 0, 1, 35 * 64});
+        helper.assertTrue(HeldCargo.give(ledger(helper), home(helper), owner) == 0, "Taking again gave more");
+        counted.accept("one slot free, again", new int[] {64, 86, 0, 10, 0, 1, 35 * 64});
+        // Stacks that are partly full take what tops them up: five papers of the same name, sixty plain ingots.
+        owner.getInventory().setItem(8, paper.copyWithCount(5));
+        owner.getInventory().setItem(9, new ItemStack(Items.IRON_INGOT, 60));
+        helper.assertTrue(HeldCargo.give(ledger(helper), home(helper), owner) == 14, "Topping up two stacks did not give 4 ingots and 10 papers");
+        counted.accept("two stacks topped up", new int[] {128, 82, 15, 0, 0, 1, 33 * 64});
+        // Room for the rest, a slot at a time. The sword comes over with its name and enchantment.
+        owner.getInventory().setItem(10, ItemStack.EMPTY);
+        HeldCargo.give(ledger(helper), home(helper), owner);
+        counted.accept("another slot", new int[] {192, 18, 15, 0, 0, 1, 32 * 64});
+        owner.getInventory().setItem(11, ItemStack.EMPTY);
+        owner.getInventory().setItem(12, ItemStack.EMPTY);
+        StorageBoards.takeHeld(owner, new StoragePayloads.PageHeld(home(helper)));
+        counted.accept("two more slots, by the Take button", new int[] {210, 0, 15, 0, 1, 0, 30 * 64});
+        helper.assertTrue(ledger(helper).held(home(helper)).isEmpty(), "Something still waits: " + ledger(helper).held(home(helper)));
+        helper.succeed();
+    }
+
+    /** A full box as cargo that waits: it is written and read with all that is in it, and handed over as one box with the same contents. */
+    @GameTest(template = "test_empty")
+    public static void aFullBoxThatWaitsKeepsWhatIsInIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Boxed");
+        port(helper, owner, 0);
+        List<ItemStack> inside = new ArrayList<>();
+        for (int slot = 0; slot < 27; slot++) {
+            ItemStack stack = new ItemStack(slot % 2 == 0 ? Items.IRON_INGOT : Items.PAPER, 64 - slot);
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Thing " + slot));
+            inside.add(stack);
+        }
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        box.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(inside));
+        ledger(helper).hold(home(helper), box.copy());
+        ledger(helper).hold(home(helper), box.copy());
+        var registries = level.registryAccess();
+        StorageLedger read = StorageLedger.load(ledger(helper).save(new CompoundTag(), registries), registries);
+        helper.assertTrue(read.held(home(helper)).size() == 1 && read.held(home(helper)).getFirst().getCount() == 2
+                && ItemStack.isSameItemSameComponents(read.held(home(helper)).getFirst(), box), "The boxes were not read as they were written: " + read.held(home(helper)));
+        // Boxes do not stack in a bag: one free slot takes one box, and the other waits on.
+        for (int slot = 0; slot < 36; slot++) {
+            owner.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        owner.getInventory().setItem(3, ItemStack.EMPTY);
+        helper.assertTrue(HeldCargo.give(ledger(helper), home(helper), owner) == 1 && has(owner, box) == 1 && waits(helper, box) == 1,
+                "One free slot holds " + has(owner, box) + " boxes and " + waits(helper, box) + " wait");
+        owner.getInventory().setItem(4, ItemStack.EMPTY);
+        helper.assertTrue(HeldCargo.give(ledger(helper), home(helper), owner) == 1 && has(owner, box) == 2 && waits(helper, box) == 0
+                && owner.getInventory().getItem(3).getCount() == 1 && owner.getInventory().getItem(4).getCount() == 1, "The second box did not come over on its own");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void onlyWhatFitsIsHandedOverInSurvival(GameTestHelper helper) {
+        onlyWhatFitsIsHandedOver(helper, "FullBagS", GameType.SURVIVAL);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void onlyWhatFitsIsHandedOverInCreative(GameTestHelper helper) {
+        onlyWhatFitsIsHandedOver(helper, "FullBagC", GameType.CREATIVE);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void onlyWhatFitsIsHandedOverInAdventure(GameTestHelper helper) {
+        onlyWhatFitsIsHandedOver(helper, "FullBagA", GameType.ADVENTURE);
+    }
+
+    /** The page opened without a port, as Routines opens it, shows the port where something waits, also when another port is nearer. */
+    @GameTest(template = "test_empty")
+    public static void thePageOpenedWithoutAPortShowsThePortWhereSomethingWaits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "TwoPorts");
+        port(helper, owner, 0);
+        chest(helper, owner, STORE, ChestRole.STORAGE, takes(COBBLE));
+        // A second port of theirs with a chest of its own, farther from where they stand.
+        BlockPos far = helper.absolutePos(new BlockPos(2, 1, 2));
+        level.setBlockAndUpdate(far, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        ((WrightportBlockEntity) level.getBlockEntity(far)).assignOwner(owner.getUUID(), "TwoPorts");
+        WrightsGameTestsStorage.barrel(helper, MACHINE);
+        helper.assertTrue(StorageNets.tag(owner, level, helper.absolutePos(MACHINE), ChestRole.STORAGE, takes(COBBLE), far).ok(), "Could not tag a chest for the far port");
+        BlockPos near = helper.absolutePos(PORT);
+        owner.setPos(near.getX() + 0.5D, near.getY() + 1.0D, near.getZ() + 0.5D);
+        GlobalPos farPort = GlobalPos.of(level.dimension(), far);
+        var plain = StorageBoards.view(owner, Optional.empty(), true, 0);
+        helper.assertTrue(plain.port().equals(Optional.of(home(helper))) && plain.held().isEmpty(), "With nothing waiting the nearest port is not shown: " + plain.port());
+        ledger(helper).hold(farPort, new ItemStack(Items.IRON_INGOT, 12));
+        var asked = StorageBoards.ask(owner, new StoragePayloads.PageAsk(Optional.empty(), true, 0));
+        helper.assertTrue(asked.port().equals(Optional.of(farPort)) && asked.held().equals(List.of(new StorageBoard.Stuck(IRON_INGOT, 12))),
+                "The page without a port shows " + asked.port() + " with " + asked.held());
+        // Asked for by its port, as the port's own screen does, it says the same.
+        helper.assertTrue(StorageBoards.view(owner, Optional.of(farPort), false, 0).held().equals(asked.held()), "The far port's own page says something else");
+        // The near port's page tells of it too, and names the port it waits at: the Take button is for that port.
+        var near0 = StorageBoards.view(owner, Optional.of(home(helper)), false, 0);
+        helper.assertTrue(near0.port().equals(Optional.of(home(helper))) && near0.heldPort().equals(Optional.of(farPort)) && near0.held().equals(asked.held())
+                && near0.heldMore() == 0, "The near port's page says " + near0.heldPort() + " " + near0.held() + " +" + near0.heldMore());
+        // Something at both: each page shows its own first and counts the other.
+        ledger(helper).hold(home(helper), new ItemStack(Items.COAL, 5));
+        var both = StorageBoards.view(owner, Optional.of(home(helper)), false, 0);
+        helper.assertTrue(both.heldPort().equals(Optional.of(home(helper))) && both.held().equals(List.of(new StorageBoard.Stuck(COAL, 5))) && both.heldMore() == 1,
+                "With cargo at both ports the near page says " + both.heldPort() + " " + both.held() + " +" + both.heldMore());
+        // Taking the near port's leaves the far port's where it is, and the page then tells of that. A stranger is told of neither.
+        helper.assertTrue(StorageBoards.takeHeld(owner, new StoragePayloads.PageHeld(home(helper))) == Outcome.OK && owner.getInventory().countItem(Items.COAL) == 5
+                && ledger(helper).heldCount(farPort, Items.IRON_INGOT) == 12 && owner.getInventory().countItem(Items.IRON_INGOT) == 0, "Taking at one port touched the other");
+        var stranger = WrightsGameTestsStorage.player(helper, "Passer");
+        var theirs = StorageBoards.view(stranger, Optional.of(home(helper)), false, 0);
+        helper.assertTrue(theirs.held().isEmpty() && theirs.heldPort().isEmpty() && theirs.heldMore() == 0, "A stranger is told what waits: " + theirs.held());
+        ledger(helper).takeAllHeld(farPort);
         helper.succeed();
     }
 
