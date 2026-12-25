@@ -13,8 +13,8 @@ import com.wrights.client.QuickEditLayout.Area;
 record MenuLayout(float scale, float left, float top) {
     static final Area WINDOW = new Area(12, 8, 456, 254);
     static final Area TITLE = new Area(24, 16, 122, 14);
-    /** A short message, such as why a click did nothing. */
-    static final Area NOTICE = new Area(150, 13, 196, 16);
+    /** A short message, such as why a click did nothing. It lies on the title, where there is nothing to click on any page. */
+    static final Area NOTICE = new Area(18, 9, 144, 25);
     static final Area CORNER = new Area(350, 16, 106, 12);
     static final Area BACK = new Area(24, 228, 84, 22);
     static final Area FOOT = new Area(116, 228, 188, 22);

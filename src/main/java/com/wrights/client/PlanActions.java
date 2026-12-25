@@ -16,7 +16,13 @@ import com.wrights.research.ResearchNode;
 
 /** What the buttons on the Blueprints page do to the game. */
 final class PlanActions implements BlueprintsPage.Doing {
-    /** Why the wrights take no orders now, or null: they listen to the controller in the hand. */
+    /** Why the wrights take no orders now, or null: they listen to the player's controller, in a hand or in the bag. */
+    @Nullable
+    static Component carries() {
+        return ControllerItem.isCarried(Minecraft.getInstance().player) ? null : Component.translatable("menu.wrights.controller_carried");
+    }
+
+    /** Why nothing can be aimed at in the world now, or null: that needs the controller in the hand. */
     @Nullable
     static Component holds() {
         return ControllerItem.isHeld(Minecraft.getInstance().player) ? null : Component.translatable("menu.wrights.controller_needed");
@@ -25,7 +31,8 @@ final class PlanActions implements BlueprintsPage.Doing {
     /** Why nothing can be built or copied now, or null. */
     @Nullable
     static Component lock() {
-        return ControllerItem.isHeld(Minecraft.getInstance().player) ? research() : Component.translatable("menu.wrights.controller_needed");
+        Component hand = holds();
+        return hand == null ? research() : hand;
     }
 
     @Nullable

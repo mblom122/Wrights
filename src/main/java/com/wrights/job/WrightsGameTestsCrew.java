@@ -182,6 +182,40 @@ public final class WrightsGameTestsCrew {
         helper.succeed();
     }
 
+    /** Jobs and who does them are run from the menu, so a Controller anywhere on the player is enough. Without one nothing is changed. */
+    @GameTest(template = "test_empty")
+    public static void aControllerInTheBagIsEnoughToRunJobs(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.quarry(0, 1);
+        var bag = site.player.getInventory();
+        ItemStack controller = bag.getSelected().copy();
+        site.library.setSupply(site.player.getUUID(), net.minecraft.core.GlobalPos.of(site.level.dimension(), site.first));
+        for (boolean with : new boolean[] {false, true}) {
+            bag.clearContent();
+            if (with) {
+                bag.items.set(20, controller);
+            }
+            String said = with ? "With one in the bag" : "Without one";
+            CrewRoster.setJobQuota(site.player, job.id(), 2);
+            site.check(job.crewQuota() == (with ? 2 : 1), said + " the crew is " + job.crewQuota());
+            CrewRoster.setJobChoice(site.player, job.id(), new CrewChoice(Mode.FIRST, Set.of(site.wright(3)), Set.of(), false));
+            site.check((job.crewChoice() != null) == with, said + " the choice is " + job.crewChoice());
+            CrewRoster.setJobDrones(site.player, job.id(), site.wright(2), true);
+            site.check(job.crewUnits().contains(site.wright(2)) == with, said + " the wrights are " + job.crewUnits());
+            CrewRoster.moveDrone(site.player, site.wright(2), null);
+            site.check(!job.crewUnits().contains(site.wright(2)), said + " it was not sent home");
+            JobManager.control(site.player, job.id(), com.wrights.network.BlueprintPayloads.JobControl.PAUSE);
+            site.check(job.paused() == with, said + " paused is " + job.paused());
+            JobManager.bindSupply(site.player, BlockPos.ZERO, true);
+            site.check((site.library.supply(site.player.getUUID()) == null) == with, said + " its chest is " + site.library.supply(site.player.getUUID()));
+        }
+        bag.clearContent();
+        bag.offhand.set(0, controller);
+        JobManager.control(site.player, job.id(), com.wrights.network.BlueprintPayloads.JobControl.STOP);
+        site.check(job.finished(), "In the off hand it does not stop the job");
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty")
     public static void neverMeansNever(GameTestHelper helper) {
         Site site = new Site(helper);

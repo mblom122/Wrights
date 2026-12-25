@@ -49,7 +49,7 @@ final class JobsPage implements MenuPage {
     }
 
     static JobsPage live() {
-        return new JobsPage(new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::holds);
+        return new JobsPage(new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::carries);
     }
 
     /** The tabs, on each of their pages. */
@@ -60,7 +60,7 @@ final class JobsPage implements MenuPage {
                     java.util.function.Consumer<CustomPacketPayload> send = PacketDistributor::sendToServer;
                     frame.swap(switch (tab) {
                         case JOBS -> live();
-                        case CREW -> new CrewPage(send, PlanActions::holds);
+                        case CREW -> new CrewPage(send, PlanActions::carries);
                         case STOCK -> new StockPage();
                         case LINK -> new LinkPage(send, PlanActions::holds);
                         case STORAGE -> StoragePage.live(null);

@@ -46,6 +46,11 @@ public class ControllerItem extends Item {
                 || player.getOffhandItem().getItem() instanceof ControllerItem;
     }
 
+    /** In a hand or anywhere in the inventory. Enough for running jobs from the menu. What aims in the world needs {@link #isHeld}. */
+    public static boolean isCarried(Player player) {
+        return isHeld(player) || player.getInventory().contains(stack -> stack.getItem() instanceof ControllerItem);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();

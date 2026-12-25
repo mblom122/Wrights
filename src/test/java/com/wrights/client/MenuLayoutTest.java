@@ -41,7 +41,7 @@ class MenuLayoutTest {
 
     @Test
     void theFixedPlacesAreInTheWindowAndApart() {
-        Area[] places = {MenuLayout.TITLE, MenuLayout.NOTICE, MenuLayout.CORNER, MenuLayout.BACK, MenuLayout.FOOT, MenuLayout.ACTION};
+        Area[] places = {MenuLayout.NOTICE, MenuLayout.CORNER, MenuLayout.BACK, MenuLayout.FOOT, MenuLayout.ACTION};
         for (int i = 0; i < places.length; i++) {
             MenuChecks.inside(places[i], MenuLayout.WINDOW);
             for (int j = i + 1; j < places.length; j++) {

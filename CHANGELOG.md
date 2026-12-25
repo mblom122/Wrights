@@ -70,6 +70,8 @@
   - Hold Ctrl+Shift to go straight to Build, Wrights and Dig. Let go of Ctrl and go on from there. Scrolling goes round within a row.
   - A click on a tool with nothing more inside opens its quick settings. The menu always says what scroll, click, right-click and Ctrl do.
 - **A chest or a machine is left alone by the tools you aim with.** Look at one with Quarry, Tunnel, Stairs, Mine ores, Harvest, Shape, To me, Bridge or Swap: the preview turns grey, a line says why, and nothing starts. Right-click opens the chest as usual. Digging an area with a chest inside it still works, and leaves the chest.
+- **Run your jobs with the Controller in your bag.** Who does what, how many wrights a job gets, Pause, Stop, Undo and sending wrights home only need a Controller somewhere on you. What aims in the world still needs it in your hand, and the button says so.
+- **Messages in the menu lie on top.** A message no longer hides behind the tabs. It shows at the top left, over the name of the page, where nothing can be clicked. Point at a long one to read all of it. What the server answers is shown there too.
 - **A port says which chest it is bound to.** Both port screens always show the chest's name and how far away it is. Without one they say "No chest bound" in yellow, with a Bind button beside it. They also say when the chest is gone, full or can't be reached. Look at a placed port with the Controller in hand to see a line to its chest.
 - The network version is now 13, so the server and every player need this version.
 - **The same clicks in every tool.** Right-click does the next thing, left-click lets go of the last one, and Shift is only the tool menu. The line above the hotbar names the buttons.

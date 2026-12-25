@@ -126,7 +126,7 @@ final class MainMenu {
             case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
             case "settings" -> settings();
             case "research" -> new ResearchPage(ResearchPage::found);
-            case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::holds);
+            case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries);
             case "learn" -> new LearnPage(PacketDistributor::sendToServer, MainMenu::lock, () -> Minecraft.getInstance().setScreen(null));
             default -> null;
         };

@@ -10,7 +10,7 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
 
 import com.wrights.WrightsMod;
 
-/** What is around the player while a port's screen is open: what the server says is written on the screen, and nothing shows through the personal port's. */
+/** What is around the player while a port's screen is open: what the server says is written on the screen, as it is in the menu, and nothing shows through the personal port's. */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID, value = Dist.CLIENT)
 public final class PortScreenEvents {
     private static final long READ = 3500L;
@@ -21,7 +21,7 @@ public final class PortScreenEvents {
     /** The line over the hotbar is behind the screen. */
     @SubscribeEvent
     public static void onMessage(ClientChatReceivedEvent.System event) {
-        if (event.isOverlay() && Minecraft.getInstance().screen instanceof PortScreen<?>) {
+        if (event.isOverlay() && (Minecraft.getInstance().screen instanceof PortScreen<?> || Minecraft.getInstance().screen instanceof MenuFrame)) {
             WrightsClientState.showNotice(event.getMessage());
             WrightsClientState.noticeUntil = System.currentTimeMillis() + READ;
             event.setCanceled(true);

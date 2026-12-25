@@ -38,6 +38,26 @@ final class MenuChecks {
     /** Everything is in the window, nothing that can be clicked lies on another such thing, and one button at most is bright. */
     static void page(List<MenuParts.Part> parts) {
         page(parts, MenuLayout.WINDOW);
+        // The Wright Hangar has the same window and a place of its own for messages.
+        boolean port = parts.stream().anyMatch(part -> part.id().equals("chest_more"));
+        message(parts, port ? HangarView.MESSAGE : MenuLayout.NOTICE, MenuLayout.WINDOW);
+    }
+
+    /** A message on the page is drawn last, is in the window and lies on nothing that can be clicked. */
+    static void message(List<MenuParts.Part> parts, Area place, Area window) {
+        MenuParts with = new MenuParts();
+        with.all().addAll(parts);
+        with.clip(new Area(0, 0, 1, 1));
+        MessageBox.add(with, place, net.minecraft.network.chat.Component.literal("A long message. ".repeat(20)), 0);
+        MenuParts.Part last = with.all().getLast();
+        assertEquals(MessageBox.ID, last.id());
+        assertNull(last.clip(), "It is cut off");
+        assertFalse(last.live(), "It takes the click");
+        inside(last.area(), window);
+        for (MenuParts.Part part : parts) {
+            Area area = shown(part);
+            assertFalse(area != null && part.live() && overlap(area, place), "The message lies on " + part.id() + " " + area);
+        }
     }
 
     static void page(List<MenuParts.Part> parts, Area window) {

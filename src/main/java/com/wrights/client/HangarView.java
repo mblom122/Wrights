@@ -46,6 +46,7 @@ final class HangarView extends PortPicks {
     private static final int MODULES_X = 24;
     private static final int MODULES_Y = 75;
     private static final Area HELP = new Area(24, 244, 310, 9);
+    static final Area MESSAGE = new Area(20, 242, 318, 18);
     private static final int BAYS_Y = 204;
     static final int AMBER = 0xFFFFC83D;
 
@@ -201,6 +202,9 @@ final class HangarView extends PortPicks {
             trip(parts, wright, wright.trip());
         } else {
             upgrade(parts, wright, port.upgrade().apply(wright));
+        }
+        if (port.notice() != null) {
+            MessageBox.add(parts, MESSAGE, port.notice(), AMBER);
         }
     }
 
@@ -466,10 +470,9 @@ final class HangarView extends PortPicks {
     }
 
     private void bays(MenuParts parts, Port port) {
-        Component notice = port.notice();
         parts.text(new Area(24, 193, 120, 9), text("wrights"), 1F, HoloStyle.MUTED);
         parts.text(new Area(72, 193, 160, 9), text("bays_count", port.taken(), port.bays()), 1F, port.room() == 0 ? AMBER : HoloStyle.MUTED);
-        parts.text(HELP, notice != null ? notice : text("hint"), 1F, notice != null ? AMBER : HoloStyle.MUTED);
+        parts.text(HELP, text("hint"), 1F, HoloStyle.MUTED);
         for (int i = 0; i < Swarm.HANGAR_SLOTS; i++) {
             int place = i;
             Area area = bay(i);

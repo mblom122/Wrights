@@ -234,8 +234,8 @@ public final class CrewRoster {
      * Raises wait for recruits in range; lowers send surplus home when the count drops below the live crew.
      */
     public static void setJobQuota(ServerPlayer player, UUID id, int wanted) {
-        if (!com.wrights.item.ControllerItem.isHeld(player)) {
-            Messages.actionBar(player, "message.wrights.need_controller");
+        if (!com.wrights.item.ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -280,8 +280,8 @@ public final class CrewRoster {
     }
 
     public static void setJobDrones(ServerPlayer player, UUID id, UUID unitId, boolean add) {
-        if (!com.wrights.item.ControllerItem.isHeld(player)) {
-            Messages.actionBar(player, "message.wrights.need_controller");
+        if (!com.wrights.item.ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -338,8 +338,8 @@ public final class CrewRoster {
     }
 
     public static void moveDrone(ServerPlayer player, UUID unitId, UUID targetId) {
-        if (!com.wrights.item.ControllerItem.isHeld(player)) {
-            Messages.actionBar(player, "message.wrights.need_controller");
+        if (!com.wrights.item.ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -1073,8 +1073,8 @@ public final class CrewRoster {
 
     /** The player says who does this one job, or with null that its kind decides again. Those who may not stay go home, and the chosen take over. */
     public static void setJobChoice(ServerPlayer player, UUID id, @org.jetbrains.annotations.Nullable com.wrights.crew.CrewChoice choice) {
-        if (!com.wrights.item.ControllerItem.isHeld(player)) {
-            Messages.actionBar(player, "message.wrights.need_controller");
+        if (!com.wrights.item.ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());

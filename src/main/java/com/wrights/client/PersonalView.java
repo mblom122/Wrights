@@ -37,6 +37,8 @@ final class PersonalView extends PortPicks {
     static final Area NAME = new Area(104, 14, 130, 17);
     /** The bag with the port's own places, a drawer from below. */
     static final Area BAG = new Area(80, 112, 320, 156);
+    /** Over everything else, where nothing is. */
+    static final Area MESSAGE = new Area(12, 0, 456, 10);
     private static final Area STATE = new Area(236, 20, 106, 10);
     /** Under the picture of the wright, where its state goes when its modules take that place. */
     private static final Area UNDER = new Area(16, 62, 84, 10);
@@ -172,14 +174,6 @@ final class PersonalView extends PortPicks {
         ring(parts, port);
         info(parts, port, wright);
         foot(parts, port, wright, free);
-        if (port.notice() != null) {
-            parts.add("notice", new Area(120, 78, 240, 14), (draw, at, hover) -> MenuParts.overItems(draw, () -> {
-                float wide = Math.min(at.w(), draw.font.width(port.notice()) + 16);
-                draw.framed(at.x() + (at.w() - wide) / 2, at.y(), wide, at.h(), 3, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HangarView.AMBER);
-                draw.graphics.flush();
-                draw.centered(port.notice(), at.x() + at.w() / 2F, at.y() + 3, at.w() - 10, 1F, HangarView.AMBER);
-            }));
-        }
         Area cover = cover();
         if (cover != null) {
             MenuParts over = new MenuParts();
@@ -192,6 +186,9 @@ final class PersonalView extends PortPicks {
                 over.button("close", new Area(BAG.x() + BAG.w() - 26, BAG.y() + 5, 20, 20), Component.literal("x"), false, this::back);
             }
             parts.lifted(over, DRAWER);
+        }
+        if (port.notice() != null) {
+            MessageBox.add(parts, MESSAGE, port.notice(), HangarView.AMBER);
         }
     }
 

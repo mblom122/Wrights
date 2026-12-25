@@ -208,8 +208,8 @@ public final class JobManager {
     }
 
     public static void control(ServerPlayer player, java.util.UUID id, int action) {
-        if (!com.wrights.item.ControllerItem.isHeld(player)) {
-            Messages.actionBar(player, "message.wrights.need_controller");
+        if (!com.wrights.item.ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -413,8 +413,9 @@ public final class JobManager {
     }
 
     public static void bindSupply(ServerPlayer player, BlockPos pos, boolean clear) {
-        if (!ControllerItem.isHeld(player)) {
-            Messages.actionBar(player, "message.wrights.need_controller");
+        // Letting go of the chest is a button in the menu. Binding one aims in the world.
+        if (!(clear ? ControllerItem.isCarried(player) : ControllerItem.isHeld(player))) {
+            Messages.actionBar(player, clear ? "message.wrights.need_controller_carried" : "message.wrights.need_controller");
             return;
         }
         // The bound chest belongs to the player, not to a tool mode: Info, Mining and Link all bind it.

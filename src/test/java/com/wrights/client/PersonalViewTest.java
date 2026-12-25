@@ -132,6 +132,7 @@ class PersonalViewTest {
                     }
                 }
                 MenuChecks.page(parts.all(), new Area(0, 0, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT));
+        MenuChecks.message(parts.all(), PersonalView.MESSAGE, new Area(0, 0, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT));
             }
         }
         chest = PortChestLine.NONE;
@@ -164,6 +165,7 @@ class PersonalViewTest {
         now += 1000;
         list();
         MenuChecks.page(parts.all(), new Area(0, 0, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT));
+        MenuChecks.message(parts.all(), PersonalView.MESSAGE, new Area(0, 0, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT));
     }
 
     /** A click in the middle of that platform. */

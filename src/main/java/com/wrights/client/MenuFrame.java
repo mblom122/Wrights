@@ -209,6 +209,10 @@ public final class MenuFrame extends Screen implements JeiPreview {
         if (action != null) {
             parts.bright("action", MenuLayout.ACTION, action.label(), action.run()).tip(action.tip()).lock(action.lock());
         }
+        Component notice = notice(Util.getMillis(), System.currentTimeMillis());
+        if (notice != null) {
+            MessageBox.add(parts, MenuLayout.NOTICE, notice, HoloStyle.LIGHT_CYAN);
+        }
     }
 
     private static Area at(Area area, int down) {
@@ -287,12 +291,6 @@ public final class MenuFrame extends Screen implements JeiPreview {
     private void window(HoloDraw draw) {
         MenuPage page = trail.now();
         window(draw, page.title());
-        Component notice = notice(Util.getMillis(), System.currentTimeMillis());
-        if (notice != null) {
-            Area at = MenuLayout.NOTICE;
-            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, HoloStyle.LIGHT_CYAN);
-            draw.centered(notice, at.x() + at.w() / 2F, at.y() + 4, at.w() - 8, 0.9F, HoloStyle.TEXT);
-        }
         Component corner = page.corner();
         if (corner != null) {
             Area at = MenuLayout.CORNER;
