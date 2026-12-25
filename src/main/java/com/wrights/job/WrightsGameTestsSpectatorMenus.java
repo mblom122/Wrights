@@ -3,6 +3,7 @@ package com.wrights.job;
 import static com.wrights.job.WrightsGameTestsAssembler.*;
 
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -77,7 +78,7 @@ public final class WrightsGameTestsSpectatorMenus {
 
     @GameTest(template = "test_empty")
     public static void aSpectatorPressesNothingInTheAdvancedAssembler(GameTestHelper helper) {
-        online(helper, player -> {
+        emptied(helper, player -> {
             var assembler = assembler(helper, player);
             charge(assembler, assembler.energy().getMaxEnergyStored());
             load(assembler, 1, 4);
@@ -102,7 +103,7 @@ public final class WrightsGameTestsSpectatorMenus {
 
     @GameTest(template = "test_empty")
     public static void aSpectatorMovesNothingInTheAdvancedAssembler(GameTestHelper helper) {
-        online(helper, player -> {
+        emptied(helper, player -> {
             var assembler = assembler(helper, player);
             load(assembler, 1, 1);
             assembler.supplies().insertItem(0, new ItemStack(assembler.supplies().belongs(0), 5), false);
@@ -123,7 +124,7 @@ public final class WrightsGameTestsSpectatorMenus {
 
     @GameTest(template = "test_empty")
     public static void aSpectatorPressesNothingInTheBasicAssembler(GameTestHelper helper) {
-        online(helper, player -> {
+        emptied(helper, player -> {
             var bench = bench(helper);
             var menu = bench.createMenu(1, player.getInventory(), player);
             var recipes = ((BasicAssemblerMenu) menu).recipes();
@@ -153,7 +154,7 @@ public final class WrightsGameTestsSpectatorMenus {
 
     @GameTest(template = "test_empty")
     public static void aSpectatorMovesNothingInTheBasicAssembler(GameTestHelper helper) {
-        online(helper, player -> {
+        emptied(helper, player -> {
             var bench = bench(helper);
             var menu = (BasicAssemblerMenu) bench.createMenu(1, player.getInventory(), player);
             var recipe = AssemblerRecipe.making(menu.recipes(), PartSlot.CORE.item(2));
@@ -172,6 +173,23 @@ public final class WrightsGameTestsSpectatorMenus {
                 slots(helper, bench, player, menu);
             }
             player.getInventory().clearContent();
+        });
+    }
+
+    /** Whatever happens, no block is left with things in it, which a test beside this one could find on the ground. */
+    private static void emptied(GameTestHelper helper, Consumer<ServerPlayer> body) {
+        online(helper, player -> {
+            try {
+                body.accept(player);
+            } finally {
+                helper.forEveryBlockInStructure(at -> {
+                    var pos = helper.absolutePos(at);
+                    if (helper.getLevel().getBlockEntity(pos) instanceof AdvancedAssemblerBlockEntity || helper.getLevel().getBlockEntity(pos) instanceof BasicAssemblerBlockEntity) {
+                        helper.getLevel().removeBlockEntity(pos);
+                        helper.getLevel().removeBlock(pos, false);
+                    }
+                });
+            }
         });
     }
 

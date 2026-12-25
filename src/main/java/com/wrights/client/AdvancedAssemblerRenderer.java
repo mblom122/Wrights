@@ -1,5 +1,9 @@
 package com.wrights.client;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -13,22 +17,26 @@ import com.wrights.block.AdvancedAssemblerBlockEntity.Mode;
 import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.AssemblyQueue.Order;
 import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
 import com.wrights.recipe.AssemblerRecipe;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The Advanced Assembler: its four arms, the wright they work on and what lies finished beside it. New parts come down out of the
- * teleport ring and old ones leave through it, and so does a wright from a port ({@link CellPlan}).
+ * The Advanced Assembler: its four arms, the wright they work on and what lies finished beside it. Parts from a storage network
+ * come down out of the teleport ring, and so does a wright from a port, which leaves through it too. The arms fetch all other parts
+ * out of hatches in the deck, and old ones go down there ({@link CellPlan}).
  */
 public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAssemblerBlockEntity> {
     static final String BONE = "advanced_assembler_";
@@ -40,6 +48,11 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
     private static final float BEAM_ALPHA = 0.16F;
     private static final int TEAL = 0x3CF0E6;
     private static final int WELD_LIGHT = 14;
+    private static final float RIM = 0.18F;
+    private static final float SEAM = 0.05F;
+    private static final int HATCH_RIM = 0xC98A2B;
+    private static final int HATCH_LID = 0x4A4550;
+    private static final int HATCH_DARK = 0x07080B;
     /** Share of the way in in which the arms get ready, and of the way out after which they rest. */
     static final float READY = 0.35F;
     /** Size of an item on the plate. */
@@ -64,8 +77,8 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         Mode mode = assembler.mode();
         Order job = assembler.job();
         float progress = assembler.progress(partialTick);
-        CellPlan plan = plan(job, assembler.hyper());
-        float share = mode == Mode.WORKING ? progress : mode == Mode.LEAVING ? 1.0F : 0.0F;
+        CellPlan plan = plan(assembler);
+        float share = mode == Mode.WORKING || plan != null && plan.lifts() ? progress : mode == Mode.LEAVING ? 1.0F : 0.0F;
 
         pose.pushPose();
         // The model's front faces south.
@@ -107,12 +120,21 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
             } else {
                 draw.flush(buffers);
                 passing = assembler.ring() ? (float) Math.sin(Math.PI * progress) : 0.0F;
-                moving(assembler, job, mode == Mode.LEAVING, progress, pose, buffers, seconds, light);
+                if (plan.lifts()) {
+                    lifted(draw, plan, progress, pose, seconds, light);
+                    draw.flush(buffers);
+                } else {
+                    moving(assembler, job, mode == Mode.LEAVING, progress, pose, buffers, seconds, light);
+                }
             }
         } else {
             draw.flush(buffers);
         }
         resting(assembler, job, mode, pose, buffers, seconds, light);
+        boolean fetches = plan != null && (mode == Mode.WORKING || plan.lifts());
+        for (int arm = 0; arm < CellPlan.HATCHES.length; arm++) {
+            hatch(pose, buffers, CellPlan.HATCHES[arm], fetches ? plan.open(arm, share) : 0.0F, light);
+        }
         // Last, so they lie over everything else.
         if (passing > 0.01F) {
             teleport(pose, buffers, passing);
@@ -124,15 +146,32 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
     }
 
     @Nullable
-    static CellPlan plan(@Nullable Order job, boolean hyper) {
+    static CellPlan plan(AdvancedAssemblerBlockEntity assembler) {
+        Order job = assembler.job();
         if (job == null) {
             return null;
         }
         if (job.component() != null) {
-            return CellPlan.component(job.component().takes().size());
+            List<ItemStack> takes = job.component().takes();
+            Map<Item, Integer> came = new HashMap<>();
+            int ring = 0;
+            for (int i = 0; i < takes.size(); i++) {
+                // The first ones of a kind are those from the network.
+                int before = came.merge(takes.get(i).getItem(), takes.get(i).getCount(), Integer::sum) - takes.get(i).getCount();
+                ring |= assembler.brought(takes.get(i).getItem()) > before ? 1 << i : 0;
+            }
+            return CellPlan.component(takes.size(), ring);
+        }
+        if (assembler.lifts()) {
+            return CellPlan.lifting(job.target());
         }
         Loadout old = AdvancedAssemblerBlockEntity.parts(job);
-        return CellPlan.of(old == null ? 0 : old.chassis(), job.target(), hyper);
+        return CellPlan.of(old == null ? 0 : old.chassis(), job.target(), assembler.hyper(), CellPlan.ring(brought(assembler, PartSlot.ROTOR),
+                brought(assembler, PartSlot.CHASSIS) > 0, brought(assembler, PartSlot.CORE) > 0, brought(assembler, PartSlot.FABRICATOR) > 0));
+    }
+
+    private static int brought(AdvancedAssemblerBlockEntity assembler, PartSlot part) {
+        return assembler.brought(part.item(assembler.job().target()));
     }
 
     private static void arms(DroneMesh mesh, DroneMesh.Pose p, CellPlan plan, float share, float ready) {
@@ -183,6 +222,40 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         pose.mulPose(Axis.XP.rotationDegrees(90.0F));
         Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, pose, buffers, assembler.getLevel(), 0);
         pose.popPose();
+    }
+
+    /** The bare chassis of a new wright on its way out of the bench, and where it is put. */
+    private static void lifted(DroneDraw draw, CellPlan plan, float progress, PoseStack pose, double seconds, int light) {
+        CellDraw.loose(draw, pose, plan, progress, seconds, light);
+        if (plan.pieces.getFirst().on(progress)) {
+            pose.pushPose();
+            pose.mulPose(CellPlan.matrix(CellPlan.ON_ITS_FEET));
+            CellDraw.onWright(draw, pose, plan, progress, false, seconds, light);
+            pose.popPose();
+        }
+    }
+
+    /** The hatch in the deck beside an arm's foot, that parts come up through. It opens from the middle. */
+    private static void hatch(PoseStack pose, MultiBufferSource buffers, Vector3f at, float open, int light) {
+        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        float half = CellPlan.HATCH / 2.0F;
+        float lit = Math.max(LightTexture.block(light), LightTexture.sky(light)) / 15.0F * 0.8F + 0.2F;
+        square(out, pose, at, half, half, 0.02F, shade(HATCH_RIM, lit));
+        square(out, pose, at, half - RIM, half - RIM, 0.04F, shade(HATCH_LID, lit));
+        // Shut, it is the seam between its two halves.
+        square(out, pose, at, Math.max(SEAM, (half - RIM) * open), half - RIM, 0.06F, shade(HATCH_DARK, 1.0F));
+    }
+
+    private static int shade(int color, float lit) {
+        return 0xFF000000 | (int) ((color >> 16 & 0xFF) * lit) << 16 | (int) ((color >> 8 & 0xFF) * lit) << 8 | (int) ((color & 0xFF) * lit);
+    }
+
+    private static void square(VertexConsumer out, PoseStack pose, Vector3f at, float x, float z, float up, int color) {
+        PoseStack.Pose on = pose.last();
+        out.addVertex(on, at.x - x, at.y + up, at.z - z).setColor(color);
+        out.addVertex(on, at.x - x, at.y + up, at.z + z).setColor(color);
+        out.addVertex(on, at.x + x, at.y + up, at.z + z).setColor(color);
+        out.addVertex(on, at.x + x, at.y + up, at.z - z).setColor(color);
     }
 
     /** The wright between the ring, or where it rests on the deck, and where it is worked on. */

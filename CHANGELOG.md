@@ -150,7 +150,7 @@
   - It starts from the wright you put in, else from the best finished one below that tier, in the assembler or in your inventory, else from a new Scout. The Build tab says which, and lists what each tier lacks.
   - Cancel gives back the wright as it was after its last whole tier, with the parts and energy of the tier it was in.
   - Finished wrights lie under Done in the Build tab, where you order them. Click one to take it. Other finished things are in the Parts tab. Nothing is lost in older worlds.
-  - Wrights and components made here are laid aside on the bench until you take them. Only wrights from a port come and go through the ring. New parts still come down out of it, and old ones leave through it.
+  - Wrights and components made here are laid aside on the bench until you take them. Only wrights from a port, and parts and materials from AE2 or Refined Storage, come through the ring. An arm fetches everything else out of the bench, through a small hatch in the deck, and old parts go back down there.
 - **The Advanced Assembler has sounds of its own.** You hear the arms, the welding and the ring, and no motor. They follow the arms at every speed.
 - **Tempest and Apex parts, Obsidian Plating and Netherite Plating are made in the Advanced Assembler.** Open its Components tab, pick one and press Make. They can no longer be crafted by hand. Platings come four at a time, and each batch and each core takes a Resonance Crystal.
   - If a component needs another one that is missing, that one is put in the queue first.

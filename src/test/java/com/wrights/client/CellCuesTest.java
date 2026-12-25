@@ -44,21 +44,21 @@ class CellCuesTest {
     private static void every(Check check) {
         for (int ticks : SPEEDS) {
             for (int i = 1; i <= MATERIAL; i++) {
-                check.accept("material of " + i + " in " + ticks, CellPlan.component(i), true, ticks, MOVE / 2);
+                check.accept("material of " + i + " in " + ticks, CellPlan.component(i, 0), true, ticks, MOVE / 2);
             }
             if (ticks == SPEEDS[0]) {
                 continue;
             }
             for (boolean hyper : new boolean[] {false, true}) {
                 for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
-                    check.accept((hyper ? "hyper " : "") + "new " + tier + " in " + ticks, CellPlan.of(0, tier, hyper), false, ticks, MOVE);
+                    check.accept((hyper ? "hyper " : "") + "new " + tier + " in " + ticks, CellPlan.of(0, tier, hyper, 0), false, ticks, MOVE);
                     if (tier > WrightTier.SCOUT) {
-                        check.accept((hyper ? "hyper " : "") + "upgrade to " + tier + " in " + ticks, CellPlan.of(tier - 1, tier, hyper), false, ticks, MOVE);
+                        check.accept((hyper ? "hyper " : "") + "upgrade to " + tier + " in " + ticks, CellPlan.of(tier - 1, tier, hyper, 0), false, ticks, MOVE);
                     }
                 }
             }
             for (int i = 1; i <= 8; i++) {
-                check.accept("component of " + i + " in " + ticks, CellPlan.component(i), true, ticks, MOVE);
+                check.accept("component of " + i + " in " + ticks, CellPlan.component(i, 0), true, ticks, MOVE);
             }
         }
     }
@@ -153,6 +153,25 @@ class CellCuesTest {
         });
     }
 
+    /** Only what comes from a storage network is teleported in. An arm is heard when it lifts the chassis out of the bench. */
+    @Test
+    void theBenchIsSilentButForTheArms() {
+        for (boolean ring : new boolean[] {false, true}) {
+            CellPlan plan = ring ? CellPlan.of(0, 1, false, 0) : CellPlan.lifting(1);
+            CellCues cues = new CellCues(Mode.IDLE, null, 0, 0.0F);
+            UUID id = UUID.randomUUID();
+            int arms = 0;
+            int rings = 0;
+            for (int tick = 0; tick < MOVE; tick++) {
+                Set<Cue> now = cues.tick(tick, Mode.ARRIVING, id, 1, (float) tick / MOVE, ring, plan).cues();
+                arms += now.contains(Cue.ARM) ? 1 : 0;
+                rings += now.contains(Cue.TELEPORT) ? 1 : 0;
+            }
+            assertEquals(ring ? 1 : 0, rings);
+            assertTrue(ring ? arms == 1 : arms > 1, arms + " times an arm");
+        }
+    }
+
     /** One that goes up several tiers stays at work: the arms are heard again for each, nothing is broken off and the ring is silent. */
     @Test
     void everyTierOnTheWayIsHeard() {
@@ -161,7 +180,7 @@ class CellCuesTest {
         for (int tier = 2; tier <= WrightTier.APEX; tier++) {
             int welds = 0;
             for (int tick = 0; tick < 100; tick++) {
-                CellCues.Heard now = cues.tick(tier * 100 + tick, Mode.WORKING, id, tier, tick / 100.0F, false, CellPlan.of(tier - 1, tier, false));
+                CellCues.Heard now = cues.tick(tier * 100 + tick, Mode.WORKING, id, tier, tick / 100.0F, false, CellPlan.of(tier - 1, tier, false, 0));
                 assertFalse(now.stopped(), "Tier " + tier);
                 assertFalse(now.cues().contains(Cue.TELEPORT), "Tier " + tier);
                 welds += now.cues().contains(Cue.WELD) ? 1 : 0;
@@ -176,7 +195,7 @@ class CellCuesTest {
 
     @Test
     void brokenOffWorkGoesQuiet() {
-        CellPlan plan = CellPlan.component(4);
+        CellPlan plan = CellPlan.component(4, 0);
         UUID first = UUID.randomUUID();
         for (Mode mode : new Mode[] {Mode.ARRIVING, Mode.WORKING}) {
             CellCues cues = new CellCues(mode, first, 2, 0.4F);
@@ -192,7 +211,7 @@ class CellCuesTest {
     /** Walking up to one at work does not play all it did before, and neither does a server that is a little behind. */
     @Test
     void nothingIsHeardTwiceOrAfterwards() {
-        CellPlan plan = CellPlan.of(0, 5, false);
+        CellPlan plan = CellPlan.of(0, 5, false, 0);
         UUID id = UUID.randomUUID();
         CellCues cues = new CellCues(Mode.WORKING, id, 2, 0.5F);
         assertEquals(Set.of(), cues.tick(1, Mode.WORKING, id, 2, 0.5F, false, plan).cues());
@@ -226,7 +245,7 @@ class CellCuesTest {
                 int ticks = (hyper ? 40 : 100) / (made < 3 ? 1 : 2);
                 int move = made < 3 ? MOVE : MOVE / 2;
                 double all = 0.0;
-                Map<Cue, List<Integer>> heard = job(made == 0 ? CellPlan.component(8) : made < 3 ? CellPlan.of(made == 1 ? 0 : 4, 5, hyper) : CellPlan.component(made - 2), made == 0 || made >= 3, ticks, move);
+                Map<Cue, List<Integer>> heard = job(made == 0 ? CellPlan.component(8, 0) : made < 3 ? CellPlan.of(made == 1 ? 0 : 4, 5, hyper, 0) : CellPlan.component(made - 2, 0), made == 0 || made >= 3, ticks, move);
                 for (Cue cue : Cue.values()) {
                     all += heard.get(cue).size() * energy(sound(cue), cue.volume);
                 }

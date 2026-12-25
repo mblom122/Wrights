@@ -16,7 +16,9 @@ import com.wrights.drone.UpgradePlan;
 /**
  * Who does what, and when, while the Advanced Assembler builds a wright or takes one up a tier: the way of each of the four
  * arms, the parts they carry and the welds. All times are shares of the job, so the two speeds differ only in the order.
- * A component is put together from its ingredients in the same way, with nothing to turn over. New parts come down out of the teleport over the wright, and old ones leave up through it. In the model's pixels.
+ * A component is put together from its ingredients in the same way, with nothing to turn over. What came from a storage network
+ * comes down out of the teleport over the wright. All else the arms fetch out of the bench, each through a hatch beside it, and
+ * old parts go back down there. In the model's pixels.
  */
 final class CellPlan {
     /** Size of a wright against its chassis model, and the point it is worked on and turned about: on the line from its tail to its nose. */
@@ -38,16 +40,39 @@ final class CellPlan {
     static final float TELEPORT = 21.6F;
     private static final Vector3f ASIDE = new Vector3f(3.6F, 12.5F, 15.2F);
     private static final float CLEAR = 1.4F;
+
+    /** The deck, and the middle of each arm's hatch in it: beside its foot, clear of the wright and of what is laid aside. */
+    static final float DECK = 5.3F;
+    static final Vector3f[] HATCHES = {new Vector3f(5.51F, DECK, 13.4F), new Vector3f(13.0F, DECK, 6.3F), new Vector3f(10.4F, DECK, 4.2F), new Vector3f(2.6F, DECK, 7.4F)};
+    static final float HATCH = 2.2F;
+    /** A part in a hatch is lifted this far off the deck for the hand, and the hand this high before it goes over to the wright. */
+    private static final float UP = 0.3F;
+    private static final float CARRIED = 12.5F;
+    /** The arm that lifts the bare chassis of a new wright out of the bench. */
+    private static final int LIFTS = 2;
+    /** What a hatch takes to open or shut. */
+    private static final float LID = 0.02F;
+    /** It begins to shut a little after the part has gone through, when the hand is on its way up. */
+    private static final float STAYS = 2.5F;
+
+    /** In {@code ring}: which parts come from a storage network. For a component the bits are its ingredients. */
+    static final int FROM_BENCH = 0;
+    private static final int KIT = 1 << 4;
+    private static final int CORE = 1 << 5;
+    private static final int HEAD = 1 << 6;
+    private static final int ROTORS = 4;
     /** The core sinks into the chassis; the hand holds it this far over its top. */
     private static final float CORE_HELD = 0.25F;
     /** Gap between a part and the tip that solders it, and how that hand is held. */
     private static final float BESIDE = 0.35F;
+    /** How high the pieces of a kit and an old body are, about. */
+    private static final float KIT_HEIGHT = 1.8F;
     private static final float FOOT = 0.6F;
     private static final float SLANTED = 140.0F;
     private static final float SWAY = 0.12F;
 
     enum Kind {
-        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD, ITEM;
+        ROTOR, CORE, HEAD, LEFT, RIGHT, HOOD, OLD_BODY, OLD_CORE, OLD_HEAD, ITEM, BODY;
 
         boolean old() {
             return this == OLD_BODY || this == OLD_CORE || this == OLD_HEAD;
@@ -61,9 +86,11 @@ final class CellPlan {
      * @param first when a new part comes into the teleport, or an old one is taken by the hand
      * @param second when the hand has a new part, or lets go of an old one
      * @param third when a new part is in its place, or an old one is gone
-     * @param meets where the hand and the teleport meet: the grip point there
+     * @param meets where the hand and the teleport or the hatch meet: the grip point there
+     * @param ring whether it comes through the teleport, and not out of the bench
+     * @param small its size in the hatch, when it is too big for that
      */
-    record Piece(Kind kind, int rotor, int arm, Vector3f grip, float first, float second, float third, Vector3f meets) {
+    record Piece(Kind kind, int rotor, int arm, Vector3f grip, float first, float second, float third, Vector3f meets, boolean ring, float small) {
         AssemblyPlan.Turn held() {
             return kind == Kind.HEAD || kind == Kind.OLD_HEAD ? ON_ITS_BACK : ON_ITS_FEET;
         }
@@ -81,11 +108,15 @@ final class CellPlan {
     record Weld(int arm, float begins, float ends, Vector3f at) {
     }
 
-    private record Key(int old, int tier, boolean hyper) {
+    private record Key(int old, int tier, boolean hyper, int ring) {
+    }
+
+    private record Mix(int ingredients, int ring) {
     }
 
     private static final Map<Key, CellPlan> PLANS = new HashMap<>();
-    private static final Map<Integer, CellPlan> COMPONENTS = new HashMap<>();
+    private static final Map<Mix, CellPlan> COMPONENTS = new HashMap<>();
+    private static final Map<Integer, CellPlan> LIFTED = new HashMap<>();
     /** Where the ingredients of a component lie: this high, and this far from the middle towards the arm that brings them. */
     private static final float LIES = 8.6F;
     private static final float SPREAD = 2.3F;
@@ -97,6 +128,7 @@ final class CellPlan {
 
     final int old;
     final int tier;
+    private final int ring;
     final List<Piece> pieces = new ArrayList<>();
     final List<Weld> welds = new ArrayList<>();
     /** For each arm: time, turn about the shoulder, distance from it, height, pitch, twist. */
@@ -122,7 +154,8 @@ final class CellPlan {
     /** What an arm takes to get out of the way. */
     private final float away;
 
-    private CellPlan(int old, int tier, boolean hyper, DroneMesh body) {
+    private CellPlan(int old, int tier, boolean hyper, int ring, DroneMesh body) {
+        this.ring = ring;
         this.away = hyper ? 0.05F : 0.035F;
         this.old = old;
         this.tier = tier;
@@ -148,7 +181,8 @@ final class CellPlan {
         }
     }
 
-    private CellPlan(int ingredients) {
+    private CellPlan(int ingredients, int ring) {
+        this.ring = ring;
         this.away = 0.05F;
         this.old = 0;
         this.tier = 0;
@@ -174,9 +208,68 @@ final class CellPlan {
         rest();
     }
 
-    /** The plan for a component with so many ingredients. */
-    static CellPlan component(int ingredients) {
-        return COMPONENTS.computeIfAbsent(ingredients, CellPlan::new);
+    /** The third arm lifts the bare chassis of a new wright out of the bench. Its time is that of the coming, not of the work. */
+    private CellPlan(int tier) {
+        this.ring = FROM_BENCH;
+        this.away = 0.1F;
+        this.old = 0;
+        this.tier = tier;
+        this.body = null;
+        this.over = new float[] {2.0F, 1.0F};
+        this.back = over;
+        for (CellArm arm : CellArm.ARMS) {
+            ways.add(new ArrayList<>());
+            add(ways.size() - 1, 0.0F, arm.waiting());
+        }
+        Part part = known(Kind.BODY);
+        Vector3f grip = part.grip;
+        Vector3f meets = hatch(part, LIFTS);
+        waits(LIFTS, 0.05F);
+        go(LIFTS, 0.32F, meets.x, meets.y + 0.9F, meets.z);
+        go(LIFTS, 0.38F, meets);
+        go(LIFTS, 0.42F, meets);
+        go(LIFTS, 0.55F, meets.x, CARRIED, meets.z);
+        go(LIFTS, 0.7F, grip.x, grip.y + CLEAR, grip.z);
+        go(LIFTS, 0.78F, grip);
+        go(LIFTS, 0.81F, grip);
+        go(LIFTS, 0.86F, grip.x, grip.y + CLEAR, grip.z);
+        add(LIFTS, 1.0F, CellArm.ARMS.get(LIFTS).waiting());
+        pieces.add(new Piece(Kind.BODY, 0, LIFTS, grip, 0.12F, 0.4F, 0.79F, meets, false, small(part)));
+        for (int arm = 0; arm < ways.size(); arm++) {
+            waits(arm, 1.0F);
+        }
+    }
+
+
+    /** The plan for while the bare chassis of a new wright comes out of the bench. */
+    static CellPlan lifting(int tier) {
+        return LIFTED.computeIfAbsent(tier, CellPlan::new);
+    }
+
+    /** Whether this is what the arms do before the work begins. */
+    boolean lifts() {
+        return pieces.getFirst().kind == Kind.BODY;
+    }
+
+    /** The plan for a component with so many ingredients, those with their bit in {@code ring} from a storage network. */
+    static CellPlan component(int ingredients, int ring) {
+        return COMPONENTS.computeIfAbsent(new Mix(ingredients, ring), mix -> new CellPlan(mix.ingredients, mix.ring));
+    }
+
+    /** What to give {@link #of} for a wright of which so many rotors, the first ones, and those parts come from a storage network. */
+    static int ring(int rotors, boolean kit, boolean core, boolean head) {
+        int ring = (kit ? KIT : 0) | (core ? CORE : 0) | (head ? HEAD : 0);
+        return ring | (1 << Math.min(rotors, ROTORS)) - 1;
+    }
+
+    private boolean ring(Kind kind, int rotor) {
+        return switch (kind) {
+            case ROTOR, ITEM -> (ring & 1 << rotor) != 0;
+            case LEFT, RIGHT, HOOD -> (ring & KIT) != 0;
+            case CORE -> (ring & CORE) != 0;
+            case HEAD -> (ring & HEAD) != 0;
+            case OLD_BODY, OLD_CORE, OLD_HEAD, BODY -> false;
+        };
     }
 
     private static Vector3f spot(int arm, float out) {
@@ -201,15 +294,15 @@ final class CellPlan {
 
     /** The plan for a job; {@code old} is 0 for a new wright. Null until resources load. */
     @Nullable
-    static CellPlan of(int old, int tier, boolean hyper) {
+    static CellPlan of(int old, int tier, boolean hyper, int ring) {
         DroneMesh body = DroneMeshes.get(tier, DroneMeshes.BODY);
         if (body == null) {
             return null;
         }
-        Key key = new Key(old, tier, hyper);
+        Key key = new Key(old, tier, hyper, ring);
         CellPlan plan = PLANS.get(key);
         if (plan == null || plan.body != body) {
-            plan = new CellPlan(old, tier, hyper, body);
+            plan = new CellPlan(old, tier, hyper, ring, body);
             PLANS.put(key, plan);
         }
         return plan;
@@ -251,7 +344,7 @@ final class CellPlan {
         if (hyper) {
             rotorsTogether(0.485F, 0.13F);
         } else {
-            fit(rotor(0), 0, 3, 0.463F, 0.082F);
+            fit(rotor(0), 0, 3, 0.46F, 0.085F);
             fit(rotor(3), 2, 1, 0.49F, 0.085F);
             fit(rotor(2), 0, 1, 0.545F, 0.082F);
             fit(rotor(1), 2, 3, 0.575F, 0.085F);
@@ -331,6 +424,12 @@ final class CellPlan {
     /** From chassis pixels to the block's for a part on its way. */
     Matrix4f loose(Piece piece, float progress) {
         float through = 0.0F;
+        // It is as small as the hatch while it is in it, and has its own size before it comes to the wright, or until it has left it.
+        float size = 1.0F;
+        if (!piece.ring) {
+            float away = piece.kind.old() ? (progress - piece.first) / (piece.second - piece.first) : (piece.third - progress) / (piece.third - piece.second);
+            size = piece.small + (1.0F - piece.small) * ease((1.0F - away) / 0.5F);
+        }
         Vector3f at;
         if (piece.kind.old() ? progress < piece.second : progress >= piece.second) {
             at = CellArm.point(tip(piece.arm, progress));
@@ -338,9 +437,11 @@ final class CellPlan {
             float t = piece.kind.old() ? (progress - piece.second) / (piece.third - piece.second)
                     : 1.0F - arrived(piece, progress);
             through = ease(t);
-            at = new Vector3f(piece.meets).lerp(new Vector3f(MIDDLE.x, TELEPORT, MIDDLE.z), through);
+            at = new Vector3f(piece.meets).lerp(piece.ring ? new Vector3f(MIDDLE.x, TELEPORT, MIDDLE.z) : new Vector3f(piece.meets.x, DECK - 0.1F, piece.meets.z), through);
         }
-        float size = Math.clamp((1.0F - through) * 4.0F, 0.02F, 1.0F);
+        if (piece.ring) {
+            size = Math.clamp((1.0F - through) * 4.0F, 0.02F, 1.0F);
+        }
         return new Matrix4f().translate(at).scale(size).translate(-piece.grip.x, -piece.grip.y, -piece.grip.z)
                 .mul(piece.kind == Kind.ITEM ? new Matrix4f().translate(piece.grip) : matrix(piece.held()));
     }
@@ -354,13 +455,24 @@ final class CellPlan {
     float teleporting(float progress) {
         float most = 0.0F;
         for (Piece piece : pieces) {
-            float from = piece.kind.old() ? piece.second : piece.first;
-            float to = piece.kind.old() ? piece.third : piece.second;
-            if (progress > from && progress < to) {
-                most = Math.max(most, (float) Math.sin(Math.PI * (progress - from) / (to - from)));
+            if (piece.ring && progress > piece.first && progress < piece.second) {
+                most = Math.max(most, (float) Math.sin(Math.PI * (progress - piece.first) / (piece.second - piece.first)));
             }
         }
         return most;
+    }
+
+    /** 0 to 1: how far the hatch of an arm is open. */
+    float open(int arm, float progress) {
+        float most = 0.0F;
+        for (Piece piece : pieces) {
+            if (piece.arm == arm && !piece.ring) {
+                float from = piece.kind.old() ? piece.second : piece.first;
+                float to = piece.kind.old() ? piece.third : piece.second;
+                most = Math.max(most, Math.min((progress - from) / LID + 1.0F, (to - progress) / LID + STAYS));
+            }
+        }
+        return ease(most);
     }
 
     // ------------------------------------------------------------------ parts and where they are held
@@ -424,9 +536,14 @@ final class CellPlan {
 
     /** Arm {@code arm} fetches a part from the teleport and sets it in its place, where {@code by} solders it on. */
     private void fit(Part part, int arm, int by, float begins, float lasts) {
-        Vector3f meets = part.box == null || arm == by ? new Vector3f(part.grip.x, HAND_OVER, part.grip.z) : new Vector3f(MIDDLE.x, HAND_OVER, MIDDLE.z);
+        boolean ring = ring(part.kind, part.rotor);
+        Vector3f meets = !ring ? hatch(part, arm)
+                : part.box == null || arm == by ? new Vector3f(part.grip.x, HAND_OVER, part.grip.z) : new Vector3f(MIDDLE.x, HAND_OVER, MIDDLE.z);
         fetch(arm, meets, begins, lasts);
-        place(new Piece(part.kind, part.rotor, arm, part.grip, begins - 0.1F * lasts, begins + 0.24F * lasts, 0.0F, meets), begins, lasts, by, part);
+        if (!ring) {
+            go(arm, begins + 0.4F * lasts, meets.x, CARRIED, meets.z);
+        }
+        place(new Piece(part.kind, part.rotor, arm, part.grip, begins - 0.1F * lasts, begins + 0.24F * lasts, 0.0F, meets, ring, small(part)), begins, lasts, by, part);
     }
 
     private void rotorsTogether(float begins, float lasts) {
@@ -451,14 +568,15 @@ final class CellPlan {
     /** The first arm fetches a part before there is room for it, and holds it out of the way. */
     private Piece fetchAside(Kind kind, float begins, float lasts, float fitted, float fitting) {
         Part part = known(kind);
-        Vector3f meets = new Vector3f(MIDDLE.x, HAND_OVER, MIDDLE.z);
+        boolean ring = ring(kind, 0);
+        Vector3f meets = ring ? new Vector3f(MIDDLE.x, HAND_OVER, MIDDLE.z) : hatch(part, 0);
         waits(0, begins);
         go(0, begins + 0.38F * lasts, meets.x, meets.y + 0.9F, meets.z);
         go(0, begins + 0.5F * lasts, meets);
         go(0, begins + 0.55F * lasts, meets);
         go(0, begins + lasts, ASIDE);
         go(0, Math.max(begins + lasts, fitted + 0.2F * fitting), ASIDE);
-        return new Piece(kind, 0, 0, part.grip, Math.max(0.001F, begins - 0.1F * lasts), begins + 0.5F * lasts, 0.0F, meets);
+        return new Piece(kind, 0, 0, part.grip, Math.max(0.001F, begins - 0.1F * lasts), begins + 0.5F * lasts, 0.0F, meets, ring, small(part));
     }
 
     private void place(Piece piece, float begins, float lasts, int by) {
@@ -472,7 +590,7 @@ final class CellPlan {
         float soldered = begins + 0.9F * lasts;
         go(piece.arm, begins + 0.5F * lasts, grip.x, grip.y + CLEAR, grip.z);
         go(piece.arm, sits, grip);
-        pieces.add(new Piece(piece.kind, piece.rotor, piece.arm, grip, piece.first, piece.second, sits, piece.meets));
+        pieces.add(new Piece(piece.kind, piece.rotor, piece.arm, grip, piece.first, piece.second, sits, piece.meets, piece.ring, piece.small));
         if (piece.kind == Kind.CORE) {
             // It sinks into the body and stays there, so the hand makes room for the one that solders.
             go(piece.arm, begins + 0.65F * lasts, grip);
@@ -510,19 +628,43 @@ final class CellPlan {
         welds.add(new Weld(arm, begins, ends, at));
     }
 
-    /** An old part is lifted off into the teleport, which draws it up. */
+    /** How high a part is with its hand on top. */
+    private float height(Part part) {
+        if (part.kind == Kind.ITEM) {
+            return 0.3F;
+        }
+        if (part.box != null) {
+            float[] box = BenchLayout.box(part.box, matrix(part.kind == Kind.HEAD || part.kind == Kind.OLD_HEAD ? ON_ITS_BACK : ON_ITS_FEET));
+            return part.grip.y - box[1];
+        }
+        return KIT_HEIGHT;
+    }
+
+    /** How big a part is in a hatch. */
+    private static float small(Part part) {
+        return part.kind == Kind.OLD_BODY || part.kind == Kind.BODY ? 0.36F : part.kind == Kind.LEFT || part.kind == Kind.RIGHT || part.kind == Kind.HOOD ? 0.7F : part.kind == Kind.ITEM ? 0.4F : 1.0F;
+    }
+
+    /** Where the hand of an arm takes a part out of its hatch, or lets go of one over it. */
+    private Vector3f hatch(Part part, int arm) {
+        return new Vector3f(HATCHES[arm]).add(0.0F, UP + height(part) * small(part), 0.0F);
+    }
+
+    /** An old part is lifted off, and lowered into the bench. */
     private void takeOff(Kind kind, int arm, float begins, float lasts) {
         Part part = known(kind);
         Vector3f grip = part.grip;
-        Vector3f meets = new Vector3f(grip.x, HAND_OVER, grip.z);
+        Vector3f meets = hatch(part, arm);
         waits(arm, begins);
         go(arm, begins + 0.25F * lasts, grip.x, grip.y + CLEAR, grip.z);
         go(arm, begins + 0.35F * lasts, grip);
         go(arm, begins + 0.4F * lasts, grip);
-        go(arm, begins + 0.65F * lasts, meets);
-        go(arm, begins + 0.68F * lasts, meets);
+        go(arm, begins + 0.52F * lasts, grip.x, CARRIED, grip.z);
+        go(arm, begins + 0.66F * lasts, meets.x, CARRIED - 2.0F, meets.z);
+        go(arm, begins + 0.76F * lasts, meets);
+        go(arm, begins + 0.79F * lasts, meets);
         add(arm, begins + lasts, CellArm.ARMS.get(arm).waiting());
-        pieces.add(new Piece(kind, 0, arm, grip, begins + 0.4F * lasts, begins + 0.65F * lasts, begins + lasts, meets));
+        pieces.add(new Piece(kind, 0, arm, grip, begins + 0.4F * lasts, begins + 0.76F * lasts, begins + lasts, meets, false, small(part)));
     }
 
     private void turnOver(float begins, float lasts) {

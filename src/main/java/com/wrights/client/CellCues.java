@@ -91,6 +91,9 @@ final class CellCues {
                 if (ring) {
                     add(cues, Cue.TELEPORT, AdvancedAssemblerRenderer.READY, before, now);
                 }
+                if (plan != null && plan.lifts()) {
+                    plan.moves().forEach(at -> add(cues, Cue.ARM, at, before, now));
+                }
             }
             case WORKING -> {
                 if (plan != null) {

@@ -134,9 +134,8 @@ public final class WorkSounds {
 
         @Override
         void listen() {
-            var job = assembler.job();
             CellCues.Heard heard = cues.tick(ticks, assembler.mode(), job(), step(), assembler.progress(0.0F), assembler.ring(),
-                    AdvancedAssemblerRenderer.plan(job, assembler.hyper()));
+                    AdvancedAssemblerRenderer.plan(assembler));
             if (heard.stopped()) {
                 playing.forEach(BlockCueSound::end);
             }

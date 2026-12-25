@@ -26,10 +26,21 @@ class CellPlanTest {
         ArmReachTest.loadMeshes();
     }
 
+    /** So many of its rotors, and whether its kit, its core and its head come from a storage network. */
+    private static final int[] ALL_MIXES = java.util.stream.IntStream.range(0, 40).toArray();
+
+    /** Every plan from the bench alone, from the network alone and half of each. */
     private static void every(BiConsumer<String, CellPlan> test) {
+        every(new int[] {0, 39, 7, 32}, test);
+    }
+
+    private static void every(int[] mixes, BiConsumer<String, CellPlan> test) {
         for (boolean hyper : new boolean[] {false, true}) {
             for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
-                test.accept((hyper ? "hyper " : "") + "tier " + tier, CellPlan.of(tier - 1, tier, hyper));
+                for (int mix : mixes) {
+                    CellPlan plan = CellPlan.of(tier - 1, tier, hyper, CellPlan.ring(mix % 5, (mix / 5 & 1) > 0, (mix / 10 & 1) > 0, mix / 20 > 0));
+                    test.accept((hyper ? "hyper " : "") + "tier " + tier + " mix " + mix, plan);
+                }
             }
         }
     }
@@ -47,7 +58,9 @@ class CellPlanTest {
 
     private static void everyComponent(BiConsumer<String, CellPlan> test) {
         for (int i = 1; i <= 8; i++) {
-            test.accept("component of " + i, CellPlan.component(i));
+            for (int ring = 0; ring < 1 << i; ring += (1 << i) / 6 + 1) {
+                test.accept("component of " + i + " from " + Integer.toBinaryString(ring), CellPlan.component(i, ring));
+            }
         }
     }
 
@@ -55,7 +68,7 @@ class CellPlanTest {
     @Test
     void ingredientsAreFittedAndSoldered() {
         everyComponent((name, plan) -> {
-            assertEquals(name, "component of " + plan.pieces.size());
+            assertTrue(name.startsWith("component of " + plan.pieces.size() + " "), name);
             assertEquals(0F, CellPlan.finished(0.5F).m11(), 0.001F, name);
             assertEquals(1F, CellPlan.finished(1F).m11(), 0.001F, name);
             for (CellPlan.Piece piece : plan.pieces) {
@@ -301,13 +314,106 @@ class CellPlanTest {
         none(close);
     }
 
+    /** What lay in the assembler comes up out of the hatch beside the arm that fetches it, old parts go down there, and only the rest uses the ring. */
+    @Test
+    void onlyWhatCameFromTheNetworkUsesTheRing() {
+        BiConsumer<String, CellPlan> ways = (name, plan) -> {
+            boolean any = false;
+            for (CellPlan.Piece piece : plan.pieces) {
+                String what = name + " " + piece;
+                any |= piece.ring();
+                assertFalse(piece.ring() && piece.kind().old(), what + " is an old part in the ring");
+                float out = piece.kind().old() ? piece.third() - 1.0E-4F : piece.first();
+                Vector3f grip = piece.kind() == CellPlan.Kind.ITEM ? new Vector3f() : CellPlan.matrix(piece.held()).invert().transformPosition(new Vector3f(piece.grip()));
+                Vector3f from = plan.loose(piece, out).transformPosition(grip);
+                Vector3f hatch = CellPlan.HATCHES[piece.arm()];
+                if (piece.ring()) {
+                    assertTrue(from.distance(CellPlan.MIDDLE.x, CellPlan.TELEPORT, CellPlan.MIDDLE.z) < 0.05F, what + " comes from " + from);
+                    assertTrue(plan.teleporting((piece.first() + piece.second()) / 2F) > 0.9F, what + " comes without light");
+                } else {
+                    assertTrue(from.y < CellPlan.DECK && from.distance(hatch.x, from.y, hatch.z) < 0.05F, what + " comes from " + from);
+                    assertEquals(1F, plan.open(piece.arm(), piece.kind().old() ? piece.third() : piece.first()), 0.01F, what + " has a shut hatch");
+                }
+            }
+            for (int s = 0; s <= 400; s++) {
+                assertTrue(any || plan.teleporting(s / 400F) == 0F, name + " lights the ring for nothing");
+            }
+            for (int arm = 0; arm < 4; arm++) {
+                assertEquals(0F, plan.open(arm, 1F), 0.001F, name + " leaves a hatch open");
+            }
+        };
+        every(ALL_MIXES, ways);
+        everyComponent(ways);
+        for (int rotors = 0; rotors <= 4; rotors++) {
+            CellPlan plan = CellPlan.of(2, 3, false, CellPlan.ring(rotors, false, false, false));
+            assertEquals(rotors, plan.pieces.stream().filter(CellPlan.Piece::ring).count());
+        }
+    }
+
+    /** The bare chassis of a new wright: out of the third arm's hatch, up, and to where it is worked on, with nothing in the way. */
+    @Test
+    void anArmLiftsTheBareChassisOut() {
+        CellPlan plan = CellPlan.lifting(WrightTier.SCOUT);
+        CellPlan.Piece body = plan.pieces.getFirst();
+        TreeMap<String, Float> close = new TreeMap<>();
+        assertTrue(plan.lifts() && plan.pieces.size() == 1 && plan.welds.isEmpty());
+        Vector3f before = null;
+        for (int s = 0; s <= 300; s++) {
+            float progress = s / 300F;
+            Vector3f[][] arms = new Vector3f[4][];
+            for (int arm = 0; arm < 4; arm++) {
+                arms[arm] = joints(plan, arm, progress);
+                assertTrue(arms[arm][3].distance(CellArm.point(plan.tip(arm, progress))) < 0.05F, "Arm " + (arm + 1) + " is out of reach at " + progress);
+            }
+            // A tenth of a tick.
+            assertTrue(before == null || arms[body.arm()][3].distance(before) < 0.4F, "It jumps at " + progress);
+            before = arms[body.arm()][3];
+            for (int arm = 0; arm < 4; arm++) {
+                for (int i = 0; arm != body.arm() && i < 9; i++) {
+                    float gap = gap(arms[arm][i / 3], arms[arm][i / 3 + 1], arms[body.arm()][i % 3], arms[body.arm()][i % 3 + 1]);
+                    if (gap < 1F) {
+                        close.merge("arm " + (arm + 1) + " at " + progress, gap, Math::min);
+                    }
+                }
+            }
+            assertEquals(0F, plan.teleporting(progress));
+        }
+        none(close);
+        assertTrue(plan.loose(body, body.first()).transformPosition(new Vector3f(8F, 8F, 8F)).y < CellPlan.DECK, "It does not begin in the bench");
+        assertTrue(plan.loose(body, body.third() - 1.0E-4F).equals(CellPlan.matrix(CellPlan.ON_ITS_FEET), 0.02F), "It jumps when it is let go");
+        assertTrue(body.first() < AdvancedAssemblerRenderer.READY && body.second() > AdvancedAssemblerRenderer.READY, "The hand takes it before the arm is ready");
+        for (int arm = 0; arm < 4; arm++) {
+            assertTrue(joints(plan, arm, 1F)[3].distance(CellArm.point(CellArm.ARMS.get(arm).waiting())) < 0.05F, "Arm " + (arm + 1) + " is not back");
+        }
+    }
+
+    /** The hatches lie in the deck, apart from each other, from the arms' feet and from what rests on the bench. */
+    @Test
+    void theHatchesHaveRoom() {
+        List<float[]> taken = new ArrayList<>(List.of(itemBox(CellPlan.laid(0F))));
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+            taken.add(box(CellPlan.of(tier - 1, tier, false, 0), CellPlan.resting(0F)));
+        }
+        // The round foot plates of the arms.
+        CellArm.ARMS.forEach(arm -> taken.add(new float[] {arm.shoulder().x - 1.6F, 5F, arm.shoulder().z - 1.6F, arm.shoulder().x + 1.6F, 8F, arm.shoulder().z + 1.6F}));
+        for (Vector3f hatch : CellPlan.HATCHES) {
+            float half = CellPlan.HATCH / 2F;
+            float[] box = {hatch.x - half, 5F, hatch.z - half, hatch.x + half, 6.5F, hatch.z + half};
+            assertTrue(box[0] >= 1F && box[2] >= 2.8F && box[3] <= 15F && box[5] <= 14.8F, hatch + " is not in the deck");
+            for (float[] other : taken) {
+                assertFalse(meet(box, other), hatch + " is under " + java.util.Arrays.toString(other));
+            }
+            taken.add(box);
+        }
+    }
+
     /** The middles of two links never come closer than the links are thick. */
     @Test
     void armsKeepClearOfEachOther() {
         TreeMap<String, Float> close = new TreeMap<>();
-        every((name, plan) -> {
-            for (int s = 0; s <= 1000; s++) {
-                float progress = s / 1000F;
+        BiConsumer<String, CellPlan> clear = (name, plan) -> {
+            for (int s = 0; s <= 500; s++) {
+                float progress = s / 500F;
                 Vector3f[][] arms = new Vector3f[4][];
                 for (int arm = 0; arm < 4; arm++) {
                     arms[arm] = joints(plan, arm, progress);
@@ -326,7 +432,9 @@ class CellPlanTest {
                     }
                 }
             }
-        });
+        };
+        every(ALL_MIXES, clear);
+        everyComponent(clear);
         none(close);
     }
 

@@ -219,6 +219,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         @Override
         protected void onContentsChanged(int slot) {
             claimed = null;
+            recount();
             setChanged();
         }
     };
@@ -226,6 +227,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         @Override
         protected void onContentsChanged(int slot) {
             claimed = null;
+            recount();
             setChanged();
         }
     };
@@ -290,6 +292,9 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
     @Nullable
     private Map<Item, Integer> claimed;
     private boolean restock = true;
+    /** How many of the parts and materials that lie here came from a storage network, and how many of those in the job. Only for how it looks. */
+    private final Map<Item, Integer> fromNetwork = new HashMap<>();
+    private final Map<Item, Integer> brought = new HashMap<>();
 
     @Nullable
     private UUID owner;
@@ -743,12 +748,41 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return spill.stream().anyMatch(each -> ItemStack.isSameItemSameComponents(each, wright));
     }
 
-    /** Whether something comes or goes through the teleport ring now: a wright from or to its port, or the bare chassis of a new one. */
+    /** How many of the job's items came from a storage network. The others an arm fetches from the bench. */
+    public int brought(Item item) {
+        return brought.getOrDefault(item, 0);
+    }
+
+    /** The same for what lies among the parts and the materials. */
+    public int fromNetwork(Item item) {
+        return fromNetwork.getOrDefault(item, 0);
+    }
+
+    /** No more came from the network than what lies there. */
+    private void recount() {
+        // The stock is made before the counts are.
+        if (fromNetwork != null && !fromNetwork.isEmpty()) {
+            fromNetwork.replaceAll((item, count) -> Math.min(count, count(stock, item) + count(supplies, item)));
+            fromNetwork.values().removeIf(count -> count <= 0);
+        }
+    }
+
+    private void addFromNetwork(Item item, int count) {
+        fromNetwork.merge(item, count, Integer::sum);
+        recount();
+    }
+
+    /** Whether the bare chassis of a new wright is on its way out of the bench, in an arm's hand. */
+    public boolean lifts() {
+        return mode == Mode.ARRIVING && job.component() == null && job.wright() == null && brought(PartSlot.CHASSIS.item(job.target())) == 0;
+    }
+
+    /** Whether something comes or goes through the teleport ring now: a wright from or to its port, or the bare chassis of a new one that a storage network brought. */
     public boolean ring() {
         if (job == null || job.component() != null) {
             return false;
         }
-        return mode == Mode.ARRIVING && (job.wright() == null || job.home() != null) || mode == Mode.LEAVING && job.home() != null;
+        return mode == Mode.ARRIVING && (job.wright() == null ? !lifts() : job.home() != null) || mode == Mode.LEAVING && job.home() != null;
     }
 
     /**
@@ -933,6 +967,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             order = job;
             if (!order.network()) {
                 taken(order).forEach(this::store);
+                brought.forEach(this::addFromNetwork);
             }
             energy.set(energy.getEnergyStored() + paid);
             rest();
@@ -1066,6 +1101,16 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
 
     private void begin(Order order, Mode first) {
         queue.cancel(order.id());
+        brought.clear();
+        brought.putAll(order.holds());
+        order.wants().forEach((item, count) -> {
+            // What came from the network goes first.
+            int came = Math.min(count, fromNetwork(item));
+            if (came > 0) {
+                brought.put(item, came);
+                fromNetwork.merge(item, -came, Integer::sum);
+            }
+        });
         for (ItemStack part : stacks(order.wants())) {
             take(part.getItem() instanceof WrightPartItem ? stock : supplies, 0, part.getItem(), part.getCount());
         }
@@ -1135,6 +1180,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         job = null;
         paid = 0;
         product = ItemStack.EMPTY;
+        brought.clear();
     }
 
     /** Sends a wright home, or puts it with the finished ones. */
@@ -1255,6 +1301,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             int got = (int) DigitalNetworks.extract(player, at, link, item, count);
             if (got > 0) {
                 store(new ItemStack(item, got));
+                addFromNetwork(item, got);
             }
             if (got >= count) {
                 ordered.remove(item);
@@ -1741,6 +1788,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             asked.add(entry);
         });
         tag.put("Ordered", asked);
+        tag.put("FromNetwork", save(fromNetwork));
         tag.put("Goals", save(numbers));
         tag.put("Aside", save(aside));
         if (aim != null) {
@@ -1785,6 +1833,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         tag.putBoolean("Hyper", hyper);
         if (job != null) {
             tag.put("Job", save(job, registries));
+            tag.put("Brought", save(brought));
         }
         if (!product.isEmpty()) {
             tag.put("Product", product.save(registries));
@@ -1864,6 +1913,7 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         ticks = tag.getInt("Ticks");
         hyper = tag.getBoolean("Hyper");
         job = tag.contains("Job") ? load(tag.getCompound("Job"), registries) : null;
+        load(tag, "Brought", brought);
         product = tag.contains("Product") ? ItemStack.parseOptional(registries, tag.getCompound("Product")) : ItemStack.EMPTY;
         if (job == null) {
             mode = Mode.IDLE;
@@ -1931,6 +1981,8 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
             ordered.put(ItemStack.parseOptional(registries, entry.getCompound("Item")).getItem(), entry.getLong("Asked"));
         }
         // A world from before has none of these.
+        load(tag, "FromNetwork", fromNetwork);
+        recount();
         load(tag, "Goals", numbers);
         load(tag, "Aside", aside);
         aim = tag.contains("Aim") ? item(tag.getString("Aim")) : null;
