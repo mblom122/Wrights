@@ -32,6 +32,7 @@ The numbers below are starting points for a staging trial. Measure tick times, m
 | `ghostBudget` for client rendering | 4096 | 2048 |
 
 - The work limits apply to each player, job or wright as indicated. Several players can still create considerable load. Swap and Place can use twice the normal crew limit. Lowering `maxJobHistory` can remove older undo entries as new jobs finish.
+- `maxJobs` does not count quarries that wait for a wright that can dig what is left of them. A player can have as many of those on top, and past that a quarry ends without waiting.
 - `maxBlocks` limits volume, including empty space. With `creditPool = 0`, lowering it also reduces the job credit pool. Check saved designs against the new limits before changing an established server.
 - Keep `requireChunksLoaded = true` to wait for missing chunks. Turning it off can skip positions. Nearby port searches only inspect loaded chunks. A remote port visit can load the registered destination.
 - `maxPreviewBlocks = 0` keeps the bounds and omits block data in server previews. Individual server previews have a ceiling of 90,000 cells. Lowering `ghostBudget` reduces client drawing work.

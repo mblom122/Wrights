@@ -3584,6 +3584,7 @@
   "message.wrights.crew_why_part": "Put the missing part in %s",
   "message.wrights.crew_why_weak": "%s needs a %s wright or better",
   "message.wrights.crew_why_weak_none": "No wright can dig %s",
+  "message.wrights.hard_waits": "The job waits with %s blocks. %s",
   "message.wrights.hard_stay": "Too hard, left standing: %s. %s",
   "message.wrights.crew_why_player_far": "Go closer to let %s start",
   "message.wrights.crew_why_worn": "Wear the wrightport %s is in",

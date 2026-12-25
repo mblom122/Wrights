@@ -667,6 +667,10 @@ public final class CrewRoster {
         if (job.paused() || !job.queued() || job.resting()) {
             return;
         }
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level != null && HardWait.rests(level, job)) {
+            return;
+        }
         // Past the working-job cap a queued job keeps waiting, however many wrights are free.
         if (atWorkingCap(player, library, job)) {
             return;
@@ -680,7 +684,6 @@ public final class CrewRoster {
             job.setQueued(false);
             return;
         }
-        ServerLevel level = player.getServer().getLevel(job.dimension());
         List<UUID> ids = new ArrayList<>();
         boolean changed = false;
         for (UUID id : job.crewUnits()) {
@@ -728,7 +731,8 @@ public final class CrewRoster {
                 }
             }
             List<WrightHomes.FreeWright> ordered = choiceFor(player, library, job).order(bestFirst(job, can), unit -> unit.unit().id());
-            for (WrightHomes.FreeWright free : job.crewFixed() ? ordered.subList(0, Math.min(need, ordered.size())) : pick(player, library, job, List.copyOf(ids), ordered, quota)) {
+            for (WrightHomes.FreeWright free : job.crewFixed() ? ordered.stream().filter(unit -> tooWeak(library, job, unit.unit()) == null).limit(need).toList()
+                    : pick(player, library, job, List.copyOf(ids), ordered, quota)) {
                 UUID id = free.unit().id();
                 // A wright lent from a job that waits for items leaves that job, or both would claim it.
                 DroneFleet.releaseHomeWaiter(player, library, id, job.id());
@@ -899,7 +903,9 @@ public final class CrewRoster {
      */
     static List<WrightHomes.FreeWright> pick(ServerPlayer player, SchematicLibrary library, BuildJob job, List<UUID> on, List<WrightHomes.FreeWright> more, int limit) {
         com.wrights.crew.CrewChoice choice = choiceFor(player, library, job);
-        com.wrights.crew.CrewPick.Work work = work(library, job).left(Math.max(1, job.total() - job.placed() - job.skipped()));
+        com.wrights.crew.CrewPick.Work all = work(library, job);
+        // Do again asks before the job starts over, and then all of it is left.
+        com.wrights.crew.CrewPick.Work work = job.finished() ? all : all.left(Math.max(1, job.total() - job.placed() - job.skipped()));
         List<com.wrights.crew.CrewPick.Hand> hands = new ArrayList<>();
         for (UUID id : on) {
             Swarm.Unit unit = WrightHomes.findUnit(player, id);
@@ -925,7 +931,7 @@ public final class CrewRoster {
             }
         }
         List<WrightHomes.FreeWright> ordered = choiceFor(player, library, next).order(bestFirst(next, can), unit -> unit.unit().id());
-        List<WrightHomes.FreeWright> go = next.crewFixed() ? ordered.stream().limit(Math.max(0, quota - on.size())).toList() : pick(player, library, next, on, ordered, quota);
+        List<WrightHomes.FreeWright> go = next.crewFixed() ? ordered.stream().filter(unit -> tooWeak(library, next, unit.unit()) == null).limit(Math.max(0, quota - on.size())).toList() : pick(player, library, next, on, ordered, quota);
         return go.stream().map(unit -> unit.unit().id()).toList();
     }
 
@@ -1073,6 +1079,13 @@ public final class CrewRoster {
         HardBlocks blocks = hardBlocks(library, job);
         int tier = WrightTier.clamp(unit.fabricator());
         return blocks != null && blocks.nothingFor(tier) ? blocks.word(tier) : null;
+    }
+
+    /** Which block a job that waits for a better wright has left, and which wright that takes. Null for any other job. */
+    @org.jetbrains.annotations.Nullable
+    static Component needsBetter(SchematicLibrary library, BuildJob job) {
+        HardBlocks blocks = job.waitsForBetter() ? hardBlocks(library, job) : null;
+        return blocks == null ? null : blocks.word(WrightTier.SCOUT);
     }
 
     /** What it needs in the digging slot, when not everyone near has that. */

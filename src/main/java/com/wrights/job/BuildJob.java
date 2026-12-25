@@ -97,6 +97,11 @@ public final class BuildJob {
     /** Blocks left standing because no wright on the job could dig them. */
     private int tooHard;
     private int hardNeeds;
+    /** Only blocks that were too hard for its wrights are left. */
+    private boolean waitsForBetter;
+    @org.jetbrains.annotations.Nullable
+    private UUID wholeId;
+    private int wholeFirst;
     private int mineFirst;
     /** Not saved: worked out again after a reload. */
     private boolean firstDone;
@@ -396,6 +401,11 @@ public final class BuildJob {
         return retired.add(index);
     }
 
+    /** Whether that block was given up on since the last reload. */
+    boolean gaveUp(int index) {
+        return retired.contains(index);
+    }
+
     public int skippedSpecial() {
         return skippedSpecial;
     }
@@ -687,6 +697,11 @@ public final class BuildJob {
         return mineAny;
     }
 
+    /** Whether it digs whatever stands there. When only the rest of it is left it takes just that, and not what was built there while it waited. */
+    public boolean digsAny() {
+        return mineAny && wholeId == null;
+    }
+
     public void setMineAny(boolean mineAny) {
         this.mineAny = mineAny;
     }
@@ -821,6 +836,54 @@ public final class BuildJob {
     public void tooHardOne(int needs) {
         tooHard++;
         hardNeeds = Math.max(hardNeeds, needs);
+    }
+
+    /** Those blocks are open again, and are all that is left. {@code first} of them belong to the part that is mined first. */
+    void waitForBetter(java.util.Collection<Schematic.Entry> left, int first) {
+        for (Schematic.Entry entry : left) {
+            settledGhosts.remove(BlockPos.asLong(Short.toUnsignedInt(entry.x()), Short.toUnsignedInt(entry.y()), Short.toUnsignedInt(entry.z())));
+        }
+        // The rest of them have new places in the list.
+        retired.clear();
+        skipped = Math.max(0, skipped - left.size());
+        tooHard = Math.max(0, tooHard - left.size());
+        hardNeeds = tooHard > 0 ? com.wrights.drone.WrightTier.APEX + 1 : 0;
+        cursor = 0;
+        pasteProbe = 0;
+        crewWork = null;
+        hardBlocks = null;
+        setMineFirst(first);
+        waitsForBetter = true;
+        waitKind = WAIT_NONE;
+    }
+
+    /** The schematic with all of its blocks, while the job itself has only the rest of them. Null when it never waited. */
+    @org.jetbrains.annotations.Nullable
+    public UUID wholeId() {
+        return wholeId;
+    }
+
+    /** From now on it has only the rest of its blocks. The whole is remembered the first time. */
+    void takeRest(UUID rest) {
+        if (wholeId == null) {
+            wholeId = schematicId;
+            wholeFirst = mineFirst;
+        }
+        schematicId = rest;
+    }
+
+    /** It has all of its blocks again, for its page and for Do again. */
+    void takeWhole() {
+        schematicId = wholeId;
+        setMineFirst(wholeFirst);
+        wholeId = null;
+        wholeFirst = 0;
+        hardBlocks = null;
+    }
+
+    /** It waits in line for a wright that can dig what the others could not. It holds no other job back. */
+    public boolean waitsForBetter() {
+        return waitsForBetter && queued && !finished && crewUnits.isEmpty();
     }
 
     /** Mining: the first this many blocks (a tunnel) are all mined before any block after them. 0 = any order. */
@@ -1585,6 +1648,9 @@ public final class BuildJob {
         shapeProgress = null;
         skipped = 0;
         skippedSpecial = 0;
+        tooHard = 0;
+        hardNeeds = 0;
+        waitsForBetter = false;
         droneId = null;
         lastDronePos = null;
         workedTicks = 0;
@@ -1742,6 +1808,11 @@ public final class BuildJob {
                 tag.putString("digMode", digMode.id());
                 tag.putInt("tooHard", tooHard);
                 tag.putInt("hardNeeds", hardNeeds);
+                tag.putBoolean("waitsForBetter", waitsForBetter);
+            }
+            if (wholeId != null) {
+                tag.putUUID("whole", wholeId);
+                tag.putInt("wholeFirst", wholeFirst);
             }
             if (mineFirst > 0) {
                 tag.putInt("mineFirst", mineFirst);
@@ -1971,6 +2042,9 @@ public final class BuildJob {
         job.tooHard = tag.getInt("tooHard");
         // One from before this was kept: what a Scout could not take was most often obsidian.
         job.hardNeeds = tag.contains("hardNeeds") ? tag.getInt("hardNeeds") : com.wrights.drone.WrightTier.VECTOR;
+        job.waitsForBetter = tag.getBoolean("waitsForBetter");
+        job.wholeId = tag.hasUUID("whole") ? tag.getUUID("whole") : null;
+        job.wholeFirst = Math.max(0, tag.getInt("wholeFirst"));
         job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
         job.harvestCrew = Math.max(0, tag.getInt("harvestCrew"));
         job.harvested = Math.max(0, tag.getInt("harvested"));

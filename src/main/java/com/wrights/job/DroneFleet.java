@@ -719,7 +719,8 @@ public final class DroneFleet {
     /** True when the blocks still open need items that no free wright can pay for yet. */
     static boolean shortOnItems(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         ServerLevel level = player.getServer() == null ? null : player.getServer().getLevel(job.dimension());
-        if (level == null || job.schematicId() == null) {
+        // Digging brings nothing, so its blocks need not be gone through.
+        if (level == null || job.schematicId() == null || job.mining()) {
             return false;
         }
         Schematic schematic = library.schematic(job.schematicId()).orElse(null);
@@ -797,6 +798,10 @@ public final class DroneFleet {
         Owed owed = new Owed();
         int count = Math.min(job.total(), schematic.blockCount());
         for (int i = 0; i < count; i++) {
+            if (job.mining() && !owed.idle()) {
+                // Digging owes no items, so one block that is left says it all.
+                break;
+            }
             Schematic.Entry entry = schematic.entry(i);
             if (job.outsideClip(entry) || WorkPicker.satisfied(level, job, entry)) {
                 continue;
@@ -971,7 +976,7 @@ public final class DroneFleet {
         if (flyers.isEmpty() || units.isEmpty()) {
             return false;
         }
-        BuildJob next = nextQueued(player, library, finished);
+        BuildJob next = nextQueued(player, library, finished, units);
         if (next == null) {
             return false;
         }
@@ -1042,7 +1047,7 @@ public final class DroneFleet {
         }
     }
 
-    private static BuildJob nextQueued(ServerPlayer player, SchematicLibrary library, BuildJob finished) {
+    private static BuildJob nextQueued(ServerPlayer player, SchematicLibrary library, BuildJob finished, List<UUID> units) {
         for (BuildJob job : library.jobsFor(player.getUUID())) {
             if (job == finished || job.id().equals(finished.id()) || job.finished() || job.paused() || !job.queued() || job.resting()) {
                 continue;
@@ -1051,6 +1056,10 @@ public final class DroneFleet {
                 continue;
             }
             if (JobManager.areaBlocksStart(library, job, finished.id())) {
+                continue;
+            }
+            if (job.waitsForBetter() && units.stream().map(id -> WrightHomes.findUnit(player, id)).allMatch(unit -> unit == null || CrewRoster.tooWeak(library, job, unit) != null)) {
+                // None of them is the better one it waits for. The job after it may have work for them.
                 continue;
             }
             return job;

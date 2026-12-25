@@ -38,7 +38,8 @@ public final class WrightsConfig {
     public static final ModConfigSpec.IntValue MAX_JOBS = BUILDER
             .comment(
                     "Most unfinished jobs one player may have at once (working + queued).",
-                    "New jobs are refused while at this cap. Max 500.")
+                    "New jobs are refused while at this cap. Max 500.",
+                    "Quarries that wait for a better wright are not counted. There can be as many of them.")
             .defineInRange("maxJobs", 50, 1, 500);
 
     public static final ModConfigSpec.IntValue MAX_WORKING_JOBS = BUILDER

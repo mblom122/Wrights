@@ -80,6 +80,10 @@ final class CrewWhy {
         // One that is refused at once, and not put in the queue, has its own words, unless it is the choice that keeps it.
         Map<UUID, Place> places = places(player);
         Collection<UUID> may = (only ? choice.chosen() : places.keySet()).stream().filter(choice::allows).toList();
+        Component better = CrewRoster.needsBetter(library, job);
+        if (may.isEmpty() && places.isEmpty() && queued && better != null) {
+            return new Why(Stop.WEAK, better, null);
+        }
         if (may.isEmpty()) {
             return !places.isEmpty() ? say("message.wrights.crew_none_may") : queued ? say("menu.wrights.why_no_wrights") : null;
         }
@@ -117,6 +121,10 @@ final class CrewWhy {
             return CrewRoster.tooWeak(library, job, places.get(who.get(0)).unit);
         }
         if (stop.passes() && !only) {
+            Component better = CrewRoster.needsBetter(library, job);
+            if (better != null) {
+                return better;
+            }
             return Component.translatable("menu.wrights.why_queued");
         }
         if (stop == Stop.POWER && (who.size() > 1 || !only && CrewBook.get(player.getServer()).called(player.getUUID(), who.get(0)).isEmpty())) {

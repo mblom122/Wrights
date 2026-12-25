@@ -430,8 +430,9 @@ public final class MineLaunch {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         List<Claim> claims = new ArrayList<>();
         for (BuildJob job : library.jobsFor(player.getUUID())) {
+            // What waits for a better wright is for whoever comes first, also to void.
             // A harvest only takes crystals. Digging in the same place takes them too, or they would be left in the air.
-            if (job.finished() || !job.mining() || job.harvests() || job.schematicId() == null || !job.dimension().equals(level.dimension())) {
+            if (job.finished() || !job.mining() || job.harvests() || job.waitsForBetter() || job.schematicId() == null || !job.dimension().equals(level.dimension())) {
                 continue;
             }
             Schematic schematic = library.schematic(job.schematicId()).orElse(null);

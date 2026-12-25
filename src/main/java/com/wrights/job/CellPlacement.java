@@ -173,7 +173,7 @@ public final class CellPlacement {
             return PlaceResult.DONE;
         }
         if (!jobMayWork(player, level, pos)
-                || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny())) {
+                || !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.digsAny())) {
             if (KeptBlocks.fromDigging(level, pos)) {
                 job.leftStanding(1);
             }

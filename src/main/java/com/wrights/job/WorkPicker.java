@@ -77,7 +77,7 @@ public final class WorkPicker {
             return job.harvests();
         }
         if (job.mining()) {
-            return !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny());
+            return !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.digsAny());
         }
         if (CellPlacement.skippedContent(job, entry)) {
             return true;

@@ -194,6 +194,16 @@ public final class WrightsGameTestsDig {
             helper.assertTrue(ok, otherwise);
         }
 
+        /** Until only what is too hard for its wrights is left. */
+        void waits(Consumer<Site> look) {
+            run(() -> {
+                check(!job.finished(), "The job ended");
+                if (job.waitsForBetter()) {
+                    look.accept(this);
+                }
+            });
+        }
+
         void done(Consumer<Site> look) {
             run(() -> {
                 if (job.finished()) {
@@ -328,10 +338,590 @@ public final class WrightsGameTestsDig {
     public static void whatIsTooHardIsLeftStanding(GameTestHelper helper) {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.DIAMOND_ORE);
         site.start(DigMode.KEEP);
-        site.done(it -> {
+        site.waits(it -> {
             it.check(it.is(0, Blocks.OBSIDIAN) && it.is(1, Blocks.AIR) && it.is(2, Blocks.DIAMOND_ORE), "The wrong blocks are left");
-            it.check(it.job.tooHard() == 2 && it.job.placed() == 1, it.job.tooHard() + " too hard");
+            it.check(it.job.skipped() == 0 && it.job.placed() == 1, it.job.skipped() + " given up");
             it.check(it.paid() == price(200, 1), "Paid " + it.paid());
+            helper.succeed();
+        });
+    }
+
+    /** What is left waits, says why, and is dug when a wright that can take it is there. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void whatIsTooHardWaitsForABetterWright(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        int[] waited = {0};
+        site.run(() -> {
+            if (site.job.waitsForBetter() && ++waited[0] == 60) {
+                var library = SchematicLibrary.get(site.level.getServer());
+                var why = CrewWhy.of(site.player, library, site.job);
+                site.check(why != null && why.stop() == CrewWhy.Stop.WEAK && reads(why.text(), "message.wrights.crew_why_weak"), "It says " + why);
+                site.check(site.job.placed() == 2 && site.is(0, Blocks.OBSIDIAN) && site.is(2, Blocks.OBSIDIAN) && site.cracks() == 0, "Not only the hard ones wait");
+                var access = site.level.registryAccess();
+                site.check(BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access).waitsForBetter(), "A saved one does not wait");
+                site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.VECTOR), null));
+            }
+            if (site.job.finished()) {
+                site.check(waited[0] >= 60, "It did not wait");
+                site.check(site.got(Items.OBSIDIAN) == 2 && site.got(Items.COBBLESTONE) == 2, site.got(Items.OBSIDIAN) + " obsidian");
+                site.check(site.job.placed() == 4 && site.job.skipped() == 0 && site.job.tooHard() == 0, "Mined " + site.job.placed());
+                site.check(site.paid() == 2 * price(200, 1) + 2 * price(200, 3), "Paid " + site.paid());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** The player digs them alone, or deletes the job: neither leaves anything behind. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 600)
+    public static void aWaitingJobEndsWhenItsBlocksAreGone(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        site.run(() -> {
+            if (site.job.waitsForBetter()) {
+                site.level.setBlockAndUpdate(site.first, Blocks.AIR.defaultBlockState());
+            } else if (site.job.finished()) {
+                site.check(site.job.placed() == 1 && site.got(Items.COBBLESTONE) == 1, "Mined " + site.job.placed());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Two that wait do not send a wright that can dig neither back and forth, also when the player told how many go. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void waitingJobsDoNotPassAWeakWrightAround(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        BlockPos beside = site.first.east(2);
+        site.level.setBlockAndUpdate(beside, Blocks.OBSIDIAN.defaultBlockState());
+        site.level.setBlockAndUpdate(beside.above(), Blocks.STONE.defaultBlockState());
+        var library = SchematicLibrary.get(site.level.getServer());
+        site.check(JobManager.startMine(site.player, new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, 2, 1, site.entries, beside, beside.above(),
+                site.level.dimension().location().toString(), 0, 0, 0, true), beside, true, DigMode.KEEP, "Mine - Quarry", 0, true), "The other did not start");
+        BuildJob other = library.jobsFor(site.player.getUUID()).stream().filter(job -> !job.finished() && job != site.job).findFirst().orElseThrow();
+        site.job.setCrewFixed(true);
+        other.setCrewFixed(true);
+        int[] both = {0};
+        site.run(() -> {
+            WrightsGameTestsMeasure.online(site.player, true);
+            try {
+                JobManager.tickPaste(site.level.getServer(), library, other);
+            } finally {
+                WrightsGameTestsMeasure.online(site.player, false);
+            }
+            site.check(!site.job.finished() && !other.finished(), "A job ended");
+            boolean wait = site.job.waitsForBetter() && other.waitsForBetter();
+            site.check(wait || both[0] == 0, "The Scout went out again after " + both[0] + " ticks");
+            if (wait && ++both[0] == 100) {
+                site.check(!CrewRoster.holdsWrights(site.job) && !CrewRoster.holdsWrights(other), "The Scout is still kept");
+                site.check(site.job.placed() == 1 && other.placed() == 1 && site.paid() == 2 * price(200, 1), "Paid " + site.paid());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** It asks for no more wrights than the player sent. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void aWaitingJobKeepsHowManyMayGo(GameTestHelper helper) {
+        // Long enough for two.
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), net.minecraft.core.Direction.EAST, Blocks.OBSIDIAN, Blocks.OBSIDIAN, Blocks.STONE, Blocks.OBSIDIAN, Blocks.OBSIDIAN);
+        site.check(JobManager.startMine(site.player, site.schematic(), site.first, true, DigMode.KEEP, "Mine - Quarry", 1, false), "The job did not start");
+        site.job = SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()).stream().filter(job -> !job.finished()).findFirst().orElseThrow();
+        site.waits(it -> {
+            it.check(it.job.crewLimit() == 1 && it.job.crewQuota() == 1, "It asks for " + it.job.crewQuota());
+            helper.succeed();
+        });
+    }
+
+    /** Lava that turned to obsidian where a block is dug already is not part of what waits, or that place would count twice. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void whatCameAfterwardsIsNotCountedTwice(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        int[] came = {-1};
+        boolean[] waited = {false};
+        site.run(() -> {
+            if (came[0] < 0 && site.job.placed() > 0) {
+                came[0] = java.util.stream.IntStream.range(0, 6).filter(at -> site.is(at, Blocks.AIR)).findFirst().orElseThrow();
+                site.check(site.job.placed() < 5 && !site.job.waitsForBetter(), "Too late");
+                site.level.setBlockAndUpdate(site.first.above(came[0]), Blocks.OBSIDIAN.defaultBlockState());
+            }
+            if (!waited[0] && site.job.waitsForBetter()) {
+                waited[0] = true;
+                site.check(site.job.placed() == 5 && site.job.skipped() == 0, site.job.placed() + " mined, " + site.job.skipped() + " given up");
+                site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.VECTOR), null));
+            }
+            if (site.job.finished()) {
+                site.check(waited[0] && site.job.placed() == 6 && site.got(Items.OBSIDIAN) == 1, "Mined " + site.job.placed() + " of " + site.job.total());
+                site.check(site.is(came[0], Blocks.OBSIDIAN), "It took what came afterwards");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Another quarry of the same player, of the blocks that are put there now. */
+    private static BuildJob also(Site site, BlockPos at, Block... blocks) {
+        List<Schematic.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < blocks.length; i++) {
+            site.level.setBlockAndUpdate(at.above(i), blocks[i].defaultBlockState());
+            entries.add(new Schematic.Entry((short) 0, (short) i, (short) 0, blocks[i].defaultBlockState(), false));
+        }
+        var library = SchematicLibrary.get(site.level.getServer());
+        List<BuildJob> before = List.copyOf(library.jobsFor(site.player.getUUID()));
+        site.check(JobManager.startMine(site.player, new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, blocks.length, 1, entries, at, at.above(blocks.length - 1),
+                site.level.dimension().location().toString(), 0, 0, 0, true), at, true, DigMode.KEEP, "Mine - Quarry", 0, true), "The other did not start");
+        return library.jobsFor(site.player.getUUID()).stream().filter(job -> !before.contains(job)).findFirst().orElseThrow();
+    }
+
+    private static void work(Site site, BuildJob job) {
+        WrightsGameTestsMeasure.online(site.player, true);
+        try {
+            JobManager.tickPaste(site.level.getServer(), SchematicLibrary.get(site.level.getServer()), job);
+        } finally {
+            WrightsGameTestsMeasure.online(site.player, false);
+        }
+    }
+
+    /** What was built where a hard block was dug by hand, while the job waited, stays. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void whatIsBuiltWhileItWaitsStays(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.OBSIDIAN);
+        site.check(JobManager.startMine(site.player, site.schematic(), site.first, true, DigMode.KEEP, "Mine - Quarry", 0, false), "The job did not start");
+        site.job = SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()).getFirst();
+        site.job.setMineAny(true);
+        boolean[] built = {false};
+        site.run(() -> {
+            if (!built[0] && site.job.waitsForBetter()) {
+                built[0] = true;
+                site.level.setBlockAndUpdate(site.first, Blocks.OAK_PLANKS.defaultBlockState());
+                site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.VECTOR), null));
+            }
+            if (site.job.finished()) {
+                site.check(built[0] && site.is(0, Blocks.OAK_PLANKS) && site.is(2, Blocks.AIR), "It dug what was built there");
+                site.check(site.got(Items.OBSIDIAN) == 1 && site.got(Items.OAK_PLANKS) == 0 && site.job.mineAny(), site.got(Items.OBSIDIAN) + " obsidian");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** A wright that is done with a job flies on to the next one it can do, past one that waits for a better wright. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void aFreeWrightFliesPastAWaitingJob(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        BuildJob[] more = {null, null};
+        site.run(() -> {
+            if (more[0] == null && site.job.waitsForBetter()) {
+                more[0] = also(site, site.first.east(2), Blocks.STONE);
+                more[1] = also(site, site.first.east(4), Blocks.STONE);
+            } else if (more[0] != null && !more[0].finished()) {
+                work(site, more[0]);
+                site.check(!more[0].finished() || more[1].hasCrew(), "It flew home, though there was work");
+            } else if (more[0] != null && !more[1].finished()) {
+                work(site, more[1]);
+            } else if (more[0] != null) {
+                site.check(site.job.waitsForBetter() && site.got(Items.COBBLESTONE) == 3, site.got(Items.COBBLESTONE) + " cobblestone");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Also while the wright that could dig it is busy, or when there is none at all, the job says what it needs. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void aWaitingJobAlwaysSaysWhatItNeeds(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        BuildJob[] other = {null};
+        site.waits(it -> {
+            var library = SchematicLibrary.get(it.level.getServer());
+            if (other[0] == null) {
+                it.port.setSwarm(Swarm.EMPTY.addWright(tier(WrightTier.VECTOR), null));
+                other[0] = also(it, it.first.east(2), Blocks.OBSIDIAN, Blocks.OBSIDIAN);
+                work(it, other[0]);
+                it.check(CrewRoster.holdsWrights(other[0]), "The better wright is not busy");
+            }
+            var busy = CrewWhy.of(it.player, library, it.job);
+            it.check(busy != null && reads(busy.text(), "message.wrights.crew_why_weak"), "With a busy one it says " + busy);
+            library.removeJob(other[0]);
+            it.port.setSwarm(Swarm.EMPTY);
+            var none = CrewWhy.of(it.player, library, it.job);
+            it.check(none != null && reads(none.text(), "message.wrights.crew_why_weak"), "With none it says " + none);
+            helper.succeed();
+        });
+    }
+
+    /** Jobs that wait take no place from new ones. There are as many places for them, and past that a quarry ends as it did before. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void waitingJobsLeaveRoomForNewOnes(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        var library = SchematicLibrary.get(site.level.getServer());
+        int cap = com.wrights.WrightsConfig.maxJobs();
+        List<BuildJob> more = new ArrayList<>();
+        BuildJob[] last = {null};
+        site.run(() -> {
+            if (last[0] == null && site.job.waitsForBetter()) {
+                var access = site.level.registryAccess();
+                for (int i = 1; i < cap; i++) {
+                    var tag = site.job.save(access);
+                    tag.putUUID("id", UUID.randomUUID());
+                    BuildJob copy = BuildJob.load(tag, BuiltInRegistries.BLOCK.asLookup(), access);
+                    library.addJob(copy);
+                    more.add(copy);
+                }
+                site.check(library.waitingJobCount(site.player.getUUID()) == cap && library.activeJobCount(site.player.getUUID()) == 0, library.waitingJobCount(site.player.getUUID()) + " wait");
+                last[0] = also(site, site.first.east(2), Blocks.OBSIDIAN, Blocks.STONE);
+            } else if (last[0] != null && !last[0].finished()) {
+                work(site, last[0]);
+                site.check(!last[0].waitsForBetter(), "More wait than there are places for");
+            } else if (last[0] != null) {
+                site.check(last[0].placed() == 1 && last[0].tooHard() == 1 && last[0].hardNeeds() == WrightTier.VECTOR && last[0].wholeId() == null, "It ended with " + last[0].placed() + " mined");
+                site.check(site.job.waitsForBetter() && library.waitingJobCount(site.player.getUUID()) == cap, "One that waited is gone");
+                more.forEach(library::removeJob);
+                library.removeJob(site.job);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** A hard block whose chunk went away before the job was done with the rest still waits. */
+    @GameTest(template = "test_empty", batch = "hardWait")
+    public static void aHardBlockFarAwayStillWaits(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN);
+        site.level.setBlockAndUpdate(site.first, Blocks.STONE.defaultBlockState());
+        site.entries.clear();
+        site.entries.add(new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
+        site.check(site.start(DigMode.KEEP), "The job did not start");
+        site.level.setBlockAndUpdate(site.first, Blocks.OBSIDIAN.defaultBlockState());
+        var library = SchematicLibrary.get(site.level.getServer());
+        int far = 6000;
+        site.check(!site.level.isLoaded(site.first.east(far)), "It is loaded");
+        List<Schematic.Entry> entries = List.of(new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.OBSIDIAN.defaultBlockState(), false),
+                new Schematic.Entry((short) far, (short) 0, (short) 0, Blocks.OBSIDIAN.defaultBlockState(), false),
+                new Schematic.Entry((short) (far + 1), (short) 0, (short) 0, Blocks.OBSIDIAN.defaultBlockState(), false));
+        library.putSchematic(new Schematic(site.job.schematicId(), "Mine - Quarry", far + 2, 1, 1, entries, site.first, site.first.east(far + 1), site.level.dimension().location().toString(), 0, 0, 0, true));
+        site.job.setClip(far + 2, 1, 1);
+        // The third is not dug yet, so it is not among those that were given up on.
+        CellPlacement.giveUpCell(site.job, entries.get(0), 0);
+        CellPlacement.giveUpCell(site.job, entries.get(1), 1);
+        site.check(HardWait.hold(site.level, library, site.player, site.job), "It does not wait");
+        site.check(site.job.waitsForBetter() && blocks(site) == 2 && site.job.skipped() == 0 && site.job.tooHard() == 0, blocks(site) + " wait, " + site.job.skipped() + " given up");
+        library.removeJob(site.job);
+        helper.succeed();
+    }
+
+    private static void press(Site site, int action) {
+        site.player.getInventory().setItem(0, new ItemStack(ModItems.CONTROLLER.get()));
+        WrightsGameTestsMeasure.online(site.player, true);
+        try {
+            JobManager.control(site.player, site.job.id(), action);
+        } finally {
+            WrightsGameTestsMeasure.online(site.player, false);
+        }
+    }
+
+    private static int blocks(Site site) {
+        return SchematicLibrary.get(site.level.getServer()).schematic(site.job.schematicId()).orElseThrow().blockCount();
+    }
+
+    /** A job that had to wait is whole again when it is done, and Do again digs all of it. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 2000)
+    public static void doAgainAfterAWaitDigsTheWholeQuarry(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.OBSIDIAN, Blocks.STONE);
+        site.start(DigMode.KEEP);
+        UUID whole = site.job.schematicId();
+        int[] step = {0};
+        site.run(() -> {
+            if (step[0] == 0 && site.job.waitsForBetter()) {
+                step[0] = 1;
+                site.check(blocks(site) == 2, blocks(site) + " blocks wait");
+                site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.VECTOR), null));
+            } else if (step[0] == 1 && site.job.finished()) {
+                step[0] = 2;
+                site.check(site.job.schematicId().equals(whole) && blocks(site) == 4, "A done one has " + blocks(site) + " blocks");
+                for (int i = 0; i < 4; i++) {
+                    site.level.setBlockAndUpdate(site.first.above(i), (i % 2 == 0 ? Blocks.OBSIDIAN : Blocks.STONE).defaultBlockState());
+                }
+            }
+            if (step[0] == 2) {
+                // Until a wright is home.
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.REDO);
+                if (!site.job.finished()) {
+                    step[0] = 3;
+                    site.check(site.job.total() == 4 && site.job.placed() == 0 && site.job.skipped() == 0 && site.job.tooHard() == 0, "It does not start over");
+                }
+            } else if (step[0] == 3 && site.job.finished()) {
+                site.check(site.job.total() == 4 && site.job.placed() == 4 && site.job.skipped() == 0 && site.job.tooHard() == 0,
+                        site.job.placed() + " mined, " + site.job.skipped() + " given up");
+                site.check(site.got(Items.OBSIDIAN) == 4 && site.got(Items.COBBLESTONE) == 4, site.got(Items.OBSIDIAN) + " obsidian, " + site.got(Items.COBBLESTONE) + " cobblestone");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** One that is stopped while it waits is whole too, and starts over as one that has not waited. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 2000)
+    public static void aStoppedWaitingJobStartsOverWhole(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN);
+        site.check(JobManager.startMine(site.player, site.schematic(), site.first, true, DigMode.KEEP, "Mine - Quarry", 0, false, 1, 0), "The job did not start");
+        var library = SchematicLibrary.get(site.level.getServer());
+        site.job = library.jobsFor(site.player.getUUID()).getFirst();
+        UUID whole = site.job.schematicId();
+        int[] step = {0};
+        site.run(() -> {
+            if (step[0] == 0 && site.job.waitsForBetter()) {
+                step[0] = 1;
+                UUID rest = site.job.schematicId();
+                site.check(site.job.mineFirst() == 0, "The tunnel is dug");
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.STOP);
+                site.check(site.job.finished() && site.job.schematicId().equals(whole) && blocks(site) == 2 && site.job.mineFirst() == 1, "A stopped one has " + blocks(site) + " blocks");
+                site.check(!rest.equals(whole) && library.schematic(rest).isEmpty(), "The rest is left in the library");
+                var access = site.level.registryAccess();
+                BuildJob again = BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+                again.restart();
+                again.setQueued(true);
+                site.check(!again.waitsForBetter() && again.tooHard() == 0 && again.hardNeeds() == 0, "It counts as one that waits for a better wright");
+                site.level.setBlockAndUpdate(site.first, Blocks.STONE.defaultBlockState());
+            }
+            if (step[0] == 1) {
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.REDO);
+                step[0] = site.job.finished() ? 1 : 2;
+            } else if (step[0] == 2 && site.job.waitsForBetter()) {
+                site.check(site.is(0, Blocks.AIR) && site.job.placed() == 1 && site.job.skipped() == 0 && site.job.total() == 2 && site.got(Items.COBBLESTONE) == 2, "Mined " + site.job.placed());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** It can wait twice, for a better one each time. Removed then, it leaves nothing in the library. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 2000)
+    public static void aRemovedWaitingJobLeavesNothing(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.DIAMOND_ORE);
+        site.start(DigMode.KEEP);
+        var library = SchematicLibrary.get(site.level.getServer());
+        UUID whole = site.job.schematicId();
+        UUID[] rest = {null};
+        site.run(() -> {
+            if (!site.job.waitsForBetter()) {
+                return;
+            }
+            if (rest[0] == null) {
+                rest[0] = site.job.schematicId();
+                site.check(!rest[0].equals(whole) && blocks(site) == 2 && library.schematic(whole).orElseThrow().blockCount() == 3, "The whole is not kept");
+                site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.RANGER), null));
+            } else if (site.job.placed() == 2) {
+                site.check(site.job.schematicId().equals(rest[0]) && blocks(site) == 1 && library.schematic(whole).orElseThrow().blockCount() == 3, "The second wait keeps the wrong ones");
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.REMOVE);
+                site.check(library.job(site.job.id()).isEmpty() && library.schematic(whole).isEmpty() && library.schematic(rest[0]).isEmpty(), "A schematic is left in the library");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Saved while it waits, it still knows the whole. One from before that was kept loads as it did. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 900)
+    public static void aSavedWaitingJobKeepsTheWhole(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN);
+        site.check(JobManager.startMine(site.player, site.schematic(), site.first, true, DigMode.KEEP, "Mine - Quarry", 0, false, 1, 0), "The job did not start");
+        var library = SchematicLibrary.get(site.level.getServer());
+        site.job = library.jobsFor(site.player.getUUID()).getFirst();
+        UUID whole = site.job.schematicId();
+        site.waits(it -> {
+            var access = it.level.registryAccess();
+            var saved = it.job.save(access);
+            var before = saved.copy();
+            before.remove("whole");
+            before.remove("wholeFirst");
+            BuildJob old = BuildJob.load(before, BuiltInRegistries.BLOCK.asLookup(), access);
+            it.check(old.wholeId() == null && old.schematicId().equals(it.job.schematicId()) && old.waitsForBetter(), "An old one loads wrong");
+            BuildJob loaded = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), access);
+            it.check(whole.equals(loaded.wholeId()) && loaded.schematicId().equals(it.job.schematicId()) && !whole.equals(loaded.schematicId()), "The whole is not saved");
+            // The loaded one takes its place, as after a restart.
+            library.addJob(loaded);
+            it.job = loaded;
+            press(it, com.wrights.network.BlueprintPayloads.JobControl.STOP);
+            it.check(whole.equals(loaded.schematicId()) && blocks(it) == 2 && loaded.mineFirst() == 1 && loaded.wholeId() == null, "It is not whole again");
+            helper.succeed();
+        });
+    }
+
+    /** The chest and the bag are full of dirt, but for one stack with so much cobblestone and one with so much dirt. */
+    private static void fill(Site site, int cobblestone, int dirt) {
+        for (int slot = 0; slot < site.chest.getContainerSize(); slot++) {
+            site.chest.setItem(slot, new ItemStack(Items.DIRT, 64));
+        }
+        site.chest.setItem(0, new ItemStack(Items.COBBLESTONE, cobblestone));
+        site.chest.setItem(1, new ItemStack(Items.DIRT, dirt));
+        site.player.getInventory().items.replaceAll(stack -> new ItemStack(Items.DIRT, 64));
+    }
+
+    /** The player's own chest has room, but a wright only puts things in the chest of its port. So the job is not full before a wright stands with something. */
+    private static void ownChest(Site site) {
+        BlockPos at = site.chest.getBlockPos().above(2);
+        site.level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+        site.job.setSupply(at, site.level.dimension());
+    }
+
+    private static int held(BuildJob job) {
+        return job.harvestHeld().stream().filter(stack -> stack.is(Items.RAW_IRON)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    private static int lies(Site site, Item item) {
+        return site.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(site.first).inflate(6), each -> each.getItem().is(item))
+                .stream().mapToInt(each -> each.getItem().getCount()).sum();
+    }
+
+    /** Its last soft block gave more than there is room for. That is stored first, once, and only then does the job wait for a better wright. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 1500)
+    public static void whatAJobHoldsIsStoredBeforeItWaits(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN);
+        fill(site, 63, 64);
+        java.util.function.Consumer<net.neoforged.neoforge.event.level.BlockDropsEvent> more = event -> {
+            if (event.getLevel() == site.level && event.getPos().equals(site.first)) {
+                event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(site.level, site.first.getX(), site.first.getY(), site.first.getZ(), new ItemStack(Items.RAW_IRON, 7)));
+            }
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.BlockDropsEvent.class, more);
+        site.start(DigMode.KEEP);
+        ownChest(site);
+        int[] ticks = {0, 0};
+        site.run(() -> {
+            if (site.is(0, Blocks.STONE)) {
+                return;
+            }
+            if (ticks[0]++ == 0) {
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(more);
+            }
+            int all = held(site.job) + site.got(Items.RAW_IRON);
+            site.check(all == 7 && lies(site, Items.RAW_IRON) == 0, "Of 7 raw iron there are " + all);
+            site.check(held(site.job) == 0 || !site.job.waitsForBetter(), "It waits for a better wright and holds " + held(site.job));
+            if (ticks[0] <= 60) {
+                site.check(held(site.job) == 7 && !site.job.finished(), "It holds " + held(site.job) + " with no room");
+            }
+            if (ticks[0] == 60) {
+                site.check(site.job.waitKind() == BuildJob.WAIT_FULL, "It waits for " + site.job.waitKind());
+                site.chest.setItem(5, ItemStack.EMPTY);
+            }
+            if (site.job.waitsForBetter() && ++ticks[1] == 40) {
+                site.check(site.got(Items.RAW_IRON) == 7 && site.job.waitKind() == BuildJob.WAIT_NONE, "It is stuck on " + site.job.waitKind());
+                site.chest.setItem(6, ItemStack.EMPTY);
+                site.port.setSwarm(site.port.swarm().addWright(tier(WrightTier.VECTOR), null));
+            }
+            if (site.job.finished()) {
+                site.check(ticks[1] >= 40 && site.got(Items.OBSIDIAN) == 1 && site.job.placed() == 2, "Mined " + site.job.placed());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Holding something while it waits: saved with the job, and given once when it is stopped or removed. Do again starts with nothing. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 2000)
+    public static void aWaitingJobGivesWhatItHoldsOnce(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN);
+        site.start(DigMode.KEEP);
+        var library = SchematicLibrary.get(site.level.getServer());
+        UUID whole = site.job.schematicId();
+        int[] step = {0, 0};
+        site.run(() -> {
+            if (step[0] == 0 && site.job.waitsForBetter()) {
+                fill(site, 64, 64);
+                site.job.harvestHeld().add(new ItemStack(Items.RAW_IRON, 7));
+                step[0] = 1;
+            } else if (step[0] == 1 && ++step[1] == 40) {
+                site.check(held(site.job) == 7 && site.job.waitsForBetter() && site.job.waitKind() == BuildJob.WAIT_FULL, "It holds " + held(site.job) + " and waits for " + site.job.waitKind());
+                var access = site.level.registryAccess();
+                BuildJob loaded = BuildJob.load(site.job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+                site.check(held(loaded) == 7 && loaded.waitsForBetter() && whole.equals(loaded.wholeId()), "After a restart it holds " + held(loaded));
+                // Room in the bag: it is stored, and the job goes on waiting.
+                site.player.getInventory().items.set(5, ItemStack.EMPTY);
+                site.player.getInventory().items.set(6, ItemStack.EMPTY);
+            } else if (step[0] == 1 && step[1] == 80) {
+                site.check(held(site.job) == 0 && site.player.getInventory().countItem(Items.RAW_IRON) == 7, "Of 7 raw iron " + site.player.getInventory().countItem(Items.RAW_IRON) + " are stored");
+                site.check(site.job.waitsForBetter() && site.job.waitKind() == BuildJob.WAIT_NONE, "It is stuck on " + site.job.waitKind());
+                site.job.harvestHeld().add(new ItemStack(Items.RAW_IRON, 5));
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.STOP);
+                site.check(site.job.finished() && site.job.schematicId().equals(whole) && held(site.job) == 0, "Stopped it holds " + held(site.job));
+                site.check(site.player.getInventory().countItem(Items.RAW_IRON) == 12, "With Stop the bag has " + site.player.getInventory().countItem(Items.RAW_IRON) + " of 12");
+                site.level.setBlockAndUpdate(site.first, Blocks.STONE.defaultBlockState());
+                site.chest.setItem(7, ItemStack.EMPTY);
+                step[0] = 2;
+            }
+            if (step[0] == 2) {
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.REDO);
+                step[0] = site.job.finished() ? 2 : 3;
+            } else if (step[0] == 3 && site.job.waitsForBetter()) {
+                site.check(held(site.job) == 0 && site.job.placed() == 1 && site.is(0, Blocks.AIR), "Do again mined " + site.job.placed() + " and holds " + held(site.job));
+                site.job.harvestHeld().add(new ItemStack(Items.RAW_IRON, 3));
+                press(site, com.wrights.network.BlueprintPayloads.JobControl.REMOVE);
+                int bag = site.player.getInventory().countItem(Items.RAW_IRON);
+                site.check(library.job(site.job.id()).isEmpty() && bag == 15 && site.got(Items.RAW_IRON) == 0 && library.takeHeld(site.player.getUUID()).isEmpty(), "The bag has " + bag + " of 15");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** What the next block of a stop gives does not fit: everybody waits, nobody goes round to other stops, and it goes on where it was. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 1500)
+    public static void aFullChestStopsTheRoundOfDigStops(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT), tier(WrightTier.SCOUT)), net.minecraft.core.Direction.EAST,
+                Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE);
+        fill(site, 61, 10);
+        site.start(DigMode.KEEP);
+        ownChest(site);
+        int[] full = {0};
+        List<BlockPos> stops = new ArrayList<>();
+        site.run(() -> {
+            long stand = java.util.stream.IntStream.range(0, 8).filter(at -> site.is(at, Blocks.STONE)).count();
+            site.check(held(site.job) == 0 && site.job.harvestHeld().isEmpty() && lies(site, Items.COBBLESTONE) == 0, "A block was dug with no room");
+            site.check(site.got(Items.COBBLESTONE) == 61 + 8 - stand, site.got(Items.COBBLESTONE) + " cobblestone with " + stand + " left");
+            List<BlockPos> now = site.job.hands().stream().map(hand -> hand.digStand).toList();
+            if (full[0] == 0 && stand == 5) {
+                full[0] = 1;
+            } else if (full[0] > 0 && full[0] <= 150) {
+                site.check(stand == 5, stand + " left");
+                if (full[0] == 60) {
+                    site.check(site.job.waitKind() == BuildJob.WAIT_FULL, "It waits for " + site.job.waitKind());
+                    stops.addAll(now);
+                } else if (full[0] > 60) {
+                    site.check(site.job.waitKind() == BuildJob.WAIT_FULL && now.equals(stops), "It went from " + stops + " to " + now);
+                    site.check(site.job.hands().stream().allMatch(hand -> hand.entityId == null), "A wright is out");
+                }
+                if (full[0]++ == 150) {
+                    site.chest.setItem(5, ItemStack.EMPTY);
+                }
+            }
+            if (site.job.finished()) {
+                site.check(full[0] > 150 && stand == 0 && site.job.placed() == 8 && site.job.skipped() == 0, "Mined " + site.job.placed());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Another job in the same place does not wait for it, and may take its blocks. */
+    @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 600)
+    public static void aWaitingJobHoldsNoOtherBack(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE);
+        var library = SchematicLibrary.get(site.level.getServer());
+        site.start(DigMode.KEEP);
+        BuildJob[] second = {null};
+        site.run(() -> {
+            if (second[0] == null && site.job.waitsForBetter()) {
+                // The row of another test can reach in here, so only what this one adds counts.
+                site.check(JobManager.overlapsJobBoxes(library, site.level.dimension(), site.first, site.last)
+                        == JobManager.overlapsJobBoxes(library, site.level.dimension(), site.first, site.last, site.job.id()), "It is in the way");
+                site.check(JobManager.startMine(site.player, site.schematic(), site.first, true, DigMode.VOID, "Mine - Quarry", 0, true), "The other did not start");
+                second[0] = library.jobsFor(site.player.getUUID()).stream().filter(job -> !job.finished() && job != site.job).findFirst().orElseThrow();
+            } else if (second[0] != null && !second[0].finished()) {
+                WrightsGameTestsMeasure.online(site.player, true);
+                try {
+                    JobManager.tickPaste(site.level.getServer(), library, second[0]);
+                } finally {
+                    WrightsGameTestsMeasure.online(site.player, false);
+                }
+            } else if (second[0] != null && site.job.finished()) {
+                site.check(site.is(0, Blocks.AIR), "The obsidian stands");
+                helper.succeed();
+            }
         });
     }
 
@@ -375,13 +965,13 @@ public final class WrightsGameTestsDig {
             if (!takes) {
                 site.check(site.job.hands().stream().flatMap(hand -> hand.digs.cells().values().stream()).allMatch(cell -> cell.state().is(Blocks.STONE)), "It digs what is too hard for it");
             }
-            if (!site.job.finished()) {
+            if (takes ? !site.job.finished() : !site.job.waitsForBetter()) {
                 return;
             }
             for (int i = 0; i < many; i++) {
                 site.check(site.is(i, takes ? Blocks.AIR : hard.get(i)), hard.get(i) + (takes ? " stands" : " is gone"));
             }
-            site.check(site.is(many, Blocks.AIR) && site.job.tooHard() == (takes ? 0 : many), site.job.tooHard() + " too hard");
+            site.check(site.is(many, Blocks.AIR) && site.job.placed() == (takes ? many + 1 : 1) && site.job.skipped() == 0, site.job.placed() + " mined");
             helper.succeed();
         });
     }
@@ -420,10 +1010,10 @@ public final class WrightsGameTestsDig {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.OBSIDIAN);
         helper.assertTrue(site.start(DigMode.KEEP), "The job did not start");
         helper.assertTrue(reads(CrewRoster.note(site.player, SchematicLibrary.get(site.level.getServer()), site.job), "message.wrights.hard_stay"), "Nothing said at the start");
-        site.done(it -> {
-            it.check(it.is(0, Blocks.OBSIDIAN) && it.is(1, Blocks.AIR) && it.job.tooHard() == 2 && it.job.hardNeeds() == WrightTier.VECTOR, "Needs " + it.job.hardNeeds());
-            it.check(JobManager.minedDetail(it.job).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
-                    && text.getKey().equals("hud.wrights.done_mined_hard") && text.getArgs().length == 4, "The end does not say it");
+        site.waits(it -> {
+            it.check(it.is(0, Blocks.OBSIDIAN) && it.is(1, Blocks.AIR) && it.is(2, Blocks.OBSIDIAN), "The wrong blocks are left");
+            it.check(reads(CrewWhy.of(it.player, SchematicLibrary.get(it.level.getServer()), it.job).text(), "message.wrights.crew_why_weak"), "It does not say whom it waits for");
+            helper.succeed();
         });
     }
 

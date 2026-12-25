@@ -275,7 +275,7 @@ public final class SchematicLibrary extends SavedData {
             if (other.id().equals(jobId)) {
                 continue;
             }
-            if (schematicId.equals(other.schematicId()) || schematicId.equals(other.resultSchematicId())) {
+            if (schematicId.equals(other.schematicId()) || schematicId.equals(other.resultSchematicId()) || schematicId.equals(other.wholeId())) {
                 return true;
             }
         }
@@ -301,14 +301,14 @@ public final class SchematicLibrary extends SavedData {
         return historyClock;
     }
 
+    /** Jobs that are not done, without those of {@link #waitingJobCount}. */
     public int activeJobCount(UUID playerId) {
-        int count = 0;
-        for (BuildJob job : jobsFor(playerId)) {
-            if (!job.finished()) {
-                count++;
-            }
-        }
-        return count;
+        return (int) jobsFor(playerId).stream().filter(job -> !job.finished() && !job.waitsForBetter()).count();
+    }
+
+    /** Quarries that wait for a wright that can dig what is left of them. */
+    public int waitingJobCount(UUID playerId) {
+        return (int) jobsFor(playerId).stream().filter(BuildJob::waitsForBetter).count();
     }
 
     public void pruneHistory(UUID playerId) {
@@ -417,8 +417,9 @@ public final class SchematicLibrary extends SavedData {
     public void removeJob(BuildJob job) {
         lampCrewTick = -1;
         keepHeld(job);
-        if (job.schematicId() != null) {
-            Schematic schematic = schematics.get(job.schematicId());
+        // One that waits for a better wright has the rest of its blocks and the whole.
+        for (UUID id : new UUID[] {job.schematicId(), job.wholeId()}) {
+            Schematic schematic = id == null ? null : schematics.get(id);
             // detachJobs points every job of a deleted or moved blueprint at one snapshot; keep it while another uses it.
             if (schematic != null && schematic.ephemeral() && !usedByOtherJob(schematic.id(), job.id())) {
                 schematics.remove(schematic.id());

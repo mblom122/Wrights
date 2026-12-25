@@ -492,6 +492,11 @@ public final class JobManager {
 
     private static void archive(SchematicLibrary library, BuildJob job, boolean stopped) {
         library.keepHeld(job);
+        if (job.wholeId() != null && library.schematic(job.wholeId()).isPresent()) {
+            java.util.UUID rest = job.schematicId();
+            job.takeWhole();
+            library.removeSchematic(rest);
+        }
         job.markFinished(library.nextHistoryOrder(), stopped);
         library.pruneHistory(job.owner());
         library.setDirty();
@@ -1102,7 +1107,7 @@ public final class JobManager {
         return false;
     }
 
-    /** False when the player already has {@link WrightsConfig#maxJobs()} unfinished jobs. */
+    /** False when the player already has {@link WrightsConfig#maxJobs()} unfinished jobs. Those that wait for a better wright have places of their own. */
     static boolean jobSlotOpen(ServerPlayer player, SchematicLibrary library) {
         int cap = WrightsConfig.maxJobs();
         if (library.activeJobCount(player.getUUID()) < cap) {
@@ -1119,7 +1124,7 @@ public final class JobManager {
         }
         Set<BlockPos> occupied = new HashSet<>();
         for (BuildJob job : library.jobs()) {
-            if (job.kind() != BuildJob.Kind.PASTE || job.finished() || !job.dimension().equals(dimension) || job.schematicId() == null) {
+            if (job.kind() != BuildJob.Kind.PASTE || job.finished() || job.waitsForBetter() || !job.dimension().equals(dimension) || job.schematicId() == null) {
                 continue;
             }
             Schematic existing = library.schematic(job.schematicId()).orElse(null);
@@ -1160,7 +1165,7 @@ public final class JobManager {
             if (job.finished() || job.undoing() || !job.dimension().equals(dimension)) {
                 continue;
             }
-            if (excludeId != null && excludeId.equals(job.id()) || !HarvestJobs.inTheWay(job, null)) {
+            if (excludeId != null && excludeId.equals(job.id()) || !HarvestJobs.inTheWay(job, null) || job.waitsForBetter()) {
                 continue;
             }
             if (boxesOverlap(min, max, job)) {
@@ -1199,7 +1204,7 @@ public final class JobManager {
                 seenSelf = job.id().equals(candidate.id()) || seenSelf;
                 continue;
             }
-            if (!boxesOverlap(min, max, job) || !HarvestJobs.inTheWay(job, candidate)) {
+            if (!boxesOverlap(min, max, job) || !HarvestJobs.inTheWay(job, candidate) || job.waitsForBetter()) {
                 continue;
             }
             if (!job.queued() || CrewRoster.holdsWrights(job)) {
@@ -1987,6 +1992,9 @@ public final class JobManager {
             return;
         }
         ServerLevel finishLevel = server.getLevel(job.dimension());
+        if (HardWait.hold(finishLevel, library, player, job)) {
+            return;
+        }
         if (finishLevel != null && !job.mining()) {
             // Drop any fall ticks neighbour places scheduled during the paste so hung sand stays.
             CellPlacement.scrubHangRegion(finishLevel, job);
