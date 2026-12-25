@@ -86,7 +86,8 @@ public final class StorageCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> filtered(String word, ChestRole role) {
         return Commands.literal(word)
-                .executes(context -> tag(context, role, ChestFilter.any()))
+                // Only the role is named: the chest keeps the filter it has. "any" takes it away.
+                .executes(context -> tag(context, role, null))
                 .then(Commands.literal("any")
                         .executes(context -> tag(context, role, ChestFilter.any())))
                 .then(Commands.literal("remember")

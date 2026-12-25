@@ -311,10 +311,19 @@ public final class StorageTool {
     static BlockPos shiftAim(Minecraft minecraft) {
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || !minecraft.player.isShiftKeyDown()
                 || net.minecraft.client.gui.screens.Screen.hasControlDown() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)
-                || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+                || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK || otherToolPicks()) {
             return null;
         }
         return hit.getBlockPos();
+    }
+
+    /** Whether another tool is in the middle of a pick that Shift + right-click belongs to: see {@link StorageClicks#otherToolPicks}. */
+    static boolean otherToolPicks() {
+        return StorageClicks.otherToolPicks(WrightsClientState.portChestAim(), WrightsClientState.bindSupply, MineTool.bindAim,
+                com.wrights.blueprint.BlueprintClientFlags.capture,
+                StorageClicks.copyMidPick(WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.BOX,
+                        WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.MOVE, WrightsClientState.boxDragging, WrightsClientState.moveGrabbed,
+                        WrightsClientState.cornerA != null));
     }
 
     private static void say(Minecraft minecraft, Component text) {

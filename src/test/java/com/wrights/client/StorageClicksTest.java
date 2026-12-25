@@ -117,4 +117,31 @@ class StorageClicksTest {
         assertEquals(false, StorageClicks.scrollPicksRole(true, true, false, false));
         assertEquals(false, StorageClicks.scrollPicksRole(false, false, false, false));
     }
+
+    @Test
+    void shiftRightClickIsAnotherToolsWhileThatToolIsInTheMiddleOfAPick() {
+        // Nothing pending: the container's settings open, also with the Copy tool picked and idle.
+        assertEquals(false, StorageClicks.otherToolPicks(false, false, false, false, false));
+        assertEquals(false, StorageClicks.otherToolPicks(false, false, false, true, false));
+        // The Wrightport's "point at a chest", Bind inventory and the Mining tool's chest pick.
+        assertEquals(true, StorageClicks.otherToolPicks(true, false, false, false, false));
+        assertEquals(true, StorageClicks.otherToolPicks(false, true, false, false, false));
+        assertEquals(true, StorageClicks.otherToolPicks(false, false, true, false, false));
+        // The Copy tool in the middle of a pick; the same state left over while another tool is picked does not count.
+        assertEquals(true, StorageClicks.otherToolPicks(false, false, false, true, true));
+        assertEquals(false, StorageClicks.otherToolPicks(false, false, false, false, true));
+    }
+
+    @Test
+    void theCopyToolIsInTheMiddleOfAPickByItsStyle() {
+        // Two corners: from the first corner on, Shift + right-click sets the second.
+        assertEquals(false, StorageClicks.copyMidPick(false, false, false, false, false));
+        assertEquals(true, StorageClicks.copyMidPick(false, false, false, false, true));
+        // Box: only while it is dragged. A corner left from before does not count.
+        assertEquals(true, StorageClicks.copyMidPick(true, false, true, false, false));
+        assertEquals(false, StorageClicks.copyMidPick(true, false, false, false, true));
+        // Move: only while the move is in hand, where Shift + right-click cancels it.
+        assertEquals(true, StorageClicks.copyMidPick(false, true, false, true, false));
+        assertEquals(false, StorageClicks.copyMidPick(false, true, false, false, true));
+    }
 }

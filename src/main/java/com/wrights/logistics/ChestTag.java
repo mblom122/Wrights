@@ -22,9 +22,11 @@ import net.minecraft.resources.ResourceLocation;
  * @param priority higher is filled first among chests that are otherwise equal
  * @param bound    this tag was made from the old bound chest and follows that binding
  * @param label    how the name is shown on the plate on the chest's front
+ * @param restRules the filter the chest had as a Storage or Supply chest, kept while its role is another; null when it had none
+ * @param restLines the lines the chest had as a Request chest, kept while its role is another; null when it had none
  */
 public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
-        ChestFilter filter, int priority, String name, boolean bound, ChestLabel label) {
+        ChestFilter filter, int priority, String name, boolean bound, ChestLabel label, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines) {
     public static final UUID NOBODY = new UUID(0L, 0L);
     public static final int MAX_NAME = 32;
 
@@ -33,6 +35,45 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         filter = filter == null ? ChestFilter.any() : filter;
         name = name == null ? "" : name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name;
         label = label == null ? ChestLabel.DEFAULT : label;
+        // Nothing worth keeping is kept as nothing, so that two tags that act the same are the same.
+        restRules = restRules == null || !restRules.locked() || !restRules.wanted().isEmpty() ? null : restRules;
+        restLines = restLines == null || restLines.wanted().isEmpty() ? null : restLines;
+    }
+
+    /** A tag with nothing kept from other roles. */
+    public ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nullable GlobalPos port, ChestRole role,
+            ChestFilter filter, int priority, String name, boolean bound, ChestLabel label) {
+        this(pos, other, owner, port, role, filter, priority, name, bound, label, null, null);
+    }
+
+    /**
+     * What a chest is told under a role: the filter in use, and what is kept unused for the roles it is not.
+     */
+    public record Settings(ChestFilter filter, @Nullable ChestFilter restRules, @Nullable ChestFilter restLines) {
+    }
+
+    /**
+     * What a chest is told once its role is {@code role}. A change of role never destroys anything: the rules of a
+     * Storage or Supply chest and the lines of a Request chest stay with the tag while the role has no use for
+     * them, and are in use again when the role comes back. Only taking the tag away drops them.
+     *
+     * @param old   the tag the chest has now, or null when it has none
+     * @param given a filter to use from now on, or null to keep what the chest has. Lines for a Request chest, a
+     *              filter for a Storage or Supply chest; one of the other kind is not for this role and changes nothing
+     */
+    public static Settings settings(@Nullable ChestTag old, ChestRole role, @Nullable ChestFilter given) {
+        ChestFilter rules = old == null ? null : old.role() == ChestRole.STORAGE || old.role() == ChestRole.SUPPLY ? old.filter() : old.restRules();
+        ChestFilter lines = old == null ? null : old.role() == ChestRole.REQUEST ? old.filter() : old.restLines();
+        if (given != null && role == ChestRole.REQUEST) {
+            lines = ChestFilter.request(given.wanted());
+        } else if (given != null && (role == ChestRole.STORAGE || role == ChestRole.SUPPLY) && given.wanted().isEmpty()) {
+            rules = given;
+        }
+        return switch (role) {
+            case REQUEST -> new Settings(lines == null ? ChestFilter.request(java.util.Map.of()) : ChestFilter.request(lines.wanted()), rules, null);
+            case STORAGE, SUPPLY -> new Settings(rules == null || !rules.wanted().isEmpty() ? ChestFilter.any() : rules, null, lines);
+            case DUMP -> new Settings(ChestFilter.any(), rules, lines);
+        };
     }
 
     /** A tag with a plain label. */
@@ -50,23 +91,23 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
     }
 
     public ChestTag at(GlobalPos nextPos, @Nullable BlockPos nextOther) {
-        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label);
+        return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label, restRules, restLines);
     }
 
     public ChestTag withFilter(ChestFilter next) {
-        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label);
+        return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label, restRules, restLines);
     }
 
     public ChestTag withPriority(int next) {
-        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label);
+        return new ChestTag(pos, other, owner, port, role, filter, next, name, bound, label, restRules, restLines);
     }
 
     public ChestTag withName(String next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, next, bound, label, restRules, restLines);
     }
 
     public ChestTag withLabel(ChestLabel next) {
-        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next);
+        return new ChestTag(pos, other, owner, port, role, filter, priority, name, bound, next, restRules, restLines);
     }
 
     public CompoundTag save() {
@@ -89,6 +130,13 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
             tag.putBoolean("bound", true);
         }
         label.save(tag);
+        // Written only when there is something kept, so that a tag without reads as it always did.
+        if (restRules != null) {
+            tag.put("rest_rules", restRules.save());
+        }
+        if (restLines != null) {
+            tag.put("rest_lines", restLines.save());
+        }
         return tag;
     }
 
@@ -108,7 +156,9 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
                 tag.getInt("priority"),
                 tag.getString("name"),
                 tag.getBoolean("bound"),
-                ChestLabel.load(tag));
+                ChestLabel.load(tag),
+                tag.contains("rest_rules") ? ChestFilter.load(tag.getCompound("rest_rules")) : null,
+                tag.contains("rest_lines") ? ChestFilter.load(tag.getCompound("rest_lines")) : null);
     }
 
     static void writePos(CompoundTag tag, String prefix, GlobalPos pos) {

@@ -127,14 +127,12 @@ public final class StorageNets {
                 return Result.of(Outcome.TOO_FAR);
             }
         }
-        ChestFilter kept = switch (role) {
-            case DUMP -> ChestFilter.any();
-            case REQUEST -> filter == null ? ChestFilter.request(java.util.Map.of()) : ChestFilter.request(filter.wanted());
-            case STORAGE, SUPPLY -> filter == null || !filter.wanted().isEmpty() ? ChestFilter.any() : filter;
-        };
+        // A change of role keeps the rules and the lines the chest had, unused, for when the role comes back.
+        ChestTag.Settings kept = ChestTag.settings(old, role, filter);
         ChestTag tag = new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), player.getUUID(),
-                home == null ? null : GlobalPos.of(level.dimension(), home.immutable()), role, kept,
-                old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label());
+                home == null ? null : GlobalPos.of(level.dimension(), home.immutable()), role, kept.filter(),
+                old == null ? 0 : old.priority(), old == null ? "" : old.name(), false, old == null ? ChestLabel.DEFAULT : old.label(),
+                kept.restRules(), kept.restLines());
         ledger.put(tag);
         // A remembering chest learns what is in it right away.
         ChestTag seen = StorageIndex.look(level.getServer(), ledger, spot);
@@ -223,6 +221,13 @@ public final class StorageNets {
         // How the name is shown on the chest's front. Only what differs from the plain label is written, so data from before
         // there were labels reads as it always did and the version stays the same.
         tag.label().save(data);
+        // What the chest keeps unused from other roles. Written only when there is any, so the version stays the same.
+        if (tag.restRules() != null) {
+            data.put("rest_rules", tag.restRules().save());
+        }
+        if (tag.restLines() != null) {
+            data.put("rest_lines", tag.restLines().save());
+        }
         sync(server, tag.owner());
         return data;
     }
@@ -263,7 +268,9 @@ public final class StorageNets {
             return false;
         }
         ledger.put(new ChestTag(spot, ChestSpots.partnerOf(level, pos, spot.pos()), owner, home == null ? null : GlobalPos.of(level.dimension(), home.immutable()),
-                role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data)));
+                role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data),
+                data.contains("rest_rules") ? ChestFilter.load(data.getCompound("rest_rules")) : null,
+                data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null));
         StorageIndex.look(server, ledger, spot);
         sync(server, owner);
         return true;

@@ -79,9 +79,8 @@ public final class StorageEdits {
         if (ask.role() == null) {
             result = StorageNets.untag(player, level, ask.pos(), false);
         } else {
-            // Setting the role a chest already has keeps what it was told to take.
-            ChestFilter kept = old != null && old.role() == ask.role() ? old.filter() : null;
-            result = StorageNets.tag(player, level, ask.pos(), ask.role(), kept);
+            // No filter is named: the chest keeps what it was told, in use or not, whatever its role becomes.
+            result = StorageNets.tag(player, level, ask.pos(), ask.role(), null);
         }
         if (result.outcome() == Outcome.ROLE_FIXED) {
             // Named, so that it does not read as something still to unlock.

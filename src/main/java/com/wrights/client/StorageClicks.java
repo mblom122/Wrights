@@ -89,6 +89,21 @@ final class StorageClicks {
     }
 
     /**
+     * Whether another tool is in the middle of a pick that Shift + right-click belongs to. Then a container under the
+     * crosshair does not open its settings, and the click is that tool's: the Wrightport's "point at a chest" (Shift
+     * cancels it), Bind inventory and the Mining tool's chest pick, and the Copy tool while it has a first corner,
+     * drags a box or holds a move (Shift sets the second corner, lets go of the box, cancels the move).
+     */
+    static boolean otherToolPicks(boolean portChest, boolean bindInventory, boolean mineChest, boolean copyTool, boolean copyMidPick) {
+        return portChest || bindInventory || mineChest || copyTool && copyMidPick;
+    }
+
+    /** Whether the Copy tool is in the middle of a pick, by its style: a box being dragged, a move in hand, or a first corner set. */
+    static boolean copyMidPick(boolean box, boolean move, boolean boxDragging, boolean moveGrabbed, boolean firstCorner) {
+        return box ? boxDragging : move ? moveGrabbed : firstCorner;
+    }
+
+    /**
      * Whether holding Shift opens the Shift menu by itself. Not while a container is looked at with the controller in
      * hand: there Shift + right-click is the container's settings, and the menu would be in the way. Ctrl + Shift
      * opens the menu anywhere.
