@@ -41,6 +41,7 @@ class WaitReasonTest {
         for (WaitReason reason : WaitReason.values()) {
             assertEquals(reason != WaitReason.BUSY, reason.warns(), reason.toString());
             assertEquals(reason == WaitReason.NO_ROOM || reason == WaitReason.NO_STOCK, reason.namesItem(), reason.toString());
+            assertEquals(reason == WaitReason.COMES_BACK || reason == WaitReason.REFUSED, reason.namesTime(), reason.toString());
             assertEquals(reason, WaitReason.byOrdinal(reason.ordinal()));
             assertEquals("menu.wrights.wait_" + reason.id(), reason.key());
         }

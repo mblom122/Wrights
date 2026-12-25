@@ -170,6 +170,26 @@ public final class WrightsGameTestsWaits {
         }, () -> request.countItem(Items.TORCH) == 6 && store.countItem(Items.TORCH) == 3);
     }
 
+    /** A shulker box has empty places and takes no shulker box. The wright comes back with it, and the Dump chest says when the next try is. */
+    @GameTest(template = "test_empty", timeoutTicks = 1600)
+    public static void whatDidNotFitIsToldOfWithTheTimeToTheNextTry(GameTestHelper helper) {
+        var owner = WrightsGameTestsStorage.player(helper, "Boxer");
+        var port = WrightsGameTestsStorage.port(helper, owner);
+        crew(port);
+        port.energyStorage().loadAmount(1000);
+        var box = net.minecraft.world.level.block.Blocks.SHULKER_BOX;
+        helper.setBlock(STORE, box);
+        helper.assertTrue(StorageNets.tag(owner, helper.getLevel(), helper.absolutePos(STORE), ChestRole.STORAGE, null).ok(), "Could not tag the shulker box");
+        var dump = tagged(helper, owner, DUMP, ChestRole.DUMP, null, new ItemStack(box));
+        watch(helper, DUMP, STORE, THIRD);
+        Container[] other = new Container[1];
+        told(helper, DUMP, WaitReason.REFUSED, () -> {
+            var wait = StorageWaits.of(at(helper, DUMP));
+            helper.assertTrue(wait.minutes() == 1 && dump.countItem(box.asItem()) == 1, "It says " + wait);
+            other[0] = tagged(helper, owner, THIRD, ChestRole.STORAGE, null);
+        }, () -> other[0].countItem(box.asItem()) == 1 && dump.isEmpty());
+    }
+
     /** With a wright, power and a chest that takes the item, nothing is ever said, however long the hauling takes. */
     @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void nothingIsSaidWhileTheWorkIsBeingDone(GameTestHelper helper) {

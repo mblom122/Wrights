@@ -54,7 +54,7 @@ class StoragePayloadsTest {
         var waits = new java.util.ArrayList<StoragePayloads.WaitView>();
         for (com.wrights.logistics.WaitReason reason : com.wrights.logistics.WaitReason.values()) {
             waits.add(new StoragePayloads.WaitView(at(reason.ordinal()), reason,
-                    reason.namesItem() ? java.util.Optional.of(ResourceLocation.parse("minecraft:stone")) : java.util.Optional.empty()));
+                    reason.namesItem() ? java.util.Optional.of(ResourceLocation.parse("minecraft:stone")) : java.util.Optional.empty(), reason.namesTime() ? 60 : 0));
         }
         assertEquals(waits, sent(StoragePayloads.Waits.STREAM_CODEC, new StoragePayloads.Waits(waits)).waits());
         assertEquals(java.util.List.of(), sent(StoragePayloads.Waits.STREAM_CODEC, new StoragePayloads.Waits(java.util.List.of())).waits());

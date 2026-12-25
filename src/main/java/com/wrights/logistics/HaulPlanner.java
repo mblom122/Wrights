@@ -97,6 +97,11 @@ public final class HaulPlanner {
         return until != null;
     }
 
+    /** How many ticks are left before a chest that took nothing is tried again, or 0 when it is not kept out. */
+    static long refusedLeft(ServerLevel level, GlobalPos chest) {
+        return refusing(level, chest) ? REFUSED.get(chest) - level.getGameTime() : 0L;
+    }
+
     /** Starts at most a few new hauls, taking the ports in turn. Called once a tick. */
     public static void tick(MinecraftServer server) {
         StorageLedger ledger = StorageLedger.get(server);
@@ -374,6 +379,12 @@ public final class HaulPlanner {
      */
     @Nullable
     public static Target target(StorageLedger ledger, ServerLevel level, StorageNet net, Item item, Set<GlobalPos> skip, @Nullable GlobalPos from) {
+        return target(ledger, level, net, item, skip, from, false);
+    }
+
+    /** @param refusedToo true to count the chests that took nothing a short while ago as well, to tell of them */
+    @Nullable
+    static Target target(StorageLedger ledger, ServerLevel level, StorageNet net, Item item, Set<GlobalPos> skip, @Nullable GlobalPos from, boolean refusedToo) {
         record Ranked(ChestTag chest, int rank, int room) {
             /** The digital network counts as the farthest, so a chest that is otherwise equal comes before it. */
             double distance(@Nullable GlobalPos from, @Nullable DigitalStore.Spot digital) {
@@ -384,7 +395,7 @@ public final class HaulPlanner {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         List<Ranked> found = new ArrayList<>();
         for (ChestTag chest : net.chests()) {
-            if (skip.contains(chest.pos()) || !usable(level, chest) || refusing(level, chest.pos())) {
+            if (skip.contains(chest.pos()) || !usable(level, chest) || !refusedToo && refusing(level, chest.pos())) {
                 continue;
             }
             StorageIndex.Entry held = StorageIndex.of(chest.pos());
@@ -406,7 +417,7 @@ public final class HaulPlanner {
         }
         // The digital network stands last, so a chest that is otherwise equal comes before it.
         DigitalStore.Spot digital = DigitalStore.of(level.getServer(), ledger, level, net.key().port());
-        if (digital != null && !skip.contains(digital.pos()) && !refusing(level, digital.pos())) {
+        if (digital != null && !skip.contains(digital.pos()) && (refusedToo || !refusing(level, digital.pos()))) {
             ChestFilter filter = digital.member().filter();
             int rank = HaulRules.targetRank(ChestRole.STORAGE, filter.mode(), filter.matches(sample), false, 0);
             long room = rank == HaulRules.NOT_USED ? 0L : digital.room(item) - Reservation.incoming(ledger.trips(), digital.pos(), item);

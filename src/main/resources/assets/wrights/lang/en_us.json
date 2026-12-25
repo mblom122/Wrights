@@ -2985,6 +2985,8 @@
   "menu.wrights.wait_no_stock": "No chest holds %s.",
   "menu.wrights.wait_busy": "All wrights are busy.",
   "menu.wrights.wait_not_joined": "Tag or place this chest again so the Wrightport can use it.",
+  "menu.wrights.wait_comes_back": "Items keep coming back from the digital storage. Next try in %s min. Open the chest to try now.",
+  "menu.wrights.wait_refused": "The items did not fit where they should go. Next try in %s min.",
   "menu.wrights.wait_not_allowed": "No wright here may carry. Change it under Who does what.",
   "menu.wrights.storage_waits": "%s: %s",
   "menu.wrights.settings_tip": "Open this chest's Storage settings: its role, priority and tag. A chest of this role takes no filter.",

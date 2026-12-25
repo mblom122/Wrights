@@ -188,9 +188,13 @@ public final class StoragePayloads {
     /**
      * One of the player's chests that has work waiting and nobody doing it, and why.
      *
-     * @param item the item the sentence names, for a reason that names one
+     * @param item    the item the sentence names, for a reason that names one
+     * @param minutes in how many minutes wrights try again, for a reason that tells it, else 0
      */
-    public record WaitView(GlobalPos pos, com.wrights.logistics.WaitReason reason, Optional<ResourceLocation> item) {
+    public record WaitView(GlobalPos pos, com.wrights.logistics.WaitReason reason, Optional<ResourceLocation> item, int minutes) {
+        public WaitView(GlobalPos pos, com.wrights.logistics.WaitReason reason, Optional<ResourceLocation> item) {
+            this(pos, reason, item, 0);
+        }
     }
 
     /** The player's own chests that wait, all of them each time. */
@@ -203,6 +207,7 @@ public final class StoragePayloads {
                         buf.writeGlobalPos(wait.pos());
                         buf.writeByte(wait.reason().ordinal());
                         buf.writeOptional(wait.item(), (out, item) -> out.writeResourceLocation(item));
+                        buf.writeVarInt(wait.minutes());
                     }
                 },
                 buf -> {
@@ -212,9 +217,10 @@ public final class StoragePayloads {
                         GlobalPos pos = buf.readGlobalPos();
                         com.wrights.logistics.WaitReason reason = com.wrights.logistics.WaitReason.byOrdinal(buf.readByte());
                         Optional<ResourceLocation> item = buf.readOptional(in -> in.readResourceLocation());
+                        int minutes = buf.readVarInt();
                         // A reason this version does not know is left out, and so is what is past the most that is sent.
                         if (reason != null && waits.size() < com.wrights.logistics.StorageWaits.MAX_SENT) {
-                            waits.add(new WaitView(pos, reason, item));
+                            waits.add(new WaitView(pos, reason, item, minutes));
                         }
                     }
                     return new Waits(waits);

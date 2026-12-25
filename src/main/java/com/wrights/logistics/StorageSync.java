@@ -35,7 +35,7 @@ public final class StorageSync {
     public static List<StoragePayloads.WaitView> waits(ServerPlayer player) {
         List<StoragePayloads.WaitView> waits = new ArrayList<>();
         StorageWaits.of(player).forEach((pos, wait) -> waits.add(new StoragePayloads.WaitView(pos, wait.reason(),
-                java.util.Optional.ofNullable(wait.item()).map(net.minecraft.core.registries.BuiltInRegistries.ITEM::getKey))));
+                java.util.Optional.ofNullable(wait.item()).map(net.minecraft.core.registries.BuiltInRegistries.ITEM::getKey), wait.minutes())));
         return waits;
     }
 

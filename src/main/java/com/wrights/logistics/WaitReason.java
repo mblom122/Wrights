@@ -22,7 +22,11 @@ public enum WaitReason {
     /** A port covers the chest, but the chest was tagged or set down before the port was, and is in no port's net. */
     NOT_JOINED("not_joined", true),
     /** The owner lets none of the port's wrights carry between chests. */
-    NOT_ALLOWED("not_allowed", true);
+    NOT_ALLOWED("not_allowed", true),
+    /** What was carried between the chest and the digital storage kept coming back, so the two are left alone for a while. */
+    COMES_BACK("comes_back", true),
+    /** The chest the items were for took none of them, and is left alone for a while. */
+    REFUSED("refused", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;
@@ -53,6 +57,11 @@ public enum WaitReason {
     /** Whether the sentence names an item. */
     public boolean namesItem() {
         return this == NO_ROOM || this == NO_STOCK;
+    }
+
+    /** Whether the sentence tells in how many minutes wrights try again. */
+    public boolean namesTime() {
+        return this == COMES_BACK || this == REFUSED;
     }
 
     @Nullable

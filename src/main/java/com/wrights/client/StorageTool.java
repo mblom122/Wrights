@@ -101,7 +101,7 @@ public final class StorageTool {
 
     /** The sentence for a waiting chest: "No wrights in the Wrightport.", "No Storage chest takes Stone." */
     static Component waitText(StoragePayloads.WaitView wait, java.util.function.Function<ResourceLocation, String> itemName) {
-        return Component.translatable(wait.reason().key(), wait.item().map(itemName).orElse(""));
+        return Component.translatable(wait.reason().key(), wait.reason().namesTime() ? String.valueOf(wait.minutes()) : wait.item().map(itemName).orElse(""));
     }
 
     /** The sentence with its mark before it: a warning sign for a fault, none for a crew that is only busy. */

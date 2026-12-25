@@ -320,7 +320,9 @@ public final class WrightsGameTestsDigitalSeen {
             long held = DigitalNetworks.count(helper.getLevel(), link, Items.COBBLESTONE);
             int paid = ENERGY - seen.port().energyStored();
             boolean resting = DigitalSeen.resting(at(helper, SEEN), link.pos(), helper.getLevel().getGameTime());
+            var told = com.wrights.logistics.StorageWaits.of(at(helper, SEEN));
             DigitalSeen.asking(true);
+            helper.assertTrue(told != null && told.reason() == com.wrights.logistics.WaitReason.COMES_BACK && told.minutes() == 1, "The chest does not say that its items come back: " + told);
             helper.assertTrue(seen.first().countItem(Items.COBBLESTONE) == 60 && held == 60,
                     "The chest holds " + seen.first().countItem(Items.COBBLESTONE) + " and the network counts " + held + ", not 60 and 60");
             // One load of eight, and no more.

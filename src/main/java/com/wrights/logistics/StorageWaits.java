@@ -30,9 +30,21 @@ import com.wrights.drone.WrightHomes;
  * restart it is found again within a round of the index.
  */
 public final class StorageWaits {
-    /** @param item the item the sentence names, for {@link WaitReason#namesItem}, else null */
-    public record Wait(WaitReason reason, @Nullable Item item) {
+    /**
+     * @param item    the item the sentence names, for {@link WaitReason#namesItem}, else null
+     * @param minutes in how many minutes wrights try again, begun ones counted, for {@link WaitReason#namesTime}, else 0
+     */
+    public record Wait(WaitReason reason, @Nullable Item item, int minutes) {
+        Wait(WaitReason reason, @Nullable Item item) {
+            this(reason, item, 0);
+        }
+
+        static Wait until(WaitReason reason, long ticks) {
+            return new Wait(reason, null, (int) Math.max(1L, (ticks + MINUTE - 1L) / MINUTE));
+        }
     }
+
+    private static final long MINUTE = 1200L;
 
     /** The most a player is sent at a time. */
     public static final int MAX_SENT = 64;
@@ -174,35 +186,75 @@ public final class StorageWaits {
         boolean power = port.energyStorage().canPay(WrightsConfig.haulEnergy(Math.min(carry, waiting(ledger, chest, entry))));
         // Asked only when the simpler causes are ruled out: it reads the net.
         boolean simple = allowed && power && entry.reachable();
-        Item lacking = simple ? noPlace(ledger, there, chest, entry) : null;
+        Wait stuck = simple ? stuck(ledger, there, chest, entry) : null;
+        if (stuck != null && stuck.reason().namesTime()) {
+            return stuck;
+        }
+        Item lacking = stuck == null ? null : stuck.item();
         boolean askable = simple && lacking == null;
         boolean idle = !askable || !HaulDispatch.get().carriers(server, ledger, there, port).isEmpty();
         WaitReason reason = WaitReason.pick(true, true, wrights, allowed, power, entry.reachable(), lacking == null, chest.role() == ChestRole.REQUEST, idle, waited);
         return reason == null ? null : new Wait(reason, reason.namesItem() ? lacking : null);
     }
 
-    /** The first item nothing can be done with, when nothing can be done with any: no chest takes it, or none holds it. Else null. */
+    /**
+     * Why nothing can be done with any of the items that wait, or null when something can be done with one. A chest
+     * that took nothing a moment ago comes first, then a rest between the chest and the digital storage: both pass
+     * by themselves. Else the first item that no chest takes, or that none holds, is named.
+     */
     @Nullable
-    private static Item noPlace(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry) {
+    private static Wait stuck(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry) {
+        boolean request = chest.role() == ChestRole.REQUEST;
         StorageNet net = HaulDispatch.netOf(ledger, chest.port());
+        DigitalStore.Spot digital = DigitalStore.of(level.getServer(), ledger, level, net.key().port());
+        long rest = digital == null ? 0L : DigitalSeen.restLeft(chest.pos(), digital.pos(), level.getGameTime());
+        long refused = request ? HaulPlanner.refusedLeft(level, chest.pos()) : 0L;
+        if (refused > 0L) {
+            return Wait.until(WaitReason.REFUSED, refused);
+        }
+        boolean rests = false;
         Item first = null;
         int asked = 0;
-        if (chest.role() == ChestRole.REQUEST) {
-            for (Item item : shortOf(ledger, chest, entry)) {
-                if (asked++ >= MAX_KINDS || HaulPlanner.source(level, net, ledger.trips(), chest, item) != null) {
+        for (Item item : request ? shortOf(ledger, chest, entry) : entry.counts().keySet()) {
+            if (asked++ >= MAX_KINDS) {
+                return null;
+            }
+            if (request) {
+                if (HaulPlanner.source(level, net, ledger.trips(), chest, item) != null) {
                     return null;
                 }
-                first = first == null ? item : first;
-            }
-            return first;
-        }
-        for (Item item : entry.counts().keySet()) {
-            if (asked++ >= MAX_KINDS || HaulPlanner.target(ledger, level, net, item, Set.of(chest.pos()), chest.pos()) != null
-                    || HaulPlanner.stored(ledger, level, net, chest.pos(), item) || MachineFeed.wanted(ledger, level, net, item)) {
-                return null;
+                long there = digital == null ? 0L : digital.count(item) - Reservation.taken(ledger.trips(), digital.pos(), item);
+                if (there > 0L && rest > 0L) {
+                    rests = true;
+                } else if (there > 0L && HaulPlanner.refusing(level, digital.pos())) {
+                    refused = Math.max(refused, HaulPlanner.refusedLeft(level, digital.pos()));
+                } else if (there > 0L && there > HaulPlanner.read(ledger, level, digital, item)) {
+                    return null;
+                }
+            } else {
+                Set<GlobalPos> own = Set.of(chest.pos());
+                if (HaulPlanner.target(ledger, level, net, item, own, chest.pos()) != null || MachineFeed.wanted(ledger, level, net, item)) {
+                    return null;
+                }
+                HaulPlanner.Target later = HaulPlanner.target(ledger, level, net, item, own, chest.pos(), true);
+                if (later != null) {
+                    refused = Math.max(refused, HaulPlanner.refusedLeft(level, later.chest().pos()));
+                } else if (HaulPlanner.stored(ledger, level, net, chest.pos(), item)) {
+                    if (rest <= 0L) {
+                        // The network reads the chest: the items are stored where they lie.
+                        return null;
+                    }
+                    rests = true;
+                }
             }
             first = first == null ? item : first;
         }
-        return first;
+        if (refused > 0L) {
+            return Wait.until(WaitReason.REFUSED, refused);
+        }
+        if (rests) {
+            return Wait.until(WaitReason.COMES_BACK, rest);
+        }
+        return first == null ? null : new Wait(request ? WaitReason.NO_STOCK : WaitReason.NO_ROOM, first);
     }
 }

@@ -217,6 +217,11 @@ public final class DigitalSeen {
         return rest != null && now < rest.until() && now >= rest.until() - rest.period();
     }
 
+    /** How many ticks are left of that rest, or 0 when they do not rest. */
+    static long restLeft(GlobalPos chest, GlobalPos network, long now) {
+        return resting(chest, network, now) ? RESTS.get(new Pair(chest, network)).until() - now : 0L;
+    }
+
     /** For the Storage page: the network is known to reach into the chest, or the two rest from each other. */
     public static boolean part(GlobalPos chest, GlobalPos network, long now) {
         if (resting(chest, network, now)) {
