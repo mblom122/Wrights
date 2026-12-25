@@ -172,6 +172,32 @@ public final class WrightsGameTestsReady {
         });
     }
 
+    /** With too little for a block, more or less of too little is nothing new. A weak source would else have it told many times a second. */
+    @GameTest(template = "test_empty", timeoutTicks = 200)
+    public static void aLowPortTellsOnlyWhenItsWrightsCanOrCannotWork(GameTestHelper helper) {
+        var player = WrightsGameTestsStorage.player(helper, "Trickle");
+        // Not quite empty: that has a lamp of its own, which is told at once.
+        var port = port(helper, player, 3, 5, Loadout.SCOUT);
+        int cost = price(Loadout.SCOUT);
+        int[] told = {-1};
+        helper.runAfterDelay(20, () -> {
+            told[0] = port.toldEnergy();
+            port.energyStorage().loadAmount(cost - 1);
+        });
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(told[0] < cost && port.toldEnergy() == told[0], "Told of " + port.toldEnergy() + ", which is still too little");
+            port.energyStorage().loadAmount(cost);
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(port.toldEnergy() == cost, "Its wright can work now, and that was not told");
+            port.energyStorage().loadAmount(cost + 5);
+        });
+        helper.runAfterDelay(80, () -> {
+            helper.assertTrue(port.toldEnergy() == cost, "It could work before too, and was told again");
+            helper.succeed();
+        });
+    }
+
     /** A port that runs down stops with a little left. The player's screens must hear of that, not only of a port that is quite empty. */
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void thePlayerHearsWhenAPortRunsDown(GameTestHelper helper) {

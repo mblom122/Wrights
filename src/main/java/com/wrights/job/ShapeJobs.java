@@ -826,7 +826,7 @@ public final class ShapeJobs {
             return;
         }
         DroneFleet.shelterLost(level, player, library, job);
-        if (player == null) {
+        if (player == null || JobManager.holdInAdventure(level, player, library, job)) {
             return;
         }
         if (job.cursor() >= job.total()) {

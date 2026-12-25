@@ -1482,6 +1482,34 @@ public final class JobManager {
         library.removeJob(job);
     }
 
+    /**
+     * True while the owner may not build or dig at all: in Adventure, or in Spectator from there. The wrights go home and keep the
+     * job, and go on by themselves when the owner may again. Without this every block would be skipped and the job called done.
+     */
+    static boolean holdInAdventure(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (job.paused() || job.resting()) {
+            return false;
+        }
+        boolean waits = job.waitKind() == BuildJob.WAIT_ADVENTURE;
+        if (CellPlacement.ownerMayWork(player)) {
+            if (waits) {
+                job.setWaitKind(BuildJob.WAIT_NONE);
+                job.setQueued(!job.undoing() && (!job.hasCrew() || job.deferSupplies()));
+                job.setStallNoticed(false);
+                library.setDirty();
+            }
+            return false;
+        }
+        if (!waits) {
+            DroneFleet.stall(level, player, library, job, BuildJob.WAIT_ADVENTURE);
+            if (job.undoing()) {
+                // Taking back has no line to wait in.
+                job.setQueued(false);
+            }
+        }
+        return true;
+    }
+
     static void tickPaste(MinecraftServer server, SchematicLibrary library, BuildJob job) {
         ServerLevel level = server.getLevel(job.dimension());
         ServerPlayer player = server.getPlayerList().getPlayer(job.owner());
@@ -1497,6 +1525,9 @@ public final class JobManager {
         }
         DroneFleet.shelterLost(level, player, library, job);
         if (player == null) {
+            return;
+        }
+        if (holdInAdventure(level, player, library, job)) {
             return;
         }
         if (job.harvests() && !HarvestJobs.ready(level, player, library, job)) {
@@ -1714,7 +1745,7 @@ public final class JobManager {
             return;
         }
         DroneFleet.shelterLost(level, player, library, job);
-        if (player == null || job.paused()) {
+        if (player == null || job.paused() || holdInAdventure(level, player, library, job)) {
             return;
         }
         if (instant(player)) {

@@ -1044,6 +1044,8 @@ public final class BuildJob {
     public static final int WAIT_FULL = 6;
     /** A harvest with nothing to take: it looks again after a while and has no wrights until then. */
     public static final int WAIT_GROW = 7;
+    /** The owner is in Adventure, or in Spectator from there, and may not change anything. */
+    public static final int WAIT_ADVENTURE = 8;
 
     private boolean paused;
     private int hold = HOLD_NONE;

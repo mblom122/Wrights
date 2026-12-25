@@ -58,8 +58,12 @@ public final class WrightPower {
         }
     }
 
-    /** A port with less than this may be out of power for some wright. */
-    public static int low() {
-        return WrightTier.energyCost(WrightsConfig.leastEnergy(), WrightTier.APEX, WrightTier.APEX, WrightTier.BASIC);
+    /** Whether some wright of a placed port can work with the one amount of energy and not with the other. */
+    public static boolean differs(Swarm swarm, int one, int other) {
+        int low = Math.min(one, other);
+        int high = Math.max(one, other);
+        int base = WrightsConfig.leastEnergy();
+        return swarm.units().stream().mapToInt(unit -> WrightTier.energyCost(base, unit.parts().rotor(), unit.parts().fabricator(), unit.parts().core()))
+                .anyMatch(cost -> low < cost && cost <= high);
     }
 }

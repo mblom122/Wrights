@@ -1092,6 +1092,9 @@ public final class CrewRoster {
     /** Why nobody comes, and what the player can do. Null when someone is on it or can go now, and when the job itself says what it lacks. */
     @org.jetbrains.annotations.Nullable
     public static Component waitingText(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (job.waitKind() == BuildJob.WAIT_ADVENTURE) {
+            return null;
+        }
         CrewWhy.Why why = CrewWhy.of(player, library, job);
         // Its page then tells which blocks.
         return why == null || why.stop() == CrewWhy.Stop.ITEMS && job.waitKind() == BuildJob.WAIT_ITEMS ? null : why.text();

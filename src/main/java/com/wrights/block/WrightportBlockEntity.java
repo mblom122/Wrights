@@ -318,16 +318,17 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         refreshLamp();
         // Cables charge the buffer without telling the port, so the gauge is checked here.
         int bars = energyBars();
-        // A port that runs down stops with a little left, too little for a block. That is told too, long before the next bar.
+        // A port that runs down stops with a little left, too little for a block. That is told too, long before the next bar,
+        // but only when a wright of it can work and could not before, or the other way round.
         int stored = energy.stored();
-        boolean low = stored != toldEnergy && Math.min(stored, toldEnergy) < com.wrights.energy.WrightPower.low();
+        boolean low = stored != toldEnergy && com.wrights.energy.WrightPower.differs(swarm(), stored, toldEnergy);
         if (previous != this.lamp || bars != this.syncedBars || low) {
             this.syncedBars = bars;
             sync();
         }
     }
 
-    /** The energy the players' screens know of. Exact when it is low, so they know when it no longer pays for a block. */
+    /** The energy the players' screens know of. On the same side of the price of a block for each wright, so they know which of them can work. */
     public int toldEnergy() {
         return toldEnergy;
     }

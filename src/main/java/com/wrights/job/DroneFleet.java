@@ -446,6 +446,7 @@ public final class DroneFleet {
         String reason = switch (waitKind) {
             case BuildJob.WAIT_CREDITS -> "credits";
             case BuildJob.WAIT_FULL -> "full";
+            case BuildJob.WAIT_ADVENTURE -> "adventure";
             default -> "energy";
         };
         JobAnnouncements.stalled(player, library, job, reason, returned);

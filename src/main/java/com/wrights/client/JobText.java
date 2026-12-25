@@ -47,6 +47,9 @@ final class JobText {
         if (reason != null) {
             return reason;
         }
+        if (job.undoing() && !job.paused() && job.waitKind() == BuildJob.WAIT_ADVENTURE) {
+            return why(job);
+        }
         if (JobList.waits(job)) {
             return why(job);
         }
@@ -81,6 +84,9 @@ final class JobText {
                 }
                 case BuildJob.WAIT_CREDITS -> {
                     return Component.translatable("menu.wrights.why_credits");
+                }
+                case BuildJob.WAIT_ADVENTURE -> {
+                    return Component.translatable("menu.wrights.why_adventure");
                 }
                 case BuildJob.WAIT_FULL -> {
                     return Component.translatable("menu.wrights.why_full");

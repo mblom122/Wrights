@@ -285,19 +285,138 @@ public final class WrightsGameTestsSpectatorPays {
         stays(helper, Work.BUILD, SURVIVAL, 32, BLOCKS, CREATIVE, SURVIVAL, SPECTATOR);
     }
 
-    /** In Adventure nothing may be built, and so nothing is taken either. */
-    @GameTest(template = "test_empty", timeoutTicks = 1200)
-    public static void anOwnerFromAdventurePaysNothingForNothing(GameTestHelper helper) {
-        Trial trial = new Trial(helper, Work.BUILD, SURVIVAL, 32);
-        into(trial, ADVENTURE, SPECTATOR);
-        run(helper, trial, 0, 0, (same, done) -> { });
+    /** The owner may change nothing for a while. The job stands still, takes nothing and gives nothing, and does the rest when they are back. */
+    private static void waitsInAdventure(GameTestHelper helper, Work work, int stones, GameType... path) {
+        Trial trial = new Trial(helper, work, SURVIVAL, stones);
+        long[] since = {-1};
+        int[] seen = {0};
+        run(helper, trial, BLOCKS, BLOCKS, (same, done) -> {
+            if (since[0] < 0 && done >= 2) {
+                since[0] = helper.getTick();
+                into(trial, path);
+                seen[0] = done;
+            } else if (since[0] >= 0 && since[0] + 80 == helper.getTick()) {
+                String state = trial.state();
+                into(trial, SURVIVAL);
+                if (!state.contains("skipped 0, waits " + BuildJob.WAIT_ADVENTURE) || done != seen[0]) {
+                    trial.close();
+                    helper.fail("After " + seen[0] + " blocks: " + state);
+                }
+            }
+        });
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 1200)
-    public static void anOwnerFromAdventureDigsNothing(GameTestHelper helper) {
-        Trial trial = new Trial(helper, Work.DIG, SURVIVAL, 0);
-        into(trial, ADVENTURE, SPECTATOR);
-        run(helper, trial, 0, 0, (same, done) -> { });
+    public static void aBuildWaitsWhileItsOwnerIsInAdventure(GameTestHelper helper) {
+        waitsInAdventure(helper, Work.BUILD, 32, ADVENTURE);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aDigWaitsWhileItsOwnerIsInAdventure(GameTestHelper helper) {
+        waitsInAdventure(helper, Work.DIG, 0, ADVENTURE);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aBuildWaitsForASpectatorFromAdventure(GameTestHelper helper) {
+        waitsInAdventure(helper, Work.BUILD, 32, ADVENTURE, SPECTATOR);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aDigWaitsForASpectatorFromAdventure(GameTestHelper helper) {
+        waitsInAdventure(helper, Work.DIG, 0, ADVENTURE, SPECTATOR);
+    }
+
+    /** What was built is taken back when the owner may do that again, and not left standing for good. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void takingBackWaitsInAdventureToo(GameTestHelper helper) {
+        Trial trial = new Trial(helper, Work.BUILD, SURVIVAL, 32);
+        long[] since = {-1};
+        boolean[] over = {false};
+        helper.onEachTick(() -> {
+            if (over[0]) {
+                return;
+            }
+            if (since[0] < 0) {
+                if (trial.job.finished()) {
+                    // The wright flies home first.
+                    JobManager.control(trial.player(), trial.job.id(), BlueprintPayloads.JobControl.UNDO);
+                    if (trial.job.undoing()) {
+                        since[0] = helper.getTick();
+                        into(trial, ADVENTURE);
+                    }
+                }
+            } else if (since[0] + 80 == helper.getTick()) {
+                if (trial.done() != BLOCKS || !trial.job.undoing()) {
+                    over[0] = true;
+                    String state = trial.state();
+                    trial.close();
+                    helper.fail("In Adventure: " + state);
+                }
+                into(trial, SURVIVAL);
+            } else if (since[0] + 80 < helper.getTick() && !trial.job.undoing()) {
+                over[0] = true;
+                int left = trial.done();
+                int stones = trial.stones();
+                trial.close();
+                helper.assertTrue(left == 0 && stones == 32, left + " blocks stand, " + stones + " stones");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** A server that puts everyone in Spectator as they come: no change of mode is told, and the job is still free. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aCreativeOwnerPutInSpectatorAtTheDoorPaysNothing(GameTestHelper helper) {
+        forced(helper, CREATIVE, 0);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aSurvivalOwnerPutInSpectatorAtTheDoorPays(GameTestHelper helper) {
+        forced(helper, SURVIVAL, BLOCKS);
+    }
+
+    private static void forced(GameTestHelper helper, GameType start, int paid) {
+        boolean[] gone = {false};
+        run(helper, new Trial(helper, Work.BUILD, start, 32), BLOCKS, paid, (trial, done) -> {
+            if (!gone[0] && done >= 2) {
+                gone[0] = true;
+                // As the server does it at login: without the event for a change.
+                trial.player().gameMode.changeGameModeForPlayer(SPECTATOR);
+                trial.rejoin();
+                helper.assertTrue(trial.player().isSpectator() && EarlierMode.of(trial.player()) == start, "Came back from " + EarlierMode.of(trial.player()));
+            }
+        });
+    }
+
+    /** The player's own screens must know that the work is free. */
+    @GameTest(template = "test_empty")
+    public static void thePlayersGameIsToldThatWorkIsFree(GameTestHelper helper) {
+        for (GameType before : List.of(CREATIVE, SURVIVAL)) {
+            WrightsGameTestsSpectator.Guest guest = WrightsGameTestsSpectator.Guest.join(helper, before);
+            try {
+                guest.player().setGameMode(SPECTATOR);
+                helper.assertTrue(java.util.Objects.equals(told(guest), before == CREATIVE), before + ", then Spectator: " + told(guest));
+                var profile = guest.player().getGameProfile();
+                guest.leave();
+                guest = WrightsGameTestsSpectator.Guest.join(helper, profile);
+                helper.assertTrue(java.util.Objects.equals(told(guest), before == CREATIVE), before + ", back in Spectator: " + told(guest));
+            } finally {
+                guest.leave();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** What the player's game heard last, or null. */
+    private static Boolean told(WrightsGameTestsSpectator.Guest guest) {
+        guest.sent().runPendingTasks();
+        Boolean last = null;
+        for (Object message : guest.sent().outboundMessages()) {
+            if (message instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof BlueprintPayloads.EarlierCreative with) {
+                last = with.creative();
+            }
+        }
+        return last;
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 1200)

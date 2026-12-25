@@ -719,6 +719,12 @@ public final class CellPlacement {
         return level.mayInteract(player, pos) && !player.blockActionRestricted(level, pos, com.wrights.util.EarlierMode.of(player));
     }
 
+    /** False when the owner can change no block anywhere. In Adventure a tool in the hand can be made for some of them. */
+    static boolean ownerMayWork(ServerPlayer player) {
+        return !com.wrights.util.EarlierMode.of(player).isBlockPlacingRestricted() || player.mayBuild()
+                || player.getMainHandItem().has(net.minecraft.core.component.DataComponents.CAN_BREAK);
+    }
+
     static boolean mirrorPlace(BuildJob job) {
         return job != null && !job.mining() && !job.exchangeJob()
                 && com.wrights.blueprint.Mirror.marksBlocks(job.blueprintName());

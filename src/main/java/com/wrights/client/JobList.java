@@ -55,7 +55,7 @@ final class JobList {
             return held;
         }
         return job.queued() || held || switch (job.waitKind()) {
-            case BuildJob.WAIT_ITEMS, BuildJob.WAIT_ENERGY, BuildJob.WAIT_CREDITS, BuildJob.WAIT_FULL, BuildJob.WAIT_GROW -> true;
+            case BuildJob.WAIT_ITEMS, BuildJob.WAIT_ENERGY, BuildJob.WAIT_CREDITS, BuildJob.WAIT_FULL, BuildJob.WAIT_GROW, BuildJob.WAIT_ADVENTURE -> true;
             default -> false;
         };
     }

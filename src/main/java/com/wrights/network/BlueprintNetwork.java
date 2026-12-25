@@ -76,7 +76,8 @@ public final class BlueprintNetwork {
         // 16: The Machine role: a tagged machine is sent with its fuel list, and the list is edited from its settings.
         // 17: The Storage page is sent what waits at the port because no chest took it, and can ask to take it.
         // 19: Scanned ores are sent with their kind, and what the player can tell apart and looks for. The ore map.
-        PayloadRegistrar registrar = event.registrar("19");
+        // 20: A player in Spectator is told whether they came from Creative. A job can wait for an owner in Adventure.
+        PayloadRegistrar registrar = event.registrar("20");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -209,6 +210,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(OrePayloads.Sight.TYPE, OrePayloads.Sight.STREAM_CODEC, BlueprintNetwork::clientOreSight);
         registrar.playToClient(BlueprintPayloads.OreMarks.TYPE, BlueprintPayloads.OreMarks.STREAM_CODEC, BlueprintNetwork::clientOreMarks);
         registrar.playToClient(BlueprintPayloads.ResearchSync.TYPE, BlueprintPayloads.ResearchSync.STREAM_CODEC, BlueprintNetwork::clientResearch);
+        registrar.playToClient(BlueprintPayloads.EarlierCreative.TYPE, BlueprintPayloads.EarlierCreative.STREAM_CODEC, BlueprintNetwork::clientEarlierCreative);
         registrar.playToClient(BlueprintPayloads.CreditSync.TYPE, BlueprintPayloads.CreditSync.STREAM_CODEC, BlueprintNetwork::clientCredits);
         registrar.playToClient(BlueprintPayloads.JobSync.TYPE, BlueprintPayloads.JobSync.STREAM_CODEC, BlueprintNetwork::clientJobs);
         registrar.playToClient(BlueprintPayloads.WrightSpots.TYPE, BlueprintPayloads.WrightSpots.STREAM_CODEC, BlueprintNetwork::clientWrightSpots);
@@ -1029,6 +1031,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.research.Research.acceptClient(payload.mask(), payload.age()));
+    }
+
+    private static void clientEarlierCreative(BlueprintPayloads.EarlierCreative payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.util.EarlierMode.acceptClient(payload.creative()));
     }
 
     private static void clientCredits(BlueprintPayloads.CreditSync payload, IPayloadContext context) {

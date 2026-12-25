@@ -1514,6 +1514,18 @@ public final class BlueprintPayloads {
     }
 
     /** The player's job credits and the size of a full pool, in whole credits. A pool of 0 means credits are off. */
+    /** Whether the player's jobs would be free in Spectator, as they came there from Creative. */
+    public record EarlierCreative(boolean creative) implements CustomPacketPayload {
+        public static final Type<EarlierCreative> TYPE = payloadType("earlier_creative");
+        public static final StreamCodec<RegistryFriendlyByteBuf, EarlierCreative> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> buf.writeBoolean(value.creative), buf -> new EarlierCreative(buf.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record CreditSync(long amount, long pool) implements CustomPacketPayload {
         public static final Type<CreditSync> TYPE = payloadType("credit_sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, CreditSync> STREAM_CODEC = StreamCodec.of(
