@@ -26,6 +26,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlockEntities;
+import com.wrights.block.ModParticles;
 import com.wrights.menu.CrystalGeneratorMenu;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -64,6 +65,14 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     /** The second colour of the sparks under Resonance Overdrive: a small violet mote. */
     private static final net.minecraft.core.particles.DustParticleOptions OVERDRIVE_SPARK =
             new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.78F, 0.61F, 1.0F), 0.6F);
+    /** How likely a splinter comes loose from the crystal in a tick. */
+    private static final float SPLINTERS = 0.25F;
+    private static final float SPLINTERS_OVERDRIVE = 0.45F;
+    /** The crystal in model pixels: where it stands, how tall it is, how far its sides are from the middle, and where it narrows. */
+    private static final float CRYSTAL_FOOT = 11.6F;
+    private static final float CRYSTAL_TALL = 10.9F;
+    private static final float CRYSTAL_HALF = 2.3F;
+    private static final float CRYSTAL_NARROWS = 0.62F;
     private static final String OWNER = "Owner";
     private static final String ENERGY = "Energy";
     private static final String FUEL = "Fuel";
@@ -94,12 +103,15 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
     private int sinceLook;
     private long glowsUntil = Long.MIN_VALUE;
     private State state = State.NO_FUEL;
-    // What only the client keeps: how the crystal turns and glows.
+    // What only the client keeps: how the crystal and the ring turn, and how the crystal glows.
     private float spin;
     private float spinBefore;
     private float speed;
     private float glow;
     private float glowBefore;
+    private float ring;
+    private float ringBefore;
+    private float ringSpeed;
 
     public CrystalGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRYSTAL_GENERATOR.get(), pos, state);
@@ -212,9 +224,17 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         }
         glowBefore = glow;
         glow += ((lit ? 1.0F : 0.0F) - glow) * EASE * 2.0F;
+        ringSpeed = RingTurn.speed(ring, ringSpeed, lit, over, world.getGameTime());
+        ringBefore = ring;
+        ring += ringSpeed;
+        if (ring >= 360.0F) {
+            ring -= 360.0F;
+            ringBefore -= 360.0F;
+        }
         if (!lit) {
             return;
         }
+        splinter(world, pos, over);
         long now = world.getGameTime() + (pos.asLong() & 63);
         if (now % HUM_EVERY == 0) {
             world.playLocalSound(pos.getX() + 0.5, pos.getY() + CRYSTAL_HEIGHT, pos.getZ() + 0.5, SoundEvents.BEACON_AMBIENT, SoundSource.BLOCKS,
@@ -227,6 +247,25 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
             double z = pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.3;
             world.addParticle(over && random.nextBoolean() ? OVERDRIVE_SPARK : ParticleTypes.ELECTRIC_SPARK, x, y, z, 0.0, 0.01, 0.0);
         }
+    }
+
+    /** Now and then a splinter comes loose from the side of the burning crystal and drifts out and up. More under Resonance Overdrive. */
+    private void splinter(Level world, BlockPos pos, boolean over) {
+        var random = world.random;
+        if (random.nextFloat() >= (over ? SPLINTERS_OVERDRIVE : SPLINTERS)) {
+            return;
+        }
+        double angle = random.nextDouble() * Math.PI * 2.0;
+        double up = random.nextDouble();
+        double wide = (up < CRYSTAL_NARROWS ? CRYSTAL_HALF : CRYSTAL_HALF * (1.0 - 0.8 * (up - CRYSTAL_NARROWS) / (1.0 - CRYSTAL_NARROWS))) / 16.0;
+        double out = over ? 0.016 : 0.011;
+        world.addParticle(ModParticles.CRYSTAL_SPLINTER.get(), pos.getX() + 0.5 + Math.cos(angle) * wide, pos.getY() + (CRYSTAL_FOOT + 0.4 + up * (CRYSTAL_TALL - 0.6)) / 16.0,
+                pos.getZ() + 0.5 + Math.sin(angle) * wide, Math.cos(angle) * out, 0.008 + random.nextDouble() * 0.01, Math.sin(angle) * out);
+    }
+
+    /** Degrees the ring has turned round the crystal, the other way than the crystal turns. */
+    public float ring(float partialTick) {
+        return ringBefore + (ring - ringBefore) * partialTick;
     }
 
     /** Degrees the crystal has turned. */

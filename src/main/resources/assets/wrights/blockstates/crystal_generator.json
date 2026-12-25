@@ -11,57 +11,11 @@
   },
   {
    "when": {
-    "facing": "south",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "false"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_on"
-   }
-  },
-  {
-   "when": {
-    "facing": "south",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "true"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_over"
-   }
-  },
-  {
-   "when": {
     "facing": "west",
     "half": "lower"
    },
    "apply": {
     "model": "wrights:block/crystal_generator",
-    "y": 90
-   }
-  },
-  {
-   "when": {
-    "facing": "west",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "false"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_on",
-    "y": 90
-   }
-  },
-  {
-   "when": {
-    "facing": "west",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "true"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_over",
     "y": 90
    }
   },
@@ -77,59 +31,11 @@
   },
   {
    "when": {
-    "facing": "north",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "false"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_on",
-    "y": 180
-   }
-  },
-  {
-   "when": {
-    "facing": "north",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "true"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_over",
-    "y": 180
-   }
-  },
-  {
-   "when": {
     "facing": "east",
     "half": "lower"
    },
    "apply": {
     "model": "wrights:block/crystal_generator",
-    "y": 270
-   }
-  },
-  {
-   "when": {
-    "facing": "east",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "false"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_on",
-    "y": 270
-   }
-  },
-  {
-   "when": {
-    "facing": "east",
-    "half": "lower",
-    "lit": "true",
-    "overdrive": "true"
-   },
-   "apply": {
-    "model": "wrights:block/crystal_generator_over",
     "y": 270
    }
   }

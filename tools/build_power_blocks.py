@@ -193,8 +193,8 @@ def solar_panel(tier):
 
 
 def crystal_generator():
-    """Two blocks high. The lower block draws all of it; the upper block is there to keep the room. The game turns the crystal
-    and draws the plasma inside the ring."""
+    """Two blocks high. The lower block draws all that stands still; the upper block is there to keep the room. The game turns
+    the ring and the crystal, and draws the plasma, the lasers and the lit faces of the ring."""
     name = "crystal_generator"
     source = load(name)
     P = name + "_"
@@ -203,41 +203,45 @@ def crystal_generator():
     save(picture(source, name + "_over.png"), name, "over", frametime=2)
     path = f"wrights:block/{name}/"
     keys = {0: "#body", 1: "#line", 2: "#over", 3: "#crystal"}
-    glows = (P + "line_", P + "post_strip_")
+    glows = (P + "line_", P + "post_strip_", P + "claw_strip_")
     lit = [e for e in source["elements"] if e["name"].startswith(P + "lines_lit_")]
     over = [e for e in source["elements"] if e["name"].startswith(P + "lines_over_")]
     crystal = [e for e in source["elements"] if e["name"].startswith(P + "crystal_")]
-    rest = [e for e in source["elements"] if e not in lit and e not in over and e not in crystal]
+    ring = [e for e in source["elements"] if e["name"].startswith((P + "ring_", P + "panel_"))]
+    rest = [e for e in source["elements"] if e not in lit and e not in over and e not in crystal and e not in ring]
     # Lit: the inner face of each of the ring's sixteen pieces, and its four panels.
-    if len(lit) != 20 or len(over) != 20 or len(crystal) != 22:
-        sys.exit(f"{name}: {len(lit)} lit lines, {len(over)} overdrive lines and {len(crystal)} crystal parts")
+    if len(lit) != 20 or len(over) != 20 or len(crystal) != 22 or len(ring) != 20:
+        sys.exit(f"{name}: {len(lit)} lit lines, {len(over)} overdrive lines, {len(crystal)} crystal parts and {len(ring)} of the ring")
     body = {"body": path + "body", "particle": path + "body"}
     still = [element(e, keys, e["name"].startswith(glows)) for e in rest]
+    turning = [element(e, keys, False) for e in ring]
     block = ASSETS / "models" / "block"
+    part = ASSETS / "models" / "part"
     write(block / f"{name}.json", model(body, still))
-    write(block / f"{name}_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in lit], parent=None))
-    write(block / f"{name}_over.json", model({"over": path + "over", "particle": path + "over"}, [element(e, keys, True) for e in over], parent=None))
+    # The ring turns, so the game draws it and what is lit on it: three parts for the renderer.
+    write(part / f"{name}_ring.json", {"textures": body, "elements": turning})
+    write(part / f"{name}_ring_on.json", {"textures": {"line": path + "line", "particle": path + "line"}, "elements": [element(e, keys, True) for e in lit]})
+    write(part / f"{name}_ring_over.json", {"textures": {"over": path + "over", "particle": path + "over"}, "elements": [element(e, keys, True) for e in over]})
+    for gone in ("_on", "_over"):
+        (block / f"{name}{gone}.json").unlink(missing_ok=True)
     # The crystal by itself, for the renderer, and with the rest for the item. It has the shape of the Crystal Grower's finished
     # crystal, the mod's own crystal shape, and the Resonance Crystal's picture, which the game already has.
     if source["textures"][3]["name"] != "resonance_crystal.png":
         sys.exit(f"{name}: the fourth picture is not the Resonance Crystal's")
     shards = [element(e, keys, False) for e in crystal]
     gem = "wrights:item/part/resonance_crystal"
-    write(ASSETS / "models" / "part" / f"{name}_crystal.json", {"textures": {"crystal": gem, "particle": gem}, "elements": shards})
+    write(part / f"{name}_crystal.json", {"textures": {"crystal": gem, "particle": gem}, "elements": shards})
     small = lambda scale, y=0, turn=(0, 0, 0): {"rotation": list(turn), "translation": [0, y, 0], "scale": [scale] * 3}
-    write(ASSETS / "models" / "item" / f"{name}.json", model({**body, "crystal": gem}, still + shards, display={
+    write(ASSETS / "models" / "item" / f"{name}.json", model({**body, "crystal": gem}, still + turning + shards, display={
         "gui": small(0.4, -3.75, (30, 225, 0)), "ground": small(0.2, 1), "fixed": small(0.36, -3.5), "head": small(0.5, 4),
         "thirdperson_righthand": small(0.25, 0.5, (75, 45, 0)), "thirdperson_lefthand": small(0.25, 0.5, (75, 45, 0)),
         "firstperson_righthand": small(0.3, 0, (0, 45, 0)), "firstperson_lefthand": small(0.3, 0, (0, 225, 0))}))
     parts = []
     for facing, y in FACINGS:
         turn = {"y": y} if y else {}
-        lower = {"facing": facing, "half": "lower"}
-        parts.append({"when": lower, "apply": {"model": f"wrights:block/{name}", **turn}})
-        parts.append({"when": {**lower, "lit": "true", "overdrive": "false"}, "apply": {"model": f"wrights:block/{name}_on", **turn}})
-        parts.append({"when": {**lower, "lit": "true", "overdrive": "true"}, "apply": {"model": f"wrights:block/{name}_over", **turn}})
+        parts.append({"when": {"facing": facing, "half": "lower"}, "apply": {"model": f"wrights:block/{name}", **turn}})
     write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
-    print(f"{name}: {len(still)} parts at rest, {len(lit)} lines, {len(crystal)} of the crystal")
+    print(f"{name}: {len(still)} parts at rest, {len(ring)} of the ring, {len(lit)} lines, {len(crystal)} of the crystal")
 
 
 def beam_link():

@@ -52,6 +52,10 @@ public final class PartModels {
 
     /** The crystal that floats in a Crystal Generator's ring, where it stands over the block. */
     public static final ModelResourceLocation CRYSTAL_GENERATOR_CRYSTAL = id("crystal_generator_crystal");
+    /** The ring that turns round it, and the lit faces of that ring while it burns and under Resonance Overdrive. */
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_RING = id("crystal_generator_ring");
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_ON = id("crystal_generator_ring_on");
+    public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_OVER = id("crystal_generator_ring_over");
 
     public static final List<ModelResourceLocation> ALL = all();
 
@@ -95,7 +99,8 @@ public final class PartModels {
     }
 
     private static List<ModelResourceLocation> all() {
-        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL));
+        List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL,
+                CRYSTAL_GENERATOR_RING, CRYSTAL_GENERATOR_RING_ON, CRYSTAL_GENERATOR_RING_OVER));
         ids.addAll(PACK_CELLS);
         ids.addAll(PORT_BARS);
         ids.addAll(PORT_IRIS);

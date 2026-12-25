@@ -1,13 +1,11 @@
 {
- "render_type": "minecraft:cutout",
- "ambientocclusion": false,
  "textures": {
-  "line": "wrights:block/crystal_generator/line",
-  "particle": "wrights:block/crystal_generator/line"
+  "over": "wrights:block/crystal_generator/over",
+  "particle": "wrights:block/crystal_generator/over"
  },
  "elements": [
   {
-   "name": "crystal_generator_lines_lit_0",
+   "name": "crystal_generator_lines_over_0",
    "from": [
     13.17,
     15.65,
@@ -26,7 +24,7 @@
       16,
       2
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -35,14 +33,14 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_panel_1",
+   "name": "crystal_generator_lines_over_panel_1",
    "from": [
     15.58,
     14.88,
     6.88
    ],
    "to": [
-    16.62,
+    16.52,
     19.12,
     9.12
    ],
@@ -54,7 +52,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -67,7 +65,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -80,7 +78,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -93,7 +91,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -106,7 +104,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -115,7 +113,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_1",
+   "name": "crystal_generator_lines_over_1",
    "from": [
     13.17,
     15.65,
@@ -143,7 +141,7 @@
       16,
       4
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -152,7 +150,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_2",
+   "name": "crystal_generator_lines_over_2",
    "from": [
     13.17,
     15.65,
@@ -180,7 +178,7 @@
       16,
       6
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -189,7 +187,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_3",
+   "name": "crystal_generator_lines_over_3",
    "from": [
     6.9657,
     15.65,
@@ -217,7 +215,7 @@
       16,
       8
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -226,7 +224,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_4",
+   "name": "crystal_generator_lines_over_4",
    "from": [
     6.9657,
     15.65,
@@ -245,7 +243,7 @@
       16,
       10
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -254,7 +252,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_panel_2",
+   "name": "crystal_generator_lines_over_panel_2",
    "from": [
     6.88,
     14.88,
@@ -263,7 +261,7 @@
    "to": [
     9.12,
     19.12,
-    16.62
+    16.52
    ],
    "faces": {
     "east": {
@@ -273,7 +271,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -286,7 +284,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -299,7 +297,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -312,7 +310,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -325,7 +323,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -334,7 +332,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_5",
+   "name": "crystal_generator_lines_over_5",
    "from": [
     6.9657,
     15.65,
@@ -362,7 +360,7 @@
       16,
       12
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -371,7 +369,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_6",
+   "name": "crystal_generator_lines_over_6",
    "from": [
     6.9657,
     15.65,
@@ -399,7 +397,7 @@
       16,
       14
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -408,7 +406,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_7",
+   "name": "crystal_generator_lines_over_7",
    "from": [
     2.75,
     15.65,
@@ -436,7 +434,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -445,7 +443,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_8",
+   "name": "crystal_generator_lines_over_8",
    "from": [
     2.75,
     15.65,
@@ -464,7 +462,7 @@
       16,
       2
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -473,9 +471,9 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_panel_3",
+   "name": "crystal_generator_lines_over_panel_3",
    "from": [
-    -0.62,
+    -0.52,
     14.88,
     6.88
    ],
@@ -492,7 +490,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -505,7 +503,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -518,7 +516,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -531,7 +529,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -544,7 +542,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -553,7 +551,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_9",
+   "name": "crystal_generator_lines_over_9",
    "from": [
     2.75,
     15.65,
@@ -581,7 +579,7 @@
       16,
       4
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -590,7 +588,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_10",
+   "name": "crystal_generator_lines_over_10",
    "from": [
     2.75,
     15.65,
@@ -618,7 +616,7 @@
       16,
       6
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -627,7 +625,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_11",
+   "name": "crystal_generator_lines_over_11",
    "from": [
     6.9657,
     15.65,
@@ -655,7 +653,7 @@
       16,
       8
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -664,7 +662,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_12",
+   "name": "crystal_generator_lines_over_12",
    "from": [
     6.9657,
     15.65,
@@ -683,7 +681,7 @@
       16,
       10
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -692,11 +690,11 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_panel_4",
+   "name": "crystal_generator_lines_over_panel_4",
    "from": [
     6.88,
     14.88,
-    -0.62
+    -0.52
    ],
    "to": [
     9.12,
@@ -711,7 +709,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -724,7 +722,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -737,7 +735,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -750,7 +748,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -763,7 +761,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -772,7 +770,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_13",
+   "name": "crystal_generator_lines_over_13",
    "from": [
     6.9657,
     15.65,
@@ -800,7 +798,7 @@
       16,
       12
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -809,7 +807,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_14",
+   "name": "crystal_generator_lines_over_14",
    "from": [
     6.9657,
     15.65,
@@ -837,7 +835,7 @@
       16,
       14
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15
@@ -846,7 +844,7 @@
    }
   },
   {
-   "name": "crystal_generator_lines_lit_15",
+   "name": "crystal_generator_lines_over_15",
    "from": [
     13.17,
     15.65,
@@ -874,7 +872,7 @@
       16,
       16
      ],
-     "texture": "#line",
+     "texture": "#over",
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15

@@ -4,23 +4,35 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.client.model.data.ModelData;
+
+import org.joml.Vector3f;
 
 import com.wrights.power.CrystalGeneratorBlock;
 import com.wrights.power.CrystalGeneratorBlockEntity;
 
 /**
- * What moves on a Crystal Generator: the crystal in the middle of its flat ring, and the plasma round it. Still and dim while
- * nothing burns. While it does the crystal turns and glows, a ring of violet plasma runs round it inside the ring, and four thin
- * bars of light reach in to the crystal. Stronger and faster under Resonance Overdrive.
+ * What moves on a Crystal Generator: the crystal, the flat ring round it, and the light. Still and dim while nothing burns. While
+ * it does the crystal turns and glows, the ring turns the other way round it with its inner face lit, a ring of violet plasma
+ * runs inside it, four thin bars of light reach in to the crystal, and each of the four claws over it shoots a thin violet laser
+ * down on it, as the Crystal Grower's. Stronger and faster under Resonance Overdrive.
  */
 public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGeneratorBlockEntity> {
     private static final int VIOLET = 0xC79BFF;
@@ -41,6 +53,19 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
     private static final float BAR_HALF = 0.125F / 16.0F;
     private static final int PLASMA_PIECES = 32;
     private static final float BOB = 0.035F;
+    // The lasers, in model pixels from the middle. They have the Crystal Grower's colours and build.
+    private static final int LASER = 0xA050FF;
+    private static final int LASER_LIGHT = 0xE0C4FF;
+    private static final int PURE_WHITE = 0xFFFFFF;
+    /** Where a laser leaves the gold tip of its claw, and where it meets the crystal. */
+    private static final float LASER_FROM_OUT = 2.5F;
+    private static final float LASER_FROM_Y = 24.25F;
+    private static final float LASER_TO_OUT = 1.45F;
+    private static final float LASER_TO_Y = 19.7F;
+    /** Ticks between two pulses down a laser. */
+    private static final float PULSE_EVERY = 26.0F;
+    private static final float PULSE_EVERY_OVERDRIVE = 13.0F;
+    private static final Direction[] SIDES = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null};
 
     public CrystalGeneratorRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -62,8 +87,18 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         pose.translate(0.5F, 0.0F, 0.5F);
         pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(CrystalGeneratorBlock.FACING).toYRot()));
 
-        // The crystal: lit by the world while it is still, by itself while it burns.
+        // The ring: it turns the other way than the crystal, lit by the world, its inner face and panels by themselves.
         int around = LevelRenderer.getLightColor(generator.getLevel(), generator.getBlockPos().above());
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(-generator.ring(partialTick)));
+        pose.translate(-0.5F, 0.0F, -0.5F);
+        shaded(pose, buffers, PartModels.CRYSTAL_GENERATOR_RING, around);
+        if (state.getValue(CrystalGeneratorBlock.LIT)) {
+            PartModels.render(pose, buffers, over ? PartModels.CRYSTAL_GENERATOR_RING_OVER : PartModels.CRYSTAL_GENERATOR_RING_ON, PartModels.FULL_BRIGHT, 0xFFFFFFFF);
+        }
+        pose.popPose();
+
+        // The crystal: lit by the world while it is still, by itself while it burns.
         pose.pushPose();
         pose.translate(0.0F, bob, 0.0F);
         pose.mulPose(Axis.YP.rotationDegrees(generator.spin(partialTick)));
@@ -82,6 +117,7 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
 
         if (glow > 0.01F) {
             VertexConsumer out = buffers.getBuffer(RenderType.lightning());
+            lasers(out, pose, now, glow, over, bob * 16.0F, Minecraft.getInstance().gameRenderer.getMainCamera());
             pose.translate(0.0F, PLASMA_HEIGHT, 0.0F);
             float strong = over ? 1.3F : 1.0F;
             // The plasma runs round: a wave of light goes along it.
@@ -98,6 +134,126 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
                 bar(out, pose, BAR_HALF * strong, argb(0.85F * strength, WHITE));
                 pose.popPose();
             }
+        }
+        pose.popPose();
+    }
+
+    /**
+     * A part that turns, drawn with the light and shade a block has: full from above, less on its sides, least from below,
+     * going smoothly from one to the next as it turns.
+     */
+    private static void shaded(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int light) {
+        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
+        VertexConsumer out = buffers.getBuffer(Sheets.cutoutBlockSheet());
+        var at = pose.last();
+        RandomSource random = RandomSource.create(42L);
+        Vector3f normal = new Vector3f();
+        Vector3f edge = new Vector3f();
+        for (Direction side : SIDES) {
+            random.setSeed(42L);
+            for (BakedQuad quad : model.getQuads(null, side, random, ModelData.EMPTY, null)) {
+                int[] v = quad.getVertices();
+                int step = v.length / 4;
+                float x = Float.intBitsToFloat(v[0]);
+                float y = Float.intBitsToFloat(v[1]);
+                float z = Float.intBitsToFloat(v[2]);
+                normal.set(Float.intBitsToFloat(v[step]) - x, Float.intBitsToFloat(v[step + 1]) - y, Float.intBitsToFloat(v[step + 2]) - z);
+                edge.set(Float.intBitsToFloat(v[3 * step]) - x, Float.intBitsToFloat(v[3 * step + 1]) - y, Float.intBitsToFloat(v[3 * step + 2]) - z);
+                normal.cross(edge);
+                at.normal().transform(normal);
+                float shade = 1.0F;
+                if (normal.lengthSquared() > 1.0E-12F) {
+                    normal.normalize();
+                    shade = 0.6F * normal.x * normal.x + 0.8F * normal.z * normal.z + (normal.y > 0.0F ? 1.0F : 0.5F) * normal.y * normal.y;
+                }
+                out.putBulkData(at, quad, shade, shade, shade, 1.0F, light, OverlayTexture.NO_OVERLAY);
+            }
+        }
+    }
+
+    /**
+     * A thin laser from the gold tip of each claw down to the upper part of the crystal: a bright core in a soft glow that
+     * flickers, a pulse that runs down it, and a small bright spot where it lands. {@code pose} is in the middle of the block.
+     *
+     * @param lift how far the crystal has risen, in model pixels
+     */
+    private static void lasers(VertexConsumer out, PoseStack pose, double now, float glow, boolean over, float lift, Camera camera) {
+        float toY = LASER_TO_Y + lift;
+        float wide = over ? 1.4F : 1.0F;
+        float every = over ? PULSE_EVERY_OVERDRIVE : PULSE_EVERY;
+        pose.pushPose();
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        for (int claw = 0; claw < 4; claw++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(45.0F + claw * 90.0F));
+            float flicker = 0.78F + 0.14F * Mth.sin((float) (now % 31.0) / 31.0F * Mth.TWO_PI + claw * 1.6F)
+                    + 0.08F * Mth.sin((float) (now * (over ? 2.3 : 1.3)) + claw * 2.9F);
+            float pulse = (float) ((now + claw * every / 4.0F) % every) / every * 1.6F;
+            float strength = glow * Math.min(1.0F, (over ? 0.72F : 0.55F) * flicker + (pulse < 1.0F ? 0.15F : 0.0F));
+            line(out, pose, 0.0F, 1.0F, toY, 0.07F * wide, argb(strength, LASER_LIGHT), argb(strength * 0.85F, LASER_LIGHT));
+            line(out, pose, 0.0F, 1.0F, toY, 0.26F * wide, argb(strength * 0.55F, LASER), argb(strength * 0.4F, LASER));
+            if (pulse < 1.0F) {
+                float tail = Math.max(0.0F, pulse - 0.3F);
+                float head = Math.min(1.0F, pulse + 0.08F);
+                line(out, pose, tail, head, toY, 0.11F * wide, argb(0.0F, LASER), argb(glow, PURE_WHITE));
+                line(out, pose, tail, head, toY, 0.34F * wide, argb(0.0F, LASER), argb(0.7F * glow, LASER));
+            }
+            // Where it lands: brighter for a moment as a pulse arrives.
+            float landed = pulse >= 1.0F ? Math.max(0.0F, 1.0F - (pulse - 1.0F) / 0.35F) : 0.0F;
+            float spot = glow * Math.min(1.0F, (over ? 0.55F : 0.4F) * flicker + 0.6F * landed);
+            dot(out, pose, LASER_TO_OUT + 0.12F, toY, (0.5F + 0.5F * landed) * wide, argb(spot, LASER_LIGHT), camera);
+            dot(out, pose, LASER_TO_OUT + 0.12F, toY, (1.0F + 0.6F * landed) * wide, argb(spot * 0.5F, LASER), camera);
+            dot(out, pose, LASER_FROM_OUT, LASER_FROM_Y, 0.42F * wide, argb(strength * 0.9F, LASER_LIGHT), camera);
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    /** Two crossed strips along a laser, from {@code a} to {@code b} of its length, seen from both sides. The laser lies over +x. */
+    private static void line(VertexConsumer out, PoseStack pose, float a, float b, float toY, float half, int from, int to) {
+        float x0 = Mth.lerp(a, LASER_FROM_OUT, LASER_TO_OUT);
+        float y0 = Mth.lerp(a, LASER_FROM_Y, toY);
+        float x1 = Mth.lerp(b, LASER_FROM_OUT, LASER_TO_OUT);
+        float y1 = Mth.lerp(b, LASER_FROM_Y, toY);
+        float dx = LASER_TO_OUT - LASER_FROM_OUT;
+        float dy = toY - LASER_FROM_Y;
+        float length = Mth.sqrt(dx * dx + dy * dy);
+        float acrossX = -dy / length * half;
+        float acrossY = dx / length * half;
+        both(out, pose, x0, y0, -half, x0, y0, half, x1, y1, half, x1, y1, -half, from, to);
+        both(out, pose, x0 - acrossX, y0 - acrossY, 0.0F, x0 + acrossX, y0 + acrossY, 0.0F, x1 + acrossX, y1 + acrossY, 0.0F, x1 - acrossX, y1 - acrossY, 0.0F, from, to);
+    }
+
+    private static void both(VertexConsumer out, PoseStack pose, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz,
+            float dx, float dy, float dz, int from, int to) {
+        var at = pose.last();
+        out.addVertex(at, ax, ay, az).setColor(from);
+        out.addVertex(at, bx, by, bz).setColor(from);
+        out.addVertex(at, cx, cy, cz).setColor(to);
+        out.addVertex(at, dx, dy, dz).setColor(to);
+        out.addVertex(at, dx, dy, dz).setColor(to);
+        out.addVertex(at, cx, cy, cz).setColor(to);
+        out.addVertex(at, bx, by, bz).setColor(from);
+        out.addVertex(at, ax, ay, az).setColor(from);
+    }
+
+    /** A soft round spot turned to the player, bright in the middle and gone at its edge. */
+    private static void dot(VertexConsumer out, PoseStack pose, float x, float y, float size, int color, Camera camera) {
+        pose.pushPose();
+        pose.translate(x, y, 0.0F);
+        // The block is turned already, so take that turn out first.
+        pose.mulPose(pose.last().pose().getNormalizedRotation(new org.joml.Quaternionf()).conjugate());
+        pose.mulPose(camera.rotation());
+        var at = pose.last();
+        int clear = color & 0xFFFFFF;
+        for (int i = 0; i < 8; i += 2) {
+            float a = Mth.TWO_PI * i / 8;
+            float b = a + Mth.TWO_PI / 8;
+            float c = b + Mth.TWO_PI / 8;
+            out.addVertex(at, 0.0F, 0.0F, 0.0F).setColor(color);
+            out.addVertex(at, size * Mth.cos(a), size * Mth.sin(a), 0.0F).setColor(clear);
+            out.addVertex(at, size * Mth.cos(b), size * Mth.sin(b), 0.0F).setColor(clear);
+            out.addVertex(at, size * Mth.cos(c), size * Mth.sin(c), 0.0F).setColor(clear);
         }
         pose.popPose();
     }
@@ -184,9 +340,9 @@ public class CrystalGeneratorRenderer implements BlockEntityRenderer<CrystalGene
         return Math.round(255.0F * Mth.clamp(alpha, 0.0F, 1.0F)) << 24 | rgb;
     }
 
-    /** It reaches a block above the one that holds it. */
+    /** It reaches a block above the one that holds it, and the panels of the ring a little past its sides. */
     @Override
     public AABB getRenderBoundingBox(CrystalGeneratorBlockEntity generator) {
-        return new AABB(generator.getBlockPos()).expandTowards(0.0, 1.0, 0.0);
+        return new AABB(generator.getBlockPos()).expandTowards(0.0, 1.0, 0.0).inflate(0.0625, 0.0, 0.0625);
     }
 }

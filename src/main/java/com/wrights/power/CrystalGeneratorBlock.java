@@ -44,8 +44,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import com.wrights.block.ModBlockEntities;
 
 /**
- * The late generator: a broad ring lying flat over a foot, two blocks high, that burns raw amethyst into Forge Energy round a
- * crystal that stands in its middle. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
+ * The late generator: a broad ring that turns, lying flat over a foot, two blocks high, that burns raw amethyst into Forge Energy
+ * round a crystal that stands in its middle. Four claws stand still round the ring and reach in over the crystal. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
  * power on to the lower one.
  */
 public class CrystalGeneratorBlock extends BaseEntityBlock {
@@ -57,13 +57,27 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
     /** Whether its owner has the Resonance Overdrive research. */
     public static final BooleanProperty OVERDRIVE = BooleanProperty.create("overdrive");
 
-    // One shape for both blocks, so it outlines and collides as one machine: the foot, the pedestal, the four posts, the ring,
-    // the four arms and the lid.
-    private static final VoxelShape SHAPE = Shapes.or(Block.box(0.3, 0, 0.3, 15.7, 4.2, 15.7), Block.box(3.5, 4.2, 3.5, 12.5, 6.6, 12.5), Block.box(5.5, 6.6, 5.5, 10.5, 11.6, 10.5),
-            Block.box(11.5, 4.2, 11.5, 13.3, 15.4, 13.3), Block.box(2.7, 4.2, 11.5, 4.5, 15.4, 13.3), Block.box(11.5, 4.2, 2.7, 13.3, 15.4, 4.5), Block.box(2.7, 4.2, 2.7, 4.5, 15.4, 4.5),
-            Block.box(0, 15.4, 0, 16, 18.6, 16),
-            Block.box(13.8, 18.6, 7.3, 15, 25.6, 8.7), Block.box(1, 18.6, 7.3, 2.2, 25.6, 8.7), Block.box(7.3, 18.6, 13.8, 8.7, 25.6, 15), Block.box(7.3, 18.6, 1, 8.7, 25.6, 2.2),
-            Block.box(2.2, 24.4, 7.3, 13.8, 25.6, 8.7), Block.box(7.3, 24.4, 2.2, 8.7, 25.6, 13.8), Block.box(4.8, 25, 4.8, 11.2, 27, 11.2)).optimize();
+    // One shape for both blocks, so it outlines and collides as one machine: the foot, the pedestal, the room the ring turns in,
+    // the lid, and a claw in each corner.
+    private static final VoxelShape SHAPE = shape();
+
+    private static VoxelShape shape() {
+        VoxelShape shape = Shapes.or(Block.box(0.3, 0, 0.3, 15.7, 4.2, 15.7), Block.box(3.5, 4.2, 3.5, 12.5, 6.6, 12.5), Block.box(5.5, 6.6, 5.5, 10.5, 11.6, 10.5),
+                Block.box(0, 15.4, 0, 16, 18.6, 16), Block.box(4.8, 25, 4.8, 11.2, 27, 11.2));
+        for (int corner = 0; corner < 4; corner++) {
+            boolean east = corner % 2 == 0;
+            boolean south = corner < 2;
+            // A claw as it is toward the east and south corner: the post, the bracket out under the ring, the upright outside the
+            // ring, and the arm in over the crystal in two steps.
+            double[][] boxes = {{11.5, 4.2, 13.3, 15.2}, {13.0, 11.6, 14.4, 13.0}, {14.2, 11.6, 15.9, 25.6}, {12.2, 24.4, 14.4, 25.6}, {10.2, 24.4, 12.4, 25.6}};
+            for (double[] box : boxes) {
+                double x0 = east ? box[0] : 16 - box[2];
+                double z0 = south ? box[0] : 16 - box[2];
+                shape = Shapes.or(shape, Block.box(x0, box[1], z0, x0 + box[2] - box[0], box[3], z0 + box[2] - box[0]));
+            }
+        }
+        return shape.optimize();
+    }
 
     public CrystalGeneratorBlock(Properties properties) {
         super(properties.strength(4.0F, 9.0F).sound(SoundType.METAL).mapColor(MapColor.COLOR_PURPLE).noOcclusion().requiresCorrectToolForDrops()
