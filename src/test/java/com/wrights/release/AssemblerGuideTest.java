@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** What the help says about the Components tab is what the recipe files say. */
+/** What the help says about building parts and materials is what the recipe files say. */
 class AssemblerGuideTest {
     private static final Set<String> MORE = Set.of("copper_plating", "iron_plating", "gold_plating", "lift_coil", "swarm_thread");
 
@@ -153,11 +153,12 @@ class AssemblerGuideTest {
     }
 
     @Test
-    void theTabHasOneNameEverywhere() {
+    void theTabsHaveOneNameEverywhere() {
         String tab = lang.get("screen.wrights.make_tab_make").getAsString();
-        assertEquals(tab, lang.get("screen.wrights.advanced_components").getAsString());
-        for (String key : List.of("p_make", "p_advanced")) {
-            assertTrue(help(key).contains(tab + " tab"), key);
+        assertTrue(help("p_make").contains("The Basic Assembler has a " + tab + " tab"));
+        for (String name : List.of("build", "storage")) {
+            String advanced = lang.get("screen.wrights.advanced_" + name).getAsString();
+            assertTrue(help("p_advanced").contains(advanced + " tab"), name);
         }
         for (String how : new ArrayList<>(List.of("made_in_", "can_be_made_in_", "more_in_"))) {
             assertTrue(lang.has("item.wrights." + how + "basic") && lang.has("item.wrights." + how + "advanced"), how);

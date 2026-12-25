@@ -686,6 +686,192 @@ public final class WrightsGameTestsChain {
         });
     }
 
+    /** Put all in goes by the rules of Shift-click, but leaves the hotbar and the wrights. */
+    @GameTest(template = "test_empty")
+    public static void putAllInMovesWhatBelongsThere(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            var bag = player.getInventory();
+            var material = new ItemStack(assembler.supplies().belongs(0), 7);
+            bag.setItem(0, new ItemStack(PartSlot.CORE.item(2), 2));
+            bag.setItem(9, new ItemStack(PartSlot.CORE.item(2), 3));
+            bag.setItem(10, material.copy());
+            bag.setItem(11, new ItemStack(Items.STICK, 5));
+            bag.setItem(12, WrightItem.stack(whole(2), "Berta", 1));
+            bag.setItem(35, new ItemStack(PartSlot.ROTOR.item(3), 4));
+            var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, bag, player);
+            helper.assertTrue(menu.canPutAllIn() && menu.clickMenuButton(player, AdvancedAssemblerMenu.putAllIn()), "Nothing was put in");
+            helper.assertTrue(menu.inStock(PartSlot.CORE, 2) == 3 && menu.inStock(PartSlot.ROTOR, 3) == 4 && menu.inStock(material.getItem()) == 7, "Not all of it is in the assembler");
+            helper.assertTrue(bag.getItem(9).isEmpty() && bag.getItem(10).isEmpty() && bag.getItem(35).isEmpty(), "It is in the inventory too");
+            helper.assertTrue(bag.getItem(0).getCount() == 2, "It took from the hotbar");
+            helper.assertTrue(bag.getItem(11).getCount() == 5 && "Berta".equals(WrightItem.nameOf(bag.getItem(12))) && assembler.wrights().getStackInSlot(0).isEmpty(), "It took what it should leave");
+            helper.assertFalse(menu.canPutAllIn() || menu.clickMenuButton(player, AdvancedAssemblerMenu.putAllIn()), "There is more to put in");
+        });
+    }
+
+    /** What there is no room for stays with the player. */
+    @GameTest(template = "test_empty")
+    public static void putAllInLosesNothingWhenItIsFull(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            Item core = PartSlot.CORE.item(2);
+            int most = new ItemStack(core).getMaxStackSize();
+            assembler.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.CORE, 2), new ItemStack(core, most - 1));
+            player.getInventory().setItem(20, new ItemStack(core, 3));
+            player.getInventory().setItem(21, new ItemStack(core, 2));
+            var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, player.getInventory(), player);
+            menu.clickMenuButton(player, AdvancedAssemblerMenu.putAllIn());
+            helper.assertTrue(menu.inStock(core) == most && player.getInventory().countItem(core) == 4, "In it " + menu.inStock(core) + ", left " + player.getInventory().countItem(core));
+        });
+    }
+
+    /** Every slot almost full, in Creative too: what fits goes in, the rest stays, and the number of each item is as before. */
+    @GameTest(template = "test_empty")
+    public static void putAllInKeepsTheCountWhenItIsNearlyFull(GameTestHelper helper) {
+        online(helper, player -> {
+            for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                player.setGameMode(mode);
+                var assembler = assembler(helper, player);
+                var bag = player.getInventory();
+                bag.clearContent();
+                Item material = assembler.supplies().belongs(0);
+                Item other = assembler.supplies().belongs(1);
+                Item rotor = PartSlot.ROTOR.item(3);
+                int most = new ItemStack(material).getMaxStackSize();
+                int full = new ItemStack(rotor).getMaxStackSize();
+                assembler.supplies().setStackInSlot(0, new ItemStack(material, most - 2));
+                assembler.supplies().setStackInSlot(1, new ItemStack(other, new ItemStack(other).getMaxStackSize()));
+                assembler.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(PartSlot.ROTOR, 3), new ItemStack(rotor, full - 1));
+                for (int slot = 0; slot < 36; slot++) {
+                    bag.setItem(slot, new ItemStack(slot % 3 == 0 ? material : slot % 3 == 1 ? other : rotor, 5));
+                }
+                // One with a name is another thing than the material, and would lose its name in there.
+                var named = new ItemStack(material, 3);
+                named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Mine"));
+                bag.setItem(35, named);
+                bag.setItem(34, WrightItem.stack(whole(3), "Berta", 1));
+                var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, bag, player);
+                int materials = menu.inStock(material) + bag.countItem(material);
+                int others = menu.inStock(other) + bag.countItem(other);
+                int rotors = menu.inStock(rotor) + bag.countItem(rotor);
+                helper.assertTrue(menu.clickMenuButton(player, AdvancedAssemblerMenu.putAllIn()), mode + ": nothing was put in");
+                helper.assertFalse(menu.clickMenuButton(player, AdvancedAssemblerMenu.putAllIn()), mode + ": more went in the second time");
+                helper.assertTrue(menu.inStock(material) == most && menu.inStock(rotor) == full, mode + ": it is not filled up");
+                helper.assertTrue(menu.inStock(material) + bag.countItem(material) == materials && menu.inStock(other) + bag.countItem(other) == others
+                        && menu.inStock(rotor) + bag.countItem(rotor) == rotors, mode + ": the number of items changed");
+                for (int slot = 0; slot < 9; slot++) {
+                    helper.assertTrue(bag.getItem(slot).getCount() == 5, mode + ": it took from the hotbar");
+                }
+                helper.assertTrue(ItemStack.matches(named, bag.getItem(35)) && bag.getItem(35).getCount() == 3 && "Berta".equals(WrightItem.nameOf(bag.getItem(34))), mode + ": it took what it should leave");
+            }
+            player.setGameMode(GameType.SURVIVAL);
+        });
+    }
+
+    /** In Creative the game's own way of giving throws away what does not fit. With a full inventory all stays where it was. */
+    @GameTest(template = "test_empty")
+    public static void nothingIsLostWhenTheInventoryIsFull(GameTestHelper helper) {
+        online(helper, player -> {
+            for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                player.setGameMode(mode);
+                var assembler = assembler(helper, player);
+                var bag = player.getInventory();
+                for (int slot = 0; slot < 36; slot++) {
+                    bag.setItem(slot, new ItemStack(Items.STICK, 64));
+                }
+                bag.setItem(20, WrightItem.stack(whole(2), "Berta", 1));
+                assembler.wrights().setStackInSlot(OUT, WrightItem.stack(whole(4), "Dora", 1));
+                var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, bag, player);
+                menu.quickMoveStack(player, AdvancedAssemblerMenu.wrightSlot(OUT));
+                helper.assertTrue("Dora".equals(WrightItem.nameOf(assembler.wrights().getStackInSlot(OUT))), mode + ": the finished wright is gone");
+                helper.assertTrue(menu.clickMenuButton(player, AdvancedAssemblerMenu.putWright(3)) && bag.getItem(20).isEmpty(), mode + ": it was not put in");
+                bag.setItem(20, new ItemStack(Items.STICK, 64));
+                menu.quickMoveStack(player, AdvancedAssemblerMenu.wrightSlot(0));
+                helper.assertTrue("Berta".equals(WrightItem.nameOf(assembler.wrights().getStackInSlot(0))), mode + ": the wright to upgrade is gone");
+                helper.assertTrue(bag.countItem(Items.STICK) == 36 * 64, mode + ": the inventory changed");
+            }
+            player.setGameMode(GameType.SURVIVAL);
+        });
+    }
+
+    /** The Build tab does not show the inventory, so a click on the empty slot takes the best wright for that tier out of it. */
+    @GameTest(template = "test_empty")
+    public static void aClickPutsTheBestWrightInToBeUpgraded(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            var bag = player.getInventory();
+            bag.setItem(3, WrightItem.stack(whole(1), "Anna", 1));
+            bag.setItem(14, WrightItem.stack(whole(2), "Berta", 1));
+            bag.setItem(15, WrightItem.stack(whole(4), "Carl", 1));
+            // A finished one in the assembler is not in the way.
+            assembler.wrights().setStackInSlot(OUT, WrightItem.stack(whole(2), "Dora", 1));
+            var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, bag, player);
+            helper.assertFalse(menu.clickMenuButton(player, AdvancedAssemblerMenu.putWright(1)), "Something becomes a Scout");
+            helper.assertTrue(menu.clickMenuButton(player, AdvancedAssemblerMenu.putWright(3)), "Nothing was put in");
+            helper.assertTrue("Berta".equals(WrightItem.nameOf(assembler.wrights().getStackInSlot(0))) && bag.getItem(14).isEmpty(), "Not the best one below a Vector");
+            helper.assertFalse(menu.clickMenuButton(player, AdvancedAssemblerMenu.putWright(5)), "It put one on top of another");
+            helper.assertTrue(bag.countItem(ModItems.WRIGHT.get()) == 2, "Wrights in the inventory: " + bag.countItem(ModItems.WRIGHT.get()));
+            menu.quickMoveStack(player, AdvancedAssemblerMenu.wrightSlot(0));
+            helper.assertTrue(assembler.wrights().getStackInSlot(0).isEmpty() && bag.countItem(ModItems.WRIGHT.get()) == 3, "It cannot be taken out");
+        });
+    }
+
+    /** One with mixed parts is made whole by the same slot, when there is no whole one. */
+    @GameTest(template = "test_empty")
+    public static void aClickAlsoPutsInAWrightWithMixedParts(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            player.getInventory().setItem(20, WrightItem.stack(new Loadout(2, 1, 2, 2), "Mixed", 1));
+            int target = AdvancedAssemblerBlockEntity.targetOf(player.getInventory().getItem(20));
+            helper.assertTrue(target == 2, "It becomes " + target);
+            var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, player.getInventory(), player);
+            helper.assertTrue(menu.clickMenuButton(player, AdvancedAssemblerMenu.putWright(3)) && "Mixed".equals(WrightItem.nameOf(assembler.wrights().getStackInSlot(0))), "Not put in");
+        });
+    }
+
+    /** Which slots are there on each tab. What is finished is on all of them. */
+    @GameTest(template = "test_empty")
+    public static void eachTabShowsItsOwnSlots(GameTestHelper helper) {
+        online(helper, player -> {
+            var menu = (AdvancedAssemblerMenu) assembler(helper, player).createMenu(1, player.getInventory(), player);
+            for (var shown : AdvancedAssemblerMenu.Shown.values()) {
+                menu.show(shown);
+                boolean storage = shown == AdvancedAssemblerMenu.Shown.STORAGE;
+                for (var slot : menu.slots) {
+                    int wright = slot.index - AdvancedAssemblerMenu.wrightSlot(0);
+                    boolean own = wright >= 0 && wright < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS;
+                    boolean material = slot.index >= AdvancedAssemblerBlockEntity.STOCK && wright < 0;
+                    boolean there = own ? wright > 0 || shown == AdvancedAssemblerMenu.Shown.WRIGHT
+                            : storage && (!material || menu.supplies().belongs(slot.index - AdvancedAssemblerBlockEntity.STOCK) != null);
+                    helper.assertTrue(slot.isActive() == there, "Slot " + slot.index + " on " + shown);
+                }
+            }
+        });
+    }
+
+    /** The window's size moves the slots, and turns the materials to other pages. They stay the same slots. */
+    @GameTest(template = "test_empty")
+    public static void slotsKeepTheirNumbersWhenTheyMove(GameTestHelper helper) {
+        online(helper, player -> {
+            var assembler = assembler(helper, player);
+            assembler.stock().setStackInSlot(3, new ItemStack(PartSlot.values()[0].item(4), 2));
+            var menu = (AdvancedAssemblerMenu) assembler.createMenu(1, player.getInventory(), player);
+            menu.show(AdvancedAssemblerMenu.Shown.STORAGE);
+            menu.place(slot -> 5 * slot, slot -> 7 * slot, 10);
+            for (int i = 0; i < menu.slots.size(); i++) {
+                var slot = menu.slots.get(i);
+                helper.assertTrue(slot.index == i && slot.x == 5 * i && slot.y == 7 * i, "Slot " + i + " is number " + slot.index);
+            }
+            helper.assertTrue(menu.slots.get(3).getItem().getCount() == 2, "The part is gone");
+            int first = AdvancedAssemblerBlockEntity.STOCK;
+            helper.assertTrue(menu.supplyPages() == Math.ceilDiv(menu.supplies().used(), 10) && menu.slots.get(first).isActive() && !menu.slots.get(first + 10).isActive(), "Not the first page");
+            menu.showSupplies(1);
+            helper.assertTrue(!menu.slots.get(first).isActive() && menu.slots.get(first + 10).isActive(), "Not the second page");
+            menu.place(slot -> 0, slot -> 0, 45);
+            helper.assertTrue(menu.supplyPage() == 0 && menu.slots.get(first).isActive(), "It shows a page that is gone");
+        });
+    }
+
     // ------------------------------------------------------------------ digital storage
 
     @GameTest(template = "test_empty", timeoutTicks = 700)

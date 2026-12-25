@@ -667,6 +667,16 @@ public class AdvancedAssemblerBlockEntity extends BlockEntity implements MenuPro
         return own >= 0 ? new Start(Place.INVENTORY, own, bag.apply(own).copyWithCount(1)) : new Start(Place.NEW, 0, ItemStack.EMPTY);
     }
 
+    /** Which of the player's slots has the best wright to put in for that tier: a whole one, or else one that is made whole first. Or -1. */
+    public static int toUpgrade(IntFunction<ItemStack> bag, int tier) {
+        int best = highest(0, BAG, bag, tier);
+        for (int slot = 0; slot < BAG && best < 0; slot++) {
+            int target = bag.apply(slot).getItem() instanceof WrightItem ? targetOf(bag.apply(slot)) : 0;
+            best = target > 0 && target <= tier ? slot : -1;
+        }
+        return best;
+    }
+
     /** The slot with the highest whole wright below that tier, or -1. */
     private static int highest(int from, int to, IntFunction<ItemStack> slots, int below) {
         int best = -1;

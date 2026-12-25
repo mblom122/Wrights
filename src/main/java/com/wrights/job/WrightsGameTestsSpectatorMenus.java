@@ -91,6 +91,10 @@ public final class WrightsGameTestsSpectatorMenus {
             button(helper, assembler, player, menu, AdvancedAssemblerMenu.order(1, 2), "order wrights");
             helper.assertTrue(assembler.orders().size() == 3, "In line are " + assembler.orders());
             button(helper, assembler, player, menu, AdvancedAssemblerMenu.cancel(2), "cancel an order");
+            player.getInventory().setItem(12, new ItemStack(PartSlot.CORE.item(2), 3));
+            button(helper, assembler, player, menu, AdvancedAssemblerMenu.putAllIn(), "put everything in");
+            player.getInventory().setItem(13, WrightItem.tierStack(1));
+            button(helper, assembler, player, menu, AdvancedAssemblerMenu.putWright(2), "put a wright in");
             run(assembler, MOVE + 10);
             helper.assertTrue(assembler.job() != null, "Nothing is being built");
             button(helper, assembler, player, menu, AdvancedAssemblerMenu.cancelJob(), "cancel the job");

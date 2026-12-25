@@ -1,6 +1,8 @@
 package com.wrights.menu;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntUnaryOperator;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -36,34 +38,9 @@ import com.wrights.storage.DigitalLink;
 
 /**
  * The Advanced Assembler's screen: its stock of parts, the wrights to upgrade and the finished ones. The queue and the
- * job the client reads from the block itself. Slots are placed from the corner of the screen's middle column.
+ * job the client reads from the block itself. Where a slot is follows the size of the window, so the screen says it, see {@link #place}.
  */
 public class AdvancedAssemblerMenu extends AbstractContainerMenu {
-    /** The middle column. */
-    public static final int WIDTH = 196;
-    public static final int HEIGHT = 250;
-    public static final int STOCK_X = 5;
-    public static final int STOCK_Y = 45;
-    public static final int STOCK_ROW = 19;
-    /** Between the two part types in a row. */
-    public static final int STOCK_GAP = 6;
-    /** The materials for components, in two rows. When there are more, they are on several pages. */
-    public static final int SUPPLY_X = 17;
-    public static final int SUPPLY_Y = 94;
-    public static final int SUPPLY_PAGE = 18;
-    /** The wright to upgrade and the finished ones, on the first page. */
-    public static final int WRIGHT_X = 56;
-    public static final int WRIGHT_Y = 46;
-    public static final int DONE_X = 105;
-    /** What else is finished, with the parts and materials. */
-    public static final int OUT_X = 98;
-    public static final int OUT_Y = 131;
-    public static final int INV_X = 17;
-    public static final int INV_Y = 152;
-    public static final int HOTBAR_Y = 210;
-    /** The part types of the stock in reading order: rotors and kits, cores and heads. */
-    private static final PartSlot[] ORDER = {PartSlot.ROTOR, PartSlot.CHASSIS, PartSlot.CORE, PartSlot.FABRICATOR};
-
     /** Button ids. First {@link #order} for each tier and count, then the job, the queue and the wrights that wait for their port. */
     private static final int CANCEL_JOB = WrightTier.APEX * AssemblyQueue.MAX;
     private static final int CANCEL = CANCEL_JOB + 1;
@@ -72,6 +49,9 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private static final int COMPONENT = TAKE + AssemblyQueue.MAX;
 
     /** Far above the others, which grow with the number of recipes. */
+    private static final int PUT_ALL = 1 << 19;
+    /** With the tier that the wright is to become. */
+    private static final int PUT_WRIGHT = PUT_ALL + 1;
     private static final int KEEP = 1 << 20;
     /** Batches that a click with Shift is for. */
     public static final int KEEP_MANY = 5;
@@ -102,6 +82,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private final Supplies supplies;
     private final ItemStackHandler wrights;
     private final Level level;
+    private final Inventory inventory;
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private final BlockPos pos;
@@ -113,13 +94,17 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private final List<AssemblerRecipe> recipes;
     /** Of each recipe what is kept in stock, on the server. */
     private List<Kept> kept = List.of();
-    /** Which slots are on screen: the parts and materials with the player's own, only the wrights, or none. */
+    /**
+     * What is on screen: a wright to build, with the slot it is upgraded from, a part to build, or the Storage tab with the parts,
+     * the materials and the player's own slots. What is finished is on all of them.
+     */
     public enum Shown {
-        PARTS, WRIGHTS, NONE
+        WRIGHT, PART, STORAGE
     }
 
-    /** Client side: which slots are on screen, and which page of the materials. */
-    private Shown shown = Shown.PARTS;
+    /** Client side: what is on screen, how many materials it has room for, and which page of them. */
+    private Shown shown = Shown.STORAGE;
+    private int supplyRoom = AdvancedAssemblerBlockEntity.SUPPLIES;
     private int supplyPage;
 
     /** Client side. */
@@ -149,71 +134,63 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             network = assembler.look();
             kept = assembler.kept(recipes);
         }
-        for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK; i++) {
-            addSlot(new Paged(stock, i, stockX(i), stockY(i)));
+        for (int i = 0; i < END; i++) {
+            addSlot(slot(inventory, i, 0, 0));
         }
-        for (int i = 0; i < AdvancedAssemblerBlockEntity.SUPPLIES; i++) {
-            int slot = i;
-            addSlot(new Paged(supplies, i, SUPPLY_X + i % 9 * 18, SUPPLY_Y + i % SUPPLY_PAGE / 9 * 18) {
-                @Override
-                public boolean isActive() {
-                    return super.isActive() && slot / SUPPLY_PAGE == supplyPage && (hasItem() || supplies.belongs(slot) != null);
-                }
-            });
-        }
-        for (int i = 0; i < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; i++) {
-            boolean wright = i < AdvancedAssemblerBlockEntity.GOODS;
-            addSlot(new Paged(wrights, i, i == 0 ? WRIGHT_X : wright ? DONE_X + (i - AdvancedAssemblerBlockEntity.OUT) * 18 : OUT_X + (i - AdvancedAssemblerBlockEntity.GOODS) * 18,
-                    wright ? WRIGHT_Y : OUT_Y) {
-                @Override
-                public boolean isActive() {
-                    return shown == (wright ? Shown.WRIGHTS : Shown.PARTS);
-                }
-            });
-        }
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                addSlot(new PagedPlayer(inventory, col + (row + 1) * 9, INV_X + col * 18, INV_Y + row * 18));
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            addSlot(new PagedPlayer(inventory, col, INV_X + col * 18, HOTBAR_Y));
-        }
+        this.inventory = inventory;
         addDataSlots(data);
     }
 
-    private static int place(int slot) {
-        PartSlot part = PartSlot.values()[slot / AdvancedAssemblerBlockEntity.TIERS];
-        return List.of(ORDER).indexOf(part);
+    private Slot slot(Inventory inventory, int index, int x, int y) {
+        if (index < AdvancedAssemblerBlockEntity.STOCK) {
+            return new Own(stock, index, x, y, () -> shown == Shown.STORAGE);
+        }
+        if (index < WRIGHTS) {
+            int supply = index - AdvancedAssemblerBlockEntity.STOCK;
+            return new Own(supplies, supply, x, y, () -> shown == Shown.STORAGE && supply / supplyRoom == supplyPage
+                    && (!supplies.getStackInSlot(supply).isEmpty() || supplies.belongs(supply) != null));
+        }
+        if (index < INV_START) {
+            int wright = index - WRIGHTS;
+            return new Own(wrights, wright, x, y, () -> wright >= AdvancedAssemblerBlockEntity.OUT || shown == Shown.WRIGHT);
+        }
+        // The game counts the hotbar first.
+        return new Slot(inventory, index < HOTBAR_START ? index - INV_START + 9 : index - HOTBAR_START, x, y) {
+            @Override
+            public boolean isActive() {
+                return shown == Shown.STORAGE;
+            }
+        };
     }
 
-    public static int stockX(int slot) {
-        return STOCK_X + place(slot) % 2 * (AdvancedAssemblerBlockEntity.TIERS * 18 + STOCK_GAP) + slot % AdvancedAssemblerBlockEntity.TIERS * 18;
+    /**
+     * Client side: puts the slots where the screen has them. A slot cannot be moved, so each gets a new one with its number.
+     *
+     * @param x of each slot by its number, from the corner of the screen's panel
+     * @param room how many materials are on screen at once
+     */
+    public void place(IntUnaryOperator x, IntUnaryOperator y, int room) {
+        supplyRoom = Math.max(1, room);
+        showSupplies(supplyPage);
+        for (int i = 0; i < END; i++) {
+            Slot made = slot(inventory, i, x.applyAsInt(i), y.applyAsInt(i));
+            made.index = i;
+            slots.set(i, made);
+        }
     }
 
-    public static int stockY(int slot) {
-        return STOCK_Y + place(slot) / 2 * STOCK_ROW;
-    }
+    /** A slot of the assembler's. */
+    private static final class Own extends SlotItemHandler {
+        private final BooleanSupplier active;
 
-    private class Paged extends SlotItemHandler {
-        private Paged(ItemStackHandler items, int index, int x, int y) {
+        private Own(ItemStackHandler items, int index, int x, int y, BooleanSupplier active) {
             super(items, index, x, y);
+            this.active = active;
         }
 
         @Override
         public boolean isActive() {
-            return shown == Shown.PARTS;
-        }
-    }
-
-    private final class PagedPlayer extends Slot {
-        private PagedPlayer(Inventory inventory, int index, int x, int y) {
-            super(inventory, index, x, y);
-        }
-
-        @Override
-        public boolean isActive() {
-            return shown == Shown.PARTS;
+            return active.getAsBoolean();
         }
     }
 
@@ -222,7 +199,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     }
 
     public int supplyPages() {
-        return Math.max(1, Math.ceilDiv(supplies.used(), SUPPLY_PAGE));
+        return Math.max(1, Math.ceilDiv(supplies.used(), supplyRoom));
     }
 
     public int supplyPage() {
@@ -441,6 +418,26 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return WRIGHTS + slot;
     }
 
+    /** Whether that is the number of a slot for something finished. */
+    public static boolean done(int slot) {
+        return slot >= WRIGHTS + AdvancedAssemblerBlockEntity.OUT && slot < INV_START;
+    }
+
+    /** The first of the player's own slots: three rows and then the hotbar. */
+    public static int playerSlots() {
+        return INV_START;
+    }
+
+    /** Moves all parts and materials from the player's inventory into the assembler. */
+    public static int putAllIn() {
+        return PUT_ALL;
+    }
+
+    /** Puts the player's best wright for that tier in to be upgraded. */
+    public static int putWright(int tier) {
+        return PUT_WRIGHT + tier;
+    }
+
     public static int cancelJob() {
         return CANCEL_JOB;
     }
@@ -492,6 +489,12 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             kept = assembler.kept(recipes);
             return set;
         }
+        if (id == PUT_ALL) {
+            return putAllIn(player);
+        }
+        if (id > PUT_WRIGHT && id <= PUT_WRIGHT + WrightTier.APEX) {
+            return putWright(player, id - PUT_WRIGHT);
+        }
         if (id < CANCEL_JOB) {
             return assembler.order(id / AssemblyQueue.MAX + 1, id % AssemblyQueue.MAX + 1, player) > 0;
         }
@@ -521,6 +524,51 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         }
     }
 
+    private boolean putAllIn(Player player) {
+        boolean moved = false;
+        for (int i = INV_START; i < HOTBAR_START; i++) {
+            Slot slot = slots.get(i);
+            int before = slot.getItem().getCount();
+            // Moved as a copy, so the assembler's slots are always changed through their handlers.
+            ItemStack left = slot.hasItem() ? putIn(slot.getItem().copy(), false) : ItemStack.EMPTY;
+            if (left.getCount() < before) {
+                slot.setByPlayer(left);
+                slot.onTake(player, left);
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
+    private boolean putWright(Player player, int tier) {
+        int from = AdvancedAssemblerBlockEntity.toUpgrade(player.getInventory()::getItem, tier);
+        if (from < 0 || !wrights.getStackInSlot(0).isEmpty()) {
+            return false;
+        }
+        player.getInventory().setItem(from, wrights.insertItem(0, player.getInventory().getItem(from).copy(), false));
+        return true;
+    }
+
+    /** Whether {@link #putAllIn} would move something. */
+    public boolean canPutAllIn() {
+        for (int i = INV_START; i < HOTBAR_START; i++) {
+            ItemStack stack = slots.get(i).getItem();
+            if (!stack.isEmpty() && putIn(stack.copy(), true).getCount() < stack.getCount()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Puts a part or material where it belongs, and gives back what there is no room for. */
+    private ItemStack putIn(ItemStack stack, boolean simulate) {
+        ItemStack left = stack;
+        for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK && !left.isEmpty(); i++) {
+            left = stock.insertItem(i, left, simulate);
+        }
+        return ItemHandlerHelper.insertItem(supplies, left, simulate);
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         if (player.isSpectator() || index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
@@ -533,10 +581,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         if (index < INV_START) {
             moveItemStackTo(left, INV_START, END, true);
         } else {
-            for (int i = 0; i < AdvancedAssemblerBlockEntity.STOCK && !left.isEmpty(); i++) {
-                left = stock.insertItem(i, left, false);
-            }
-            left = ItemHandlerHelper.insertItem(supplies, left, false);
+            left = putIn(left, false);
             left = wrights.insertItem(0, left, false);
             if (left.getCount() == before.getCount()) {
                 boolean hotbar = index >= HOTBAR_START;

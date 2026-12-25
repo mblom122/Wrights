@@ -993,6 +993,10 @@ public final class WrightsGameTestsAssembler {
         helper.assertTrue(own.clickMenuButton(owner, scout) && assembler.orders().size() == 1, "The owner could not order");
         helper.assertTrue(!theirs.clickMenuButton(stranger, com.wrights.menu.AdvancedAssemblerMenu.cancel(0)) && assembler.orders().size() == 1, "A stranger could cancel");
         helper.assertTrue(own.clickMenuButton(owner, com.wrights.menu.AdvancedAssemblerMenu.cancel(0)) && assembler.orders().isEmpty(), "The owner could not cancel");
+        stranger.getInventory().setItem(12, new ItemStack(PartSlot.CORE.item(2), 3));
+        stranger.getInventory().setItem(13, WrightItem.tierStack(1));
+        helper.assertTrue(!theirs.clickMenuButton(stranger, com.wrights.menu.AdvancedAssemblerMenu.putAllIn()) && !theirs.clickMenuButton(stranger, com.wrights.menu.AdvancedAssemblerMenu.putWright(2))
+                && stranger.getInventory().getItem(12).getCount() == 3 && assembler.wrights().getStackInSlot(0).isEmpty(), "A stranger could put things in with a button");
         helper.succeed();
     }
 

@@ -262,6 +262,61 @@ final class DevShotAssembler {
             supply(at, 64);
             keep(at, ModItems.FUSION_CORE_MODULE.get(), 1);
         }));
+        // The pages one by one, with work in the queue, things that are done and a full inventory.
+        java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> busy = (player, at) -> {
+            supply(at, 40);
+            keep(at, PartSlot.ROTOR.item(4), 2);
+            keep(at, ModItems.PLATINGS.get(1).get(), 2);
+            at.order(4, 1);
+            at.order(recipe(player.level(), ModItems.PLATINGS.get(3).get()), 2);
+            at.wrights().setStackInSlot(0, WrightItem.tierStack(4));
+            at.wrights().setStackInSlot(1, WrightItem.tierStack(3));
+            at.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.GOODS, new ItemStack(ModItems.FUSION_CORE_MODULE.get()));
+            at.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.GOODS + 1, new ItemStack(ModItems.LIFT_COIL.get(), 12));
+            player.getInventory().setItem(9, new ItemStack(PartSlot.ROTOR.item(3), 8));
+            player.getInventory().setItem(10, new ItemStack(ModItems.PLATINGS.get(2).get(), 20));
+            player.getInventory().setItem(11, WrightItem.tierStack(2));
+            player.getInventory().setItem(12, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 12));
+        };
+        steps.put("assembler_build_wright", menu(5, false, busy));
+        steps.put("assembler_storage", menu(5, true, busy));
+        Step busyMenu = steps.get("assembler_build_wright");
+        for (Map.Entry<String, java.util.function.Supplier<net.minecraft.world.item.Item>> each : Map.<String, java.util.function.Supplier<net.minecraft.world.item.Item>>of(
+                "part", () -> PartSlot.ROTOR.item(4), "material", () -> ModItems.PLATINGS.get(1).get()).entrySet()) {
+            steps.put("assembler_build_" + each.getKey(), new Step(busyMenu.setup(), busyMenu.open(), () -> {
+                if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                    noToasts();
+                    screen.poseComponent(each.getValue().get(), 1);
+                }
+            }));
+        }
+        // Digital storage that is not linked, and an access point that is gone. The mouse is over what the header says.
+        steps.put("assembler_not_linked", linked(null));
+        steps.put("assembler_offline", linked(at -> new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2,
+                net.minecraft.core.GlobalPos.of(at.getLevel().dimension(), at.getBlockPos().above(20)))));
+        steps.put("assembler_locked", pointed(menu(5, false, (player, at) -> {
+            busy.accept(player, at);
+            // In Creative nothing is locked.
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            DevShotSteps.research(player, true, ResearchNode.ADVANCED_ASSEMBLER, ResearchNode.CORE_RANGER, ResearchNode.ROTOR_RANGER, ResearchNode.CHASSIS_RANGER,
+                    ResearchNode.FABRICATOR_RANGER);
+        }), screen -> screen.tileOf(PartSlot.CORE.item(4))));
+        // An Apex core that lacks its crystal, and an Apex that lacks rotors and what they are made of.
+        steps.put("assembler_build_missing", keep(() -> PartSlot.CORE.item(5), (player, at) -> {
+            busy.accept(player, at);
+            supply(at, 6);
+            for (int slot = 0; slot < AdvancedAssemblerBlockEntity.SUPPLIES; slot++) {
+                if (at.supplies().belongs(slot) == ModItems.RESONANCE_CRYSTAL.get()) {
+                    at.supplies().setStackInSlot(slot, ItemStack.EMPTY);
+                }
+            }
+            stock(at, PartSlot.CORE, 4, 1);
+            keep(at, PartSlot.CORE.item(5), 2);
+        }));
+        steps.put("assembler_build_wright_missing", menu(5, false, (player, at) -> {
+            stock(at, PartSlot.ROTOR, 5, 1);
+            at.wrights().setStackInSlot(0, ItemStack.EMPTY);
+        }));
         steps.put("component_menu_parts", menu(3, true, (player, at) -> supply(at, 12)));
         Step more = steps.get("component_menu_parts");
         steps.put("component_menu_parts_2", new Step(more.setup(), more.open(), () -> {
@@ -492,7 +547,7 @@ final class DevShotAssembler {
         });
     }
 
-    /** The Components page with that chosen, of an assembler with no parts in it before {@code change}. */
+    /** The Build page with that chosen, of an assembler with no parts in it before {@code change}. */
     private static Step keep(java.util.function.Supplier<net.minecraft.world.item.Item> item, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
         Step menu = menu(3, false, (player, at) -> {
             for (int slot = 0; slot < at.stock().getSlots(); slot++) {
@@ -502,6 +557,7 @@ final class DevShotAssembler {
         });
         return new Step(menu.setup(), menu.open(), () -> {
             if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                noToasts();
                 screen.poseComponent(item.get(), 1);
             }
         });
@@ -533,11 +589,36 @@ final class DevShotAssembler {
         }
     }
 
+    private static Step pointed(Step step, java.util.function.Function<AdvancedAssemblerScreen, AdvancedAssemblerLayout.Area> over) {
+        return new Step(step.setup(), step.open(), () -> {
+            step.after().run();
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                point(screen, over.apply(screen));
+            }
+        });
+    }
+
+    private static Step linked(@org.jetbrains.annotations.Nullable java.util.function.Function<AdvancedAssemblerBlockEntity, com.wrights.storage.DigitalLink> to) {
+        return pointed(menu(5, false, (player, at) -> {
+            var link = to == null ? com.wrights.storage.DigitalLink.NONE : to.apply(at);
+            com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(), link);
+            com.wrights.blueprint.BlueprintSessions.get(player).setDigitalLink(link);
+            stock(at, PartSlot.ROTOR, 5, 1);
+        }), AdvancedAssemblerScreen::digital);
+    }
+
+    /** Nothing in front of the menu. */
+    private static void noToasts() {
+        Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        Minecraft.getInstance().getToasts().clear();
+    }
+
     private static Step menu(int tier, boolean parts, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
         return new Step((player, pos) -> {
             change.accept(player, place(player, pos, tier, false, 6000L, Direction.NORTH));
         }, DevShots::use, () -> {
             if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                noToasts();
                 screen.pose(tier, parts);
             }
         });
