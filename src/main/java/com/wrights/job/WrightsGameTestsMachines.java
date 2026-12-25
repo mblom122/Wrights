@@ -512,6 +512,30 @@ public final class WrightsGameTestsMachines {
         });
     }
 
+    /**
+     * What a machine is fed bit by bit is not "no room": raw iron in a Dump chest that the furnace takes is waiting
+     * its turn. What nothing takes is still told of, and so is the raw iron once the furnace is no longer fed.
+     */
+    @GameTest(template = "test_empty")
+    public static void whatAMachineTakesBitByBitIsNotToldOfAsNoRoom(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Patient");
+        var port = crewedPort(helper, owner, 0, 20000);
+        tagged(helper, owner, STORE, ChestRole.DUMP, null, new ItemStack(Items.RAW_IRON, 40), new ItemStack(Items.COBBLESTONE, 7), new ItemStack(Items.COAL, 9));
+        machine(helper, owner, Blocks.FURNACE, List.of(Rule.take(RAW_IRON)));
+        var home = net.minecraft.core.GlobalPos.of(level.dimension(), port.getBlockPos());
+        helper.runAfterDelay(5, () -> {
+            var view = com.wrights.logistics.StorageBoards.view(owner, java.util.Optional.of(home), false, 0);
+            var names = view.noRoom().stream().map(stuck -> stuck.item().getPath() + " " + stuck.count()).toList();
+            // Coal is the furnace's fuel, so it waits its turn too. Cobblestone has nowhere to go.
+            helper.assertTrue(names.equals(List.of("cobblestone 7")), "No room is told of for " + names);
+            com.wrights.logistics.StorageLedger.get(level.getServer()).stop(net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(MACHINE)));
+            var after = com.wrights.logistics.StorageBoards.view(owner, java.util.Optional.of(home), false, 0).noRoom().stream().map(stuck -> stuck.item().getPath()).toList();
+            helper.assertTrue(after.contains("raw_iron") && after.contains("cobblestone"), "With the furnace no longer fed, no room is told of for " + after);
+            helper.succeed();
+        });
+    }
+
     /** A bucket or a bottle with something in it is never put into a machine, whatever its rules say: the machine could empty it. */
     @GameTest(template = "test_empty", timeoutTicks = 1800)
     public static void bucketsAndFilledBottlesAreNeverFedToAMachine(GameTestHelper helper) {

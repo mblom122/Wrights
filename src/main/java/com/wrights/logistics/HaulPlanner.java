@@ -299,7 +299,8 @@ public final class HaulPlanner {
             }
             for (Map.Entry<Item, Integer> held : StorageIndex.of(dump.pos()).counts().entrySet()) {
                 int there = held.getValue() - Reservation.taken(trips, dump.pos(), held.getKey());
-                if (there > 0 && target(ledger, level, net, held.getKey(), Set.of(dump.pos()), dump.pos()) == null && !stored(ledger, level, net, dump.pos(), held.getKey())) {
+                if (there > 0 && target(ledger, level, net, held.getKey(), Set.of(dump.pos()), dump.pos()) == null && !stored(ledger, level, net, dump.pos(), held.getKey())
+                        && !MachineFeed.wanted(ledger, level, net, held.getKey())) {
                     waiting.merge(held.getKey(), there, Integer::sum);
                 }
             }

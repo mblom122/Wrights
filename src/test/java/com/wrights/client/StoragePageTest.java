@@ -448,6 +448,15 @@ class StoragePageTest {
                 Optional.of(new StorageBoard.Digital(at(40), ResourceLocation.parse("ae2:wireless_access_point"), on, priority, reachable)));
     }
 
+    /** The server leaves out what a machine takes bit by bit: with nothing else without a place, the page shows no red line at all. */
+    @Test
+    void aNetWhereEverythingHasAPlaceShowsNoRedLine() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertEquals(0, parts().all().stream().filter(part -> part.area().y() == 234).count(), "A red line with nothing to tell of");
+        StoragePage.hear(view(someRows(), someTotals(), List.of(new StorageBoard.Stuck(GOLD, 5))));
+        assertEquals(1, parts().all().stream().filter(part -> part.area().y() == 234).count(), "No line for what nothing takes");
+    }
+
     @Test
     void whatWaitsAtThePortIsARedLineWithAButtonToTakeIt() {
         StoragePage.hear(view(someRows(), someTotals(), List.of()));

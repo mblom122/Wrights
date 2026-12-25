@@ -66,6 +66,28 @@ public final class MachineFeed {
     }
 
     /**
+     * Whether a machine of the net takes this item, as what it works on or as its fuel. Feeding is slow by design,
+     * half a stack at a time, so such an item in a Dump chest is waiting its turn and not without a place to go.
+     * A machine that is no longer fed, or that cannot be reached, takes nothing.
+     */
+    public static boolean wanted(StorageLedger ledger, ServerLevel level, StorageNet net, Item item) {
+        ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
+        for (ChestTag machine : net.withRole(ChestRole.MACHINE)) {
+            if (!machine.feeds() || !HaulPlanner.usable(level, machine) || ledger.stopped(machine.pos())) {
+                continue;
+            }
+            MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
+            if (sides == null) {
+                continue;
+            }
+            if (fuel(machine, item) ? sides.fuel() != null && burns(stack) : feed(machine, stack) && MachineAccess.makes(level, sides, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether a wright may put this into a machine at all: never something that leaves a thing behind when it is
      * used, and never something that holds a fluid. A bucket of lava, a bottle of water or of honey stays in its
      * chest whatever the rules say: the machine could empty it, and the bucket would be gone with it.
