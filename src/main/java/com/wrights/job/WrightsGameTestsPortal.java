@@ -1,0 +1,400 @@
+package com.wrights.job;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import com.wrights.WrightsMod;
+import com.wrights.block.AdvancedAssemblerBlockEntity;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.AssemblyTransfers;
+import com.wrights.drone.Loadout;
+import com.wrights.drone.PartSlot;
+import com.wrights.drone.PortalTrip.Stage;
+import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
+import com.wrights.entity.DroneEntity;
+import com.wrights.item.WrightItem;
+import com.wrights.job.WrightsGameTestsDryPort.Work;
+import com.wrights.job.WrightsGameTestsDryPort.Yard;
+import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.StorageLedger;
+import com.wrights.logistics.StorageNets;
+import com.wrights.ore.SurveyFleet;
+import com.wrights.schematic.SchematicLibrary;
+
+import static com.wrights.job.WrightsGameTestsDryPort.BLOCKS;
+import static com.wrights.job.WrightsGameTestsDryPort.FULL;
+import static com.wrights.job.WrightsGameTestsDryPort.finished;
+import static com.wrights.job.WrightsGameTestsDryPort.run;
+
+/** Wrights leave a placed port through the portal above it, and only when nothing is in the way there. No wright is lost over it. */
+@GameTestHolder(WrightsMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class WrightsGameTestsPortal {
+    private WrightsGameTestsPortal() {
+    }
+
+    private static List<Yard> yards(GameTestHelper helper, int row, int each) {
+        List<Yard> yards = new ArrayList<>();
+        for (Work work : Work.values()) {
+            for (int i = 0; i < each; i++) {
+                yards.add(new Yard(helper.getLevel(), 7300 + yards.size() * 4, 7500 + row * 8, work));
+            }
+        }
+        return yards;
+    }
+
+    private static void block(Yard yard, int port, boolean on) {
+        yard.level.setBlockAndUpdate(yard.ports.get(port).getBlockPos().above(2), (on ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+    }
+
+    private static List<DroneEntity> flyers(Yard yard) {
+        return yard.level.getEntitiesOfClass(DroneEntity.class, yard.area().inflate(40), drone -> drone.isAlive()
+                && (yard.player.getUUID().equals(drone.ownerId()) || yard.job.hands().stream().anyMatch(hand -> drone.getUUID().equals(hand.entityId))));
+    }
+
+    private static String reason(Yard yard) {
+        var text = CrewRoster.waitingText(yard.player, SchematicLibrary.get(yard.level.getServer()), yard.job);
+        return text != null && text.getContents() instanceof TranslatableContents contents ? contents.getKey() : "nothing";
+    }
+
+    /** Each port still has the wright it had, and nobody flies twice. */
+    private static String same(Yard yard, Map<Yard, List<UUID>> before) {
+        for (int i = 0; i < yard.ports.size(); i++) {
+            var there = ((WrightportBlockEntity) yard.level.getBlockEntity(yard.ports.get(i).getBlockPos())).swarm().units().stream().map(Swarm.Unit::id).toList();
+            if (!there.equals(List.of(before.get(yard).get(i)))) {
+                return "port " + i + " had " + before.get(yard).get(i) + " and has " + there;
+            }
+        }
+        return null;
+    }
+
+    private static void note(Map<Yard, List<UUID>> before, Yard yard) {
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < yard.ports.size(); i++) {
+            ids.add(yard.wright(i));
+        }
+        before.put(yard, ids);
+    }
+
+    private static String ended(Yard yard, Map<Yard, List<UUID>> before, int flights) {
+        String wrong = finished(yard, flights);
+        return wrong != null ? wrong : same(yard, before);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void whatIsInTheWay(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = WrightsGameTestsStorage.player(helper, "Builder");
+        BlockPos port = WrightsGameTestsStorage.port(helper, player).getBlockPos();
+        helper.assertTrue(WrightHomes.canLaunch(level, port) && WrightHomes.canLaunch(null, port) && WrightHomes.canLaunch(level, null)
+                && WrightHomes.canLaunch(level, port.offset(100_000, 0, 0)), "Nothing is in the way");
+        for (Block free : List.of(Blocks.SHORT_GRASS, Blocks.TORCH, Blocks.WATER, Blocks.VINE)) {
+            level.setBlock(port.above(2), free.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            helper.assertTrue(WrightHomes.canLaunch(level, port), free + " is in the way");
+        }
+        for (Block shut : List.of(Blocks.STONE, Blocks.GLASS, Blocks.STONE_SLAB, Blocks.WHITE_CARPET)) {
+            level.setBlock(port.above(2), shut.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            helper.assertTrue(!WrightHomes.canLaunch(level, port), shut + " is not in the way");
+        }
+        level.setBlock(port.above(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(port.above(3), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        helper.assertTrue(WrightHomes.canLaunch(level, port), "A roof over the free block is in the way");
+        // A port from before it was two blocks high.
+        level.setBlock(port.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        helper.assertTrue(!WrightHomes.canLaunch(level, port), "A block in its upper half is not in the way");
+        level.setBlock(port.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        helper.assertTrue(WrightHomes.canLaunch(level, port), "It cannot leave an old port");
+        level.setBlock(port.above(3), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        helper.succeed();
+    }
+
+    /** One of two is shut in from the start. The other does it all. */
+    @GameTest(template = "test_empty", batch = "portal1", timeoutTicks = 6000)
+    public static void anotherPortTakesTheJob(GameTestHelper helper) {
+        Map<Yard, List<UUID>> before = new HashMap<>();
+        run(helper, yards(helper, 0, 2), 2500, 2, (yard, i) -> {
+            yard.port(5, FULL);
+            yard.port(5, FULL);
+            block(yard, i % 2, true);
+            note(before, yard);
+        }, (yard, now) -> { }, (yard, i) -> yard.flown(i % 2) != 0 ? "it left a blocked port" : ended(yard, before, 3));
+    }
+
+    /** Two on the job, and one port is shut while its wright is out or at home. The other finishes. */
+    @GameTest(template = "test_empty", batch = "portal2", timeoutTicks = 6000)
+    public static void aBlockAboveOnePortOnTheWay(GameTestHelper helper) {
+        Map<Yard, List<UUID>> before = new HashMap<>();
+        Set<Yard> shut = new HashSet<>();
+        run(helper, yards(helper, 1, 3), 2500, 2, (yard, i) -> {
+            yard.port(3, FULL);
+            yard.port(3, FULL);
+            note(before, yard);
+        }, (yard, now) -> {
+            if (yard.changed() >= 4 && shut.add(yard)) {
+                block(yard, 0, true);
+            }
+        }, (yard, i) -> !shut.contains(yard) ? "never shut" : ended(yard, before, 4));
+    }
+
+    /** All are shut in the middle of the job. It waits, says why, and goes on by itself. */
+    @GameTest(template = "test_empty", batch = "portal3", timeoutTicks = 6000)
+    public static void aJobWaitsForAFreeBlockAndGoesOn(GameTestHelper helper) {
+        Map<Yard, List<UUID>> before = new HashMap<>();
+        Map<Yard, String> wrong = new HashMap<>();
+        Set<Yard> shut = new HashSet<>();
+        run(helper, yards(helper, 2, 3), 3000, 2, (yard, i) -> {
+            yard.port(1, FULL);
+            yard.port(1, FULL);
+            note(before, yard);
+            // One of the three is shut before anybody has left.
+            block(yard, 0, i % 3 == 0);
+            block(yard, 1, i % 3 == 0);
+        }, (yard, now) -> {
+            if (now < 1200 && yard.changed() >= 4 && shut.add(yard)) {
+                block(yard, 0, true);
+                block(yard, 1, true);
+                // Those who are out may go on. Called home, they stay there.
+                yard.job.hands().forEach(hand -> {
+                    if (hand.entityId != null && yard.level.getEntity(hand.entityId) instanceof DroneEntity drone) {
+                        drone.flyHome(yard.player, 0, 1, hand.homePort);
+                        hand.entityId = null;
+                    }
+                });
+            }
+            if (now == 1200) {
+                if (yard.job.finished() || !flyers(yard).isEmpty()) {
+                    wrong.put(yard, "at 1200 " + yard.state());
+                } else if (!reason(yard).equals("message.wrights.crew_why_blocked")) {
+                    wrong.put(yard, "it says " + reason(yard) + ", " + yard.state());
+                }
+                block(yard, 0, false);
+                block(yard, 1, false);
+            }
+        }, (yard, i) -> wrong.containsKey(yard) ? wrong.get(yard) : ended(yard, before, 5));
+    }
+
+    /** Put there and taken away again and again. Nobody is lost, nobody is there twice, and it gets done. */
+    @GameTest(template = "test_empty", batch = "portal4", timeoutTicks = 6000)
+    public static void aBlockThatComesAndGoes(GameTestHelper helper) {
+        Map<Yard, List<UUID>> before = new HashMap<>();
+        Map<Yard, String> wrong = new HashMap<>();
+        int[] every = {7, 23, 61};
+        run(helper, yards(helper, 3, 3), 3000, 2, (yard, i) -> {
+            yard.port(3, FULL);
+            yard.port(3, 5);
+            note(before, yard);
+        }, (yard, now) -> {
+            int beat = every[Math.floorMod(yard.corner.getX() / 64, 3)];
+            if (now < 1200 && now % beat == 0) {
+                block(yard, 0, now / beat % 2 == 0);
+                block(yard, 1, now / beat % 3 == 0);
+            }
+            if (now == 1200) {
+                block(yard, 0, false);
+                block(yard, 1, false);
+            }
+            Set<UUID> units = new HashSet<>();
+            for (var hand : yard.job.hands()) {
+                if (hand.entityId != null && !units.add(hand.entityId)) {
+                    wrong.put(yard, "two have one flyer");
+                }
+            }
+        }, (yard, i) -> wrong.containsKey(yard) ? wrong.get(yard) : ended(yard, before, 25));
+    }
+
+    /** The server stops while a wright is in each part of its way, and starts again. */
+    @GameTest(template = "test_empty", batch = "portal5", timeoutTicks = 6000)
+    public static void aTripGoesOnAfterARestart(GameTestHelper helper) {
+        Stage[] stages = {Stage.WAIT, Stage.RISE, Stage.AWAY, Stage.ARRIVE, Stage.ENTER};
+        Map<Yard, List<UUID>> before = new HashMap<>();
+        Map<Yard, Stage> at = new HashMap<>();
+        Set<Yard> done = new HashSet<>();
+        run(helper, yards(helper, 4, stages.length), 2500, 1, (yard, i) -> {
+            yard.port(3, FULL);
+            note(before, yard);
+            at.put(yard, stages[i % stages.length]);
+        }, (yard, now) -> {
+            for (DroneEntity drone : flyers(yard)) {
+                if (drone.portalStage() == at.get(yard) && done.add(yard)) {
+                    CompoundTag saved = new CompoundTag();
+                    if (!drone.saveAsPassenger(saved)) {
+                        done.remove(yard);
+                        return;
+                    }
+                    drone.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    var loaded = EntityType.loadEntityRecursive(saved, yard.level, entity -> entity);
+                    helper.assertTrue(loaded instanceof DroneEntity same && same.portalStage() == at.get(yard), "The stage was not saved: " + at.get(yard));
+                    yard.level.addFreshEntity(loaded);
+                }
+            }
+        }, (yard, i) -> !done.contains(yard) ? "never seen in " + at.get(yard) : ended(yard, before, 3));
+    }
+
+    /** The same on its way home, and with a block that was put over its port in the meantime. It is home each time, and never kept out. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void homeAfterARestartAndUnderABlock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = WrightsGameTestsAssembler.login(helper);
+        BlockPos port = WrightsGameTestsAssembler.port(helper, player).getBlockPos();
+        Stage[] stages = {Stage.ENTER, Stage.AWAY, Stage.DOWN, null};
+        DroneEntity[] flyer = {null};
+        int[] at = {0};
+        EnumSet<Stage> seen = EnumSet.noneOf(Stage.class);
+        boolean[] loaded = {false};
+        helper.onEachTick(() -> {
+            if (at[0] >= stages.length || !level.isPositionEntityTicking(port)) {
+                return;
+            }
+            if (flyer[0] == null) {
+                // The test area has a roof there.
+                level.setBlockAndUpdate(port.above(), Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(port.above(2), (stages[at[0]] == null ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                flyer[0] = new DroneEntity(com.wrights.entity.ModEntities.DRONE.get(), level);
+                flyer[0].setPos(port.getX() + 2.5D, port.getY() + 1.0D, port.getZ() + 0.5D);
+                level.addFreshEntity(flyer[0]);
+                flyer[0].flyHome(player, 0, 1, port);
+                return;
+            }
+            Stage stage = flyer[0].portalStage();
+            seen.add(stage);
+            if (!loaded[0] && stage == stages[at[0]] && flyer[0].isAlive()) {
+                loaded[0] = true;
+                CompoundTag saved = new CompoundTag();
+                helper.assertTrue(flyer[0].saveAsPassenger(saved), "Not saved");
+                flyer[0].remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                flyer[0] = (DroneEntity) EntityType.loadEntityRecursive(saved, level, entity -> entity);
+                helper.assertTrue(flyer[0].portalStage() == stage, "The stage was not saved: " + stage);
+                level.addFreshEntity(flyer[0]);
+            }
+            if (flyer[0].isRemoved()) {
+                Stage wanted = stages[at[0]];
+                helper.assertTrue(wanted == null ? !seen.contains(Stage.DOWN) : loaded[0] && seen.contains(Stage.DOWN), "For " + wanted + " it was seen in " + seen);
+                flyer[0] = null;
+                loaded[0] = false;
+                seen.clear();
+                at[0]++;
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(at[0] == stages.length, "Not home: " + at[0] + ", " + seen);
+            WrightsGameTestsAssembler.logout(player);
+        });
+    }
+
+    /** Its chunk is unloaded while the wright is out. */
+    @GameTest(template = "test_empty", batch = "portal6", timeoutTicks = 6000)
+    public static void aChunkThatIsUnloadedKeepsTheWright(GameTestHelper helper) {
+        Map<Yard, List<UUID>> before = new HashMap<>();
+        Map<Yard, Integer> off = new HashMap<>();
+        EnumSet<Stage> seen = EnumSet.noneOf(Stage.class);
+        run(helper, yards(helper, 5, 3), 3000, 1, (yard, i) -> {
+            yard.port(3, FULL);
+            note(before, yard);
+        }, (yard, now) -> {
+            Stage wanted = List.of(Stage.RISE, Stage.AWAY, Stage.ARRIVE).get(Math.floorMod(yard.corner.getX() / 64, 3));
+            int x = yard.corner.getX() >> 4;
+            int z = yard.corner.getZ() >> 4;
+            if (!off.containsKey(yard) && flyers(yard).stream().anyMatch(drone -> drone.portalStage() == wanted)) {
+                off.put(yard, now);
+                seen.add(wanted);
+                yard.level.setChunkForced(x, z, false);
+            }
+            if (off.containsKey(yard) && now == off.get(yard) + 200) {
+                yard.level.setChunkForced(x, z, true);
+                yard.level.getChunk(x, z);
+                var fresh = (WrightportBlockEntity) yard.level.getBlockEntity(yard.ports.getFirst().getBlockPos());
+                yard.ports.set(0, fresh);
+            }
+        }, (yard, i) -> !off.containsKey(yard) ? "never unloaded, seen " + seen : ended(yard, before, 4));
+    }
+
+    /** Hauling waits too, and begins when the block is gone. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void haulingWaitsForAFreeBlock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Hauler");
+        var port = WrightsGameTestsStorage.port(helper, owner);
+        port.setSwarm(port.swarm().addUnit());
+        port.energyStorage().loadAmount(1000);
+        BlockPos above = port.getBlockPos().above(2);
+        level.setBlockAndUpdate(above, Blocks.STONE.defaultBlockState());
+        var from = WrightsGameTestsStorage.barrel(helper, new BlockPos(2, 1, 0), new ItemStack(Items.COBBLESTONE, 6));
+        var to = WrightsGameTestsStorage.barrel(helper, new BlockPos(0, 1, 2));
+        helper.assertTrue(StorageNets.tag(owner, level, helper.absolutePos(new BlockPos(2, 1, 0)), ChestRole.DUMP, null).ok()
+                && StorageNets.tag(owner, level, helper.absolutePos(new BlockPos(0, 1, 2)), ChestRole.STORAGE, null).ok(), "Not tagged");
+        helper.startSequence().thenIdle(200).thenExecute(() -> {
+            helper.assertTrue(from.countItem(Items.COBBLESTONE) == 6 && StorageLedger.get(level.getServer()).trips().stream()
+                    .noneMatch(trip -> trip.port().pos().equals(port.getBlockPos())), "It left a blocked port");
+            level.setBlockAndUpdate(above, Blocks.AIR.defaultBlockState());
+        }).thenWaitUntil(() -> helper.assertTrue(to.countItem(Items.COBBLESTONE) == 6 && from.isEmpty() && port.swarm().units().size() == 1, "Not carried yet")).thenSucceed();
+    }
+
+    /** A survey says so and waits. */
+    @GameTest(template = "test_empty", batch = "portal7", timeoutTicks = 6000)
+    public static void aSurveyWaitsForAFreeBlock(GameTestHelper helper) {
+        var camp = new WrightsGameTestsSurvey.Camp(helper, 40, 1);
+        BlockPos above = camp.at.pos().above(2);
+        camp.level.setBlockAndUpdate(above, Blocks.STONE.defaultBlockState());
+        SurveyFleet.start(camp.player, camp.port);
+        helper.startSequence().thenIdle(100).thenExecute(() -> {
+            camp.check(camp.mapped() == 0 && (camp.job() == null || camp.state() == SurveyFleet.State.BLOCKED), "It says " + camp.state());
+            camp.level.setBlockAndUpdate(above, Blocks.AIR.defaultBlockState());
+            if (camp.job() == null) {
+                camp.start();
+            }
+        }).thenWaitUntil(() -> camp.check(camp.job() == null && camp.mapped() == 9, "Not done: " + camp.mapped() + ", " + camp.state())).thenExecute(camp::over).thenSucceed();
+    }
+
+    /** The Advanced Assembler has its own ring. A solid block right above it changes nothing. */
+    @GameTest(template = "test_empty")
+    public static void anAssemblerWorksUnderASolidBlock(GameTestHelper helper) {
+        WrightsGameTestsAssembler.online(helper, player -> {
+            var assembler = WrightsGameTestsAssembler.assembler(helper, player);
+            BlockPos over = assembler.getBlockPos().above();
+            while (helper.getLevel().getBlockState(over).is(assembler.getBlockState().getBlock())) {
+                over = over.above();
+            }
+            helper.getLevel().setBlockAndUpdate(over, Blocks.STONE.defaultBlockState());
+            var port = WrightsGameTestsAssembler.port(helper, player);
+            port.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "Home").addUnit(Loadout.SCOUT, "Out"));
+            var home = WrightsGameTestsAssembler.home(helper, player, port);
+            UUID id = port.swarm().units().get(1).id();
+            helper.assertTrue(AssemblyTransfers.send(player, home, id) == AssemblyTransfers.Send.SENT && port.swarm().units().size() == 1, "Not sent");
+            for (PartSlot part : PartSlot.values()) {
+                assembler.stock().setStackInSlot(AdvancedAssemblerBlockEntity.slot(part, 2), new ItemStack(part.item(2), 4));
+            }
+            for (int i = 0; i < 100; i++) {
+                assembler.energy().receiveEnergy(Integer.MAX_VALUE, false);
+            }
+            boolean ring = false;
+            for (int i = 0; i < 5000 && port.swarm().units().size() < 2; i++) {
+                WrightsGameTestsAssembler.run(assembler, 1);
+                ring |= assembler.ring();
+            }
+            var back = port.swarm().units().stream().filter(unit -> unit.id().equals(id)).findFirst().orElse(null);
+            helper.assertTrue(ring && back != null && back.parts().chassis() == 2 && port.swarm().units().size() == 2, "Through the ring " + ring + ", home " + port.swarm().units());
+            helper.assertTrue(helper.getLevel().getBlockState(over).is(Blocks.STONE), "The block above is gone");
+        });
+    }
+}

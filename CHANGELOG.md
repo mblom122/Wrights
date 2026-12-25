@@ -14,6 +14,10 @@
 
 ### Changes
 
+- **Wrights leave a placed Wrightport through a portal.** A wright rises out of the port, goes up into a portal above it, and comes out of another one where it works. It comes home the same way.
+  - The block above the port must be free. Grass, torches and other things you can walk through are fine. With a solid block there the wrights stay in the port, and the port and the waiting job say "Needs a free block above the port". Wrights from your other ports take the work, and it goes on by itself when the block is gone.
+  - **In worlds you already have, a port right under a ceiling sends no wrights until the block above it is free.** Wrights that are out still come home to it, and nothing is lost.
+  - The Personal Wrightport works as before. The Advanced Assembler may have a block right above it.
 - **Several Wrightports can share one bound chest.** Every port bound to a chest now puts things in it and takes from it. Before, only the first one could put things there, and the jobs of the others said the chest was full while it was empty.
   - When one of the ports is unbound or taken away, the others go on with the chest and its tag. Worlds where ports already share a chest work without binding them again.
   - Both halves of a double chest count as the same chest. When one half is broken, the ports use the half that is left.

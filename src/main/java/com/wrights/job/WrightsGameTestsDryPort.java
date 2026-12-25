@@ -45,19 +45,19 @@ import com.wrights.schematic.SchematicLibrary;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsDryPort {
-    private static final int BLOCKS = 30;
+    static final int BLOCKS = 30;
     private static final int HAVE = 64;
-    private static final int FULL = 1_000_000;
+    static final int FULL = 1_000_000;
 
     private WrightsGameTestsDryPort() {
     }
 
-    private enum Work {
+    enum Work {
         DIG, BUILD, SHAPE
     }
 
     /** A wall of 30, a chest with 64 and ports, in a chunk of its own. The ports have one wright each. */
-    private static final class Yard {
+    static final class Yard {
         final ServerLevel level;
         final BlockPos corner;
         final FakePlayer player;
@@ -240,12 +240,12 @@ public final class WrightsGameTestsDryPort {
     }
 
     /** What is wrong with a yard at the end, or null. */
-    private interface Check {
+    interface Check {
         String of(Yard yard, int which);
     }
 
     /** Runs all the yards at once. {@code begin} and {@code steps} get which yard it is, or the tick. */
-    private static void run(GameTestHelper helper, List<Yard> yards, int ticks, int crew, BiConsumer<Yard, Integer> begin, BiConsumer<Yard, Integer> steps, Check check) {
+    static void run(GameTestHelper helper, List<Yard> yards, int ticks, int crew, BiConsumer<Yard, Integer> begin, BiConsumer<Yard, Integer> steps, Check check) {
         int[] tick = {0};
         helper.onEachTick(() -> {
             if (tick[0] > ticks || tick[0] == 0 && !yards.stream().allMatch(Yard::awake)) {
@@ -287,7 +287,7 @@ public final class WrightsGameTestsDryPort {
         return yards;
     }
 
-    private static String finished(Yard yard, int mostFlights) {
+    static String finished(Yard yard, int mostFlights) {
         if (!yard.job.finished() || yard.changed() != BLOCKS || yard.job.skipped() != 0) {
             return "not done";
         }

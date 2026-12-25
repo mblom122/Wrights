@@ -5,7 +5,7 @@ A NeoForge mod for Minecraft 1.21.1. Wrights copy a build and place it again. Ma
 ## Your first job in Survival
 
 1. Craft a **Wright Controller**, a **Wrightport**, a **Basic Assembler** and the parts of a Scout: four Rotor Assemblies, a Power Core, a Chassis and a Fabricator Head. Put the parts in the Basic Assembler and press Assemble.
-2. Place the two-block Wrightport and right-click either half to open the hangar. Click **+** and put the wright in. Supply Forge Energy through a side of the lower half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
+2. Place the two-block Wrightport and right-click either half to open the hangar. Keep the block above it free: the wrights leave through a portal there. Click **+** and put the wright in. Supply Forge Energy through a side of the lower half, or fit a Fuel Generator Module and put furnace fuel in the Fuel slot.
 3. With the controller in hand, open the hangar, click the chest button and right-click a container inside the port's boundary. Stock it with the blocks for the job. You can also link a digital network.
 4. Hold the controller and press **B**. Start with **Place** inside the port's boundary. **Learn** in the menu has six short lessons and explains the controls for each tool.
 
