@@ -41,6 +41,17 @@ import com.wrights.network.StoragePayloads.PageSet;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsChests {
+    /**
+     * The kinds of item this class's tests use. A check for items on the ground counts these and the mod's own
+     * items only: other tests run close by, and a torch that fell from one of them is none of this test's business.
+     */
+    private static final java.util.Set<net.minecraft.world.item.Item> OWN_KINDS = java.util.Set.of(net.minecraft.world.item.Items.CHEST, net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.DIRT);
+
+    private static boolean own(net.minecraft.world.entity.item.ItemEntity lying) {
+        return OWN_KINDS.contains(lying.getItem().getItem())
+                || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lying.getItem().getItem()).getNamespace().equals("wrights");
+    }
+
     private static final ResourceLocation COBBLE = ResourceLocation.parse("minecraft:cobblestone");
     private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
     private static final BlockPos FIRST = new BlockPos(2, 1, 0);
@@ -119,7 +130,8 @@ public final class WrightsGameTestsChests {
         level.destroyBlock(helper.absolutePos(FIRST), false);
         helper.assertTrue(ledger.tag(at(helper, FIRST)) == null, "The tag stayed after the chest was broken");
         // One item, the chest itself, with the seven cobblestone and the two coal in it.
-        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(FIRST)).inflate(2.0D));
+        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(FIRST)).inflate(2.0D),
+                WrightsGameTestsChests::own);
         helper.assertTrue(drops.size() == 1 && com.wrights.item.RoleChestItem.filled(drops.getFirst().getItem()), "The broken chest dropped " + drops.stream().map(net.minecraft.world.entity.item.ItemEntity::getItem).toList());
         var held = com.wrights.item.RoleChestItem.held(drops.getFirst().getItem(), level.registryAccess());
         helper.assertTrue(held.size() == 2 && held.get(0).item().is(Items.COBBLESTONE) && held.get(0).count() == 7 && held.get(1).item().is(Items.COAL) && held.get(1).count() == 2,

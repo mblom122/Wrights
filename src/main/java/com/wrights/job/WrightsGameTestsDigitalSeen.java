@@ -43,6 +43,17 @@ import com.wrights.storage.DigitalNetworks;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsDigitalSeen {
+    /**
+     * The kinds of item this class's tests use. A check for items on the ground counts these and the mod's own
+     * items only: other tests run close by, and a torch that fell from one of them is none of this test's business.
+     */
+    private static final java.util.Set<net.minecraft.world.item.Item> OWN_KINDS = java.util.Set.of(net.minecraft.world.item.Items.APPLE, net.minecraft.world.item.Items.BEEF, net.minecraft.world.item.Items.BLAZE_POWDER, net.minecraft.world.item.Items.BONE, net.minecraft.world.item.Items.BOOK, net.minecraft.world.item.Items.BREAD, net.minecraft.world.item.Items.BRICK, net.minecraft.world.item.Items.CHARCOAL, net.minecraft.world.item.Items.CLAY_BALL, net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.COOKED_BEEF, net.minecraft.world.item.Items.COPPER_INGOT, net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.EGG, net.minecraft.world.item.Items.EMERALD, net.minecraft.world.item.Items.FEATHER, net.minecraft.world.item.Items.FLINT, net.minecraft.world.item.Items.GLASS, net.minecraft.world.item.Items.GOLD_INGOT, net.minecraft.world.item.Items.GUNPOWDER, net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.LAPIS_LAZULI, net.minecraft.world.item.Items.LEATHER, net.minecraft.world.item.Items.PAPER, net.minecraft.world.item.Items.POTION, net.minecraft.world.item.Items.QUARTZ, net.minecraft.world.item.Items.RAW_IRON, net.minecraft.world.item.Items.REDSTONE, net.minecraft.world.item.Items.SAND, net.minecraft.world.item.Items.STICK, net.minecraft.world.item.Items.STRING, net.minecraft.world.item.Items.SUGAR, net.minecraft.world.item.Items.WHEAT);
+
+    private static boolean own(net.minecraft.world.entity.item.ItemEntity lying) {
+        return OWN_KINDS.contains(lying.getItem().getItem())
+                || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lying.getItem().getItem()).getNamespace().equals("wrights");
+    }
+
     private static final ResourceLocation COBBLE = ResourceLocation.parse("minecraft:cobblestone");
 
     // The port stands at 0, 1, 0. The network runs along the far side and comes round to the block that reads the chest.
@@ -426,7 +437,7 @@ public final class WrightsGameTestsDigitalSeen {
 
     private static int lying(GameTestHelper helper) {
         return helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(1, 2, 1))).inflate(6.0D)).stream().mapToInt(item -> item.getItem().getCount()).sum();
+                new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(1, 2, 1))).inflate(6.0D), WrightsGameTestsDigitalSeen::own).stream().mapToInt(item -> item.getItem().getCount()).sum();
     }
 
     /**

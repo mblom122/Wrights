@@ -43,6 +43,17 @@ import com.wrights.storage.DigitalNetworks;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsDigital {
+    /**
+     * The kinds of item this class's tests use. A check for items on the ground counts these and the mod's own
+     * items only: other tests run close by, and a torch that fell from one of them is none of this test's business.
+     */
+    private static final java.util.Set<net.minecraft.world.item.Item> OWN_KINDS = java.util.Set.of(net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.DIRT);
+
+    private static boolean own(net.minecraft.world.entity.item.ItemEntity lying) {
+        return OWN_KINDS.contains(lying.getItem().getItem())
+                || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lying.getItem().getItem()).getNamespace().equals("wrights");
+    }
+
     private static final ResourceLocation COBBLE = ResourceLocation.parse("minecraft:cobblestone");
     private static final ResourceLocation DIRT = ResourceLocation.parse("minecraft:dirt");
     private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
@@ -338,7 +349,7 @@ public final class WrightsGameTestsDigital {
         helper.succeedWhen(() -> {
             var seen = after(helper, scene, 0);
             helper.assertTrue(dark[0] && trips(helper, seen.port()).isEmpty() && seen.first().isEmpty()
-                    && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, helper.getBounds()).isEmpty(),
+                    && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, helper.getBounds(), WrightsGameTestsDigital::own).isEmpty(),
                     "The haul did not end cleanly after the network went dark");
         });
     }

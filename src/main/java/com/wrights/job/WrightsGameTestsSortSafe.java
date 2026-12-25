@@ -40,6 +40,17 @@ import com.wrights.logistics.StorageNets;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsSortSafe {
+    /**
+     * The kinds of item this class's tests use. A check for items on the ground counts these and the mod's own
+     * items only: other tests run close by, and a torch that fell from one of them is none of this test's business.
+     */
+    private static final java.util.Set<net.minecraft.world.item.Item> OWN_KINDS = java.util.Set.of(net.minecraft.world.item.Items.APPLE, net.minecraft.world.item.Items.BREAD, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.DIAMOND_PICKAXE, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.ENDER_PEARL, net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.OAK_LOG);
+
+    private static boolean own(net.minecraft.world.entity.item.ItemEntity lying) {
+        return OWN_KINDS.contains(lying.getItem().getItem())
+                || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lying.getItem().getItem()).getNamespace().equals("wrights");
+    }
+
     private static final BlockPos AT = new BlockPos(1, 1, 1);
 
     private WrightsGameTestsSortSafe() {
@@ -75,7 +86,7 @@ public final class WrightsGameTestsSortSafe {
     /** The items lying loose around the test's chest: what a failed sort may have had to drop. */
     private static List<ItemStack> dropped(GameTestHelper helper) {
         List<ItemStack> stacks = new ArrayList<>();
-        helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(AT)).inflate(4))
+        helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(AT)).inflate(4), WrightsGameTestsSortSafe::own)
                 .forEach(entity -> stacks.add(entity.getItem().copy()));
         return stacks;
     }

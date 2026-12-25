@@ -61,6 +61,17 @@ import com.wrights.network.StoragePayloads;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsHeld {
+    /**
+     * The kinds of item this class's tests use. A check for items on the ground counts these and the mod's own
+     * items only: other tests run close by, and a torch that fell from one of them is none of this test's business.
+     */
+    private static final java.util.Set<net.minecraft.world.item.Item> OWN_KINDS = java.util.Set.of(net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.DIAMOND_SWORD, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.PAPER, net.minecraft.world.item.Items.RAW_IRON, net.minecraft.world.item.Items.SHULKER_BOX, net.minecraft.world.item.Items.STONE);
+
+    private static boolean own(net.minecraft.world.entity.item.ItemEntity lying) {
+        return OWN_KINDS.contains(lying.getItem().getItem())
+                || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lying.getItem().getItem()).getNamespace().equals("wrights");
+    }
+
     private static final ResourceLocation RAW_IRON = ResourceLocation.parse("minecraft:raw_iron");
     private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
     private static final ResourceLocation IRON_INGOT = ResourceLocation.parse("minecraft:iron_ingot");
@@ -157,7 +168,7 @@ public final class WrightsGameTestsHeld {
     private static int ground(GameTestHelper helper, Item item) {
         int total = 0;
         for (ItemEntity lying : helper.getLevel().getEntitiesOfClass(ItemEntity.class, around(helper))) {
-            total += item == null || lying.getItem().is(item) ? lying.getItem().getCount() : 0;
+            total += (item == null ? own(lying) : lying.getItem().is(item)) ? lying.getItem().getCount() : 0;
         }
         return total;
     }
@@ -170,6 +181,9 @@ public final class WrightsGameTestsHeld {
     private static String lying(GameTestHelper helper) {
         StringBuilder all = new StringBuilder();
         for (ItemEntity lying : helper.getLevel().getEntitiesOfClass(ItemEntity.class, around(helper))) {
+            if (!own(lying)) {
+                continue;
+            }
             all.append(lying.getItem()).append(" at ").append(lying.blockPosition().subtract(helper.absolutePos(BlockPos.ZERO)).toShortString()).append("; ");
         }
         return all.toString();

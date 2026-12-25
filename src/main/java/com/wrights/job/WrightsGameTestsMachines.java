@@ -51,6 +51,17 @@ import com.wrights.schematic.SchematicLibrary;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsMachines {
+    /**
+     * The kinds of item this class's tests use. A check for items on the ground counts these and the mod's own
+     * items only: other tests run close by, and a torch that fell from one of them is none of this test's business.
+     */
+    private static final java.util.Set<net.minecraft.world.item.Item> OWN_KINDS = java.util.Set.of(net.minecraft.world.item.Items.BLAZE_POWDER, net.minecraft.world.item.Items.CHARCOAL, net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.GLASS, net.minecraft.world.item.Items.GRAVEL, net.minecraft.world.item.Items.HONEY_BOTTLE, net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.LAVA_BUCKET, net.minecraft.world.item.Items.MILK_BUCKET, net.minecraft.world.item.Items.NETHER_WART, net.minecraft.world.item.Items.POTION, net.minecraft.world.item.Items.RAW_GOLD, net.minecraft.world.item.Items.RAW_IRON, net.minecraft.world.item.Items.SAND, net.minecraft.world.item.Items.STICK, net.minecraft.world.item.Items.WATER_BUCKET);
+
+    private static boolean own(net.minecraft.world.entity.item.ItemEntity lying) {
+        return OWN_KINDS.contains(lying.getItem().getItem())
+                || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lying.getItem().getItem()).getNamespace().equals("wrights");
+    }
+
     private static final ResourceLocation RAW_IRON = ResourceLocation.parse("minecraft:raw_iron");
     private static final ResourceLocation IRON_INGOT = ResourceLocation.parse("minecraft:iron_ingot");
     private static final ResourceLocation COAL = ResourceLocation.parse("minecraft:coal");
@@ -700,7 +711,7 @@ public final class WrightsGameTestsMachines {
             Container store = (Container) level.getBlockEntity(helper.absolutePos(INGOTS));
             helper.assertTrue(stops[0] == 2 && store.countItem(Items.COBBLESTONE) == stone && trips(level, port[0]).isEmpty(),
                     "Not all there yet: " + store.countItem(Items.COBBLESTONE) + " of " + stone + " after " + stops[0] + " stops");
-            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(port[0].getBlockPos()).inflate(12.0D)).isEmpty(), "Something lies on the ground");
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(port[0].getBlockPos()).inflate(12.0D), WrightsGameTestsMachines::own).isEmpty(), "Something lies on the ground");
             WrightsMod.LOGGER.info("Stop and start in a haul: {} of {} cobblestone arrived after two stops, {} FE paid", store.countItem(Items.COBBLESTONE), stone,
                     20000 - port[0].energyStored());
         });
@@ -740,7 +751,7 @@ public final class WrightsGameTestsMachines {
             Container ingots = (Container) level.getBlockEntity(helper.absolutePos(INGOTS));
             helper.assertTrue(stops[0] == 3 && ingots.countItem(Items.IRON_INGOT) == ore && trips(level, port[0]).isEmpty(),
                     "Not all smelted and carried yet: " + ingots.countItem(Items.IRON_INGOT) + " of " + ore + " ingots after " + stops[0] + " stops");
-            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(port[0].getBlockPos()).inflate(12.0D)).isEmpty(), "Something lies on the ground");
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(port[0].getBlockPos()).inflate(12.0D), WrightsGameTestsMachines::own).isEmpty(), "Something lies on the ground");
             WrightsMod.LOGGER.info("Stop and start in feeding: {} of {} ingots in their chest after three stops", ingots.countItem(Items.IRON_INGOT), ore);
         });
     }

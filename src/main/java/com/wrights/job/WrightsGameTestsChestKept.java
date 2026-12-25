@@ -75,7 +75,7 @@ public final class WrightsGameTestsChestKept {
 
     /** @param rubble an explosion also throws the blocks around the chest: those are cleared away, and no chest may be among them */
     private static ItemStack onlyDrop(GameTestHelper helper, String when, boolean rubble) {
-        List<ItemEntity> drops = WrightsGameTestsStackUpgrade.dropped(helper);
+        List<ItemEntity> drops = WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper);
         if (rubble) {
             drops.stream().filter(drop -> !(drop.getItem().getItem() instanceof RoleChestItem)).forEach(ItemEntity::discard);
             drops = drops.stream().filter(drop -> drop.getItem().getItem() instanceof RoleChestItem).toList();
@@ -203,7 +203,7 @@ public final class WrightsGameTestsChestKept {
         helper.assertTrue(!empty.holdsAnything(), "A plain item set down holds something");
         // In creative an empty chest drops nothing, as every block.
         owner.setGameMode(GameType.CREATIVE);
-        helper.assertTrue(owner.gameMode.destroyBlock(pos) && WrightsGameTestsStackUpgrade.dropped(helper).isEmpty(), "An empty chest dropped something in creative");
+        helper.assertTrue(owner.gameMode.destroyBlock(pos) && WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper).isEmpty(), "An empty chest dropped something in creative");
 
         // With something in it: one item, by hand without a tool, with the tool, and in creative. Never the plain item too.
         for (String way : List.of("hand", "pickaxe", "creative", "explosion", "code")) {
@@ -241,7 +241,7 @@ public final class WrightsGameTestsChestKept {
         doomed.inside().setItem(0, new ItemStack(Items.DIRT, 5));
         net.minecraft.world.Clearable.tryClear(doomed);
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
-        helper.assertTrue(WrightsGameTestsStackUpgrade.dropped(helper).isEmpty(), "A chest replaced by a command threw " + WrightsGameTestsStackUpgrade.dropped(helper).size() + " items");
+        helper.assertTrue(WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper).isEmpty(), "A chest replaced by a command threw " + WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper).size() + " items");
         WrightsGameTestsStackUpgrade.tidy(helper);
         helper.succeed();
     }
@@ -256,7 +256,7 @@ public final class WrightsGameTestsChestKept {
         var chest = WrightsGameTestsStackUpgrade.place(helper, owner, AT, ChestRole.STORAGE, 0);
         chest.inside().setItem(0, new ItemStack(Items.DIAMOND, 64));
         level.destroyBlock(pos, false);
-        List<ItemEntity> drops = WrightsGameTestsStackUpgrade.dropped(helper);
+        List<ItemEntity> drops = WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper);
         helper.assertTrue(drops.size() == 1, "The chest dropped " + drops.size());
         ItemEntity entity = drops.getFirst();
         var sources = level.damageSources();
@@ -405,14 +405,14 @@ public final class WrightsGameTestsChestKept {
         level.explode(null, pos.getX() + 0.5D, pos.getY() + 1.5D, pos.getZ() + 0.5D, 6.0F, Level.ExplosionInteraction.TNT);
         helper.assertTrue(level.getBlockEntity(pos) == chest && before.equals(inside(chest)), "An explosion took the heavy chest");
         // What lies about is the floor the explosion broke, and nothing from the chest.
-        for (ItemEntity rubble : WrightsGameTestsStackUpgrade.dropped(helper)) {
+        for (ItemEntity rubble : WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper)) {
             helper.assertTrue(!rubble.getItem().is(Items.WRITTEN_BOOK) && !(rubble.getItem().getItem() instanceof RoleChestItem), "The explosion threw " + rubble.getItem());
             rubble.discard();
         }
         // Taken away by force all the same, it spills in ordinary stacks and nothing is lost.
         level.destroyBlock(pos, false);
         List<ItemStack> ground = new ArrayList<>();
-        for (ItemEntity entity : WrightsGameTestsStackUpgrade.dropped(helper)) {
+        for (ItemEntity entity : WrightsGameTestsStackUpgrade.droppedOfAnyKind(helper)) {
             helper.assertTrue(entity.getItem().getCount() <= entity.getItem().getMaxStackSize() && !(entity.getItem().getItem() instanceof RoleChestItem), "On the ground lies " + entity.getItem());
             ground.add(entity.getItem().copy());
         }
