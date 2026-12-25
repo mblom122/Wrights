@@ -62,7 +62,6 @@ public final class HarvestJobs {
     static final int REFRESH_TICKS = 600;
     /** How long a crystal the wrights could not take is left alone. */
     static final int SKIP_TICKS = 6_000;
-    private static final int HELD_TICKS = 20;
 
     private HarvestJobs() {
     }
@@ -213,19 +212,8 @@ public final class HarvestJobs {
             return !job.resting();
         }
         int now = level.getServer().getTickCount();
-        if (!job.harvestHeld().isEmpty()) {
-            if (now % HELD_TICKS == 0) {
-                List<ItemStack> held = new ArrayList<>(job.harvestHeld());
-                job.harvestHeld().clear();
-                store(level, player, job, job.hands().isEmpty() ? null : job.hands().getFirst(), held);
-                library.setDirty();
-            }
-            if (!job.harvestHeld().isEmpty()) {
-                if (job.waitKind() != BuildJob.WAIT_FULL) {
-                    DroneFleet.stall(level, player, library, job, BuildJob.WAIT_FULL);
-                }
-                return false;
-            }
+        if (!DropRoom.unload(level, player, library, job)) {
+            return false;
         }
         if (!job.resting()) {
             return true;
@@ -279,18 +267,20 @@ public final class HarvestJobs {
     /** Where digging sends its finds. What there is no room for stays with the job, which then waits. */
     static void store(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BuildJob.Hand hand, List<ItemStack> stacks) {
         for (ItemStack left : JobSupply.storeReturns(level, player, job, hand, stacks)) {
-            ItemStack rest = SafeGive.give(player, left);
+            // The bag of a player on the death screen is thrown away.
+            ItemStack rest = player.isAlive() ? SafeGive.give(player, left) : left.copy();
             if (!rest.isEmpty()) {
                 job.harvestHeld().add(rest);
+                SchematicLibrary.get(level.getServer()).setDirty();
             }
         }
     }
 
-    /** The job is over: the player gets what it still holds, at their feet when there is no room. */
-    static void giveHeld(ServerPlayer player, BuildJob job) {
-        List<ItemStack> held = new ArrayList<>(job.harvestHeld());
-        job.harvestHeld().clear();
-        held.forEach(player.getInventory()::placeItemBackInInventory);
+    /** The player gets what jobs that are over still held, at their feet when there is no room. It waits while they are dead. */
+    static void giveHeld(ServerPlayer player, SchematicLibrary library) {
+        if (player.isAlive()) {
+            library.takeHeld(player.getUUID()).forEach(stack -> JobSupply.giveOrDrop(player, stack));
+        }
     }
 
     private static Schematic crystals(ServerLevel level, BlockPos min, BlockPos max, List<BlockPos> grown) {

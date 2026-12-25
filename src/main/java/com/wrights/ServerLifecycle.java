@@ -72,6 +72,7 @@ public final class ServerLifecycle {
         com.wrights.ore.OreSurvey.reset();
         com.wrights.ore.OreDig.reset();
         com.wrights.ore.OreStock.reset();
+        com.wrights.job.DropRoom.reset();
         PortGenerators.reset();
         WrightFlights.reset();
         CraftDeliveries.reset();

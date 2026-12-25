@@ -133,6 +133,41 @@ public final class NetStock {
         return left;
     }
 
+    /** Takes off {@code need} what the storage chests of the net have room for. Nothing is put in them. */
+    public static void pour(MinecraftServer server, StorageNet net, List<ItemStack> need) {
+        if (!WrightsConfig.chestSorting()) {
+            return;
+        }
+        for (ChestTag chest : net.withRole(ChestRole.STORAGE)) {
+            ItemAccess access = need.stream().allMatch(ItemStack::isEmpty) ? null : open(server, chest.pos());
+            if (access != null) {
+                pour(access, chest.filter()::matches, need);
+            }
+        }
+    }
+
+    /** The same for one storage. Two kinds never count on the same empty slot. */
+    public static void pour(ItemAccess access, java.util.function.Predicate<ItemStack> takes, List<ItemStack> need) {
+        java.util.BitSet used = new java.util.BitSet();
+        for (ItemStack each : need) {
+            if (each.isEmpty() || !takes.test(each)) {
+                continue;
+            }
+            ItemStack one = each.copyWithCount(1);
+            for (int slot = 0; slot < access.slots() && !each.isEmpty(); slot++) {
+                ItemStack there = access.stack(slot);
+                if (used.get(slot) || !access.open(slot) || !access.accepts(slot, one) || !there.isEmpty() && !ItemStack.isSameItemSameComponents(there, one)) {
+                    continue;
+                }
+                int free = access.limit(slot, one) - there.getCount();
+                if (free > 0) {
+                    used.set(slot);
+                    each.shrink(Math.min(free, each.getCount()));
+                }
+            }
+        }
+    }
+
     /** True when a storage chest of the net has an empty slot, so something dug up still has somewhere to go. */
     public static boolean hasEmptySlot(MinecraftServer server, StorageNet net) {
         if (!WrightsConfig.chestSorting()) {

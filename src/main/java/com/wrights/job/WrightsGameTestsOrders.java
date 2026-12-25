@@ -58,12 +58,12 @@ import com.wrights.storage.DigitalLink;
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsOrders {
-    private static final String IRON = "c:ores/iron";
+    static final String IRON = "c:ores/iron";
     private static final String GOLD = "c:ores/gold";
     private static final String DIAMOND = "c:ores/diamond";
     private static final String REDSTONE = "c:ores/redstone";
     private static final String LAPIS = "c:ores/lapis";
-    private static final int VEIN = 12;
+    static final int VEIN = 12;
 
     private WrightsGameTestsOrders() {
     }
@@ -73,7 +73,7 @@ public final class WrightsGameTestsOrders {
      *
      * @param number where the camp lies. Tests stand up to a thousand blocks apart, so a new one is best ten from the others
      */
-    private static Camp camp(GameTestHelper helper, int number, int wrights) {
+    static Camp camp(GameTestHelper helper, int number, int wrights) {
         ServerPlayer player = WrightsGameTestsCarryPlayer.join(helper, new GameProfile(UUID.randomUUID(), "Orders" + number));
         player.setGameMode(GameType.SURVIVAL);
         Camp camp = new Camp(helper, 40 + number, wrights, player);
@@ -91,39 +91,39 @@ public final class WrightsGameTestsOrders {
         return camp;
     }
 
-    private static BlockPos chestAt(BlockPos port) {
+    static BlockPos chestAt(BlockPos port) {
         return port.north(2);
     }
 
-    private static Container chest(Camp camp, BlockPos port) {
+    static Container chest(Camp camp, BlockPos port) {
         return (Container) camp.level.getBlockEntity(chestAt(port));
     }
 
     /** A vein of iron under the port, that the map knows of. */
-    private static boolean awake(Camp camp) {
+    static boolean awake(Camp camp) {
         return camp.around(1).stream().allMatch(chunk -> camp.level.isPositionEntityTicking(chunk.getMiddleBlockPosition(100)));
     }
 
-    private static void vein(Camp camp) {
+    static void vein(Camp camp) {
         for (int i = 0; i < VEIN; i++) {
             camp.level.setBlockAndUpdate(vein(camp, i), Blocks.IRON_ORE.defaultBlockState());
         }
     }
 
-    private static BlockPos vein(Camp camp, int index) {
+    static BlockPos vein(Camp camp, int index) {
         return camp.middle.getBlockAt(4 + index % 6, 94 + index / 6, 8);
     }
 
-    private static long left(Camp camp) {
+    static long left(Camp camp) {
         return java.util.stream.IntStream.range(0, VEIN).filter(i -> camp.level.getBlockState(vein(camp, i)).is(Blocks.IRON_ORE)).count();
     }
 
-    private static void survey(Camp camp, int radius) {
+    static void survey(Camp camp, int radius) {
         camp.around(radius).forEach(chunk -> OreSurvey.survey(camp.level, chunk, camp.id, done -> {
         }));
     }
 
-    private static boolean order(Camp camp, GlobalPos port, DigMode mode, Map<String, Integer> wants) {
+    static boolean order(Camp camp, GlobalPos port, DigMode mode, Map<String, Integer> wants) {
         return OreBoard.order(camp.player, new OrePayloads.MapOrder(port, mode.ordinal(), wants.entrySet().stream().map(each -> new OrePayloads.Want(each.getKey(), 0, each.getValue())).toList()));
     }
 
@@ -131,7 +131,7 @@ public final class WrightsGameTestsOrders {
         camp.check(order(camp, camp.at, DigMode.KEEP, Map.of(IRON, iron)), "No order was made");
     }
 
-    private static OreOrder order(Camp camp) {
+    static OreOrder order(Camp camp) {
         return OreOrders.get(camp.level.getServer()).at(camp.at);
     }
 
@@ -139,7 +139,7 @@ public final class WrightsGameTestsOrders {
         return OreStock.count(camp.player, camp.level, port, IRON);
     }
 
-    private static List<BuildJob> jobs(Camp camp) {
+    static List<BuildJob> jobs(Camp camp) {
         return SchematicLibrary.get(camp.level.getServer()).jobsFor(camp.id).stream().filter(job -> !job.finished() && MineLaunch.oresTitle(job.blueprintName())).toList();
     }
 
@@ -147,7 +147,7 @@ public final class WrightsGameTestsOrders {
         camp.check(order(camp) != null && order(camp).state() == state, "It says " + (order(camp) == null ? null : order(camp).state()) + ", stock " + stock(camp, camp.at.pos()) + ", left " + left(camp) + ", jobs " + jobs(camp).size());
     }
 
-    private static void over(Camp camp) {
+    static void over(Camp camp) {
         order(camp, camp.at, DigMode.KEEP, Map.of());
         var library = SchematicLibrary.get(camp.level.getServer());
         List.copyOf(library.jobsFor(camp.id)).forEach(library::removeJob);
@@ -179,13 +179,13 @@ public final class WrightsGameTestsOrders {
                 .thenSucceed();
     }
 
-    private static void vein(Camp camp, Block ore) {
+    static void vein(Camp camp, Block ore) {
         for (int i = 0; i < VEIN; i++) {
             camp.level.setBlockAndUpdate(vein(camp, i), ore.defaultBlockState());
         }
     }
 
-    private static long left(Camp camp, Block ore) {
+    static long left(Camp camp, Block ore) {
         return java.util.stream.IntStream.range(0, VEIN).filter(i -> camp.level.getBlockState(vein(camp, i)).is(ore)).count();
     }
 

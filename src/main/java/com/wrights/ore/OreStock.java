@@ -25,6 +25,7 @@ import net.neoforged.neoforge.common.Tags;
 import com.wrights.dig.DigMode;
 import com.wrights.dig.DigTools;
 import com.wrights.drone.WrightTier;
+import com.wrights.job.DropRoom;
 import com.wrights.job.JobSupply;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.storage.DigitalLink;
@@ -129,10 +130,16 @@ public final class OreStock {
         return JobSupply.portStock(level, port) != null || link(owner) != null;
     }
 
-    /** Whether there is room for more of that kind there. A digital storage is taken to have room while it is on. */
+    /** Whether there is room for more of that kind there, in the chests or in the digital storage. */
     static boolean room(ServerPlayer owner, ServerLevel level, BlockPos port, String kind, DigMode mode) {
         DigitalLink link = link(owner);
-        return chestRoom(level, port, kind, mode) || link != null && DigitalNetworks.online(level, link);
+        return chestRoom(level, port, kind, mode) || link != null
+                && drops(level, kind, mode).stream().allMatch(item -> DropRoom.networkRoom(owner, level, link, new ItemStack(item)) > 0);
+    }
+
+    /** Whether the owner has a digital storage linked. */
+    static boolean linked(ServerPlayer owner) {
+        return link(owner) != null;
     }
 
     /** Whether the port's chests have an empty slot, or room beside what they hold of everything that kind drops. */

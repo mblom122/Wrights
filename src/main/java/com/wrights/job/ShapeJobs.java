@@ -870,6 +870,15 @@ public final class ShapeJobs {
                 job.shapeHollow(),
                 job.shapeAxis(),
                 job.shapePivot());
+        if (DropRoom.waiting(job)) {
+            if (DropRoom.waits(level, player, job)) {
+                library.setDirty();
+                return;
+            }
+            job.setWaitKind(BuildJob.WAIT_NONE);
+            job.setQueued(!job.hasCrew() && job.crewQuota() > 0);
+            job.setStallNoticed(false);
+        }
         // Stalled Shape/Exchange: stay stalled until someone can actually pay — do not clear
         // WAIT_ITEMS just because the owed-cell sample missed a crew-share cell.
         if (job.waitKind() == BuildJob.WAIT_ITEMS && !fast) {
@@ -1072,8 +1081,8 @@ public final class ShapeJobs {
                 job.setWaitKind(BuildJob.WAIT_ITEMS);
                 break;
             }
-            if (result == PlaceResult.ENERGY) {
-                DroneFleet.stallForEnergy(level, player, library, job);
+            if (result == PlaceResult.ENERGY || result == PlaceResult.FULL) {
+                DroneFleet.stallFor(level, player, library, job, result);
                 return;
             }
             job.resolveShapeIndex(index);
@@ -1154,6 +1163,10 @@ public final class ShapeJobs {
             }
             int patterned = tickSmallPattern(
                     level, player, library, job, hand, usable, fillMode, random, shapeKind, shapePinLocal);
+            if (patterned == JobManager.PATTERN_FULL) {
+                DroneFleet.stallFor(level, player, library, job, PlaceResult.FULL);
+                return;
+            }
             if (patterned == JobManager.PATTERN_ENERGY) {
                 DroneFleet.charge(level, player, library, job, hand);
                 continue;
@@ -1325,6 +1338,10 @@ public final class ShapeJobs {
                     markUnpaid(level, hand, placeState);
                     scanned++;
                     continue;
+                }
+                if (result == PlaceResult.FULL) {
+                    DroneFleet.stallFor(level, player, library, job, result);
+                    return;
                 }
                 if (result == PlaceResult.ENERGY) {
                     DroneFleet.charge(level, player, library, job, hand);
@@ -1800,6 +1817,9 @@ public final class ShapeJobs {
             }
             if (result == PlaceResult.ENERGY) {
                 return JobManager.PATTERN_ENERGY;
+            }
+            if (result == PlaceResult.FULL) {
+                return JobManager.PATTERN_FULL;
             }
             resolveShapeCell(job, hand, index, false);
             job.shapeOrderAdvance();

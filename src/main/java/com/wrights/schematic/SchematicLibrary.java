@@ -45,6 +45,7 @@ public final class SchematicLibrary extends SavedData {
     private final Map<UUID, GlobalPos> supplies = new HashMap<>();
     private final Map<UUID, DigitalLink> digitalLinks = new HashMap<>();
     private final com.wrights.job.JobEventLog eventLog = new com.wrights.job.JobEventLog();
+    private final HeldBack heldBack = new HeldBack();
     private int historyClock;
     private final Set<UUID> lampCrew = new HashSet<>();
     private int lampCrewTick = -1;
@@ -61,6 +62,7 @@ public final class SchematicLibrary extends SavedData {
             Schematic schematic = Schematic.load(schematics.getCompound(i), blocks);
             library.schematics.put(schematic.id(), schematic);
         }
+        library.heldBack.read(tag.getList("heldBack", Tag.TAG_COMPOUND), registries);
         ListTag jobs = tag.getList("jobs", Tag.TAG_COMPOUND);
         for (int i = 0; i < jobs.size(); i++) {
             BuildJob job = BuildJob.load(jobs.getCompound(i), blocks, registries);
@@ -141,6 +143,7 @@ public final class SchematicLibrary extends SavedData {
         }
         tag.put("digitalLinks", digitalLinks);
         tag.put("eventLog", eventLog.save());
+        tag.put("heldBack", heldBack.save(registries));
         return tag;
     }
 
@@ -387,8 +390,33 @@ public final class SchematicLibrary extends SavedData {
         setDirty();
     }
 
+    /** The job is over: what it still holds is kept for its owner. Every job that ends comes by here. */
+    public void keepHeld(BuildJob job) {
+        if (!job.harvestHeld().isEmpty()) {
+            heldBack.add(job.owner(), job.harvestHeld());
+            job.harvestHeld().clear();
+            setDirty();
+        }
+    }
+
+    /** Something for a player who cannot take it now. */
+    public void keepFor(UUID playerId, net.minecraft.world.item.ItemStack stack) {
+        heldBack.add(playerId, List.of(stack.copy()));
+        setDirty();
+    }
+
+    /** All that is kept for that player. It is theirs now, so the caller must give it to them. */
+    public List<net.minecraft.world.item.ItemStack> takeHeld(UUID playerId) {
+        List<net.minecraft.world.item.ItemStack> held = heldBack.take(playerId);
+        if (!held.isEmpty()) {
+            setDirty();
+        }
+        return held;
+    }
+
     public void removeJob(BuildJob job) {
         lampCrewTick = -1;
+        keepHeld(job);
         if (job.schematicId() != null) {
             Schematic schematic = schematics.get(job.schematicId());
             // detachJobs points every job of a deleted or moved blueprint at one snapshot; keep it while another uses it.

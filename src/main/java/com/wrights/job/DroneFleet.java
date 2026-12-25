@@ -411,6 +411,15 @@ public final class DroneFleet {
         drone.setYRot(yaw);
     }
 
+    /** The crew goes home after ENERGY or FULL. */
+    static void stallFor(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, JobManager.PlaceResult why) {
+        if (why == JobManager.PlaceResult.FULL) {
+            stall(level, player, library, job, job.waitKind());
+        } else {
+            stallForEnergy(level, player, library, job);
+        }
+    }
+
     /** A wright whose port ran dry goes out again when the port can pay for this many blocks, or for all that are left. */
     private static final int CHARGE_BLOCKS = 8;
 
@@ -511,6 +520,8 @@ public final class DroneFleet {
         String reason = switch (waitKind) {
             case BuildJob.WAIT_CREDITS -> "credits";
             case BuildJob.WAIT_FULL -> "full";
+            case BuildJob.WAIT_NET_FULL -> "net_full";
+            case BuildJob.WAIT_NET_OFF -> "net_off";
             case BuildJob.WAIT_ADVENTURE -> "adventure";
             default -> "energy";
         };

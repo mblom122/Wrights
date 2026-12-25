@@ -131,11 +131,20 @@ public final class WrightsGameTestsSolar {
     public static void itFollowsTheSkyOfItsWorldAndARoofStopsIt(GameTestHelper helper) {
         var panel = panel(helper, AT, SolarTier.SCOUT);
         var pos = helper.absolutePos(AT);
+        // The clock runs in the test world, so night can fall or end while this waits.
+        var seen = java.util.EnumSet.of(SolarPanelBlockEntity.look(helper.getLevel(), pos));
+        helper.onEachTick(() -> {
+            if (helper.getTick() <= 45) {
+                seen.add(SolarPanelBlockEntity.look(helper.getLevel(), pos));
+            }
+        });
         helper.runAtTickTime(45, () -> {
-            Sun sky = SolarPanelBlockEntity.look(helper.getLevel(), pos);
-            helper.assertTrue(panel.sun() == sky, "The sky gives " + sky + " and the panel has " + panel.sun());
-            helper.assertTrue(lit(panel) == (sky != Sun.NONE), "Under " + sky + " it is lit: " + lit(panel));
-            helper.assertTrue(sky == Sun.NONE ? stored(panel) == 0 : stored(panel) > 0, "Under " + sky + " it made " + stored(panel));
+            seen.add(SolarPanelBlockEntity.look(helper.getLevel(), pos));
+            helper.assertTrue(seen.contains(panel.sun()), "The sky gave " + seen + " and the panel has " + panel.sun());
+            helper.assertTrue(lit(panel) == (panel.sun() != Sun.NONE), "Under " + panel.sun() + " it is lit: " + lit(panel));
+            if (seen.size() == 1) {
+                helper.assertTrue(seen.contains(Sun.NONE) ? stored(panel) == 0 : stored(panel) > 0, "Under " + seen + " it made " + stored(panel));
+            }
             helper.setBlock(AT.above(2), Blocks.STONE);
         });
         int[] under = {0};

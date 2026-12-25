@@ -376,14 +376,14 @@ public final class WrightsGameTestsDigitalSeen {
         long[] walks = {-1L, 0L};
         helper.onEachTick(() -> {
             if (scene[0] != null && walks[0] < 0) {
-                walks[0] = DigitalNetworks.walks();
+                walks[0] = DigitalNetworks.walks(link);
                 walks[1] = helper.getTick();
             }
         });
         helper.succeedWhen(() -> {
             var seen = WrightsGameTestsDigital.after(helper, scene, 200);
             // Live: the planner ran every tick it was allowed to, and read the network at most once in ten ticks.
-            long live = DigitalNetworks.walks() - walks[0];
+            long live = DigitalNetworks.walks(link) - walks[0];
             long ticks = helper.getTick() - walks[1];
             helper.assertTrue(live <= ticks / 10 + 2, "The network was walked " + live + " times in " + ticks + " ticks");
             helper.assertTrue(seen.first().isEmpty() && WrightsGameTestsDigital.trips(helper, seen.port()).isEmpty(), "A wright was sent for what the network does not have");
@@ -392,7 +392,7 @@ public final class WrightsGameTestsDigitalSeen {
             var net = ledger.net(NetKey.placed(WrightsGameTestsDigital.home(helper, seen.port())));
             int rounds = 20;
             // Before: one walk of the whole network for each line of each chest.
-            long before = DigitalNetworks.walks();
+            long before = DigitalNetworks.walks(link);
             long start = System.nanoTime();
             long none = 0;
             for (int round = 0; round < rounds; round++) {
@@ -401,25 +401,25 @@ public final class WrightsGameTestsDigitalSeen {
                 }
             }
             long old = System.nanoTime() - start;
-            long oldWalks = DigitalNetworks.walks() - before;
+            long oldWalks = DigitalNetworks.walks(link) - before;
             // Now: the same twenty rounds of planning, in one tick.
             com.wrights.logistics.DigitalStore.reset();
-            before = DigitalNetworks.walks();
+            before = DigitalNetworks.walks(link);
             start = System.nanoTime();
             for (int round = 0; round < rounds; round++) {
                 helper.assertTrue(HaulPlanner.next(server, ledger, level, net, 8) == null, "There is nothing to carry here");
             }
             long now = System.nanoTime() - start;
-            long nowWalks = DigitalNetworks.walks() - before;
+            long nowWalks = DigitalNetworks.walks(link) - before;
             // The Storage page, asked for once a second while a menu shows it: it never walks the network.
             var home = java.util.Optional.of(WrightsGameTestsDigital.home(helper, seen.port()));
-            before = DigitalNetworks.walks();
+            before = DigitalNetworks.walks(link);
             start = System.nanoTime();
             for (int round = 0; round < rounds; round++) {
                 helper.assertTrue(StorageBoards.view(owner, home, false, 0).digital().isPresent(), "The page does not show the network");
             }
             long page = System.nanoTime() - start;
-            long pageWalks = DigitalNetworks.walks() - before;
+            long pageWalks = DigitalNetworks.walks(link) - before;
             helper.assertTrue(pageWalks == 0, "Asking for the Storage page walked the network " + pageWalks + " times");
             WrightsMod.LOGGER.info("Digital page through {} with {} kinds: {} asks in {} microseconds, {} walks", link.kind(), kinds, rounds, page / 1000, pageWalks);
             helper.assertTrue(none == 0 && oldWalks == (long) rounds * asked.size(), "The old way walked " + oldWalks + " times");

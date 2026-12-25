@@ -709,8 +709,12 @@ public final class BuildJob {
     private int harvestCrew;
     /** Crystals a harvest took before the ones it is at now. */
     private int harvested;
-    /** What a harvest has taken and found no room for yet. */
+    /** What a job has dug and found no room for yet. */
     private final List<ItemStack> harvestHeld = new ArrayList<>();
+    /** Not saved: what the block it waits to dig may give, and the port of the wright that would dig it. */
+    List<ItemStack> roomFor = List.of();
+    @org.jetbrains.annotations.Nullable
+    BlockPos roomPort;
     /** The boxes a harvest looks after, each with its lowest corner first. */
     private final List<int[]> harvestAreas = new ArrayList<>();
     /** Server tick of the next look. Not saved, so a harvest looks as soon as the world is open again. */
@@ -1046,6 +1050,10 @@ public final class BuildJob {
     public static final int WAIT_GROW = 7;
     /** The owner is in Adventure, or in Spectator from there, and may not change anything. */
     public static final int WAIT_ADVENTURE = 8;
+    /** The same as {@link #WAIT_FULL}, but it is the linked network that has no room for what is dug. */
+    public static final int WAIT_NET_FULL = 9;
+    /** There is only the linked network to put it in, and that is off. */
+    public static final int WAIT_NET_OFF = 10;
 
     private boolean paused;
     private int hold = HOLD_NONE;
@@ -1723,6 +1731,9 @@ public final class BuildJob {
         if (blueprintName != null) {
             tag.putString("blueprintName", blueprintName);
         }
+        if (registries != null && !harvestHeld.isEmpty()) {
+            tag.put("harvestHeld", com.wrights.schematic.HeldBack.save(harvestHeld, registries));
+        }
         if (mining) {
             tag.putBoolean("mining", true);
             tag.putBoolean("mineAny", mineAny);
@@ -1741,11 +1752,6 @@ public final class BuildJob {
                 ListTag areas = new ListTag();
                 harvestAreas.forEach(area -> areas.add(new net.minecraft.nbt.IntArrayTag(area)));
                 tag.put("harvestAreas", areas);
-                if (registries != null) {
-                    ListTag held = new ListTag();
-                    harvestHeld.forEach(stack -> held.add(stack.save(registries)));
-                    tag.put("harvestHeld", held);
-                }
             }
             if (mineTool != null && !mineTool.isEmpty() && registries != null) {
                 tag.put("mineTool", mineTool.save(registries));
@@ -1975,9 +1981,7 @@ public final class BuildJob {
             }
         }
         if (registries != null) {
-            for (Tag held : tag.getList("harvestHeld", Tag.TAG_COMPOUND)) {
-                ItemStack.parse(registries, held).ifPresent(job.harvestHeld::add);
-            }
+            job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(tag.getList("harvestHeld", Tag.TAG_COMPOUND), registries));
         }
         if (registries != null && tag.contains("mineTool")) {
             job.mineTool = ItemStack.parseOptional(registries, tag.getCompound("mineTool"));

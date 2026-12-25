@@ -145,6 +145,12 @@ public final class JobSupply {
         return link != null && link.bound() && DigitalNetworks.online(level, link);
     }
 
+    /** A network is linked, and it is off or cannot be reached. */
+    public static boolean networkOff(ServerLevel level, ServerPlayer player) {
+        DigitalLink link = ItemSource.linkOf(player);
+        return link != null && link.bound() && !DigitalNetworks.online(level, link);
+    }
+
     /** What a placed port's wrights build from: its bound chest, then the supply and storage chests of its net. */
     public static ItemAccess portStock(ServerLevel level, BlockPos portPos) {
         if (portPos == null || !level.isLoaded(portPos)
@@ -211,8 +217,34 @@ public final class JobSupply {
             BuildJob.Hand hand,
             List<ItemStack> stacks) {
         for (ItemStack left : storeReturns(level, player, job, hand, stacks)) {
-            // Inventory.add may report success after accepting only part of the stack.
-            player.getInventory().placeItemBackInInventory(left);
+            giveOrDrop(player, left);
+        }
+    }
+
+    /** Into the bag, or to the player's feet, where it lies until somebody takes it. */
+    static void giveOrDrop(ServerPlayer player, ItemStack stack) {
+        if (!player.isAlive()) {
+            // Their bag is thrown away when they come back to life.
+            com.wrights.schematic.SchematicLibrary.get(player.server).keepFor(player.getUUID(), stack);
+            return;
+        }
+        // The game throws away what does not fit in the bag of a player in Creative.
+        ItemStack rest = com.wrights.logistics.SafeGive.give(player, stack);
+        while (!rest.isEmpty()) {
+            ItemEntity dropped = player.drop(rest.split(rest.getMaxStackSize()), false);
+            if (dropped != null) {
+                dropped.setNoPickUpDelay();
+                dropped.setUnlimitedLifetime();
+            }
+        }
+    }
+
+    /** Takes off {@code need} what the chests have room for that {@link #storeReturns} fills. Nothing is put in them. */
+    static void pourIntoChests(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> need) {
+        NetStock.pour(player.server, netOf(level, player, hand), need);
+        ItemAccess chest = hand != null && hand.homePort != null ? portChest(level, hand.homePort) : supply(level, player, job);
+        if (chest != null && !(WrightsConfig.chestSorting() && boundChestTagged(level, player, job, hand))) {
+            NetStock.pour(chest, stack -> true, need);
         }
     }
 
@@ -241,6 +273,7 @@ public final class JobSupply {
             }
             if (!left.isEmpty() && link != null && link.bound()) {
                 long taken = DigitalNetworks.insert(player, level, link, left);
+                DropRoom.stored(link, taken, taken >= left.getCount());
                 if (taken > 0L) {
                     left.shrink((int) Math.min(left.getCount(), taken));
                 }

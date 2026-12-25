@@ -77,7 +77,8 @@ public final class CellPlacement {
                     level.getChunkAt(pos);
                 }
                 PlaceResult placed = actOne(level, player, job, pos, entry, true, null);
-                if (placed == PlaceResult.PAUSE) {
+                if (placed == PlaceResult.PAUSE || placed == PlaceResult.FULL) {
+                    job.setQueued(job.queued() || placed == PlaceResult.FULL);
                     library.setDirty();
                     return;
                 }
@@ -142,6 +143,20 @@ public final class CellPlacement {
         return com.wrights.dig.DigTools.of(level.registryAccess(), ShapeJobs.handFabricator(hand), mode, hand == null ? 0 : com.wrights.dig.DigGear.level(hand.modules(), mode));
     }
 
+    /** Whether what that block gives has somewhere to go. If not, the job remembers what it waits for. */
+    private static boolean roomFor(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, BlockPos pos, ItemStack tool, boolean bag) {
+        List<ItemStack> drops = DropRoom.gives(level, pos, level.getBlockState(pos), tool == null ? ItemStack.EMPTY : tool);
+        BlockPos port = hand == null ? null : hand.homePort;
+        int wait = DropRoom.wait(level, player, job, port, drops, bag);
+        if (wait == BuildJob.WAIT_NONE) {
+            return true;
+        }
+        job.roomFor = drops;
+        job.roomPort = port;
+        job.setWaitKind(wait);
+        return false;
+    }
+
     /** Breaks one mirrored block and sends its drops to the player who started the job. */
     private static PlaceResult mineOne(ServerLevel level, ServerPlayer player, BuildJob job, BlockPos pos, Schematic.Entry entry, BuildJob.Hand hand) {
         if (level.isOutsideBuildHeight(pos)) {
@@ -170,6 +185,14 @@ public final class CellPlacement {
                 && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
             return PlaceResult.WAIT;
         }
+        // A standing order is about the stock, so its ore comes in creative too.
+        com.wrights.ore.OreOrders.Delivery order = com.wrights.ore.OreOrders.delivery(level, player, job);
+        boolean free = creative(player) && order == null;
+        ItemStack tool = diggingTool(level, job, hand);
+        // Asked before the block is dug: what has nowhere to go stays in the ground.
+        if (!job.mineVoid() && !free && !roomFor(level, player, job, hand != null || order == null ? hand : BuildJob.Hand.of(order.port()), pos, tool, order == null)) {
+            return PlaceResult.FULL;
+        }
         if (!allowBreak(player, level, pos, level.getBlockState(pos))) {
             return skipCell(player, job, entry);
         }
@@ -180,18 +203,13 @@ public final class CellPlacement {
                 return PlaceResult.ENERGY;
             }
         }
-        // A standing order is about the stock, so its ore comes in creative too.
-        com.wrights.ore.OreOrders.Delivery order = com.wrights.ore.OreOrders.delivery(level, player, job);
-        boolean free = creative(player) && order == null;
         java.util.List<ItemStack> drops = com.wrights.ore.OreOrbs.dig(level, job, pos,
-                () -> com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid(), free));
+                () -> com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, tool, job.mineVoid(), free));
         if (!job.mineVoid() && !free && (order != null || !drops.isEmpty())) {
             if (order != null) {
-                order.store(() -> JobSupply.giveReturns(level, player, job, hand != null ? hand : BuildJob.Hand.of(order.port()), drops));
-            } else if (job.harvests()) {
-                HarvestJobs.store(level, player, job, hand, drops);
+                order.store(() -> HarvestJobs.store(level, player, job, hand != null ? hand : BuildJob.Hand.of(order.port()), drops));
             } else {
-                JobSupply.giveReturns(level, player, job, hand, drops);
+                HarvestJobs.store(level, player, job, hand, drops);
             }
         }
         showCarry(level, job, hand, drops, null);
@@ -376,6 +394,10 @@ public final class CellPlacement {
         if (clearFirst && job.exchangeJob() && !job.voidBlocks() && hand != null && hand.homePort != null
                 && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
             return PlaceResult.WAIT;
+        }
+        if (clearFirst && job.exchangeJob() && !job.voidBlocks() && !creative(player)
+                && !roomFor(level, player, job, hand, pos, job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY, true)) {
+            return PlaceResult.FULL;
         }
         boolean free = freePlace(player);
         boolean paid = !entry.secondary() && !free && (payment != null || !extras.isEmpty());

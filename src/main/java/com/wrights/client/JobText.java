@@ -91,6 +91,12 @@ final class JobText {
                 case BuildJob.WAIT_FULL -> {
                     return Component.translatable("menu.wrights.why_full");
                 }
+                case BuildJob.WAIT_NET_FULL -> {
+                    return Component.translatable("menu.wrights.why_net_full");
+                }
+                case BuildJob.WAIT_NET_OFF -> {
+                    return Component.translatable("menu.wrights.why_net_off");
+                }
                 case BuildJob.WAIT_GROW -> {
                     return Component.translatable("menu.wrights.why_grow");
                 }

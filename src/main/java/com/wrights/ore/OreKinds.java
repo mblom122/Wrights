@@ -47,6 +47,7 @@ public final class OreKinds {
     public static void onTags(TagsUpdatedEvent event) {
         known = null;
         OreStock.reset();
+        com.wrights.job.DropRoom.reset();
     }
 
     private static Known known() {

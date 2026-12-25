@@ -26,7 +26,7 @@ public final class OreOrder {
 
     /** What the port does for its order, or what it waits for. */
     public enum State {
-        MINING, SURVEYING, DONE, FULL, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT, ADVENTURE;
+        MINING, SURVEYING, DONE, FULL, NET_FULL, NET_OFF, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT, ADVENTURE;
 
         /** @param what the kind or the number it is about, or nothing */
         public Component text(Object what) {
@@ -52,8 +52,6 @@ public final class OreOrder {
     int power;
     /** Kinds that gave no job, and the tick to try them again. */
     final Map<String, Integer> rests = new HashMap<>();
-    /** Kinds the digital storage did not take, and the tick to try them again. */
-    final Map<String, Integer> full = new HashMap<>();
     /** What was in stock when the last jobs for that kind began. */
     final Map<String, Long> before = new HashMap<>();
     /** Kinds the last jobs dug, and those that came into stock from it. */
@@ -61,8 +59,8 @@ public final class OreOrder {
     final Set<String> gained = new HashSet<>();
     /** How many times in a row the jobs for a kind dug nothing. */
     final Map<String, Integer> tries = new HashMap<>();
-    /** Kinds that did not fit in the digital storage last time. One block is dug to see whether they do now. */
-    final Set<String> careful = new HashSet<>();
+    /** Server tick from when the digital storage is counted again. When it comes back, its parts join one after another. */
+    int settled;
     /** Kinds of which only blocks are left that may not be dug. */
     final Set<String> barred = new HashSet<>();
     /** Kinds it has given up, and why. A new order starts them again. */

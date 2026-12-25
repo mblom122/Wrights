@@ -300,6 +300,43 @@ public final class WrightsGameTests {
         exchange(helper, false, true);
     }
 
+    /** With no room for the old block it stays, and nothing is paid. */
+    @GameTest(template = "test_empty")
+    public static void anExchangeWaitsForRoom(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "NoRoom"));
+        player.getInventory().items.replaceAll(stack -> new ItemStack(Items.SAND, 64));
+        var home = helper.absolutePos(new BlockPos(0, 1, 0));
+        var supplies = helper.absolutePos(new BlockPos(1, 1, 0));
+        var target = helper.absolutePos(new BlockPos(2, 1, 0));
+        level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        level.setBlockAndUpdate(supplies, Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(target, Blocks.DIRT.defaultBlockState());
+        var port = (WrightportBlockEntity) level.getBlockEntity(home);
+        port.setSupplyChest(supplies);
+        port.energyStorage().loadAmount(1000);
+        var chest = (Container) level.getBlockEntity(supplies);
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            chest.setItem(slot, new ItemStack(Items.SAND, 64));
+        }
+        chest.setItem(0, new ItemStack(Items.GLASS, 2));
+        var hand = new BuildJob.Hand();
+        hand.homePort = home;
+        hand.fit(Loadout.SCOUT);
+        var job = BuildJob.shape(player.getUUID(), UUID.randomUUID(), level.dimension(), target, target);
+        job.setShapeStream(0, 1, 1, 1, 0, 0, 0, false, target, "", 0, 0, 0L, true, "minecraft:dirt");
+        job.setPasteOptions(false, false, false, false);
+        job.setSupply(supplies, level.dimension());
+        var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.GLASS.defaultBlockState(), false);
+        var first = CellPlacement.placeOne(level, player, job, target, entry, true, hand);
+        helper.assertTrue(first == JobManager.PlaceResult.FULL && job.waitKind() == BuildJob.WAIT_FULL, "It did not wait: " + first);
+        helper.assertTrue(level.getBlockState(target).is(Blocks.DIRT) && chest.countItem(Items.GLASS) == 2 && port.energyStored() == 1000, "Something was paid or changed");
+        chest.setItem(1, ItemStack.EMPTY);
+        var second = CellPlacement.placeOne(level, player, job, target, entry, true, hand);
+        helper.assertTrue(second == JobManager.PlaceResult.DONE && level.getBlockState(target).is(Blocks.GLASS) && chest.countItem(Items.DIRT) == 1, "It did not go on: " + second);
+        helper.succeed();
+    }
+
     private static void exchange(GameTestHelper helper, boolean cancelled, boolean restock) {
         var level = helper.getLevel();
         var player = FakePlayerFactory.getMinecraft(level);
