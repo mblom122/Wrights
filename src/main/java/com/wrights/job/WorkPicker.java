@@ -73,7 +73,8 @@ public final class WorkPicker {
             return true;
         }
         if (!level.isLoaded(pos)) {
-            return false;
+            // A harvest does not wait for a place far away. It finds that crystal the next time it looks.
+            return job.harvests();
         }
         if (job.mining()) {
             return !com.wrights.blueprint.MirrorLaunch.accepts(level, pos, entry.state().getBlock(), job.mineAny());

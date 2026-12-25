@@ -78,6 +78,9 @@ final class JobText {
                 case BuildJob.WAIT_FULL -> {
                     return Component.translatable("menu.wrights.why_full");
                 }
+                case BuildJob.WAIT_GROW -> {
+                    return job.done() > 0 ? Component.translatable("menu.wrights.why_grow_taken", WrightsUi.count(job.done())) : Component.translatable("menu.wrights.why_grow");
+                }
                 default -> {
                 }
             }
@@ -98,7 +101,9 @@ final class JobText {
         if (job.finished()) {
             return job.stopped() ? MenuParts.BAD : job.undone() || job.undoing() ? HoloStyle.MUTED : MenuParts.GOOD;
         }
-        return job.paused() || JobList.waits(job) ? WAITS : HoloStyle.LIGHT_CYAN;
+        // Nothing is wrong when no crystal is ready.
+        boolean grows = !job.paused() && job.waitKind() == BuildJob.WAIT_GROW && job.hold() == BuildJob.HOLD_NONE;
+        return job.paused() || JobList.waits(job) && !grows ? WAITS : HoloStyle.LIGHT_CYAN;
     }
 
     static int percent(JobLine job) {
@@ -136,9 +141,19 @@ final class JobText {
         return text;
     }
 
+    /** A harvest that goes on. It has no end to count towards. */
+    static boolean harvests(JobLine job) {
+        com.wrights.network.CrewPayloads.JobCrewLine crew = CrewState.job(job.id());
+        return !job.finished() && crew != null && crew.type() == com.wrights.crew.JobType.HARVEST;
+    }
+
+    static Component crystals(JobLine job) {
+        return Component.translatable("menu.wrights.harvest_count", WrightsUi.count(Math.max(0, job.total() - job.done())), WrightsUi.count(job.done()));
+    }
+
     static Component tip(JobLine job) {
         MutableComponent text = Component.literal(job.name()).append("\n").append(state(job))
-                .append("\n").append(Component.translatable("menu.wrights.job_percent", percent(job), WrightsUi.count(job.done()), WrightsUi.count(job.total())))
+                .append("\n").append(harvests(job) ? crystals(job) : Component.translatable("menu.wrights.job_percent", percent(job), WrightsUi.count(job.done()), WrightsUi.count(job.total())))
                 .append("\n").append(Component.translatable("menu.wrights.size", job.sizeX(), job.sizeY(), job.sizeZ()));
         if (job.finished() && job.workedTicks() >= 20) {
             text.append("\n").append(Component.translatable("history.wrights.took", WrightsClientState.formatSeconds(job.workedTicks() / 20)));

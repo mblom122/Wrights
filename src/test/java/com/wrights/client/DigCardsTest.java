@@ -73,4 +73,13 @@ class DigCardsTest {
         MenuChecks.page(parts.all());
         assertEquals(5, parts.all().stream().filter(part -> part.id().startsWith("level/")).count());
     }
+
+    /** A harvest always gives the crystals, also when digging is set to give nothing. */
+    @Test
+    void aHarvestNeverThrowsTheCrystalsAway() {
+        com.wrights.WrightsClientConfig.setDigMode(DigMode.VOID);
+        assertEquals(DigMode.KEEP, DigCards.chosen(true));
+        assertEquals(DigMode.VOID, DigCards.chosen(false));
+        assertEquals("menu.wrights.dig_not_crystals", key(DigCards.lock(DigMode.VOID, true)));
+    }
 }

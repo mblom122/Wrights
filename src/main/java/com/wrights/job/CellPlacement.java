@@ -66,7 +66,8 @@ public final class CellPlacement {
                     continue;
                 }
                 Schematic.Entry entry = schematic.entry(i);
-                if (job.outsideClip(entry) || job.isSettled(entry.x(), entry.y(), entry.z())) {
+                if (job.outsideClip(entry) || job.isSettled(entry.x(), entry.y(), entry.z())
+                        || job.harvests() && WorkPicker.satisfied(level, job, entry)) {
                     done[i] = true;
                     progress = true;
                     continue;
@@ -180,7 +181,11 @@ public final class CellPlacement {
         }
         java.util.List<ItemStack> drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, diggingTool(level, job, hand), job.mineVoid());
         if (!job.mineVoid() && !player.getAbilities().instabuild && !drops.isEmpty()) {
-            JobSupply.giveReturns(level, player, job, hand, drops);
+            if (job.harvests()) {
+                HarvestJobs.store(level, player, job, hand, drops);
+            } else {
+                JobSupply.giveReturns(level, player, job, hand, drops);
+            }
         }
         showCarry(level, job, hand, drops, null);
         workSound(level, job, hand, null, true);

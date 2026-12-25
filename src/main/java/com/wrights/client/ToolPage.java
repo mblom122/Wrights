@@ -185,7 +185,7 @@ final class ToolPage implements MenuPage {
             parts.wrapped(new Area(354, 62, 102, 27), over ? Component.translatable("menu.wrights.mine_blocks_over", WrightsUi.count(view.blocks()), WrightsUi.count(most)) : count(view),
                     over ? 0.85F : 1F, over ? MenuParts.BAD : HoloStyle.TEXT);
         }
-        DigCards.parts(parts, view.blocks());
+        DigCards.parts(parts, view.blocks(), view.id().equals("harvest"));
         DigCards.where(parts, view.note());
         more(parts, view);
     }

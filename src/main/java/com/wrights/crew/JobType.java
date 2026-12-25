@@ -16,6 +16,7 @@ public enum JobType {
     SWAP("swap", (job, schematic) -> job.exchangeJob()),
     ORES("ores", (job, schematic) -> job.mining() && MineLaunch.oresTitle(job.blueprintName())),
     TUNNEL("tunnel", (job, schematic) -> job.mining() && (MineLaunch.digTitle(job.blueprintName()) || MineLaunch.TITLE_STAIRS.equals(job.blueprintName()))),
+    HARVEST("harvest", (job, schematic) -> job.harvests()),
     /** Mirror mining too: it digs. */
     QUARRY("quarry", (job, schematic) -> job.mining()),
     /** A blueprint. A schematic that was only made for one job is not one the player has saved. */
@@ -23,7 +24,7 @@ public enum JobType {
     BUILD("build", (job, schematic) -> true);
 
     /** As the player sees them. */
-    public static final java.util.List<JobType> SHOWN = java.util.List.of(BUILD, QUARRY, TUNNEL, ORES, COPY, SWAP);
+    public static final java.util.List<JobType> SHOWN = java.util.List.of(BUILD, QUARRY, TUNNEL, ORES, HARVEST, COPY, SWAP);
 
     private interface Fits {
         boolean test(BuildJob job, @Nullable Schematic schematic);

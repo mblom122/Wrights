@@ -234,7 +234,11 @@ public final class CrewRoster {
             return;
         }
         int cap = WrightsConfig.maxWrightsPerJob(job);
-        int quota = Math.max(0, Math.min(cap, wanted));
+        // A harvest with nobody on it would never end and never do anything. Pause is for that.
+        int quota = Math.max(job.harvests() ? 1 : 0, Math.min(cap, wanted));
+        if (job.harvests()) {
+            job.setHarvestCrew(quota);
+        }
         int live = assignedCount(job);
         if (quota == job.crewQuota() && live <= quota) {
             BlueprintNetwork.syncJobs(player);
@@ -276,6 +280,11 @@ public final class CrewRoster {
         }
         Swarm.Unit unit = WrightHomes.findUnit(player, unitId);
         if (add && unit == null) {
+            BlueprintNetwork.syncJobs(player);
+            return;
+        }
+        if (add && job.resting()) {
+            Messages.actionBar(player, "message.wrights.harvest_resting");
             BlueprintNetwork.syncJobs(player);
             return;
         }
@@ -337,6 +346,11 @@ public final class CrewRoster {
         }
         if (target != null && com.wrights.drone.ManageLock.blocks(player, unitId)) {
             Messages.actionBar(player, "message.wrights.wright_locked");
+            BlueprintNetwork.syncJobs(player);
+            return;
+        }
+        if (target != null && target.resting()) {
+            Messages.actionBar(player, "message.wrights.harvest_resting");
             BlueprintNetwork.syncJobs(player);
             return;
         }
@@ -636,7 +650,7 @@ public final class CrewRoster {
      * Homes that cannot reach the build are left alone, and ones already reserved from out of range are sent back.
      */
     static void topUpQueued(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        if (job.paused() || !job.queued()) {
+        if (job.paused() || !job.queued() || job.resting()) {
             return;
         }
         // Past the working-job cap a queued job keeps waiting, however many wrights are free.
@@ -755,6 +769,10 @@ public final class CrewRoster {
             job.setQueued(false);
             library.setDirty();
             BlueprintNetwork.syncJobs(player);
+            if (job.harvests()) {
+                // They come and go all the time.
+                return;
+            }
             int count = job.crewUnits().size();
             Component detail = Component.translatable("hud.wrights.wrights_rejoined_detail", count);
             BlueprintNetwork.jobDone(

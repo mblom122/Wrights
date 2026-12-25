@@ -146,6 +146,7 @@ public final class WrightsHud {
                 note = Component.translatable(switch (MineTool.style()) {
                     case MineTool.SCAN -> "hud.wrights.mine_scan_note";
                     case MineTool.MINE_ORES -> OreMap.count() > 0 ? "hud.wrights.mine_ores_scroll" : "hud.wrights.mine_ores_scan";
+                    case MineTool.HARVEST -> "hud.wrights.mine_harvest_scroll";
                     case MineTool.TUNNEL -> "hud.wrights.mine_dig_scroll";
                     case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "hud.wrights.mine_stairs_scroll";
                     default -> "hud.wrights.mine_quarry_scroll";
@@ -690,6 +691,13 @@ public final class WrightsHud {
                     WrightsClientConfig.stairsWidth(),
                     WrightsClientConfig.stairsHeight());
         }
+        if (MineTool.style() == MineTool.HARVEST) {
+            int side = WrightsClientConfig.harvestReach() * 2 + 1;
+            if (side == 1) {
+                return Component.translatable("hud.wrights.mine_harvest_one");
+            }
+            return Component.translatable("hud.wrights.mine_harvest_status", side, side, side);
+        }
         if (MineTool.dig()) {
             return Component.translatable(
                     "hud.wrights.mine_dig_status",
@@ -708,7 +716,7 @@ public final class WrightsHud {
 
     /** Where mined blocks go: the bound chest, or your inventory. Nothing when Void is on. */
     private static Component mineDropsLine() {
-        if (WrightsClientConfig.mineVoid() || MineTool.scan()) {
+        if (WrightsClientConfig.mineVoid() && MineTool.style() != MineTool.HARVEST || MineTool.scan()) {
             return null;
         }
         if (WrightsClientState.supplyBound && WrightsClientState.supplyPos != null) {
@@ -785,6 +793,7 @@ public final class WrightsHud {
             return switch (MineTool.style()) {
                 case MineTool.TUNNEL -> "ahead";
                 case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "steps";
+                case MineTool.HARVEST -> "size";
                 case MineTool.MINE_ORES -> "ore_tunnel";
                 case MineTool.SCAN -> null;
                 default -> "depth";

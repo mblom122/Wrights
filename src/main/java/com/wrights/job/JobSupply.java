@@ -210,8 +210,17 @@ public final class JobSupply {
             BuildJob job,
             BuildJob.Hand hand,
             List<ItemStack> stacks) {
+        for (ItemStack left : storeReturns(level, player, job, hand, stacks)) {
+            // Inventory.add may report success after accepting only part of the stack.
+            player.getInventory().placeItemBackInInventory(left);
+        }
+    }
+
+    /** The same without the player: what neither the net, the bound chest nor the digital store took. */
+    static List<ItemStack> storeReturns(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> stacks) {
+        List<ItemStack> rest = new ArrayList<>();
         if (stacks == null || stacks.isEmpty()) {
-            return;
+            return rest;
         }
         DigitalLink link = ItemSource.linkOf(player);
         boolean placed = hand != null && hand.homePort != null;
@@ -237,10 +246,10 @@ public final class JobSupply {
                 }
             }
             if (!left.isEmpty()) {
-                // Inventory.add may report success after accepting only part of the stack.
-                player.getInventory().placeItemBackInInventory(left);
+                rest.add(left);
             }
         }
+        return rest;
     }
 
     /**

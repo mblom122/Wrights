@@ -119,6 +119,8 @@ public enum ResearchNode {
     FORTUNE_1("fortune_1", Branch.DIGGING, 2, Group.TOOLS, 0, 8, KEEP_BLOCKS),
     SILK_TOUCH("silk_touch", Branch.DIGGING, 2, Group.TOOLS, 0, 8, KEEP_BLOCKS),
     FORTUNE_2("fortune_2", Branch.DIGGING, 3, Group.TOOLS, 0, 12, FORTUNE_1),
+    /** Harvest crystals: wrights that keep taking the full-grown crystals of a place. */
+    HARVEST("harvest", Branch.DIGGING, 3, Group.TOOLS, 0, 14, KEEP_BLOCKS),
     FORTUNE_3("fortune_3", Branch.DIGGING, 5, Group.TOOLS, 0, 24, FORTUNE_2),
     TOOL_SLOT("tool_slot", Branch.DIGGING, 5, Group.TOOLS, 0, 32, FORTUNE_3, SILK_TOUCH);
 

@@ -79,7 +79,7 @@ class HoldMenuTreeTest {
         assertEquals(List.of("blocks", "blueprints"), ids(level("build", "mirror")));
         assertEquals(List.of("jobs", "info", "link", "storage", "carry"), ids(level("wrights")));
         assertEquals(List.of("pick_up", "drop"), ids(level("wrights", "carry")));
-        assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores"), ids(level("dig")));
+        assertEquals(List.of("quarry", "tunnel", "stairs_down", "stairs_up", "harvest", "scan", "mine_ores"), ids(level("dig")));
     }
 
     @Test
@@ -104,7 +104,7 @@ class HoldMenuTreeTest {
         player.locks.put("wrights", "research");
         player.locks.put("dig/quarry", "research");
         assertEquals(List.of("build", "dig", "wrights"), ids(level()));
-        assertEquals("quarry", ids(level("dig")).get(5));
+        assertEquals("quarry", ids(level("dig")).get(6));
     }
 
     @Test

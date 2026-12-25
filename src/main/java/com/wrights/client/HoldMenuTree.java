@@ -91,6 +91,7 @@ final class HoldMenuTree {
                         leaf(source, "dig/tunnel", "hud.wrights.mine_dig", icon(MineTool.TUNNEL)),
                         leaf(source, "dig/stairs_down", "hud.wrights.mine_stairs_down", icon(MineTool.STAIRS_DOWN)),
                         leaf(source, "dig/stairs_up", "hud.wrights.mine_stairs_up", icon(MineTool.STAIRS_UP)),
+                        leaf(source, "dig/harvest", "hud.wrights.mine_harvest", icon(MineTool.HARVEST)),
                         leaf(source, "dig/scan", "hud.wrights.mine_scan", icon(MineTool.SCAN)),
                         leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)))));
     }
@@ -230,6 +231,7 @@ final class HoldMenuTree {
                 case "wrights/carry/pick_up" -> CarryTool.carrying() ? "hud.wrights.carry_full" : null;
                 case "wrights/carry/drop" -> CarryTool.carrying() ? null : "hud.wrights.carry_empty";
                 case "dig" -> BuildModes.lockedKey(ResearchNode.MINING);
+                case "dig/harvest" -> BuildModes.lockedKey(ResearchNode.HARVEST);
                 case "dig/scan", "dig/mine_ores" -> MineTool.oresLockedKey();
                 default -> null;
             };
@@ -363,6 +365,7 @@ final class HoldMenuTree {
                 case "dig/tunnel" -> MineTool.TUNNEL;
                 case "dig/stairs_down" -> MineTool.STAIRS_DOWN;
                 case "dig/stairs_up" -> MineTool.STAIRS_UP;
+                case "dig/harvest" -> MineTool.HARVEST;
                 case "dig/scan" -> MineTool.SCAN;
                 case "dig/mine_ores" -> MineTool.MINE_ORES;
                 default -> MineTool.QUARRY;
@@ -401,6 +404,7 @@ final class HoldMenuTree {
             case MineTool.TUNNEL -> "tunnel";
             case MineTool.STAIRS_DOWN -> "stairs_down";
             case MineTool.STAIRS_UP -> "stairs";
+            case MineTool.HARVEST -> "crystal";
             case MineTool.SCAN -> "cube";
             case MineTool.MINE_ORES -> "ore";
             default -> "pit";

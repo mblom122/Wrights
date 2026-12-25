@@ -2397,6 +2397,28 @@ public final class BlueprintPayloads {
         }
     }
 
+    /** Harvest crystals: an area where wrights take the full-grown crystals until the job is stopped. */
+    public record HarvestArea(BlockPos min, BlockPos max, com.wrights.dig.DigMode mode, int drones) implements CustomPacketPayload {
+        public static final Type<HarvestArea> TYPE = payloadType("harvest_area");
+        public static final StreamCodec<RegistryFriendlyByteBuf, HarvestArea> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), HarvestArea::read);
+
+        public void write(RegistryFriendlyByteBuf buf) {
+            buf.writeBlockPos(min);
+            buf.writeBlockPos(max);
+            buf.writeEnum(mode);
+            buf.writeVarInt(Math.max(0, drones));
+        }
+
+        public static HarvestArea read(RegistryFriendlyByteBuf buf) {
+            return new HarvestArea(buf.readBlockPos(), buf.readBlockPos(), buf.readEnum(com.wrights.dig.DigMode.class), buf.readVarInt());
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /**
      * Mining mode Stairs: a staircase of {@code steps} dug from the player's feet in a horizontal direction.
      * The server rebuilds the step columns from these numbers with {@link com.wrights.blueprint.MineBoxes#stairs}.

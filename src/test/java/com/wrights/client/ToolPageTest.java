@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ToolPageTest {
     static final List<String> BUILD = List.of("place", "shape", "copy", "swap", "mirror");
-    static final List<String> DIG = List.of("quarry", "tunnel", "stairs_down", "stairs_up", "scan", "mine_ores");
+    static final List<String> DIG = List.of("quarry", "tunnel", "stairs_down", "stairs_up", "harvest", "scan", "mine_ores");
 
     private final List<String> went = new ArrayList<>();
     private String lock;
@@ -118,6 +118,7 @@ class ToolPageTest {
         assertEquals(List.of(), categories("build", "copy"));
         assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("dig", "quarry"));
         assertEquals(List.of(Category.BLOCKS, Category.CREW), categories("dig", "mine_ores"));
+        assertEquals(List.of(Category.SIZE, Category.BLOCKS, Category.CREW), categories("dig", "harvest"));
         assertEquals(List.of(), categories("dig", "scan"));
     }
 

@@ -186,9 +186,13 @@ final class JobsPage implements MenuPage {
             String left = WrightsClientState.timeLeft(job);
             Component state = left.isEmpty() || job.paused() ? JobText.state(job) : JobText.state(job).copy().append(", ").append(Component.translatable("menu.wrights.jobs_left", left));
             draw.text(state, at.x() + 52, at.y() + 19, 195, 0.9F, JobText.color(job));
-            int percent = JobText.percent(job);
-            draw.bar(at.x() + 52, at.y() + 34, 164, 8, 24, percent / 100F, job.paused() ? JobText.WAITS : HoloStyle.CYAN);
-            draw.text(Component.literal(percent + "%"), at.x() + 221, at.y() + 34, 28, 0.9F, HoloStyle.TEXT);
+            if (JobText.harvests(job)) {
+                draw.text(JobText.crystals(job), at.x() + 52, at.y() + 34, 195, 0.9F, HoloStyle.LIGHT_CYAN);
+            } else {
+                int percent = JobText.percent(job);
+                draw.bar(at.x() + 52, at.y() + 34, 164, 8, 24, percent / 100F, job.paused() ? JobText.WAITS : HoloStyle.CYAN);
+                draw.text(Component.literal(percent + "%"), at.x() + 221, at.y() + 34, 28, 0.9F, HoloStyle.TEXT);
+            }
         }).click(steady(id, () -> open(id))).tip(JobText.tip(job));
         if (!job.saving() && !job.undoing()) {
             parts.button("less/" + id, new Area(x + 262, y + 8, 14, 14), Component.literal("-"), false, steady(id, () -> jobs.crew(id, -1)))

@@ -171,6 +171,7 @@ public final class JobManager {
             return;
         }
         try {
+            HarvestJobs.giveHeld(player, job);
             BlueprintNetwork.clearJobHologram(player, job.id());
             BlueprintNetwork.jobDone(
                     player,
@@ -295,6 +296,7 @@ public final class JobManager {
         if (job.kind() == BuildJob.Kind.COPY && job.resultSchematicId() != null) {
             library.removeSchematic(job.resultSchematicId());
         }
+        HarvestJobs.giveHeld(player, job);
         // Shape, Exchange and Place stop like a blueprint: the wrights fly on or home instead of vanishing.
         if (job.kind() == BuildJob.Kind.PASTE || job.kind() == BuildJob.Kind.SHAPE) {
             com.wrights.network.BlueprintNetwork.clearJobHologram(player, job.id());
@@ -308,7 +310,7 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.stopped");
             WrightSounds.tell(player, ModSounds.BLUEPRINT_CANCEL.get(), 0.6F);
         }
-        String detail = Component.translatable(
+        String detail = job.harvests() ? Component.translatable("history.wrights.harvest_stopped", job.harvested()).getString() : Component.translatable(
                 "history.wrights.stopped_detail",
                 Math.max(0, job.progressDone()),
                 Math.max(1, job.total())).getString();
@@ -317,6 +319,10 @@ public final class JobManager {
 
     private static void redo(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (!job.finished() || job.kind() != BuildJob.Kind.PASTE || job.schematicId() == null) {
+            return;
+        }
+        if (job.harvests()) {
+            HarvestJobs.again(player, library, job);
             return;
         }
         Schematic schematic = library.schematic(job.schematicId()).orElse(null);
@@ -555,6 +561,7 @@ public final class JobManager {
         if (job.kind() == BuildJob.Kind.PASTE || job.kind() == BuildJob.Kind.SHAPE) {
             BlueprintNetwork.clearJobHologram(player, job.id());
         }
+        HarvestJobs.giveHeld(player, job);
         // A removed job's wrights fly on or home, the same as a stopped one.
         freeCrew(player.getServer(), player, library, job);
         library.removeJob(job);
@@ -1109,7 +1116,7 @@ public final class JobManager {
             if (job.finished() || job.undoing() || !job.dimension().equals(dimension)) {
                 continue;
             }
-            if (excludeId != null && excludeId.equals(job.id())) {
+            if (excludeId != null && excludeId.equals(job.id()) || !HarvestJobs.inTheWay(job, null)) {
                 continue;
             }
             if (boxesOverlap(min, max, job)) {
@@ -1148,7 +1155,7 @@ public final class JobManager {
                 seenSelf = job.id().equals(candidate.id()) || seenSelf;
                 continue;
             }
-            if (!boxesOverlap(min, max, job)) {
+            if (!boxesOverlap(min, max, job) || !HarvestJobs.inTheWay(job, candidate)) {
                 continue;
             }
             if (!job.queued() || CrewRoster.holdsWrights(job)) {
@@ -1172,7 +1179,7 @@ public final class JobManager {
                     || (ignore != null && ignore.equals(job.id()))) {
                 continue;
             }
-            if (boxesOverlap(min, max, job)) {
+            if (boxesOverlap(min, max, job) && HarvestJobs.inTheWay(job, candidate)) {
                 return true;
             }
         }
@@ -1427,12 +1434,16 @@ public final class JobManager {
             DroneFleet.discardDrone(server, job);
             library.removeJob(job);
             if (player != null) {
+                HarvestJobs.giveHeld(player, job);
                 Messages.actionBar(player, "message.wrights.paste_missing");
             }
             return;
         }
         DroneFleet.shelterLost(level, player, library, job);
         if (player == null) {
+            return;
+        }
+        if (job.harvests() && !HarvestJobs.ready(level, player, library, job)) {
             return;
         }
         if (!job.hasCrew() && job.cursor() >= job.total()) {
@@ -1459,7 +1470,7 @@ public final class JobManager {
             job.setWaitKind(BuildJob.WAIT_NONE);
             job.setQueued(false);
             job.setStallNoticed(false);
-        } else if (job.mining() && !job.mineVoid() && !job.queued() && !JobSupply.roomForDrops(level, player, job)) {
+        } else if (job.mining() && !job.mineVoid() && (!job.queued() || job.harvests() && job.hasCrew()) && !JobSupply.roomForDrops(level, player, job)) {
             DroneFleet.stall(level, player, library, job, BuildJob.WAIT_FULL);
             return;
         }
@@ -1473,8 +1484,16 @@ public final class JobManager {
             job.setWaitKind(BuildJob.WAIT_NONE);
             job.setQueued(false);
         }
+        if (job.harvests() && !job.hasCrew()) {
+            // It may have had to wait before anybody came.
+            job.setQueued(true);
+        }
         if (job.queued()) {
             CrewRoster.topUpQueued(player, library, job);
+            if (job.resting()) {
+                // Somebody else took what was left before any wright came.
+                return;
+            }
             if (!job.hasCrew()) {
                 job.setWaitKind(DroneFleet.shortOnItems(player, library, job) ? BuildJob.WAIT_ITEMS : BuildJob.WAIT_NONE);
                 return;
@@ -1835,6 +1854,10 @@ public final class JobManager {
     }
 
     static void finishPaste(MinecraftServer server, SchematicLibrary library, ServerPlayer player, BuildJob job) {
+        if (job.harvests()) {
+            HarvestJobs.rest(server, library, player, job);
+            return;
+        }
         ServerLevel finishLevel = server.getLevel(job.dimension());
         if (finishLevel != null && !job.mining()) {
             // Drop any fall ticks neighbour places scheduled during the paste so hung sand stays.

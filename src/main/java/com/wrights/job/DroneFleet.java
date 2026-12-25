@@ -540,7 +540,7 @@ public final class DroneFleet {
     private static BuildJob lendTarget(MinecraftServer server, SchematicLibrary library, ServerPlayer player, BuildJob source, BuildJob.Hand hand) {
         BuildJob best = null;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
-            if (job == source || job.finished() || job.undoing()) {
+            if (job == source || job.finished() || job.undoing() || job.resting()) {
                 continue;
             }
             if (job.kind() != BuildJob.Kind.PASTE && job.kind() != BuildJob.Kind.SHAPE) {
@@ -972,7 +972,7 @@ public final class DroneFleet {
 
     private static BuildJob nextQueued(ServerPlayer player, SchematicLibrary library, BuildJob finished) {
         for (BuildJob job : library.jobsFor(player.getUUID())) {
-            if (job == finished || job.id().equals(finished.id()) || job.finished() || job.paused() || !job.queued()) {
+            if (job == finished || job.id().equals(finished.id()) || job.finished() || job.paused() || !job.queued() || job.resting()) {
                 continue;
             }
             if (!CrewRoster.usesDrones(job) || !job.dimension().equals(finished.dimension())) {

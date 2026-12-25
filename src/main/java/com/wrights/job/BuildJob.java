@@ -45,9 +45,11 @@ public final class BuildJob {
     private final UUID controllerId;
     private final Kind kind;
     private final ResourceKey<Level> dimension;
-    private final BlockPos min;
+    /** Moves only for a harvest that gets more to look after. */
+    private BlockPos min;
     private final BlockPos max;
-    private final int total;
+    /** Changes only for a harvest, which has a new number of crystals each time it looks. */
+    private int total;
     private final List<Schematic.Entry> partial = new ArrayList<>();
     private final List<Refund> refunds = new ArrayList<>();
     /** Local cells whose ghost is done. Placed cells also live in {@link #refunds}. */
@@ -683,6 +685,86 @@ public final class BuildJob {
         this.mineVoid = mode == com.wrights.dig.DigMode.VOID;
     }
 
+    /** How many wrights the player wants on a harvest, or 0 for as many as there is work for. */
+    private int harvestCrew;
+    /** Crystals a harvest took before the ones it is at now. */
+    private int harvested;
+    /** What a harvest has taken and found no room for yet. */
+    private final List<ItemStack> harvestHeld = new ArrayList<>();
+    /** The boxes a harvest looks after, each with its lowest corner first. */
+    private final List<int[]> harvestAreas = new ArrayList<>();
+    /** Server tick of the next look. Not saved, so a harvest looks as soon as the world is open again. */
+    private int harvestLook;
+    /** Where the crystals of a harvest can stand. Found again after a restart. */
+    final HarvestSpots harvestSpots = new HarvestSpots();
+
+    /** A job that goes on until it is stopped: it takes the crystals that are full-grown and waits for new ones. */
+    public boolean harvests() {
+        return mining && com.wrights.blueprint.MineLaunch.harvestTitle(blueprintName);
+    }
+
+    /** A harvest that waits for crystals to grow. It holds no wrights and is in nobody's way. */
+    public boolean resting() {
+        return waitKind == WAIT_GROW && !finished && harvests();
+    }
+
+    public void setHarvestCrew(int wrights) {
+        this.harvestCrew = Math.max(0, wrights);
+    }
+
+    public int harvestCrew() {
+        return harvestCrew;
+    }
+
+    /** All the crystals it has taken. */
+    public int harvested() {
+        return harvested + placed;
+    }
+
+    public List<ItemStack> harvestHeld() {
+        return harvestHeld;
+    }
+
+    List<int[]> harvestAreas() {
+        return harvestAreas;
+    }
+
+    /** The box around all a harvest looks after. Only while it rests: the crystals on its list are counted from the corner. */
+    void setHarvestBox(BlockPos min, int sizeX, int sizeY, int sizeZ) {
+        this.min = min;
+        setClip(sizeX, sizeY, sizeZ);
+    }
+
+    void lookAgain(int tick) {
+        harvestLook = tick;
+    }
+
+    int harvestLook() {
+        return harvestLook;
+    }
+
+    /** Everything is taken: no crew, and nothing to do before that server tick. */
+    void rest(int look) {
+        clearAssigned();
+        droneId = null;
+        harvestLook = look;
+        waitKind = WAIT_GROW;
+        // Like any job without wrights. Pause and resume then need none either.
+        queued = true;
+        if (!paused) {
+            clearHold();
+        }
+    }
+
+    /** These many crystals are ready, and wrights may come. */
+    void harvestNext(UUID crystals, int count, int crew) {
+        restart();
+        schematicId = crystals;
+        total = count;
+        crewQuota = crew;
+        queued = true;
+    }
+
     /** True for a digging job that gives its blocks and takes its time over them. */
     public boolean keepsBlocks() {
         return mining && digMode != null && digMode.keeps();
@@ -920,6 +1002,8 @@ public final class BuildJob {
     public static final int WAIT_CREDITS = 5;
     /** A mining job has nowhere to put what it breaks: the bound chest and the owner's inventory are full. */
     public static final int WAIT_FULL = 6;
+    /** A harvest with nothing to take: it looks again after a while and has no wrights until then. */
+    public static final int WAIT_GROW = 7;
 
     private boolean paused;
     private int hold = HOLD_NONE;
@@ -1434,6 +1518,9 @@ public final class BuildJob {
         firstDone = false;
         firstCheckedTick = Long.MIN_VALUE;
         pasteProbe = 0;
+        if (harvests()) {
+            harvested += placed;
+        }
         placed = 0;
         settledGhosts.clear();
         shapeProgress = null;
@@ -1595,6 +1682,18 @@ public final class BuildJob {
             }
             if (mineFirst > 0) {
                 tag.putInt("mineFirst", mineFirst);
+            }
+            if (harvests()) {
+                tag.putInt("harvestCrew", harvestCrew);
+                tag.putInt("harvested", harvested);
+                ListTag areas = new ListTag();
+                harvestAreas.forEach(area -> areas.add(new net.minecraft.nbt.IntArrayTag(area)));
+                tag.put("harvestAreas", areas);
+                if (registries != null) {
+                    ListTag held = new ListTag();
+                    harvestHeld.forEach(stack -> held.add(stack.save(registries)));
+                    tag.put("harvestHeld", held);
+                }
             }
             if (mineTool != null && !mineTool.isEmpty() && registries != null) {
                 tag.put("mineTool", mineTool.save(registries));
@@ -1808,6 +1907,19 @@ public final class BuildJob {
         job.digMode = com.wrights.dig.DigMode.byId(tag.getString("digMode"));
         job.tooHard = tag.getInt("tooHard");
         job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
+        job.harvestCrew = Math.max(0, tag.getInt("harvestCrew"));
+        job.harvested = Math.max(0, tag.getInt("harvested"));
+        for (Tag area : tag.getList("harvestAreas", Tag.TAG_INT_ARRAY)) {
+            int[] box = ((net.minecraft.nbt.IntArrayTag) area).getAsIntArray();
+            if (box.length == 6) {
+                job.harvestAreas.add(box);
+            }
+        }
+        if (registries != null) {
+            for (Tag held : tag.getList("harvestHeld", Tag.TAG_COMPOUND)) {
+                ItemStack.parse(registries, held).ifPresent(job.harvestHeld::add);
+            }
+        }
         if (registries != null && tag.contains("mineTool")) {
             job.mineTool = ItemStack.parseOptional(registries, tag.getCompound("mineTool"));
         }
@@ -1873,7 +1985,7 @@ public final class BuildJob {
         job.paused = tag.getBoolean("paused");
         job.hold = tag.getInt("hold");
         int waitKind = tag.getInt("waitKind");
-        if (waitKind >= WAIT_NONE && waitKind <= WAIT_FULL) {
+        if (waitKind >= WAIT_NONE && waitKind <= WAIT_GROW) {
             job.waitKind = waitKind;
         }
         if (tag.contains("holdPort")) {

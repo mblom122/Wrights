@@ -155,23 +155,38 @@ final class DigCards {
         return PortEnergy.fe((int) Math.min(Integer.MAX_VALUE, amount));
     }
 
-    /** @param blocks how many blocks the tool takes, or -1 */
-    static void parts(MenuParts parts, long blocks) {
+    /** Why it cannot be picked for that tool, or null. A harvest is there for the crystals, so it cannot throw them away. */
+    @Nullable
+    static Component lock(DigMode mode, boolean harvest) {
+        return harvest && mode == DigMode.VOID ? Component.translatable("menu.wrights.dig_not_crystals") : lock(mode);
+    }
+
+    /** The way that tool digs now. */
+    static DigMode chosen(boolean harvest) {
+        DigMode mode = WrightsClientConfig.digMode();
+        return harvest && mode == DigMode.VOID ? DigMode.KEEP : mode;
+    }
+
+    /**
+     * @param blocks how many blocks the tool takes, or -1
+     * @param harvest the tool is Harvest crystals
+     */
+    static void parts(MenuParts parts, long blocks, boolean harvest) {
         List<Digger> free = free();
         WrightHomes.Nearby ports = ports();
-        DigMode chosen = WrightsClientConfig.digMode();
+        DigMode chosen = chosen(harvest);
         for (DigMode mode : DigMode.values()) {
             DigPlan plan = DigPlan.of(mode, blocks, free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy);
-            card(parts, plan, mode == chosen, ports.energy());
+            card(parts, plan, mode == chosen, ports.energy(), harvest);
             if (mode == chosen) {
                 below(parts, plan, ports);
             }
         }
     }
 
-    private static void card(MenuParts parts, DigPlan plan, boolean on, long stored) {
+    private static void card(MenuParts parts, DigPlan plan, boolean on, long stored, boolean harvest) {
         DigMode mode = plan.mode();
-        Component lock = lock(mode);
+        Component lock = lock(mode, harvest);
         Component time = time(plan);
         Component trouble = trouble(plan, stored);
         parts.add("way/" + mode.id(), card(mode.ordinal()), (draw, at, hover) -> {
@@ -193,7 +208,7 @@ final class DigCards {
                 draw.centered(Component.translatable("menu.wrights.dig_each", fe(plan.each())), middle, at.y() + 58, at.w() - 8, 0.85F, soft);
                 if (!open) {
                     draw.lock(at.x() + at.w() - 11, at.y() + 5);
-                    draw.centered(Component.translatable(missing(mode) == null ? "menu.wrights.dig_off" : "menu.wrights.dig_locked"), middle, at.y() + 80, at.w() - 8, 0.85F, HoloStyle.MUTED);
+                    draw.centered(harvest && mode == DigMode.VOID ? lock : Component.translatable(missing(mode) == null ? "menu.wrights.dig_off" : "menu.wrights.dig_locked"), middle, at.y() + 80, at.w() - 8, 0.85F, HoloStyle.MUTED);
                     return;
                 }
                 if (time != null) {

@@ -56,6 +56,7 @@ public class MineTweakScreen extends QuickEditScreen {
                         ? Component.translatable("menu.wrights.mine_scan_marks", marks, WrightsHud.clock(OreMap.secondsLeft()))
                         : Component.translatable("menu.wrights.mine_scan_none"), null, null);
             }
+            case MineTool.HARVEST -> stepper("menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach);
             case MineTool.MINE_ORES -> {
                 boolean tunnel = WrightsClientConfig.oreTunnel();
                 choice("menu.wrights.mine_tunnel", "menu.wrights.mine_tunnel_hint",
@@ -79,11 +80,13 @@ public class MineTweakScreen extends QuickEditScreen {
     }
 
     private void drops() {
-        boolean voids = WrightsClientConfig.mineVoid();
+        // A harvest always gives the crystals.
+        boolean harvest = MineTool.style() == MineTool.HARVEST;
+        boolean voids = WrightsClientConfig.mineVoid() && !harvest;
         List<Tile> ways = new ArrayList<>();
         for (DigMode way : DigMode.values()) {
-            ways.add(new Tile(DigCards.key(way, "_short"), DigCards.icon(way), WrightsClientConfig.digMode() == way,
-                    DigCards.lock(way) == null ? null : DigCards.key(way, "_lock"), () -> WrightsClientConfig.setDigMode(way)));
+            ways.add(new Tile(DigCards.key(way, "_short"), DigCards.icon(way), DigCards.chosen(harvest) == way,
+                    harvest && way == DigMode.VOID ? "menu.wrights.dig_not_crystals" : DigCards.lock(way) == null ? null : DigCards.key(way, "_lock"), () -> WrightsClientConfig.setDigMode(way)));
         }
         tiles(ways);
         if (voids && DigCards.lock(DigMode.KEEP) != null) {
@@ -121,6 +124,10 @@ public class MineTweakScreen extends QuickEditScreen {
                     WrightsClientConfig.digWidth(), WrightsClientConfig.digHeight(), WrightsClientConfig.digAhead());
             case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> Component.translatable("screen.wrights.quick_edit_size",
                     WrightsClientConfig.stairsWidth(), WrightsClientConfig.stairsHeight());
+            case MineTool.HARVEST -> {
+                int side = WrightsClientConfig.harvestReach() * 2 + 1;
+                yield Component.translatable("menu.wrights.size", side, side, side);
+            }
             case MineTool.SCAN, MineTool.MINE_ORES -> null;
             default -> Component.translatable("menu.wrights.size",
                     WrightsClientConfig.mineWidth(), WrightsClientConfig.mineHeight(), WrightsClientConfig.mineDepth());

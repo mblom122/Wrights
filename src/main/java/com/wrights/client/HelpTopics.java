@@ -179,6 +179,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.mining.p_quarry"),
                     line("P", "help.wrights.mining.p_dig"),
                     line("P", "help.wrights.mining.p_ores"),
+                    line("P", "help.wrights.mining.p_harvest"),
                     line("H", "help.wrights.mining.h3"),
                     line("P", "help.wrights.mining.p_rules"),
                     line("P", "help.wrights.mining.p_ways"),

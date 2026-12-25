@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:amethyst_cluster",
+    {
+      "id": "ae2:quartz_cluster",
+      "required": false
+    }
+  ]
+}

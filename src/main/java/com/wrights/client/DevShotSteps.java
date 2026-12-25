@@ -35,6 +35,7 @@ final class DevShotSteps {
         DevShotStepsFusion.add(STEPS);
         DevShotStepsHeld.add(STEPS);
         DevShotStepsChests.add(STEPS);
+        DevShotStepsHarvest.add(STEPS);
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
         STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
@@ -536,7 +537,7 @@ final class DevShotSteps {
         frame.open(page);
     }
 
-    private static void menuPage(String name) {
+    static void menuPage(String name) {
         PlanShelf.view = PlanShelf.View.ALL;
         net.minecraft.client.Minecraft.getInstance().setScreen(MainMenu.at(name));
     }

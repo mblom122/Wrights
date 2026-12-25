@@ -1,0 +1,466 @@
+package com.wrights.job;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+
+import com.mojang.authlib.GameProfile;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import com.wrights.WrightsMod;
+import com.wrights.block.ModBlocks;
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.blueprint.MineLaunch;
+import com.wrights.crew.JobType;
+import com.wrights.dig.DigMode;
+import com.wrights.drone.Swarm;
+import com.wrights.item.ModItems;
+import com.wrights.item.WrightItem;
+import com.wrights.network.BlueprintPayloads;
+import com.wrights.research.ResearchLedger;
+import com.wrights.research.ResearchNode;
+import com.wrights.schematic.Schematic;
+import com.wrights.schematic.SchematicLibrary;
+import com.wrights.util.KeptBlocks;
+
+/** Harvest crystals: only what is full-grown, again and again, and nothing is lost on the way. */
+@GameTestHolder(WrightsMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class WrightsGameTestsHarvest {
+    private WrightsGameTestsHarvest() {
+    }
+
+    /** A budding block high over the test's floor, a port with a chest and power, and a player who has done the research. */
+    private static final class Site {
+        private static final java.util.concurrent.atomic.AtomicInteger SITES = new java.util.concurrent.atomic.AtomicInteger();
+        private final GameTestHelper helper;
+        private final ServerLevel level;
+        private final ServerPlayer player;
+        private final SchematicLibrary library;
+        private final BlockPos bud;
+        private final ChestBlockEntity chest;
+        private final WrightportBlockEntity port;
+        private int mostWrights;
+
+        Site(GameTestHelper helper) {
+            this.helper = helper;
+            level = helper.getLevel();
+            library = SchematicLibrary.get(level.getServer());
+            // Everything in the middle of one chunk, which the test keeps awake. Tests beside each other can get the same
+            // chunk, so each has a height of its own.
+            BlockPos corner = helper.absolutePos(new BlockPos(0, 40 + SITES.getAndIncrement() % 15 * 20, 0));
+            bud = new BlockPos((corner.getX() & ~15) + 5, corner.getY(), (corner.getZ() & ~15) + 5);
+            level.getChunkAt(bud);
+            player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Harvester"));
+            player.moveTo(bud.getX() + 0.5, bud.getY(), bud.getZ() + 4.5);
+            player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+            var ledger = ResearchLedger.get(level.getServer());
+            for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {
+                ledger.finish(player.getUUID(), node);
+            }
+            BlockPos home = bud.offset(4, 0, 4);
+            level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+            level.setBlockAndUpdate(home.east(2), Blocks.CHEST.defaultBlockState());
+            chest = (ChestBlockEntity) level.getBlockEntity(home.east(2));
+            chest.clearContent();
+            port = (WrightportBlockEntity) level.getBlockEntity(home);
+            port.assignOwner(player.getUUID(), "Harvester");
+            port.setSupplyChest(chest.getBlockPos());
+            port.refundEnergy(100_000);
+            port.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null).addWright(WrightItem.tierStack(1), null));
+            level.setBlockAndUpdate(bud, Blocks.BUDDING_AMETHYST.defaultBlockState());
+            for (Direction side : Direction.values()) {
+                level.setBlockAndUpdate(bud.relative(side), Blocks.AIR.defaultBlockState());
+            }
+        }
+
+        void grow(Direction side, Block crystal) {
+            level.setBlockAndUpdate(bud.relative(side), crystal.defaultBlockState().setValue(AmethystClusterBlock.FACING, side));
+        }
+
+        boolean is(Direction side, Block block) {
+            return level.getBlockState(bud.relative(side)).is(block);
+        }
+
+        void start(BlockPos min, BlockPos max) {
+            HarvestJobs.start(player, new BlueprintPayloads.HarvestArea(min, max, DigMode.VOID, 0));
+        }
+
+        BuildJob start() {
+            start(bud.offset(-2, -2, -2), bud.offset(2, 2, 2));
+            check(jobs().size() == 1, "The harvest did not start");
+            return jobs().getFirst();
+        }
+
+        List<BuildJob> jobs() {
+            return library.jobsFor(player.getUUID()).stream().filter(each -> !each.finished()).toList();
+        }
+
+        void tick() {
+            WrightsGameTestsMeasure.online(player, true);
+            try {
+                for (BuildJob job : jobs()) {
+                    JobManager.tickPaste(level.getServer(), library, job);
+                    mostWrights = Math.max(mostWrights, job.crewUnits().size());
+                }
+            } finally {
+                WrightsGameTestsMeasure.online(player, false);
+            }
+        }
+
+        void each(Runnable look) {
+            helper.onEachTick(() -> {
+                tick();
+                look.run();
+            });
+        }
+
+        /** Does each step once it can: the wait before it, then what it does. */
+        void steps(Object... steps) {
+            int[] at = {0};
+            each(() -> {
+                if (at[0] < steps.length && ((BooleanSupplier) steps[at[0]]).getAsBoolean()) {
+                    ((Runnable) steps[at[0] + 1]).run();
+                    at[0] += 2;
+                    if (at[0] == steps.length) {
+                        check(level.getBlockState(bud).is(Blocks.BUDDING_AMETHYST), "The block they grow on is gone");
+                        jobs().forEach(job -> JobManager.stop(player, job));
+                        helper.succeed();
+                    }
+                }
+            });
+        }
+
+        int shards() {
+            return chest.countItem(Items.AMETHYST_SHARD) + player.getInventory().countItem(Items.AMETHYST_SHARD);
+        }
+
+        void fill(boolean full) {
+            for (int i = 0; i < chest.getContainerSize(); i++) {
+                chest.setItem(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
+            }
+            var items = player.getInventory().items;
+            for (int i = 0; i < items.size(); i++) {
+                if (i != player.getInventory().selected) {
+                    items.set(i, full ? new ItemStack(Items.DIRT, 64) : ItemStack.EMPTY);
+                }
+            }
+        }
+
+        boolean nothingOnTheGround() {
+            return level.getEntitiesOfClass(ItemEntity.class, new AABB(bud).inflate(8)).isEmpty();
+        }
+
+        void check(boolean ok, String otherwise) {
+            helper.assertTrue(ok, otherwise);
+        }
+    }
+
+    private static BooleanSupplier when(BooleanSupplier ready) {
+        return ready;
+    }
+
+    private static Runnable then(Runnable run) {
+        return run;
+    }
+
+    /** Only the full-grown one goes, the job rests without wrights, and it takes the next when that has grown. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void onlyTheGrownCrystalGoesAndTheNextOneLater(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        site.grow(Direction.NORTH, Blocks.LARGE_AMETHYST_BUD);
+        site.grow(Direction.EAST, Blocks.SMALL_AMETHYST_BUD);
+        BuildJob job = site.start();
+        site.check(job.resting() && CrewRoster.typeOf(site.library, job) == JobType.HARVEST, "It is no harvest");
+        site.steps(when(() -> job.resting() && job.harvested() == 1), then(() -> {
+            site.check(site.is(Direction.UP, Blocks.AIR), "The crystal still stands");
+            site.check(site.is(Direction.NORTH, Blocks.LARGE_AMETHYST_BUD) && site.is(Direction.EAST, Blocks.SMALL_AMETHYST_BUD), "A bud was taken");
+            site.check(site.shards() == 4 && site.nothingOnTheGround(), site.shards() + " shards");
+            site.check(!job.hasCrew() && !job.finished(), "It holds wrights while it waits");
+            site.check(CrewRoster.waitingText(site.player, site.library, job) == null, "It looks for wrights with nothing to take");
+            site.grow(Direction.NORTH, Blocks.AMETHYST_CLUSTER);
+        }), when(() -> job.hasCrew()), then(() -> {
+            // Nobody asked it to look: it sees the crystal by itself within about a second.
+            site.check(site.mostWrights == 1, site.mostWrights + " wrights for one crystal");
+        }), when(() -> job.resting() && job.harvested() == 2), then(() ->
+                site.check(site.is(Direction.NORTH, Blocks.AIR) && site.is(Direction.EAST, Blocks.SMALL_AMETHYST_BUD) && site.shards() == 8, site.shards() + " shards")));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aFullStorageMakesTheHarvestWait(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        site.fill(true);
+        BuildJob job = site.start();
+        long from = site.level.getGameTime();
+        site.steps(when(() -> job.waitKind() == BuildJob.WAIT_FULL || site.level.getGameTime() > from + 300), then(() -> {
+            site.check(job.waitKind() == BuildJob.WAIT_FULL, "It does not say that it is full");
+            site.check(site.nothingOnTheGround(), "Something fell out");
+            site.fill(false);
+        }), when(() -> job.resting() && job.harvested() == 1), then(() ->
+                site.check(site.shards() == 4 && site.nothingOnTheGround(), site.shards() + " shards")));
+    }
+
+    /** The last room goes while the crystal is on its way: the job keeps it, also through a restart, until there is room. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void whatThereIsNoRoomForStaysWithTheJob(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.start();
+        site.fill(true);
+        HarvestJobs.store(site.level, site.player, job, null, List.of(new ItemStack(Items.AMETHYST_SHARD, 4)));
+        site.check(site.shards() == 0 && site.nothingOnTheGround(), "It found room where there is none");
+        var access = site.level.registryAccess();
+        BuildJob loaded = BuildJob.load(job.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+        site.check(loaded.harvestHeld().size() == 1 && loaded.harvestHeld().getFirst().getCount() == 4, "The shards were not saved");
+        site.steps(when(() -> job.waitKind() == BuildJob.WAIT_FULL), then(() -> site.fill(false)),
+                when(() -> job.harvestHeld().isEmpty()), then(() -> site.check(site.shards() == 4, site.shards() + " shards")),
+                when(job::resting), then(() -> {
+                    site.fill(true);
+                    HarvestJobs.store(site.level, site.player, job, null, List.of(new ItemStack(Items.AMETHYST_SHARD, 4)));
+                    site.fill(false);
+                    JobManager.stop(site.player, job);
+                    site.check(job.finished() && site.shards() == 4 && job.harvestHeld().isEmpty(), "Stop did not give the shards back");
+                }));
+    }
+
+    /** What is saved is a harvest that looks at once, with the wrights and the count it had. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aHarvestGoesOnAfterARestart(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        BuildJob before = site.start();
+        BuildJob[] after = {null};
+        site.steps(when(() -> before.resting() && before.harvested() == 1), then(() -> {
+            var access = site.level.registryAccess();
+            before.setHarvestCrew(1);
+            after[0] = BuildJob.load(before.save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+            site.check(after[0].resting() && after[0].harvested() == 1 && after[0].harvestCrew() == 1 && after[0].digMode() == DigMode.KEEP, "It is not the same");
+            site.library.removeJob(before);
+            site.library.putSchematic(new Schematic(before.schematicId(), MineLaunch.TITLE_HARVEST, 5, 5, 5, List.of(), before.min(), before.min().offset(4, 4, 4),
+                    site.level.dimension().location().toString(), 0, 0, 0, true));
+            site.library.addJob(after[0]);
+            site.grow(Direction.SOUTH, Blocks.AMETHYST_CLUSTER);
+        }), when(() -> after[0].hasCrew()), then(() -> {
+            // In the middle of the work too.
+            var access = site.level.registryAccess();
+            BuildJob working = BuildJob.load(after[0].save(access), BuiltInRegistries.BLOCK.asLookup(), access);
+            site.check(working.harvests() && !working.resting() && working.total() == 1 && working.crewUnits().size() == 1, "The work was lost");
+        }), when(() -> after[0].resting() && after[0].harvested() == 2), then(() -> site.check(site.shards() == 8, site.shards() + " shards")));
+    }
+
+    /** A place that is not loaded is left as it is, and nothing loads it. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aPlaceThatIsNotLoadedWaits(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.start();
+        BlockPos far = site.bud.offset(100_000, 0, 0);
+        BooleanSupplier asleep = () -> site.level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) == null;
+        site.check(asleep.getAsBoolean(), "The place is loaded");
+        site.check(HarvestJobs.find(site.level, far, far.offset(20, 5, 20), HarvestJobs.CLUSTERS).isEmpty() && asleep.getAsBoolean(), "Looking loaded the place");
+        BuildJob there = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), far, job.schematicId(), 1);
+        there.setMining(true);
+        there.setBlueprintName(MineLaunch.TITLE_HARVEST);
+        var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.AMETHYST_CLUSTER.defaultBlockState(), false);
+        site.check(WorkPicker.satisfied(site.level, there, entry) && asleep.getAsBoolean(), "The wrights would wait there");
+        there.setBlueprintName("Mine - Quarry");
+        site.check(!WorkPicker.satisfied(site.level, there, entry), "A quarry skips it");
+        helper.succeed();
+    }
+
+    /** Both cover the crystal. One takes it, nobody waits for the other, and both go on. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void twoAreasThatOverlapDoNotStopEachOther(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        site.grow(Direction.DOWN, Blocks.AMETHYST_CLUSTER);
+        site.start();
+        site.start(site.bud.offset(-1, -1, -1), site.bud.offset(1, 1, 1));
+        site.check(site.jobs().size() == 1, "The same place twice");
+        // One that sends its shards elsewhere is a job of its own.
+        com.wrights.blueprint.BlueprintSessions.get(site.player).setSupply(site.chest.getBlockPos(), site.level.dimension());
+        site.start(site.bud.offset(-3, -1, -1), site.bud.offset(1, 1, 1));
+        com.wrights.blueprint.BlueprintSessions.get(site.player).setSupply(null, null);
+        site.check(site.jobs().size() == 2, "The second did not start");
+        List<BuildJob> both = site.jobs();
+        site.steps(when(() -> site.is(Direction.UP, Blocks.AIR) && site.is(Direction.DOWN, Blocks.AIR) && both.stream().allMatch(BuildJob::resting)), then(() -> {
+            site.check(site.shards() == 8 && both.stream().mapToInt(BuildJob::harvested).sum() == 2, site.shards() + " shards");
+            site.check(both.stream().noneMatch(job -> job.finished() || job.paused()), "One of them stopped");
+        }));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aCrystalThePlayerTookIsLeftOut(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        BuildJob job = site.start();
+        site.steps(when(job::hasCrew), then(() -> {
+            site.check(site.is(Direction.UP, Blocks.AMETHYST_CLUSTER), "It was too fast for the test");
+            site.level.setBlockAndUpdate(site.bud.above(), Blocks.AIR.defaultBlockState());
+        }), when(job::resting), then(() -> site.check(site.shards() == 0 && job.harvested() == 0 && !job.finished(), site.shards() + " shards")));
+    }
+
+    /** A place with nothing that grows is refused, and what crystals grow on is never dug. */
+    @GameTest(template = "test_empty")
+    public static void itOnlyStartsWhereCrystalsGrow(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.start(site.bud.above(3), site.bud.above(5));
+        site.check(site.jobs().isEmpty(), "It started in the air");
+        site.start(site.bud, site.bud.offset(HarvestJobs.MAX_SIDE, 0, 0));
+        site.check(site.jobs().isEmpty(), "It started over too large an area");
+        site.start();
+        site.check(KeptBlocks.fromDigging(site.level, site.bud), "Budding amethyst can be dug");
+        for (Block block : BuiltInRegistries.BLOCK) {
+            var state = block.defaultBlockState();
+            site.check(!state.is(HarvestJobs.CLUSTERS) || !state.is(HarvestJobs.BUDS), block + " is both");
+        }
+        BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "quartz_cluster"))
+                .ifPresent(certus -> site.check(certus.defaultBlockState().is(HarvestJobs.CLUSTERS), "AE2's grown crystal is not harvested"));
+        BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "large_quartz_bud"))
+                .ifPresent(certus -> site.check(!certus.defaultBlockState().is(HarvestJobs.CLUSTERS), "AE2's bud counts as grown"));
+        site.check(!Blocks.LARGE_AMETHYST_BUD.defaultBlockState().is(HarvestJobs.CLUSTERS), "A bud counts as grown");
+        JobManager.stop(site.player, site.jobs().getFirst());
+        helper.succeed();
+    }
+
+    /** One click on one block after the other: one job that looks after them all, and only them. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void blocksPickedOneByOneBecomeOneJob(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BlockPos second = site.bud.offset(3, 0, 0);
+        BlockPos notPicked = site.bud.offset(0, 3, 0);
+        BlockPos far = site.bud.offset(0, 12, 0);
+        for (BlockPos pos : List.of(second, notPicked, far)) {
+            site.level.setBlockAndUpdate(pos, Blocks.BUDDING_AMETHYST.defaultBlockState());
+        }
+        site.start(site.bud, site.bud);
+        site.start(second, second);
+        site.check(site.jobs().size() == 1, "Two blocks close together became " + site.jobs().size() + " jobs");
+        BuildJob job = site.jobs().getFirst();
+        site.check(job.harvestAreas().size() == 2 && HarvestJobs.growing(site.level, job) == 2, "It does not look after both");
+        site.start(second, second);
+        site.check(job.harvestAreas().size() == 2, "The same block twice");
+        site.start(far, far);
+        site.check(site.jobs().size() == 2, "One far away did not become a job of its own");
+        site.jobs().stream().filter(each -> each != job).forEach(each -> JobManager.stop(site.player, each));
+        var access = site.level.registryAccess();
+        site.check(BuildJob.load(job.save(access), BuiltInRegistries.BLOCK.asLookup(), access).harvestAreas().size() == 2, "The blocks were not saved");
+        var up = Blocks.AMETHYST_CLUSTER.defaultBlockState();
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        site.level.setBlockAndUpdate(second.above(), up);
+        site.level.setBlockAndUpdate(notPicked.above(), up);
+        site.steps(when(() -> job.resting() && job.harvested() == 2), then(() -> {
+            site.check(site.is(Direction.UP, Blocks.AIR) && site.level.getBlockState(second.above()).isAir(), "One was left");
+            site.check(site.level.getBlockState(notPicked.above()).is(Blocks.AMETHYST_CLUSTER), "It took from a block nobody picked");
+        }));
+    }
+
+    /** A block that is picked while the wrights are at work is looked after too, and the work goes on. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aBlockCanJoinWhileTheyWork(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        BlockPos second = site.bud.offset(-4, 0, 0);
+        site.level.setBlockAndUpdate(second, Blocks.BUDDING_AMETHYST.defaultBlockState());
+        site.level.setBlockAndUpdate(second.above(), Blocks.AMETHYST_CLUSTER.defaultBlockState());
+        site.start(site.bud, site.bud);
+        BuildJob job = site.jobs().getFirst();
+        site.steps(when(job::hasCrew), then(() -> {
+            site.start(second, second);
+            site.check(site.jobs().size() == 1 && job.harvestAreas().size() == 2, "It did not join");
+        }), when(() -> job.resting() && job.harvested() == 2), then(() ->
+                site.check(site.is(Direction.UP, Blocks.AIR) && site.level.getBlockState(second.above()).isAir() && site.shards() == 8, site.shards() + " shards")));
+    }
+
+    /** With no wright free the crystal waits, and it is taken as soon as there is one. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aGrownCrystalWaitsForAFreeWright(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.start();
+        Swarm wrights = site.port.swarm();
+        site.port.setSwarm(Swarm.EMPTY);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        long from = site.level.getGameTime();
+        site.steps(when(() -> site.level.getGameTime() > from + 100), then(() -> {
+            site.check(site.is(Direction.UP, Blocks.AMETHYST_CLUSTER) && !job.finished() && !job.hasCrew(), "Somebody took it");
+            site.check(CrewRoster.waitingText(site.player, site.library, job) != null, "It does not say why nobody comes");
+            site.port.setSwarm(wrights);
+        }), when(() -> job.resting() && job.harvested() == 1), then(() -> site.check(site.shards() == 4, site.shards() + " shards")));
+    }
+
+    /** Fifty budding blocks in five jobs: what looking costs the server, printed, and far below what anyone would notice. */
+    @GameTest(template = "test_empty")
+    public static void watchingALargeFarmCostsAlmostNothing(GameTestHelper helper) {
+        Site site = new Site(helper);
+        List<List<int[]>> farms = new java.util.ArrayList<>();
+        for (int farm = 0; farm < 5; farm++) {
+            List<int[]> areas = new java.util.ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                BlockPos pos = site.bud.offset(i % 5 * 2 - 4, 3 + farm * 3, i / 5 * 2);
+                site.level.setBlockAndUpdate(pos, Blocks.BUDDING_AMETHYST.defaultBlockState());
+                areas.add(new int[] {pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ()});
+            }
+            farms.add(areas);
+        }
+        List<HarvestSpots> spots = farms.stream().map(farm -> new HarvestSpots()).toList();
+        int rounds = 2_000;
+        long looking = 0;
+        long finding = 0;
+        for (int round = -rounds; round < rounds; round++) {
+            long start = System.nanoTime();
+            int blocks = 0;
+            for (int i = 0; i < farms.size(); i++) {
+                blocks += spots.get(i).refresh(site.level, farms.get(i), 0);
+            }
+            long found = System.nanoTime();
+            for (int i = 0; i < farms.size(); i++) {
+                site.check(spots.get(i).grown(site.level, farms.get(i), 1, pos -> true).isEmpty(), "Something has grown");
+            }
+            long looked = System.nanoTime();
+            site.check(blocks == 50, blocks + " blocks");
+            // The first half warms up.
+            if (round >= 0) {
+                finding += found - start;
+                looking += looked - found;
+            }
+        }
+        double look = looking / 1000.0 / rounds;
+        double find = finding / 1000.0 / rounds;
+        WrightsMod.LOGGER.info("QA: harvest farm of 50 blocks in 5 jobs: a look takes {} us each second, finding the places {} us each 30 seconds", look, find);
+        site.check(look < 2_000 && find < 20_000, "Looking takes " + look + " us, finding " + find + " us");
+        helper.succeed();
+    }
+
+    /** While it waits it is in nobody's way: a quarry in the same place starts at once and takes the crystals too. */
+    @GameTest(template = "test_empty")
+    public static void aHarvestThatWaitsBlocksNoOtherWork(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.start();
+        site.tick();
+        site.check(job.resting(), "It does not wait");
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.bud, site.bud.above(), BlueprintPayloads.MineArea.QUARRY, DigMode.KEEP, 0, false));
+        var quarry = site.jobs().stream().filter(each -> !each.harvests()).findFirst().orElse(null);
+        site.check(quarry != null && quarry.total() >= 1, "The quarry did not start");
+        site.jobs().forEach(each -> JobManager.stop(site.player, each));
+        helper.succeed();
+    }
+}

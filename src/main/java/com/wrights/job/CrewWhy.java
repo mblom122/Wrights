@@ -65,7 +65,7 @@ final class CrewWhy {
     @Nullable
     static Why of(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
-        if (level == null || JobManager.instant(player) || job.undoing() || !CrewRoster.usesDrones(job) || CrewRoster.holdsWrights(job)) {
+        if (level == null || JobManager.instant(player) || job.undoing() || job.resting() || !CrewRoster.usesDrones(job) || CrewRoster.holdsWrights(job)) {
             return null;
         }
         CrewChoice choice = CrewRoster.choiceFor(player, library, job);

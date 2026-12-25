@@ -51,7 +51,8 @@ public final class BlueprintNetwork {
         // 4: A tagged chest is sent with its name.
         // 7: A digging job is sent with its way to dig, and each wright on a job with whether it digs.
         // 8: Who does which kind of job.
-        PayloadRegistrar registrar = event.registrar("8");
+        // 9: Harvest crystals.
+        PayloadRegistrar registrar = event.registrar("9");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -75,6 +76,7 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.MirrorPlace.TYPE, BlueprintPayloads.MirrorPlace.STREAM_CODEC, BlueprintNetwork::mirrorPlace);
         registrar.playToServer(BlueprintPayloads.MirrorMine.TYPE, BlueprintPayloads.MirrorMine.STREAM_CODEC, BlueprintNetwork::mirrorMine);
         registrar.playToServer(BlueprintPayloads.MineArea.TYPE, BlueprintPayloads.MineArea.STREAM_CODEC, BlueprintNetwork::mineArea);
+        registrar.playToServer(BlueprintPayloads.HarvestArea.TYPE, BlueprintPayloads.HarvestArea.STREAM_CODEC, BlueprintNetwork::harvestArea);
         registrar.playToServer(BlueprintPayloads.MineStairs.TYPE, BlueprintPayloads.MineStairs.STREAM_CODEC, BlueprintNetwork::mineStairs);
         registrar.playToServer(BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
         registrar.playToServer(BlueprintPayloads.MineOres.TYPE, BlueprintPayloads.MineOres.STREAM_CODEC, BlueprintNetwork::mineOres);
@@ -436,6 +438,11 @@ public final class BlueprintNetwork {
     private static void mineArea(BlueprintPayloads.MineArea payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.blueprint.MineLaunch.mine(player, payload));
+    }
+
+    private static void harvestArea(BlueprintPayloads.HarvestArea payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> com.wrights.job.HarvestJobs.start(player, payload));
     }
 
     private static void scanOres(BlueprintPayloads.ScanOres payload, IPayloadContext context) {
@@ -1155,6 +1162,12 @@ public final class BlueprintNetwork {
             String name = com.wrights.job.JobTitles.jobCardTitle(job, library);
             int done = job.progressDone();
             int total = job.undoing() ? Math.max(1, job.undoTotal()) : job.total();
+            if (job.harvests()) {
+                // All it has taken, and what is ready now on top of that.
+                int ready = job.finished() || job.resting() ? 0 : Math.max(0, total - done);
+                done = job.harvested();
+                total = done + ready;
+            }
             lines.add(new BlueprintPayloads.JobLine(
                     job.id(),
                     name,

@@ -37,7 +37,7 @@ public final class JobTitles {
         if (task == null) {
             if (mineTool) {
                 String name = job.blueprintName();
-                task = com.wrights.blueprint.MineLaunch.digTitle(name)
+                task = job.harvests() ? "hud.wrights.mine_harvest" : com.wrights.blueprint.MineLaunch.digTitle(name)
                         ? "hud.wrights.mine_dig"
                         : com.wrights.blueprint.MineLaunch.oresTitle(name)
                                 ? "hud.wrights.mine_ores"

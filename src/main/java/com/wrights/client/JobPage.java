@@ -104,11 +104,15 @@ final class JobPage implements MenuPage {
             parts.text(new Area(x, 125, w, 9), JobText.state(job), 0.9F, JobText.color(job)).tip(JobText.state(job));
         }
         int percent = JobText.percent(job);
-        parts.add("bar", new Area(x, 137 + down, w, 8), (draw, at, hover) -> {
-            draw.bar(at.x(), at.y(), at.w() - 30, 8, 16, percent / 100F, HoloStyle.CYAN);
-            draw.text(Component.literal(percent + "%"), at.x() + at.w() - 26, at.y(), 26, 0.9F, HoloStyle.TEXT);
-        });
-        parts.text(new Area(x, 149 + down, w, 9), Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total())), 0.85F, HoloStyle.LIGHT_CYAN);
+        if (JobText.harvests(job)) {
+            parts.text(new Area(x, 137 + down, w, 9), JobText.crystals(job), 0.9F, HoloStyle.LIGHT_CYAN);
+        } else {
+            parts.add("bar", new Area(x, 137 + down, w, 8), (draw, at, hover) -> {
+                draw.bar(at.x(), at.y(), at.w() - 30, 8, 16, percent / 100F, HoloStyle.CYAN);
+                draw.text(Component.literal(percent + "%"), at.x() + at.w() - 26, at.y(), 26, 0.9F, HoloStyle.TEXT);
+            });
+            parts.text(new Area(x, 149 + down, w, 9), Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total())), 0.85F, HoloStyle.LIGHT_CYAN);
+        }
         String left = WrightsClientState.timeLeft(job);
         Component time = !left.isEmpty() ? Component.translatable("menu.wrights.jobs_left", left)
                 : job.workedTicks() >= 20 ? Component.translatable("history.wrights.took", WrightsClientState.formatSeconds(job.workedTicks() / 20)) : null;

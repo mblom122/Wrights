@@ -627,14 +627,18 @@ public final class SelectionRenderer {
         if (!WrightsConfig.allowMining()) {
             return;
         }
+        if (MineTool.style() == MineTool.HARVEST) {
+            drawHarvests(pose, buffers, camera, player);
+        }
         java.util.List<int[]> boxes = MineTool.previewBoxes(player);
         if (boxes.isEmpty() || MineTool.bindAim) {
             return;
         }
         int[] whole = com.wrights.blueprint.MineBoxes.bounds(boxes);
-        boolean fits = MineTool.stairs()
+        // A harvest only takes the crystals in its area, so the limit on digging does not count.
+        boolean fits = MineTool.style() == MineTool.HARVEST || (MineTool.stairs()
                 ? MineTool.previewCells(player) <= WrightsConfig.maxMineBlocks()
-                : com.wrights.blueprint.MineBoxes.fits(whole, WrightsConfig.MAX_MINE_AXIS, WrightsConfig.maxMineBlocks());
+                : com.wrights.blueprint.MineBoxes.fits(whole, WrightsConfig.MAX_MINE_AXIS, WrightsConfig.maxMineBlocks()));
         // Tunnel is dim until it is switched on; a dig that is over the server cap pulses faster.
         boolean live = !MineTool.dig() || MineTool.digActive;
         float pulse = 0.55F + 0.35F * (float) Math.sin(System.currentTimeMillis() / (fits ? 280.0D : 90.0D));
@@ -644,6 +648,20 @@ public final class SelectionRenderer {
         for (int[] box : boxes) {
             AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
             drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+        }
+        buffers.endBatch(RenderType.lines());
+    }
+
+    /** What the player's harvests look after already, while the tool for it is in hand. */
+    private static void drawHarvests(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, LocalPlayer player) {
+        String here = player.level().dimension().location().toString();
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
+            if (JobText.harvests(job) && job.dimension().equals(here)) {
+                AABB box = new AABB(job.origin().getX(), job.origin().getY(), job.origin().getZ(),
+                        job.origin().getX() + job.sizeX(), job.origin().getY() + job.sizeY(), job.origin().getZ() + job.sizeZ());
+                drawBox(pose, lines, box, camera, 0.35F, 0.9F, 0.95F, 0.6F);
+            }
         }
         buffers.endBatch(RenderType.lines());
     }

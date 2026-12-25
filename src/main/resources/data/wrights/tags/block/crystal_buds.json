@@ -1,0 +1,25 @@
+{
+  "values": [
+    "minecraft:budding_amethyst",
+    {
+      "id": "#c:budding_blocks",
+      "required": false
+    },
+    {
+      "id": "ae2:flawless_budding_quartz",
+      "required": false
+    },
+    {
+      "id": "ae2:flawed_budding_quartz",
+      "required": false
+    },
+    {
+      "id": "ae2:chipped_budding_quartz",
+      "required": false
+    },
+    {
+      "id": "ae2:damaged_budding_quartz",
+      "required": false
+    }
+  ]
+}

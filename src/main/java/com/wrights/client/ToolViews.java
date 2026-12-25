@@ -66,6 +66,7 @@ final class ToolViews {
             case "tunnel" -> MineTool.TUNNEL;
             case "stairs_down" -> MineTool.STAIRS_DOWN;
             case "stairs_up" -> MineTool.STAIRS_UP;
+            case "harvest" -> MineTool.HARVEST;
             case "scan" -> MineTool.SCAN;
             case "mine_ores" -> MineTool.MINE_ORES;
             default -> MineTool.QUARRY;
@@ -77,6 +78,7 @@ final class ToolViews {
             case MineTool.TUNNEL -> "tunnel";
             case MineTool.STAIRS_DOWN -> "stairs_down";
             case MineTool.STAIRS_UP -> "stairs_up";
+            case MineTool.HARVEST -> "harvest";
             case MineTool.SCAN -> "scan";
             case MineTool.MINE_ORES -> "mine_ores";
             default -> "quarry";
@@ -729,6 +731,13 @@ final class ToolViews {
                 blocks = (long) steps * w * h;
                 model = () -> QuickEditModel.dugStairs(steps, w, h, style == MineTool.STAIRS_UP);
             }
+            case MineTool.HARVEST -> {
+                about = "harvest";
+                simple.add(dug("reach", "menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach));
+                more.add(Category.SIZE, simple, WrightsClientConfig.HARVEST_REACH);
+                int side = WrightsClientConfig.harvestReach() * 2 + 1;
+                size = size(side, side, side);
+            }
             case MineTool.SCAN -> {
                 about = "scan";
                 int cost = com.wrights.blueprint.OreScan.cost(player());
@@ -762,7 +771,9 @@ final class ToolViews {
         }
         Line note = null;
         if (style != MineTool.SCAN) {
-            note = drops();
+            // A harvest always gives the crystals.
+            boolean voids = WrightsClientConfig.mineVoid() && style != MineTool.HARVEST;
+            note = drops(voids);
             List<MenuSetting> where = new ArrayList<>();
             where.add(note);
             where.add(new Buttons(
@@ -776,8 +787,8 @@ final class ToolViews {
                             WrightsClientState.supplyBound ? null : Component.translatable("menu.wrights.tool_no_chest"), WrightsClientState::clearSupplyBind)));
             List<Option> ways = new ArrayList<>();
             for (DigMode way : DigMode.values()) {
-                if (DigCards.lock(way) == null) {
-                    ways.add(new Option(DigCards.key(way, ""), DigCards.key(way, "_tip"), WrightsClientConfig.digMode() == way, () -> WrightsClientConfig.setDigMode(way)));
+                if (DigCards.lock(way, style == MineTool.HARVEST) == null) {
+                    ways.add(new Option(DigCards.key(way, ""), DigCards.key(way, "_tip"), DigCards.chosen(style == MineTool.HARVEST) == way, () -> WrightsClientConfig.setDigMode(way)));
                 }
             }
             where.add(new Choice("dig_way", "menu.wrights.dig_way", null, 2, ways));
@@ -803,10 +814,10 @@ final class ToolViews {
     }
 
     /** Where the blocks go. A chest can be clicked and then lights up in the world. */
-    private static Line drops() {
+    private static Line drops(boolean voids) {
         BlockPos chest = WrightsClientState.supplyBound ? WrightsClientState.supplyPos : null;
-        if (WrightsClientConfig.mineVoid() || chest == null) {
-            return new Line("drops", Component.translatable(WrightsClientConfig.mineVoid() ? "menu.wrights.mine_drops_void" : "hud.wrights.mine_drops_inventory"), 1,
+        if (voids || chest == null) {
+            return new Line("drops", Component.translatable(voids ? "menu.wrights.mine_drops_void" : "hud.wrights.mine_drops_inventory"), 1,
                     HoloStyle.LIGHT_CYAN, Component.translatable("menu.wrights.mine_drops_hint"), null);
         }
         return new Line("drops", Component.translatable("hud.wrights.mine_drops_chest", chest.getX(), chest.getY(), chest.getZ()), 1, HoloStyle.LIGHT_CYAN,

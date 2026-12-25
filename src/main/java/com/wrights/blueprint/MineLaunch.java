@@ -28,6 +28,7 @@ public final class MineLaunch {
     public static final String TITLE_DIG = "Mine - Dig";
     public static final String TITLE_ORES = "Mine - Ores";
     public static final String TITLE_STAIRS = "Mine - Stairs";
+    public static final String TITLE_HARVEST = "Mine - Harvest";
     /** Longest staircase one click digs. */
     public static final int MAX_STAIRS_STEPS = 32;
     /** Most Dig with me stretches one player may have unfinished, so walking cannot fill the job list. */
@@ -65,6 +66,10 @@ public final class MineLaunch {
 
     public static boolean oresTitle(String name) {
         return TITLE_ORES.equals(name);
+    }
+
+    public static boolean harvestTitle(String name) {
+        return TITLE_HARVEST.equals(name);
     }
 
     public static void mine(ServerPlayer player, BlueprintPayloads.MineArea payload) {
@@ -405,7 +410,8 @@ public final class MineLaunch {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         List<Claim> claims = new ArrayList<>();
         for (BuildJob job : library.jobsFor(player.getUUID())) {
-            if (job.finished() || !job.mining() || job.schematicId() == null || !job.dimension().equals(level.dimension())) {
+            // A harvest only takes crystals. Digging in the same place takes them too, or they would be left in the air.
+            if (job.finished() || !job.mining() || job.harvests() || job.schematicId() == null || !job.dimension().equals(level.dimension())) {
                 continue;
             }
             Schematic schematic = library.schematic(job.schematicId()).orElse(null);

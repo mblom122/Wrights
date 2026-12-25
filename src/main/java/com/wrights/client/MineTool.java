@@ -29,7 +29,8 @@ import com.wrights.research.ResearchNode;
  * Mining mode on the controller. Two groups of modes:
  * <ul>
  * <li>Dig: Quarry digs a box into the face you aim at; Tunnel keeps a tunnel open in front of you while
- * it is switched on; Stairs down and Stairs up dig a staircase from your feet.</li>
+ * it is switched on; Stairs down and Stairs up dig a staircase from your feet; Harvest crystals (needs its
+ * research) keeps taking the full-grown crystals around the block you aim at.</li>
  * <li>Ores (needs Scanning researched): Scan marks the ores around you; Mine ores sends wrights to what is marked.</li>
  * </ul>
  * Shift+right-click opens the quick settings for the mode you are in.
@@ -43,9 +44,11 @@ public final class MineTool {
     public static final int MINE_ORES = 3;
     public static final int STAIRS_DOWN = 4;
     public static final int STAIRS_UP = 5;
+    /** Harvest crystals. */
+    public static final int HARVEST = 6;
 
     /** Menu order: the Dig group, then the Ores group. */
-    static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, SCAN, MINE_ORES};
+    static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, HARVEST, SCAN, MINE_ORES};
 
     /** Tunnel is switched on. Right-click toggles it while that mode is selected. */
     public static boolean digActive;
@@ -89,7 +92,11 @@ public final class MineTool {
     /** The mode in use. The Ores modes fall back to Quarry until Scanning is researched. */
     public static int style() {
         int style = WrightsClientConfig.mineStyle();
-        return oreStyle(style) && !scannerReady() ? QUARRY : style;
+        return oreStyle(style) && !scannerReady() || style == HARVEST && !harvestReady() ? QUARRY : style;
+    }
+
+    private static boolean harvestReady() {
+        return Research.has(Minecraft.getInstance().player, ResearchNode.HARVEST);
     }
 
     public static boolean oreStyle(int style) {
@@ -126,6 +133,7 @@ public final class MineTool {
             case MINE_ORES -> "hud.wrights.mine_ores";
             case STAIRS_DOWN -> "hud.wrights.mine_stairs_down";
             case STAIRS_UP -> "hud.wrights.mine_stairs_up";
+            case HARVEST -> "hud.wrights.mine_harvest";
             default -> "hud.wrights.mine_quarry";
         };
     }
@@ -140,7 +148,7 @@ public final class MineTool {
 
     /** Pick a mode, as the Shift menu or a click in the quick settings does. */
     public static void choose(int style) {
-        if (oreStyle(style) && !scannerReady()) {
+        if (oreStyle(style) && !scannerReady() || style == HARVEST && !harvestReady()) {
             return;
         }
         WrightsClientConfig.setMineStyle(style);
@@ -157,6 +165,7 @@ public final class MineTool {
             case MINE_ORES -> WrightsClientConfig.setOreTunnel(step > 0);
             case TUNNEL -> WrightsClientConfig.setDigAhead(WrightsClientConfig.digAhead() + step);
             case STAIRS_DOWN, STAIRS_UP -> WrightsClientConfig.setStairsSteps(WrightsClientConfig.stairsSteps() + step);
+            case HARVEST -> WrightsClientConfig.setHarvestReach(WrightsClientConfig.harvestReach() + step);
             case SCAN -> {
             }
             default -> WrightsClientConfig.setMineDepth(WrightsClientConfig.mineDepth() + step);
@@ -196,6 +205,28 @@ public final class MineTool {
                 WrightsClientConfig.mineDepth());
     }
 
+    /** What a click gives the harvest to look after: the block under the crosshair, or the one the crystal there grows on, and as far to every side as chosen. */
+    public static int[] harvestBox(Player player) {
+        BlockHitResult hit = WrightsClientState.lookHit();
+        if (player == null || hit == null) {
+            return null;
+        }
+        BlockPos at = hit.getBlockPos();
+        int reach = WrightsClientConfig.harvestReach();
+        Level level = player.level();
+        var aimed = level.getBlockState(at);
+        if (aimed.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING)) {
+            BlockPos under = at.relative(aimed.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING).getOpposite());
+            if (level.getBlockState(under).is(com.wrights.job.HarvestJobs.BUDS)) {
+                at = under;
+            }
+        }
+        return new int[] {
+                at.getX() - reach, Math.max(level.getMinBuildHeight(), at.getY() - reach), at.getZ() - reach,
+                at.getX() + reach, Math.min(level.getMaxBuildHeight() - 1, at.getY() + reach), at.getZ() + reach
+        };
+    }
+
     /** The tunnel stretch in front of the player right now. */
     public static int[] digBox(Player player) {
         if (player == null) {
@@ -232,6 +263,7 @@ public final class MineTool {
         int[] box = switch (style()) {
             case TUNNEL -> digBox(player);
             case QUARRY -> quarryBox(player);
+            case HARVEST -> harvestBox(player);
             default -> null;
         };
         if (box != null) {
@@ -292,6 +324,7 @@ public final class MineTool {
             case MINE_ORES -> clickMineOres(player);
             case TUNNEL -> toggleTunnel(player);
             case STAIRS_DOWN, STAIRS_UP -> clickStairs(player);
+            case HARVEST -> clickHarvest(player);
             default -> clickQuarry(player);
         }
     }
@@ -360,6 +393,19 @@ public final class MineTool {
                 WrightsClientConfig.digMode(),
                 WrightsClientConfig.droneCountFor(false),
                 WrightsClientConfig.QUEUE_JOBS.get()));
+    }
+
+    private static void clickHarvest(Player player) {
+        int[] box = harvestBox(player);
+        if (box == null) {
+            player.displayClientMessage(Component.translatable("message.wrights.mine_look"), true);
+            return;
+        }
+        CrewAsk.send(JobType.HARVEST, false, new BlueprintPayloads.HarvestArea(
+                new BlockPos(box[0], box[1], box[2]),
+                new BlockPos(box[3], box[4], box[5]),
+                WrightsClientConfig.digMode(),
+                WrightsClientConfig.droneCountFor(false)));
     }
 
     private static void clickQuarry(Player player) {
