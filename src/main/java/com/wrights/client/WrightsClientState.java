@@ -535,7 +535,7 @@ public final class WrightsClientState {
             return "menu.wrights.stalled";
         }
         if (job.waitKind() == com.wrights.job.BuildJob.WAIT_ENERGY) {
-            return "menu.wrights.stalled_energy";
+            return JobText.blocked(job) ? "menu.wrights.stalled_blocked" : "menu.wrights.stalled_energy";
         }
         if (job.waitKind() == com.wrights.job.BuildJob.WAIT_CREDITS) {
             return "menu.wrights.stalled_credits";
@@ -595,7 +595,7 @@ public final class WrightsClientState {
             case com.wrights.job.BuildJob.WAIT_FLOOR -> floorWaitKey(job);
             case com.wrights.job.BuildJob.WAIT_CHUNK -> "hud.wrights.wait_chunk";
             case com.wrights.job.BuildJob.WAIT_ITEMS -> "hud.wrights.wait_items";
-            case com.wrights.job.BuildJob.WAIT_ENERGY -> "hud.wrights.wait_energy";
+            case com.wrights.job.BuildJob.WAIT_ENERGY -> JobText.blocked(job) ? "message.wrights.crew_why_blocked" : "hud.wrights.wait_energy";
             case com.wrights.job.BuildJob.WAIT_CREDITS -> "hud.wrights.wait_credits";
             case com.wrights.job.BuildJob.WAIT_FULL -> "hud.wrights.wait_full";
             case com.wrights.job.BuildJob.WAIT_NET_FULL -> "hud.wrights.wait_net_full";

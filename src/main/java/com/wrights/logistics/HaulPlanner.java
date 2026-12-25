@@ -189,6 +189,9 @@ public final class HaulPlanner {
 
     /** Every idle wright of the port that may carry, in the order they are sent: see {@link #idleWright}. */
     public static List<Swarm.Unit> idleWrights(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {
+        if (!com.wrights.drone.WrightHomes.canLaunch(level, port.getBlockPos())) {
+            return List.of();
+        }
         ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
         com.wrights.crew.CrewChoice choice = port.owner() == null ? com.wrights.crew.CrewChoice.EVERYONE
                 : com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL);

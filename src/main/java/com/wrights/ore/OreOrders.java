@@ -444,6 +444,7 @@ public final class OreOrders extends SavedData {
             case NO_POWER -> order.say(State.NO_POWER, "", FreeWork.of(owner) ? 0 : WrightsConfig.surveyEnergy());
             case NOT_LOADED -> order.say(State.LAND_AWAY);
             case NO_WRIGHT -> order.say(State.BUSY);
+            case BLOCKED -> order.say(State.BLOCKED);
             default -> order.say(State.SURVEYING);
         }
     }

@@ -64,6 +64,12 @@ final class JobText {
         return crew == null || job.finished() || job.saving() ? null : crew.waiting();
     }
 
+    /** Whether something above its ports keeps its wrights in. */
+    static boolean blocked(JobLine job) {
+        return reason(job) instanceof Component why && why.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                && text.getKey().equals("message.wrights.crew_why_blocked");
+    }
+
     /** What it needs of the wrights and how many have it, or that those who went are enough. Null when there is nothing to tell. */
     @Nullable
     static Component note(JobLine job) {

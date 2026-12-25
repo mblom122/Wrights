@@ -29,7 +29,7 @@ class CrewWhyTest {
             };
             for (String key : keys) {
                 assertTrue(texts.has(key), key);
-                assertTrue(stop == CrewWhy.Stop.ITEMS || texts.get(key).getAsString().contains("%s"), key + " does not name the wright");
+                assertTrue(stop == CrewWhy.Stop.ITEMS || stop == CrewWhy.Stop.BLOCKED || texts.get(key).getAsString().contains("%s"), key + " does not name the wright");
             }
         }
         for (String key : List.of("limit", "overlap", "someone")) {

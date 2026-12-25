@@ -91,10 +91,16 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         parts.add("window", MenuLayout.WINDOW, (draw, at, hover) -> MenuFrame.window(draw, Component.translatable("screen.wrights.port_hangar")));
         view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), PortChestLine.of(chest(), menu.pos()),
                 WrightportBounds.showing(menu.pos()), com.wrights.item.ControllerItem.isHeld(minecraft.player), StorageTool.allowed(),
-                StorageTool.lockedWhy(), true, notice(),
+                StorageTool.lockedWhy(), true, message(),
                 node -> Research.has(minecraft.player, node), PortStock::upgrade, PortStock.now()));
         menu.showSlots(view.slotsShown());
         checkNaming();
+    }
+
+    /** What the server just said, or else that the wrights cannot leave. */
+    private Component message() {
+        Component said = notice();
+        return said != null || com.wrights.drone.WrightHomes.canLaunch(minecraft.level, menu.pos()) ? said : Component.translatable("screen.wrights.port_blocked");
     }
 
     @Override

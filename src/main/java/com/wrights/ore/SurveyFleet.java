@@ -55,7 +55,7 @@ import com.wrights.research.ResearchNode;
 public final class SurveyFleet {
     /** What a survey is doing, or what it waits for. */
     public enum State {
-        NONE, FLYING, NO_MODULE, NO_WRIGHT, NO_POWER, NOT_LOADED;
+        NONE, FLYING, NO_MODULE, NO_WRIGHT, NO_POWER, NOT_LOADED, BLOCKED;
 
         public Component text() {
             return Component.translatable("message.wrights.survey_" + name().toLowerCase(java.util.Locale.ROOT));
@@ -198,6 +198,9 @@ public final class SurveyFleet {
         }
         if (next(level, job) == null) {
             return State.NOT_LOADED;
+        }
+        if (!WrightHomes.canLaunch(level, at.pos())) {
+            return State.BLOCKED;
         }
         return pays(port, 1, free) ? State.NO_WRIGHT : State.NO_POWER;
     }
@@ -369,6 +372,9 @@ public final class SurveyFleet {
     /** The wright to send: whole, with the module, at home with nothing to do, and one that may go. The fastest of them. */
     @Nullable
     private static Swarm.Unit idle(MinecraftServer server, WrightportBlockEntity port, SurveyJob job) {
+        if (!WrightHomes.canLaunch(port.getLevel(), port.getBlockPos())) {
+            return null;
+        }
         ServerPlayer owner = server.getPlayerList().getPlayer(job.owner());
         List<Swarm.Unit> units = port.swarm().units().stream()
                 .filter(unit -> able(unit) && unit.parts().complete() && !out(server, unit.id()) && !WrightFlights.isReturning(unit.id())

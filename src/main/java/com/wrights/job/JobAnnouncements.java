@@ -75,6 +75,9 @@ public final class JobAnnouncements {
         if (player == null || library == null || job == null) {
             return;
         }
+        if (reason.equals("energy") && player.getServer().getLevel(job.dimension()) instanceof net.minecraft.server.level.ServerLevel level && CrewWhy.blocked(level, job)) {
+            reason = "blocked";
+        }
         noteHistory(player, library, job, JobEventLog.STALLED_ITEMS, Component.translatable("history.wrights.stalled_" + reason).getString());
         if (job.stallNoticed() || com.wrights.ore.OreOrders.started(player.getServer(), job.id())) {
             return;

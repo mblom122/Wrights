@@ -63,6 +63,9 @@ public final class DroneFleet {
             return null;
         }
         BlockPos home = job.hands().isEmpty() ? null : job.hands().get(0).homePort;
+        if (!WrightHomes.canLaunch(level, home)) {
+            return null;
+        }
         Vec3 site = Vec3.atCenterOf(workPos).add(0.0D, 1.15D, 0.0D);
         DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
         drone.setJobId(job.id());
@@ -107,7 +110,7 @@ public final class DroneFleet {
         }
         // Never adopt a leftover flyer on the site — that looks like a snap. Always leave from home.
         discardUnownedJobFlyers(level, job, workPos);
-        if (stillFlyingHome(job, job.hands().indexOf(hand))) {
+        if (stillFlyingHome(job, job.hands().indexOf(hand)) || !WrightHomes.canLaunch(level, hand.homePort)) {
             return null;
         }
         Vec3 site = Vec3.atCenterOf(workPos).add(0.0D, 1.15D, 0.0D);
@@ -440,22 +443,25 @@ public final class DroneFleet {
         com.wrights.network.BlueprintNetwork.syncJobs(player);
     }
 
-    /** True while this wright stays at home because its port cannot pay. One that is at home does not even set out. */
+    /** True while this wright stays at home because its port cannot pay, or because something stands above it. One that is at home does not even set out. */
     static boolean charges(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, BuildJob.Hand hand) {
         int before = hand.charging;
         if (before == 0 && hand.entityId != null) {
             return false;
         }
+        // Something stands above its port. It stays there as one without power does, and the others take over what it had left.
+        boolean only = hand.blocked;
+        hand.blocked = hand.entityId == null && !WrightHomes.canLaunch(level, hand.homePort);
         int cost = 0;
         if (!CellPlacement.freePlace(player)) {
             int base = job.digMode() == null ? com.wrights.WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job))
                     : com.wrights.WrightsConfig.energyCost(job, hand, false, false);
             cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, base);
             // The block it could not pay for can cost more than the others.
-            cost = cost <= 0 ? 0 : Math.max(cost, before);
+            cost = cost <= 0 || only ? cost : Math.max(cost, before);
         }
-        int blocks = before == 0 ? 1 : Math.clamp(job.total() - job.placed() - job.skipped(), 1, CHARGE_BLOCKS);
-        hand.charging = com.wrights.energy.PortEnergy.canPay(level, player, hand, cost, blocks) ? 0 : cost;
+        int blocks = before == 0 || only ? 1 : Math.clamp(job.total() - job.placed() - job.skipped(), 1, CHARGE_BLOCKS);
+        hand.charging = hand.blocked ? Math.max(1, cost) : com.wrights.energy.PortEnergy.canPay(level, player, hand, cost, blocks) ? 0 : cost;
         if (before == 0 != (hand.charging == 0)) {
             hand.aim = hand.charging == 0 ? hand.aim : -1;
             hand.idle = false;

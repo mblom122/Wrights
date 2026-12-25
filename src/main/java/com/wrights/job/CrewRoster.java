@@ -807,15 +807,21 @@ public final class CrewRoster {
         return atHome(player, library, job, choiceFor(player, library, job)).stream().filter(power).limit(limit).toList();
     }
 
-    /** Whether a wright has power for a block of this job. One that has not is as little free as one with a job. Taking back costs nothing. */
+    /** Whether a wright has power for a block of this job and can leave its port. One that has not is as little free as one with a job. Taking back costs nothing. */
     private static Predicate<WrightHomes.FreeWright> powered(ServerPlayer player, BuildJob job) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
-        if (level == null || job.undoing() || JobManager.instant(player)) {
+        if (level == null || JobManager.instant(player)) {
             return unit -> true;
+        }
+        if (job.undoing()) {
+            return wright -> WrightHomes.canLaunch(level, wright.homePort());
         }
         com.wrights.energy.WrightPower.Check check = new com.wrights.energy.WrightPower.Check(player);
         int base = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
         return wright -> {
+            if (!WrightHomes.canLaunch(level, wright.homePort())) {
+                return false;
+            }
             int price = !job.mining() || job.digMode() == null ? base
                     : WrightsConfig.digEnergy(job.digMode(), com.wrights.dig.DigGear.level(com.wrights.drone.WrightModules.of(wright.unit()), job.digMode()));
             if (wright.homePort() == null) {

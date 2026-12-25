@@ -25,6 +25,7 @@ import com.wrights.crew.CrewBook;
 import com.wrights.crew.CrewChoice;
 import com.wrights.drone.ManageLock;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
 import com.wrights.drone.Wrightports;
 import com.wrights.item.PersonalWrightportItem;
@@ -38,7 +39,7 @@ import com.wrights.schematic.SchematicLibrary;
 final class CrewWhy {
     /** What keeps one wright from a job. The first are those that end by themselves, and then those that are easiest to put right. */
     enum Stop {
-        BUSY, RETURNING, CARRYING, POWER, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
+        BUSY, RETURNING, CARRYING, BLOCKED, POWER, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
 
         /** It comes back by itself. */
         boolean passes() {
@@ -65,6 +66,9 @@ final class CrewWhy {
     @Nullable
     static Why of(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level != null && !JobManager.instant(player) && blocked(level, job)) {
+            return new Why(Stop.BLOCKED, Component.translatable(Stop.BLOCKED.key()), job.hands().getFirst().homePort);
+        }
         if (level == null || JobManager.instant(player) || job.undoing() || job.resting() || !CrewRoster.usesDrones(job) || CrewRoster.holdsWrights(job)) {
             return null;
         }
@@ -107,6 +111,11 @@ final class CrewWhy {
             }
         }
         return new Why(best, text(player, library, job, best, who, only, places), places.get(who.get(0)) == null ? null : places.get(who.get(0)).port);
+    }
+
+    /** It has wrights, and all of them are at home in ports with something above them. */
+    static boolean blocked(ServerLevel level, BuildJob job) {
+        return !job.finished() && !job.hands().isEmpty() && job.hands().stream().allMatch(hand -> hand.entityId == null && !WrightHomes.canLaunch(level, hand.homePort));
     }
 
     private static Why say(String key) {
@@ -183,6 +192,9 @@ final class CrewWhy {
         if (place.level == null && ManageLock.blocks(player, wright)) {
             return Stop.HANGAR_OPEN;
         }
+        if (!WrightHomes.canLaunch(level, place.port)) {
+            return Stop.BLOCKED;
+        }
         if (!CrewRoster.hasPower(player, job, place.unit, place.port)) {
             return Stop.POWER;
         }
@@ -224,7 +236,7 @@ final class CrewWhy {
 
     /** Lets the port the words are about blink for the player. */
     static void show(ServerPlayer player, BuildJob job, Why why) {
-        if (why.port != null && (why.stop == Stop.STORAGE || why.stop == Stop.PORT_FAR || why.stop == Stop.GEAR || why.stop == Stop.PART || why.stop == Stop.POWER)) {
+        if (why.port != null && (why.stop == Stop.STORAGE || why.stop == Stop.PORT_FAR || why.stop == Stop.GEAR || why.stop == Stop.PART || why.stop == Stop.POWER || why.stop == Stop.BLOCKED)) {
             boolean covers = why.stop != Stop.PORT_FAR;
             PacketDistributor.sendToPlayer(player, new BlueprintPayloads.PortGlow(job.dimension().location().toString(), why.port, covers, covers ? job.min() : BlockPos.ZERO));
         }
