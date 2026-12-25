@@ -59,11 +59,32 @@ class DigCardsTest {
     @Test
     void theLastLineSaysWhatIsWrong() {
         DigPlan keep = plan(DigMode.KEEP, 1000, 0);
-        assertNull(DigCards.trouble(keep, keep.energy()));
-        assertEquals("menu.wrights.dig_no_energy", key(DigCards.trouble(keep, keep.energy() - 1)));
-        assertEquals("menu.wrights.dig_nobody", key(DigCards.trouble(plan(DigMode.FORTUNE, 1000, 0), Long.MAX_VALUE)));
-        assertNull(DigCards.trouble(plan(DigMode.FORTUNE, 1000, 1), Long.MAX_VALUE));
-        assertNull(DigCards.trouble(plan(DigMode.KEEP, -1, 0), 0), "It is not known how much it takes");
+        assertNull(DigCards.trouble(keep, keep.energy(), team(false, 0)));
+        assertEquals("menu.wrights.dig_no_energy", key(DigCards.trouble(keep, keep.energy() - 1, team(false, 0))));
+        assertEquals("menu.wrights.dig_nobody", key(DigCards.trouble(plan(DigMode.FORTUNE, 1000, 0), Long.MAX_VALUE, team(false, 0))));
+        assertNull(DigCards.trouble(plan(DigMode.FORTUNE, 1000, 1), Long.MAX_VALUE, team(false, 0)));
+        assertNull(DigCards.trouble(plan(DigMode.KEEP, -1, 0), 0, team(false, 0)), "It is not known how much it takes");
+    }
+
+    private static DigCards.Team team(boolean only, int... fortune) {
+        List<Digger> all = java.util.Arrays.stream(fortune).mapToObj(level -> new Digger("A", 1, 1, 1, level, 0, false)).toList();
+        return new DigCards.Team(all, List.of(), only);
+    }
+
+    /** The coal at the port: five wrights, and only one had the module. */
+    @Test
+    void theDigPageTellsHowManyHaveTheModule() {
+        assertEquals("message.wrights.need_fortune", key(DigCards.needs(DigMode.FORTUNE, team(false, 0, 0, 2, 0, 0))));
+        assertEquals("message.wrights.need_fortune_none", key(DigCards.needs(DigMode.FORTUNE, team(false, 0, 0))));
+        assertEquals("message.wrights.need_fortune_chosen", key(DigCards.needs(DigMode.FORTUNE, team(true, 0))));
+        assertNull(DigCards.needs(DigMode.FORTUNE, team(false, 1, 3)));
+        assertNull(DigCards.needs(DigMode.KEEP, team(false, 0, 0)));
+        DigPlan nobody = plan(DigMode.FORTUNE, 1000, 0);
+        assertEquals("menu.wrights.dig_nobody_chosen", key(DigCards.trouble(nobody, 0, team(true, 0))));
+        assertEquals("menu.wrights.dig_gear_busy", key(DigCards.trouble(nobody, 0, team(false, 0, 2))), "It has it, but it is on a job");
+        assertEquals("menu.wrights.dig_gear_busy", key(DigCards.who(nobody, team(false, 0, 2))));
+        assertEquals("message.wrights.need_fortune_chosen", key(DigCards.who(nobody, team(true, 0))));
+        assertEquals("menu.wrights.dig_chosen_away", key(DigCards.who(DigPlan.of(DigMode.KEEP, 9, List.of(), 4, WrightsConfig::digEnergy), team(true))));
     }
 
     @Test

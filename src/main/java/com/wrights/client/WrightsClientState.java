@@ -1968,7 +1968,7 @@ public final class WrightsClientState {
         }
         if (!deployChosen) {
             if (deployCap() > 0) {
-                deployCount = WrightsClientConfig.deployTarget(freeWrights(), placeableBlocks(), viewX, viewY, viewZ, exchangeToolActive() || placeToolActive());
+                deployCount = CrewGuess.count(JobType.COPY, placeableBlocks(), viewX, viewY, viewZ, deployCap());
             } else {
                 int wanted = WrightsClientConfig.droneCount();
                 deployCount = Math.max(1, wanted);
@@ -2103,7 +2103,8 @@ public final class WrightsClientState {
                 pivotX,
                 pivotY,
                 pivotZ,
-                Math.max(0, deployCount),
+                // Unless the player gave a number, the server sends as many as help.
+                deployChosen ? Math.max(0, deployCount) : WrightsClientConfig.droneCountFor(false),
                 WrightsClientConfig.PLACE_FLUIDS.get(),
                 WrightsClientConfig.VOID_BLOCKS.get(),
                 WrightsClientConfig.VOID_FLUIDS.get(),

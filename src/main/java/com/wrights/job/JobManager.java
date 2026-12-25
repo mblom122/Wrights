@@ -847,6 +847,7 @@ public final class JobManager {
                 Messages.actionBar(player, "message.wrights.drone_block_cap", 0);
                 return false;
             }
+            job.setCrewLimit(drones);
             job.setCrewQuota(wanted);
             job.setQueued(true);
             if (deferSupplies) {
@@ -1006,6 +1007,7 @@ public final class JobManager {
                 Messages.actionBar(player, "message.wrights.drone_block_cap", 0);
                 return false;
             }
+            job.setCrewLimit(drones);
             job.setCrewQuota(quota);
             job.setQueued(true);
             library.addJob(job);
@@ -1177,6 +1179,10 @@ public final class JobManager {
             }
             if (job.owner().equals(candidate.owner()) || job.id().equals(candidate.id())
                     || (ignore != null && ignore.equals(job.id()))) {
+                continue;
+            }
+            // One that waits in line itself holds nobody back, or both would wait for ever.
+            if (job.queued() && !CrewRoster.holdsWrights(job)) {
                 continue;
             }
             if (boxesOverlap(min, max, job) && HarvestJobs.inTheWay(job, candidate)) {
@@ -1499,6 +1505,7 @@ public final class JobManager {
                 return;
             }
         }
+        CrewRoster.joinRunning(player, library, job);
         if (CrewRoster.holdWithoutDrones(player, library, job)) {
             job.setWaitKind(BuildJob.WAIT_NONE);
             return;
@@ -1776,6 +1783,11 @@ public final class JobManager {
                     return false;
                 }
             }
+            // A sign the player hung up on it comes back as an item. Those the job put up are undone by themselves.
+            List<ItemStack> signs = com.wrights.blueprint.MirrorLaunch.takeSigns(player, level, pos, putBack, sign -> !undoneToo(level, job, sign), ItemStack.EMPTY, false);
+            if (!signs.isEmpty()) {
+                JobSupply.giveReturns(level, player, job, hand, signs);
+            }
             KeptBlocks.forget(level, pos);
             CellPlacement.writeUndo(level, job, pos, putBack);
             if (!level.getBlockState(pos).is(putBack.getBlock())) {
@@ -2018,13 +2030,17 @@ public final class JobManager {
         }
         boolean changed = job.hold() != reason;
         job.noteHold(reason, shown);
-        if (reason == BuildJob.HOLD_PORT_RANGE && !job.paused()) {
-            job.setPaused(true);
-            changed = true;
+        if (reason == BuildJob.HOLD_PORT_RANGE && changed) {
             if (shown != null) {
                 CrewRoster.tellPortAt(player, player.getServer().getLevel(job.dimension()), shown, message, "message.wrights.paused_port_range_named");
             }
             JobAnnouncements.noteHistory(player, library, job, JobEventLog.PAUSED, Component.translatable("history.wrights.paused_port").getString());
+            if (!job.undoing()) {
+                // Others may reach it, and these do when their port is moved closer.
+                DroneFleet.sendHome(player.getServer(), player, job);
+                job.clearAssigned();
+                CrewRoster.waitForWrights(job);
+            }
             BlueprintNetwork.syncJobs(player);
         } else if (reason != BuildJob.HOLD_PLAYER_RANGE && reason != BuildJob.HOLD_DIMENSION && job.tickMessage()) {
             // Player-range / wrong-dimension: crew docks silently and the job keeps its quota.
@@ -2128,12 +2144,16 @@ public final class JobManager {
     static void launched(ServerPlayer player, BuildJob job) {
         WrightSounds.jobConfirmed(player);
         int sent = CrewRoster.assignedCount(job);
-        if (sent > 1) {
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        Component note = CrewRoster.note(player, library, job);
+        if (note != null && sent > 0) {
+            Messages.actionBar(player, Component.translatable("message.wrights.sent_note",
+                    sent == 1 ? Component.translatable("message.wrights.sent_note_one") : Component.translatable("message.wrights.sent_note_many", sent), note));
+        } else if (sent > 1) {
             Messages.actionBar(player, "message.wrights.launched_crew", sent);
         } else {
             Messages.actionBar(player, "message.wrights.launched");
         }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
         JobAnnouncements.noteHistory(player, library, job, JobEventLog.LAUNCHED, launchedHistoryDetail(player, job, sent));
     }
 
@@ -2147,7 +2167,8 @@ public final class JobManager {
         if (blocker != null) {
             Messages.actionBar(player, blocker);
         } else if (why != null && (why.stop() == null || !why.stop().passes() || !CrewRoster.choiceFor(player, library, job).plain())) {
-            Messages.actionBar(player, why.text());
+            Component gear = why.stop() == CrewWhy.Stop.GEAR ? null : CrewRoster.gear(player, library, job);
+            Messages.actionBar(player, gear == null ? why.text() : Component.translatable("message.wrights.two_notes", why.text(), gear));
             CrewWhy.show(player, job, why);
         } else {
             Messages.actionBar(player, "message.wrights.queued", wanted);

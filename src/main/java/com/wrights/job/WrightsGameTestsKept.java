@@ -105,7 +105,7 @@ public final class WrightsGameTestsKept {
             ((RandomizableContainerBlockEntity) level.getBlockEntity(at.east(x))).setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 7L);
         }
 
-        /** Stone, then six blocks that stay, then stone: a full and an empty container, a spawner, special blocks and a sign. */
+        /** Stone, then five blocks that stay, then a sign that goes, then stone: a full and an empty container, a spawner and special blocks. */
         void row() {
             set(0, Blocks.STONE);
             chest(1);
@@ -123,7 +123,6 @@ public final class WrightsGameTestsKept {
             check(is(3, Blocks.BUDDING_AMETHYST), "The budding amethyst is gone");
             check(is(4, Blocks.FURNACE), "The furnace is gone");
             check(is(5, Blocks.REINFORCED_DEEPSLATE), "The reinforced deepslate is gone");
-            check(is(6, Blocks.OAK_SIGN), "The sign is gone");
             check(level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(12)).isEmpty(), "Something fell out");
         }
 
@@ -165,7 +164,8 @@ public final class WrightsGameTestsKept {
         BuildJob job = site.work();
         site.rowStands();
         site.check(site.is(0, Blocks.AIR) && site.is(7, Blocks.AIR), "The stone was not dug");
-        site.check(job.left() == 6, "Left " + job.left());
+        site.check(site.is(6, Blocks.AIR), "The sign was not dug");
+        site.check(job.left() == 5, "Left " + job.left());
         helper.succeed();
     }
 
@@ -184,9 +184,9 @@ public final class WrightsGameTestsKept {
         quarry(helper, BlueprintPayloads.MineArea.DIG, true);
     }
 
-    /** What a sign with words hangs on stays, or the sign would fall. A torch and an empty sign hold nothing up. */
+    /** A sign is no reason to leave a block, with words or without. */
     @GameTest(template = "test_empty")
-    public static void whatASignHangsOnStays(GameTestHelper helper) {
+    public static void whatASignHangsOnIsDug(GameTestHelper helper) {
         Site site = new Site(helper);
         for (int x = 0; x < 5; x++) {
             set(site, x, 0, Blocks.STONE.defaultBlockState());
@@ -204,10 +204,11 @@ public final class WrightsGameTestsKept {
         sign.setText(sign.getFrontText().setMessage(0, Component.literal("Mine")), true);
         MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(4), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
         BuildJob job = site.work();
-        site.check(site.is(0, Blocks.STONE) && site.level.getBlockState(site.at.above()).is(Blocks.OAK_SIGN), "The sign fell");
-        site.check(site.is(4, Blocks.STONE) && site.is(5, Blocks.OAK_WALL_SIGN), "The sign on the wall fell");
+        site.check(site.is(0, Blocks.AIR) && site.level.getBlockState(site.at.above()).isAir(), "The sign kept its block");
+        site.check(site.is(4, Blocks.AIR) && site.is(5, Blocks.AIR), "The sign on the wall kept its block");
         site.check(site.is(1, Blocks.AIR) && site.is(2, Blocks.AIR) && site.is(3, Blocks.AIR), "A torch, an empty sign or a chest kept its block");
-        site.check(job.left() == 2, "Left " + job.left());
+        site.check(site.level.getBlockState(site.at.offset(3, 1, 0)).is(Blocks.CHEST), "The chest is gone");
+        site.check(job.left() == 0, "Left " + job.left());
         helper.succeed();
     }
 
@@ -267,15 +268,17 @@ public final class WrightsGameTestsKept {
     }
 
     private static void columnsStand(Site site) {
-        for (int x : new int[] {0, 2, 3, 4, 5, 7, 10, 11}) {
+        for (int x : new int[] {2, 3, 4, 11}) {
             site.check(site.is(x, Blocks.STONE), "The stone was taken from column " + x);
         }
-        for (int x : new int[] {1, 6, 8, 9}) {
+        for (int x : new int[] {0, 1, 5, 6, 7, 8, 9, 10}) {
             site.check(!site.is(x, Blocks.STONE), "The stone was left in column " + x);
         }
-        for (BlockPos sign : List.of(site.at.offset(0, 2, 0), site.at.offset(5, 2, 0), site.at.offset(7, 5, 0), site.at.offset(8, 3, 0), site.at.offset(10, 2, 1))) {
-            site.check(says(site, sign), "The sign is gone from column " + (sign.getX() - site.at.getX()));
+        for (BlockPos sign : List.of(site.at.offset(0, 2, 0), site.at.offset(5, 2, 0), site.at.offset(7, 5, 0), site.at.offset(10, 2, 1))) {
+            site.check(!says(site, sign), "The sign still hangs in column " + (sign.getX() - site.at.getX()));
         }
+        site.check(says(site, site.at.offset(8, 3, 0)), "The sign on the stone that did not fall is gone");
+        site.check(site.level.getEntitiesOfClass(ItemEntity.class, new AABB(site.at).inflate(14)).stream().noneMatch(item -> item.getItem().is(Items.OAK_SIGN)), "A sign lies on the ground");
         site.check(site.level.getBlockState(site.at.offset(4, 4, 0)).is(Blocks.RED_BANNER), "The banner is gone");
         site.check(site.level.getBlockState(site.at.offset(2, 1, 0)).is(Blocks.SUSPICIOUS_SAND) && site.level.getBlockState(site.at.offset(11, 2, 0)).is(Blocks.SUSPICIOUS_SAND)
                 && site.level.getBlockState(site.at.offset(3, 1, 0)).is(Blocks.SUSPICIOUS_GRAVEL), "Suspicious sand or gravel is gone");
@@ -287,7 +290,7 @@ public final class WrightsGameTestsKept {
         columns(site);
         MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(11), style, mode, 0, false));
         BuildJob job = site.work();
-        site.check(job.left() == 8, "Left " + job.left());
+        site.check(job.left() == 4, "Left " + job.left());
         // Sand falls some ticks later.
         helper.runAfterDelay(40, () -> {
             columnsStand(site);
@@ -296,23 +299,23 @@ public final class WrightsGameTestsKept {
     }
 
     @GameTest(template = "test_empty")
-    public static void aQuarryLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+    public static void aQuarryLeavesWhatWouldFallWithData(GameTestHelper helper) {
         digUnderColumns(helper, BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.KEEP);
     }
 
     @GameTest(template = "test_empty")
-    public static void aQuarryThatVoidsLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+    public static void aQuarryThatVoidsLeavesWhatWouldFallWithData(GameTestHelper helper) {
         digUnderColumns(helper, BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID);
     }
 
     @GameTest(template = "test_empty")
-    public static void aTunnelLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+    public static void aTunnelLeavesWhatWouldFallWithData(GameTestHelper helper) {
         digUnderColumns(helper, BlueprintPayloads.MineArea.DIG, com.wrights.dig.DigMode.VOID);
     }
 
     /** A sign under a sign, and a sign on sand that rests on a torch: what breaks first takes the next one with it. */
     @GameTest(template = "test_empty")
-    public static void aChainEndsInASignWithWords(GameTestHelper helper) {
+    public static void aChainThatEndsInASignIsDug(GameTestHelper helper) {
         Site site = new Site(helper);
         for (int x = 0; x < 4; x++) {
             site.set(x, Blocks.STONE);
@@ -330,16 +333,16 @@ public final class WrightsGameTestsKept {
         MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(3), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
         BuildJob job = site.work();
         helper.runAfterDelay(40, () -> {
-            site.check(site.is(0, Blocks.STONE) && says(site, site.at.offset(0, -2, 0)), "The sign under the sign is gone");
-            site.check(site.is(2, Blocks.STONE) && says(site, site.at.offset(2, 3, 0)), "The sign over the torch is gone");
-            site.check(site.is(1, Blocks.AIR) && site.is(3, Blocks.AIR) && job.left() == 2, "Left " + job.left());
+            site.check(site.is(0, Blocks.AIR) && !says(site, site.at.offset(0, -2, 0)), "The sign under the sign stays");
+            site.check(site.is(2, Blocks.AIR) && !says(site, site.at.offset(2, 3, 0)), "The sign over the torch stays");
+            site.check(site.is(1, Blocks.AIR) && site.is(3, Blocks.AIR) && job.left() == 0, "Left " + job.left());
             helper.succeed();
         });
     }
 
     /** What stands on the block breaks, and the sign on top of that goes with it. */
     @GameTest(template = "test_empty")
-    public static void aSignOnACactusOrADoorStaysToo(GameTestHelper helper) {
+    public static void aSignOnACactusOrADoorGoesToo(GameTestHelper helper) {
         Site site = new Site(helper);
         for (int x : new int[] {0, 2, 4, 6}) {
             set(site, x, -1, Blocks.STONE.defaultBlockState());
@@ -357,10 +360,11 @@ public final class WrightsGameTestsKept {
         MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(6), BlueprintPayloads.MineArea.QUARRY, com.wrights.dig.DigMode.VOID, 0, false));
         BuildJob job = site.work();
         helper.runAfterDelay(40, () -> {
-            site.check(site.is(0, Blocks.SAND) && says(site, site.at.offset(0, 2, 0)), "The sign on the cactus is gone");
-            site.check(site.is(2, Blocks.STONE) && says(site, site.at.offset(2, 3, 0)), "The sign on the cactus over the sand is gone");
-            site.check(site.is(4, Blocks.STONE) && says(site, site.at.offset(4, 3, 0)), "The sign on the door is gone");
-            site.check(site.is(6, Blocks.AIR) && job.left() == 3, "Left " + job.left());
+            site.check(site.is(0, Blocks.AIR) && !says(site, site.at.offset(0, 2, 0)), "The sign on the cactus stays");
+            // The sand over it falls down in its place.
+            site.check(site.is(2, Blocks.SAND) && !says(site, site.at.offset(2, 3, 0)), "The sign on the cactus over the sand stays: " + site.level.getBlockState(site.at.east(2)));
+            site.check(site.is(4, Blocks.AIR) && !says(site, site.at.offset(4, 3, 0)), "The sign on the door stays");
+            site.check(site.is(6, Blocks.AIR) && job.left() == 0, "Left " + job.left());
             helper.succeed();
         });
     }
@@ -377,13 +381,16 @@ public final class WrightsGameTestsKept {
         Site site = new Site(helper);
         site.set(0, Blocks.STONE);
         door(site, 0, 1);
-        set(site, 1, 1, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, net.minecraft.core.Direction.EAST));
+        BlockPos hung = site.at.offset(1, 1, 0);
+        set(site, 1, 1, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(net.minecraft.world.level.block.WallBannerBlock.FACING, net.minecraft.core.Direction.EAST));
         BlockPos upper = site.at.offset(0, 2, 0);
-        site.check(!KeptBlocks.fromDigging(site.level, upper), "A sign without words holds it");
-        write(site, site.at.offset(1, 1, 0));
-        site.check(KeptBlocks.fromDigging(site.level, upper), "The sign on the lower half would be lost");
+        site.check(!KeptBlocks.fromDigging(site.level, upper), "A plain banner holds it");
+        ItemStack banner = new ItemStack(Items.RED_BANNER);
+        banner.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Ours"));
+        ((net.minecraft.world.level.block.entity.BannerBlockEntity) site.level.getBlockEntity(hung)).applyComponentsFromItemStack(banner);
+        site.check(KeptBlocks.fromDigging(site.level, upper), "The banner on the lower half would be lost");
         site.level.removeBlock(upper, false);
-        site.check(!says(site, site.at.offset(1, 1, 0)), "The sign stays anyway");
+        site.check(!site.level.getBlockState(hung).is(Blocks.RED_WALL_BANNER), "The banner stays anyway");
         helper.succeed();
     }
 
@@ -409,7 +416,7 @@ public final class WrightsGameTestsKept {
     }
 
     @GameTest(template = "test_empty")
-    public static void stairsLeaveWhatWouldFallWithASign(GameTestHelper helper) {
+    public static void stairsTakeSandWithASign(GameTestHelper helper) {
         Site site = new Site(helper);
         site.player.moveTo(site.at.getX() - 0.5, site.at.getY(), site.at.getZ() + 0.5);
         for (int x = 0; x < 4; x++) {
@@ -423,15 +430,16 @@ public final class WrightsGameTestsKept {
         BuildJob job = site.work();
         helper.runAfterDelay(40, () -> {
             site.check(job.placed() > 0, "Nothing was dug");
+            // Three steps down, so the last column is not touched.
             for (int x = 0; x < 4; x++) {
-                site.check(says(site, site.at.offset(x, 2 - x, 0)), "The sign is gone over step " + x);
+                site.check(says(site, site.at.offset(x, 2 - x, 0)) == (x == 3), "The sign over step " + x);
             }
             helper.succeed();
         });
     }
 
     @GameTest(template = "test_empty")
-    public static void mirrorMiningLeavesWhatWouldFallWithASign(GameTestHelper helper) {
+    public static void mirrorMiningTakesSandWithASign(GameTestHelper helper) {
         Site site = new Site(helper);
         site.player.moveTo(site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
         site.set(0, Blocks.STONE);
@@ -450,15 +458,16 @@ public final class WrightsGameTestsKept {
             }
         }
         helper.runAfterDelay(40, () -> {
-            site.check(site.is(4, Blocks.STONE) && says(site, site.at.offset(4, 2, 0)), "The sign on the sand is gone");
+            site.check(site.is(4, Blocks.AIR) || site.is(4, Blocks.SAND), "The stone under the sand and the sign stayed");
+            site.check(!says(site, site.at.offset(4, 2, 0)), "The sign still stands in the air");
             site.check(site.is(3, Blocks.AIR), "Nothing was mirrored");
             helper.succeed();
         });
     }
 
-    /** What is built in its place holds the sand up, or the block stays. A sign that hangs on the block itself would break while it is swapped. */
+    /** What is built in its place holds the sand up, or the sign on it goes. A sign never keeps the block. */
     @GameTest(template = "test_empty")
-    public static void clearingForABuildLeavesWhatHoldsUpASign(GameTestHelper helper) {
+    public static void clearingForABuildTakesWhatHoldsUpASign(GameTestHelper helper) {
         Site site = new Site(helper);
         for (int x = 0; x < 4; x++) {
             site.set(x, Blocks.STONE);
@@ -475,16 +484,16 @@ public final class WrightsGameTestsKept {
         BuildJob plain = site.build(3, Blocks.OAK_PLANKS.defaultBlockState(), null, true, true);
         helper.runAfterDelay(40, () -> {
             site.check(site.is(0, Blocks.OAK_PLANKS) && planks.left() == 0 && says(site, site.at.offset(0, 2, 0)), "Planks under the sand");
-            site.check(site.is(1, Blocks.STONE) && grass.left() == 1 && says(site, site.at.offset(1, 2, 0)), "Grass under the sand");
-            site.check(site.is(2, Blocks.STONE) && sign.left() == 1 && says(site, site.at.offset(2, 1, 0)), "Planks under the sign");
+            site.check(!site.is(1, Blocks.STONE) && grass.left() == 0 && !says(site, site.at.offset(1, 2, 0)), "Grass under the sand");
+            site.check(site.is(2, Blocks.OAK_PLANKS) && sign.left() == 0, "Planks under the sign");
             site.check(site.is(3, Blocks.OAK_PLANKS) && plain.left() == 0, "Planks under nothing");
             helper.succeed();
         });
     }
 
-    /** What the player put up on a build stays when it is undone, and what stands on it. What the build itself put up goes, in any order. */
+    /** A sign that the player put up on a build does not stop undoing it. What the build itself put up goes, in any order. */
     @GameTest(template = "test_empty")
-    public static void undoLeavesWhatHoldsUpASign(GameTestHelper helper) {
+    public static void undoTakesWhatHoldsUpASign(GameTestHelper helper) {
         Site site = new Site(helper);
         BuildJob sand = site.build(0, STONE, null, true, true);
         set(site, 0, 1, Blocks.SAND.defaultBlockState());
@@ -496,8 +505,8 @@ public final class WrightsGameTestsKept {
         site.undo(sand, 0);
         site.undo(sign, 1);
         site.undo(plain, 2);
-        site.check(site.is(0, Blocks.STONE) && sand.left() == 1, "The stone under the sand is gone");
-        site.check(site.is(1, Blocks.STONE) && sign.left() == 1, "The stone under the sign is gone");
+        site.check(!site.is(0, Blocks.STONE) && sand.left() == 0, "The stone under the sand stayed");
+        site.check(!site.is(1, Blocks.STONE) && sign.left() == 0, "The stone under the sign stayed");
         site.check(site.is(2, Blocks.AIR) && plain.left() == 0, "Sand alone kept its stone");
         words(site, 3, 1);
         CompoundTag nbt = site.level.getBlockEntity(site.at.offset(3, 1, 0)).saveWithoutMetadata(site.level.registryAccess());
@@ -516,7 +525,7 @@ public final class WrightsGameTestsKept {
             }
             site.check(both.beginUndo(), "Nothing to undo");
             JobManager.removeOne(site.level, site.player, SchematicLibrary.get(site.level.getServer()), both, null, site.at.east(3), both.takeRefund(0), true);
-            site.check(site.is(3, used ? Blocks.STONE : Blocks.AIR), used ? "The stone under a sign that stays is gone" : "The stone under a sign that goes stayed");
+            site.check(site.is(3, Blocks.AIR), "The stone under a sign stayed, written on since: " + used);
         }
         helper.succeed();
     }
@@ -651,14 +660,15 @@ public final class WrightsGameTestsKept {
     public static void aBlueprintReplacesOnlyWhatIsEmpty(GameTestHelper helper) {
         Site site = new Site(helper);
         site.chest(0);
-        site.sign(1);
+        site.set(1, Blocks.JUKEBOX);
+        ((Container) site.level.getBlockEntity(site.at.east(1))).setItem(0, new ItemStack(Items.MUSIC_DISC_CAT));
         site.port(2, 500);
         site.set(3, Blocks.SPAWNER);
         site.set(4, Blocks.BUDDING_AMETHYST);
         site.loot(5);
         site.set(6, Blocks.CAMPFIRE);
         ((net.minecraft.world.level.block.entity.CampfireBlockEntity) site.level.getBlockEntity(site.at.east(6))).placeFood(site.player, new ItemStack(Items.BEEF), 100);
-        List<Block> kept = List.of(Blocks.CHEST, Blocks.OAK_SIGN, ModBlocks.WRIGHTPORT.get(), Blocks.SPAWNER, Blocks.BUDDING_AMETHYST, Blocks.BARREL, Blocks.CAMPFIRE);
+        List<Block> kept = List.of(Blocks.CHEST, Blocks.JUKEBOX, ModBlocks.WRIGHTPORT.get(), Blocks.SPAWNER, Blocks.BUDDING_AMETHYST, Blocks.BARREL, Blocks.CAMPFIRE);
         for (int x = 0; x < kept.size(); x++) {
             BuildJob job = site.build(x, STONE, null, true, true);
             site.check(site.is(x, kept.get(x)), kept.get(x) + " was replaced");
@@ -671,6 +681,9 @@ public final class WrightsGameTestsKept {
             BuildJob job = site.build(7, STONE, null, true, true);
             site.check(site.is(7, Blocks.STONE) && job.left() == 0, "An empty " + block + " was not replaced");
         }
+        site.sign(7);
+        BuildJob over = site.build(7, STONE, null, true, false);
+        site.check(site.is(7, Blocks.STONE) && over.left() == 0, "A sign with words was not replaced like any other block");
         site.set(7, Blocks.CHEST);
         site.build(7, STONE, null, true, false);
         site.check(site.is(7, Blocks.CHEST), "The chest needs its own option");

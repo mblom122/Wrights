@@ -52,7 +52,7 @@ public final class BlueprintNetwork {
         // 7: A digging job is sent with its way to dig, and each wright on a job with whether it digs.
         // 8: Who does which kind of job.
         // 9: Harvest crystals.
-        PayloadRegistrar registrar = event.registrar("9");
+        PayloadRegistrar registrar = event.registrar("10");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -1204,7 +1204,8 @@ public final class BlueprintNetwork {
                     crewHands(player.getServer(), job)));
         }
         PacketDistributor.sendToPlayer(player, new CrewPayloads.JobCrews(jobs.stream().filter(job -> !job.finished())
-                .map(job -> new CrewPayloads.JobCrewLine(job.id(), com.wrights.job.CrewRoster.typeOf(library, job), job.crewChoice(), com.wrights.job.CrewRoster.waitingText(player, library, job))).toList()));
+                .map(job -> new CrewPayloads.JobCrewLine(job.id(), com.wrights.job.CrewRoster.typeOf(library, job), job.crewChoice(), com.wrights.job.CrewRoster.waitingText(player, library, job),
+                        com.wrights.job.CrewRoster.note(player, library, job))).toList()));
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobSync(lines));
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.WrightSpots(com.wrights.job.WrightFlights.wrightSpots(player)));
         syncHistory(player, library.eventLog().events(player.getUUID()));

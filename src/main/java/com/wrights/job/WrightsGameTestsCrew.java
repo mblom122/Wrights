@@ -135,6 +135,12 @@ public final class WrightsGameTestsCrew {
             check(!text.isEmpty() && java.util.Arrays.stream(words).allMatch(text::contains), "It says \"" + text + "\"");
         }
 
+        /** How many cells of the job's row are done. */
+        int changed(BuildJob job) {
+            boolean dig = job.mining();
+            return (int) java.util.stream.IntStream.range(0, dig ? LONG : 8).filter(i -> level.getBlockState(job.min().east(i)).isAir() == dig).count();
+        }
+
         void check(boolean ok, String otherwise) {
             helper.assertTrue(ok, otherwise);
         }
@@ -410,12 +416,544 @@ public final class WrightsGameTestsCrew {
         BuildJob busy = site.dig(9, MineLaunch.TITLE_STAIRS, 4);
         site.check(busy.crewUnits().size() == 4, "Not all are busy");
         site.says(site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "free wright");
-        site.says(site.dig(9, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "other build");
+        site.says(site.dig(9, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "same place");
         CrewRoster.placeCrew(site.player, site.library, busy, List.of());
         JobManager.stop(site.player, busy);
         site.port.setSupplyChest(null);
         site.name(0, "Digger");
         site.says(site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true), "chest");
+        helper.succeed();
+    }
+
+    // The rare reasons. Each job is ticked as in the game: it waits and says why, and goes on by itself when the cause is gone.
+
+    /** Where the wright Digger is worn, and the port beside the site is empty. */
+    private static Site worn(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.port.setSwarm(Swarm.EMPTY);
+        WrightsGameTestsCarryFollow.wear(site.player, charged());
+        CrewBook.look(site.player);
+        site.choose(JobType.QUARRY, Mode.ONLY, digger(site));
+        return site;
+    }
+
+    private static ItemStack charged() {
+        ItemStack stack = portWith(Swarm.EMPTY.addWright(WrightsGameTestsModules.fitted(1), null).withName(0, "Digger"));
+        var fitted = com.wrights.item.PortItems.read(stack);
+        fitted.set(com.wrights.item.PortItems.UPGRADES + com.wrights.item.PortUpgrades.Kind.ENERGY.ordinal(), new ItemStack(ModItems.ENERGY_UPGRADE.get(), com.wrights.item.PortUpgrades.MAX));
+        com.wrights.item.PortItems.write(stack, fitted);
+        com.wrights.energy.PortEnergy.writeItem(stack, 1_000_000);
+        return stack;
+    }
+
+    private static UUID digger(Site site) {
+        return com.wrights.drone.Wrightports.swarm(site.player).units().get(0).id();
+    }
+
+    private static void tick(Site site, BuildJob job) {
+        if (job.finished()) {
+            return;
+        }
+        WrightsGameTestsMeasure.online(site.player, true);
+        try {
+            JobManager.tickPaste(site.level.getServer(), site.library, job);
+            // Without a real player the chunks around the tests stand still, and so would a wright in one of them.
+            for (BuildJob.Hand hand : job.hands()) {
+                var flyer = hand.entityId == null ? null : site.level.getEntity(hand.entityId);
+                if (flyer != null && !site.level.isPositionEntityTicking(flyer.blockPosition())) {
+                    flyer.tick();
+                }
+            }
+        } finally {
+            WrightsGameTestsMeasure.online(site.player, false);
+        }
+    }
+
+    /** What the job's page says, also when the job itself knows that it lacks blocks. */
+    private static String reason(Site site, BuildJob job) {
+        String text = site.waiting(job);
+        return text.isEmpty() && job.waitKind() == BuildJob.WAIT_ITEMS ? net.minecraft.network.chat.Component.translatable("menu.wrights.why_items").getString() : text;
+    }
+
+    /** Waits for a second with this reason, and is then at work within the time of the test. */
+    private static void waitsThenGoes(Site site, BuildJob job, UUID wright, String says, Runnable still, Runnable gone) {
+        int[] ticks = new int[1];
+        site.helper.onEachTick(() -> {
+            if (ticks[0] < 20) {
+                still.run();
+            }
+            tick(site, job);
+            if (ticks[0] < 20) {
+                site.check(job.crewUnits().isEmpty() && !job.finished(), "It does not wait: " + job.crewUnits());
+                site.check(reason(site, job).equals(says), "Tick " + ticks[0] + " says \"" + reason(site, job) + "\"");
+            }
+            if (++ticks[0] == 20) {
+                gone.run();
+            }
+        });
+        site.helper.succeedWhen(() -> site.check(ticks[0] > 20 && job.crewUnits().contains(wright) && site.waiting(job).isEmpty() && site.changed(job) > 0,
+                "It does not go on: " + state(site, job)));
+    }
+
+    private static String state(Site site, BuildJob job) {
+        StringBuilder text = new StringBuilder("crew " + job.crewUnits().size() + ", queued " + job.queued() + ", wait " + job.waitKind() + ", done " + site.changed(job) + ", says \"" + reason(site, job) + "\", job at " + job.min() + ", player at " + site.player.position() + " in " + site.player.level().dimension().location());
+        for (BuildJob.Hand hand : job.hands()) {
+            var drone = hand.entityId == null ? null : site.level.getEntity(hand.entityId);
+            text.append(", wright ").append(hand.entityId).append(drone == null ? " is not in the world" : " at " + drone.position() + " removed " + drone.isRemoved() + " ticks " + drone.tickCount);
+            text.append(", returning ").append(drone instanceof com.wrights.entity.DroneEntity d && d.returning());
+        }
+        return text.toString();
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsWhileItsWrightFliesHome(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.name(0, "Digger");
+        UUID digger = site.wright(0);
+        site.choose(JobType.QUARRY, Mode.ONLY, digger);
+        BuildJob one = site.quarry(0, 1);
+        BuildJob[] two = new BuildJob[1];
+        UUID[] flyer = new UUID[1];
+        helper.onEachTick(() -> {
+            if (two[0] != null) {
+                tick(site, two[0]);
+                return;
+            }
+            tick(site, one);
+            if (one.hands().isEmpty() || one.hands().get(0).entityId == null || site.changed(one) == 0) {
+                return;
+            }
+            flyer[0] = one.hands().get(0).entityId;
+            JobManager.stop(site.player, one);
+            site.check(WrightFlights.isReturning(digger), "It does not fly home");
+            two[0] = site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+            site.check(two[0] != null && two[0].crewUnits().isEmpty(), "It does not wait");
+            site.check(site.waiting(two[0]).equals("Waiting for Digger, who is flying home"), site.waiting(two[0]));
+            // At once, as a wright whose owner has left is put away, and the owner is only here while a job is ticked.
+            tick(site, two[0]);
+        });
+        helper.succeedWhen(() -> {
+            site.check(two[0] != null && two[0].crewUnits().equals(List.of(digger)) && site.changed(two[0]) > 0 && site.waiting(two[0]).isEmpty(), "It does not go on: " + (two[0] == null ? "none, " + state(site, one) : state(site, two[0])));
+            site.check(flyer[0].equals(two[0].hands().get(0).entityId), "A second one flies for the same wright");
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsWhileItsWrightCarriesABlock(GameTestHelper helper) {
+        Site site = worn(helper);
+        BlockPos block = site.player.blockPosition().west(2);
+        site.level.setBlockAndUpdate(block.below(), Blocks.STONE.defaultBlockState());
+        site.level.setBlockAndUpdate(block, Blocks.CRAFTING_TABLE.defaultBlockState());
+        WrightsGameTestsCarry.open(() -> WrightsGameTestsCarry.done(helper, com.wrights.drone.carry.CarryActions.pickUp(site.player, block)));
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        waitsThenGoes(site, job, digger(site), "Waiting for Digger, who carries a block",
+                () -> com.wrights.drone.carry.CarryFollow.tick(site.player),
+                () -> WrightsGameTestsCarry.open(() -> WrightsGameTestsCarry.done(helper, com.wrights.drone.carry.CarryActions.drop(site.player, block.below(), net.minecraft.core.Direction.UP, 0))));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsWhileTheHangarIsOpen(GameTestHelper helper) {
+        Site site = worn(helper);
+        Runnable open = () -> com.wrights.drone.ManageLock.hold(site.player, com.wrights.drone.WrightportPlaces.CURIO, 0);
+        open.run();
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        waitsThenGoes(site, job, digger(site), "Close the hangar to let Digger go", open, () -> com.wrights.drone.ManageLock.clear(site.player));
+    }
+
+    /** The port is broken and picked up, and set down again, as a player does it. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsWhileThePortIsInTheBag(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.name(0, "Digger");
+        UUID digger = site.wright(0);
+        site.choose(JobType.QUARRY, Mode.ONLY, digger);
+        BlockPos at = site.first.south(8);
+        var state = site.level.getBlockState(at);
+        ItemStack port = net.minecraft.world.level.block.Block.getDrops(state, site.level, at, site.port).get(0);
+        site.level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        site.player.getInventory().setItem(20, port);
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        waitsThenGoes(site, job, digger, "Place the wrightport Digger is in", () -> {
+        }, () -> {
+            site.player.getInventory().setItem(20, ItemStack.EMPTY);
+            site.level.setBlockAndUpdate(at, state);
+            state.getBlock().setPlacedBy(site.level, at, state, site.player, port);
+            WrightportBlockEntity again = (WrightportBlockEntity) site.level.getBlockEntity(at);
+            if (again.supplyChest() == null) {
+                again.setSupplyChest(at.east(2));
+            }
+        });
+    }
+
+    /** A job that was begun by a wright you wear goes on only with one you wear. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsForAWrightYouWear(GameTestHelper helper) {
+        Site site = worn(helper);
+        UUID digger = digger(site);
+        BuildJob job = site.quarry(0, 1);
+        site.check(job != null && job.crewUnits().equals(List.of(digger)) && job.crewSource() == 1, "It is not begun by the one you wear");
+        CrewRoster.setJobChoice(site.player, job.id(), new CrewChoice(Mode.ONLY, Set.of(UUID.randomUUID()), Set.of(), false));
+        site.check(job.crewUnits().isEmpty() && job.queued(), "It still has its wright");
+        Swarm swarm = com.wrights.drone.Wrightports.swarm(site.player);
+        WrightsGameTestsCarryFollow.wear(site.player, ItemStack.EMPTY);
+        site.port.setSwarm(swarm);
+        CrewRoster.setJobChoice(site.player, job.id(), new CrewChoice(Mode.ONLY, Set.of(digger), Set.of(), false));
+        waitsThenGoes(site, job, digger, "Put Digger in the wrightport you wear", () -> {
+        }, () -> {
+            site.port.setSwarm(Swarm.EMPTY);
+            ItemStack port = charged();
+            Swarm.write(port, swarm);
+            WrightsGameTestsCarryFollow.wear(site.player, port);
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsWhileThereAreNoBlocks(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.name(0, "Digger");
+        UUID digger = site.wright(0);
+        site.choose(JobType.COPY, Mode.ONLY, digger);
+        List<Schematic.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            site.level.setBlockAndUpdate(site.first.east(i).below(), Blocks.STONE.defaultBlockState());
+            entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.BRICKS.defaultBlockState(), false));
+        }
+        Schematic schematic = new Schematic(UUID.randomUUID(), 8, 1, 1, entries);
+        site.library.putSchematic(schematic);
+        site.check(JobManager.startBlueprintBuild(site.player, schematic.id(), site.first, 8, 1, 1, 1, true, false, false, false, true, true, true), "It did not start");
+        BuildJob job = site.library.jobsFor(site.player.getUUID()).get(0);
+        waitsThenGoes(site, job, digger, "Needs more blocks", () -> {
+        }, () -> ((ChestBlockEntity) site.level.getBlockEntity(site.first.south(8).east(2))).setItem(0, new ItemStack(net.minecraft.world.item.Items.BRICKS, 64)));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void waitsWhileThePlayerIsInAnotherWorld(GameTestHelper helper) {
+        Site site = worn(helper);
+        UUID digger = digger(site);
+        // Queued at home while the hangar is open, and then the player leaves.
+        com.wrights.drone.ManageLock.hold(site.player, com.wrights.drone.WrightportPlaces.CURIO, 0);
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        com.wrights.drone.ManageLock.clear(site.player);
+        var home = site.player.position();
+        site.player.setServerLevel(site.level.getServer().getLevel(net.minecraft.world.level.Level.NETHER));
+        waitsThenGoes(site, job, digger, "Go to the job's world with Digger", () -> {
+        }, () -> {
+            site.player.setServerLevel(site.level);
+            site.player.moveTo(home);
+        });
+    }
+
+    // One port with a wright of each tier: Vector has Fortune and Tempest has Silk Touch, as at the digging station of the test world.
+
+    private static Site five(GameTestHelper helper) {
+        Site site = new Site(helper);
+        Swarm swarm = Swarm.EMPTY;
+        for (int tier = 1; tier <= 5; tier++) {
+            ItemStack wright = WrightItem.tierStack(tier);
+            if (tier == 3 || tier == 4) {
+                com.wrights.drone.WrightModules.NONE.with(com.wrights.drone.ModuleSlot.MINING,
+                        new ItemStack((tier == 3 ? ModItems.FORTUNE_MODULE_2 : ModItems.SILK_TOUCH_MODULE).get())).write(wright);
+            }
+            swarm = swarm.addWright(wright, null);
+        }
+        site.port.setSwarm(swarm);
+        for (int i = 0; i < 5; i++) {
+            site.name(i, List.of("Scout", "Ranger", "Vector", "Tempest", "Apex").get(i));
+        }
+        return site;
+    }
+
+    private static List<String> names(Site site, BuildJob job) {
+        return job == null ? null : job.crewUnits().stream().map(id -> site.book.called(site.player.getUUID(), id)).toList();
+    }
+
+    /** Blocks of stone in a box north of the port, one box for each number. */
+    private static Schematic box(Site site, int number, int x, int y, int z, String title) {
+        BlockPos from = site.first.offset(number * 7, 0, 0);
+        List<Schematic.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < x * y * z; i++) {
+            BlockPos at = new BlockPos(i % x, i / (x * z), i / x % z);
+            site.level.setBlockAndUpdate(from.offset(at), Blocks.STONE.defaultBlockState());
+            entries.add(new Schematic.Entry((short) at.getX(), (short) at.getY(), (short) at.getZ(), Blocks.STONE.defaultBlockState(), false));
+        }
+        return new Schematic(UUID.randomUUID(), title, x, y, z, entries, from, from.offset(x - 1, y - 1, z - 1), site.level.dimension().location().toString(), 0, 0, 0, true);
+    }
+
+    /** Starts it, tells who went, and stops it again. */
+    private static List<String> sent(Site site, String title, DigMode mode, int x, int y, int z) {
+        Schematic schematic = box(site, 0, x, y, z, title);
+        site.check(JobManager.startMine(site.player, schematic, schematic.sourceMin(), true, mode, title, 0, true), "It did not start");
+        BuildJob job = site.library.jobsFor(site.player.getUUID()).stream().filter(each -> schematic.id().equals(each.schematicId())).findFirst().orElseThrow();
+        List<String> sent = names(site, job);
+        CrewRoster.placeCrew(site.player, site.library, job, List.of());
+        JobManager.stop(site.player, job);
+        return sent;
+    }
+
+    private static final List<String> ORDER = List.of("Apex", "Tempest", "Vector", "Ranger", "Scout");
+
+    /** Everyone may go: the best one first, and then so many of the next ones as make it finish sooner. */
+    @GameTest(template = "test_empty")
+    public static void theBestGoFirst(GameTestHelper helper) {
+        Site site = five(helper);
+        List<String> wrong = new ArrayList<>();
+        for (String title : List.of(MineLaunch.TITLE_QUARRY, MineLaunch.TITLE_STAIRS, "Mine - Ores")) {
+            for (int[] size : new int[][] {{1, 1, 1}, {3, 3, 1}, {1, 3, 3}, {3, 1, 3}, {5, 2, 5}, {5, 5, 1}, {3, 5, 2}, {6, 4, 6}}) {
+                for (DigMode mode : DigMode.values()) {
+                    List<String> sent = sent(site, title, mode, size[0], size[1], size[2]);
+                    boolean small = size[0] * size[1] * size[2] <= 9;
+                    boolean right = mode == DigMode.FORTUNE ? sent.equals(List.of("Vector")) : mode == DigMode.SILK ? sent.equals(List.of("Tempest"))
+                            : small ? sent.equals(List.of("Apex")) : (sent.size() > 1 || size[2] == 2) && sent.equals(ORDER.subList(0, sent.size()));
+                    if (!right) {
+                        wrong.add(title + " " + size[0] + "x" + size[1] + "x" + size[2] + " " + mode + ": " + sent);
+                    }
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void theNextBestGoesWhenTheBestIsBusy(GameTestHelper helper) {
+        Site site = five(helper);
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(4));
+        site.check(names(site, site.dig(1, "Mine - Quarry", 0, DigMode.KEEP, true)).equals(List.of("Apex")), "Apex did not start");
+        site.choose(JobType.QUARRY, Mode.EVERYONE);
+        site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 3, 3, 1).equals(List.of("Tempest")), "Not Tempest");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void theChosenStillGoFirst(GameTestHelper helper) {
+        Site site = five(helper);
+        site.choose(JobType.QUARRY, Mode.FIRST, site.wright(0), site.wright(1));
+        site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1).equals(List.of("Ranger")), "The best of the chosen is not first: " + sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1));
+        List<String> big = sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 6, 4, 6);
+        site.check(big.size() > 2 && big.subList(0, 3).equals(List.of("Ranger", "Scout", "Apex")), "Big job: " + big);
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(1));
+        site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 5, 2, 5).equals(List.of("Ranger")), "Others went too");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void theBestBuildFirst(GameTestHelper helper) {
+        for (int side : new int[] {3, 12}) {
+            Site site = five(helper);
+            ((ChestBlockEntity) site.level.getBlockEntity(site.first.south(8).east(2))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+            Schematic wall = box(site, 0, side, 3, side == 3 ? 1 : 3, "Wall");
+            site.library.putSchematic(wall);
+            site.check(JobManager.startBlueprintBuild(site.player, wall.id(), site.first.north(4), side, 3, side == 3 ? 1 : 3), "The copy did not start");
+            rightCrew(site, "copy " + side, side == 3);
+            site = five(helper);
+            ((ChestBlockEntity) site.level.getBlockEntity(site.first.south(8).east(2))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+            BlockPos floor = site.first.north(4);
+            site.check(ShapeJobs.startShapeBuild(site.player, floor, floor.offset(side - 1, 0, side - 1), floor.offset(side / 2, 0, side / 2), com.wrights.blueprint.Shapes.Kind.BOX.ordinal(),
+                    side, 1, side, 0, 0, 0, false, false, "minecraft:stone", 0, 0, 0L, com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, false), "The shape did not start");
+            rightCrew(site, "shape " + side, side == 3);
+        }
+        helper.succeed();
+    }
+
+    private static void rightCrew(Site site, String what, boolean small) {
+        BuildJob job = site.library.jobsFor(site.player.getUUID()).stream().filter(each -> !each.finished()).findFirst().orElseThrow();
+        List<String> sent = names(site, job);
+        site.check(small ? sent.equals(List.of("Apex")) : sent.size() > 1 && sent.equals(ORDER.subList(0, sent.size())), what + ": " + sent);
+        CrewRoster.placeCrew(site.player, site.library, job, List.of());
+        JobManager.stop(site.player, job);
+    }
+
+    /** The job of 25 December: only Apex may go, the job digs with Fortune, and Apex has no Fortune Module. */
+    @GameTest(template = "test_empty")
+    public static void onlyApexOnAFortuneJob(GameTestHelper helper) {
+        Site site = five(helper);
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(4));
+        site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 3, 5, 2).equals(List.of("Apex")), "It does not go without Fortune");
+        Schematic coal = box(site, 0, 3, 5, 2, MineLaunch.TITLE_QUARRY);
+        site.check(JobManager.startMine(site.player, coal, coal.sourceMin(), true, DigMode.FORTUNE, MineLaunch.TITLE_QUARRY, 0, true), "It did not start");
+        BuildJob job = site.library.jobsFor(site.player.getUUID()).stream().filter(each -> coal.id().equals(each.schematicId())).findFirst().orElseThrow();
+        site.check(job.queued() && job.crewUnits().isEmpty(), "Someone went: " + names(site, job));
+        site.says(job, "Put a Fortune Module in Apex");
+        site.port.setSwarm(site.port.swarm().withModules(4, com.wrights.drone.WrightModules.NONE.with(com.wrights.drone.ModuleSlot.MINING, new ItemStack(ModItems.FORTUNE_MODULE_3.get()))));
+        CrewRoster.topUpQueued(site.player, site.library, job);
+        site.check(names(site, job).equals(List.of("Apex")), "It does not go with the module: " + names(site, job));
+        helper.succeed();
+    }
+
+    /** The best one was busy when the job began. It comes when it is free, and nobody is sent home for it. */
+    @GameTest(template = "test_empty")
+    public static void theBestJoinsLater(GameTestHelper helper) {
+        Site site = five(helper);
+        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(3), site.wright(4));
+        BuildJob first = site.dig(1, MineLaunch.TITLE_QUARRY, 0, DigMode.KEEP, true);
+        site.choose(JobType.QUARRY, Mode.EVERYONE);
+        Schematic big = box(site, 0, 12, 3, 6, MineLaunch.TITLE_QUARRY);
+        site.check(JobManager.startMine(site.player, big, big.sourceMin(), true, DigMode.KEEP, MineLaunch.TITLE_QUARRY, 0, false), "It did not start");
+        BuildJob job = site.library.jobsFor(site.player.getUUID()).stream().filter(each -> big.id().equals(each.schematicId())).findFirst().orElseThrow();
+        List<String> before = names(site, job);
+        site.check(before.equals(List.of("Vector", "Ranger", "Scout")), "First: " + before);
+        CrewRoster.placeCrew(site.player, site.library, first, List.of());
+        JobManager.stop(site.player, first);
+        helper.succeedWhen(() -> {
+            CrewRoster.joinRunning(site.player, site.library, job);
+            site.check(names(site, job).containsAll(List.of("Vector", "Ranger", "Scout", "Apex")), "Now: " + names(site, job));
+        });
+    }
+
+    /** A number the player gave on the job's page holds, also when fewer would do. */
+    @GameTest(template = "test_empty")
+    public static void theNumberFromThePlayerHolds(GameTestHelper helper) {
+        Site site = five(helper);
+        BuildJob job = site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.KEEP, true);
+        site.check(names(site, job).equals(List.of("Apex")), "First: " + names(site, job));
+        CrewRoster.setJobQuota(site.player, job.id(), 3);
+        site.check(names(site, job).equals(List.of("Apex", "Tempest", "Vector")), "Three: " + names(site, job));
+        CrewRoster.setJobQuota(site.player, job.id(), 1);
+        site.check(names(site, job).equals(List.of("Apex")), "One: " + names(site, job));
+        CrewRoster.setJobQuota(site.player, job.id(), 2);
+        var registries = site.level.registryAccess();
+        BuildJob again = BuildJob.load(job.save(registries), registries.lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK), registries);
+        site.check(again.crewFixed() && again.crewQuota() == 2, "The number is forgotten");
+        helper.succeed();
+    }
+
+    /** A job on its way, whose wrights go away and come back. It waits, says why, and goes on by itself. */
+    private static void comesBack(GameTestHelper helper, boolean build, java.util.function.Consumer<Site> away, java.util.function.Consumer<Site> back) {
+        Site site = new Site(helper);
+        Swarm one = Swarm.EMPTY.addWright(WrightItem.tierStack(1), null);
+        site.port.setSwarm(one);
+        site.name(0, "Digger");
+        UUID digger = site.wright(0);
+        BuildJob[] job = new BuildJob[1];
+        if (build) {
+            ((ChestBlockEntity) site.level.getBlockEntity(site.first.south(8).east(2))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+            List<Schematic.Entry> entries = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                site.level.setBlockAndUpdate(site.first.offset(i, -1, 0), Blocks.STONE.defaultBlockState());
+                entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false));
+            }
+            job[0] = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), site.first, UUID.randomUUID(), 8);
+            Schematic schematic = new Schematic(job[0].schematicId(), "Row", 8, 1, 1, entries, site.first, site.first.east(7), site.level.dimension().location().toString(), 0, 0, 0, false);
+            site.library.putSchematic(schematic);
+            job[0].setSupply(site.first.south(8).east(2), site.level.dimension());
+            job[0].setQueued(true);
+            job[0].setCrewQuota(1);
+            site.library.addJob(job[0]);
+        } else {
+            job[0] = site.dig(0, MineLaunch.TITLE_QUARRY, 0, DigMode.VOID, true);
+        }
+        int[] ticks = {0, 0};
+        helper.onEachTick(() -> {
+            tick(site, job[0]);
+            if (ticks[0] == 0) {
+                if (site.changed(job[0]) > 0 && !job[0].finished()) {
+                    away.accept(site);
+                    ticks[0] = 1;
+                }
+                return;
+            }
+            ticks[0]++;
+            if (ticks[0] == 30) {
+                site.check(!job[0].paused() && job[0].queued() && job[0].crewUnits().isEmpty(), "It does not wait in line: paused " + job[0].paused() + ", " + state(site, job[0]));
+                site.check(!site.waiting(job[0]).isEmpty(), "It does not say why it waits");
+                ticks[1] = site.changed(job[0]);
+                // The server is started again in between.
+                var registries = site.level.registryAccess();
+                BuildJob loaded = BuildJob.load(job[0].save(registries), registries.lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK), registries);
+                Schematic schematic = site.library.schematic(job[0].schematicId()).orElseThrow();
+                site.library.removeJob(job[0]);
+                site.library.putSchematic(schematic);
+                site.library.addJob(loaded);
+                job[0] = loaded;
+                back.accept(site);
+            }
+        });
+        helper.succeedWhen(() -> site.check(ticks[0] > 30 && (job[0].finished() || site.changed(job[0]) > ticks[1] && job[0].crewUnits().contains(digger)), "It does not go on: " + ticks[0] + ", " + state(site, job[0])));
+    }
+
+    private static void takeOut(GameTestHelper helper, boolean build) {
+        Swarm[] kept = new Swarm[1];
+        comesBack(helper, build, site -> {
+            kept[0] = site.port.swarm();
+            site.port.setSwarm(Swarm.EMPTY);
+        }, site -> site.port.setSwarm(kept[0]));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void aDigWaitsForAWrightThatWasTakenOut(GameTestHelper helper) {
+        takeOut(helper, false);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void aBuildWaitsForAWrightThatWasTakenOut(GameTestHelper helper) {
+        takeOut(helper, true);
+    }
+
+    /** Taken to pieces on the bench and put back with a better part. */
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void aDigWaitsWhileItsWrightIsUpgraded(GameTestHelper helper) {
+        Swarm[] kept = new Swarm[1];
+        comesBack(helper, false, site -> {
+            kept[0] = site.port.swarm();
+            site.port.setSwarm(Swarm.EMPTY);
+        }, site -> site.port.setSwarm(kept[0].withParts(0, new com.wrights.drone.Loadout(3, 3, 3))));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void aDigWaitsForAPortThatWasBroken(GameTestHelper helper) {
+        ItemStack[] port = new ItemStack[1];
+        Swarm[] kept = new Swarm[1];
+        var state = ModBlocks.WRIGHTPORT.get().defaultBlockState();
+        comesBack(helper, false, site -> {
+            BlockPos at = site.first.south(8);
+            kept[0] = site.port.swarm();
+            port[0] = net.minecraft.world.level.block.Block.getDrops(site.level.getBlockState(at), site.level, at, site.port).get(0);
+            site.level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        }, site -> {
+            BlockPos at = site.first.south(8);
+            site.level.setBlockAndUpdate(at, state);
+            state.getBlock().setPlacedBy(site.level, at, state, site.player, port[0]);
+            // A wright that was out when its port broke comes down as an item, and the player puts it back in.
+            ((WrightportBlockEntity) site.level.getBlockEntity(at)).setSwarm(kept[0]);
+            WrightportBlockEntity again = (WrightportBlockEntity) site.level.getBlockEntity(at);
+            if (again.supplyChest() == null) {
+                again.setSupplyChest(at.east(2));
+            }
+        });
+    }
+
+    /** Jobs the game paused in an older version go on. Those the player paused, or took the last wright from, stay. */
+    @GameTest(template = "test_empty")
+    public static void onlyThePlayerPauses(GameTestHelper helper) {
+        Site site = new Site(helper);
+        var registries = site.level.registryAccess();
+        BuildJob job = site.quarry(0, 1);
+        for (int[] each : new int[][] {{BuildJob.HOLD_NO_WRIGHTS, 1, 0}, {BuildJob.HOLD_PORT_RANGE, 1, 0}, {BuildJob.HOLD_NO_WRIGHTS, 0, 1}, {BuildJob.HOLD_MANUAL, 1, 1}}) {
+            job.noteHold(each[0], null);
+            job.setCrewQuota(each[1]);
+            job.setPaused(true);
+            job.setQueued(false);
+            BuildJob loaded = BuildJob.load(job.save(registries), registries.lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK), registries);
+            site.check(loaded.paused() == (each[2] == 1) && loaded.queued() == (each[2] == 0), "Hold " + each[0] + " with " + each[1] + ": paused " + loaded.paused());
+        }
+        helper.succeed();
+    }
+
+    /** A wright that ends one job flies on to the next only when it may go there and has what that job needs. */
+    @GameTest(template = "test_empty")
+    public static void onlyThoseWhoMayFlyOnToTheNextJob(GameTestHelper helper) {
+        Site site = new Site(helper);
+        List<UUID> units = List.of(site.wright(0), site.wright(1));
+        List<BlockPos> homes = List.of(site.port.getBlockPos(), site.port.getBlockPos());
+        BuildJob one = site.quarry(0, 1);
+        CrewRoster.setJobChoice(site.player, one.id(), new CrewChoice(Mode.ONLY, Set.of(site.wright(3)), Set.of(), false));
+        CrewRoster.placeCrew(site.player, site.library, one, List.of());
+        site.check(CrewRoster.handOver(site.player, site.library, one, units, homes, null, 4).isEmpty(), "One that was not chosen flies on");
+        CrewRoster.setJobChoice(site.player, one.id(), new CrewChoice(Mode.ONLY, Set.of(site.wright(1)), Set.of(), false));
+        CrewRoster.placeCrew(site.player, site.library, one, List.of());
+        site.check(CrewRoster.handOver(site.player, site.library, one, units, homes, null, 4).equals(List.of(site.wright(1))), "The chosen one does not fly on");
+        BuildJob fortune = site.dig(2, MineLaunch.TITLE_QUARRY, 0, DigMode.FORTUNE, true);
+        site.check(fortune != null && CrewRoster.handOver(site.player, site.library, fortune, units, homes, null, 4).isEmpty(), "One without Fortune flies on");
         helper.succeed();
     }
 }

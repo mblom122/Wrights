@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.crew.JobType;
 import com.wrights.item.ControllerItem;
 
 /** Build and Dig: the tools, and the few settings of the chosen one. Dig has the four ways to dig too. Everything else is under More settings. */
@@ -185,7 +186,13 @@ final class ToolPage implements MenuPage {
             parts.wrapped(new Area(354, 62, 102, 27), over ? Component.translatable("menu.wrights.mine_blocks_over", WrightsUi.count(view.blocks()), WrightsUi.count(most)) : count(view),
                     over ? 0.85F : 1F, over ? MenuParts.BAD : HoloStyle.TEXT);
         }
-        DigCards.parts(parts, view.blocks(), view.id().equals("harvest"));
+        DigCards.parts(parts, view.blocks(), view.id().equals("quarry") ? new int[] {WrightsClientConfig.mineWidth(), WrightsClientConfig.mineHeight(), WrightsClientConfig.mineDepth()} : null,
+                switch (view.id()) {
+                    case "quarry" -> JobType.QUARRY;
+                    case "harvest" -> JobType.HARVEST;
+                    case "ores" -> JobType.ORES;
+                    default -> JobType.TUNNEL;
+                });
         DigCards.where(parts, view.note());
         more(parts, view);
     }

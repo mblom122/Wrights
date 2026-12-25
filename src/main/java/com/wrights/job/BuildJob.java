@@ -524,6 +524,22 @@ public final class BuildJob {
         this.crewQuota = Math.max(0, crewQuota);
     }
 
+    int crewLimit() {
+        return crewLimit;
+    }
+
+    void setCrewLimit(int most) {
+        crewLimit = Math.max(0, most);
+    }
+
+    boolean crewFixed() {
+        return crewFixed;
+    }
+
+    void setCrewFixed(boolean fixed) {
+        crewFixed = fixed;
+    }
+
     public boolean queued() {
         return queued;
     }
@@ -1011,6 +1027,13 @@ public final class BuildJob {
     private BlockPos holdPort;
     private boolean awaitDrones;
     private int crewQuota;
+    /** No more than this, or 0 for as many as make it end sooner. */
+    private int crewLimit;
+    /** The player told how many on the job's page. */
+    private boolean crewFixed;
+    /** Not saved: how much there is to do, and for which blueprint. */
+    com.wrights.crew.CrewPick.Work crewWork;
+    UUID crewWorkFor;
     @org.jetbrains.annotations.Nullable
     private com.wrights.crew.CrewChoice crewChoice;
     /** Waiting for wrights. It only accepts homes that can reach the build. */
@@ -1762,6 +1785,8 @@ public final class BuildJob {
         }
         tag.putBoolean("awaitDrones", awaitDrones);
         tag.putInt("crewQuota", crewQuota);
+        tag.putInt("crewLimit", crewLimit);
+        tag.putBoolean("crewFixed", crewFixed);
         tag.putBoolean("queued", queued);
         tag.putBoolean("deferSupplies", deferSupplies);
         tag.putBoolean("finished", finished);
@@ -1993,12 +2018,21 @@ public final class BuildJob {
         }
         job.awaitDrones = tag.getBoolean("awaitDrones");
         job.crewQuota = Math.max(0, tag.getInt("crewQuota"));
+        job.crewLimit = Math.max(0, tag.getInt("crewLimit"));
+        job.crewFixed = tag.getBoolean("crewFixed");
         job.queued = tag.getBoolean("queued");
         job.deferSupplies = tag.getBoolean("deferSupplies");
         job.finished = tag.getBoolean("finished");
         job.stopped = tag.getBoolean("stopped");
         job.undone = tag.getBoolean("undone");
         job.undoing = tag.getBoolean("undoing");
+        // Before, the game paused a job that lost its wrights. One the player took the last wright from has no quota.
+        if (job.paused && !job.finished && (job.hold == HOLD_PORT_RANGE || job.hold == HOLD_NO_WRIGHTS && job.crewQuota > 0)) {
+            job.paused = false;
+            job.queued = !job.undoing;
+            job.hold = HOLD_NONE;
+            job.crewQuota = Math.max(1, job.crewQuota);
+        }
         job.crewChoice = tag.contains("crewChoice") ? com.wrights.crew.CrewChoice.load(tag.getCompound("crewChoice")) : null;
         if (tag.contains("crewSource")) {
             job.crewSource = tag.getInt("crewSource");

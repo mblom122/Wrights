@@ -555,4 +555,53 @@ public final class WrightsGameTestsDig {
         }
         helper.succeed();
     }
+
+    /** Signs on the stone itself and on the sand over it: an item for each in the chest, none when the blocks are thrown away. */
+    private static void signs(GameTestHelper helper, DigMode mode, ItemStack wright) {
+        var site = new Site(helper, 100_000, List.of(wright), Blocks.STONE);
+        site.level.setBlockAndUpdate(site.first.above(), Blocks.SAND.defaultBlockState());
+        site.level.setBlockAndUpdate(site.first.above(2), Blocks.OAK_SIGN.defaultBlockState());
+        site.level.setBlockAndUpdate(site.first.west(), Blocks.BIRCH_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, net.minecraft.core.Direction.WEST));
+        site.level.setBlockAndUpdate(site.first.below(), Blocks.CHERRY_HANGING_SIGN.defaultBlockState());
+        for (BlockPos at : List.of(site.first.above(2), site.first.west(), site.first.below())) {
+            var sign = (net.minecraft.world.level.block.entity.SignBlockEntity) site.level.getBlockEntity(at);
+            sign.setText(sign.getFrontText().setMessage(0, net.minecraft.network.chat.Component.literal("Home")), true);
+        }
+        helper.assertTrue(site.start(mode), "The job did not start");
+        int[] after = {0};
+        site.run(() -> {
+            // Sand takes some ticks to fall.
+            if (!site.job.finished() || ++after[0] < 40) {
+                return;
+            }
+            int each = mode == DigMode.VOID ? 0 : 1;
+            for (Item item : List.of(Items.OAK_SIGN, Items.BIRCH_SIGN, Items.CHERRY_HANGING_SIGN)) {
+                site.check(site.got(item) == each, mode + " gave " + site.got(item) + " " + item);
+            }
+            site.check(site.job.left() == 0 && site.job.placed() == 1, "Left " + site.job.left());
+            var lying = site.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(site.first).inflate(5));
+            site.check(lying.stream().noneMatch(item -> item.getItem().getItem() instanceof net.minecraft.world.item.SignItem), "A sign lies on the ground");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aSignGoesInTheChest(GameTestHelper helper) {
+        signs(helper, DigMode.KEEP, tier(WrightTier.VECTOR));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aSignGoesInTheChestWithFortune(GameTestHelper helper) {
+        signs(helper, DigMode.FORTUNE, with(WrightTier.VECTOR, ModItems.FORTUNE_MODULE_2));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aSignGoesInTheChestWithSilkTouch(GameTestHelper helper) {
+        signs(helper, DigMode.SILK, with(WrightTier.VECTOR, ModItems.SILK_TOUCH_MODULE));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 400)
+    public static void aSignIsGoneWithVoid(GameTestHelper helper) {
+        signs(helper, DigMode.VOID, tier(WrightTier.VECTOR));
+    }
 }

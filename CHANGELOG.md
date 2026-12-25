@@ -21,7 +21,7 @@
 - **All your labs work together.** You have one research queue, and every lab of yours shows it and works on it. Two labs are 1.8 times as fast as one, and each extra lab adds a little less. Before a lab starts a sample it checks that the project still needs it, so none is wasted when many labs finish a project together. Queues of labs in older worlds are joined into one.
 - **Each kind of sample has its own slot.** A Research Lab has five slots and a Basic Research Lab two. A lab uses the project's own kind first, then the nearest later one. Hoppers and pipes fill the slots but no longer empty them. A lab you break gives back the sample it was working on.
 - **Research has no limit on projects.** Worlds save research by the name of each project, and old worlds keep all they have. Research from a newer version or an add-on is kept even when the game does not know it. Server and players need the same version of Wrights.
-- **Wrights never remove a block that holds something.** Chests with items, machines with energy, tanks, written signs and other mods' blocks stay standing, whatever options are on. The job says how many it left.
+- **Wrights never remove a block that holds something.** Chests with items, machines with energy, tanks and other mods' blocks stay standing, whatever options are on. The job says how many it left.
   - Digging leaves every block that can store something, also an empty one, and special blocks such as Budding Amethyst. This now holds for Mirror mining too. Special blocks are also never replaced, copied or placed.
   - A build that may replace chests takes only new, empty ones.
   - Undo takes back a chest or machine only if it is exactly as the job placed it.
@@ -44,12 +44,16 @@
   - Fortune and Silk Touch are modules for single wrights, and only wrights that have one go on such a job. A tool in your other hand no longer decides the drops.
   - A better build head digs faster, digs harder blocks and digs more of them at once. Mining levels on the Dig page shows all five. An Apex wright takes no time at all.
   - Digging and keeping a block now costs 200 FE and voiding one 100 FE. Fortune costs 500 to 700 FE and Silk Touch 800 FE.
-  - A block that a sign with words hangs on is left, so the sign stays up. So is a block under sand, gravel or anything else that falls, when a sign with words or a named banner stands on it, or when it is suspicious sand or gravel. This goes for digging, Mirror, clearing before a build, Swap and Undo.
-  - The same goes for what stands or hangs on that block. A sign with words on a cactus, on a door or under another hanging sign stays up too.
+  - A block that a named banner hangs on is left, so the banner stays up. So is a block under sand, gravel or anything else that falls, when a named banner stands on it, or when it is suspicious sand or gravel. This goes for digging, Mirror, clearing before a build, Swap and Undo.
+  - Signs and hanging signs are taken like any other block, with words or without, and so is what they stand or hang on. The sign goes in the chest when the job keeps blocks, and is gone with Void. Its words are lost.
   - Clearing a block before building in its place now costs the lower Void price.
   - Mirror mining follows the same rule: until Keep the Blocks is researched, the copies vanish too.
 - **You decide who does what.** The Wrights page has two new views. Who does what lists six kinds of job: Build, Quarry, Tunnel, Ores, Blueprints and Swap. For each one, let everyone go, let some go first, or let only some go. Table shows all wrights and all kinds of job at once.
+  - **The best wright goes first.** The highest free tier takes the job, also when wrights of your choice go first. Others join only when the job is so big that they make it finish sooner, and a better one that gets free may join later. The job says so, for example "Apex can do this alone".
+  - A job that needs Fortune or Silk Touch says how many of your wrights have it, before you start and while it runs: "Needs Fortune: 1 can go".
   - A job for only some wrights waits when they are away, and says who it waits for.
+  - Only you pause a job. One that loses its wrights, because they were taken out or their port was broken, waits and goes on by itself when one can take it. Jobs from older worlds that the game paused for this go on too. A job you took the last wright off stays paused.
+  - Two waiting jobs at the same place no longer wait for each other for ever.
   - Turn on Ask me each time to pick when a job starts. A job that is going has its own choice under Who does it.
   - Wrights without a name now have a short one, so you can tell them apart. Renaming works as before.
   - A job that waits says why and what you can do, such as "Bind a chest to Digger's wrightport" or "Put a Fortune Module in Digger". It looks at the wrights that may go on it.

@@ -186,12 +186,16 @@ final class JobsPage implements MenuPage {
             String left = WrightsClientState.timeLeft(job);
             Component state = left.isEmpty() || job.paused() ? JobText.state(job) : JobText.state(job).copy().append(", ").append(Component.translatable("menu.wrights.jobs_left", left));
             draw.text(state, at.x() + 52, at.y() + 19, 195, 0.9F, JobText.color(job));
+            Component note = JobText.note(job);
+            if (note != null) {
+                draw.text(note, at.x() + 52, at.y() + 42, 195, 0.8F, HoloStyle.LIGHT_CYAN);
+            }
             if (JobText.harvests(job)) {
-                draw.text(JobText.crystals(job), at.x() + 52, at.y() + 34, 195, 0.9F, HoloStyle.LIGHT_CYAN);
+                draw.text(JobText.crystals(job), at.x() + 52, at.y() + 31, 195, 0.9F, HoloStyle.LIGHT_CYAN);
             } else {
                 int percent = JobText.percent(job);
-                draw.bar(at.x() + 52, at.y() + 34, 164, 8, 24, percent / 100F, job.paused() ? JobText.WAITS : HoloStyle.CYAN);
-                draw.text(Component.literal(percent + "%"), at.x() + 221, at.y() + 34, 28, 0.9F, HoloStyle.TEXT);
+                draw.bar(at.x() + 52, at.y() + 31, 164, 8, 24, percent / 100F, job.paused() ? JobText.WAITS : HoloStyle.CYAN);
+                draw.text(Component.literal(percent + "%"), at.x() + 221, at.y() + 31, 28, 0.9F, HoloStyle.TEXT);
             }
         }).click(steady(id, () -> open(id))).tip(JobText.tip(job));
         if (!job.saving() && !job.undoing()) {
@@ -230,10 +234,11 @@ final class JobsPage implements MenuPage {
             int room = COLUMN_W - 14 - (job.finished() && !undo ? 0 : 54);
             parts.add("job/" + id, new Area(x, y, COLUMN_W, ROW_H), (draw, at, hover) -> {
                 draw.button(at.x(), at.y(), at.w(), at.h(), WrightsClientState.markedJobs.contains(id), hover);
-                Component state = JobText.state(job);
+                Component note = JobText.note(job);
+                Component state = note == null ? JobText.state(job) : Component.translatable("message.wrights.two_notes", JobText.state(job), note);
                 var lines = draw.font.split(state, (int) (room / 0.75F));
                 // Why it waits can take two lines.
-                boolean two = lines.size() > 1 && JobText.reason(job) != null;
+                boolean two = lines.size() > 1 && (note != null || JobText.reason(job) != null);
                 draw.text(draw.cut(job.name(), room, 0.95F), at.x() + 7, at.y() + (two ? 3 : 5), room, two ? 0.85F : 0.95F, HoloStyle.TEXT);
                 if (two) {
                     draw.line(lines.get(0), at.x() + 7, at.y() + 11, 0.75F, JobText.color(job));

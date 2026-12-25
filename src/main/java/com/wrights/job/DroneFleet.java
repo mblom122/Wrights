@@ -350,9 +350,8 @@ public final class DroneFleet {
             if (job.queued()) {
                 job.setPaused(false);
                 job.clearHold();
-            } else if (!job.paused()) {
-                job.noteHold(BuildJob.HOLD_NO_WRIGHTS, null);
-                job.setPaused(true);
+            } else {
+                CrewRoster.waitForWrights(job);
             }
             library.setDirty();
             return;
@@ -912,11 +911,7 @@ public final class DroneFleet {
         // Same rule as a queued start from home, so a wright never flies on to a job it could not start.
         Owed owed = CrewRoster.owedFor(library, level, next);
         List<UUID> take = new ArrayList<>(next.crewUnits());
-        for (int i = 0; i < units.size() && take.size() < quota; i++) {
-            if (!take.contains(units.get(i)) && CrewRoster.canJoin(player, level, next, homes.get(i), owed)) {
-                take.add(units.get(i));
-            }
-        }
+        take.addAll(CrewRoster.handOver(player, library, next, units, homes, owed, quota));
         if (take.size() == next.crewUnits().size()) {
             flyHome(player, flyers, homes);
             return true;

@@ -123,7 +123,7 @@ public final class CrewPayloads {
      * @param own     what the player chose for this one job, or null when its kind decides
      * @param waiting why no wright comes, when it is because of who may go
      */
-    public record JobCrewLine(UUID job, JobType type, @Nullable CrewChoice own, @Nullable Component waiting) {
+    public record JobCrewLine(UUID job, JobType type, @Nullable CrewChoice own, @Nullable Component waiting, @Nullable Component note) {
     }
 
     /** Goes along with the list of jobs. */
@@ -136,11 +136,13 @@ public final class CrewPayloads {
                 buf.writeUtf(line.type.id(), 32);
                 writeMaybe(buf, line.own);
                 ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buf, java.util.Optional.ofNullable(line.waiting));
+                ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buf, java.util.Optional.ofNullable(line.note));
             }
         }, buf -> {
             List<JobCrewLine> lines = new ArrayList<>();
             for (int i = buf.readVarInt(); i > 0; i--) {
-                lines.add(new JobCrewLine(buf.readUUID(), readType(buf), readMaybe(buf), ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buf).orElse(null)));
+                lines.add(new JobCrewLine(buf.readUUID(), readType(buf), readMaybe(buf), ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buf).orElse(null),
+                        ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buf).orElse(null)));
             }
             return new JobCrews(lines);
         });

@@ -61,6 +61,13 @@ final class JobText {
         return crew == null || job.finished() || job.saving() ? null : crew.waiting();
     }
 
+    /** What it needs of the wrights and how many have it, or that those who went are enough. Null when there is nothing to tell. */
+    @Nullable
+    static Component note(JobLine job) {
+        com.wrights.network.CrewPayloads.JobCrewLine crew = CrewState.job(job.id());
+        return crew == null || job.finished() || job.saving() ? null : crew.note();
+    }
+
     /** What a waiting job waits for, in plain words. */
     private static Component why(JobLine job) {
         if (!job.paused()) {
@@ -157,6 +164,10 @@ final class JobText {
                 .append("\n").append(Component.translatable("menu.wrights.size", job.sizeX(), job.sizeY(), job.sizeZ()));
         if (job.finished() && job.workedTicks() >= 20) {
             text.append("\n").append(Component.translatable("history.wrights.took", WrightsClientState.formatSeconds(job.workedTicks() / 20)));
+        }
+        Component note = note(job);
+        if (note != null) {
+            text.append("\n").append(note);
         }
         Component skipped = skipped(job);
         if (skipped != null) {

@@ -1,8 +1,10 @@
 package com.wrights.util;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -18,6 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -50,23 +53,44 @@ public final class KeptBlocks {
 
     /** Digging also leaves every block that can store something, empty or not. */
     public static boolean fromDigging(BlockState state) {
-        return special(state) || state.hasBlockEntity() || state.getBlock() instanceof EntityBlock;
+        return special(state) || !sign(state) && (state.hasBlockEntity() || state.getBlock() instanceof EntityBlock);
     }
 
-    /** Digging leaves what {@link #fromDigging(BlockState)} says, and what something with contents or words hangs on. */
+    /** Signs and hanging signs are taken like any other block, with words or without. */
+    public static boolean sign(BlockState state) {
+        return state.getBlock() instanceof SignBlock;
+    }
+
+    /** Whether it can store something that has to be looked after. */
+    public static boolean stores(BlockState state) {
+        return state.hasBlockEntity() && !sign(state);
+    }
+
+    /** Digging leaves what {@link #fromDigging(BlockState)} says, and what something with contents hangs on. */
     public static boolean fromDigging(Level level, BlockPos pos) {
         return fromDigging(level.getBlockState(pos)) || holdsUp(level, pos, AIR, AIR, there -> false);
     }
 
     /**
-     * Whether something with contents or words would be lost with this block: a sign that hangs on it, or one on the
-     * sand above it, which falls. What breaks or falls can take the next one with it, so this goes on from block to block.
+     * Whether something with contents would be lost with this block: a named banner that stands on it, or suspicious
+     * sand above it, which falls. Signs do not count. What breaks or falls can take the next one with it, so this goes on from block to block.
      *
      * @param now    what stands here right after, when the blocks beside it look
      * @param after  what stands here in the end, when the blocks above it fall
      * @param goesToo what the same job is to take away itself, and so needs no support
      */
     public static boolean holdsUp(Level level, BlockPos pos, BlockState now, BlockState after, Predicate<BlockPos> goesToo) {
+        return walk(level, pos, now, after, goesToo, new ArrayList<>());
+    }
+
+    /** The signs that fall off when this block goes: those on it, and those on what falls or breaks with it. */
+    public static List<BlockPos> signsOn(Level level, BlockPos pos, BlockState after) {
+        List<BlockPos> signs = new ArrayList<>();
+        walk(level, pos, AIR, after, there -> true, signs);
+        return signs;
+    }
+
+    private static boolean walk(Level level, BlockPos pos, BlockState now, BlockState after, Predicate<BlockPos> goesToo, List<BlockPos> signs) {
         Map<BlockPos, BlockState> gone = new HashMap<>();
         Deque<BlockPos> next = new ArrayDeque<>();
         pos = pos.immutable();
@@ -87,6 +111,9 @@ public final class KeptBlocks {
                 }
                 if (!goesToo.test(there) && holdsData(level, there, state)) {
                     return true;
+                }
+                if (sign(state)) {
+                    signs.add(there);
                 }
                 if (++attached > MAX_ATTACHED) {
                     return true;
@@ -128,11 +155,11 @@ public final class KeptBlocks {
     }
 
     /**
-     * Whether a block holds anything a fresh one of its kind does not: items, fluid, energy, text or settings.
+     * Whether a block holds anything a fresh one of its kind does not: items, fluid, energy or settings. A sign never does.
      * One that can't be read counts as holding something.
      */
     public static boolean holdsData(Level level, BlockPos pos, BlockState state) {
-        if (!state.hasBlockEntity()) {
+        if (!stores(state)) {
             return false;
         }
         BlockEntity here = level.getBlockEntity(pos);

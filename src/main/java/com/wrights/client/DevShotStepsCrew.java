@@ -79,7 +79,7 @@ final class DevShotStepsCrew {
         CrewState.set(JobType.TUNNEL, new CrewChoice(Mode.FIRST, Set.of(annabelle), Set.of(), false));
         CrewState.set(JobType.ORES, new CrewChoice(Mode.FIRST, new java.util.LinkedHashSet<>(List.of(molly, digger)), Set.of(annabelle), false));
         CrewState.set(JobType.SWAP, new CrewChoice(Mode.EVERYONE, Set.of(), Set.of(molly), false));
-        CrewState.accept(new CrewPayloads.JobCrews(List.of(new CrewPayloads.JobCrewLine(JOB, JobType.QUARRY, new CrewChoice(Mode.FIRST, Set.of(molly), Set.of(), false), null))));
+        CrewState.accept(new CrewPayloads.JobCrews(List.of(new CrewPayloads.JobCrewLine(JOB, JobType.QUARRY, new CrewChoice(Mode.FIRST, Set.of(molly), Set.of(), false), null, null))));
     }
 
     private static CrewPage page(CrewPage.View view, JobType kind) {

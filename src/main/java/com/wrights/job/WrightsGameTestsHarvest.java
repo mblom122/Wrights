@@ -463,4 +463,27 @@ public final class WrightsGameTestsHarvest {
         site.jobs().forEach(each -> JobManager.stop(site.player, each));
         helper.succeed();
     }
+
+    /** Its only wright is taken out of the port while it picks, and put back. */
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void aHarvestWaitsForAWrightThatWasTakenOut(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.port.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null));
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        BuildJob job = site.start();
+        Swarm swarm = site.port.swarm();
+        int[] ticks = {0};
+        helper.onEachTick(() -> {
+            if (ticks[0] == 0 && !job.crewUnits().isEmpty()) {
+                site.port.setSwarm(Swarm.EMPTY);
+                ticks[0] = 1;
+            }
+            site.tick();
+            if (ticks[0] > 0 && ++ticks[0] == 30) {
+                site.check(!job.paused() && job.crewUnits().isEmpty(), "It is paused");
+                site.port.setSwarm(swarm);
+            }
+        });
+        helper.succeedWhen(() -> site.check(ticks[0] > 30 && !job.paused() && !site.is(Direction.UP, Blocks.AMETHYST_CLUSTER), "It does not go on: " + ticks[0] + ", queued " + job.queued() + ", paused " + job.paused()));
+    }
 }

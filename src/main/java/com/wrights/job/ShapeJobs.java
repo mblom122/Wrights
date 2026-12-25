@@ -200,6 +200,7 @@ public final class ShapeJobs {
             job.setQueued(true);
             job.setCrewQuota(wanted);
         }
+        job.setCrewLimit(drones);
         CrewRoster.bindCrewIds(player, library);
         queue |= CrewRoster.settleChoice(player, library, job);
         boolean waitForCrew = queue && !JobManager.instant(player) && !job.deferSupplies()
@@ -215,7 +216,7 @@ public final class ShapeJobs {
             BlueprintNetwork.syncJobs(player);
             return true;
         }
-        if (!JobManager.instant(player) && !job.deferSupplies() && !assignShapeCrew(player, job, wanted)) {
+        if (!JobManager.instant(player) && !job.deferSupplies() && !assignShapeCrew(player, job, drones)) {
             // Queue builds: crew may have gone busy between the check and assign — still queue.
             if (queue) {
                 job.setCrewQuota(wanted);
@@ -528,6 +529,17 @@ public final class ShapeJobs {
         return Math.max(1, stations);
     }
 
+    /** How much there is to do. A small shape has fixed places to stand. */
+    static com.wrights.crew.CrewPick.Work work(BuildJob job) {
+        int blocks = Math.max(1, job.total());
+        com.wrights.crew.CrewPick.Work box = com.wrights.crew.CrewPick.Work.box(blocks, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ(), 0F);
+        int stops = smallBoxCrew(job, WrightTier.APEX);
+        if (stops <= 0) {
+            stops = planShapeStations(job, WrightTier.APEX);
+        }
+        return new com.wrights.crew.CrewPick.Work(blocks, box.needs(), stops > 0 ? stops : box.stops(), Math.max(1, Math.max(job.boxSizeX(), Math.max(job.boxSizeY(), job.boxSizeZ()))), 0F, box.reach());
+    }
+
     /** Assign up to {@code requested} free wrights to a streaming Shape / Exchange / Place job. */
     private static boolean assignShapeCrew(ServerPlayer player, BuildJob job, int requested) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -535,28 +547,14 @@ public final class ShapeJobs {
         if (CrewRoster.refuseAtWorkingCap(player, library, job)) {
             return false;
         }
-        int bestFabricator = WrightHomes.bestFabricator(player, id -> !CrewRoster.claimedByOther(player, library, job.id(), id));
-        int stations = smallBoxCrew(job, bestFabricator);
-        if (stations <= 0) {
-            stations = planShapeStations(job, bestFabricator);
-        }
-        int fitted = stations > 0
-                ? stations
-                : usefulCrew(job, Math.max(1, job.total()), bestFabricator);
-        int room = Math.min(fitted, WrightsConfig.maxWrightsPerJob(job));
-        int wanted = Math.max(1, Math.min(requested > 0 ? requested : room, room));
+        job.setCrewLimit(requested);
         ServerLevel level = player.getServer().getLevel(job.dimension());
         List<WrightHomes.FreeWright> free = CrewRoster.freeUnits(player, library, job, Integer.MAX_VALUE);
-        List<WrightHomes.FreeWright> units = new ArrayList<>();
-        for (WrightHomes.FreeWright unit : free) {
-            if (units.size() < wanted && level != null && JobSupply.portSupplyReady(level, player, unit.homePort())
-                    && homeCanPay(player, level, job, unit.homePort())) {
-                units.add(unit);
-            }
-        }
+        List<WrightHomes.FreeWright> units = CrewRoster.pick(player, library, job, List.of(), free.stream()
+                .filter(unit -> level != null && JobSupply.portSupplyReady(level, player, unit.homePort()) && homeCanPay(player, level, job, unit.homePort())).toList(), requested);
         // Nobody can pay: a forced start still sends wrights, and the job stalls until stock arrives.
         if (units.isEmpty()) {
-            units = free.subList(0, Math.min(wanted, free.size()));
+            units = CrewRoster.pick(player, library, job, List.of(), free, requested);
         }
         if (units.isEmpty()) {
             CrewRoster.tellNoCrew(player, job, false);
@@ -921,6 +919,7 @@ public final class ShapeJobs {
                 return;
             }
         }
+        CrewRoster.joinRunning(player, library, job);
         if (CrewRoster.holdWithoutDrones(player, library, job)) {
             job.setWaitKind(BuildJob.WAIT_NONE);
             return;

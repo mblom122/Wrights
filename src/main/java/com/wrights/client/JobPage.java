@@ -177,11 +177,18 @@ final class JobPage implements MenuPage {
                 }
             }).tip(Component.translatable("menu.wrights.crew_one_about"));
         }
-        int rows = Math.max(1, on.size()) + 1 + Math.max(1, reaches ? free.size() : 0) + (busy.isEmpty() ? 0 : 1 + busy.size());
+        Component note = JobText.note(job);
+        int rows = (note == null ? 0 : 1) + Math.max(1, on.size()) + 1 + Math.max(1, reaches ? free.size() : 0) + (busy.isEmpty() ? 0 : 1 + busy.size());
         int content = rows * ROW - 2;
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - CREW.h()));
         parts.scroll(CREW, content, scroll, ROW, value -> scroll = value);
         int y = CREW.y() - scroll;
+        if (note != null) {
+            if (shows(y)) {
+                parts.wrapped(new Area(CREW.x(), y + 2, CREW.w() - 6, 20), note, 0.85F, HoloStyle.LIGHT_CYAN).tip(note);
+            }
+            y += ROW;
+        }
         if (on.isEmpty()) {
             note(parts, y, Component.translatable(job.quota() > 0 ? "screen.wrights.drones_waiting_quota" : "screen.wrights.drones_none_on", job.quota()));
             y += ROW;

@@ -399,10 +399,15 @@ public final class CellPlacement {
             charge.reserve(() -> restoreSnapshot(level, snapshot));
             restore = job.exchangeJob() && clearFirst ? existing : null;
             if (clearFirst) {
+                for (BlockPos sign : KeptBlocks.signsOn(level, pos, Blocks.AIR.defaultBlockState())) {
+                    BlockSnapshot hung = BlockSnapshot.create(level.dimension(), level, sign);
+                    charge.reserve(() -> restoreSnapshot(level, hung));
+                }
                 if (job.exchangeJob() && !job.voidBlocks()) {
                     ItemStack tool = job.exchangeSilk() ? JobManager.silkTouchPick(level.getServer()) : ItemStack.EMPTY;
                     drops = com.wrights.blueprint.MirrorLaunch.harvest(player, level, pos, tool, false);
                 } else {
+                    com.wrights.blueprint.MirrorLaunch.takeSigns(player, level, pos, state, sign -> true, ItemStack.EMPTY, true);
                     voidCell(level, pos);
                 }
             }
@@ -640,13 +645,13 @@ public final class CellPlacement {
 
     /**
      * A special block always stays. A chest or machine stays unless replacing those is on and it holds nothing. So does
-     * a block that is to be cleared while a sign with words hangs on it, or stands on sand that would fall.
+     * a block that is to be cleared while a named banner stands on it, or on sand that would fall. Signs never keep it.
      */
     static boolean keptStored(ServerLevel level, BlockPos pos, BuildJob job, BlockState existing, BlockState target) {
         if (existing.equals(target)) {
             return false;
         }
-        return KeptBlocks.special(existing) || existing.hasBlockEntity() && (!job.voidNbt() || KeptBlocks.holdsData(level, pos, existing))
+        return KeptBlocks.special(existing) || KeptBlocks.stores(existing) && (!job.voidNbt() || KeptBlocks.holdsData(level, pos, existing))
                 || shouldVoid(job, existing, target) && KeptBlocks.holdsUp(level, pos, Blocks.AIR.defaultBlockState(), target, there -> false);
     }
 
@@ -655,7 +660,7 @@ public final class CellPlacement {
         if (existing.isAir() || existing.equals(target) || existing.canBeReplaced()) {
             return false;
         }
-        if (existing.hasBlockEntity() && !job.voidNbt()) {
+        if (KeptBlocks.stores(existing) && !job.voidNbt()) {
             return false;
         }
         if (BlockFilters.isFluid(existing)) {

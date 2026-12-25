@@ -50,10 +50,12 @@ class DigPlanTest {
     }
 
     @Test
-    void theFirstGoWhenNotAllCan() {
+    void theBestGoesWhenNotAllCan() {
         Digger scout = digger("A", WrightTier.SCOUT, 0, 0);
         Digger vector = digger("B", WrightTier.VECTOR, 0, 0);
-        assertEquals(List.of(scout), plan(DigMode.KEEP, STONE, 1, scout, vector).crew(), "As the server does for plain stone");
+        assertEquals(List.of(vector), plan(DigMode.KEEP, STONE, 1, scout, vector).crew());
+        Digger chosen = new Digger("A", 1, 1, 1, 0, 0, false, true);
+        assertEquals(List.of(chosen), plan(DigMode.KEEP, STONE, 1, vector, chosen).crew(), "The ones the player picked go first");
     }
 
     @Test

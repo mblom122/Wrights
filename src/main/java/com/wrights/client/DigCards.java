@@ -27,6 +27,9 @@ import com.wrights.energy.FusionCore;
 import com.wrights.energy.PortEnergy;
 import com.wrights.item.FreeWork;
 import com.wrights.research.Research;
+import com.wrights.crew.CrewChoice;
+import com.wrights.crew.CrewNeed;
+import com.wrights.crew.JobType;
 import com.wrights.research.ResearchNode;
 
 /** The four ways to dig as cards, and under them the energy and the wrights the chosen one takes. */
@@ -86,27 +89,62 @@ final class DigCards {
         return DigRules.missing(mode, node -> Research.has(game == null ? null : game.player, node));
     }
 
-    /** The wrights without a job, as the server would send them. */
-    private static List<Digger> free() {
+    /**
+     * The wrights the player lets do it.
+     *
+     * @param all  those near, with a job or not
+     * @param free those without a job
+     * @param only nobody but the ones the player picked
+     */
+    record Team(List<Digger> all, List<Digger> free, boolean only) {
+        int can(DigMode mode) {
+            return (int) all.stream().filter(digger -> digger.level(mode) > 0).count();
+        }
+    }
+
+    private static Team team(JobType type) {
+        CrewChoice choice = CrewState.choice(type);
+        boolean only = choice.works() == CrewChoice.Mode.ONLY;
         Minecraft game = Minecraft.getInstance();
         if (game == null || game.player == null) {
-            return List.of();
+            return new Team(List.of(), List.of(), only);
         }
         boolean creative = FreeWork.of(game.player);
         boolean atOnce = game.player.getAbilities().instabuild && !game.player.isSpectator() && com.wrights.WrightsClientConfig.INSTANT_JOBS.get();
         List<Swarm.Unit> worn = com.wrights.drone.Wrightports.swarm(game.player).units();
         boolean fusion = FusionCore.pays(game.player);
-        List<Digger> diggers = new ArrayList<>();
+        List<Digger> all = new ArrayList<>();
+        List<Digger> free = new ArrayList<>();
         int number = 0;
         for (Swarm.Unit unit : WrightHomes.nearby(game.player).units()) {
             number++;
-            if (WrightsClientState.wrightFree(unit.id()) && unit.parts().complete()) {
+            if (unit.parts().complete() && choice.allows(unit.id())) {
                 WrightModules modules = WrightModules.of(unit);
-                diggers.add(new Digger(unit.name().isBlank() ? unit.title(number).getString() : unit.name(), unit.rotor(), head(unit.fabricator(), atOnce), unit.core(),
-                        DigGear.level(modules, DigMode.FORTUNE), DigGear.level(modules, DigMode.SILK), creative || fusion && worn.contains(unit)));
+                Digger digger = new Digger(unit.name().isBlank() ? unit.title(number).getString() : unit.name(), unit.rotor(), head(unit.fabricator(), atOnce), unit.core(),
+                        DigGear.level(modules, DigMode.FORTUNE), DigGear.level(modules, DigMode.SILK), creative || fusion && worn.contains(unit), choice.first(unit.id()));
+                all.add(digger);
+                if (WrightsClientState.wrightFree(unit.id())) {
+                    free.add(digger);
+                }
             }
         }
-        return diggers;
+        return new Team(all, free, only);
+    }
+
+    /** What a job of that kind needs of the wrights before it starts, or null when all of them can do it. */
+    @Nullable
+    static Component needs(JobType type) {
+        DigMode mode = switch (type) {
+            case QUARRY, TUNNEL, ORES -> chosen(false);
+            case HARVEST -> chosen(true);
+            default -> null;
+        };
+        return mode == null ? null : needs(mode, team(type));
+    }
+
+    @Nullable
+    static Component needs(DigMode mode, Team team) {
+        return CrewNeed.gear(mode, team.can(mode), team.all.size(), team.only);
     }
 
     /** The build head it digs with. Creative makes the work free, and only Instant jobs makes it take no time. */
@@ -144,9 +182,10 @@ final class DigCards {
 
     /** What stands in the way of the job, or null. */
     @Nullable
-    static Component trouble(DigPlan plan, long stored) {
+    static Component trouble(DigPlan plan, long stored, Team team) {
         if (plan.crew().isEmpty()) {
-            return plan.mode().special() ? Component.translatable("menu.wrights.dig_nobody") : null;
+            return !plan.mode().special() ? null : Component.translatable(team.can(plan.mode()) > 0 ? "menu.wrights.dig_gear_busy"
+                    : team.only ? "menu.wrights.dig_nobody_chosen" : "menu.wrights.dig_nobody");
         }
         return plan.energy() > stored ? Component.translatable("menu.wrights.dig_no_energy") : null;
     }
@@ -169,26 +208,31 @@ final class DigCards {
 
     /**
      * @param blocks how many blocks the tool takes, or -1
-     * @param harvest the tool is Harvest crystals
+     * @param size   how far it goes each way, or null
+     * @param type   the kind of job it starts
      */
-    static void parts(MenuParts parts, long blocks, boolean harvest) {
-        List<Digger> free = free();
+    static void parts(MenuParts parts, long blocks, @Nullable int[] size, JobType type) {
+        boolean harvest = type == JobType.HARVEST;
+        Team team = team(type);
         WrightHomes.Nearby ports = ports();
         DigMode chosen = chosen(harvest);
         for (DigMode mode : DigMode.values()) {
-            DigPlan plan = DigPlan.of(mode, blocks, free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy);
-            card(parts, plan, mode == chosen, ports.energy(), harvest);
+            DigPlan plan = DigPlan.of(mode, blocks, size, team.free, WrightsClientConfig.droneCountFor(false), WrightsConfig::digEnergy);
+            card(parts, plan, mode == chosen, ports.energy(), harvest, team);
             if (mode == chosen) {
-                below(parts, plan, ports);
+                below(parts, plan, ports, team);
             }
         }
     }
 
-    private static void card(MenuParts parts, DigPlan plan, boolean on, long stored, boolean harvest) {
+    private static void card(MenuParts parts, DigPlan plan, boolean on, long stored, boolean harvest, Team team) {
         DigMode mode = plan.mode();
         Component lock = lock(mode, harvest);
         Component time = time(plan);
-        Component trouble = trouble(plan, stored);
+        Component stops = trouble(plan, stored, team);
+        // Some of them can. That is no fault, so it is not red.
+        boolean some = stops == null && mode.special() && team.can(mode) < team.all.size();
+        Component trouble = some ? Component.translatable("menu.wrights.dig_gear_some", team.can(mode), team.all.size()) : stops;
         parts.add("way/" + mode.id(), card(mode.ordinal()), (draw, at, hover) -> {
             boolean open = lock == null;
             float middle = at.x() + at.w() / 2F;
@@ -215,13 +259,13 @@ final class DigCards {
                     draw.centered(time, middle, at.y() + 68, at.w() - 8, 0.85F, soft);
                 }
                 if (trouble != null) {
-                    draw.centered(trouble, middle, at.y() + 80, at.w() - 8, 0.85F, MenuParts.BAD);
+                    draw.centered(trouble, middle, at.y() + 80, at.w() - 8, 0.85F, some ? TAKES : MenuParts.BAD);
                 }
             });
         }).click(() -> WrightsClientConfig.setDigMode(mode)).tip(Component.translatable(key(mode, "_tip"))).lock(lock);
     }
 
-    private static void below(MenuParts parts, DigPlan plan, WrightHomes.Nearby ports) {
+    private static void below(MenuParts parts, DigPlan plan, WrightHomes.Nearby ports, Team team) {
         long takes = Math.max(0, plan.energy());
         float full = ports.capacity() <= 0 ? 0F : Math.clamp(ports.energy() / (float) ports.capacity(), 0F, 1F);
         float after = ports.capacity() <= 0 ? 0F : Math.clamp((ports.energy() - takes) / (float) ports.capacity(), 0F, 1F);
@@ -237,14 +281,22 @@ final class DigCards {
                 : short_ ? Component.translatable("menu.wrights.dig_energy_short", fe(takes - ports.energy()))
                 : Component.translatable("menu.wrights.dig_energy_left", fe(ports.energy() - takes));
         parts.text(ENERGY, energy, 0.9F, short_ ? MenuParts.BAD : HoloStyle.TEXT);
-        parts.text(WHO, who(plan), 0.9F, plan.crew().isEmpty() ? MenuParts.BAD : HoloStyle.LIGHT_CYAN);
+        Component who = who(plan, team);
+        Component needs = needs(plan.mode(), team);
+        if (needs == null || plan.crew().isEmpty()) {
+            parts.text(WHO, who, 0.9F, plan.crew().isEmpty() ? MenuParts.BAD : HoloStyle.LIGHT_CYAN).tip(who);
+        } else {
+            parts.text(WHO, needs, 0.9F, TAKES).tip(Component.empty().append(needs).append("\n").append(who));
+        }
     }
 
     /** Which wrights go and how fast they are together. */
-    private static Component who(DigPlan plan) {
+    static Component who(DigPlan plan, Team team) {
         List<Digger> crew = plan.crew();
         if (crew.isEmpty()) {
-            return Component.translatable(plan.mode().special() ? "message.wrights.no_gear_" + plan.mode().id() : "menu.wrights.tool_nobody");
+            Component needs = needs(plan.mode(), team);
+            return team.can(plan.mode()) > 0 || needs == null ? Component.translatable(team.can(plan.mode()) > 0 && plan.mode().special() ? "menu.wrights.dig_gear_busy"
+                    : team.only ? "menu.wrights.dig_chosen_away" : "menu.wrights.tool_nobody") : needs;
         }
         String speed = number(plan.perSecond());
         return switch (crew.size()) {

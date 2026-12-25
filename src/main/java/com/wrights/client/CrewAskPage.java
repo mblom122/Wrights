@@ -56,6 +56,10 @@ final class CrewAskPage implements MenuPage {
     @Override
     public void parts(MenuParts parts) {
         parts.text(new Area(24, 40, 432, 9), Component.translatable("menu.wrights.crew_ask_about"), 0.9F, HoloStyle.LIGHT_CYAN);
+        Component needs = DigCards.needs(type);
+        if (needs != null) {
+            parts.text(new Area(24, 49, 432, 8), needs, 0.85F, JobText.WAITS).tip(needs);
+        }
         List<Answer> answers = answers();
         int content = Math.ceilDiv(answers.size(), COLUMNS) * (H + 4) - 4;
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - VIEW.h()));
