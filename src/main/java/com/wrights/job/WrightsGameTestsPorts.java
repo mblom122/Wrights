@@ -19,6 +19,7 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PlacedPortManage;
+import com.wrights.drone.PortMoves;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightLedger;
 
@@ -119,6 +120,82 @@ public final class WrightsGameTestsPorts {
         } finally {
             ledger.forget(level.dimension(), far);
         }
+        helper.succeed();
+    }
+
+    private static void fill(WrightportBlockEntity port) {
+        while (port.swarm().room() > 0) {
+            port.setSwarm(port.swarm().addUnit(Loadout.SCOUT, "Resident"));
+        }
+    }
+
+    private static List<UUID> ids(WrightportBlockEntity... ports) {
+        return java.util.Arrays.stream(ports).flatMap(port -> port.swarm().units().stream()).map(Swarm.Unit::id).sorted().toList();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aWrightMovesWithAllItIsAndOnlyIntoAFreeBay(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = UUID.randomUUID();
+        var one = helper.absolutePos(new BlockPos(0, 1, 1));
+        var two = one.east(2);
+        var from = port(helper, one, owner);
+        var to = port(helper, two, owner);
+        var foreign = port(helper, one.south(2), UUID.randomUUID());
+        from.setSwarm(Swarm.EMPTY.addUnit(new Loadout(3, 2, 3, 1), "Berta").addUnit(Loadout.SCOUT, "Other"));
+        var berta = from.swarm().units().getFirst();
+        var before = ids(from, to);
+        helper.assertTrue(!PortMoves.move(level, owner, berta.id(), one, foreign.getBlockPos()), "A wright moved to another player's port");
+        helper.assertTrue(PortMoves.move(level, owner, berta.id(), one, two), "The wright did not move");
+        helper.assertTrue(to.swarm().units().equals(List.of(berta)) && !from.swarm().contains(berta.id()), "The wright changed on the way");
+        helper.assertTrue(!PortMoves.move(level, owner, berta.id(), one, two), "A wright that is not there moved");
+        helper.assertTrue(ids(from, to).equals(before), "A wright was lost or doubled");
+        fill(to);
+        before = ids(from, to);
+        var other = from.swarm().units().getFirst().id();
+        helper.assertTrue(!PortMoves.move(level, owner, other, one, two) && ids(from, to).equals(before) && from.swarm().contains(other), "A full port took a wright");
+        to.setSwarm(to.swarm().removeUnit(1));
+        to.setJoins(false);
+        helper.assertTrue(!PortMoves.move(level, owner, other, one, two), "A wright moved to a port that is switched off");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void twoWrightsNeverGetTheSameBay(GameTestHelper helper) {
+        var owner = UUID.randomUUID();
+        var one = helper.absolutePos(new BlockPos(0, 1, 1));
+        var two = one.east(2);
+        var from = port(helper, one, owner);
+        var to = port(helper, two, owner);
+        from.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "A").addUnit(Loadout.SCOUT, "B"));
+        fill(to);
+        to.setSwarm(to.swarm().removeUnit(0));
+        var before = ids(from, to);
+        int moved = 0;
+        for (var unit : from.swarm().units()) {
+            moved += PortMoves.move(helper.getLevel(), owner, unit.id(), one, two) ? 1 : 0;
+        }
+        helper.assertTrue(moved == 1 && to.swarm().room() == 0 && ids(from, to).equals(before), "Two wrights took one bay, or one was lost");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void theNewHomeIsTheNearestWithABayAndPower(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = UUID.randomUUID();
+        var one = helper.absolutePos(new BlockPos(0, 1, 1));
+        var two = one.east(2);
+        var from = port(helper, one, owner);
+        var to = port(helper, two, owner);
+        from.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "A"));
+        fill(from);
+        var job = two.above();
+        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> true).equals(two), "It does not move to the nearest port");
+        helper.assertTrue(PortMoves.home(level, owner, one, one.above(), one.above(), port -> true).equals(one), "It left the nearest port because that one is full");
+        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> port != to).equals(one), "It moves to a port without power");
+        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> port == to).equals(two), "It stays in a port without power");
+        fill(to);
+        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> true).equals(one), "It moves to a full port");
         helper.succeed();
     }
 }
