@@ -78,6 +78,7 @@
   - Every page tells the same number of ready wrights, and what the others do: "4 ready, 5 at work, 1 missing parts". A wright without all its parts no longer counts as ready.
   - The tools have one name everywhere. The line over the hotbar follows the menu, like Dig > Quarry or Build > Copy > Two corners. Jobs, research, help and settings say Dig, Swap and Copy where they said Mining, Exchange and New template.
   - On the page of a wright an empty place for a module tells how many you have for it. Click it to go to the port.
+  - The help, Learn and README are read through and follow the menus as they are now.
   - The Shift menu has the same order: Wrights, Jobs, Build, Dig and Routines.
 - **Run your jobs with the Controller in your bag.** Who does what, how many wrights a job gets, Pause, Stop, Undo and sending wrights home only need a Controller somewhere on you. What aims in the world still needs it in your hand, and the button says so.
 - **Messages in the menu lie on top.** A message no longer hides behind the tabs. It shows at the top left, over the name of the page, where nothing can be clicked. Point at a long one to read all of it. What the server answers is shown there too.
@@ -167,7 +168,7 @@
   - Hoppers and pipes can put ingredients in and take crystals out on every side. A comparator shows how far the crystal is.
   - Servers can change `crystalGrowerFePerTick` (0 means no power), `crystalGrowerPrice` (which of the two prices it uses), `crystalGrowerPowerMods` (the mods that count as making power), `crystalGrowerCapacity` and `crystalGrowerMaxInput`.
   - Resonance Crystals can no longer be crafted. The ones you have still work. JEI shows how to grow them, and servers can change the time with `crystalGrowSeconds`.
-- **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging and Ports are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.
+- **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging, Ports, Power and Storage are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.
   - Turn the wheel to zoom freely, from the whole map to a close look. Hold the mouse over a slice to see what it is for and how much is ready.
   - Each age has its own sample. A sample also works for earlier ages. A lab with samples that are too weak waits and says so.
   - The next age opens when your wrights have built enough blocks, you have flown a full wright of your age and you have researched most of its projects. It costs a wright core, some metal and levels. Mirror, Scanning and the Kinetic Charger now belong to the Ranger age.

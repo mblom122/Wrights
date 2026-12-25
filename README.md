@@ -35,7 +35,7 @@ Creative mode and a Creative Wright Controller bypass research. The server can a
 
 ## Controller
 
-With the controller in hand, hold **Shift** for the tool menu. It opens on the tool you use: scroll to pick, click to go in or to open the tool's quick settings, right-click to go back, and let go to use it. **Ctrl + Shift** goes straight to Wrights, Jobs, Build, Dig and Routines. In every tool right-click does the next thing and left-click lets go of the last one, and the line above the hotbar names both. Over a chest or a machine the tools rest, and a right-click opens it as usual. **B** opens the menu, with Wrights, Jobs, Build, Dig and Routines on the front and Blueprints, Research, Hangar, Learn and Settings under them.
+With the controller in hand, hold **Shift** for the tool menu. It opens on the tool you use: scroll to pick, click to go in or to open the tool's quick settings, right-click to go back, and let go to use it. **Ctrl + Shift** goes straight to Wrights, Jobs, Build, Dig and Routines. In every tool right-click does the next thing and left-click lets go of the last one, and the line above the hotbar names both. Over a chest or a machine the tools rest, and a right-click opens it as usual. **B** opens the menu, with Wrights, Jobs, Build, Dig and Routines on the front and Blueprints, Research, Ports, Learn and Settings under them.
 
 **Copy** copies a build. Right-click two corners or aim a box, and the copy hangs where you look: right-click places it, left-click goes one step back, and middle-click saves it as a blueprint. Move lets you reposition the box and copies there. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
 
@@ -74,7 +74,7 @@ By default a lift costs 500,000 FE (`carryEnergy`), more than a port holds witho
 - Curios API 9.2 or newer for NeoForge 1.21.1
 - Java 21
 
-Optional integrations include Jade, JEI, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+. AE2 links from a wireless access point. Refined Storage links from Link mode.
+Optional integrations include Jade, JEI, Applied Energistics 2, Refined Storage, Mekanism, Framed Blocks, Create and Copycats+. AE2 links from a wireless access point. For Refined Storage, choose Link under Wrights and right-click an RS Controller.
 
 NeoForge 21.1.265 loads `config/wrights-server.toml` by default. A file at `<world>/serverconfig/wrights-server.toml` overrides it for that world. See the [dedicated server guide](SERVER.md) for installation, multiplayer settings, backups and an upgrade test plan.
 
