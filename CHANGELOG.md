@@ -4,6 +4,7 @@
 
 ### Dedicated servers and multiplayer
 
+- Closing a world right after a far trip no longer hangs at "Saving worlds". Minecraft itself can wait forever there for a chunk that is not finished, also without mods. Turn it off with `helpClosing` in the server config. It is tested on a server that stops. Leaving a single player world is not tried in a game window yet.
 - Nearby Wrightport searches stay in loaded chunks. The port list updates when a chunk loads or a port changes. Nearby ports share the same crew status check each tick.
 - Building jobs wait for their owner to reconnect. Returning drones keep their owner when a port is full, replaced or missing. Ports in another dimension at the same coordinates remain separate.
 - Closing a hangar, moving away or changing dimensions during docking no longer opens a stale menu. Disconnecting clears unsubmitted crafting plans.

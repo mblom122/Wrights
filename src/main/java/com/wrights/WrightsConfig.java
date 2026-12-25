@@ -48,6 +48,12 @@ public final class WrightsConfig {
                     "and starts when another of their jobs finishes.")
             .defineInRange("maxWorkingJobs", 16, 1, 500);
 
+    public static final ModConfigSpec.BooleanValue HELP_CLOSING = BUILDER
+            .comment(
+                    "Keeps the world from hanging at \"Saving worlds\" when it is closed right after a far trip.",
+                    "Minecraft itself can wait forever there for a chunk that is not finished. Turn this off if another mod does the same.")
+            .define("helpClosing", true);
+
     public static final ModConfigSpec.BooleanValue JOB_CREDITS = BUILDER
             .comment(
                     "Job credits. Each player has a pool of credits that refills over time, and every block a job",

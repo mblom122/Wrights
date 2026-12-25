@@ -75,16 +75,23 @@ class OreOrderPageTest {
         }
     };
 
+    @org.junit.jupiter.api.BeforeAll
+    static void configs() {
+        com.wrights.TestConfigs.fresh();
+    }
+
     @AfterEach
     void after() {
         OreChips.reset();
-        OreMapPage.forget();
+        OreMapPage.reset();
     }
 
     private OreOrderPage page(int most, @Nullable OrePayloads.Order order, String... picks) {
         OreChips.accept(new OrePayloads.Sight(true, 2, most, List.of(IRON, GOLD, COAL), List.of(picks)));
+        OreOrderPage page = new OreOrderPage(world, PORT);
+        page.tick();
         hear(order);
-        return new OreOrderPage(world, PORT);
+        return page;
     }
 
     private static void hear(@Nullable OrePayloads.Order order) {
@@ -124,8 +131,9 @@ class OreOrderPageTest {
     void itsButtonsAreBigEnoughAndFourKindsShow() {
         List<String> kinds = java.util.stream.IntStream.range(0, 9).mapToObj(i -> "c:ores/kind_" + i).toList();
         OreChips.accept(new OrePayloads.Sight(true, 4, Integer.MAX_VALUE, kinds, kinds));
-        hear(new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(kinds.get(0), 0, 64)), Component.translatable("message.wrights.order_no_chest"), true));
         OreOrderPage page = new OreOrderPage(world, PORT);
+        page.tick();
+        hear(new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(kinds.get(0), 0, 64)), Component.translatable("message.wrights.order_no_chest"), true));
         var parts = ToolPageTest.parts(page).all();
         MenuChecks.page(parts);
         MenuChecks.big(parts, "want/", "remove/", "dig/", "ore_map", "end", "chest");
@@ -222,14 +230,58 @@ class OreOrderPageTest {
         GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().above(9));
         OreChips.accept(new OrePayloads.Sight(true, 2, 2, List.of(IRON, GOLD, COAL), List.of()));
         java.util.function.BiConsumer<GlobalPos, OrePayloads.Order> says = (at, order) -> OreMapPage.hear(new OrePayloads.MapView(List.of(PORT, other), Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
-        says.accept(PORT, order(IRON, 1, 64));
         OreOrderPage page = new OreOrderPage(world, null);
+        page.tick();
+        says.accept(PORT, order(IRON, 1, 64));
         MenuChecks.page(ToolPageTest.parts(page).all());
         click(page, "port");
         assertEquals(Optional.of(other), ((OrePayloads.MapAsk) sent.getLast()).port());
         says.accept(other, order(GOLD, 1, 64));
         assertTrue(has(page, "want/" + GOLD + "/value"));
         assertFalse(has(page, "want/" + IRON + "/value"));
+    }
+
+    /** A page closed right after Start never hears the answer, so the last the client knows is that there is no order. */
+    @Test
+    void anOldAnswerIsNotTakenForTheOrder() {
+        OreOrderPage first = page(2, null, GOLD);
+        first.action().run().run();
+        OreOrderPage page = new OreOrderPage(world, PORT);
+        assertNull(page.action(), "Nothing can be saved before the server has said what the order is");
+        assertFalse(has(page, "want/" + GOLD + "/value"));
+        page.tick();
+        hear(order(IRON, 0, 500));
+        assertTrue(has(page, "want/" + IRON + "/value"));
+        page.action().run().run();
+        assertEquals(500, last().wants().getFirst().want());
+    }
+
+    @Test
+    void anAnswerToAnEarlierPageIsNotTakenForTheOrder() {
+        page(2, order(IRON, 0, 500), GOLD);
+        OreOrderPage first = new OreOrderPage(world, PORT);
+        first.tick();
+        OreOrderPage page = new OreOrderPage(world, PORT);
+        page.tick();
+        hear(null);
+        assertNull(page.action(), "That was the answer to the first page");
+        hear(order(IRON, 0, 500));
+        page.action().run().run();
+        assertEquals(500, last().wants().getFirst().want());
+    }
+
+    /** From the page to the map, on to a new page of the same port, a change there, and back. */
+    @Test
+    void anOrderChangedOnAnotherPageIsShownWhenThePlayerComesBack() {
+        OreOrderPage page = page(1, order(IRON, 0, 64));
+        assertTrue(has(page, "want/" + IRON + "/value"));
+        page.opened(null);
+        assertTrue(page.action().lock() != null, "It is not known yet whether the order is still the same");
+        page.tick();
+        hear(order(IRON, 0, 500));
+        click(page, "want/" + IRON + "/more");
+        page.action().run().run();
+        assertEquals(564, last().wants().getFirst().want());
     }
 
     @Test

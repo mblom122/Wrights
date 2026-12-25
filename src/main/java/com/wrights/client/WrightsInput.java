@@ -70,6 +70,7 @@ public final class WrightsInput {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        OreMapPage.reset();
         WrightsClientState.resetSession(Minecraft.getInstance());
         MainMenu.forget();
         LearnState.forget();

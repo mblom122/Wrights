@@ -39,10 +39,14 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         WrightsConfig.saveMoved();
+        if (WrightsConfig.HELP_CLOSING.get()) {
+            CleanClose.start(event.getServer());
+        }
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        CleanClose.stop();
         GlobalBlueprintStore.flushPending();
         com.wrights.dig.DigCracks.forget();
         resetCaches();

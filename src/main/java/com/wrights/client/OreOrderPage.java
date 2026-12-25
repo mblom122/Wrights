@@ -43,6 +43,13 @@ final class OreOrderPage implements MenuPage {
     private Optional<GlobalPos> port;
     /** The server has said what the port's order is, and it is in {@link #wants}. */
     private boolean filled;
+    /** The first question since the page was opened, since the player changed the order, or since another port was chosen. 0 before it is sent. */
+    private int question;
+    /** The order the server had when the page last looked, or null when there was none. */
+    @Nullable
+    private OrePayloads.Order known;
+    /** The player changed the order here, so the next answer is what they asked for. */
+    private boolean changed;
     private final Map<String, Integer> wants = new LinkedHashMap<>();
     private DigMode mode;
     @Nullable
@@ -55,7 +62,6 @@ final class OreOrderPage implements MenuPage {
         this.world = world;
         this.port = Optional.ofNullable(port);
         mode = DigMode.KEEP;
-        fill();
     }
 
     static OreOrderPage live() {
@@ -69,20 +75,45 @@ final class OreOrderPage implements MenuPage {
         return game == null || Research.has(game.player, ResearchNode.STANDING_ORDER) ? null : Research.needs(ResearchNode.STANDING_ORDER);
     }
 
-    /** Takes in the port's order the first time it is known. After that the page holds what the player makes of it. */
+    /** Whether the server has answered since then. What was heard before may be older than the order. */
+    private boolean current() {
+        return question > 0 && OreMapPage.answered(question);
+    }
+
+    /**
+     * Takes in the port's order the first time it is known. After that the page holds what the player makes of it, unless
+     * the order was changed on another page.
+     */
     private void fill() {
-        if (filled || view() == null) {
+        if (!current() || view() == null) {
             return;
         }
-        filled = true;
-        wants.clear();
         OrePayloads.Order order = order();
+        boolean load = !filled || !changed && order != null && !alike(order, known);
+        filled = true;
+        changed = false;
+        known = order;
+        if (!load) {
+            return;
+        }
+        wants.clear();
         mode = order != null ? DigMode.at(order.mode()) : WrightsClientConfig.digMode();
         mode = mode.keeps() ? mode : DigMode.KEEP;
         if (order != null) {
             order.wants().forEach(want -> wants.put(want.kind(), want.want()));
         }
         addPicks();
+    }
+
+    /** The same kinds, numbers and way to dig. What is in stock does not count. */
+    private static boolean alike(OrePayloads.Order one, @Nullable OrePayloads.Order other) {
+        return other != null && one.mode() == other.mode() && numbers(one).equals(numbers(other));
+    }
+
+    private static Map<String, Integer> numbers(OrePayloads.Order order) {
+        Map<String, Integer> numbers = new LinkedHashMap<>();
+        order.wants().forEach(want -> numbers.put(want.kind(), want.want()));
+        return numbers;
     }
 
     /** What is picked on the map comes in too, as far as the lens lets it. */
@@ -104,7 +135,7 @@ final class OreOrderPage implements MenuPage {
     @Nullable
     private OrePayloads.MapView view() {
         OrePayloads.MapView view = OreMapPage.heard();
-        return view == null || view.port().isEmpty() || port.isPresent() && !port.equals(view.port()) ? null : view;
+        return !filled && !current() || view == null || view.port().isEmpty() || port.isPresent() && !port.equals(view.port()) ? null : view;
     }
 
     private static Component text(String key, Object... values) {
@@ -120,6 +151,8 @@ final class OreOrderPage implements MenuPage {
     public void opened(MenuFrame frame) {
         this.frame = frame;
         wait = 0;
+        question = 0;
+        changed = false;
         if (filled) {
             // Back from the ore map, perhaps with more picked.
             addPicks();
@@ -130,8 +163,18 @@ final class OreOrderPage implements MenuPage {
     public void tick() {
         if (--wait <= 0) {
             wait = OreMapPage.ASK_TICKS;
+            int number = OreMapPage.asking();
+            question = question == 0 ? number : question;
             world.send(new OrePayloads.MapAsk(port, mode.ordinal()));
         }
+    }
+
+    /** Changes the order on the server, and asks what it is after that. */
+    private void send(GlobalPos at, List<OrePayloads.Want> list) {
+        world.send(new OrePayloads.MapOrder(at, mode.ordinal(), list));
+        changed = true;
+        question = 0;
+        wait = 0;
     }
 
     @Override
@@ -154,6 +197,8 @@ final class OreOrderPage implements MenuPage {
         OreMapPage.name(parts, NAME, view, next -> {
             port = Optional.of(next);
             filled = false;
+            changed = false;
+            question = 0;
             scroll = 0;
             wait = 0;
             tick();
@@ -180,9 +225,8 @@ final class OreOrderPage implements MenuPage {
                 parts.button("chest", new Area(STATE.x() + STATE.w() - CHEST_W, STATE.y(), CHEST_W, STATE.h()), text("chest"), false, () -> world.chest(at)).lock(world.lock()).tip(text("chest_tip"));
             }
             parts.button("end", END, text("end"), false, () -> {
-                world.send(new OrePayloads.MapOrder(at, mode.ordinal(), List.of()));
+                send(at, List.of());
                 wants.clear();
-                wait = 0;
             }).lock(world.lock()).tip(text("end_tip"));
         }
         List<DigMode> modes = java.util.Arrays.stream(DigMode.values()).filter(DigMode::keeps).toList();
@@ -228,9 +272,7 @@ final class OreOrderPage implements MenuPage {
     }
 
     private boolean same(OrePayloads.Order order) {
-        Map<String, Integer> old = new LinkedHashMap<>();
-        order.wants().forEach(want -> old.put(want.kind(), want.want()));
-        return old.equals(wants) && order.mode() == mode.ordinal();
+        return numbers(order).equals(wants) && order.mode() == mode.ordinal();
     }
 
     @Override
@@ -242,11 +284,8 @@ final class OreOrderPage implements MenuPage {
         }
         fill();
         OrePayloads.Order order = order();
-        Component lock = world.lock() != null ? world.lock() : wants.isEmpty() ? text("empty") : order != null && same(order) && !order.waits() ? text("same") : null;
+        Component lock = world.lock() != null ? world.lock() : !changed && !current() ? Component.translatable("menu.wrights.storage_asking") : wants.isEmpty() ? text("empty") : order != null && same(order) && !order.waits() ? text("same") : null;
         // What it waits for may be put right, or it has stopped: then the same order can be sent again.
-        return new Action(text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> {
-            world.send(new OrePayloads.MapOrder(view.port().get(), mode.ordinal(), wanted()));
-            wait = 0;
-        });
+        return new Action(text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> send(view.port().get(), wanted()));
     }
 }

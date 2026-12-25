@@ -96,6 +96,7 @@ final class RoutinesPage implements MenuPage {
             send.accept(new StoragePayloads.PageAsk(Optional.empty(), true, 0));
         }
         if (open("ore_orders")) {
+            OreMapPage.asking();
             send.accept(new OrePayloads.MapAsk(Optional.empty(), WrightsClientConfig.digMode().ordinal()));
         }
     }

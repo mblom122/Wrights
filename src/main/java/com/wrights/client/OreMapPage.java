@@ -92,6 +92,9 @@ final class OreMapPage implements MenuPage {
     /** The map as the server last sent it. */
     @Nullable
     private static OrePayloads.MapView heard;
+    /** How many times the server was asked for a map, and how many answers came. They come in the order of the questions. */
+    private static int asked;
+    private static int answered;
 
     private final World world;
     private Optional<GlobalPos> port;
@@ -131,6 +134,24 @@ final class OreMapPage implements MenuPage {
 
     static void hear(OrePayloads.MapView view) {
         heard = view;
+        answered = Math.min(asked, answered + 1);
+    }
+
+    /** The number of a question that is sent now, for {@link #answered}. */
+    static int asking() {
+        return ++asked;
+    }
+
+    /** Whether what was last heard is the answer to that question or a later one. */
+    static boolean answered(int question) {
+        return answered >= question;
+    }
+
+    /** When the player leaves the world. Answers that were on their way never come. */
+    static void reset() {
+        forget();
+        asked = 0;
+        answered = 0;
     }
 
     static void forget() {
@@ -158,6 +179,7 @@ final class OreMapPage implements MenuPage {
 
     private void ask() {
         wait = ASK_TICKS;
+        asking();
         world.send(new OrePayloads.MapAsk(port, WrightsClientConfig.digMode().ordinal()));
     }
 
