@@ -38,9 +38,14 @@ class ResearchLabLayoutTest {
 
     private static final List<Branch> FOUR = List.of(Branch.CONTROLLER, Branch.WRIGHTS, Branch.DIGGING, Branch.PORTS);
 
+    /** The map with the projects of these categories only. */
+    private static ResearchMapLayout with(List<Branch> slices) {
+        return ResearchMapLayout.build(java.util.Arrays.stream(ResearchNode.values()).filter(node -> slices.contains(node.branch())).toList());
+    }
+
     @Test
     void theDrawingIsFollowedAtTheNormalSize() {
-        var layout = ResearchLabLayout.of(480, 270, FOUR);
+        var layout = ResearchLabLayout.of(480, 270, with(FOUR));
         assertEquals(new Area(8, 6, 464, 256), layout.window());
         assertEquals(new Area(12, 37, 456, 192), layout.map());
         assertEquals(new Area(86, 13, 73, 20), layout.branches().get(0));
@@ -66,15 +71,16 @@ class ResearchLabLayoutTest {
         five.add(Branch.POWER);
         check(five);
         check(List.of(Branch.values()));
-        assertEquals(BranchTab.Look.BESIDE, BranchTab.look(ResearchLabLayout.of(480, 270, five).branches().get(0)));
-        for (Area tab : ResearchLabLayout.of(480, 270, List.of(Branch.values())).branches()) {
+        assertEquals(BranchTab.Look.BESIDE, BranchTab.look(ResearchLabLayout.of(480, 270, with(five)).branches().get(0)));
+        for (Area tab : ResearchLabLayout.of(480, 270, with(List.of(Branch.values()))).branches()) {
             assertEquals(BranchTab.Look.UNDER, BranchTab.look(tab), "All six keep their names, under the pictures");
         }
         assertEquals(BranchTab.Look.UNDER, BranchTab.look(ResearchPage.tab(0, 6)));
-        assertEquals(BranchTab.Look.PICTURE, BranchTab.look(ResearchLabLayout.of(320, 240, List.of(Branch.values())).branches().get(0)));
-        assertEquals(new Area(12, 37, 456, 192), ResearchLabLayout.of(480, 270, List.of(Branch.values())).map(), "The map does not pay for it");
+        assertEquals(BranchTab.Look.PICTURE, BranchTab.look(ResearchLabLayout.of(320, 240, with(List.of(Branch.values()))).branches().get(0)));
+        assertEquals(new Area(12, 37, 456, 192), ResearchLabLayout.of(480, 270, with(List.of(Branch.values()))).map(), "The map does not pay for it");
         for (List<Branch> slices : List.of(ResearchNode.slices(), five, List.of(Branch.values()))) {
-            List<Area> plates = slices.stream().map(branch -> ResearchPage.plate(branch, slices)).toList();
+            var places = with(slices);
+            List<Area> plates = slices.stream().map(branch -> ResearchPage.plate(branch, places)).toList();
             apart("B menu", plates, ResearchPage.MAP);
             List<Area> tabs = new ArrayList<>();
             for (int i = 0; i < slices.size(); i++) {
@@ -85,8 +91,9 @@ class ResearchLabLayoutTest {
     }
 
     private static void check(List<Branch> slices) {
+        var places = with(slices);
         for (int[] size : SIZES) {
-            var layout = ResearchLabLayout.of(size[0], size[1], slices);
+            var layout = ResearchLabLayout.of(size[0], size[1], places);
             String where = size[0] + "x" + size[1] + ": ";
             assertTrue(inside(layout.window(), new Area(0, 0, size[0], size[1])), where);
             List<Area> all = new ArrayList<>(layout.branches());

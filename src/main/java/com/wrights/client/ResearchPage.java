@@ -163,13 +163,13 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     }
 
     /** In the corner its slice lies in. Slices that share a corner have their names over each other. */
-    static Area plate(Branch branch, List<Branch> slices) {
-        long before = slices.subList(0, slices.indexOf(branch)).stream().filter(other -> other.left() == branch.left() && other.up() == branch.up()).count();
-        boolean shares = slices.stream().anyMatch(other -> other != branch && other.left() == branch.left() && other.up() == branch.up());
+    static Area plate(Branch branch, ResearchMapLayout places) {
+        List<Branch> corner = places.corner(branch);
+        var span = places.span(branch);
         // Two over each other would cover the map, so they have room for the name only.
-        int h = shares ? SMALL_PLATE_H : PLATE_H;
-        int in = 6 + (int) before * (h + 2);
-        return new Area(branch.left() ? MAP.x() + 6 : MAP.x() + MAP.w() - PLATE_W - 6, branch.up() ? MAP.y() + in : MAP.y() + MAP.h() - h - in, PLATE_W, h);
+        int h = corner.size() > 1 ? SMALL_PLATE_H : PLATE_H;
+        int in = 6 + corner.indexOf(branch) * (h + 2);
+        return new Area(span.left() ? MAP.x() + 6 : MAP.x() + MAP.w() - PLATE_W - 6, span.up() ? MAP.y() + in : MAP.y() + MAP.h() - h - in, PLATE_W, h);
     }
 
     /** In the top row, which they share. */
@@ -182,7 +182,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     /** The name of a slice: in its corner of the whole map, and in the top row when one is open. */
     private void slice(MenuParts parts, ResearchMapRules rules, Branch branch) {
         boolean whole = map.whole();
-        Area at = whole ? plate(branch, ResearchNode.slices()) : tab(ResearchNode.slices().indexOf(branch), ResearchNode.slices().size());
+        Area at = whole ? plate(branch, ResearchMapLayout.today()) : tab(ResearchNode.slices().indexOf(branch), ResearchNode.slices().size());
         boolean two = at.h() >= PLATE_H;
         int color = ResearchMap.color(branch);
         parts.add("slice/" + branch, at, (draw, area, hover) -> over(draw, () -> {

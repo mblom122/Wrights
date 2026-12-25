@@ -72,7 +72,7 @@ final class ResearchMap {
     private static final List<Branch> BRANCHES = ResearchNode.slices();
     private static final ResearchNode[] NODES = ResearchNode.values();
 
-    private final ResearchMapLayout places = ResearchMapLayout.build(List.of(NODES));
+    private final ResearchMapLayout places = ResearchMapLayout.today();
     private final double namesFrom = places.namesFrom();
     private final MapView view = new MapView();
     private final float[] lights = new float[Branch.values().length];
@@ -162,7 +162,7 @@ final class ResearchMap {
             List<ResearchNode> wanted = now(branch, rules);
             all = places.part(branch, wanted, wide / zoom, high / zoom);
             var part = all;
-            double[] better = readable(wanted.stream().map(places::at).toList(), branch.left(), branch.up(), zoom, area,
+            double[] better = readable(wanted.stream().map(places::at).toList(), zoom, area,
                     (int) wanted.stream().filter(node -> part.has(places.at(node))).count());
             if (better != null) {
                 go(better[0], better[1], zoom, atOnce);
@@ -175,10 +175,10 @@ final class ResearchMap {
     /**
      * The middle of a view at that zoom in which more of the wanted projects can be read than {@code atLeast}, or null when
      * there is none. A name is smaller on the screen than the room the map keeps for it, so now and then one more project fits
-     * than {@link ResearchMapLayout#part} counts. Its sides towards the lab lie along the first of them, as there.
+     * than {@link ResearchMapLayout#part} counts. Its sides lie along the projects, as there.
      */
     @Nullable
-    static double[] readable(List<ResearchMapLayout.Spot> wanted, boolean left, boolean up, double zoom, Area area, int atLeast) {
+    static double[] readable(List<ResearchMapLayout.Spot> wanted, double zoom, Area area, int atLeast) {
         // What a project needs on the screen round its place: its name's width, its picture above and its name below.
         double aside = (MapMarks.ROOM + 2 * MapMarks.SIDE) / 2 / zoom;
         double over = (Math.max(32, ResearchMapLayout.OVER * zoom) + 0.1) / zoom;
@@ -192,19 +192,21 @@ final class ResearchMap {
         double nearest = 0;
         for (ResearchMapLayout.Spot a : wanted) {
             for (ResearchMapLayout.Spot b : wanted) {
-                double x = left ? a.x() + aside - w : a.x() - aside;
-                double y = up ? b.y() + under - h : b.y() - over;
-                int count = 0;
-                for (ResearchMapLayout.Spot at : wanted) {
-                    if (at.x() - aside >= x - 1E-6 && at.x() + aside <= x + w + 1E-6 && at.y() - over >= y - 1E-6 && at.y() + under <= y + h + 1E-6) {
-                        count++;
+                for (double x : new double[] {a.x() - aside, a.x() + aside - w}) {
+                    for (double y : new double[] {b.y() - over, b.y() + under - h}) {
+                        int count = 0;
+                        for (ResearchMapLayout.Spot at : wanted) {
+                            if (at.x() - aside >= x - 1E-6 && at.x() + aside <= x + w + 1E-6 && at.y() - over >= y - 1E-6 && at.y() + under <= y + h + 1E-6) {
+                                count++;
+                            }
+                        }
+                        double away = Math.hypot(x + w / 2, y + h / 2);
+                        if (count > most || best != null && count == most && away < nearest) {
+                            best = new double[] {x + w / 2, y + top + area.h() / 2 / zoom};
+                            most = count;
+                            nearest = away;
+                        }
                     }
-                }
-                double away = Math.hypot(x + w / 2, y + h / 2);
-                if (count > most || best != null && count == most && away < nearest) {
-                    best = new double[] {x + w / 2, y + top + area.h() / 2 / zoom};
-                    most = count;
-                    nearest = away;
                 }
             }
         }
@@ -363,7 +365,7 @@ final class ResearchMap {
         }
         draw.fade = 1F;
         for (var line : places.lines()) {
-            line(draw, rules, ResearchNode.byId(line.from()), ResearchNode.byId(line.to()), selected, over, near, now);
+            line(draw, rules, line, ResearchNode.byId(line.from()), ResearchNode.byId(line.to()), selected, over, near, now);
         }
         draw.fade = 1F;
         graphics.flush();
@@ -432,49 +434,69 @@ final class ResearchMap {
     }
 
     private void slice(HoloDraw draw, Branch branch, float x, float y, float zoom, int age, float near, boolean hover) {
-        float sideX = branch.left() ? -1 : 1;
-        float sideY = branch.up() ? -1 : 1;
         float gap = 1.5F + 2.5F * near;
-        // Its point is moved away from the lab, so there is a gap along both sides.
         var span = places.span(branch);
-        double low = Math.atan2(Math.sin(span.from()) * ResearchMapLayout.FLAT, Math.cos(span.from()));
-        double high = Math.atan2(Math.sin(span.to()) * ResearchMapLayout.FLAT, Math.cos(span.to()));
-        double away = gap / Math.sin((high - low) / 2);
-        float cx = x + sideX * (float) (away * Math.cos((low + high) / 2));
-        float cy = y + sideY * (float) (away * Math.sin((low + high) / 2));
         int color = color(branch);
-        float innerX = 0;
-        float innerY = 0;
+        int side = HoloDraw.alpha(color, hover ? 1F : 0.8F);
+        // Its point is a little out from the lab, so there is a gap along both sides.
+        double inner = 0;
+        double from = span.middle();
+        double to = span.middle();
         for (int i = Ages.FIRST; i <= Ages.LAST; i++) {
-            float rx = (float) places.ring(i).rx() * zoom - Math.abs(cx - x);
-            float ry = (float) places.ring(i).ry() * zoom - Math.abs(cy - y);
+            double outer = places.ring(i).rx() * zoom;
+            double start = Math.min(span.middle(), span.from() + inset(gap, outer, span.from()));
+            double end = Math.max(span.middle(), span.to() - inset(gap, outer, span.to()));
+            if (i == Ages.FIRST) {
+                double turn = Math.min(span.size() / 2, Math.PI / 2);
+                inner = Math.min(outer, gap / (ResearchMapLayout.FLAT * Math.sin(turn)));
+            }
+            float rx = (float) outer;
+            float ry = rx * (float) ResearchMapLayout.FLAT;
+            float innerX = (float) inner;
+            float innerY = innerX * (float) ResearchMapLayout.FLAT;
             boolean reached = i <= age;
             float strength = (reached ? REACHED : TO_COME)[i - 1] * (hover ? 1.4F : 1F);
-            draw.band(cx, cy, sideX * rx, sideY * ry, sideX * innerX, sideY * innerY, span.from(), span.to(), HoloDraw.alpha(color, strength));
+            draw.band(x, y, rx, ry, innerX, innerY, start, end, from, to, HoloDraw.alpha(color, strength));
             boolean edge = i == Ages.LAST;
-            draw.arc(cx, cy, sideX * rx, sideY * ry, edge ? 1.5F : 1F, !reached && !edge, span.from(), span.to(), HoloDraw.alpha(color, edge ? hover ? 1F : 0.8F : reached ? 0.6F : 0.35F));
-            innerX = rx;
-            innerY = ry;
-        }
-        int side = HoloDraw.alpha(color, hover ? 1F : 0.8F);
-        for (double turn : new double[] {span.from(), span.to()}) {
-            draw.line(cx, cy, cx + sideX * innerX * (float) Math.cos(turn), cy + sideY * innerY * (float) Math.sin(turn), 1.5F, side);
+            draw.arc(x, y, rx, ry, edge ? 1.5F : 1F, !reached && !edge, start, end, HoloDraw.alpha(color, edge ? hover ? 1F : 0.8F : reached ? 0.6F : 0.35F));
+            for (double[] line : new double[][] {{from, start}, {to, end}}) {
+                draw.line(x + innerX * (float) Math.cos(line[0]), y + innerY * (float) Math.sin(line[0]),
+                        x + rx * (float) Math.cos(line[1]), y + ry * (float) Math.sin(line[1]), 1.5F, side);
+            }
+            inner = outer;
+            from = start;
+            to = end;
         }
     }
 
+    /** How far round the ring it is from a line out from the lab to where it is {@code gap} away from it. */
+    private static double inset(double gap, double ring, double line) {
+        double length = Math.hypot(Math.cos(line), Math.sin(line) * ResearchMapLayout.FLAT);
+        return Math.asin(Math.min(1, gap * length / (ring * ResearchMapLayout.FLAT)));
+    }
+
     /** Thin and calm, but for the lines of the project the player looks at. */
-    private void line(HoloDraw draw, ResearchMapRules rules, ResearchNode need, ResearchNode node, @Nullable ResearchNode selected,
+    private void line(HoloDraw draw, ResearchMapRules rules, ResearchMapLayout.Line line, ResearchNode need, ResearchNode node, @Nullable ResearchNode selected,
             @Nullable ResearchNode over, float near, long now) {
         boolean lit = near > 0F && (node == selected || need == selected || node == over || need == over);
         boolean done = node.done(rules.mask());
         int color = HoloDraw.alpha(color(node.branch()), lit ? 1F : done ? 0.5F : 0.3F);
         draw.fade = light(node.branch());
         float width = lit ? 2F : 0.7F + 0.3F * near;
-        if (done || near < 0.5F) {
-            draw.line(sx(need), sy(need), sx(node), sy(node), width, color);
-        } else {
-            boolean working = lit && node == rules.target() && rules.waits() == Wait.NOTHING;
-            draw.dashes(sx(need), sy(need), sx(node), sy(node), width, 5, working ? now % 1000 / 100F : 0, color);
+        boolean working = lit && node == rules.target() && rules.waits() == Wait.NOTHING;
+        float x = sx(need);
+        float y = sy(need);
+        for (int i = 0; i <= line.by().size(); i++) {
+            boolean last = i == line.by().size();
+            float toX = last ? sx(node) : (float) view.dotX(line.by().get(i).x());
+            float toY = last ? sy(node) : (float) view.dotY(line.by().get(i).y());
+            if (done || near < 0.5F) {
+                draw.line(x, y, toX, toY, width, color);
+            } else {
+                draw.dashes(x, y, toX, toY, width, 5, working ? now % 1000 / 100F : 0, color);
+            }
+            x = toX;
+            y = toY;
         }
     }
 
@@ -566,7 +588,7 @@ final class ResearchMap {
         }
     }
 
-    /** Down the middle, and close up along the level side of the slices too. They keep their size. */
+    /** Down the middle, and close up along the most level side between two slices too. They keep their size. */
     private void ageNames(HoloDraw draw, ResearchMapRules rules, float x, float y, float zoom, float near) {
         for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
             int color = HoloDraw.alpha(Ages.color(age), age <= rules.age() ? 1F : 0.65F);
@@ -575,11 +597,9 @@ final class ResearchMap {
             label(draw, Component.translatable(WrightTier.nameKey(age)), x, y + row * (float) ResearchMapLayout.FLAT - 2.5F, 2 * ageHalf(places, zoom) - 6, 0.6F, color);
             if (near > 0F) {
                 draw.fade = near;
-                boolean up = slice == null || slice.up();
-                for (int side = -1; side <= 1; side += 2) {
-                    if (slice == null || slice.left() == side < 0) {
-                        label(draw, Component.translatable(Ages.nameKey(age)), x + side * row, y + (up ? -10.5F : 5.5F), 60 * zoom, 0.75F, color);
-                    }
+                for (double side : places.named()) {
+                    label(draw, Component.translatable(Ages.nameKey(age)), x + (float) Math.cos(side) * row,
+                            y + (float) (Math.sin(side) * ResearchMapLayout.FLAT) * row - 3F, 60 * zoom, 0.75F, color);
                 }
             }
         }

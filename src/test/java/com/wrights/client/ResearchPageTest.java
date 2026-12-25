@@ -115,7 +115,7 @@ class ResearchPageTest {
         var upper = new ResearchMapLayout.Spot(-470, 48);
         var lower = new ResearchMapLayout.Spot(-407, 153);
         var far = new ResearchMapLayout.Spot(-124, 285);
-        double[] middle = ResearchMap.readable(List.of(lower, far, upper), true, false, zoom, map, 1);
+        double[] middle = ResearchMap.readable(List.of(lower, far, upper), zoom, map, 1);
         assertNotNull(middle, "Two fit and only one was shown");
         int read = 0;
         for (var spot : List.of(upper, lower, far)) {
@@ -127,9 +127,9 @@ class ResearchPageTest {
             }
         }
         assertEquals(2, read);
-        assertNull(ResearchMap.readable(List.of(lower, far, upper), true, false, zoom, map, 2), "No view shows all three");
+        assertNull(ResearchMap.readable(List.of(lower, far, upper), zoom, map, 2), "No view shows all three");
         // Too far apart for one window: nothing better than what was there.
-        assertNull(ResearchMap.readable(List.of(upper, far), true, false, zoom, map, 1));
+        assertNull(ResearchMap.readable(List.of(upper, far), zoom, map, 1));
     }
 
     @Test

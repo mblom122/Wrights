@@ -296,8 +296,8 @@ final class HoloDraw {
         }
     }
 
-    /** A part of the band between two ellipses. The signs of the half widths tell which quarter, and the turns how much of it. */
-    void band(float x, float y, float rx, float ry, float innerX, float innerY, double from, double to, int color) {
+    /** A part of the band between two ellipses, between those turns clockwise from the right. The inner edge has turns of its own. */
+    void band(float x, float y, float rx, float ry, float innerX, float innerY, double from, double to, double innerFrom, double innerTo, int color) {
         int parts = Math.max(4, (int) Math.round(24 * (to - from) / (Math.PI / 2)));
         for (int i = 0; i < parts; i++) {
             double a = from + (to - from) * i / parts;
@@ -306,8 +306,10 @@ final class HoloDraw {
             float ay = (float) Math.sin(a);
             float bx = (float) Math.cos(b);
             float by = (float) Math.sin(b);
-            quad(x + ax * rx, y + ay * ry, x + ax * innerX, y + ay * innerY, x + bx * innerX, y + by * innerY, x + bx * rx, y + by * ry,
-                    color, color, color, color);
+            double innerA = innerFrom + (innerTo - innerFrom) * i / parts;
+            double innerB = innerFrom + (innerTo - innerFrom) * (i + 1) / parts;
+            quad(x + ax * rx, y + ay * ry, x + (float) Math.cos(innerA) * innerX, y + (float) Math.sin(innerA) * innerY,
+                    x + (float) Math.cos(innerB) * innerX, y + (float) Math.sin(innerB) * innerY, x + bx * rx, y + by * ry, color, color, color, color);
         }
     }
 

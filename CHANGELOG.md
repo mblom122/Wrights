@@ -193,6 +193,7 @@
   - Resonance Crystals can no longer be crafted. The ones you have still work. JEI shows how to grow them, and servers can change the time with `crystalGrowSeconds`.
 - **Research is a map with five ages.** Scout, Ranger, Vector, Tempest and Apex are rings around your lab, and Controller, Wrights, Digging, Ports, Power and Storage are a slice each. Click a slice to go there, click a project for its card, and Shift+click to queue it. The queue takes as many projects as you like. The bar below shows what is running, the queue and how many goals are left to the next age.
   - Turn the wheel to zoom freely, from the whole map to a close look. Hold the mouse over a slice to see what it is for and how much is ready.
+  - A slice is as large as its part of all the projects, so Controller with four no longer takes as much room as Power with eleven. A slice gets a little more only when its projects would not fit. The map is smaller around, so everything on it is larger.
   - Each age has its own sample. A sample also works for earlier ages. A lab with samples that are too weak waits and says so.
   - The next age opens when your wrights have built enough blocks, you have flown a full wright of your age and you have researched most of its projects. It costs a wright core, some metal and levels. Mirror, Scanning and the Kinetic Charger now belong to the Ranger age.
   - Server config: `ageBlocks`, `ageLevels` and `ageResearchPercent` set the goals. Operators can use `/wrights research age <players> <1-5>`.

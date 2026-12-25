@@ -69,10 +69,11 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     }
 
     static ResearchLabLayout of(int guiW, int guiH) {
-        return of(guiW, guiH, ResearchNode.slices());
+        return of(guiW, guiH, ResearchMapLayout.today());
     }
 
-    static ResearchLabLayout of(int guiW, int guiH, List<Branch> slices) {
+    static ResearchLabLayout of(int guiW, int guiH, ResearchMapLayout places) {
+        List<Branch> slices = places.slices();
         int w = Math.min(ResearchLabMenu.WIDTH, guiW - MARGIN * 2);
         int h = Math.min(ResearchLabMenu.HEIGHT, guiH - MARGIN * 2);
         int x = (guiW - w) / 2;
@@ -100,7 +101,7 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
         int cardY = y + 36;
         Area card = new Area(x + w - 10 - CARD_W, cardY, CARD_W, Math.min(CARD_H, zoomOut.y() - 4 - cardY));
         return new ResearchLabLayout(window, new Area(x + 12, y + 7, 64, 20), List.copyOf(branches), samples, map, zoomOut, zoomIn,
-                plates(map, slices), new Area(map.x() + map.w() - 4 - plateW(map), map.y() + 4, plateW(map), PLATE_H), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
+                plates(map, places), new Area(map.x() + map.w() - 4 - plateW(map), map.y() + 4, plateW(map), PLATE_H), new Area(map.x() + 5, map.y() + map.h() - 23, 76, 18),
                 new Area(x + 6, bar + 1, 122, 27), List.copyOf(queue), new Area(x + 132 + QUEUE * 26, bar + 3, 22, 22), queueList(map), wide ? new Area(x + 244, bar + 2, 122, 24) : null,
                 new Area(see, bar + 4, x + w - 8 - see, 20), card,
                 new Area(x + w - 6 - PANEL_W, y + 33, PANEL_W, PANEL_H), agePage(window));
@@ -111,17 +112,16 @@ record ResearchLabLayout(Area window, Area title, List<Area> branches, Area samp
     }
 
     /** Each in the corner its slice lies in. Slices that share a corner have their names over each other, as they lie. */
-    private static List<Area> plates(Area map, List<Branch> slices) {
+    private static List<Area> plates(Area map, ResearchMapLayout places) {
         int w = plateW(map);
         List<Area> plates = new ArrayList<>();
-        for (int i = 0; i < slices.size(); i++) {
-            Branch branch = slices.get(i);
-            long before = slices.subList(0, i).stream().filter(other -> other.left() == branch.left() && other.up() == branch.up()).count();
-            boolean shares = slices.stream().anyMatch(other -> other != branch && other.left() == branch.left() && other.up() == branch.up());
+        for (Branch branch : places.slices()) {
+            List<Branch> corner = places.corner(branch);
+            var span = places.span(branch);
             // Two over each other in a small window would cover the map.
-            int h = shares && map.w() < 440 ? SMALL_PLATE_H : PLATE_H;
-            int in = 4 + (int) before * (h + 2);
-            plates.add(new Area(branch.left() ? map.x() + 4 : map.x() + map.w() - 4 - w, branch.up() ? map.y() + in : map.y() + map.h() - in - h, w, h));
+            int h = corner.size() > 1 && map.w() < 440 ? SMALL_PLATE_H : PLATE_H;
+            int in = 4 + corner.indexOf(branch) * (h + 2);
+            plates.add(new Area(span.left() ? map.x() + 4 : map.x() + map.w() - 4 - w, span.up() ? map.y() + in : map.y() + map.h() - in - h, w, h));
         }
         return List.copyOf(plates);
     }

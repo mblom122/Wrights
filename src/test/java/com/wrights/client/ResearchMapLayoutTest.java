@@ -71,7 +71,6 @@ class ResearchMapLayoutTest {
             for (int age = Ages.FIRST; age < project.age(); age++) {
                 assertFalse(map.ring(age).has(spot.x(), spot.y()), what + " is inside ring " + age);
             }
-            Box all = spot.picture().with(spot.name());
             assertEquals(project.branch(), map.branchAt(spot.x(), spot.y()), what + " is in another slice");
             for (Box box : List.of(spot.picture(), spot.name())) {
                 for (double x : new double[] {box.left(), box.right()}) {
@@ -80,10 +79,6 @@ class ResearchMapLayoutTest {
                     }
                 }
             }
-            boolean left = project.branch().left();
-            boolean up = project.branch().up();
-            assertTrue(left ? all.right() < 0 : all.left() > 0, what + " leaves its slice to the side");
-            assertTrue(up ? all.bottom() < 0 : all.top() > 0, what + " leaves its slice up or down");
             assertFalse(ResearchMapLayout.LAB.meets(spot.picture()) || ResearchMapLayout.LAB.meets(spot.name()), what + " is on the lab");
             for (Project other : projects) {
                 if (!other.id().equals(project.id())) {
@@ -95,23 +90,36 @@ class ResearchMapLayoutTest {
         }
     }
 
+    private static List<ResearchMapLayout.Spot> path(ResearchMapLayout map, ResearchMapLayout.Line line) {
+        List<ResearchMapLayout.Spot> path = new ArrayList<>(List.of(map.at(line.from())));
+        path.addAll(line.by());
+        path.add(map.at(line.to()));
+        return path;
+    }
+
+    private static boolean cross(ResearchMapLayout.Spot a, ResearchMapLayout.Spot b, ResearchMapLayout.Spot c, ResearchMapLayout.Spot d) {
+        // A line that ends on a project another line passes through, in the same lane, touches it and does not cross it.
+        boolean touches = Line2D.ptSegDist(c.x(), c.y(), d.x(), d.y(), a.x(), a.y()) < 1e-6 || Line2D.ptSegDist(c.x(), c.y(), d.x(), d.y(), b.x(), b.y()) < 1e-6
+                || Line2D.ptSegDist(a.x(), a.y(), b.x(), b.y(), c.x(), c.y()) < 1e-6 || Line2D.ptSegDist(a.x(), a.y(), b.x(), b.y(), d.x(), d.y()) < 1e-6;
+        return !touches && Line2D.linesIntersect(a.x(), a.y(), b.x(), b.y(), c.x(), c.y(), d.x(), d.y());
+    }
+
     private static int crossings(List<Project> projects) {
         int crossings = 0;
         ResearchMapLayout map = ResearchMapLayout.place(projects);
         var lines = map.lines();
         for (var one : lines) {
-            var a = map.at(one.from());
-            var b = map.at(one.to());
             for (var two : lines) {
                 if (one == two || one.from().equals(two.from()) || one.to().equals(two.to()) || one.from().equals(two.to()) || one.to().equals(two.from())) {
                     continue;
                 }
-                var c = map.at(two.from());
-                var d = map.at(two.to());
-                // A line that ends on a project another line passes through, in the same lane, touches it and does not cross it.
-                boolean touches = Line2D.ptSegDist(c.x(), c.y(), d.x(), d.y(), a.x(), a.y()) < 1e-6 || Line2D.ptSegDist(c.x(), c.y(), d.x(), d.y(), b.x(), b.y()) < 1e-6
-                        || Line2D.ptSegDist(a.x(), a.y(), b.x(), b.y(), c.x(), c.y()) < 1e-6 || Line2D.ptSegDist(a.x(), a.y(), b.x(), b.y(), d.x(), d.y()) < 1e-6;
-                crossings += !touches && Line2D.linesIntersect(a.x(), a.y(), b.x(), b.y(), c.x(), c.y(), d.x(), d.y()) ? 1 : 0;
+                var first = path(map, one);
+                var second = path(map, two);
+                for (int i = 1; i < first.size(); i++) {
+                    for (int j = 1; j < second.size(); j++) {
+                        crossings += cross(first.get(i - 1), first.get(i), second.get(j - 1), second.get(j)) ? 1 : 0;
+                    }
+                }
             }
         }
         return crossings / 2;
@@ -130,27 +138,117 @@ class ResearchMapLayoutTest {
         List<Project> four = projects();
         four.removeIf(project -> project.branch() == Branch.POWER || project.branch() == Branch.STORAGE);
         var map = ResearchMapLayout.place(four);
-        for (Branch branch : List.of(Branch.CONTROLLER, Branch.WRIGHTS, Branch.DIGGING, Branch.PORTS)) {
-            assertEquals(ResearchMapLayout.Span.QUARTER, map.span(branch));
-            assertEquals(branch, map.branchAt(branch.left() ? -50 : 50, branch.up() ? -30 : 30));
-        }
+        wholeCircle(map, List.of(Branch.CONTROLLER, Branch.WRIGHTS, Branch.DIGGING, Branch.PORTS));
+        check(four);
         assertEquals(null, map.span(Branch.POWER));
         assertEquals(null, map.span(Branch.STORAGE));
+        assertEquals(null, ResearchMapLayout.place(List.of()).branchAt(50, 30));
         for (Branch branch : Branch.values()) {
             assertEquals(NODES.stream().anyMatch(node -> node.branch() == branch), ResearchNode.slices().contains(branch));
+            var one = List.of(new Project("alone", branch, 1, List.of()));
+            check(one);
+            wholeCircle(ResearchMapLayout.place(one), List.of(branch));
+        }
+    }
+
+    /** The slices go once round with no gap, in the order they lie in, and a click finds the right one all the way to its sides. */
+    private static void wholeCircle(ResearchMapLayout map, List<Branch> slices) {
+        assertEquals(slices, map.slices());
+        double at = ResearchMapLayout.START;
+        for (Branch branch : ResearchMapLayout.AROUND) {
+            var span = map.span(branch);
+            assertEquals(slices.contains(branch), span != null, branch.name());
+            if (span == null) {
+                continue;
+            }
+            assertEquals(at, span.from(), branch.name());
+            assertTrue(span.size() >= ResearchMapLayout.LEAST - 1e-9, branch + " is too thin: " + Math.toDegrees(span.size()));
+            for (double turn : new double[] {span.from() + 0.001, span.middle(), span.to() - 0.001}) {
+                for (double out : new double[] {30, map.row(3), map.bounds().right() - 1}) {
+                    assertEquals(branch, map.branchAt(Math.cos(turn) * out, Math.sin(turn) * out * ResearchMapLayout.FLAT), branch + " at " + turn);
+                }
+            }
+            at = span.to();
+        }
+        assertEquals(ResearchMapLayout.START + Math.PI * 2, at, "The slices are the whole circle");
+    }
+
+    private static double degrees(ResearchMapLayout map, Branch branch) {
+        return Math.toDegrees(map.span(branch).size());
+    }
+
+    private static int count(List<Project> projects, Branch branch) {
+        return (int) projects.stream().filter(project -> project.branch() == branch).count();
+    }
+
+    /** What Micke asked for: Controller has few projects and had as much room as slices with many. */
+    @Test
+    void aSliceIsAsLargeAsItsPartOfTheProjects() {
+        assertEquals(java.util.Set.of(Branch.values()), java.util.Set.copyOf(ResearchMapLayout.AROUND));
+        assertEquals(Branch.values().length, ResearchMapLayout.AROUND.size());
+        for (var projects : List.of(projects(), withPower(), withAll())) {
+            var map = ResearchMapLayout.place(projects);
+            wholeCircle(map, List.of(Branch.values()));
+            for (Branch branch : Branch.values()) {
+                double share = 360.0 * count(projects, branch) / projects.size();
+                // Controller's first ring has three projects, which do not fit in the 19 degrees that four of 75 give.
+                assertEquals(share, degrees(map, branch), branch == Branch.CONTROLLER ? 13 : 5, branch.name());
+                for (Branch other : Branch.values()) {
+                    if (count(projects, branch) > count(projects, other)) {
+                        assertTrue(degrees(map, branch) > degrees(map, other), branch + " has more projects than " + other);
+                    }
+                }
+            }
+        }
+    }
+
+    /** One project in each age, so no ring is crowded, and the angles are the parts and nothing else. */
+    @Test
+    void moreProjectsNeverMakeASliceThinner() {
+        double before = 0;
+        for (int more = 0; more < 15; more++) {
+            List<Project> projects = new ArrayList<>();
+            for (Branch branch : Branch.values()) {
+                for (int i = 0; i < 5; i++) {
+                    projects.add(new Project(branch + "_" + i, branch, 1 + i, List.of()));
+                }
+            }
+            for (int i = 0; i < more; i++) {
+                projects.add(new Project("more_" + i, Branch.POWER, 5 - i % 5, List.of()));
+            }
+            var map = ResearchMapLayout.place(projects);
+            assertTrue(degrees(map, Branch.POWER) >= before - 1e-9, more + " more: " + degrees(map, Branch.POWER) + " after " + before);
+            before = degrees(map, Branch.POWER);
         }
     }
 
     @Test
-    void slicesOfACornerShareAllOfIt() {
-        var map = ResearchMapLayout.place(withAll());
-        for (Branch[] pair : new Branch[][] {{Branch.CONTROLLER, Branch.POWER}, {Branch.PORTS, Branch.STORAGE}}) {
-            assertEquals(Math.PI / 2, map.span(pair[0]).to());
-            assertEquals(map.span(pair[0]).from(), map.span(pair[1]).to());
-            assertEquals(0, map.span(pair[1]).from());
-            for (Branch branch : pair) {
-                double part = (map.span(branch).to() - map.span(branch).from()) / (Math.PI / 2);
-                assertTrue(part > 0.25 && part < 0.75, branch + " has " + part);
+    void projectsOfAnAgeAreSpreadEvenly() {
+        var map = ResearchMapLayout.build(NODES);
+        for (Branch branch : Branch.values()) {
+            for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+                int of = age;
+                double[] turns = NODES.stream().filter(node -> node.branch() == branch && node.age() == of).map(map::at)
+                        .mapToDouble(spot -> Math.atan2(spot.y() / ResearchMapLayout.FLAT, spot.x())).map(turn -> turn < ResearchMapLayout.START ? turn + Math.PI * 2 : turn).sorted().toArray();
+                for (int i = 2; i < turns.length; i++) {
+                    assertEquals(turns[1] - turns[0], turns[i] - turns[i - 1], 1e-6, branch + " in age " + age);
+                }
+            }
+        }
+    }
+
+    /** Close up the names of the ages stand on two of the sides, and no project is under them. */
+    @Test
+    void theNamesOfTheAgesOnTheSidesAreFree() {
+        var map = ResearchMapLayout.build(NODES);
+        assertEquals(2, map.named().size());
+        for (double side : map.named()) {
+            assertTrue(java.util.Arrays.stream(Branch.values()).anyMatch(branch -> map.span(branch).from() == side));
+            for (int age = Ages.FIRST; age <= Ages.LAST; age++) {
+                Box name = new Box(Math.cos(side) * map.row(age) - 33, Math.sin(side) * map.row(age) * ResearchMapLayout.FLAT - 7, 66, 14);
+                for (var node : NODES) {
+                    assertFalse(name.meets(map.at(node).picture()) || name.meets(map.at(node).name()), node + " is under the name of age " + age);
+                }
             }
         }
     }
@@ -176,6 +274,24 @@ class ResearchMapLayoutTest {
     @Test
     void linesNeverCross() {
         assertEquals(0, crossings(projects()));
+    }
+
+    /** A line that passes an age goes between its projects and not through a picture. */
+    @Test
+    void noLineGoesThroughAnotherProject() {
+        var map = ResearchMapLayout.build(NODES);
+        for (var line : map.lines()) {
+            var path = path(map, line);
+            for (var node : NODES) {
+                if (node.id().equals(line.from()) || node.id().equals(line.to())) {
+                    continue;
+                }
+                for (int i = 1; i < path.size(); i++) {
+                    double away = Line2D.ptSegDist(path.get(i - 1).x(), path.get(i - 1).y(), path.get(i).x(), path.get(i).y(), map.at(node).x(), map.at(node).y());
+                    assertTrue(away > 14, line + " goes through " + node + ": " + away);
+                }
+            }
+        }
     }
 
     @Test
@@ -237,9 +353,8 @@ class ResearchMapLayoutTest {
 
     private static void fits(List<Project> projects, double apart, double ageNames, double smallAgeNames) {
         var map = ResearchMapLayout.place(projects);
-        var slices = java.util.Arrays.stream(Branch.values()).filter(branch -> projects.stream().anyMatch(project -> project.branch() == branch)).toList();
         for (int[] size : new int[][] {{480, 270}, {960, 540}, {640, 360}, {427, 240}, {384, 216}, {320, 240}}) {
-            var layout = ResearchLabLayout.of(size[0], size[1], slices);
+            var layout = ResearchLabLayout.of(size[0], size[1], map);
             var area = layout.map();
             var view = new MapView();
             view.place(area.x(), area.y(), area.w(), area.h());
@@ -251,7 +366,7 @@ class ResearchMapLayoutTest {
                 double y = view.toScreenY(map.at(node.id()).y());
                 String what = size[0] + "x" + size[1] + " " + node.id();
                 assertTrue(area.has(x - 5, y - 5) && area.has(x + 5, y + 5), what + " is outside");
-                assertTrue(node.branch().up() || Math.abs(x - view.toScreenX(0)) >= ResearchMap.ageHalf(map, zoom) + 4, what + " is under the name of an age: " + Math.abs(x - view.toScreenX(0)));
+                assertTrue(map.at(node.id()).y() < 0 || Math.abs(x - view.toScreenX(0)) >= ResearchMap.ageHalf(map, zoom) + 4, what + " is under the name of an age: " + Math.abs(x - view.toScreenX(0)));
                 for (var plate : layout.plates()) {
                     // In the very smallest window a plate may cover a project of a map this full. Its slice shows it.
                     assertFalse(size[0] <= 320 && projects.size() > 60 ? false : new Box(x - 4, y - 4, 8, 8).meets(new Box(plate.x(), plate.y(), plate.w(), plate.h())), what + " is under a name plate");

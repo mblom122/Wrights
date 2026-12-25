@@ -162,27 +162,11 @@ public enum ResearchNode {
     }
 
     /**
-     * The slices of the research map. Each lies in a corner, and slices of the same corner share it, the first of them
-     * nearest the upright line. One with no projects is not shown anywhere.
+     * The slices of the research map, in the order of their buttons. How large each is follows from its number of projects.
+     * One with no projects is not shown anywhere.
      */
     public enum Branch {
-        CONTROLLER(true, true), WRIGHTS(false, true), DIGGING(false, false), PORTS(true, false), POWER(true, true), STORAGE(true, false);
-
-        private final boolean left;
-        private final boolean up;
-
-        Branch(boolean left, boolean up) {
-            this.left = left;
-            this.up = up;
-        }
-
-        public boolean left() {
-            return left;
-        }
-
-        public boolean up() {
-            return up;
-        }
+        CONTROLLER, WRIGHTS, DIGGING, PORTS, POWER, STORAGE;
 
         public String nameKey() {
             return "research.wrights.branch." + name().toLowerCase(java.util.Locale.ROOT);
