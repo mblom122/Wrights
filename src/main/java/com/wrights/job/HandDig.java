@@ -85,7 +85,7 @@ final class HandDig {
             room--;
         }
         if (room > 0) {
-            for (int index : inReach(level, job, schematic, hand, stand)) {
+            for (int index : inReach(job, schematic, hand, stand)) {
                 if (start(level, player, job, schematic, hand, index, now) && --room <= 0) {
                     break;
                 }
@@ -136,10 +136,10 @@ final class HandDig {
     }
 
     /** Blocks of the job it can reach from there and no other wright is on, its own share first and then the nearest. */
-    private static List<Integer> inReach(ServerLevel level, BuildJob job, Schematic schematic, BuildJob.Hand hand, BlockPos stand) {
+    static List<Integer> inReach(BuildJob job, Schematic schematic, BuildJob.Hand hand, BlockPos stand) {
         List<Integer> own = new ArrayList<>();
         List<Integer> others = new ArrayList<>();
-        int reach = WrightTier.operationReachSqr(hand.fabricator);
+        int reach = WrightTier.operationReachSqr(ShapeJobs.handFabricator(hand));
         for (int far = 0; far <= reach; far++) {
             for (int dy = 1; dy >= -1; dy--) {
                 for (int dx = -1; dx <= 1; dx++) {

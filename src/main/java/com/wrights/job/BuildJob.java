@@ -2228,6 +2228,8 @@ public final class BuildJob {
          * Helpers skip indexes already aimed at so the crew does not pile onto one block.
          */
         public int aim = -1;
+        /** The block a digging wright hangs over until nothing is left within its reach. Not saved. */
+        public BlockPos digStand;
         /** Hover index that already counted as one build operation. Not saved. */
         public int opStand = Integer.MIN_VALUE;
         public UUID entityId;

@@ -68,6 +68,7 @@
   - **Keep the Blocks** is a new project in the Scout age. Fortune I and Silk Touch follow in the Ranger age, Fortune II in the Vector age, and Fortune III and Own Pickaxe in the Apex age. Until Keep the Blocks is done, digging gives no blocks. The next age still opens when three quarters of an age's projects are done, so new projects raise the goal a little. An age you have reached is kept.
   - Fortune and Silk Touch are modules for single wrights, and only wrights that have one go on such a job. A tool in your other hand no longer decides the drops.
   - A better build head digs faster, digs harder blocks and digs more of them at once. Mining levels on the Dig page shows all five. An Apex wright takes no time at all.
+  - Wrights of every tier use their whole reach when they dig. Each stop takes as many blocks as it can, close to the last one, and the wright stays until they are gone. A 5 by 5 hole two deep takes a Scout about 13 stops where it took 25, and the others 8 or 9 where they took 10 to 12.
   - Obsidian and everything else that needs a diamond pickaxe takes a Vector or better. One such block takes a Vector 3 seconds at most and a Tempest 2.
   - When your wrights can't dig some of the blocks, the job says at the start and at the end how many stay and which wright they need. The others go on with the rest. A job with nothing they can dig no longer waits for ever: it says "Obsidian needs a Vector wright or better".
   - Digging and keeping a block now costs 200 FE and voiding one 100 FE. Fortune costs 500 to 700 FE and Silk Touch 800 FE.

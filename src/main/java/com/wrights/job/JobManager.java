@@ -2434,9 +2434,17 @@ public final class JobManager {
             int handStatus = job.paused() ? DroneEntity.WAIT_PAUSED : DroneEntity.WAIT_NONE;
             Schematic.Entry next = schematic.entry(index);
             BlockPos nextPos = job.min().offset(next.x(), next.y(), next.z());
-            BlockPos stand = HoverWork.pasteStand(level, player, schematic, job, hand, index);
+            boolean digs = DigStands.applies(job);
+            BlockPos stand = digs ? DigStands.stand(level, schematic, job, hand, index)
+                    : HoverWork.pasteStand(level, player, schematic, job, hand, index);
             if (stand == null) {
                 stand = nextPos;
+            }
+            if (digs) {
+                // What it was sent to may lie further off than its stop reaches. It is dug from another one.
+                int near = DigStands.next(level, schematic, job, hand);
+                index = near >= 0 ? near : index;
+                WorkPicker.claimAim(job, hand, index);
             }
             DroneEntity drone = DroneFleet.ensureHand(level, player, job, hand, stand);
             if (drone != null) {
@@ -2467,7 +2475,12 @@ public final class JobManager {
             int budget = CellPlacement.actionBudget(hand);
             int burst = 0;
             for (int n = 0; n < budget; n++) {
-                int at = WorkPicker.nextWork(level, player, schematic, job, hand, skipBudget);
+                int at = digs ? DigStands.next(level, schematic, job, hand) : WorkPicker.nextWork(level, player, schematic, job, hand, skipBudget);
+                if (digs && at < 0) {
+                    // Nothing more to take from here. It picks its next stop in the next tick.
+                    hand.aim = -1;
+                    break;
+                }
                 if (at == -2) {
                     scanning = true;
                     break;

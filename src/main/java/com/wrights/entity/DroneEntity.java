@@ -285,8 +285,9 @@ public class DroneEntity extends Entity {
         this.launchTicks = 10;
     }
 
+    /** Whether it still hangs at the hatch. In a chunk that is loaded but sleeps nothing counts down, so there it leaves at once, or its job would wait for ever. */
     public boolean launching() {
-        return this.launchTicks > 0;
+        return this.launchTicks > 0 && !(this.level() instanceof ServerLevel server && !server.isPositionEntityTicking(this.blockPosition()));
     }
 
     private void launchToward(Vec3 from, Vec3 work, int lane, int lanes, float fallbackYaw) {

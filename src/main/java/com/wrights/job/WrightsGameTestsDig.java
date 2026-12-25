@@ -597,6 +597,98 @@ public final class WrightsGameTestsDig {
         return site;
     }
 
+    /** A hole of 5 by 5, two deep, over the port, dug by that crew. */
+    private static void flatQuarry(GameTestHelper helper, DigMode mode, int most, int... tiers) {
+        var site = new Site(helper, 100_000, java.util.Arrays.stream(tiers).mapToObj(WrightsGameTestsDig::tier).toList(), Blocks.STONE);
+        site.level.setBlockAndUpdate(site.first, Blocks.AIR.defaultBlockState());
+        site.entries.clear();
+        BlockPos from = site.first.above(3);
+        BlockPos to = from.offset(4, 1, 4);
+        for (int y = 1; y >= 0; y--) {
+            for (int x = 0; x < 5; x++) {
+                for (int z = 0; z < 5; z++) {
+                    site.level.setBlockAndUpdate(from.offset(x, y, z), Blocks.STONE.defaultBlockState());
+                    site.entries.add(new Schematic.Entry((short) x, (short) y, (short) z, Blocks.STONE.defaultBlockState(), false));
+                }
+            }
+        }
+        Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", 5, 2, 5, site.entries, from, to,
+                site.level.dimension().location().toString(), 0, 0, 0, true);
+        site.check(JobManager.startMine(site.player, schematic, from, true, mode, "Mine - Quarry", tiers.length), "It did not start");
+        site.job = SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()).getFirst();
+        long began = site.level.getGameTime();
+        int price = java.util.Arrays.stream(tiers).distinct().count() == 1 ? 50 * price(mode == DigMode.VOID ? 100 : 200, tiers[0]) : -1;
+        site.done(it -> {
+            WrightsMod.LOGGER.info("QUARRY 5x2x5 {} crew {}: {} operations, {} ticks", mode, java.util.Arrays.toString(tiers), it.job.operations(), it.level.getGameTime() - began);
+            it.check(BlockPos.betweenClosedStream(from, to).allMatch(pos -> it.level.getBlockState(pos).isAir()), "Blocks still stand");
+            it.check(it.job.placed() == 50 && it.job.skipped() == 0 && it.got(Items.COBBLESTONE) == (mode == DigMode.VOID ? 0 : 50),
+                    "Mined " + it.job.placed() + ", got " + it.got(Items.COBBLESTONE));
+            it.check(price < 0 || it.paid() == price, "Paid " + it.paid() + " and not " + price);
+            it.check(it.job.operations() <= most, it.job.operations() + " operations, and no more than " + most + " are needed");
+        });
+    }
+
+    /** A port in a chunk that is loaded but sleeps, as at the edge of what is awake. Its wright hung at the hatch for ever. */
+    @GameTest(template = "test_empty", timeoutTicks = 900)
+    public static void aWrightLeavesAPortInAChunkThatSleeps(GameTestHelper helper) {
+        var camp = new WrightsGameTestsSurvey.Camp(helper, 1200, 0);
+        BlockPos home = camp.at.pos().east(16);
+        BlockPos stone = camp.middle.getBlockAt(8, 104, 8);
+        camp.level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        camp.level.setBlockAndUpdate(home.north(2), Blocks.CHEST.defaultBlockState());
+        camp.level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
+        var port = (WrightportBlockEntity) camp.level.getBlockEntity(home);
+        port.assignOwner(camp.id, "Digger");
+        port.setSupplyChest(home.north(2));
+        port.refundEnergy(100_000);
+        port.setSwarm(Swarm.EMPTY.addWright(tier(WrightTier.SCOUT), null));
+        var library = SchematicLibrary.get(camp.level.getServer());
+        BuildJob[] job = {null};
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(camp.level.isPositionEntityTicking(stone), "Not awake"))
+                .thenExecute(() -> camp.around(1).stream().filter(chunk -> chunk.x > camp.middle.x).forEach(chunk -> camp.hold(chunk, false)))
+                .thenWaitUntil(() -> helper.assertTrue(camp.level.isLoaded(home) && !camp.level.isPositionEntityTicking(home), "The port does not sleep"))
+                .thenExecute(() -> {
+                    var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), false);
+                    helper.assertTrue(JobManager.startMine(camp.player, new Schematic(UUID.randomUUID(), "Mine - Quarry", 1, 1, 1, List.of(entry), stone, stone,
+                            camp.level.dimension().location().toString(), 0, 0, 0, true), stone, true, DigMode.VOID, "Mine - Quarry", 0), "It did not start");
+                    job[0] = library.jobsFor(camp.id).getFirst();
+                })
+                .thenWaitUntil(() -> {
+                    if (!job[0].finished()) {
+                        WrightsGameTestsMeasure.online(camp.player, true);
+                        try {
+                            JobManager.tickPaste(camp.level.getServer(), library, job[0]);
+                        } finally {
+                            WrightsGameTestsMeasure.online(camp.player, false);
+                        }
+                    }
+                    helper.assertTrue(job[0].finished() && camp.level.getBlockState(stone).isAir(), "It hangs at the hatch");
+                })
+                .thenExecute(() -> {
+                    library.removeJob(job[0]);
+                    camp.hold(false);
+                })
+                .thenSucceed();
+    }
+
+    /** Every tier uses its whole reach: going to the nearest block took 25 stops with a Scout and 10 to 12 with the others. */
+    @net.minecraft.gametest.framework.GameTestGenerator
+    public static java.util.Collection<net.minecraft.gametest.framework.TestFunction> aFlatQuarryTakesFewStops() {
+        List<net.minecraft.gametest.framework.TestFunction> tests = new ArrayList<>();
+        for (DigMode mode : new DigMode[] {DigMode.KEEP, DigMode.VOID}) {
+            for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+                int level = tier;
+                int most = tier == WrightTier.SCOUT ? 16 : 11;
+                tests.add(new net.minecraft.gametest.framework.TestFunction("defaultBatch", "flat_quarry_" + mode.name().toLowerCase(java.util.Locale.ROOT) + "_" + tier,
+                        WrightsMod.MOD_ID + ":test_empty", 1500, 0L, true, helper -> flatQuarry(helper, mode, most, level)));
+            }
+            tests.add(new net.minecraft.gametest.framework.TestFunction("defaultBatch", "flat_quarry_" + mode.name().toLowerCase(java.util.Locale.ROOT) + "_crew",
+                    WrightsMod.MOD_ID + ":test_empty", 1500, 0L, true, helper -> flatQuarry(helper, mode, 24, WrightTier.SCOUT, WrightTier.VECTOR, WrightTier.APEX)));
+        }
+        return tests;
+    }
+
     private static List<BlockPos> standing(Site site) {
         return BlockPos.betweenClosedStream(site.first, site.first.offset(4, 2, 1)).map(BlockPos::immutable).filter(pos -> !site.level.getBlockState(pos).isAir()).toList();
     }
