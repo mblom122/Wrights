@@ -2419,7 +2419,7 @@ public final class ShapeJobs {
                 return true;
             }
         }
-        for (WrightHomes.FreeWright free : CrewRoster.freeUnits(player, library, job, Integer.MAX_VALUE)) {
+        for (WrightHomes.FreeWright free : CrewRoster.atHome(player, library, job)) {
             if (!CrewRoster.coversJob(player, job, free.homePort())) {
                 continue;
             }

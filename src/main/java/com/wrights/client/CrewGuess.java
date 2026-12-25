@@ -22,8 +22,9 @@ final class CrewGuess {
             return Math.max(1, limit);
         }
         CrewChoice choice = CrewState.choice(type);
+        java.util.function.Predicate<java.util.UUID> canGo = WrightsClientState.canGo();
         List<CrewPick.Hand> hands = WrightHomes.nearby(game.player).units().stream()
-                .filter(unit -> unit.parts().complete() && choice.allows(unit.id()) && WrightsClientState.wrightFree(unit.id()))
+                .filter(unit -> unit.parts().complete() && choice.allows(unit.id()) && canGo.test(unit.id()))
                 .map(unit -> new CrewPick.Hand(choice.first(unit.id()), unit.rotor(), unit.fabricator(), 0))
                 .sorted(Comparator.comparing((CrewPick.Hand hand) -> !hand.chosen()).thenComparing(hand -> -hand.fabricator()).thenComparing(hand -> -hand.rotor())).toList();
         return hands.isEmpty() ? Math.max(1, limit) : Math.max(1, CrewPick.pick(hands, CrewPick.Work.box(blocks, sizeX, sizeY, sizeZ, 0F), limit).size());

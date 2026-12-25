@@ -653,7 +653,7 @@ public final class DroneFleet {
         if (owed.idle() || owed.items.isEmpty()) {
             return false;
         }
-        for (WrightHomes.FreeWright free : CrewRoster.freeUnits(player, library, job, Integer.MAX_VALUE)) {
+        for (WrightHomes.FreeWright free : CrewRoster.atHome(player, library, job)) {
             if (owed.allows(player, level, job, free.homePort())) {
                 return false;
             }

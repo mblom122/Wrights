@@ -211,4 +211,6 @@ For example, a Scout head and four Scout rotors with an Apex core cost 48 FE per
 
 ## If a job stalls
 
+A new job goes to wrights whose port can pay for its blocks. If none can, it waits in the queue and starts by itself when one has power.
+
 When a crew cannot pay for its next block, it docks and the job waits. A placed port with wrights and no charge shows amber lamps. Check the launching port, the loaded chunks and the full cost of the next action. A job can resume once a wright can pay the ordinary cost and then stall again if that cell also needs clearing.

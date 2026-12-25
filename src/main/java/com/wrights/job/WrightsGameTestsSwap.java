@@ -270,6 +270,10 @@ public final class WrightsGameTestsSwap {
             BlockPos near = helper.absolutePos(new BlockPos(3, 1, 4));
             player.setPos(near.getX(), near.getY(), near.getZ());
             way.set.accept(Swarm.EMPTY.addUnit(MIXED, "Mixed"));
+            // A new port is empty, and one without power is not free.
+            helper.assertTrue(CrewRoster.freeWrightCount(player) == 0, "It is free for work without power");
+            var home = com.wrights.drone.WrightHomes.nearby(player).ports().getFirst().pos();
+            ((com.wrights.block.WrightportBlockEntity) helper.getLevel().getBlockEntity(home)).energyStorage().loadAmount(100_000);
             helper.assertTrue(CrewRoster.freeWrightCount(player) == 1, "It is not free for work");
             way.set.accept(way.swarm.get().addUnit(new Loadout(1, 1, 1, 1, 2), "Broken"));
             helper.assertTrue(CrewRoster.freeWrightCount(player) == 1 && CrewRoster.storedWrightCount(player) == 2, "One that misses parts counts as free for work");

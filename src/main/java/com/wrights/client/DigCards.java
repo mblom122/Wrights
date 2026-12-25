@@ -93,12 +93,18 @@ final class DigCards {
      * The wrights the player lets do it.
      *
      * @param all  those near, with a job or not
-     * @param free those without a job
+     * @param free those without a job, with power
+     * @param flat those without a job that have no power to go with
      * @param only nobody but the ones the player picked
      */
-    record Team(List<Digger> all, List<Digger> free, boolean only) {
+    record Team(List<Digger> all, List<Digger> free, List<Digger> flat, boolean only) {
         int can(DigMode mode) {
             return (int) all.stream().filter(digger -> digger.level(mode) > 0).count();
+        }
+
+        /** Someone would go if there was power. */
+        boolean needsPower(DigMode mode) {
+            return free.stream().noneMatch(digger -> digger.level(mode) > 0) && flat.stream().anyMatch(digger -> digger.level(mode) > 0);
         }
     }
 
@@ -107,7 +113,7 @@ final class DigCards {
         boolean only = choice.works() == CrewChoice.Mode.ONLY;
         Minecraft game = Minecraft.getInstance();
         if (game == null || game.player == null) {
-            return new Team(List.of(), List.of(), only);
+            return new Team(List.of(), List.of(), List.of(), only);
         }
         boolean creative = FreeWork.of(game.player);
         boolean atOnce = game.player.getAbilities().instabuild && !game.player.isSpectator() && com.wrights.WrightsClientConfig.INSTANT_JOBS.get();
@@ -115,6 +121,8 @@ final class DigCards {
         boolean fusion = FusionCore.pays(game.player);
         List<Digger> all = new ArrayList<>();
         List<Digger> free = new ArrayList<>();
+        List<Digger> flat = new ArrayList<>();
+        java.util.Set<java.util.UUID> unpowered = CrewWrights.unpowered.get();
         int number = 0;
         for (Swarm.Unit unit : WrightHomes.nearby(game.player).units()) {
             number++;
@@ -124,11 +132,11 @@ final class DigCards {
                         DigGear.level(modules, DigMode.FORTUNE), DigGear.level(modules, DigMode.SILK), creative || fusion && worn.contains(unit), choice.first(unit.id()));
                 all.add(digger);
                 if (WrightsClientState.wrightFree(unit.id())) {
-                    free.add(digger);
+                    (unpowered.contains(unit.id()) ? flat : free).add(digger);
                 }
             }
         }
-        return new Team(all, free, only);
+        return new Team(all, free, flat, only);
     }
 
     /** What a job of that kind needs of the wrights before it starts, or null when all of them can do it. */
@@ -183,6 +191,9 @@ final class DigCards {
     /** What stands in the way of the job, or null. */
     @Nullable
     static Component trouble(DigPlan plan, long stored, Team team) {
+        if (plan.crew().isEmpty() && team.needsPower(plan.mode())) {
+            return Component.translatable("menu.wrights.dig_no_energy");
+        }
         if (plan.crew().isEmpty()) {
             return !plan.mode().special() ? null : Component.translatable(team.can(plan.mode()) > 0 ? "menu.wrights.dig_gear_busy"
                     : team.only ? "menu.wrights.dig_nobody_chosen" : "menu.wrights.dig_nobody");
@@ -293,6 +304,9 @@ final class DigCards {
     /** Which wrights go and how fast they are together. */
     static Component who(DigPlan plan, Team team, boolean harvest) {
         List<Digger> crew = plan.crew();
+        if (crew.isEmpty() && team.needsPower(plan.mode())) {
+            return Component.translatable("menu.wrights.dig_no_power");
+        }
         if (crew.isEmpty()) {
             Component needs = needs(plan.mode(), team);
             return team.can(plan.mode()) > 0 || needs == null ? Component.translatable(team.can(plan.mode()) > 0 && plan.mode().special() ? "menu.wrights.dig_gear_busy"

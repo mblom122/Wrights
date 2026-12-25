@@ -22,11 +22,40 @@ public final class WrightPower {
      * @param port the placed port it lives in, or null for one the player wears
      */
     public static boolean lacks(Player player, @Nullable WrightportBlockEntity port, Swarm.Unit unit) {
-        int cost = WrightTier.energyCost(WrightsConfig.leastEnergy(), unit.parts().rotor(), unit.parts().fabricator(), unit.parts().core());
-        if (cost <= 0 || FreeWork.of(player)) {
-            return false;
+        return new Check(player).lacks(port, unit, WrightsConfig.leastEnergy());
+    }
+
+    /** Asks the same for many wrights at once, for blocks of a known price. What the player has and carries is looked up one time. */
+    public static final class Check {
+        private final Player player;
+        @Nullable
+        private Boolean free;
+        private int carried = -1;
+
+        public Check(Player player) {
+            this.player = player;
         }
-        return port != null ? port.energyStored() < cost : PortEnergy.available(player) < cost && !FusionCore.pays(player, unit.id());
+
+        /** @param base Forge Energy for one block, before the parts of the wright count */
+        public boolean lacks(@Nullable WrightportBlockEntity port, Swarm.Unit unit, int base) {
+            int cost = WrightTier.energyCost(base, unit.parts().rotor(), unit.parts().fabricator(), unit.parts().core());
+            if (cost <= 0) {
+                return false;
+            }
+            if (free == null) {
+                free = FreeWork.of(player);
+            }
+            if (free) {
+                return false;
+            }
+            if (port != null) {
+                return port.energyStored() < cost;
+            }
+            if (carried < 0) {
+                carried = PortEnergy.available(player);
+            }
+            return carried < cost && !FusionCore.pays(player, unit.id());
+        }
     }
 
     /** A port with less than this may be out of power for some wright. */

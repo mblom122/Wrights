@@ -1889,7 +1889,7 @@ public final class WrightsClientState {
         if (minecraft == null || minecraft.player == null) {
             return com.wrights.drone.WrightTier.APEX;
         }
-        return com.wrights.drone.WrightHomes.bestFabricator(minecraft.player, WrightsClientState::wrightFree);
+        return com.wrights.drone.WrightHomes.bestFabricator(minecraft.player, canGo());
     }
 
     private static int knownFree() {
@@ -1900,7 +1900,8 @@ public final class WrightsClientState {
         if (minecraft == null || minecraft.player == null) {
             return 0;
         }
-        return com.wrights.drone.WrightHomes.countUnits(minecraft.player, unit -> unit.parts().complete() && wrightFree(unit.id()));
+        java.util.function.Predicate<java.util.UUID> canGo = canGo();
+        return com.wrights.drone.WrightHomes.countUnits(minecraft.player, unit -> unit.parts().complete() && canGo.test(unit.id()));
     }
 
     private static int knownStored() {
@@ -1914,6 +1915,13 @@ public final class WrightsClientState {
         return com.wrights.drone.WrightHomes.countUnits(minecraft.player, unit -> true);
     }
 
+    /** Those that can go now, for how many go and how long it takes. Asked once for all of them, as it looks at every port near. */
+    static java.util.function.Predicate<java.util.UUID> canGo() {
+        java.util.Set<java.util.UUID> unpowered = CrewWrights.unpowered.get();
+        return id -> wrightFree(id) && !unpowered.contains(id);
+    }
+
+    /** Without a job. */
     static boolean wrightFree(java.util.UUID id) {
         for (BlueprintPayloads.JobLine job : jobs) {
             if (!job.finished() && !job.saving() && job.crew().contains(id)) {

@@ -715,7 +715,8 @@ public final class CrewRoster {
             if (!JobManager.instant(player)) {
                 for (DroneEntity drone : WrightFlights.returningIn(level, player.getUUID())) {
                     Swarm.Unit unit = WrightHomes.findUnit(player, drone.unitId());
-                    if (unit != null && !ids.contains(unit.id()) && !onAnotherJob(player, library, job.id(), unit.id()) && canJoin(player, level, job, drone.homePort(), owed)) {
+                    if (unit != null && !ids.contains(unit.id()) && !onAnotherJob(player, library, job.id(), unit.id()) && canJoin(player, level, job, drone.homePort(), owed)
+                            && hasPower(player, job, unit, drone.homePort())) {
                         flying.put(unit.id(), drone);
                         can.add(new WrightHomes.FreeWright(unit, drone.homePort()));
                     }
@@ -798,10 +799,38 @@ public final class CrewRoster {
     }
 
     static List<WrightHomes.FreeWright> freeUnits(ServerPlayer player, SchematicLibrary library, BuildJob job, int limit) {
-        return freeUnits(player, library, job, limit, choiceFor(player, library, job));
+        Predicate<WrightHomes.FreeWright> power = powered(player, job);
+        return atHome(player, library, job, choiceFor(player, library, job)).stream().filter(power).limit(limit).toList();
     }
 
-    private static List<WrightHomes.FreeWright> freeUnits(ServerPlayer player, SchematicLibrary library, BuildJob job, int limit, com.wrights.crew.CrewChoice choice) {
+    /** Whether a wright has power for a block of this job. One that has not is as little free as one with a job. Taking back costs nothing. */
+    private static Predicate<WrightHomes.FreeWright> powered(ServerPlayer player, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level == null || job.undoing() || JobManager.instant(player)) {
+            return unit -> true;
+        }
+        com.wrights.energy.WrightPower.Check check = new com.wrights.energy.WrightPower.Check(player);
+        int base = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
+        return wright -> {
+            int price = !job.mining() || job.digMode() == null ? base
+                    : WrightsConfig.digEnergy(job.digMode(), com.wrights.dig.DigGear.level(com.wrights.drone.WrightModules.of(wright.unit()), job.digMode()));
+            if (wright.homePort() == null) {
+                return !check.lacks(null, wright.unit(), price);
+            }
+            return level.isLoaded(wright.homePort()) && level.getBlockEntity(wright.homePort()) instanceof WrightportBlockEntity port && !check.lacks(port, wright.unit(), price);
+        };
+    }
+
+    static boolean hasPower(ServerPlayer player, BuildJob job, Swarm.Unit unit, BlockPos home) {
+        return powered(player, job).test(new WrightHomes.FreeWright(unit, home));
+    }
+
+    /** Those without a job, with power or not, for what has nothing to do with power. */
+    static List<WrightHomes.FreeWright> atHome(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        return atHome(player, library, job, choiceFor(player, library, job));
+    }
+
+    private static List<WrightHomes.FreeWright> atHome(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice choice) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
         if (level == null) {
             return List.of();
@@ -811,7 +840,7 @@ public final class CrewRoster {
         boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
         List<WrightHomes.FreeWright> free = WrightHomes.freeFor(player, level, box[0], box[1], near, playerFirst,
                 id -> !claimedByOther(player, library, job.id(), id), Integer.MAX_VALUE);
-        return choice.order(bestFirst(job, free), unit -> unit.unit().id()).stream().limit(limit).toList();
+        return choice.order(bestFirst(job, free), unit -> unit.unit().id());
     }
 
     /** Those that have what the job digs with, the highest tier first. */
@@ -891,7 +920,7 @@ public final class CrewRoster {
         List<WrightHomes.FreeWright> can = new ArrayList<>();
         for (int i = 0; i < units.size(); i++) {
             Swarm.Unit unit = WrightHomes.findUnit(player, units.get(i));
-            if (unit != null && !on.contains(unit.id()) && canJoin(player, level, next, homes.get(i), owed)) {
+            if (unit != null && !on.contains(unit.id()) && canJoin(player, level, next, homes.get(i), owed) && hasPower(player, next, unit, homes.get(i))) {
                 can.add(new WrightHomes.FreeWright(unit, homes.get(i)));
             }
         }
@@ -1049,18 +1078,15 @@ public final class CrewRoster {
 
     /**
      * Gives a new job what the player just answered about who goes. True when it has to wait in the queue, also when they
-     * do not use the queue, because only some may go and none of them can now.
+     * do not use the queue, because only some may go and none of them can now, or because those at home are without power.
      */
     static boolean settleChoice(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         com.wrights.crew.CrewChoice answer = com.wrights.crew.CrewBook.get(player.getServer()).takeAnswer(player, typeOf(library, job));
         if (answer != null) {
             job.setCrewChoice(answer);
         }
-        return waitsForChosen(player, library, job);
-    }
-
-    private static boolean waitsForChosen(ServerPlayer player, SchematicLibrary library, BuildJob job) {
-        return choiceFor(player, library, job).works() == com.wrights.crew.CrewChoice.Mode.ONLY && !JobManager.instant(player) && freeUnits(player, library, job, 1).isEmpty();
+        return !JobManager.instant(player) && freeUnits(player, library, job, 1).isEmpty()
+                && (choiceFor(player, library, job).works() == com.wrights.crew.CrewChoice.Mode.ONLY || !atHome(player, library, job).isEmpty());
     }
 
     /** Why nobody comes, and what the player can do. Null when someone is on it or can go now, and when the job itself says what it lacks. */
@@ -1190,6 +1216,12 @@ public final class CrewRoster {
                 }
             }
         }
+        // Those with power go on with it. When none has, it keeps its own and waits with them.
+        Predicate<WrightHomes.FreeWright> power = powered(player, job);
+        if (java.util.stream.Stream.concat(personal.stream(), blocks.stream()).anyMatch(power)) {
+            personal.removeIf(power.negate());
+            blocks.removeIf(power.negate());
+        }
         personal.sort(java.util.Comparator.comparing(free -> !choice.first(free.unit().id())));
         blocks.sort(java.util.Comparator.comparing(free -> !choice.first(free.unit().id())));
         List<UUID> ids = new ArrayList<>();
@@ -1269,10 +1301,11 @@ public final class CrewRoster {
         return null;
     }
 
-    /** Whole wrights near the player that are not out on a job. Home wrights waiting on items count as free. */
+    /** Whole wrights near the player that have power and are not out on a job. Home wrights waiting on items count as free. */
     public static int freeWrightCount(ServerPlayer player) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        return WrightHomes.countUnits(player, unit -> unit.parts().complete() && !claimedByOther(player, library, null, unit.id()));
+        Set<UUID> unpowered = WrightHomes.nearby(player).unpowered();
+        return WrightHomes.countUnits(player, unit -> unit.parts().complete() && !unpowered.contains(unit.id()) && !claimedByOther(player, library, null, unit.id()));
     }
 
     /** Wrights in the worn port and in nearby placed wrightports, including ones already out. */
@@ -1744,7 +1777,7 @@ public final class CrewRoster {
         }
         int wanted = Math.min(Math.max(1, job.crewQuota()), Math.min(job.refundCount(), WrightsConfig.maxWrightsPerJob(job)));
         // Whoever is home can take back what others did.
-        List<WrightHomes.FreeWright> units = freeUnits(player, library, job, wanted, com.wrights.crew.CrewChoice.EVERYONE);
+        List<WrightHomes.FreeWright> units = atHome(player, library, job, com.wrights.crew.CrewChoice.EVERYONE).stream().limit(wanted).toList();
         if (units.isEmpty()) {
             tellNoCrew(player, job, false);
             return false;

@@ -38,7 +38,7 @@ import com.wrights.schematic.SchematicLibrary;
 final class CrewWhy {
     /** What keeps one wright from a job. The first are those that end by themselves, and then those that are easiest to put right. */
     enum Stop {
-        BUSY, RETURNING, CARRYING, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
+        BUSY, RETURNING, CARRYING, POWER, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
 
         /** It comes back by itself. */
         boolean passes() {
@@ -172,6 +172,9 @@ final class CrewWhy {
         if (place.level == null && ManageLock.blocks(player, wright)) {
             return Stop.HANGAR_OPEN;
         }
+        if (!CrewRoster.hasPower(player, job, place.unit, place.port)) {
+            return Stop.POWER;
+        }
         if (owed[0] == null) {
             owed[0] = CrewRoster.owedFor(library, level, job);
         }
@@ -210,7 +213,7 @@ final class CrewWhy {
 
     /** Lets the port the words are about blink for the player. */
     static void show(ServerPlayer player, BuildJob job, Why why) {
-        if (why.port != null && (why.stop == Stop.STORAGE || why.stop == Stop.PORT_FAR || why.stop == Stop.GEAR || why.stop == Stop.PART)) {
+        if (why.port != null && (why.stop == Stop.STORAGE || why.stop == Stop.PORT_FAR || why.stop == Stop.GEAR || why.stop == Stop.PART || why.stop == Stop.POWER)) {
             boolean covers = why.stop != Stop.PORT_FAR;
             PacketDistributor.sendToPlayer(player, new BlueprintPayloads.PortGlow(job.dimension().location().toString(), why.port, covers, covers ? job.min() : BlockPos.ZERO));
         }

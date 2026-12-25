@@ -424,23 +424,203 @@ public final class WrightsGameTestsCrew {
         helper.succeed();
     }
 
-    /** Without power a wright does take the job, and then the job says that it needs energy. */
-    @GameTest(template = "test_empty", timeoutTicks = 200)
-    public static void aWrightWithoutPowerIsTold(GameTestHelper helper) {
-        Site site = new Site(helper);
-        site.port.consumeEnergy(site.port.energyStored());
-        site.name(0, "Digger");
-        site.choose(JobType.QUARRY, Mode.ONLY, site.wright(0));
-        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
-        helper.onEachTick(() -> {
-            WrightsGameTestsMeasure.online(site.player, true);
-            try {
-                JobManager.tickPaste(site.level.getServer(), site.library, job);
-            } finally {
-                WrightsGameTestsMeasure.online(site.player, false);
+    /** The best wright has no power, or too little for one block of this job. Then the next best with power goes, and the job does not wait. */
+    @GameTest(template = "test_empty")
+    public static void aWrightWithPowerGoesBeforeABetterOneWithout(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (DigMode mode : List.of(DigMode.VOID, DigMode.KEEP)) {
+            int price = com.wrights.drone.WrightTier.energyCost(com.wrights.WrightsConfig.digEnergy(mode, 1), 5, 5, 5);
+            for (int energy : new int[] {0, price - 1, price}) {
+                for (Mode who : List.of(Mode.EVERYONE, Mode.FIRST)) {
+                    Site site = apexAndVector(helper, energy);
+                    site.choose(JobType.QUARRY, who, site.wright(0));
+                    List<String> sent = sent(site, MineLaunch.TITLE_QUARRY, mode, 1, 1, 1);
+                    if (!sent.equals(List.of(energy < price ? "Vector" : "Apex"))) {
+                        wrong.add(mode + " with " + energy + " of " + price + " FE, " + who + ": " + sent);
+                    }
+                }
             }
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** Apex alone in the first port, with this much energy, and Vector in a full one beside it. */
+    private static Site apexAndVector(GameTestHelper helper, int energy) {
+        Site site = new Site(helper);
+        site.port.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(5), null));
+        site.port.energyStorage().loadAmount(energy);
+        site.name(0, "Apex");
+        WrightportBlockEntity other = site.second();
+        other.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(3), null).withName(0, "Vector"));
+        CrewBook.look(site.player);
+        return site;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aBuildAlsoTakesTheWrightWithPower(GameTestHelper helper) {
+        for (boolean shape : new boolean[] {false, true}) {
+            Site site = apexAndVector(helper, 0);
+            for (int west : new int[] {-2, 6}) {
+                ((ChestBlockEntity) site.level.getBlockEntity(site.first.south(8).west(west))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+            }
+            BlockPos at = site.first.north(4);
+            if (shape) {
+                site.check(ShapeJobs.startShapeBuild(site.player, at, at.offset(2, 0, 2), at.offset(1, 0, 1), com.wrights.blueprint.Shapes.Kind.BOX.ordinal(),
+                        3, 1, 3, 0, 0, 0, false, false, "minecraft:stone", 0, 0, 0L, com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, false), "The shape did not start");
+            } else {
+                Schematic wall = box(site, 0, 3, 3, 1, "Wall");
+                site.library.putSchematic(wall);
+                site.check(JobManager.startBlueprintBuild(site.player, wall.id(), at, 3, 3, 1), "The copy did not start");
+            }
+            BuildJob job = site.library.jobsFor(site.player.getUUID()).get(0);
+            site.check(names(site, job).equals(List.of("Vector")) && !job.queued(), (shape ? "Shape: " : "Copy: ") + names(site, job) + ", queued " + job.queued());
+        }
+        helper.succeed();
+    }
+
+    /** All without power: the job waits also for a player who does not use the queue, says why, and starts when the port has power. */
+    private static void waitsForPower(GameTestHelper helper, boolean only, boolean queue) {
+        Site site = new Site(helper);
+        site.port.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null));
+        site.name(0, "Digger");
+        if (only) {
+            site.second();
+            site.choose(JobType.QUARRY, Mode.ONLY, site.wright(0));
+        }
+        site.port.energyStorage().loadAmount(0);
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 0, DigMode.VOID, queue);
+        site.check(job != null && job.queued() && job.crewUnits().isEmpty(), "It does not wait: " + (job == null ? "no job" : names(site, job)));
+        waitsThenGoes(site, job, site.wright(0), "Digger is without power. Charge its wrightport", () -> {
+        }, () -> site.port.energyStorage().loadAmount(200_000));
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aJobWaitsWhenAllAreWithoutPower(GameTestHelper helper) {
+        waitsForPower(helper, false, true);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aJobWaitsForPowerWithoutTheQueueToo(GameTestHelper helper) {
+        waitsForPower(helper, false, false);
+    }
+
+    /** The player's own choice holds: another one with power does not take the job. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aJobWaitsForTheChosenOneWithoutPower(GameTestHelper helper) {
+        waitsForPower(helper, true, true);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aBuildWaitsForPowerAndNotForBlocks(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.port.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null));
+        site.name(0, "Digger");
+        site.port.energyStorage().loadAmount(0);
+        ((ChestBlockEntity) site.level.getBlockEntity(site.first.south(8).east(2))).setItem(0, new ItemStack(net.minecraft.world.item.Items.BRICKS, 64));
+        List<Schematic.Entry> entries = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            site.level.setBlockAndUpdate(site.first.east(i).below(), Blocks.STONE.defaultBlockState());
+            entries.add(new Schematic.Entry((short) i, (short) 0, (short) 0, Blocks.BRICKS.defaultBlockState(), false));
+        }
+        Schematic schematic = new Schematic(UUID.randomUUID(), 8, 1, 1, entries);
+        site.library.putSchematic(schematic);
+        site.check(JobManager.startBlueprintBuild(site.player, schematic.id(), site.first, 8, 1, 1, 1, true, false, false, false, true, true, true), "It did not start");
+        BuildJob job = site.library.jobsFor(site.player.getUUID()).get(0);
+        waitsThenGoes(site, job, site.wright(0), "Digger is without power. Charge its wrightport",
+                () -> site.check(job.waitKind() != BuildJob.WAIT_ITEMS, "It says that it lacks blocks"), () -> site.port.energyStorage().loadAmount(200_000));
+    }
+
+    /** A paused job whose wright has run out of power goes on with one that has it. When none has, it keeps its own and waits. */
+    @GameTest(template = "test_empty")
+    public static void aPausedJobGoesOnWithAWrightThatHasPower(GameTestHelper helper) {
+        Site site = apexAndVector(helper, 200_000);
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        site.check(names(site, job).equals(List.of("Apex")), "First: " + names(site, job));
+        site.port.energyStorage().loadAmount(0);
+        job.setPaused(true);
+        site.check(CrewRoster.restorePausedCrew(site.player, site.library, job) && names(site, job).equals(List.of("Vector")), "Goes on with " + names(site, job));
+        ((WrightportBlockEntity) site.level.getBlockEntity(site.first.south(8).west(4))).energyStorage().loadAmount(0);
+        site.check(CrewRoster.restorePausedCrew(site.player, site.library, job) && names(site, job).equals(List.of("Vector")), "Without any power: " + names(site, job));
+        helper.succeed();
+    }
+
+    /** The best one was without power when the job began. It comes when its port is charged. */
+    @GameTest(template = "test_empty")
+    public static void theBestJoinsWhenItHasPower(GameTestHelper helper) {
+        Site site = apexAndVector(helper, 0);
+        BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 0, DigMode.KEEP, true);
+        site.check(names(site, job).equals(List.of("Vector")), "First: " + names(site, job));
+        site.check(CrewRoster.handOver(site.player, site.library, job, List.of(site.wright(0)), List.of(site.port.getBlockPos()), null, 4).isEmpty(), "It flies on from another job without power");
+        int[] ticks = new int[1];
+        helper.succeedWhen(() -> {
+            CrewRoster.joinRunning(site.player, site.library, job);
+            if (++ticks[0] < 40) {
+                site.check(names(site, job).equals(List.of("Vector")), "It came without power: " + names(site, job));
+                site.check(false, "Not yet");
+            }
+            site.port.energyStorage().loadAmount(200_000);
+            site.check(names(site, job).containsAll(List.of("Vector", "Apex")), "Now: " + names(site, job));
         });
-        helper.succeedWhen(() -> site.check(job.waitKind() == BuildJob.WAIT_ENERGY && site.waiting(job).isEmpty(), "Waits for " + job.waitKind() + ", \"" + site.waiting(job) + "\""));
+    }
+
+    /** The time estimate asks how many can go. */
+    @GameTest(template = "test_empty")
+    public static void thoseWithoutPowerAreNotCountedAsFree(GameTestHelper helper) {
+        Site site = apexAndVector(helper, 0);
+        site.check(CrewRoster.freeWrightCount(site.player) == 1, "Free: " + CrewRoster.freeWrightCount(site.player));
+        site.port.energyStorage().loadAmount(200_000);
+        site.check(CrewRoster.freeWrightCount(site.player) == 2, "Free with power: " + CrewRoster.freeWrightCount(site.player));
+        helper.succeed();
+    }
+
+    /** Work that costs nothing never waits for power: with a Creative Controller, and when it is taken back. */
+    @GameTest(template = "test_empty")
+    public static void freeWorkNeedsNoPower(GameTestHelper helper) {
+        Site site = apexAndVector(helper, 0);
+        site.player.getInventory().items.set(site.player.getInventory().selected, new ItemStack(ModItems.CREATIVE_CONTROLLER.get()));
+        site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1).equals(List.of("Apex")), "Apex waits for power it does not need");
+        site.player.getInventory().items.set(site.player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+        BuildJob job = site.dig(1, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+        CrewRoster.placeCrew(site.player, site.library, job, List.of());
+        job.recordPlaced((short) 0, (short) 0, (short) 0, Blocks.STONE.defaultBlockState(), true);
+        site.check(job.beginUndo(), "It is not taken back");
+        site.check(CrewRoster.freeUnits(site.player, site.library, job, 9).size() == 2, "Taking back costs no power");
+        helper.succeed();
+    }
+
+    /** A running Fusion Core pays for the wrights of its port, so Apex goes from an empty one. */
+    @GameTest(template = "test_empty")
+    public static void aFusionCoreLetsTheBestGoFromAnEmptyPort(GameTestHelper helper) {
+        Site site = apexAndVector(helper, 0);
+        Swarm apex = site.port.swarm();
+        site.port.setSwarm(Swarm.EMPTY);
+        ItemStack worn = portWith(apex);
+        WrightsGameTestsCarryFollow.wear(site.player, worn);
+        site.check(sent(site, MineLaunch.TITLE_QUARRY, DigMode.VOID, 1, 1, 1).equals(List.of("Vector")), "Apex went from an empty worn port");
+        com.wrights.research.ResearchLedger.get(site.level.getServer()).finish(site.player.getUUID(), com.wrights.research.ResearchNode.FUSION_CORE);
+        var items = com.wrights.item.PortItems.read(worn);
+        items.set(0, new ItemStack(ModItems.FUSION_CORE_MODULE.get()));
+        com.wrights.item.PortItems.write(worn, items);
+        com.wrights.energy.PortEnergy.writeItem(worn, com.wrights.energy.PortEnergy.itemCapacity(worn));
+        com.wrights.energy.PortEnergy.writeItem(worn, 0);
+        WrightsGameTestsCarryFollow.wear(site.player, worn);
+        List<String> sent = sent(site, MineLaunch.TITLE_QUARRY, DigMode.VOID, 1, 1, 1);
+        site.check(sent.equals(List.of("Apex")), "With a Fusion Core: " + sent);
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty", batch = "crew_power_off")
+    public static void withPowerTurnedOffTheBestGoes(GameTestHelper helper) {
+        Site site = apexAndVector(helper, 0);
+        com.wrights.WrightsConfig.ENERGY.set(false);
+        try {
+            List<String> sent = sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1);
+            site.check(sent.equals(List.of("Apex")), "With power turned off: " + sent);
+        } finally {
+            com.wrights.WrightsConfig.ENERGY.set(true);
+        }
+        helper.succeed();
     }
 
     /** Also when everyone may go: the queue tells what each job waits for. */

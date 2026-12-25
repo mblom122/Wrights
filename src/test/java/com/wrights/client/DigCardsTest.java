@@ -68,7 +68,7 @@ class DigCardsTest {
 
     private static DigCards.Team team(boolean only, int... fortune) {
         List<Digger> all = java.util.Arrays.stream(fortune).mapToObj(level -> new Digger("A", 1, 1, 1, level, 0, false)).toList();
-        return new DigCards.Team(all, List.of(), only);
+        return new DigCards.Team(all, List.of(), List.of(), only);
     }
 
     /** The coal at the port: five wrights, and only one had the module. */
@@ -85,6 +85,36 @@ class DigCardsTest {
         assertEquals("menu.wrights.dig_gear_busy", key(DigCards.who(nobody, team(false, 0, 2), false)));
         assertEquals("message.wrights.need_fortune_chosen", key(DigCards.who(nobody, team(true, 0), false)));
         assertEquals("menu.wrights.dig_chosen_away", key(DigCards.who(DigPlan.of(DigMode.KEEP, 9, List.of(), 4, WrightsConfig::digEnergy), team(true), false)));
+    }
+
+    /** Nobody goes, because those at home have no power. That is said, and not that they are busy or away. */
+    @Test
+    void theDigPageTellsWhenPowerIsWhatIsMissing() {
+        Digger plain = new Digger("A", 1, 1, 1, 0, 0, false);
+        Digger lucky = new Digger("B", 1, 1, 1, 2, 0, false);
+        DigCards.Team flat = new DigCards.Team(List.of(plain, lucky), List.of(), List.of(plain, lucky), false);
+        for (DigMode mode : List.of(DigMode.KEEP, DigMode.VOID, DigMode.FORTUNE)) {
+            DigPlan none = DigPlan.of(mode, 9, flat.free(), 4, WrightsConfig::digEnergy);
+            assertEquals("menu.wrights.dig_no_energy", key(DigCards.trouble(none, 0, flat)), mode.id());
+            assertEquals("menu.wrights.dig_no_power", key(DigCards.who(none, flat, false)), mode.id());
+        }
+        DigPlan fortune = DigPlan.of(DigMode.FORTUNE, 9, List.of(), 4, WrightsConfig::digEnergy);
+        DigCards.Team busy = new DigCards.Team(List.of(plain, lucky), List.of(), List.of(plain), false);
+        assertEquals("menu.wrights.dig_gear_busy", key(DigCards.trouble(fortune, 0, busy)), "The one with Fortune has a job");
+        assertEquals("menu.wrights.dig_gear_busy", key(DigCards.who(fortune, busy, false)));
+    }
+
+    @Test
+    void oneWithoutPowerIsNotCountedAsOneThatCanGo() {
+        java.util.UUID flat = java.util.UUID.randomUUID();
+        var before = CrewWrights.unpowered;
+        CrewWrights.unpowered = () -> java.util.Set.of(flat);
+        try {
+            org.junit.jupiter.api.Assertions.assertFalse(WrightsClientState.canGo().test(flat));
+            org.junit.jupiter.api.Assertions.assertTrue(WrightsClientState.canGo().test(java.util.UUID.randomUUID()));
+        } finally {
+            CrewWrights.unpowered = before;
+        }
     }
 
     @Test
