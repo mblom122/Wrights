@@ -247,6 +247,11 @@ class ChestLabelBarTest {
         assertNotNull(bar);
         assertEquals(-1, bar.takesY(top, 270));
         assertTrue(!ChestLabelBar.takesSpot(bar, 152, top, 176, 480, 270, 36).onLine());
+        // The mark of a chest that waits stands left of the button there, beside it and on the screen.
+        ChestLabelBar.Spot button = ChestLabelBar.takesSpot(bar, 152, top, 176, 480, 270, 36);
+        ChestLabelBar.Spot mark = ChestLabelBar.markSpot(button);
+        assertTrue(mark.x() >= 152 && mark.x() + mark.w() <= button.x() && mark.y() == button.y() && mark.h() == button.h(), "The mark: " + mark + " by " + button);
+        assertTrue(ChestLabelBar.markSpot(new ChestLabelBar.Spot(3, 4, 36, 12, false)).x() >= 0);
         // A screen too narrow for the bar, or with no room for it: the button is there all the same.
         ChestLabelBar.Spot narrow = ChestLabelBar.takesSpot(null, 100, 60, 120, 320, 240, 36);
         assertTrue(narrow.x() >= 100 && narrow.x() + narrow.w() <= 220 && narrow.y() >= 60 && narrow.y() + narrow.h() <= 77, "In the narrow window: " + narrow);

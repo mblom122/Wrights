@@ -32,6 +32,10 @@ public final class StorageTool {
     private static final long REPEAT_MILLIS = 400L;
 
     private static List<StoragePayloads.TagView> tags = List.of();
+    private static java.util.Map<net.minecraft.core.GlobalPos, StoragePayloads.WaitView> waits = java.util.Map.of();
+    static final String WAIT_MARK = "\u26A0";
+    static final int WAIT_WARN = 0xFFFFD24A;
+    static final int WAIT_TOLD = 0xFFB8C4D0;
     private static int picked = 1;
     private static BlockPos askedAt;
     /** A second left-click within this long takes away a tag that carries settings. */
@@ -71,6 +75,44 @@ public final class StorageTool {
 
     static boolean active() {
         return WrightsClientState.mode == WrightsClientState.Mode.STORAGE;
+    }
+
+    /** The server's list of this player's chests that have work waiting and nobody doing it. */
+    public static void hearWaits(List<StoragePayloads.WaitView> heard) {
+        java.util.Map<net.minecraft.core.GlobalPos, StoragePayloads.WaitView> next = new java.util.HashMap<>();
+        for (StoragePayloads.WaitView wait : heard) {
+            next.put(wait.pos(), wait);
+        }
+        waits = next;
+    }
+
+    /** Why the chest waits, or null when it does not. */
+    @Nullable
+    static StoragePayloads.WaitView waiting(net.minecraft.core.GlobalPos chest) {
+        return waits.get(chest);
+    }
+
+    /** As {@link #waiting(net.minecraft.core.GlobalPos)}, for a chest in the world the player is in. */
+    @Nullable
+    static StoragePayloads.WaitView waiting(BlockPos chest) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return waits.isEmpty() || minecraft == null || minecraft.level == null ? null : waits.get(net.minecraft.core.GlobalPos.of(minecraft.level.dimension(), chest));
+    }
+
+    /** The sentence for a waiting chest: "No wrights in the Wrightport.", "No Storage chest takes Stone." */
+    static Component waitText(StoragePayloads.WaitView wait, java.util.function.Function<ResourceLocation, String> itemName) {
+        return Component.translatable(wait.reason().key(), wait.item().map(itemName).orElse(""));
+    }
+
+    /** The sentence with its mark before it: a warning sign for a fault, none for a crew that is only busy. */
+    static Component waitLine(StoragePayloads.WaitView wait, java.util.function.Function<ResourceLocation, String> itemName) {
+        Component text = waitText(wait, itemName);
+        return wait.reason().warns() ? Component.literal(WAIT_MARK + " ").append(text) : text;
+    }
+
+    /** Yellow for a fault the player can put right, plain for a crew that is only busy. */
+    static int waitColor(StoragePayloads.WaitView wait) {
+        return wait.reason().warns() ? WAIT_WARN : WAIT_TOLD;
     }
 
     /** The server's list of this player's tagged chests near them. */

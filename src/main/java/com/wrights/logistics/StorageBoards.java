@@ -62,6 +62,7 @@ public final class StorageBoards {
         StoragePayloads.PageView view = view(player, ask.port(), ask.auto(), ask.page());
         WATCHING.put(player.getUUID(), new Watch(view.port(), view.page()));
         PacketDistributor.sendToPlayer(player, view);
+        StorageSync.sendWaits(player, false);
         return view;
     }
 

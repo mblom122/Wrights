@@ -458,6 +458,30 @@ class StoragePageTest {
     }
 
     @Test
+    void aChestWithWorkNobodyDoesSaysWhyOnThePage() {
+        try {
+            StoragePage.hear(view(someRows(), someTotals(), List.of()));
+            assertEquals(0, parts().all().stream().filter(part -> part.area().y() == 234).count(), "A line at the bottom with nothing to tell of");
+            // The Dump chest waits because the port is empty, and a Request chest because the wrights are busy.
+            StorageTool.hearWaits(List.of(new StoragePayloads.WaitView(at(4), com.wrights.logistics.WaitReason.BUSY, Optional.empty()),
+                    new StoragePayloads.WaitView(at(3), com.wrights.logistics.WaitReason.NO_WRIGHTS, Optional.empty())));
+            StoragePage.hear(view(someRows(), someTotals(), List.of()));
+            MenuChecks.page(parts().all());
+            assertEquals(1, parts().all().stream().filter(part -> part.area().y() == 234).count(), "No line at the bottom for a chest that waits");
+            assertEquals(com.wrights.logistics.WaitReason.NO_WRIGHTS, StorageTool.waiting(at(3)).reason());
+            assertEquals(null, StorageTool.waiting(at(1)));
+            // What nothing takes is told of first, as before.
+            StoragePage.hear(view(someRows(), someTotals(), List.of(new StorageBoard.Stuck(GOLD, 5))));
+            assertEquals(1, parts().all().stream().filter(part -> part.area().y() == 234).count(), "Two lines at the bottom");
+            StorageTool.hearWaits(List.of());
+            StoragePage.hear(view(someRows(), someTotals(), List.of()));
+            assertEquals(0, parts().all().stream().filter(part -> part.area().y() == 234).count(), "The line stays with nothing waiting");
+        } finally {
+            StorageTool.hearWaits(List.of());
+        }
+    }
+
+    @Test
     void whatWaitsAtThePortIsARedLineWithAButtonToTakeIt() {
         StoragePage.hear(view(someRows(), someTotals(), List.of()));
         assertFalse(has("held/take"), "A port with nothing waiting shows the button");

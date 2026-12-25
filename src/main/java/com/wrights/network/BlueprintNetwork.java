@@ -80,7 +80,8 @@ public final class BlueprintNetwork {
         // 21: The lab screen and the sign over a lab are sent the power it holds and whether it stands still without.
         // 22: A player's game is told whether a Beam Link is picked, and can ask to let go of it.
         // 23: The window of a Crystal Grower no longer has a number for the Wrightport beside it.
-        PayloadRegistrar registrar = event.registrar("23");
+        // 24: A chest with work waiting is sent with the reason nobody comes.
+        PayloadRegistrar registrar = event.registrar("24");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);
@@ -224,6 +225,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(UpgradePayloads.ModulesAnswer.TYPE, UpgradePayloads.ModulesAnswer.STREAM_CODEC, BlueprintNetwork::clientModulesAnswer);
         registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
         registrar.playToClient(StoragePayloads.Tags.TYPE, StoragePayloads.Tags.STREAM_CODEC, BlueprintNetwork::clientStorageTags);
+        registrar.playToClient(StoragePayloads.Waits.TYPE, StoragePayloads.Waits.STREAM_CODEC, BlueprintNetwork::clientStorageWaits);
         registrar.playToClient(StoragePayloads.Plates.TYPE, StoragePayloads.Plates.STREAM_CODEC, BlueprintNetwork::clientStoragePlates);
         registrar.playToClient(StoragePayloads.OpenLabel.TYPE, StoragePayloads.OpenLabel.STREAM_CODEC, BlueprintNetwork::clientOpenLabel);
         registrar.playToServer(StoragePayloads.LabelSet.TYPE, StoragePayloads.LabelSet.STREAM_CODEC,
@@ -1112,6 +1114,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.ChestLabelOverlay.hear(payload));
+    }
+
+    private static void clientStorageWaits(StoragePayloads.Waits payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.StorageTool.hearWaits(payload.waits()));
     }
 
     private static void clientStorageTags(StoragePayloads.Tags payload, IPayloadContext context) {

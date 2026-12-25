@@ -91,6 +91,11 @@ record ChestLabelBar(int x, int y, int w) {
         }
     }
 
+    /** Where the mark of a chest that waits stands when there is no line for the reason: left of the button in the title row. */
+    static Spot markSpot(Spot button) {
+        return new Spot(Math.max(0, button.x() - TAKES_HEIGHT - 2), button.y(), TAKES_HEIGHT, button.h(), false);
+    }
+
     /**
      * Where the button goes: on the line by the bar when that has room, else in the title row of the chest's own
      * window, at its right end. It is never left out, whatever the size of the window and the scale of the screens.

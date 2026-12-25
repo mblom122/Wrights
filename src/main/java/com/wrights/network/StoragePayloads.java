@@ -185,6 +185,51 @@ public final class StoragePayloads {
         }
     }
 
+    /**
+     * One of the player's chests that has work waiting and nobody doing it, and why.
+     *
+     * @param item the item the sentence names, for a reason that names one
+     */
+    public record WaitView(GlobalPos pos, com.wrights.logistics.WaitReason reason, Optional<ResourceLocation> item) {
+    }
+
+    /** The player's own chests that wait, all of them each time. */
+    public record Waits(List<WaitView> waits) implements CustomPacketPayload {
+        public static final Type<Waits> TYPE = new Type<>(id("storage_waits"));
+        public static final StreamCodec<FriendlyByteBuf, Waits> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeVarInt(value.waits.size());
+                    for (WaitView wait : value.waits) {
+                        buf.writeGlobalPos(wait.pos());
+                        buf.writeByte(wait.reason().ordinal());
+                        buf.writeOptional(wait.item(), (out, item) -> out.writeResourceLocation(item));
+                    }
+                },
+                buf -> {
+                    int count = buf.readVarInt();
+                    List<WaitView> waits = new ArrayList<>(Math.min(count, com.wrights.logistics.StorageWaits.MAX_SENT));
+                    for (int i = 0; i < count; i++) {
+                        GlobalPos pos = buf.readGlobalPos();
+                        com.wrights.logistics.WaitReason reason = com.wrights.logistics.WaitReason.byOrdinal(buf.readByte());
+                        Optional<ResourceLocation> item = buf.readOptional(in -> in.readResourceLocation());
+                        // A reason this version does not know is left out, and so is what is past the most that is sent.
+                        if (reason != null && waits.size() < com.wrights.logistics.StorageWaits.MAX_SENT) {
+                            waits.add(new WaitView(pos, reason, item));
+                        }
+                    }
+                    return new Waits(waits);
+                });
+
+        public Waits {
+            waits = List.copyOf(waits.size() > com.wrights.logistics.StorageWaits.MAX_SENT ? waits.subList(0, com.wrights.logistics.StorageWaits.MAX_SENT) : waits);
+        }
+
+        @Override
+        public Type<Waits> type() {
+            return TYPE;
+        }
+    }
+
     /** The player's own tagged chests near them, all of them each time. */
     public record Tags(List<TagView> tags) implements CustomPacketPayload {
         public static final Type<Tags> TYPE = new Type<>(id("storage_tags"));

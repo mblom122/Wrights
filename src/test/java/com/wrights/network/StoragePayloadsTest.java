@@ -50,6 +50,23 @@ class StoragePayloadsTest {
     }
 
     @Test
+    void theChestsThatWaitArriveWithTheirReasonAndTheItemItNames() {
+        var waits = new java.util.ArrayList<StoragePayloads.WaitView>();
+        for (com.wrights.logistics.WaitReason reason : com.wrights.logistics.WaitReason.values()) {
+            waits.add(new StoragePayloads.WaitView(at(reason.ordinal()), reason,
+                    reason.namesItem() ? java.util.Optional.of(ResourceLocation.parse("minecraft:stone")) : java.util.Optional.empty()));
+        }
+        assertEquals(waits, sent(StoragePayloads.Waits.STREAM_CODEC, new StoragePayloads.Waits(waits)).waits());
+        assertEquals(java.util.List.of(), sent(StoragePayloads.Waits.STREAM_CODEC, new StoragePayloads.Waits(java.util.List.of())).waits());
+        // Never more than the most that is sent.
+        var many = new java.util.ArrayList<StoragePayloads.WaitView>();
+        for (int i = 0; i < com.wrights.logistics.StorageWaits.MAX_SENT + 30; i++) {
+            many.add(new StoragePayloads.WaitView(at(i), com.wrights.logistics.WaitReason.NO_PORT, java.util.Optional.empty()));
+        }
+        assertEquals(com.wrights.logistics.StorageWaits.MAX_SENT, sent(StoragePayloads.Waits.STREAM_CODEC, new StoragePayloads.Waits(many)).waits().size());
+    }
+
+    @Test
     void theLabelOfAnOpenChestArrives() {
         var label = new StoragePayloads.OpenLabel(7, at(3), ChestRole.SUPPLY, "Tools", false, 4, Optional.of(IRON), Optional.of(COAL));
         assertEquals(label, sent(StoragePayloads.OpenLabel.STREAM_CODEC, label));

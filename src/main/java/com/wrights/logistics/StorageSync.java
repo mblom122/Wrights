@@ -26,16 +26,27 @@ public final class StorageSync {
     public static final int RANGE = 96;
     private static final int EVERY_TICKS = 20;
     private static final Map<UUID, List<StoragePayloads.TagView>> SENT = new HashMap<>();
+    private static final Map<UUID, List<StoragePayloads.WaitView>> SENT_WAITS = new HashMap<>();
 
     private StorageSync() {
     }
 
+    /** What the player is told of their chests that wait, as it is sent. */
+    public static List<StoragePayloads.WaitView> waits(ServerPlayer player) {
+        List<StoragePayloads.WaitView> waits = new ArrayList<>();
+        StorageWaits.of(player).forEach((pos, wait) -> waits.add(new StoragePayloads.WaitView(pos, wait.reason(),
+                java.util.Optional.ofNullable(wait.item()).map(net.minecraft.core.registries.BuiltInRegistries.ITEM::getKey))));
+        return waits;
+    }
+
     public static void reset() {
+        SENT_WAITS.clear();
         SENT.clear();
     }
 
     /** A player who just came in has nothing yet, whatever they were sent the last time. */
     public static void forget(ServerPlayer player) {
+        SENT_WAITS.remove(player.getUUID());
         SENT.remove(player.getUUID());
     }
 
@@ -57,6 +68,7 @@ public final class StorageSync {
             } else {
                 // Sent again in full the next time the controller comes out.
                 SENT.remove(player.getUUID());
+                SENT_WAITS.remove(player.getUUID());
             }
         }
     }
@@ -71,6 +83,16 @@ public final class StorageSync {
         if (always || !near.equals(SENT.get(player.getUUID()))) {
             SENT.put(player.getUUID(), near);
             PacketDistributor.sendToPlayer(player, new StoragePayloads.Tags(near));
+        }
+        sendWaits(player, always);
+    }
+
+    /** Sends the player their chests that wait and why, wherever they stand: the Storage page shows them with no controller in hand too. */
+    static void sendWaits(ServerPlayer player, boolean always) {
+        List<StoragePayloads.WaitView> waits = waits(player);
+        if (always || !waits.equals(SENT_WAITS.get(player.getUUID()))) {
+            SENT_WAITS.put(player.getUUID(), waits);
+            PacketDistributor.sendToPlayer(player, new StoragePayloads.Waits(waits));
         }
     }
 

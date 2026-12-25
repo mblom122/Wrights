@@ -1,0 +1,102 @@
+package com.wrights.logistics;
+
+import javax.annotation.Nullable;
+
+/**
+ * Why a chest with work waiting is not being served: a Dump chest that holds items, or a Request chest that is
+ * short. The most basic cause comes first, so the player is told of the first thing to put right.
+ */
+public enum WaitReason {
+    /** The chest is in no placed port's net: none of the owner's ports covers it. */
+    NO_PORT("no_port", true),
+    NO_WRIGHTS("no_wrights", true),
+    NO_POWER("no_power", true),
+    /** The chest cannot be opened where it stands. */
+    BLOCKED("blocked", true),
+    /** No storage chest takes what lies in the Dump chest. Names the item. */
+    NO_ROOM("no_room", true),
+    /** No chest holds what the Request chest asks for. Names the item. */
+    NO_STOCK("no_stock", true),
+    /** Every wright is out. Told only after a long wait, and it is no fault. */
+    BUSY("busy", false),
+    /** A port covers the chest, but the chest was tagged or set down before the port was, and is in no port's net. */
+    NOT_JOINED("not_joined", true),
+    /** The owner lets none of the port's wrights carry between chests. */
+    NOT_ALLOWED("not_allowed", true);
+
+    /** Ticks a chest must wait with nothing moving before anything is said. */
+    public static final long SHORT_WAIT = 100L;
+    /** Ticks before "all wrights are busy" is said. */
+    public static final long LONG_WAIT = 600L;
+
+    private final String id;
+    private final boolean warns;
+
+    WaitReason(String id, boolean warns) {
+        this.id = id;
+        this.warns = warns;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    /** Whether it is shown as a warning. A busy crew is only told of. */
+    public boolean warns() {
+        return warns;
+    }
+
+    public String key() {
+        return "menu.wrights.wait_" + id;
+    }
+
+    /** Whether the sentence names an item. */
+    public boolean namesItem() {
+        return this == NO_ROOM || this == NO_STOCK;
+    }
+
+    @Nullable
+    public static WaitReason byOrdinal(int ordinal) {
+        return ordinal < 0 || ordinal >= values().length ? null : values()[ordinal];
+    }
+
+    /**
+     * @param placed    the chest is in the net of a placed port that stands
+     * @param covered   a port of the owner covers the chest, whether the chest is in its net or not
+     * @param wrights   whole wrights in that port, out or in
+     * @param allowed   the owner lets at least one of them carry
+     * @param power     the port can pay for the haul that waits
+     * @param reachable the chest can be opened
+     * @param place     there is somewhere to carry to, or to fetch from
+     * @param request   the chest is a Request chest
+     * @param idle      a wright of the port is free to go
+     * @param waited    ticks the work has waited with nothing moving
+     * @return null when there is nothing to say yet
+     */
+    @Nullable
+    public static WaitReason pick(boolean placed, boolean covered, int wrights, boolean allowed, boolean power, boolean reachable, boolean place, boolean request,
+            boolean idle, long waited) {
+        if (waited < SHORT_WAIT) {
+            return null;
+        }
+        if (!placed) {
+            return covered ? NOT_JOINED : NO_PORT;
+        }
+        if (wrights <= 0) {
+            return NO_WRIGHTS;
+        }
+        if (!allowed) {
+            return NOT_ALLOWED;
+        }
+        if (!power) {
+            return NO_POWER;
+        }
+        if (!reachable) {
+            return BLOCKED;
+        }
+        if (!place) {
+            return request ? NO_STOCK : NO_ROOM;
+        }
+        return !idle && waited >= LONG_WAIT ? BUSY : null;
+    }
+}

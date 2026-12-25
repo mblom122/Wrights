@@ -71,6 +71,15 @@ final class StorageTags {
             }
             float scale = SCALE * (float) Math.min(MOST, Math.max(1.0D, distance / NEAR));
             List<Line> lines = lines(tag, StorageTool.summary(tag), ChestPlateRenderer.shows(pos, camera));
+            // Work that waits with nobody doing it: the reason stands under the tag, and the mark stays when only the role is shown.
+            StoragePayloads.WaitView wait = StorageTool.waiting(pos);
+            Line roleLine = role(tag);
+            if (wait != null) {
+                lines.add(new Line(StorageTool.waitLine(wait, StorageTool::itemName), StorageTool.waitColor(wait)));
+                if (wait.reason().warns()) {
+                    roleLine = new Line(Component.literal(StorageTool.WAIT_MARK + " ").append(roleLine.text()), StorageTool.WAIT_WARN);
+                }
+            }
             int widest = 0;
             for (Line line : lines) {
                 widest = Math.max(widest, minecraft.font.width(line.text()));
@@ -79,12 +88,12 @@ final class StorageTags {
             double depth = Math.max(from.dot(look), 0.0D);
             double far = depth <= 0.0D ? 1.0D : depth;
             boolean aimed = looked != null && (looked.equals(pos) || tag.other().isPresent() && looked.equals(tag.other().get()));
-            asks.add(new TagLayout.Ask(-from.dot(left) / far, from.dot(up) / far, depth, widest * scale / far, minecraft.font.width(role(tag).text()) * scale / far,
+            asks.add(new TagLayout.Ask(-from.dot(left) / far, from.dot(up) / far, depth, widest * scale / far, minecraft.font.width(roleLine.text()) * scale / far,
                     LINE * scale / far, lines.size(), aimed));
             tops.add(top);
             scales.add(scale);
             texts.add(lines);
-            roles.add(role(tag));
+            roles.add(roleLine);
         }
         List<TagLayout.Placed> placed = TagLayout.place(asks);
         boolean any = false;

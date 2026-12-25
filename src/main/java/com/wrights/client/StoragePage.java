@@ -272,8 +272,8 @@ final class StoragePage implements MenuPage {
         }
         totals(parts, view, picked);
         panel(parts, picked);
-        if (!held(parts, view)) {
-            noRoom(parts, view);
+        if (!held(parts, view) && !noRoom(parts, view)) {
+            waiting(parts, view);
         }
     }
 
@@ -388,6 +388,7 @@ final class StoragePage implements MenuPage {
         int x = LIST.x();
         int color = StorageTool.color(row.role());
         String id = row.pos().pos().toShortString();
+        StoragePayloads.WaitView waits = StorageTool.waiting(row.pos());
         parts.add("chest/" + id, new Area(x, y, LIST.w() - 2, ROW), (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
@@ -398,13 +399,16 @@ final class StoragePage implements MenuPage {
             float wide = draw.text(role, at.x() + 30, at.y() + 14, 44, 0.75F, color);
             // A chest the digital storage sees says so in place of what it takes: nothing is carried between the two.
             // A machine that lost what it was given says that first: it is not fed until it is tagged anew.
+            // A chest with work that nobody does says why, in place of what it takes.
             String what = row.stopped() ? Component.translatable("menu.wrights.storage_stopped").getString()
+                    : waits != null ? StorageTool.waitLine(waits, world::itemName).getString()
                     : row.digital() ? Component.translatable("menu.wrights.storage_in_digital").getString() : summary(row);
             if (what != null) {
                 draw.text(draw.cut(what, 100 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 100 - wide, 0.75F,
-                        row.stopped() ? MenuParts.BAD : row.digital() ? 0xFFFFC85A : HoloStyle.MUTED);
+                        row.stopped() ? MenuParts.BAD : waits != null ? StorageTool.waitColor(waits) : row.digital() ? 0xFFFFC85A : HoloStyle.MUTED);
             }
         }).tip(row.stopped() ? Component.translatable("menu.wrights.storage_stopped_tip")
+                : waits != null ? StorageTool.waitText(waits, world::itemName)
                 : row.digital() ? Component.translatable("menu.wrights.storage_in_digital_tip") : null).click(() -> {
             chosen = row.pos();
             removing = null;
@@ -803,9 +807,40 @@ final class StoragePage implements MenuPage {
         return true;
     }
 
-    private void noRoom(MenuParts parts, StoragePayloads.PageView view) {
-        if (view.noRoom().isEmpty()) {
+    /**
+     * The first chest of this port that has work waiting and nobody doing it, with the reason: "Dump at 4, 70, -2:
+     * No wrights in the Wrightport." The tooltip lists them all.
+     */
+    private void waiting(MenuParts parts, StoragePayloads.PageView view) {
+        List<Component> all = new ArrayList<>();
+        Component first = null;
+        int color = StorageTool.WAIT_TOLD;
+        for (StorageBoard.Row row : view.rows()) {
+            StoragePayloads.WaitView wait = StorageTool.waiting(row.pos());
+            // A fault comes before a crew that is only busy.
+            if (wait == null) {
+                continue;
+            }
+            Component line = Component.translatable("menu.wrights.storage_waits", rowName(row), StorageTool.waitText(wait, world::itemName));
+            all.add(line);
+            if (first == null || wait.reason().warns() && color != StorageTool.WAIT_WARN) {
+                first = wait.reason().warns() ? Component.literal(StorageTool.WAIT_MARK + " ").append(line) : line;
+                color = StorageTool.waitColor(wait);
+            }
+        }
+        if (first == null) {
             return;
+        }
+        net.minecraft.network.chat.MutableComponent tip = Component.empty();
+        for (int i = 0; i < all.size(); i++) {
+            tip.append(i == 0 ? "" : "\n").append(all.get(i));
+        }
+        parts.text(new Area(116, 234, 340, 9), first, 0.85F, color).tip(tip);
+    }
+
+    private boolean noRoom(MenuParts parts, StoragePayloads.PageView view) {
+        if (view.noRoom().isEmpty()) {
+            return false;
         }
         StorageBoard.Stuck first = view.noRoom().getFirst();
         Component line = Component.translatable(view.noRoom().size() > 1 ? "menu.wrights.storage_no_room_more" : "menu.wrights.storage_no_room",
@@ -815,6 +850,7 @@ final class StoragePage implements MenuPage {
             all.append(all.isEmpty() ? "" : ", ").append(world.itemName(stuck.item())).append(' ').append(WrightsUi.count(stuck.count()));
         }
         parts.text(new Area(116, 234, 340, 9), line, 0.85F, MenuParts.BAD).tip(Component.translatable("menu.wrights.storage_no_room_tip", all.toString()));
+        return true;
     }
 
     /** The game itself. */

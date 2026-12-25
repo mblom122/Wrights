@@ -65,6 +65,7 @@ public final class StorageIndex {
     /** Drops the cache so a world opened later in the same session starts clean. */
     public static void reset() {
         ENTRIES.clear();
+        StorageWaits.reset();
         ROUND.clear();
         roundVersion = -1;
         cursor = 0;
@@ -85,6 +86,7 @@ public final class StorageIndex {
             }
             Set<GlobalPos> tagged = new java.util.HashSet<>(ROUND);
             ENTRIES.keySet().retainAll(tagged);
+            StorageWaits.retain(tagged);
             roundVersion = ledger.version();
         }
         int scans = Math.min(ROUND.size(), WrightsConfig.logisticsScansPerTick());
@@ -111,6 +113,8 @@ public final class StorageIndex {
         ServerLevel level = server.getLevel(pos.dimension());
         if (level == null || !ChestSpots.loaded(level, pos.pos())) {
             ENTRIES.put(pos, of(pos).outOfReach());
+            // Nothing is known of it out there, so nothing is said of it.
+            StorageWaits.forget(pos);
             return chest;
         }
         ItemAccess access = ItemAccess.at(level, pos.pos());
@@ -154,6 +158,7 @@ public final class StorageIndex {
             chest = chest.withFilter(learned);
             ledger.put(chest);
         }
+        StorageWaits.note(server, ledger, level, chest, entry);
         return chest;
     }
 
@@ -163,6 +168,7 @@ public final class StorageIndex {
         if (level.getBlockState(pos.pos()).getBlock() instanceof ChestBlock) {
             // A chest that cannot be opened right now, under a block or a cat. It keeps its tag.
             ENTRIES.put(pos, of(pos).outOfReach());
+            StorageWaits.note(server, ledger, level, chest, of(pos));
             return chest;
         }
         ENTRIES.remove(pos);

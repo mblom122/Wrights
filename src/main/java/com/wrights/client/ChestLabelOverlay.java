@@ -140,13 +140,35 @@ public final class ChestLabelOverlay {
         ChestLabelBar.Spot spot = spot(chest, bar, takes);
         int role = StorageTool.color(label.role());
         Component line = tag == null ? null : takesText(tag, takes);
+        // Work that waits with nobody doing it: the reason stands where the line says what the chest takes, and is
+        // given in full to the mouse. With no line, a mark stands by the button.
+        StoragePayloads.WaitView wait = StorageTool.waiting(label.pos());
+        Component why = wait == null ? null : StorageTool.waitText(wait, StorageTool::itemName);
+        int lineColor = 0xFFD8E4F0;
+        if (wait != null) {
+            line = StorageTool.waitLine(wait, StorageTool::itemName);
+            lineColor = StorageTool.waitColor(wait);
+        }
+        if (!spot.onLine() && wait != null) {
+            ChestLabelBar.Spot mark = ChestLabelBar.markSpot(spot);
+            graphics.fill(mark.x(), mark.y(), mark.x() + mark.w(), mark.y() + mark.h(), 0xFF1C2430);
+            graphics.renderOutline(mark.x(), mark.y(), mark.w(), mark.h(), lineColor);
+            graphics.drawCenteredString(minecraft.font, wait.reason().warns() ? "!" : "\u2026", mark.x() + mark.w() / 2, mark.y() + 2, lineColor);
+            if (mark.over(mouseX, mouseY)) {
+                return List.of(why);
+            }
+        }
         if (spot.onLine() && bar != null) {
             graphics.fill(bar.x() - 2, spot.y() - 2, bar.x() + bar.w() + 2, spot.y() + spot.h() + 2, PANEL);
             graphics.renderOutline(bar.x() - 2, spot.y() - 2, bar.w() + 4, spot.h() + 4, role);
             if (line != null) {
+                // A line too long for its place slides, and is given in full to the mouse.
                 int textX = spot.x() + spot.w() + 4;
-                String text = minecraft.font.plainSubstrByWidth(line.getString(), bar.x() + bar.w() - textX);
-                graphics.drawString(minecraft.font, text, textX, spot.y() + 2, 0xFFD8E4F0, false);
+                int room = bar.x() + bar.w() - 2 - textX;
+                Marquee.draw(graphics, minecraft.font, line, textX, spot.y() + 2, room, lineColor, net.minecraft.Util.getMillis());
+                if ((why != null || Marquee.moves(minecraft.font, line, room)) && mouseX >= textX && mouseX < textX + room && mouseY >= spot.y() && mouseY < spot.y() + spot.h()) {
+                    return List.of(why != null ? why : line);
+                }
             }
         }
         boolean over = spot.over(mouseX, mouseY);
@@ -157,7 +179,8 @@ public final class ChestLabelOverlay {
             return List.of();
         }
         // In the title row there is no line: the tooltip says what the chest takes as well.
-        return line == null || spot.onLine() ? List.of(Component.translatable(takes.tipKey())) : List.of(line, Component.translatable(takes.tipKey()));
+        Component takesLine = tag == null ? null : takesText(tag, takes);
+        return takesLine == null || spot.onLine() && wait == null ? List.of(Component.translatable(takes.tipKey())) : List.of(takesLine, Component.translatable(takes.tipKey()));
     }
 
     /** What the chest takes, in a line: "Filter: anything", "Filter: all ingots, not Gold Ingot", "Wants: 64 Torch". */
@@ -284,6 +307,15 @@ public final class ChestLabelOverlay {
             }
             name.setTextColor(ChestLabel.textColor(label.color(), role & 0xFFFFFF) & 0xFFFFFF);
             name.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
+            // A name, or the hint for one, that is too long for the field slides while it is not being typed.
+            Component nameText = name.getValue().isEmpty() ? Component.translatable("menu.wrights.label_name_hint") : Component.literal(name.getValue());
+            int inner = bar.nameWidth() - 10;
+            boolean slides = !name.isFocused() && Marquee.moves(minecraft.font, nameText, inner);
+            if (slides) {
+                graphics.fill(bar.nameX() + 2, bar.y() + 2, bar.nameX() + bar.nameWidth() - 2, bar.y() + ChestLabelBar.HEIGHT - 2, 0xFF000000);
+                Marquee.draw(graphics, minecraft.font, nameText, bar.nameX() + 5, bar.y() + (ChestLabelBar.HEIGHT - 8) / 2, inner,
+                        name.getValue().isEmpty() ? 0xFF707070 : ChestLabel.textColor(label.color(), role & 0xFFFFFF) | 0xFF000000, net.minecraft.Util.getMillis());
+            }
             sort(graphics, bar.sortX(), bar.y() + 1, hover.part() == Part.SORT);
             mode(graphics, bar.modeX(), bar.y() + 1, hover.part() == Part.MODE, label.sort());
             button(graphics, bar.colorX(), bar.y() + 1, hover.part() == Part.COLOR, ChestLabel.textColor(label.color(), role & 0xFFFFFF));
@@ -295,6 +327,7 @@ public final class ChestLabelOverlay {
                         Component.translatable("menu.wrights.chest_sort_" + label.sort().next().id()));
                 case COLOR -> Component.translatable("menu.wrights.label_color_tip");
                 case GLOW -> Component.translatable(label.glow() ? "menu.wrights.label_glow_on_tip" : "menu.wrights.label_glow_off_tip");
+                case NAME -> slides ? nameText : null;
                 default -> null;
             };
         }
