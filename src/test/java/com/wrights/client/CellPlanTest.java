@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 /** The four arms of the Advanced Assembler, for every wright it builds or takes up a tier and at both speeds. */
 class CellPlanTest {
     private static final int STEPS = 6000;
+    private static final float DECK = 5.3F;
 
     @BeforeAll
     static void loadMeshes() throws Exception {
@@ -191,6 +192,113 @@ class CellPlanTest {
             }
         });
         none(crossed);
+    }
+
+    private static List<Vector3f[]> wright(CellPlan plan) {
+        try {
+            DroneDraw draw = new DroneDraw(0);
+            CellDraw.onWright(draw, new PoseStack(), plan, 1F, false, 0, 0);
+            return new ArrayList<>(ArmReachTest.triangles(draw));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** {minX, minY, minZ, maxX, maxY, maxZ} of a finished wright there. */
+    private static float[] box(CellPlan plan, Matrix4f at) {
+        float[] box = {99F, 99F, 99F, -99F, -99F, -99F};
+        for (Vector3f[] triangle : wright(plan)) {
+            for (int i = 0; i < 3; i++) {
+                Vector3f corner = at.transformPosition(new Vector3f(triangle[i]));
+                for (int axis = 0; axis < 3; axis++) {
+                    box[axis] = Math.min(box[axis], corner.get(axis));
+                    box[axis + 3] = Math.max(box[axis + 3], corner.get(axis));
+                }
+            }
+        }
+        return box;
+    }
+
+    private static boolean meet(float[] a, float[] b) {
+        return a[0] < b[3] && b[0] < a[3] && a[1] < b[4] && b[1] < a[4] && a[2] < b[5] && b[2] < a[5];
+    }
+
+    /** How near a link comes to a box, or 0 inside it. */
+    private static float gap(Vector3f from, Vector3f to, float[] box) {
+        float least = Float.MAX_VALUE;
+        for (int i = 0; i <= 16; i++) {
+            Vector3f p = new Vector3f(from).lerp(to, i / 16F);
+            Vector3f near = new Vector3f(Math.clamp(p.x, box[0], box[3]), Math.clamp(p.y, box[1], box[4]), Math.clamp(p.z, box[2], box[5]));
+            least = Math.min(least, p.distance(near));
+        }
+        return least;
+    }
+
+    private static float[] itemBox(Matrix4f at) {
+        Vector3f middle = at.getTranslation(new Vector3f());
+        // An item is five pixels wide and lies flat.
+        float half = 2.5F * at.m11();
+        return new float[] {middle.x - half, middle.y - 0.2F, middle.z - half, middle.x + half, middle.y + 0.2F, middle.z + half};
+    }
+
+    /** What is finished lies on the deck, inside the block, and no arm goes through it whatever it is doing. */
+    @Test
+    void whatRestsOnTheBenchIsClearOfTheArms() {
+        TreeMap<String, Float> close = new TreeMap<>();
+        float[] component = itemBox(CellPlan.laid(0F));
+        List<float[]> resting = new ArrayList<>(List.of(component));
+        every((name, plan) -> {
+            float[] box = box(plan, CellPlan.resting(0F));
+            String at = name + " rests at " + java.util.Arrays.toString(box);
+            if (box[0] < 0F || box[2] < 0F || box[3] > 16F || box[5] > 16F || box[1] < DECK || box[1] > DECK + 0.5F || meet(box, component)) {
+                close.put(at, box[1]);
+            }
+            resting.add(box);
+            assertTrue(CellPlan.resting(1F).equals(CellPlan.matrix(CellPlan.ON_ITS_FEET), 0.001F), name + " jumps when it comes to work");
+        });
+        BiConsumer<String, CellPlan> clear = (name, plan) -> {
+            for (int s = 0; s <= 400; s++) {
+                for (int arm = 0; arm < 4; arm++) {
+                    Vector3f[] joints = joints(plan, arm, s / 400F);
+                    for (int link = 0; link < 3; link++) {
+                        for (float[] box : resting) {
+                            float gap = gap(joints[link], joints[link + 1], box);
+                            if (gap < (link == 2 ? 0.35F : 0.5F)) {
+                                close.merge(name + " arm " + (arm + 1) + "." + link + (box == component ? " and the component" : " and the wright"), gap, Math::min);
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        every(clear);
+        everyComponent(clear);
+        none(close);
+    }
+
+    /** On its way between the two places it goes round the arms, which wait over their feet, and over the component. */
+    @Test
+    void theWayAsideIsFree() {
+        TreeMap<String, Float> close = new TreeMap<>();
+        every((name, plan) -> {
+            for (int s = 0; s <= 40; s++) {
+                float share = s / 40F;
+                float[] box = box(plan, CellPlan.resting(share));
+                if (meet(box, itemBox(CellPlan.laid(0F)))) {
+                    close.merge(name + " and the component at " + share, 0F, Math::min);
+                }
+                for (int arm = 0; arm < 4; arm++) {
+                    Vector3f[] joints = joints(plan, arm, 1F);
+                    for (int link = 0; link < 3; link++) {
+                        float gap = gap(joints[link], joints[link + 1], box);
+                        if (gap < 0.35F) {
+                            close.merge(name + " arm " + (arm + 1) + "." + link + " at " + share, gap, Math::min);
+                        }
+                    }
+                }
+            }
+        });
+        none(close);
     }
 
     /** The middles of two links never come closer than the links are thick. */

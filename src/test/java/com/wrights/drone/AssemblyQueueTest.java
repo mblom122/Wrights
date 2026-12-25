@@ -50,4 +50,26 @@ class AssemblyQueueTest {
         assertNull(queue.cancel(order.id()));
         assertEquals(0, queue.size());
     }
+
+    /** One goes up a tier at a time, and keeps its place at the front between them. */
+    @Test
+    void anOrderKnowsHowFarItGoes() {
+        Order one = order(2);
+        assertTrue(one.goal() == 2 && one.last(), "Without a goal it stops at its target");
+        Order far = new Order(UUID.randomUUID(), null, null, 1, null, AssemblyQueue.From.PLAYER, 5);
+        assertFalse(far.last());
+        assertEquals(4, new Order(UUID.randomUUID(), null, null, 4, null, AssemblyQueue.From.PLAYER, 0).goal(), "It never stops before its next step");
+    }
+
+    @Test
+    void theOneThatWaitsComesFirst() {
+        AssemblyQueue queue = new AssemblyQueue();
+        for (int i = 0; i < AssemblyQueue.MAX; i++) {
+            queue.add(order(1));
+        }
+        Order begun = order(2);
+        queue.addFirst(begun);
+        assertSame(begun, queue.orders().getFirst(), "It is never lost, not even in a full line");
+        assertEquals(AssemblyQueue.MAX + 1, queue.size());
+    }
 }

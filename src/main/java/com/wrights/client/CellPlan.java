@@ -109,6 +109,16 @@ final class CellPlan {
     /** Built from this mesh; another one means that resources were reloaded. */
     private final DroneMesh body;
 
+    /** Where a finished wright rests, on the free corner of the deck in front, with its feet on it. Smaller than at work, so the arms get by. */
+    private static final Vector3f REST = new Vector3f(12.7F, 6.2F, 13.2F);
+    private static final float REST_SCALE = 0.25F;
+    private static final float REST_YAW = 25.0F;
+    /** On its way there it goes round the second arm and over what lies in front. */
+    private static final Vector3f ROUND = new Vector3f(8.6F, 9.6F, 14.4F);
+    /** Where a finished component is laid, beside it. */
+    private static final Vector3f LAID = new Vector3f(8.0F, 5.65F, 13.4F);
+    private static final float LAID_SCALE = 0.55F;
+
     /** What an arm takes to get out of the way. */
     private final float away;
 
@@ -259,6 +269,18 @@ final class CellPlan {
     static Matrix4f matrix(AssemblyPlan.Turn turn) {
         return new Matrix4f().translate(MIDDLE.x, MIDDLE.y + turn.lift() * LIFT, MIDDLE.z).rotateY((float) Math.toRadians(YAW))
                 .rotateZ((float) Math.PI * turn.over()).scale(SCALE).translate(-AXIS.x, -AXIS.y, -AXIS.z);
+    }
+
+    /** The same for a wright between where it rests on the deck, at 0, and where it is worked on, at 1. */
+    static Matrix4f resting(float share) {
+        Vector3f at = new Vector3f(REST).lerp(ROUND, share).lerp(new Vector3f(ROUND).lerp(MIDDLE, share), share);
+        return new Matrix4f().translate(at).rotateY((float) Math.toRadians(REST_YAW + CellArm.near(YAW - REST_YAW) * share))
+                .scale(REST_SCALE + (SCALE - REST_SCALE) * share).translate(-AXIS.x, -AXIS.y, -AXIS.z);
+    }
+
+    /** Where the middle of a component is between where it is laid, at 0, and where it was made, at 1, and how big it is. */
+    static Matrix4f laid(float share) {
+        return new Matrix4f().translate(new Vector3f(LAID).lerp(new Vector3f(MIDDLE.x, LIES, MIDDLE.z), share)).scale(LAID_SCALE + (1.0F - LAID_SCALE) * share);
     }
 
     AssemblyPlan.Turn turn(float progress) {

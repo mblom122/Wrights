@@ -21,9 +21,9 @@ final class CellCues {
         ARM(0.25F, 8),
         /** A hand begins to weld. */
         WELD(0.18F, 10),
-        /** A wright comes down from the ring, or it or a component goes up. */
+        /** A wright comes down from the ring or goes up through it. */
         TELEPORT(0.3F, 0),
-        /** What was made is gone from the plate. */
+        /** What was made is gone from the middle. */
         DONE(0.4F, 0);
 
         final float volume;
@@ -41,33 +41,40 @@ final class CellCues {
     }
 
     private static final float START = -1.0F;
-    /** When in its way out the wright or component is through the ring. */
+    /** When in its way out the wright or component is through the ring, or laid aside. */
     private static final float GONE = 1.0F - AdvancedAssemblerRenderer.READY;
 
     private Mode mode;
     @Nullable
     private UUID job;
+    /** The tier it is at. A wright that goes up several is worked on again without having been away. */
+    private int step;
     /** How far this mode was when last heard. The server may set it back a little; nothing is played twice for that. */
     private float heard;
     private final Map<Cue, Long> last = new EnumMap<>(Cue.class);
 
     /** For a block that came into earshot like this. What it did before is not heard. */
-    CellCues(Mode mode, @Nullable UUID job, float progress) {
+    CellCues(Mode mode, @Nullable UUID job, int step, float progress) {
         this.mode = mode;
         this.job = job;
+        this.step = step;
         this.heard = progress;
     }
 
-    /** @param plan the arms' plan for the job, or null at rest or while the models load */
-    Heard tick(long tick, Mode mode, @Nullable UUID job, float progress, boolean component, @Nullable CellPlan plan) {
+    /**
+     * @param ring whether it comes or goes through the ring
+     * @param plan the arms' plan for the job, or null at rest or while the models load
+     */
+    Heard tick(long tick, Mode mode, @Nullable UUID job, int step, float progress, boolean ring, @Nullable CellPlan plan) {
         boolean other = !Objects.equals(job, this.job);
         boolean stopped = other && this.job != null && this.mode != Mode.LEAVING;
-        if (other || mode != this.mode) {
+        if (other || mode != this.mode || step != this.step) {
             heard = START;
         }
         this.mode = mode;
         this.job = job;
-        Set<Cue> cues = between(mode, component, plan, heard, progress);
+        this.step = step;
+        Set<Cue> cues = between(mode, ring, plan, heard, progress);
         heard = Math.max(heard, progress);
         cues.removeIf(cue -> last.containsKey(cue) && tick - last.get(cue) < cue.gap);
         cues.forEach(cue -> last.put(cue, tick));
@@ -75,13 +82,13 @@ final class CellCues {
     }
 
     /** Each kind at most once, however far the work came. */
-    static Set<Cue> between(Mode mode, boolean component, @Nullable CellPlan plan, float before, float now) {
+    static Set<Cue> between(Mode mode, boolean ring, @Nullable CellPlan plan, float before, float now) {
         Set<Cue> cues = EnumSet.noneOf(Cue.class);
         switch (mode) {
             case IDLE -> { }
             case ARRIVING -> {
                 add(cues, Cue.ARM, 0.0F, before, now);
-                if (!component) {
+                if (ring) {
                     add(cues, Cue.TELEPORT, AdvancedAssemblerRenderer.READY, before, now);
                 }
             }
@@ -92,7 +99,9 @@ final class CellCues {
                 }
             }
             case LEAVING -> {
-                add(cues, Cue.TELEPORT, 0.0F, before, now);
+                if (ring) {
+                    add(cues, Cue.TELEPORT, 0.0F, before, now);
+                }
                 add(cues, Cue.DONE, GONE, before, now);
                 add(cues, Cue.ARM, GONE, before, now);
             }

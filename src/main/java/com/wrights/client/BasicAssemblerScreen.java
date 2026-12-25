@@ -38,11 +38,10 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
     private static final int READY = 0xFF6BE38A;
     private static final int YELLOW = 0xFFFFC83D;
 
-    private static final int TAB_X = 108;
+    static final int[] TAB_X = {92, 129};
     private static final int TAB_Y = 5;
-    private static final int TAB_W = 36;
+    static final int[] TAB_W = {34, 60};
     private static final int TAB_H = 13;
-    private static final int TAB_STEP = 40;
     private static final int SHELF_X = 10;
     private static final int SHELF_Y = 23;
     private static final int SHELF_W = 98;
@@ -108,13 +107,13 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
                     slot.index == BasicAssemblerBlockEntity.RESULT ? HoloStyle.CYAN
                             : slot.index < BasicAssemblerBlockEntity.RESULT ? HoloStyle.EDGE : HoloStyle.INNER_EDGE);
         }
-        draw.text(title, leftPos + 12, topPos + 8, TAB_X - 16, 1F, HoloStyle.TEXT);
+        draw.text(title, leftPos + 12, topPos + 8, TAB_X[0] - 16, 1F, HoloStyle.TEXT);
         for (int i = 0; i < 2; i++) {
             boolean on = menu.makePage() == (i == 1);
-            float x = leftPos + TAB_X + i * TAB_STEP;
-            draw.framed(x, topPos + TAB_Y, TAB_W, TAB_H, 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
+            float x = leftPos + TAB_X[i];
+            draw.framed(x, topPos + TAB_Y, TAB_W[i], TAB_H, 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
                     on ? HoloStyle.CYAN : overTab(i, mouseX, mouseY) ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
-            draw.centered(make(i == 0 ? "tab_build" : "tab_make"), x + TAB_W / 2F, topPos + TAB_Y + 3, TAB_W - 6, 0.9F, on ? HoloStyle.TEXT : HoloStyle.MUTED);
+            draw.centered(make(i == 0 ? "tab_build" : "tab_make"), x + TAB_W[i] / 2F, topPos + TAB_Y + 3, TAB_W[i] - 6, 0.9F, on ? HoloStyle.TEXT : HoloStyle.MUTED);
         }
         if (menu.makePage()) {
             makePage(graphics, draw, mouseX, mouseY);
@@ -322,7 +321,7 @@ public class BasicAssemblerScreen extends PixelContainerScreen<BasicAssemblerMen
     }
 
     private boolean overTab(int tab, double mouseX, double mouseY) {
-        return within(mouseX, mouseY, TAB_X + tab * TAB_STEP, TAB_Y, TAB_W, TAB_H);
+        return within(mouseX, mouseY, TAB_X[tab], TAB_Y, TAB_W[tab], TAB_H);
     }
 
     private boolean overPicture(double mouseX, double mouseY) {

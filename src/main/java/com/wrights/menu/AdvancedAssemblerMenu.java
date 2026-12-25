@@ -50,9 +50,13 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     public static final int SUPPLY_X = 17;
     public static final int SUPPLY_Y = 94;
     public static final int SUPPLY_PAGE = 18;
-    public static final int WRIGHT_Y = 131;
-    public static final int WRIGHT_X = 8;
+    /** The wright to upgrade and the finished ones, on the first page. */
+    public static final int WRIGHT_X = 56;
+    public static final int WRIGHT_Y = 46;
+    public static final int DONE_X = 105;
+    /** What else is finished, with the parts and materials. */
     public static final int OUT_X = 98;
+    public static final int OUT_Y = 131;
     public static final int INV_X = 17;
     public static final int INV_Y = 152;
     public static final int HOTBAR_Y = 210;
@@ -108,8 +112,13 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
     private final List<AssemblerRecipe> recipes;
     /** Of each recipe what is kept in stock, on the server. */
     private List<Kept> kept = List.of();
-    /** Client side: whether the slots are on screen, and which page of the materials. */
-    private boolean slotsShown = true;
+    /** Which slots are on screen: the parts and materials with the player's own, only the wrights, or none. */
+    public enum Shown {
+        PARTS, WRIGHTS, NONE
+    }
+
+    /** Client side: which slots are on screen, and which page of the materials. */
+    private Shown shown = Shown.PARTS;
     private int supplyPage;
 
     /** Client side. */
@@ -152,7 +161,14 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             });
         }
         for (int i = 0; i < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; i++) {
-            addSlot(new Paged(wrights, i, i == 0 ? WRIGHT_X : OUT_X + (i - 1) * 18, WRIGHT_Y));
+            boolean wright = i < AdvancedAssemblerBlockEntity.GOODS;
+            addSlot(new Paged(wrights, i, i == 0 ? WRIGHT_X : wright ? DONE_X + (i - AdvancedAssemblerBlockEntity.OUT) * 18 : OUT_X + (i - AdvancedAssemblerBlockEntity.GOODS) * 18,
+                    wright ? WRIGHT_Y : OUT_Y) {
+                @Override
+                public boolean isActive() {
+                    return shown == (wright ? Shown.WRIGHTS : Shown.PARTS);
+                }
+            });
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -185,7 +201,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean isActive() {
-            return slotsShown;
+            return shown == Shown.PARTS;
         }
     }
 
@@ -196,12 +212,12 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
 
         @Override
         public boolean isActive() {
-            return slotsShown;
+            return shown == Shown.PARTS;
         }
     }
 
-    public void showSlots(boolean shown) {
-        slotsShown = shown;
+    public void show(Shown shown) {
+        this.shown = shown;
     }
 
     public int supplyPages() {
@@ -234,7 +250,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             @Override
             public int get(int index) {
                 if (index < DATA_ENERGY) {
-                    ResearchNode node = assembler.missingResearch(index - DATA_LOCKED + 1);
+                    ResearchNode node = assembler.missingResearch(index - DATA_LOCKED + 1, viewer);
                     return node == null ? 0 : node.ordinal() + 1;
                 }
                 if (index < DATA_PERCENT) {
@@ -332,7 +348,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return new Kept(data.get(at), data.get(at + 1), all[Math.clamp(data.get(at + 2), 0, all.length - 1)], lacks < 0 || lacks >= items.size() ? null : items.get(lacks));
     }
 
-    /** The project missing before that tier can be made, or null. */
+    /** The project missing before that tier can be made from the wright it would start from, or null. */
     @Nullable
     public ResearchNode missingResearch(int tier) {
         return ResearchNode.at(data.get(DATA_LOCKED + tier - 1) - 1);
@@ -419,6 +435,11 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return KEEP + index * 4 + (more ? 1 : 0) + (many ? 2 : 0);
     }
 
+    /** The slot of the menu for one of {@link #wrights}. */
+    public static int wrightSlot(int slot) {
+        return WRIGHTS + slot;
+    }
+
     public static int cancelJob() {
         return CANCEL_JOB;
     }
@@ -471,7 +492,7 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
             return set;
         }
         if (id < CANCEL_JOB) {
-            return assembler.order(id / AssemblyQueue.MAX + 1, id % AssemblyQueue.MAX + 1) > 0;
+            return assembler.order(id / AssemblyQueue.MAX + 1, id % AssemblyQueue.MAX + 1, player) > 0;
         }
         if (id == CANCEL_JOB) {
             return assembler.job() != null && assembler.cancel(assembler.job().id());

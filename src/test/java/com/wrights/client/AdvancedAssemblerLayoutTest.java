@@ -50,15 +50,22 @@ class AdvancedAssemblerLayoutTest {
                 int tip = Math.min(at.keepTip(count) - 12, size[1] - 62 - 3) - 4;
                 assertTrue(tip >= at.keepMore(count).bottom(), on + ": the help hides the number and the buttons");
             }
-            build.add(at.view());
-            assertTrue(at.view().h() >= 40, on + " leaves no room for the wright");
-            assertTrue(at.below().bottom() <= at.view().bottom() + 3, on);
+            build.addAll(List.of(at.wrights(), at.wright(), at.starts()));
+            assertTrue(at.wright().h() >= 38, on + " leaves no room for the wright: " + at.wright());
+            assertTrue(at.below().bottom() <= at.starts().y() && at.below().h() >= 38, on + " leaves no room for what it starts from: " + at.below());
+            assertTrue(at.starts().bottom() <= at.tile(0).y(), on);
+            // The slots stand in their row, with the names of both kinds before them.
+            Area row = at.wrights();
+            for (int x : new int[] {AdvancedAssemblerMenu.WRIGHT_X, AdvancedAssemblerMenu.DONE_X, AdvancedAssemblerMenu.DONE_X + 4 * 18}) {
+                Area slot = new Area(at.middle() + x - 1, p.y() + AdvancedAssemblerMenu.WRIGHT_Y - 1, 18, 18);
+                assertTrue(slot.y() >= row.y() && slot.bottom() <= row.bottom() && slot.right() <= row.right(), on + " " + slot + " in " + row);
+            }
+            assertTrue(AdvancedAssemblerMenu.WRIGHT_X >= 50 && AdvancedAssemblerMenu.DONE_X - AdvancedAssemblerMenu.WRIGHT_X >= 18 + 25, "No room for the names");
             for (int slot = 0; slot < 20; slot++) {
                 parts.add(new Area(at.middle() + AdvancedAssemblerMenu.stockX(slot) - 1, p.y() + AdvancedAssemblerMenu.stockY(slot) - 1, 18, 18));
             }
             parts.add(new Area(at.middle() + AdvancedAssemblerMenu.SUPPLY_X - 1, p.y() + AdvancedAssemblerMenu.SUPPLY_Y - 1, 162, 36));
-            parts.add(new Area(at.middle() + AdvancedAssemblerMenu.WRIGHT_X - 1, p.y() + AdvancedAssemblerMenu.WRIGHT_Y - 1, 18, 18));
-            parts.add(new Area(at.middle() + AdvancedAssemblerMenu.OUT_X - 1, p.y() + AdvancedAssemblerMenu.WRIGHT_Y - 1, 90, 18));
+            parts.add(new Area(at.middle() + AdvancedAssemblerMenu.OUT_X - 1, p.y() + AdvancedAssemblerMenu.OUT_Y - 1, 90, 18));
             parts.add(new Area(at.middle() + AdvancedAssemblerMenu.INV_X - 1, p.y() + AdvancedAssemblerMenu.INV_Y - 1, 162, 54));
             parts.add(new Area(at.middle() + AdvancedAssemblerMenu.INV_X - 1, p.y() + AdvancedAssemblerMenu.HOTBAR_Y - 1, 162, 18));
             apart(on, p, build);

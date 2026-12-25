@@ -412,7 +412,7 @@ public final class WrightsGameTestsKeepStock {
             run(assembler, whole() + 25);
             helper.assertTrue(holds(assembler, module) == 1 && why(assembler, module) == Why.FULL, "The order was not made, or " + why(assembler, module));
             assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.WRIGHT_SLOTS - 1, ItemStack.EMPTY);
-            assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.OUT, ItemStack.EMPTY);
+            assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.GOODS, ItemStack.EMPTY);
             jobs(helper, assembler, 2);
             helper.assertTrue(holds(assembler, module) == 1, "It did not go on when there was room");
         });

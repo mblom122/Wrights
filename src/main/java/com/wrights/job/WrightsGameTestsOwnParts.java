@@ -223,7 +223,7 @@ public final class WrightsGameTestsOwnParts {
             feed(helper, assembler, Items.IRON_INGOT, 8);
             run(assembler, 25);
             helper.assertTrue(makes(assembler, ModItems.PLATINGS.get(1).get(), true) && holds(assembler, Items.IRON_INGOT) == 8, "It does not use the other iron: " + assembler.job());
-            assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.OUT, ItemStack.EMPTY);
+            assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.GOODS, ItemStack.EMPTY);
             run(assembler, 2 * whole());
             helper.assertTrue(holds(assembler, ModItems.LIFT_COIL.get()) == 6, "The order was not made when there was room");
         });

@@ -26,6 +26,9 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
     static final int QUEUE_HEAD = 15;
     static final int KEEP_H = 27;
     static final int KEEP_HINT_H = 9;
+    /** The row of wright slots over the picture on the Build page. */
+    static final int WRIGHTS_H = 21;
+    static final int STARTS_H = 10;
 
     record Area(int x, int y, int w, int h) {
         boolean has(double px, double py) {
@@ -88,7 +91,7 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
         return tiles <= 4 ? view : new Area(view.x, view.y, view.w, view.h - (2 * LOW_TILE_H + 2 - TILE_H));
     }
 
-    /** Under the ingredients on the Make page: how many are kept in stock. */
+    /** Under the ingredients on the Components page: how many are kept in stock. */
     Area keep(int count) {
         return new Area(middle, statusY - 3 - (keepsHint(count) ? KEEP_HINT_H : 0) - KEEP_H, AdvancedAssemblerMenu.WIDTH, KEEP_H);
     }
@@ -102,7 +105,7 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
         return KEEP_H + 3 + (keepsHint(count) ? KEEP_HINT_H : 0) - 2;
     }
 
-    /** {@link #tile(int, int)} on the Make page, above that box. */
+    /** {@link #tile(int, int)} on the Components page, above that box. */
     Area ingredient(int index, int count) {
         Area tile = tile(index, count);
         return new Area(tile.x, tile.y - raised(count), tile.w, tile.h);
@@ -129,9 +132,23 @@ record AdvancedAssemblerLayout(Area panel, int middle, Area tiers, int tierStep,
         return new Area(more.x - 24 - more.w, more.y, more.w, more.h);
     }
 
-    /** The finished wright that an upgrade needs. */
+    /** The wright to upgrade and the finished ones on the Build page. */
+    Area wrights() {
+        return new Area(middle, view.y, view.w, WRIGHTS_H - 1);
+    }
+
+    /** What is left of the view under them. */
+    Area wright() {
+        return new Area(view.x, view.y + WRIGHTS_H, view.w, view.h - WRIGHTS_H - STARTS_H);
+    }
+
+    /** The wright that it starts from, over the line that says where that is. */
     Area below() {
-        return new Area(middle, view.y, 48, 40);
+        return new Area(middle, view.y + WRIGHTS_H, 48, Math.min(40, view.h - WRIGHTS_H - STARTS_H));
+    }
+
+    Area starts() {
+        return new Area(middle, view.bottom() - STARTS_H, view.w, STARTS_H);
     }
 
     Area status() {

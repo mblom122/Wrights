@@ -1,6 +1,8 @@
 package com.wrights.client;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -10,6 +12,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.AdvancedAssemblerBlockEntity;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Kept;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Mode;
+import com.wrights.block.AdvancedAssemblerBlockEntity.Start;
 import com.wrights.block.AdvancedAssemblerBlockEntity.Why;
 import com.wrights.client.AdvancedAssemblerLayout.Area;
 import com.wrights.drone.AssemblyQueue;
@@ -31,9 +34,11 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 /** The Advanced Assembler's screen: the tiers, the wright to build with its parts, the stock, and the queue. */
 public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemblerMenu> implements JeiPreview {
@@ -66,12 +71,15 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     private int scroll;
     private boolean lab;
     private int looked;
+    /** Found once a tick. */
+    @Nullable
+    private Way way;
 
     public AdvancedAssemblerScreen(AdvancedAssemblerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = AdvancedAssemblerMenu.WIDTH;
         this.imageHeight = AdvancedAssemblerMenu.HEIGHT;
-        menu.showSlots(false);
+        menu.show(AdvancedAssemblerMenu.Shown.WRIGHTS);
         component = RecipeShelf.of(menu.recipes(), imageWidth, 0).first();
         // Begins at what the wright in the slot can become.
         int target = AdvancedAssemblerBlockEntity.targetOf(menu.wrights().getStackInSlot(0));
@@ -93,6 +101,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     @Override
     protected void containerTick() {
         super.containerTick();
+        way = null;
         if (++looked % LAB_TICKS == 0) {
             lab = AdvancedAssemblerMenu.lab(minecraft.player) != null;
         }
@@ -124,8 +133,95 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         return assembler == null ? List.of() : assembler.orders();
     }
 
-    private int bodies() {
-        return AdvancedAssemblerBlockEntity.bodies(menu.wrights(), tier);
+    /** How many more go in line. */
+    private int room() {
+        AdvancedAssemblerBlockEntity assembler = assembler();
+        return Math.max(0, AssemblyQueue.MAX - (assembler == null ? 0 : assembler.places()));
+    }
+
+    /**
+     * One tier on the way to the chosen one.
+     *
+     * @param needs its parts
+     * @param lacks those there are too few of, and how many
+     * @param gone those of them that nothing can make either
+     */
+    private record WayStep(int tier, Map<Item, Integer> needs, Map<Item, Integer> lacks, Map<Item, Integer> gone) {
+    }
+
+    /**
+     * How the chosen number of wrights gets to the chosen tier.
+     *
+     * @param starts what each of them starts from
+     * @param steps all their steps, one wright after the other
+     * @param made whether the assembler makes some of the parts itself
+     */
+    private record Way(int tier, int count, List<Start> starts, List<WayStep> steps, boolean made) {
+        /** The first step that lacks something, or that lacks what nothing can make. */
+        @Nullable
+        WayStep lacking(boolean gone) {
+            return steps.stream().filter(step -> !(gone ? step.gone : step.lacks).isEmpty()).findFirst().orElse(null);
+        }
+
+        /** The same of the last step of each wright, for the tiles. */
+        int sum(java.util.function.Function<WayStep, Map<Item, Integer>> of, Item item) {
+            return steps.stream().filter(step -> step.tier == tier).mapToInt(step -> of.apply(step).getOrDefault(item, 0)).sum();
+        }
+    }
+
+    private Way way() {
+        int wanted = Math.max(1, count);
+        if (way == null || way.tier != tier || way.count != wanted) {
+            way = way(wanted);
+        }
+        return way;
+    }
+
+    /** What the assembler will do with the order, found in the same way: each wright is chosen anew, and old parts are used in later steps. */
+    private Way way(int wanted) {
+        ItemStackHandler wrights = new ItemStackHandler(AdvancedAssemblerBlockEntity.WRIGHT_SLOTS);
+        for (int slot = 0; slot < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; slot++) {
+            wrights.setStackInSlot(slot, menu.wrights().getStackInSlot(slot).copy());
+        }
+        List<ItemStack> bag = new ArrayList<>();
+        for (int slot = 0; slot < AdvancedAssemblerBlockEntity.BAG; slot++) {
+            bag.add(minecraft.player.getInventory().getItem(slot).copy());
+        }
+        ComponentPlan plan = new ComponentPlan(open(null), menu::have, this::craftable, item -> false);
+        List<Start> starts = new ArrayList<>();
+        List<WayStep> steps = new ArrayList<>();
+        Map<Item, Integer> used = new HashMap<>();
+        boolean made = false;
+        for (int i = 0; i < wanted; i++) {
+            Start start = AdvancedAssemblerBlockEntity.start(wrights, bag::get, tier);
+            starts.add(start);
+            switch (start.place()) {
+                case SLOT, FINISHED -> wrights.extractItem(start.slot(), 1, false);
+                case INVENTORY -> bag.get(start.slot()).shrink(1);
+                case NEW -> {
+                }
+            }
+            for (Order step : start.order(tier).steps()) {
+                Map<Item, Integer> lacks = new LinkedHashMap<>();
+                Map<Item, Integer> gone = new LinkedHashMap<>();
+                for (Map.Entry<Item, Integer> each : step.wants().entrySet()) {
+                    Item item = each.getKey();
+                    int here = Math.max(0, menu.have(item) - used.merge(item, each.getValue(), Integer::sum) + each.getValue());
+                    if (here < each.getValue()) {
+                        lacks.put(item, each.getValue() - here);
+                    }
+                    ComponentPlan.Source source = plan.want(item, each.getValue());
+                    made |= source.made() > 0;
+                    if (source.lacking() > 0) {
+                        gone.put(item, source.lacking());
+                    }
+                }
+                steps.add(new WayStep(step.target(), step.wants(), lacks, gone));
+                plan.comesOff(step.returns());
+            }
+            plan.nextWright();
+        }
+        return new Way(tier, wanted, starts, steps, made);
     }
 
     private List<AssemblerRecipe> recipes() {
@@ -160,46 +256,18 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         return menu.networkOnline() && menu.craftable(item);
     }
 
-    /** Where the parts of the chosen tier come from, by {@link PartSlot}. */
-    private ComponentPlan.Source[] sources() {
-        ComponentPlan plan = new ComponentPlan(open(null), menu::have, this::craftable, item -> false);
-        int[] needs = needs();
-        ComponentPlan.Source[] out = new ComponentPlan.Source[needs.length];
-        for (PartSlot part : PartSlot.UPGRADE_ORDER) {
-            out[part.ordinal()] = plan.want(part.item(tier), needs[part.ordinal()]);
-        }
-        return out;
-    }
-
     /** The most that can be ordered now. */
     private int most() {
         AssemblerRecipe making = making();
         if (making != null) {
-            int room = AssemblyQueue.MAX - orders().size();
+            int room = room();
             int most = 0;
             while (most < room && plan(making, most + 1).orders().size() <= room) {
                 most++;
             }
             return most;
         }
-        return Math.min(bodies(), AssemblyQueue.MAX - orders().size());
-    }
-
-    private int[] needs() {
-        return AdvancedAssemblerBlockEntity.needs(menu.wrights(), tier);
-    }
-
-    /** The first part type there is too little of, or that also nothing can make, or null. */
-    @Nullable
-    private PartSlot lacks(boolean nowhere) {
-        int[] needs = needs();
-        ComponentPlan.Source[] sources = nowhere ? sources() : null;
-        for (PartSlot part : TILES) {
-            if (nowhere ? sources[part.ordinal()].lacking() > 0 : menu.have(part, tier) < needs[part.ordinal()]) {
-                return part;
-            }
-        }
-        return null;
+        return room();
     }
 
     private boolean ready() {
@@ -207,7 +275,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (making != null) {
             return menu.mine() && menu.missingComponent(component) == null && most() > 0 && plan(making, count).lacks().isEmpty();
         }
-        return menu.mine() && menu.missingResearch(tier) == null && most() > 0 && lacks(true) == null;
+        return menu.mine() && menu.missingResearch(tier) == null && most() > 0 && way().lacking(true) == null;
     }
 
     private String network() {
@@ -424,27 +492,76 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private void build(HoloDraw draw, int mouseX, int mouseY) {
-        Area v = at.view();
+        Area row = at.wrights();
+        draw.text(text("to_upgrade"), row.x(), row.y() + 6, AdvancedAssemblerMenu.WRIGHT_X - 5, 1F, HoloStyle.MUTED);
+        draw.text(text("out"), leftPos + AdvancedAssemblerMenu.WRIGHT_X + 21, row.y() + 6, AdvancedAssemblerMenu.DONE_X - AdvancedAssemblerMenu.WRIGHT_X - 25, 1F, CYAN);
+        slots(draw);
+        Way way = way();
+        Start start = way.starts.getFirst();
+        Area v = at.wright();
         float x = v.x() + v.w() / 2F + (tier > WrightTier.SCOUT ? 14 : 0);
         float y = v.y() + v.h() / 2F;
         halo(draw, x, y, v.h());
         AgePage.wright(draw.graphics, tier, x, y, Math.min(118, v.h() * 1.35F), LightTexture.FULL_BRIGHT, null);
-        int[] needs = needs();
         if (tier > WrightTier.SCOUT) {
-            tile(draw, at.below(), WrightItem.tierStack(tier - 1), name(tier - 1), bodies(), 1);
+            start(draw, at.below(), start, way);
         }
-        ComponentPlan.Source[] sources = sources();
+        Area line = at.starts();
+        draw.text(starts(way), line.x() + 1, line.y() + 1, line.w() - 2, 1F, HoloStyle.LIGHT_CYAN);
         for (int i = 0; i < TILES.length; i++) {
             PartSlot part = TILES[i];
-            int have = menu.have(part, tier);
-            tile(draw, at.tile(i), new ItemStack(part.item(tier)), text(key(part, tier)), have, needs[part.ordinal()],
-                    have < needs[part.ordinal()] && sources[part.ordinal()].lacking() == 0);
+            Item item = part.item(tier);
+            int need = way.sum(WayStep::needs, item);
+            tile(draw, at.tile(i), new ItemStack(item), text(key(part, tier)), menu.have(part, tier), need, way.sum(WayStep::lacks, item) > 0 && way.sum(WayStep::gone, item) == 0);
         }
         status(draw, mouseX, mouseY);
     }
 
-    private void tile(HoloDraw draw, Area a, ItemStack icon, Component name, int have, int need) {
-        tile(draw, a, icon, name, have, need, false);
+    /** The wright that the first one starts from, and how many tiers it goes through. */
+    private void start(HoloDraw draw, Area a, Start start, Way way) {
+        boolean gone = way.lacking(true) != null;
+        boolean lacks = way.lacking(false) != null;
+        int fill = gone ? LACK_FILL : lacks ? DARK : TEAL;
+        draw.framed(a.x(), a.y(), a.w(), a.h(), 3, fill, fill, gone ? LACK : lacks ? HoloStyle.LIGHT_CYAN : CYAN);
+        boolean fresh = start.wright().isEmpty();
+        float middle = a.x() + a.w() / 2F;
+        draw.item(fresh ? new ItemStack(PartSlot.CHASSIS.item(WrightTier.SCOUT)) : start.wright(), middle, a.y() + 10, 17);
+        draw.centered(fresh ? text("new") : name(start.parts().chassis()), middle, a.bottom() - 20, a.w() - 4, 1F, HoloStyle.TEXT);
+        int steps = start.order(tier).steps().size();
+        draw.centered(steps == 1 ? text("step") : text("steps", steps), middle, a.bottom() - 10, a.w() - 4, 1F, gone ? LACK : lacks ? HoloStyle.LIGHT_CYAN : READY);
+    }
+
+    /** Where the wright comes from that is taken up. */
+    private Component starts(Way way) {
+        Start start = way.starts.getFirst();
+        Component from = switch (start.place()) {
+            case SLOT -> text("starts_slot", name(start.parts().chassis()));
+            case FINISHED -> text("starts_finished", name(start.parts().chassis()));
+            case INVENTORY -> text("starts_inventory", name(start.parts().chassis()));
+            case NEW -> text("starts_new");
+        };
+        return way.count == 1 ? text("starts", from) : text("starts_first", from);
+    }
+
+    /** Every tier on the way, and what is missing for it. */
+    private List<Component> steps(Way way) {
+        List<Component> out = new ArrayList<>(List.of(starts(way)));
+        int first = way.starts.getFirst().order(tier).steps().size();
+        for (WayStep step : way.steps.subList(0, first)) {
+            if (step.lacks.isEmpty()) {
+                out.add(text("step_ready", name(step.tier)).copy().withStyle(net.minecraft.ChatFormatting.GREEN));
+                continue;
+            }
+            boolean gone = !step.gone.isEmpty();
+            net.minecraft.network.chat.MutableComponent names = Component.empty();
+            (gone ? step.gone : step.lacks).forEach((item, count) -> names.append(names.getSiblings().isEmpty() ? "" : ", ").append(count + " ").append(partName(item, step.tier)));
+            out.add(text(gone ? "step_lacks" : "step_comes", name(step.tier), names).copy().withStyle(gone ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.AQUA));
+        }
+        return out;
+    }
+
+    private static Component partName(Item item, int tier) {
+        return item instanceof WrightPartItem part ? text(key(part.slot(), tier)) : item.getDescription();
     }
 
     /** @param comes too little now, but the rest comes by itself */
@@ -481,35 +598,34 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (making != null) {
             return now(making);
         }
-        PartSlot lacks = lacks(false);
-        boolean hard = lacks(true) != null;
+        Way way = way();
+        boolean hard = way.lacking(true) != null;
+        WayStep lacks = way.lacking(hard);
         Component missing = null;
         if (lacks != null) {
-            int short_ = needs()[lacks.ordinal()] - menu.have(lacks, tier);
-            missing = text("missing", short_, name(tier), text(key(lacks, tier)));
+            Map.Entry<Item, Integer> first = (hard ? lacks.gone : lacks.lacks).entrySet().iterator().next();
+            missing = text("missing", first.getValue(), name(lacks.tier), partName(first.getKey(), lacks.tier));
         }
         if (menu.missingResearch(tier) != null) {
             return new Status(WARNING, false, text("locked_title"), missing == null ? text("ready") : missing, text(lab ? "open_research" : "no_lab"), lab);
         }
-        if (bodies() == 0) {
-            return new Status(LACK, true, Component.translatable(com.wrights.drone.AssemblyText.NEED_WRIGHT, name(tier - 1)), text("put_wright"), text("or_send"), false);
-        }
         if (lacks != null && hard) {
-            return new Status(LACK, true, missing, text("put_in"), elsewhere(), false);
+            // A new one lacks the parts of a tier that a finished wright has behind it.
+            boolean lower = tier > WrightTier.SCOUT && lacks.tier < tier;
+            return new Status(LACK, true, missing, text(lower ? "put_in_wright" : "put_in"), lower ? text("or_send") : elsewhere(), false);
         }
-        if (orders().size() >= AssemblyQueue.MAX) {
+        if (room() == 0) {
             return new Status(WARNING, false, text("full"), Component.empty(), Component.empty(), false);
         }
         if (full()) {
             return new Status(WARNING, false, text("room"), Component.empty(), Component.empty(), false);
         }
-        int energy = WrightsConfig.assemblerEnergy(tier);
+        int energy = WrightsConfig.assemblerEnergy(way.steps.getFirst().tier);
         if (menu.energy() < energy) {
             return noEnergy(energy);
         }
         if (lacks != null) {
-            boolean made = java.util.Arrays.stream(sources()).anyMatch(each -> each.made() > 0);
-            return new Status(HoloStyle.LIGHT_CYAN, false, missing, made ? text("makes_rest") : text("ordering", network()), Component.empty(), false);
+            return new Status(HoloStyle.LIGHT_CYAN, false, missing, way.made ? text("makes_rest") : text("ordering", network()), Component.empty(), false);
         }
         return menu.networkOnline() ? new Status(READY, false, text("ready"), text(fromStock() ? "from_stock" : "from_network", network()), text("orders"), false)
                 : new Status(READY, false, text("ready"), text("from_stock"), Component.empty(), false);
@@ -536,7 +652,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             return new Status(WARNING, false, text("locked_title"), missing == null ? text("ready") : missing, text(lab ? "open_research" : "no_lab"), lab);
         }
         if (most() == 0) {
-            return new Status(WARNING, false, text(orders().size() >= AssemblyQueue.MAX ? "full" : "full_first"), Component.empty(), Component.empty(), false);
+            return new Status(WARNING, false, text(room() == 0 ? "full" : "full_first"), Component.empty(), Component.empty(), false);
         }
         List<ItemStack> before = plan.first(making);
         if (missing != null) {
@@ -566,13 +682,9 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
 
     /** Whether the stock has all of it. That is used before anything is fetched. */
     private boolean fromStock() {
-        int[] needs = needs();
-        for (PartSlot part : TILES) {
-            if (menu.inStock(part, tier) < needs[part.ordinal()]) {
-                return false;
-            }
-        }
-        return true;
+        Map<Item, Integer> all = new HashMap<>();
+        way().steps.forEach(step -> step.needs.forEach((item, count) -> all.merge(item, count, Integer::sum)));
+        return all.entrySet().stream().allMatch(each -> menu.inStock(each.getKey()) >= each.getValue());
     }
 
     /** Where the parts of a tile are: in the stock, in the network, or still to be made. */
@@ -588,8 +700,9 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         return out;
     }
 
+    /** Whether there is no room for one more finished wright. */
     private boolean full() {
-        for (int slot = AdvancedAssemblerBlockEntity.OUT; slot < AdvancedAssemblerBlockEntity.WRIGHT_SLOTS; slot++) {
+        for (int slot = AdvancedAssemblerBlockEntity.OUT; slot < AdvancedAssemblerBlockEntity.GOODS; slot++) {
             if (menu.wrights().getStackInSlot(slot).isEmpty()) {
                 return false;
             }
@@ -613,15 +726,19 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
 
     private void stock(HoloDraw draw) {
         draw.text(text("materials"), leftPos + AdvancedAssemblerMenu.SUPPLY_X, topPos + AdvancedAssemblerMenu.SUPPLY_Y - 10, 56, 1F, HoloStyle.MUTED);
-        draw.text(text("finished"), leftPos + AdvancedAssemblerMenu.WRIGHT_X + 20, topPos + AdvancedAssemblerMenu.WRIGHT_Y - 1, 66, 1F, HoloStyle.MUTED);
         float done = Math.min(60, font.width(text("out")));
-        draw.text(text("out"), leftPos + AdvancedAssemblerMenu.OUT_X - 4 - done, topPos + AdvancedAssemblerMenu.WRIGHT_Y + 9, done, 1F, CYAN);
+        draw.text(text("out"), leftPos + AdvancedAssemblerMenu.OUT_X - 4 - done, topPos + AdvancedAssemblerMenu.OUT_Y + 4, done, 1F, CYAN);
         draw.text(text("pipes"), leftPos + AdvancedAssemblerMenu.INV_X + 62, topPos + AdvancedAssemblerMenu.SUPPLY_Y - 9, 100, 0.75F, HoloStyle.MUTED);
         for (int i = 0; menu.supplyPages() > 1 && i < 2; i++) {
             Area a = turn(i);
             boolean more = i == 0 ? menu.supplyPage() > 0 : menu.supplyPage() < menu.supplyPages() - 1;
             draw.centered(Component.literal(i == 0 ? "<" : ">"), a.x() + a.w() / 2F, a.y() + 14, a.w(), 1F, more ? CYAN : HoloStyle.BAR_OFF);
         }
+        slots(draw);
+    }
+
+    /** The frames of the slots on this page, and what the empty ones are for. */
+    private void slots(HoloDraw draw) {
         for (Slot slot : menu.slots) {
             if (!slot.isActive()) {
                 continue;
@@ -675,7 +792,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private static ItemStack makes(Order order) {
-        return order.component() != null ? order.component().makes() : WrightItem.tierStack(order.target());
+        return order.component() != null ? order.component().makes() : WrightItem.tierStack(order.goal());
     }
 
     private static Component source(Order order) {
@@ -696,7 +813,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (job != null) {
             Mode mode = assembler.mode();
             float progress = mode == Mode.WORKING ? assembler.progress(partialTick) : mode == Mode.LEAVING ? 1F : 0F;
-            out.add(new Card(job.own() ? Card.NONE : AdvancedAssemblerMenu.cancelJob(), job.wright(), makes(job), source(job), Component.empty(), progress, job.forStock()));
+            out.add(new Card(job.own() ? Card.NONE : AdvancedAssemblerMenu.cancelJob(), job.wright(), makes(job), job.last() ? source(job) : text("now", name(job.target())), Component.empty(), progress, job.forStock()));
         }
         boolean first = true;
         List<Order> orders = assembler.orders();
@@ -704,7 +821,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
             Order order = orders.get(i);
             Component state = waits(order);
             if (state == null) {
-                Component name = order.component() != null ? text("makes", order.component().makes().getCount()) : name(order.target());
+                Component name = order.component() != null ? text("makes", order.component().makes().getCount()) : name(order.goal());
                 state = first ? text("next", name) : name;
                 first = false;
             }
@@ -724,10 +841,13 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         if (!missing.isEmpty() && order.component() != null) {
             return text("waits", missing.keySet().iterator().next().getDescription());
         }
+        if (!missing.isEmpty() && !order.last() && missing.keySet().iterator().next() instanceof WrightPartItem part) {
+            return text("waits_step", name(order.target()), text(key(part.slot(), order.target())));
+        }
         if (!missing.isEmpty() && missing.keySet().iterator().next() instanceof WrightPartItem part) {
             return text("waits", text(key(part.slot(), order.target())));
         }
-        boolean full = order.component() == null ? full() : !AdvancedAssemblerBlockEntity.fits(order.network() ? null : menu.stock(), menu.wrights(), order.component().makes());
+        boolean full = order.component() == null ? order.home() == null && order.last() && full() : !AdvancedAssemblerBlockEntity.fits(order.network() ? null : menu.stock(), menu.wrights(), order.component().makes());
         return full ? text("waits_room") : menu.energy() < AdvancedAssemblerBlockEntity.energy(order) ? text("waits_energy") : null;
     }
 
@@ -820,7 +940,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         } else {
             draw.button(b.x(), b.y(), b.w(), b.h(), false, false);
         }
-        draw.centered(making != null ? text("do_make", making.makes().getHoverName().plainCopy()) : text(tier > WrightTier.SCOUT ? "do_upgrade" : "do_build", name(tier)), b.x() + b.w() / 2F, b.y() + 9, b.w() - 8, 1F,
+        draw.centered(making != null ? text("do_make", making.makes().getHoverName().plainCopy()) : text(way().starts.getFirst().wright().isEmpty() ? "do_build" : "do_upgrade", name(tier)), b.x() + b.w() / 2F, b.y() + 9, b.w() - 8, 1F,
                 ready ? HoloStyle.DARK_TEXT : HoloStyle.MUTED);
     }
 
@@ -840,6 +960,9 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
                     text("keep_orders").copy().withStyle(net.minecraft.ChatFormatting.GRAY),
                     text("keep_shift", batch, batch * AdvancedAssemblerMenu.KEEP_MANY).copy().withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, at.keepTip(tiles));
         }
+        if (page == Page.BUILD && menu.getCarried().isEmpty() && (tier > WrightTier.SCOUT && at.below().has(mouseX, mouseY) || at.starts().has(mouseX, mouseY))) {
+            graphics.renderComponentTooltip(font, steps(way()), mouseX, mouseY);
+        }
         RecipeShelf.Cell listed = listedAt(mouseX, mouseY);
         if (listed != null) {
             graphics.renderComponentTooltip(font, BasicAssemblerScreen.tip(recipes().get(listed.recipe()), menu.missingComponent(listed.recipe())), mouseX, mouseY);
@@ -852,7 +975,26 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
         }
     }
 
+    private boolean finishedWright(@Nullable Slot slot) {
+        return page == Page.BUILD && slot != null && slot.hasItem() && slot.index >= AdvancedAssemblerMenu.wrightSlot(0) && slot.index < AdvancedAssemblerMenu.wrightSlot(AdvancedAssemblerBlockEntity.GOODS);
+    }
+
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> out = super.getTooltipFromContainerItem(stack);
+        if (finishedWright(hoveredSlot)) {
+            out.add(text("take_wright").copy().withStyle(net.minecraft.ChatFormatting.AQUA));
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ clicks
+
+    /** The player's own slots are on another page, so a click there takes the wright all the way. */
+    @Override
+    protected void slotClicked(Slot slot, int index, int button, ClickType type) {
+        super.slotClicked(slot, index, button, type == ClickType.PICKUP && menu.getCarried().isEmpty() && finishedWright(slot) ? ClickType.QUICK_MOVE : type);
+    }
 
     @Override
     protected boolean clicked(double mouseX, double mouseY, int button) {
@@ -928,13 +1070,14 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private void show(Page next) {
-        // Not with something in the hand: there would be no slot left to put it in.
-        if (next == Page.PARTS || menu.getCarried().isEmpty()) {
+        // Not with something in the hand that no slot there is for.
+        ItemStack held = menu.getCarried();
+        if (next == Page.PARTS || held.isEmpty() || next == Page.BUILD && held.getItem() instanceof WrightItem) {
             if ((next == Page.COMPONENTS) != (page == Page.COMPONENTS)) {
                 count = 1;
             }
             page = next;
-            menu.showSlots(next == Page.PARTS);
+            menu.show(next == Page.PARTS ? AdvancedAssemblerMenu.Shown.PARTS : next == Page.BUILD ? AdvancedAssemblerMenu.Shown.WRIGHTS : AdvancedAssemblerMenu.Shown.NONE);
         }
     }
 
@@ -986,6 +1129,10 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     @Override
     public int jeiScreenHeight() {
         return this.height;
+    }
+
+    Area starts() {
+        return at.starts();
     }
 
     Area tile(int index) {

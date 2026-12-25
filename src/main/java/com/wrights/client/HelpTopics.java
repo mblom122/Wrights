@@ -322,6 +322,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.parts.p_bench"),
                     line("H", "help.wrights.parts.h_advanced"),
                     line("P", "help.wrights.parts.p_advanced"),
+                    line("P", "help.wrights.parts.p_steps"),
                     line("P", "help.wrights.parts.p_keep"),
                     line("P", "help.wrights.parts.p_network"),
                     line("P", "help.wrights.parts.p_send"),

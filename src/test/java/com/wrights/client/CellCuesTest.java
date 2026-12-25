@@ -65,7 +65,7 @@ class CellCuesTest {
 
     /** The ticks at which each kind is heard in a whole job, counted from when the work itself begins. */
     private static Map<Cue, List<Integer>> job(CellPlan plan, boolean component, int ticks, int move) {
-        CellCues cues = new CellCues(Mode.IDLE, null, 0.0F);
+        CellCues cues = new CellCues(Mode.IDLE, null, 0, 0.0F);
         Map<Cue, List<Integer>> heard = new EnumMap<>(Cue.class);
         for (Cue cue : Cue.values()) {
             heard.put(cue, new ArrayList<>());
@@ -75,14 +75,14 @@ class CellCuesTest {
         for (Mode mode : new Mode[] {Mode.ARRIVING, Mode.WORKING, Mode.LEAVING}) {
             int length = mode == Mode.WORKING ? ticks : move;
             for (int tick = 0; tick < length; tick++, at++) {
-                CellCues.Heard now = cues.tick(at, mode, id, (float) tick / length, component, plan);
+                CellCues.Heard now = cues.tick(at, mode, id, 2, (float) tick / length, !component, plan);
                 assertFalse(now.stopped());
                 for (Cue cue : now.cues()) {
                     heard.get(cue).add(at);
                 }
             }
         }
-        CellCues.Heard after = cues.tick(at, Mode.IDLE, null, 0.0F, false, null);
+        CellCues.Heard after = cues.tick(at, Mode.IDLE, null, 0, 0.0F, false, null);
         assertEquals(Set.of(), after.cues());
         assertFalse(after.stopped(), "The last sounds of a finished job may ring out");
         return heard;
@@ -146,11 +146,32 @@ class CellCuesTest {
     void theRingIsHeardWhenSomethingGoesThroughIt() {
         every((name, plan, component, ticks, move) -> {
             Map<Cue, List<Integer>> heard = job(plan, component, ticks, move);
-            // For a component nothing comes down before the work.
-            assertEquals(component ? List.of(ticks) : List.of(Math.round(AdvancedAssemblerRenderer.READY * move + 0.5F) - move, ticks), heard.get(Cue.TELEPORT), name);
+            // A component does not go through it.
+            assertEquals(component ? List.of() : List.of(Math.round(AdvancedAssemblerRenderer.READY * move + 0.5F) - move, ticks), heard.get(Cue.TELEPORT), name);
             assertEquals(1, heard.get(Cue.DONE).size(), name);
             assertTrue(heard.get(Cue.DONE).getFirst() > ticks, name);
         });
+    }
+
+    /** One that goes up several tiers stays at work: the arms are heard again for each, nothing is broken off and the ring is silent. */
+    @Test
+    void everyTierOnTheWayIsHeard() {
+        UUID id = UUID.randomUUID();
+        CellCues cues = new CellCues(Mode.WORKING, id, 2, 0.0F);
+        for (int tier = 2; tier <= WrightTier.APEX; tier++) {
+            int welds = 0;
+            for (int tick = 0; tick < 100; tick++) {
+                CellCues.Heard now = cues.tick(tier * 100 + tick, Mode.WORKING, id, tier, tick / 100.0F, false, CellPlan.of(tier - 1, tier, false));
+                assertFalse(now.stopped(), "Tier " + tier);
+                assertFalse(now.cues().contains(Cue.TELEPORT), "Tier " + tier);
+                welds += now.cues().contains(Cue.WELD) ? 1 : 0;
+            }
+            assertTrue(welds > 3, "Tier " + tier + " is welded " + welds + " times");
+        }
+        CellCues aside = new CellCues(Mode.WORKING, id, 2, 0.9F);
+        for (int tick = 0; tick < MOVE; tick++) {
+            assertFalse(aside.tick(tick, Mode.LEAVING, id, 2, (float) tick / MOVE, false, null).cues().contains(Cue.TELEPORT));
+        }
     }
 
     @Test
@@ -158,14 +179,14 @@ class CellCuesTest {
         CellPlan plan = CellPlan.component(4);
         UUID first = UUID.randomUUID();
         for (Mode mode : new Mode[] {Mode.ARRIVING, Mode.WORKING}) {
-            CellCues cues = new CellCues(mode, first, 0.4F);
-            CellCues.Heard heard = cues.tick(1, Mode.IDLE, null, 0.0F, false, null);
+            CellCues cues = new CellCues(mode, first, 2, 0.4F);
+            CellCues.Heard heard = cues.tick(1, Mode.IDLE, null, 0, 0.0F, false, null);
             assertTrue(heard.stopped());
             assertEquals(Set.of(), heard.cues());
             // The next one may begin before the client hears of the rest in between.
-            assertTrue(new CellCues(mode, first, 0.4F).tick(1, Mode.ARRIVING, UUID.randomUUID(), 0.0F, true, plan).stopped());
+            assertTrue(new CellCues(mode, first, 2, 0.4F).tick(1, Mode.ARRIVING, UUID.randomUUID(), 2, 0.0F, false, plan).stopped());
         }
-        assertFalse(new CellCues(Mode.LEAVING, first, 0.9F).tick(1, Mode.ARRIVING, UUID.randomUUID(), 0.0F, true, plan).stopped());
+        assertFalse(new CellCues(Mode.LEAVING, first, 2, 0.9F).tick(1, Mode.ARRIVING, UUID.randomUUID(), 2, 0.0F, false, plan).stopped());
     }
 
     /** Walking up to one at work does not play all it did before, and neither does a server that is a little behind. */
@@ -173,13 +194,13 @@ class CellCuesTest {
     void nothingIsHeardTwiceOrAfterwards() {
         CellPlan plan = CellPlan.of(0, 5, false);
         UUID id = UUID.randomUUID();
-        CellCues cues = new CellCues(Mode.WORKING, id, 0.5F);
-        assertEquals(Set.of(), cues.tick(1, Mode.WORKING, id, 0.5F, false, plan).cues());
-        assertEquals(Set.of(), cues.tick(100, Mode.WORKING, id, 0.4F, false, plan).cues());
-        assertEquals(Set.of(), cues.tick(200, Mode.WORKING, id, 0.5F, false, plan).cues());
-        assertEquals(Set.of(), new CellCues(Mode.IDLE, null, 0.0F).tick(1, Mode.IDLE, null, 0.0F, false, null).cues());
+        CellCues cues = new CellCues(Mode.WORKING, id, 2, 0.5F);
+        assertEquals(Set.of(), cues.tick(1, Mode.WORKING, id, 2, 0.5F, false, plan).cues());
+        assertEquals(Set.of(), cues.tick(100, Mode.WORKING, id, 2, 0.4F, false, plan).cues());
+        assertEquals(Set.of(), cues.tick(200, Mode.WORKING, id, 2, 0.5F, false, plan).cues());
+        assertEquals(Set.of(), new CellCues(Mode.IDLE, null, 0, 0.0F).tick(1, Mode.IDLE, null, 0, 0.0F, false, null).cues());
         // The models are still loading.
-        assertEquals(Set.of(), cues.tick(300, Mode.WORKING, id, 0.9F, false, null).cues());
+        assertEquals(Set.of(), cues.tick(300, Mode.WORKING, id, 2, 0.9F, false, null).cues());
     }
 
     /** Measured on the files, with the volume they are played at. */

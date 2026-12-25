@@ -116,7 +116,7 @@ public final class WrightsGameTestsAssembler {
                 put(assembler, assembler.wrights().getStackInSlot(AdvancedAssemblerBlockEntity.OUT).copy());
                 assembler.wrights().setStackInSlot(AdvancedAssemblerBlockEntity.OUT, ItemStack.EMPTY);
             }
-            helper.assertTrue(assembler.order(tier, 5) == (tier == 1 ? 5 : made), "Tier " + tier + " took the wrong number of orders");
+            helper.assertTrue(assembler.order(tier, tier == 1 ? 5 : made) == (tier == 1 ? 5 : made), "Tier " + tier + " took the wrong number of orders");
             if (tier == 1) {
                 assembler.orders().stream().skip(made).toList().forEach(order -> assembler.cancel(order.id()));
             }
@@ -129,18 +129,20 @@ public final class WrightsGameTestsAssembler {
     }
 
     @GameTest(template = "test_empty")
-    public static void twoTierJumpIsRefused(GameTestHelper helper) {
+    public static void aJumpGoesThroughEveryTier(GameTestHelper helper) {
         var assembler = assembler(helper, fake(helper));
         for (int tier = 1; tier <= 5; tier++) {
             load(assembler, tier, 2);
         }
         charge(assembler, FULL);
-        put(assembler, WrightItem.tierStack(1));
-        for (int tier = 3; tier <= 5; tier++) {
-            helper.assertTrue(assembler.order(tier, 1) == 0, "A Scout was taken for tier " + tier);
+        put(assembler, WrightItem.tierStack(1).copyWithCount(4));
+        for (int tier = 2; tier <= 5; tier++) {
+            helper.assertTrue(assembler.order(tier, 1) == 1, "A Scout was not taken for tier " + tier);
+            var order = assembler.orders().getLast();
+            helper.assertTrue(order.wright() != null && order.target() == 2 && order.goal() == tier, "It does not begin with a Ranger: " + order);
         }
-        helper.assertTrue(assembler.order(2, 1) == 1, "A Scout was not taken for a Ranger");
-        helper.assertTrue(assembler.order(2, 1) == 0, "A Ranger was begun with no Scout");
+        helper.assertTrue(assembler.wrights().getStackInSlot(0).isEmpty() && assembler.order(2, 1) == 1 && assembler.orders().getLast().wright() == null && assembler.orders().getLast().target() == 1,
+                "A Ranger with no Scout does not begin as a new Scout");
         helper.assertTrue(assembler.order(1, 1) == 1, "A new Scout was refused");
         helper.succeed();
     }
@@ -243,12 +245,12 @@ public final class WrightsGameTestsAssembler {
         var assembler = assembler(helper, null);
         assembler.own(player.getUUID());
         put(assembler, WrightItem.tierStack(1));
-        helper.assertTrue(assembler.missingResearch(1) == null && assembler.order(1, 1) == 1, "A Scout needs research");
-        helper.assertTrue(assembler.missingResearch(2) != null && assembler.order(2, 1) == 0, "A Ranger was ordered with no research");
+        helper.assertTrue(assembler.missingResearch(1, null) == null && assembler.order(1, 1) == 1, "A Scout needs research");
+        helper.assertTrue(assembler.missingResearch(2, null) != null && assembler.order(2, 1) == 0, "A Ranger was ordered with no research");
         for (PartSlot part : PartSlot.values()) {
             ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), Research.partNode(part, 2));
         }
-        helper.assertTrue(assembler.missingResearch(2) == null && assembler.order(2, 1) == 1, "A researched Ranger was refused: " + assembler.missingResearch(2));
+        helper.assertTrue(assembler.missingResearch(2, null) == null && assembler.order(2, 1) == 1, "A researched Ranger was refused: " + assembler.missingResearch(2, null));
         helper.succeed();
     }
 

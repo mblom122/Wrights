@@ -2,6 +2,7 @@ package com.wrights.drone;
 
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -106,6 +107,12 @@ public final class AssemblyPlan {
             return current.chassis();
         }
         return current.chassis() >= WrightTier.APEX ? NONE : current.chassis() + 1;
+    }
+
+    /** The tiers it is built up to, one after the other, on the way to {@code goal}. A new one ({@code null}) begins as a Scout. */
+    public static List<Integer> steps(@Nullable Loadout current, int goal) {
+        int first = target(current, WrightTier.SCOUT);
+        return first == NONE ? List.of() : IntStream.rangeClosed(first, goal).boxed().toList();
     }
 
     /** Whether the Basic Assembler can do the next job on it: make it whole, or take it up a tier. */

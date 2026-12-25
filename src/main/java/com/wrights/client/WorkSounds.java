@@ -120,7 +120,7 @@ public final class WorkSounds {
         CellEar(AdvancedAssemblerBlockEntity assembler) {
             super(assembler);
             this.assembler = assembler;
-            cues = new CellCues(assembler.mode(), job(), assembler.progress(0.0F));
+            cues = new CellCues(assembler.mode(), job(), step(), assembler.progress(0.0F));
         }
 
         @Nullable
@@ -128,10 +128,14 @@ public final class WorkSounds {
             return assembler.job() == null ? null : assembler.job().id();
         }
 
+        private int step() {
+            return assembler.job() == null ? 0 : assembler.job().target();
+        }
+
         @Override
         void listen() {
             var job = assembler.job();
-            CellCues.Heard heard = cues.tick(ticks, assembler.mode(), job(), assembler.progress(0.0F), job != null && job.component() != null,
+            CellCues.Heard heard = cues.tick(ticks, assembler.mode(), job(), step(), assembler.progress(0.0F), assembler.ring(),
                     AdvancedAssemblerRenderer.plan(job, assembler.hyper()));
             if (heard.stopped()) {
                 playing.forEach(BlockCueSound::end);

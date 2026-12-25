@@ -371,7 +371,7 @@ public final class WrightsGameTestsFusion {
     @GameTest(template = "test_empty")
     public static void theAdvancedAssemblerMakesIt(GameTestHelper helper) {
         var recipe = com.wrights.recipe.AssemblerRecipe.making(com.wrights.recipe.AssemblerRecipe.all(helper.getLevel()), ModItems.FUSION_CORE_MODULE.get());
-        helper.assertTrue(recipe != null && recipe.tier() == 5 && recipe.makes().getCount() == 1, "The Make tab does not have the Fusion Core");
+        helper.assertTrue(recipe != null && recipe.tier() == 5 && recipe.makes().getCount() == 1, "The Components tab does not have the Fusion Core");
         helper.assertTrue(recipe.needs().equals(java.util.Map.of(ModItems.SOLAR_MODULE.get(), 1, ModItems.FUEL_MODULE.get(), 1, ModItems.KINETIC_MODULE.get(), 1,
                 com.wrights.drone.PartSlot.CORE.item(5), 1, ModItems.RESONANCE_CRYSTAL.get(), 4, ModItems.LIFT_COIL.get(), 4,
                 ModItems.PLATINGS.get(4).get(), 4, Items.NETHER_STAR, 1)), "The ingredients changed: " + recipe.needs());

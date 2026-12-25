@@ -239,4 +239,16 @@ class AssemblyPlanTest {
         assertFalse(ResearchNode.ASSEMBLER_FAST_2.available(ranger));
         assertTrue(ResearchNode.ASSEMBLER_FAST_2.available(ranger.with(ResearchNode.CHASSIS_VECTOR)));
     }
+
+    /** A new one begins as a Scout, one that is not whole is made whole first, and none goes down. */
+    @Test
+    void everyTierOnTheWayIsAStep() {
+        Loadout vector = AssemblyPlan.result(3);
+        assertEquals(java.util.List.of(1, 2, 3, 4, 5), AssemblyPlan.steps(null, 5));
+        assertEquals(java.util.List.of(1), AssemblyPlan.steps(null, 1));
+        assertEquals(java.util.List.of(4, 5), AssemblyPlan.steps(vector, 5));
+        assertEquals(java.util.List.of(), AssemblyPlan.steps(vector, 3));
+        assertEquals(java.util.List.of(3, 4), AssemblyPlan.steps(new Loadout(3, 2, 3, 3), 4));
+        assertEquals(java.util.List.of(), AssemblyPlan.steps(AssemblyPlan.result(5), 5));
+    }
 }

@@ -38,7 +38,7 @@ final class DevShotAssembler {
         return com.wrights.recipe.AssemblerRecipe.making(com.wrights.recipe.AssemblerRecipe.all(level), item);
     }
 
-    /** The Make page of a Basic Assembler with that chosen and ingredients for {@code sets}, after {@code change}. */
+    /** The Components page of a Basic Assembler with that chosen and ingredients for {@code sets}, after {@code change}. */
     private static Step make(java.util.function.Supplier<net.minecraft.world.item.Item> item, int sets, boolean researched,
             java.util.function.BiConsumer<ServerPlayer, com.wrights.block.BasicAssemblerBlockEntity> change) {
         return new Step((player, pos) -> {
@@ -92,6 +92,53 @@ final class DevShotAssembler {
                 Minecraft.getInstance().resizeDisplay();
             }, NOTHING));
         }
+        // A whole way up from nothing, with every part there.
+        steps.put("chain_menu", menu(5, false, (player, at) -> {
+            at.wrights().setStackInSlot(0, ItemStack.EMPTY);
+            at.wrights().setStackInSlot(1, WrightItem.tierStack(3));
+            at.wrights().setStackInSlot(2, WrightItem.tierStack(1));
+        }));
+        steps.put("chain_menu_lacks", menu(5, false, (player, at) -> {
+            at.wrights().setStackInSlot(0, ItemStack.EMPTY);
+            stock(at, PartSlot.CORE, 4, 0);
+            stock(at, PartSlot.ROTOR, 5, 0);
+        }));
+        steps.put("chain_menu_steps", new Step(steps.get("chain_menu_lacks").setup(), DevShots::use, () -> {
+            if (Minecraft.getInstance().screen instanceof AdvancedAssemblerScreen screen) {
+                screen.pose(5, false);
+                point(screen, screen.starts());
+            }
+        }));
+        steps.put("chain_menu_run", menu(5, false, (player, at) -> {
+            at.wrights().setStackInSlot(0, ItemStack.EMPTY);
+            at.wrights().setStackInSlot(1, WrightItem.tierStack(1));
+            at.order(5, 1);
+            for (int tick = 0; tick < 50; tick++) {
+                AdvancedAssemblerBlockEntity.serverTick(at.getLevel(), at.getBlockPos(), at.getBlockState(), at);
+            }
+        }));
+        steps.put("chain_run", new Step((player, pos) -> build(player, at(player), 1, true, 6000L), NOTHING, () -> {
+            order(5);
+            DevShots.burst(78, 8);
+        }));
+        // Core 3 is missing: the wright waits on the bench, then the core comes.
+        steps.put("chain_waits", new Step((player, pos) -> stock(build(player, at(player), 1, true, 6000L), PartSlot.CORE, 3, 0), NOTHING, () -> {
+            order(3);
+            DevShots.burst(60, 8, shot -> {
+                if (shot == 40) {
+                    DevShots.server((player, pos) -> stock((AdvancedAssemblerBlockEntity) player.serverLevel().getBlockEntity(at(player)), PartSlot.CORE, 3, 1));
+                }
+            });
+        }));
+        steps.put("rests", new Step((player, pos) -> {
+            var bench = build(player, at(player), 5, true, 6000L);
+            supply(bench, 64);
+            bench.order(5, 1);
+            bench.order(recipe(player.level(), PartSlot.CORE.item(5)), 1);
+            for (int tick = 0; tick < 700; tick++) {
+                AdvancedAssemblerBlockEntity.serverTick(bench.getLevel(), bench.getBlockPos(), bench.getBlockState(), bench);
+            }
+        }, NOTHING, NOTHING));
         java.util.function.BiConsumer<ServerPlayer, com.wrights.block.BasicAssemblerBlockEntity> plain = (player, bench) -> {
         };
         steps.put("make_menu_rotors", make(() -> PartSlot.ROTOR.item(2), 3, true, plain));
@@ -397,14 +444,18 @@ final class DevShotAssembler {
                 () -> DevShots.burst(50, 4)));
     }
 
+    private static void order(int tier) {
+        DevShots.server((player, pos) -> {
+            if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
+                bench.order(tier, 1);
+            }
+        });
+    }
+
     private static Step run(int tier, boolean hyper, long time, int every, int shots) {
         return new Step((player, pos) -> build(player, at(player), tier, hyper, time), () -> {
         }, () -> {
-            DevShots.server((player, pos) -> {
-                if (player.serverLevel().getBlockEntity(at(player)) instanceof AdvancedAssemblerBlockEntity bench) {
-                    bench.order(tier, 1);
-                }
-            });
+            order(tier);
             DevShots.burst(shots, every);
         });
     }
@@ -418,7 +469,7 @@ final class DevShotAssembler {
         });
     }
 
-    /** The Make page with that chosen, of an assembler with no parts in it before {@code change}. */
+    /** The Components page with that chosen, of an assembler with no parts in it before {@code change}. */
     private static Step keep(java.util.function.Supplier<net.minecraft.world.item.Item> item, java.util.function.BiConsumer<ServerPlayer, AdvancedAssemblerBlockEntity> change) {
         Step menu = menu(3, false, (player, at) -> {
             for (int slot = 0; slot < at.stock().getSlots(); slot++) {

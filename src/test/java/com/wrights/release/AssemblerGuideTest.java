@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** What the help says about the Make tab is what the recipe files say. */
+/** What the help says about the Components tab is what the recipe files say. */
 class AssemblerGuideTest {
     private static final Set<String> MORE = Set.of("copper_plating", "iron_plating", "gold_plating", "lift_coil", "swarm_thread");
 

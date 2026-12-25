@@ -141,19 +141,24 @@
 - **Tempest and Apex wrights wrap the block they hold in light.** Tempest closes a hologram round the whole block, and Apex lets the energy of its beam run over every side of it. The block now stands at the bottom of the beam, and the beam lights it up in the dark.
 - **New block: Basic Assembler.** Put in the parts of a new wright, or a wright and the parts of its next tier, and press Assemble. The arm fetches one part at a time and solders it on, and turns the wright over to put its Fabricator Head on last. A desk lamp lights the bench while it works. One press builds one wright after another until the parts run out. It builds up to Vector, keeps the wright's name and hands back the old parts. Faster Assembly I and II in the Research Lab speed it up.
 - **New block: Advanced Assembler.** Four arms work at once and build all five tiers. It keeps its own stock of parts and a queue of up to 16 wrights, runs on FE, and can be filled by hand, by pipes and hoppers, or from AE2 or Refined Storage, where it also orders what runs out. Research it in the Tempest age. Hyper Assembly in the Apex age makes it faster.
+  - **One order goes all the way.** Choose any tier, also Apex, and press Build once. It goes through every tier up to that one, as long as the parts are there, can be made by it, or come from AE2 or Refined Storage. Parts for all the tiers are fetched and ordered from the start, and old parts that come off are used again. If something is missing on the way, the wright waits on the bench and goes on when it comes. A name, modules and all else it carries stay with it.
+  - It starts from the wright you put in, else from the best finished one below that tier, in the assembler or in your inventory, else from a new Scout. The Build tab says which, and lists what each tier lacks.
+  - Cancel gives back the wright as it was after its last whole tier, with the parts and energy of the tier it was in.
+  - Finished wrights lie under Done in the Build tab, where you order them. Click one to take it. Other finished things are in the Parts tab. Nothing is lost in older worlds.
+  - Wrights and components made here are laid aside on the bench until you take them. Only wrights from a port come and go through the ring. New parts still come down out of it, and old ones leave through it.
 - **The Advanced Assembler has sounds of its own.** You hear the arms, the welding and the ring, and no motor. They follow the arms at every speed.
-- **Tempest and Apex parts, Obsidian Plating and Netherite Plating are made in the Advanced Assembler.** Open its Make tab, pick one and press Make. They can no longer be crafted by hand. Platings come four at a time, and each batch and each core takes a Resonance Crystal.
+- **Tempest and Apex parts, Obsidian Plating and Netherite Plating are made in the Advanced Assembler.** Open its Components tab, pick one and press Make. They can no longer be crafted by hand. Platings come four at a time, and each batch and each core takes a Resonance Crystal.
   - If a component needs another one that is missing, that one is put in the queue first.
   - Ingredients can be put in by hand, by pipes and hoppers, or come from AE2 or Refined Storage. Finished platings come out below, and finished cores go to the parts stock.
   - Platings and cores you already have work as before.
-- **Both assemblers make parts and materials.** Open the Make tab, pick one, put in what it needs and press Make. The Basic Assembler makes the Ranger and Vector parts, Copper, Iron and Gold Plating, Lift Coils and Swarm Thread, with no power. The Advanced Assembler makes all of these, and the Tempest and Apex parts too.
+- **Both assemblers make parts and materials.** Open the Components tab, pick one, put in what it needs and press Make. The Basic Assembler makes the Ranger and Vector parts, Copper, Iron and Gold Plating, Lift Coils and Swarm Thread, with no power. The Advanced Assembler makes all of these, and the Tempest and Apex parts too.
   - An assembler gives more materials than a Crafting Table: 6 Copper, Iron or Gold Plating or Lift Coils for what 4 cost, and 12 Swarm Thread for what 8 cost.
   - Parts from Ranger and up are now made only in an assembler and cost the same as before. Four rotors are one job, enough for one wright. Scout parts are still made in a Crafting Table.
   - When a wright waits for parts, the Advanced Assembler makes the missing ones by itself, all the way from raw materials. It cannot make Scout parts: put them in, or let AE2 or Refined Storage bring them.
-  - It leaves alone the materials that something you ordered in the Make tab is about to use. If your order lacks something that is not on its way, the wright goes first.
+  - It leaves alone the materials that something you ordered in the Components tab is about to use. If your order lacks something that is not on its way, the wright goes first.
   - In the Basic Assembler a part takes 20 seconds, as long as a wright, and a batch of a material 10. Faster Assembly I makes that 12 and 6 seconds, and Faster Assembly II 8 and 3. Servers can change it for materials with `assemblerMaterialTicks`, `assemblerMaterialFast1Ticks` and `assemblerMaterialFast2Ticks`.
   - The Advanced Assembler makes a material in half the time of a part: 4 seconds, not 8, and with Hyper Assembly 2.5, not 5. The energy is the same.
-  - **The Advanced Assembler can keep things in stock.** Pick one in the Make tab and set Keep in stock. When there are fewer, it makes new ones by itself, also what they are made of. Several numbers take turns, a batch at a time.
+  - **The Advanced Assembler can keep things in stock.** Pick one in the Components tab and set Keep in stock. When there are fewer, it makes new ones by itself, also what they are made of. Several numbers take turns, a batch at a time.
     - Orders and wrights in line always go first, and what they are to use is left alone. It uses only what lies in the assembler and never asks AE2 or Refined Storage.
     - A hopper or pipe below takes out what you keep in stock, also wright parts, but not what something in line is to use.
     - The list shows the number on each tile: green when the stock is full and orange when it is short.
@@ -169,7 +174,7 @@
   - The new items open together with the parts they are used in. Copper Plating is open from the start.
   - Parts, kits and wrights you already have work as before.
 - **New module: Fusion Core.** Put it in your Personal Wrightport and fill the port once. The core starts, uses none of the charge, and from then on the wrights from that port build, mine and scan for free.
-  - It is made in the Advanced Assembler, in the Make tab.
+  - It is made in the Advanced Assembler, in the Components tab.
   - Research it in the Apex age. It takes 64 Apex samples, and needs the Solar Module, the Kinetic Charger, Energy Upgrades III and the Apex Power Core first.
   - You wear it on your chest, with straps and cables to the port. It is dark until it starts. Over a chestplate it moves out by itself. `fusionCoreWorn` hides it and `fusionCoreDistance` moves it further out.
   - Take the core out and it stops. Fill the port again to start it again. It never charges the port, items or machines, and a placed Wrightport does not take it.

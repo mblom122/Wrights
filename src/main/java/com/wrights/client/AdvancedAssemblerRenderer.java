@@ -27,8 +27,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The Advanced Assembler: its four arms, the wright that comes down out of the teleport ring and leaves through it, and the
- * parts that go the same way ({@link CellPlan}).
+ * The Advanced Assembler: its four arms, the wright they work on and what lies finished beside it. New parts come down out of the
+ * teleport ring and old ones leave through it, and so does a wright from a port ({@link CellPlan}).
  */
 public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAssemblerBlockEntity> {
     static final String BONE = "advanced_assembler_";
@@ -45,6 +45,8 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
     /** Size of an item on the plate. */
     private static final float ITEM = 5.0F;
     private static final float SPIN_DEGREES = 1400.0F;
+    /** What a wright that is put down grows from: under its belly, in chassis pixels. */
+    private static final Vector3f PIVOT = new Vector3f(8.0F, 0.0F, 8.0F);
 
     public AdvancedAssemblerRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -92,7 +94,7 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
             int lit = welding ? LightTexture.pack(Math.max(LightTexture.block(light), WELD_LIGHT), LightTexture.sky(light)) : light;
             if (job.component() != null) {
                 draw.flush(buffers);
-                passing = mode == Mode.WORKING ? plan.teleporting(share) : mode == Mode.LEAVING ? (float) Math.sin(Math.PI * progress) : 0.0F;
+                passing = mode == Mode.WORKING ? plan.teleporting(share) : 0.0F;
                 component(assembler, job.component(), plan, mode, progress, pose, buffers, lit);
             } else if (mode == Mode.WORKING) {
                 pose.pushPose();
@@ -104,12 +106,13 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
                 draw.flush(buffers);
             } else {
                 draw.flush(buffers);
-                passing = (float) Math.sin(Math.PI * progress);
+                passing = assembler.ring() ? (float) Math.sin(Math.PI * progress) : 0.0F;
                 moving(assembler, job, mode == Mode.LEAVING, progress, pose, buffers, seconds, light);
             }
         } else {
             draw.flush(buffers);
         }
+        resting(assembler, job, mode, pose, buffers, seconds, light);
         // Last, so they lie over everything else.
         if (passing > 0.01F) {
             teleport(pose, buffers, passing);
@@ -144,7 +147,18 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         }
     }
 
-    /** The ingredients of a component on their way and on the plate, what they become, and how that leaves. */
+    /** What is finished and lies on the deck until it is taken. While another one is on its way there or from there, it is out of the way. */
+    private static void resting(AdvancedAssemblerBlockEntity assembler, @Nullable Order job, Mode mode, PoseStack pose, MultiBufferSource buffers, double seconds, int light) {
+        boolean moves = job != null && !assembler.ring() && (mode == Mode.LEAVING || mode == Mode.ARRIVING);
+        if (!assembler.laid().isEmpty() && !(moves && job.component() == null)) {
+            wright(assembler, com.wrights.item.WrightItem.parts(assembler.laid()), CellPlan.resting(0.0F), 0.0F, pose, buffers, seconds, light);
+        }
+        if (!assembler.laidItem().isEmpty() && !(moves && mode == Mode.LEAVING && job.component() != null)) {
+            item(assembler, assembler.laidItem(), CellPlan.laid(0.0F), pose, buffers, light);
+        }
+    }
+
+    /** The ingredients of a component on their way and on the plate, what they become, and how that is laid aside. */
     private static void component(AdvancedAssemblerBlockEntity assembler, AssemblerRecipe recipe, CellPlan plan, Mode mode, float progress, PoseStack pose,
             MultiBufferSource buffers, int light) {
         if (mode == Mode.WORKING) {
@@ -154,9 +168,7 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
             item(assembler, recipe.makes(), CellPlan.finished(progress), pose, buffers, light);
         } else if (mode == Mode.LEAVING) {
             float up = ease(progress / (1.0F - READY));
-            Matrix4f at = CellPlan.finished(1.0F);
-            item(assembler, recipe.makes(), new Matrix4f().translate(0.0F, up * (CellPlan.TELEPORT - at.m31()), 0.0F).mul(at).scale(Math.min(1.0F, (1.0F - up) * 5.0F)),
-                    pose, buffers, light);
+            item(assembler, recipe.makes(), CellPlan.laid(1.0F - up), pose, buffers, light);
         }
     }
 
@@ -173,7 +185,7 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         pose.popPose();
     }
 
-    /** The wright between the ring and where it is worked on. */
+    /** The wright between the ring, or where it rests on the deck, and where it is worked on. */
     private static void moving(AdvancedAssemblerBlockEntity assembler, Order job, boolean leaves, float progress, PoseStack pose, MultiBufferSource buffers,
             double seconds, int light) {
         Loadout old = AdvancedAssemblerBlockEntity.parts(job);
@@ -181,6 +193,14 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
                 : old != null ? old : new Loadout(Loadout.EMPTY, Loadout.EMPTY, Loadout.EMPTY, job.target());
         // The arms make room before it comes, and it is gone before they rest.
         float down = leaves ? 1.0F - ease(progress / (1.0F - READY)) : ease((progress - READY) / (1.0F - READY));
+        float spin = shown.has(com.wrights.drone.PartSlot.ROTOR) ? (float) (seconds * SPIN_DEGREES % 360.0) : 0.0F;
+        if (!assembler.ring()) {
+            // One that was not here before is put down first.
+            float there = leaves || assembler.fromBench() ? 1.0F : Math.min(1.0F, progress / READY);
+            wright(assembler, shown, CellPlan.resting(down).translate(PIVOT).scale(Math.max(0.02F, there)).translate(new Vector3f(PIVOT).negate()),
+                    down > 0.0F && down < 1.0F ? spin : 0.0F, pose, buffers, seconds, light);
+            return;
+        }
         float size = Math.min(1.0F, down * 5.0F);
         if (size < 0.02F) {
             return;
@@ -189,10 +209,15 @@ public class AdvancedAssemblerRenderer implements BlockEntityRenderer<AdvancedAs
         pose.translate(CellPlan.MIDDLE.x, CellPlan.MIDDLE.y + (1.0F - down) * (CellPlan.TELEPORT - CellPlan.MIDDLE.y), CellPlan.MIDDLE.z);
         pose.scale(size, size, size);
         pose.translate(-CellPlan.MIDDLE.x, -CellPlan.MIDDLE.y, -CellPlan.MIDDLE.z);
-        pose.mulPose(CellPlan.matrix(CellPlan.ON_ITS_FEET));
+        wright(assembler, shown, CellPlan.matrix(CellPlan.ON_ITS_FEET), spin, pose, buffers, seconds, light);
+        pose.popPose();
+    }
+
+    private static void wright(AdvancedAssemblerBlockEntity assembler, Loadout shown, Matrix4f at, float spin, PoseStack pose, MultiBufferSource buffers, double seconds, int light) {
+        pose.pushPose();
+        pose.mulPose(at);
         // render() draws a block-sized wright.
         pose.scale(16.0F, 16.0F, 16.0F);
-        float spin = shown.has(com.wrights.drone.PartSlot.ROTOR) ? (float) (seconds * SPIN_DEGREES % 360.0) : 0.0F;
         WrightModel.render(pose, buffers, shown, new WrightModel.State((float) seconds, spin, 0.0F, ItemStack.EMPTY, assembler.getLevel(), 0), light);
         pose.popPose();
     }

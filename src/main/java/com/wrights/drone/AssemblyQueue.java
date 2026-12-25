@@ -40,8 +40,17 @@ public final class AssemblyQueue {
      * @param home the port it was sent from and goes back to, or null when it was put in by hand
      * @param target the tier of the finished wright, or 0 for a component
      * @param component what is made instead of a wright, or null
+     * @param goal the tier it is to have in the end. After each step the same order goes on with the wright as it is then.
      */
-    public record Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component, From from) {
+    public record Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component, From from, int goal) {
+        public Order {
+            goal = Math.max(goal, target);
+        }
+
+        public Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component, From from) {
+            this(id, wright, home, target, component, from, target);
+        }
+
         public Order(UUID id, @Nullable ItemStack wright, @Nullable CraftDeliveries.Hangar home, int target, @Nullable AssemblerRecipe component) {
             this(id, wright, home, target, component, From.PLAYER);
         }
@@ -86,6 +95,56 @@ public final class AssemblyQueue {
             }
             return out;
         }
+
+        /** The parts that come off its wright in this step. */
+        public Map<Item, Integer> returns() {
+            Map<Item, Integer> out = new LinkedHashMap<>();
+            if (component == null && wright != null) {
+                Loadout before = WrightItem.parts(wright);
+                int[] returns = AssemblyPlan.returns(before, target);
+                for (PartSlot part : PartSlot.values()) {
+                    if (returns[part.ordinal()] > 0) {
+                        out.put(part.item(before.tier(part)), returns[part.ordinal()]);
+                    }
+                }
+            }
+            return out;
+        }
+
+        /** Whether the wright is finished after this step. */
+        public boolean last() {
+            return target >= goal;
+        }
+
+        /** What it goes on as when this step is done. */
+        public Order next(ItemStack built) {
+            return new Order(id, built, home, target + 1, component, from, goal);
+        }
+
+        /** Itself, and what it will be in each step after this one. */
+        public List<Order> steps() {
+            List<Order> out = new ArrayList<>(List.of(this));
+            while (!out.getLast().last()) {
+                out.add(out.getLast().next(WrightItem.tierStack(out.getLast().target())));
+            }
+            return out;
+        }
+
+        /** The items it takes in all its steps, without what comes off the wright on the way. */
+        public Map<Item, Integer> all() {
+            return sum(steps());
+        }
+
+        /** The same without this step. */
+        public Map<Item, Integer> later() {
+            return sum(steps().subList(1, goal - target + 1));
+        }
+
+        private static Map<Item, Integer> sum(List<Order> steps) {
+            Map<Item, Integer> out = new LinkedHashMap<>();
+            steps.forEach(step -> step.wants().forEach((item, count) -> out.merge(item, count, Integer::sum)));
+            return out;
+        }
     }
 
     private final List<Order> orders = new ArrayList<>();
@@ -105,6 +164,11 @@ public final class AssemblyQueue {
         }
         orders.add(order);
         return true;
+    }
+
+    /** Puts one that has been begun back in front of the others. It has kept its place, so there is always room. */
+    public void addFirst(Order order) {
+        orders.addFirst(order);
     }
 
     /** The oldest order that is ready. One that waits does not hold up those after it. */

@@ -381,7 +381,7 @@ public final class WrightsGameTestsSwap {
             load(assembler, tier, 2);
             put(assembler, tagged(parts, "Berta"));
             if (tier < WrightTier.APEX) {
-                helper.assertTrue(assembler.order(tier + 1, 1) == 0, parts + " went up a tier before it was whole");
+                helper.assertTrue(AdvancedAssemblerBlockEntity.start(assembler.wrights(), player.getInventory(), tier + 1).order(tier + 1).target() == tier, parts + " went up a tier before it was whole");
             }
             helper.assertTrue(assembler.order(tier, 1) == 1, parts + " was refused");
             run(assembler, 2 * AdvancedAssemblerBlockEntity.MOVE_TICKS + assemblerTicks() + 5);
