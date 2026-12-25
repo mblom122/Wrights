@@ -380,6 +380,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.link.p_ae2"),
                     line("P", "help.wrights.link.p_chest"),
                     line("P", "help.wrights.link.p_rs"),
+                    line("P", "help.wrights.link.p_beam"),
                     line("T", "help.wrights.link.tip")
             };
             case "library" -> new Line[] {

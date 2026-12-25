@@ -1,0 +1,13 @@
+{
+ "parent": "minecraft:block/block",
+ "loader": "neoforge:obj",
+ "model": "wrights:models/part/beam_link_arm.obj",
+ "automatic_culling": false,
+ "shade_quads": false,
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "body": "wrights:block/beam_link/body",
+  "particle": "wrights:block/beam_link/body"
+ }
+}

@@ -19,6 +19,8 @@ final class ToolClicks {
         NONE,
         /** Choosing a chest, for a port, for builds or for what is dug. */
         PICK,
+        /** The Beam Link picked in Link mode, wherever the player aims. */
+        BEAM,
         /** The spot a shape is held at. */
         SPOT,
         /** The anchor shapes are built from. */
@@ -44,19 +46,20 @@ final class ToolClicks {
 
     /**
      * @param picking  whether a chest is being chosen
+     * @param beam     whether Link mode has a Beam Link picked
      * @param spot     whether a shape is held at a spot
      * @param anchored whether shapes are built from the anchor
      * @param pinned   whether the blueprint in hand is held at a place
      * @param copy     whether the Copy tool has a step to take back
      */
-    record Now(boolean picking, boolean spot, boolean anchored, boolean pinned, boolean copy) {
+    record Now(boolean picking, boolean beam, boolean spot, boolean anchored, boolean pinned, boolean copy) {
     }
 
     private ToolClicks() {
     }
 
     static Back back(Now now) {
-        return now.picking ? Back.PICK : now.spot ? Back.SPOT : now.anchored ? Back.ANCHOR : now.pinned ? Back.PIN : now.copy ? Back.COPY : Back.NONE;
+        return now.picking ? Back.PICK : now.beam ? Back.BEAM : now.spot ? Back.SPOT : now.anchored ? Back.ANCHOR : now.pinned ? Back.PIN : now.copy ? Back.COPY : Back.NONE;
     }
 
     /**
@@ -76,9 +79,14 @@ final class ToolClicks {
             return Back.NONE;
         }
         boolean shapes = WrightsClientState.shapeToolActive() || WrightsClientState.exchangeToolActive();
-        return back(new Now(ControllerAim.choosing(), shapes && WrightsClientState.shapeLookSnapActive(),
+        return back(new Now(ControllerAim.choosing(), beam(), shapes && WrightsClientState.shapeLookSnapActive(),
                 shapes && WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get(),
                 WrightsClientState.pinned(), WrightsClientState.copyGoesBack()));
+    }
+
+    /** Whether Link mode has a Beam Link picked. */
+    static boolean beam() {
+        return WrightsClientState.beamPicked && WrightsClientState.mode == WrightsClientState.Mode.LINK;
     }
 
     static void letGo(Back back) {
@@ -87,6 +95,10 @@ final class ToolClicks {
             case PICK -> {
                 WrightsClientState.stopChoosing();
                 minecraft.player.displayClientMessage(Component.translatable("message.wrights.port_chest_cancel"), true);
+            }
+            case BEAM -> {
+                WrightsClientState.beamPicked = false;
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BeamPayloads.LetGo());
             }
             case SPOT -> WrightsClientState.clearShapeLookSnap();
             // The anchor stays where it is, for the next time it is used.

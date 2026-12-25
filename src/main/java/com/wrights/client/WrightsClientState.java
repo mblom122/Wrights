@@ -875,6 +875,9 @@ public final class WrightsClientState {
         captureStyle = styles[Math.clamp(style, 0, styles.length - 1)];
     }
 
+    /** Whether a Beam Link is picked and waits for the other one. The server knows which. */
+    public static boolean beamPicked;
+
     /** Release server-owned data even when the player disconnects during a preview. */
     static void resetSession(Minecraft minecraft) {
         Research.resetClient();
@@ -886,6 +889,7 @@ public final class WrightsClientState {
         clearBuildAims();
         clearPortChestAim();
         clearShapeLookSnap();
+        beamPicked = false;
         generation = seq = clearedGeneration = -1;
         captureDirty = false;
         pendingShape = null;

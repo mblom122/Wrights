@@ -216,8 +216,12 @@ public final class WrightsHud {
                 note = Component.translatable("hud.wrights.rotate_scroll");
             }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.LINK) {
-            line = Component.translatable("hud.wrights.link_explain");
-            sub = Component.translatable("hud.wrights.link_targets");
+            if (ToolClicks.beam()) {
+                line = Component.translatable("hud.wrights.two_clicks", Component.translatable("hud.wrights.link_beam"), ToolClicks.left());
+            } else {
+                line = Component.translatable("hud.wrights.link_explain");
+                sub = Component.translatable("hud.wrights.link_targets");
+            }
         } else if (StorageTool.active()) {
             line = Component.translatable("hud.wrights.storage_explain");
             sub = Component.translatable("hud.wrights.storage_filter_hint");

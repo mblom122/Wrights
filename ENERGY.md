@@ -126,8 +126,8 @@ A **Beam Link** sends Forge Energy through the air, with no cable. It is a small
 
 Each link is one of two kinds, and you change it by hand:
 
-- A **Send link** (cyan tip) takes the power of the block it sits on, if that block lets power out: a generator, a Solar Panel, a Wrightport, a battery of another mod. It also takes what generators and Energy Cables beside it hand it. It holds nothing itself: all of it goes on in the same tick.
-- A **Receive link** (amber tip) puts what it gets into the block it sits on: a Wrightport, a machine, or an Energy Cable that carries it further.
+- A **Send link** (arms in, cyan line) takes the power of the block it sits on, if that block lets power out: a generator, a Solar Panel, a Wrightport, a battery of another mod. It also takes what generators and Energy Cables beside it hand it. It holds nothing itself: all of it goes on in the same tick.
+- A **Receive link** (arms out, amber line) puts what it gets into the block it sits on: a Wrightport, a machine, or an Energy Cable that carries it further.
 
 | | Beam Links (Tempest age) | Beam Links II (Apex age) | Config keys |
 | --- | ---: | ---: | --- |
@@ -136,11 +136,11 @@ Each link is one of two kinds, and you change it by hand:
 | Receive links for one Send link | 16 | 16 | `beamLinkMostLinks` |
 
 - **Send or Receive.** A new link is a Send link. Sneak and right-click it with empty hands to make it a Receive link, and again to change it back. A Send link that becomes a Receive link lets go of its links.
-- **Joining.** Right-click one link, then right-click a link of the other kind. It does not matter which comes first. The same two clicks part them again. A right-click on the link you picked lets go of it. A line over the hotbar says what happened, with the places of both links.
+- **Joining.** Right-click one link, then right-click a link of the other kind. It does not matter which comes first. The same two clicks part them again. A right-click on the link you picked lets go of it. Do it with empty hands, or with the Wright Controller while Link is picked; then a left-click anywhere lets go too. A line over the hotbar says what happened, with the places of both links.
 - **Many to many.** One Send link feeds up to 16 Receive links, and one Receive link can be fed by any number of Send links. A Send link shares its power evenly among the Receive links whose blocks have room. What a full one cannot take goes to the others.
 - **Nothing is lost.** A Send link takes no more than its Receive links have room for, so no power disappears on the way. Walls do not stop a beam. Both links must be in the same dimension.
 - **Reach and limit follow the Send link's owner**, the player who placed it. Beam Links II reaches links that already stand. A Receive link that is too far away, as after a change of the settings, waits and is not forgotten. One whose chunk is not loaded waits too. One that is broken or changed to a Send link is forgotten.
-- **What you see.** While power goes through, the tips of both links glow and a thin blue beam joins them, with pulses that run from the Send link to the Receive link. A beam that carries nothing is not drawn. Hold a Beam Link in your hand to see every link faintly, so you can tell what is joined to what. Jade shows the kind, how many links it has, and how much goes through.
+- **What you see.** A Send link has its arms in against the crystal and a cyan line round its foot; a Receive link has its arms out and an amber line. Both have a blue crystal. They fold over when you change it. The beam goes through the middle of each block on its way. When the two links are not in line, it turns squarely: half the way out, over, and the rest of the way. A beam always joins two links, so you can tell what is joined to what: a thin line while nothing goes through, and a wide, pulsing beam with small white blocks of light running from the Send link to the Receive link while power does. While a Send link sends, small blocks of light run up its arms and into its crystal, and become the beam. Jade shows the kind, how many links it has, and how much goes through.
 - **A Send link on a Wrightport empties that port.** To fill a port, put a Receive link on it.
 - **Research.** Beam Links is a project of the Tempest age in the Power part of the research map and needs the Advanced Assembler project, which opens the Resonance Crystal and Gold Plating its recipe takes; the Beam Links project itself opens Obsidian Plating and the Lift Coil. Beam Links II is a project of the Apex age and needs Beam Links.
 - **Recipe.** At a crafting table, after the research: 1 Resonance Crystal on top, 2 Gold Plating with 1 Lift Coil between them in the middle, 1 Obsidian Plating at the bottom. It gives 1 Beam Link.

@@ -1,0 +1,16 @@
+newmtl body
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #body
+newmtl light
+Ka 1 1 1
+Kd 1 1 1
+map_Kd #body
+newmtl pulse
+Ka 1 1 1
+Kd 1 1 1
+map_Kd #pulse
+newmtl pulse_line
+Ka 1 1 1
+Kd 1 1 1
+map_Kd #line

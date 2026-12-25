@@ -10,6 +10,8 @@ import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.item.ControllerItem;
 import com.wrights.network.BlueprintNetwork;
+import com.wrights.power.BeamLinkBlockEntity;
+import com.wrights.power.BeamLinking;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.util.Messages;
 
@@ -21,6 +23,16 @@ public final class DigitalBinder {
     public static void bind(ServerPlayer player, BlockPos pos, boolean clear) {
         if (!ControllerItem.isHeld(player) && !clear) {
             Messages.actionBar(player, "message.wrights.need_controller");
+            return;
+        }
+        // A Beam Link is picked, joined or parted, as with empty hands and from no further away.
+        if (!clear && pos != null && player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof BeamLinkBlockEntity beam) {
+            if (player.level().mayInteract(player, pos) && player.canInteractWithBlock(pos, 1.0)) {
+                beam.claim(player);
+                BeamLinking.click(player, beam);
+            } else {
+                Messages.actionBar(player, "message.wrights.out_of_range");
+            }
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());

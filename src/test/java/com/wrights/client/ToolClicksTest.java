@@ -16,7 +16,7 @@ import com.wrights.client.ToolClicks.Now;
 import com.wrights.client.ToolClicks.Use;
 
 class ToolClicksTest {
-    private static final Now NOTHING = new Now(false, false, false, false, false);
+    private static final Now NOTHING = new Now(false, false, false, false, false, false);
 
     @Test
     void leftClickIsTheOrdinaryOneWhenThereIsNothingToLetGoOf() {
@@ -26,16 +26,24 @@ class ToolClicksTest {
     /** One thing a click: the spot before the anchor, and the pin before the copy. */
     @Test
     void leftClickLetsGoOfTheLastThingFirst() {
-        assertEquals(Back.SPOT, ToolClicks.back(new Now(false, true, true, false, false)));
-        assertEquals(Back.ANCHOR, ToolClicks.back(new Now(false, false, true, false, false)));
-        assertEquals(Back.PIN, ToolClicks.back(new Now(false, false, false, true, true)));
-        assertEquals(Back.COPY, ToolClicks.back(new Now(false, false, false, false, true)));
+        assertEquals(Back.SPOT, ToolClicks.back(new Now(false, false, true, true, false, false)));
+        assertEquals(Back.ANCHOR, ToolClicks.back(new Now(false, false, false, true, false, false)));
+        assertEquals(Back.PIN, ToolClicks.back(new Now(false, false, false, false, true, true)));
+        assertEquals(Back.COPY, ToolClicks.back(new Now(false, false, false, false, false, true)));
     }
 
     /** Choosing a chest comes before what the tool under it has. */
     @Test
     void leftClickStopsChoosingAChest() {
-        assertEquals(Back.PICK, ToolClicks.back(new Now(true, true, true, true, true)));
+        assertEquals(Back.PICK, ToolClicks.back(new Now(true, true, true, true, true, true)));
+    }
+
+    /** In Link mode the picked Beam Link is what goes, and nothing else needs to be there. */
+    @Test
+    void leftClickLetsGoOfThePickedBeamLink() {
+        assertEquals(Back.BEAM, ToolClicks.back(new Now(false, true, false, false, false, false)));
+        assertEquals(Back.BEAM, ToolClicks.back(new Now(false, true, true, true, true, true)));
+        assertEquals("hud.wrights.back_beam", Back.BEAM.key());
     }
 
     /** However fast it comes, Shift + right-click is the menu, and never a click of the tool. */

@@ -57,6 +57,9 @@ public final class PartModels {
     public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_ON = id("crystal_generator_ring_on");
     public static final ModelResourceLocation CRYSTAL_GENERATOR_RING_OVER = id("crystal_generator_ring_over");
 
+    /** One arm of a Beam Link, straight up, to the east of the crystal. */
+    public static final ModelResourceLocation BEAM_LINK_ARM = id("beam_link_arm");
+
     public static final List<ModelResourceLocation> ALL = all();
 
     /** Full bright, for lamps and glowing parts drawn outside the chunk mesh. */
@@ -100,7 +103,7 @@ public final class PartModels {
 
     private static List<ModelResourceLocation> all() {
         List<ModelResourceLocation> ids = new java.util.ArrayList<>(List.of(PACK, PACK_BLADE, PACK_LAMP, PORT_LAMPS, LAB_BEAM, LAB_SCAN, CRYSTAL_GENERATOR_CRYSTAL,
-                CRYSTAL_GENERATOR_RING, CRYSTAL_GENERATOR_RING_ON, CRYSTAL_GENERATOR_RING_OVER));
+                CRYSTAL_GENERATOR_RING, CRYSTAL_GENERATOR_RING_ON, CRYSTAL_GENERATOR_RING_OVER, BEAM_LINK_ARM));
         ids.addAll(PACK_CELLS);
         ids.addAll(PORT_BARS);
         ids.addAll(PORT_IRIS);
@@ -123,6 +126,15 @@ public final class PartModels {
         var type = Sheets.cutoutBlockSheet();
         Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(
                 pose.last(), buffers.getBuffer(type), null, model, r, g, b, light, OverlayTexture.NO_OVERLAY,
+                ModelData.EMPTY, type);
+    }
+
+    /** As {@link #render}, but lit as the blocks round it are: for a part that must look the same as the still model it sits on. */
+    public static void renderAsBlock(PoseStack pose, MultiBufferSource buffers, ModelResourceLocation id, int light) {
+        BakedModel model = Minecraft.getInstance().getModelManager().getModel(id);
+        var type = RenderType.cutout();
+        Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(
+                pose.last(), buffers.getBuffer(type), null, model, 1.0F, 1.0F, 1.0F, light, OverlayTexture.NO_OVERLAY,
                 ModelData.EMPTY, type);
     }
 

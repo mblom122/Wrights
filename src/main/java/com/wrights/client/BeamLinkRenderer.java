@@ -1,47 +1,78 @@
 package com.wrights.client;
 
+import java.util.List;
+
 import org.joml.Vector3f;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
-import com.wrights.block.ModBlocks;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamMode;
+import com.wrights.power.BeamPath;
 
 /**
- * The beams of a Send Beam Link: a thin blue line to each Receive link it is joined to. While power goes through one, pulses of
- * light run along it from the Send link to the Receive link. One that carries nothing is not drawn, but for a player who holds a
- * Beam Link, who sees it faintly and so can tell what is joined to what. Only the Send link draws, and only when one of its beams
- * is in view.
+ * What moves and shines on a Beam Link: its four arms, which lean in on a Send link and stand out on a Receive link and fold from one
+ * to the other when it changes, the soft glow round its crystal, and, on a Send link, a beam to each Receive link it is joined to. A
+ * beam is always seen. While power goes through it, it is a bright bar in a wider, clear one, both pulsing, and small white blocks
+ * run along it from the Send link to the Receive link. While nothing does, it is only a thin line. It goes through the middle of each
+ * block on its way, with square turns when the two links are not in line. While a Send link sends, small blocks of light run up its
+ * arms and into its crystal, and become the beam.
  */
 public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity> {
-    private static final int BLUE = 0x3FA8FF;
-    private static final int WHITE = 0xE2F6FF;
-    /** Half the width of the glow and of its bright middle, in blocks. */
-    private static final float WIDE = 0.045F;
-    private static final float THIN = 0.014F;
-    /** Blocks from one pulse to the next, and blocks a pulse runs in a tick. */
-    private static final float PULSE_APART = 4.0F;
-    private static final float PULSE_SPEED = 0.35F;
-    /** Blocks one piece of a beam is long: short enough for the pulses to show. */
-    private static final float PIECE = 0.5F;
-    /** A beam is never drawn in more pieces than this. */
-    private static final int MOST_PIECES = 160;
+    private static final int CORE = 0x8FF6FF;
+    private static final int SHELL = 0x5EE9FB;
+    private static final int WHITE = 0xFFFFFF;
+    /** The glow round the crystal, which is blue on both kinds. */
+    private static final int CRYSTAL = 0x5EE9FB;
+    /** Half the width of the bright bar, of the clear one round it, and of a beam with no power in it, in blocks. */
+    private static final float CORE_HALF = 0.025F;
+    private static final float SHELL_HALF = 0.08F;
+    private static final float IDLE_HALF = 0.008F;
+    /** How much of its width a beam gains and loses in a pulse, and how many ticks a pulse lasts. */
+    private static final float PULSE_WIDTH = 0.22F;
+    private static final float PULSE_TICKS = 24.0F;
+    /** The white blocks: half as long and half as wide, how far apart, and how far one runs in a tick. */
+    private static final float BLOCK_LONG = 0.06F;
+    private static final float BLOCK_HALF = 0.045F;
+    private static final float BLOCKS_APART = 0.6F;
+    private static final float BLOCK_SPEED = 0.08F;
+    /** The glow round a crystal: how far out it goes, in blocks, how strong it is with power, and from how far away it is drawn. */
+    private static final float GLOW = 4.5F / 16.0F;
+    private static final float GLOW_STRONG = 0.6F;
+    private static final double GLOW_SEEN = 64.0;
+    private static final int GLOW_SIDES = 16;
+    /** The light round a crystal that sends, in sixteenths of a block from the middle of the foot. A speck is on its way for as long as a pulse. */
+    private static final int ON_AN_ARM = 3;
+    private static final int TAIL = 4;
+    private static final float TAIL_STEP = 0.05F;
+    /** The part of its way a speck is on the arm. The rest is from the arm's end into the crystal. */
+    private static final float ON_ARM = 0.65F;
+    private static final int RINGS = 2;
+    private static final int RING_SIDES = 16;
+    private static final float RING_HALF = 0.14F;
+    /** The middle of the crystal, and its size before it is made half as high again. */
+    private static final float CRYSTAL_UP = 7.1F;
+    private static final float CRYSTAL_SIZE = 1.25F;
+    /** How far an arm leans out on a Receive link and in on a Send link, in radians, and where its hinge is, from the middle of the foot. */
+    private static final float LEAN_OUT = 0.5F;
+    private static final float LEAN_IN = 0.36F;
+    private static final float ARM_OUT = 1.95F / 16.0F;
+    private static final float ARM_UP = 3.85F / 16.0F;
 
     public BeamLinkRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -49,32 +80,33 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     @Override
     public void render(BeamLinkBlockEntity link, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         Level level = link.getLevel();
-        if (level == null || link.mode() != BeamMode.SEND || link.targets().isEmpty()) {
+        if (level == null) {
             return;
         }
-        Player player = Minecraft.getInstance().player;
-        boolean holds = player != null && (player.getMainHandItem().is(ModBlocks.BEAM_LINK_ITEM.get()) || player.getOffhandItem().is(ModBlocks.BEAM_LINK_ITEM.get()));
         BlockPos pos = link.getBlockPos();
-        Vector3f from = tip(link.facing());
-        float time = level.getGameTime() + partialTick;
-        VertexConsumer out = null;
-        for (BlockPos target : link.targets()) {
-            boolean live = link.live(target);
-            if (!live && !holds) {
-                continue;
+        double now = level.getGameTime() + (double) partialTick;
+        arms(link, pose, buffers, light, now);
+        // Kept small, so that it does not grow coarse in a world that is years old.
+        float time = level.getGameTime() % 24000L + partialTick;
+        float pulse = 0.5F + 0.5F * Mth.sin(time * Mth.TWO_PI / PULSE_TICKS);
+        if (link.mode() == BeamMode.SEND) {
+            for (BlockPos target : link.targets()) {
+                BlockState there = level.getBlockState(target);
+                Direction facing = there.getBlock() instanceof BeamLinkBlock ? there.getValue(BeamLinkBlock.FACING) : Direction.UP;
+                BlockPos way = target.subtract(pos);
+                List<int[]> path = BeamPath.corners(new int[] {way.getX(), way.getY(), way.getZ()}, steps(link.facing()), steps(facing));
+                beam(buffers, pose, path, link.live(target), pulse, time);
             }
-            BlockState there = level.getBlockState(target);
-            Vector3f to = there.getBlock() instanceof BeamLinkBlock ? tip(there.getValue(BeamLinkBlock.FACING)) : new Vector3f(0.5F, 0.5F, 0.5F);
-            to.add(target.getX() - pos.getX(), target.getY() - pos.getY(), target.getZ() - pos.getZ());
-            if (out == null) {
-                out = buffers.getBuffer(RenderType.lightning());
+        }
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < GLOW_SEEN * GLOW_SEEN) {
+            boolean on = link.getBlockState().getValue(BeamLinkBlock.ACTIVE);
+            // Not while its arms still fold in: there is nothing for the light to run on.
+            if (on && link.mode() == BeamMode.SEND && link.fold(now) >= 1.0F) {
+                gather(link.facing(), pose, buffers, time, pulse);
             }
-            if (live) {
-                beam(out, pose, from, to, WIDE, BLUE, 0.30F, 0.55F, time);
-                beam(out, pose, from, to, THIN, WHITE, 0.45F, 0.55F, time);
-            } else {
-                beam(out, pose, from, to, THIN, BLUE, 0.22F, 0.0F, time);
-            }
+            float strong = GLOW_STRONG * (on ? 0.75F + 0.25F * pulse : 0.5F);
+            glow(buffers.getBuffer(BeamLight.GLOW), pose, tip(link.facing()), CRYSTAL, strong);
         }
     }
 
@@ -84,63 +116,216 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
         return new Vector3f(0.5F + facing.getStepX() * out, 0.5F + facing.getStepY() * out, 0.5F + facing.getStepZ() * out);
     }
 
-    /**
-     * One beam as two crossed strips, seen from both sides, in short pieces.
-     *
-     * @param still how strong it is all along
-     * @param pulse how much stronger it is in the middle of a pulse
-     */
-    private static void beam(VertexConsumer out, PoseStack pose, Vector3f from, Vector3f to, float half, int rgb, float still, float pulse, float time) {
-        Vector3f along = new Vector3f(to).sub(from);
-        float length = along.length();
-        if (length < 0.01F) {
+    private static int[] steps(Direction facing) {
+        return new int[] {facing.getStepX(), facing.getStepY(), facing.getStepZ()};
+    }
+
+    private static void arms(BeamLinkBlockEntity link, PoseStack pose, MultiBufferSource buffers, int light, double now) {
+        float lean = Mth.lerp(link.fold(now), -LEAN_OUT, LEAN_IN);
+        pose.pushPose();
+        pose.translate(0.5F, 0.5F, 0.5F);
+        pose.mulPose(link.facing().getRotation());
+        pose.translate(0.0F, -0.5F, 0.0F);
+        for (int arm = 0; arm < 4; arm++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(90.0F * arm));
+            pose.translate(ARM_OUT, ARM_UP, 0.0F);
+            pose.mulPose(Axis.ZP.rotation(lean));
+            // The part is modelled in its place in the block.
+            pose.translate(-0.5F - ARM_OUT, -ARM_UP, -0.5F);
+            PartModels.renderAsBlock(pose, buffers, PartModels.BEAM_LINK_ARM, light);
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    /** One beam, from the middle of one link's block to the middle of the other's. The clear bar is drawn last, over what is inside it. */
+    private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, boolean live, float pulse, float time) {
+        PoseStack.Pose at = pose.last();
+        VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
+        if (!live) {
+            line(out, at, path, IDLE_HALF, argb(CORE, 0.6F));
             return;
         }
-        along.div(length);
-        // Two directions across the beam.
-        Vector3f across = Math.abs(along.y) < 0.9F ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
-        Vector3f side = new Vector3f(along).cross(across).normalize();
-        Vector3f up = new Vector3f(side).cross(along).normalize();
-        int pieces = Mth.clamp(Mth.ceil(length / PIECE), 1, MOST_PIECES);
-        var at = pose.last();
-        for (int turn = 0; turn < 2; turn++) {
-            Vector3f wide = turn == 0 ? side : up;
-            float wx = wide.x * half;
-            float wy = wide.y * half;
-            float wz = wide.z * half;
-            for (int piece = 0; piece < pieces; piece++) {
-                float a = length * piece / pieces;
-                float b = length * (piece + 1) / pieces;
-                int ca = colour(rgb, still, pulse, a, time);
-                int cb = colour(rgb, still, pulse, b, time);
-                float ax = from.x + along.x * a;
-                float ay = from.y + along.y * a;
-                float az = from.z + along.z * a;
-                float bx = from.x + along.x * b;
-                float by = from.y + along.y * b;
-                float bz = from.z + along.z * b;
-                out.addVertex(at, ax - wx, ay - wy, az - wz).setColor(ca);
-                out.addVertex(at, bx - wx, by - wy, bz - wz).setColor(cb);
-                out.addVertex(at, bx + wx, by + wy, bz + wz).setColor(cb);
-                out.addVertex(at, ax + wx, ay + wy, az + wz).setColor(ca);
-                // And its back.
-                out.addVertex(at, ax + wx, ay + wy, az + wz).setColor(ca);
-                out.addVertex(at, bx + wx, by + wy, bz + wz).setColor(cb);
-                out.addVertex(at, bx - wx, by - wy, bz - wz).setColor(cb);
-                out.addVertex(at, ax - wx, ay - wy, az - wz).setColor(ca);
+        float wide = 1.0F + PULSE_WIDTH * (2.0F * pulse - 1.0F);
+        line(out, at, path, CORE_HALF * wide, argb(CORE, 0.85F));
+        float first = time * BLOCK_SPEED % BLOCKS_APART;
+        float gone = 0.0F;
+        for (int i = 1; i < path.size(); i++) {
+            Leg leg = Leg.of(path.get(i - 1), path.get(i));
+            // The blocks keep their distance round a turn. One that is in the turn is seen in part on both sides of it.
+            float middle = first + Mth.ceil((gone - BLOCK_LONG - first) / BLOCKS_APART) * BLOCKS_APART - gone;
+            for (; middle - BLOCK_LONG < leg.length; middle += BLOCKS_APART) {
+                float start = Math.max(0.0F, middle - BLOCK_LONG);
+                float end = Math.min(leg.length, middle + BLOCK_LONG);
+                if (end > start && middle + gone >= 0.0F) {
+                    bar(out, at, leg, start, end, BLOCK_HALF, argb(WHITE, 1.0F), true, true);
+                }
+            }
+            gone += leg.length;
+        }
+        line(buffers.getBuffer(BeamLight.SHELL), at, path, SHELL_HALF * wide, argb(SHELL, 0.18F + 0.14F * pulse));
+    }
+
+    /** A bar along the whole path. Each leg fills the turn at its end, and the next one starts where that stops, so none is drawn twice. */
+    private static void line(VertexConsumer out, PoseStack.Pose at, List<int[]> path, float half, int colour) {
+        int last = path.size() - 1;
+        for (int i = 1; i <= last; i++) {
+            Leg leg = Leg.of(path.get(i - 1), path.get(i));
+            bar(out, at, leg, i == 1 ? 0.0F : half, i == last ? leg.length : leg.length + half, half, colour, false, i != last);
+        }
+    }
+
+    /** A straight part of a beam: where it starts, which way it goes, two directions across it, and how long it is. */
+    private record Leg(Vector3f from, Vector3f along, Vector3f side, Vector3f up, float length) {
+        static Leg of(int[] a, int[] b) {
+            Vector3f along = new Vector3f(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            float length = along.length();
+            along.div(length);
+            Vector3f across = Math.abs(along.y) < 0.9F ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
+            Vector3f side = new Vector3f(along).cross(across).normalize();
+            Vector3f up = new Vector3f(side).cross(along).normalize();
+            return new Leg(new Vector3f(a[0] + 0.5F, a[1] + 0.5F, a[2] + 0.5F), along, side, up, length);
+        }
+    }
+
+    private static int argb(int rgb, float alpha) {
+        return Math.round(255.0F * alpha) << 24 | rgb;
+    }
+
+    /** A square bar round a leg's middle line, from {@code start} to {@code end} blocks along it, open or closed at each end. */
+    private static void bar(VertexConsumer out, PoseStack.Pose at, Leg leg, float start, float end, float half, int colour, boolean startCap, boolean endCap) {
+        Vector3f[] near = corners(leg, start, half);
+        Vector3f[] far = corners(leg, end, half);
+        for (int i = 0; i < 4; i++) {
+            int next = (i + 1) % 4;
+            quad(out, at, colour, near[i], far[i], far[next], near[next]);
+        }
+        if (startCap) {
+            quad(out, at, colour, near[0], near[1], near[2], near[3]);
+        }
+        if (endCap) {
+            quad(out, at, colour, far[3], far[2], far[1], far[0]);
+        }
+    }
+
+    private static Vector3f[] corners(Leg leg, float distance, float half) {
+        Vector3f middle = new Vector3f(leg.along).mul(distance).add(leg.from);
+        Vector3f[] corners = new Vector3f[4];
+        for (int i = 0; i < 4; i++) {
+            float s = i == 0 || i == 3 ? -half : half;
+            float u = i < 2 ? -half : half;
+            corners[i] = new Vector3f(leg.side).mul(s).add(leg.up.x * u, leg.up.y * u, leg.up.z * u).add(middle);
+        }
+        return corners;
+    }
+
+    private static void quad(VertexConsumer out, PoseStack.Pose at, int colour, Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
+        out.addVertex(at, a.x, a.y, a.z).setColor(colour);
+        out.addVertex(at, b.x, b.y, b.z).setColor(colour);
+        out.addVertex(at, c.x, c.y, c.z).setColor(colour);
+        out.addVertex(at, d.x, d.y, d.z).setColor(colour);
+    }
+
+    /** The light that runs up the arms and into a crystal that sends, and becomes its beam. */
+    private static void gather(Direction facing, PoseStack pose, MultiBufferSource buffers, float time, float pulse) {
+        pose.pushPose();
+        pose.translate(0.5F, 0.5F, 0.5F);
+        pose.mulPose(facing.getRotation());
+        pose.translate(0.0F, -0.5F, 0.0F);
+        pose.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        PoseStack.Pose at = pose.last();
+        float turn = time / PULSE_TICKS;
+        VertexConsumer solid = buffers.getBuffer(BeamLight.BODY);
+        for (int n = 0; n < ON_AN_ARM; n++) {
+            float gone = Mth.frac(turn + (float) n / ON_AN_ARM);
+            for (int k = 0; k < TAIL; k++) {
+                float t = gone - k * TAIL_STEP;
+                if (t < 0.0F) {
+                    break;
+                }
+                // Up the outside of the arm, and then in to the middle of the block, where the beam starts.
+                boolean arms = t < ON_ARM;
+                float part = arms ? t / ON_ARM : (t - ON_ARM) / (1.0F - ON_ARM);
+                float far = arms ? Mth.lerp(part, 2.46F, 1.59F) : Mth.lerp(part, 1.59F, 0.15F);
+                float up = arms ? Mth.lerp(part, 4.05F, 6.36F) : Mth.lerp(part, 6.36F, 8.0F);
+                float half = (0.2F + 0.12F * t) * (1.0F - 0.18F * k);
+                float seen = Math.min(1.0F, 8.0F * t) * (k == 0 ? 1.0F : 0.6F - 0.13F * k);
+                for (int arm = 0; arm < 4; arm++) {
+                    speck(solid, at, arm * Mth.HALF_PI, far, up, half, argb(k == 0 ? WHITE : CORE, seen));
+                }
+            }
+        }
+        VertexConsumer glow = buffers.getBuffer(BeamLight.GLOW);
+        for (int n = 0; n < RINGS; n++) {
+            float t = Mth.frac(turn + (float) n / RINGS);
+            ring(glow, at, 3.4F - 2.3F * t, CRYSTAL_UP + 0.9F * t, argb(CRYSTAL, 0.75F * Mth.sin(Mth.PI * t)));
+        }
+        shell(glow, at, CRYSTAL_SIZE * 1.35F, argb(CRYSTAL, 0.3F + 0.2F * pulse));
+        shell(glow, at, CRYSTAL_SIZE * (1.75F + 0.25F * pulse), argb(CRYSTAL, 0.12F + 0.1F * pulse));
+        pose.popPose();
+    }
+
+    /** A small block of light, turned as the arm it runs up. */
+    private static void speck(VertexConsumer out, PoseStack.Pose at, float angle, float far, float up, float half, int colour) {
+        Vector3f away = new Vector3f(Mth.cos(angle), 0.0F, Mth.sin(angle));
+        Vector3f along = new Vector3f(-away.z, 0.0F, away.x);
+        Leg leg = new Leg(new Vector3f(away).mul(far).add(0.0F, up, 0.0F), along, away, new Vector3f(0.0F, 1.0F, 0.0F), 0.0F);
+        bar(out, at, leg, -half, half, half, colour, true, true);
+    }
+
+    /** A flat band round the crystal, seen from inside and outside. */
+    private static void ring(VertexConsumer out, PoseStack.Pose at, float far, float up, int colour) {
+        for (int i = 0; i < RING_SIDES; i++) {
+            float a = i * Mth.TWO_PI / RING_SIDES;
+            float b = (i + 1) * Mth.TWO_PI / RING_SIDES;
+            Vector3f low = new Vector3f(Mth.cos(a) * far, up - RING_HALF, Mth.sin(a) * far);
+            Vector3f lowNext = new Vector3f(Mth.cos(b) * far, up - RING_HALF, Mth.sin(b) * far);
+            Vector3f high = new Vector3f(low).add(0.0F, 2.0F * RING_HALF, 0.0F);
+            Vector3f highNext = new Vector3f(lowNext).add(0.0F, 2.0F * RING_HALF, 0.0F);
+            quad(out, at, colour, low, high, highNext, lowNext);
+            quad(out, at, colour, lowNext, highNext, high, low);
+        }
+    }
+
+    /** The crystal's own shape, larger and clear. */
+    private static void shell(VertexConsumer out, PoseStack.Pose at, float size, int colour) {
+        for (int end = -1; end <= 1; end += 2) {
+            Vector3f tip = new Vector3f(0.0F, CRYSTAL_UP + end * 1.5F * size, 0.0F);
+            for (int i = 0; i < 4; i++) {
+                float a = i * Mth.HALF_PI;
+                float b = a + end * Mth.HALF_PI;
+                Vector3f first = new Vector3f(Mth.cos(a) * size, CRYSTAL_UP, Mth.sin(a) * size);
+                Vector3f next = new Vector3f(Mth.cos(b) * size, CRYSTAL_UP, Mth.sin(b) * size);
+                // Seen from outside only, so the far side does not shine through. Three corners, the last one twice.
+                quad(out, at, colour, first, tip, next, next);
             }
         }
     }
 
-    /** The colour of a beam {@code along} blocks from its start: pulses run away from the Send link. */
-    private static int colour(int rgb, float still, float pulse, float along, float time) {
-        float wave = 0.0F;
-        if (pulse > 0.0F) {
-            float where = (along - time * PULSE_SPEED) / PULSE_APART;
-            float inPulse = 0.5F + 0.5F * Mth.cos((where - Mth.floor(where)) * Mth.TWO_PI);
-            wave = pulse * inPulse * inPulse * inPulse;
+    /** A soft round glow that always turns to the player: strongest in the middle, nothing at its rim. */
+    private static void glow(VertexConsumer out, PoseStack pose, Vector3f middle, int rgb, float strong) {
+        pose.pushPose();
+        pose.translate(middle.x, middle.y, middle.z);
+        pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+        PoseStack.Pose at = pose.last();
+        float[] rings = {0.0F, 0.25F, 0.6F, 1.0F};
+        float[] light = {1.0F, 0.45F, 0.24F, 0.0F};
+        for (int ring = 0; ring < 3; ring++) {
+            float in = rings[ring] * GLOW;
+            float wide = rings[ring + 1] * GLOW;
+            int inside = argb(rgb, light[ring] * strong);
+            int outside = argb(rgb, light[ring + 1] * strong);
+            for (int i = 0; i < GLOW_SIDES; i++) {
+                float a = i * Mth.TWO_PI / GLOW_SIDES;
+                float b = (i + 1) * Mth.TWO_PI / GLOW_SIDES;
+                out.addVertex(at, Mth.cos(a) * in, Mth.sin(a) * in, 0).setColor(inside);
+                out.addVertex(at, Mth.cos(a) * wide, Mth.sin(a) * wide, 0).setColor(outside);
+                out.addVertex(at, Mth.cos(b) * wide, Mth.sin(b) * wide, 0).setColor(outside);
+                out.addVertex(at, Mth.cos(b) * in, Mth.sin(b) * in, 0).setColor(inside);
+            }
         }
-        return Math.round(255.0F * Mth.clamp(still + wave, 0.0F, 1.0F)) << 24 | rgb;
+        pose.popPose();
     }
 
     /** Its beams are seen when the link itself is not. */

@@ -40,6 +40,8 @@ public class BeamLinkBlockEntity extends BlockEntity {
     public static final int GLOW = 40;
     /** Ticks between two looks at its owner's research. */
     private static final int LOOK_EVERY = 20;
+    /** How long its arms take to fold in or out, in ticks. */
+    private static final double FOLD_TICKS = 10.0;
     private static final String OWNER = "Owner";
     private static final String TARGETS = "Targets";
     private static final String LIVE = "Live";
@@ -52,6 +54,9 @@ public class BeamLinkBlockEntity extends BlockEntity {
 
     @Nullable
     private UUID owner;
+    /** Client only: how far its arms are folded in, below 0 until it is first seen, and when that was last looked up. */
+    private float fold = -1.0F;
+    private double foldAt;
     /** The Receive links a Send link is joined to, in the order they were joined. */
     private final List<BlockPos> targets = new ArrayList<>();
     /** Of those, the ones power went to a moment ago. On the client: what its beams show. */
@@ -101,6 +106,24 @@ public class BeamLinkBlockEntity extends BlockEntity {
             tier = 0;
             setChanged();
         }
+    }
+
+    /**
+     * How far its arms are folded in towards the crystal, for the renderer: 1 is in, as on a Send link, and 0 is out, as on a Receive
+     * link. They move there when the link changes, and stand right from the start on one that is seen for the first time.
+     *
+     * @param now the time in ticks, with the part of the tick
+     */
+    public float fold(double now) {
+        float goal = mode() == BeamMode.SEND ? 1.0F : 0.0F;
+        if (fold < 0.0F) {
+            fold = goal;
+        } else if (fold != goal) {
+            float step = (float) Math.clamp((now - foldAt) / FOLD_TICKS, 0.0, 1.0);
+            fold = goal > fold ? Math.min(goal, fold + step) : Math.max(goal, fold - step);
+        }
+        foldAt = now;
+        return fold * fold * (3.0F - 2.0F * fold);
     }
 
     /** The Receive links it is joined to. */

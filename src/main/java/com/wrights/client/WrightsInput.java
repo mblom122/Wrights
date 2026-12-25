@@ -54,6 +54,8 @@ public final class WrightsInput {
      * repeat of a held click must not place or build: clicks are swallowed until the use key is let go.
      */
     static boolean swallowUse;
+    /** Set by a click on a Beam Link until the use key is let go: a held click must not pick a link and let go of it again. */
+    private static boolean beamClicked;
     private static BlockPos mineWatch;
     private static net.minecraft.world.level.block.state.BlockState mineState;
     private static boolean mineSent;
@@ -87,11 +89,20 @@ public final class WrightsInput {
         paceSent = false;
     }
 
+    /** Another world, or back from death: the server has let go of the picked Beam Link too. */
+    @SubscribeEvent
+    public static void onNewBody(ClientPlayerNetworkEvent.Clone event) {
+        WrightsClientState.beamPicked = false;
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (swallowUse && !minecraft.options.keyUse.isDown()) {
             swallowUse = false;
+        }
+        if (!minecraft.options.keyUse.isDown()) {
+            beamClicked = false;
         }
         if (minecraft.player == null) {
             wasHeld = false;
@@ -474,6 +485,22 @@ public final class WrightsInput {
                 return;
             }
             boundThisClick = true;
+            if (event.getLevel().getBlockState(event.getPos()).getBlock() instanceof com.wrights.power.BeamLinkBlock) {
+                if (!(event.getItemStack().getItem() instanceof com.wrights.item.ControllerItem)) {
+                    // The controller is in the other hand. The click is the link's own, which comes to the same; both would be two clicks.
+                    event.setCanceled(false);
+                    event.setUseBlock(TriState.DEFAULT);
+                    event.setUseItem(TriState.DEFAULT);
+                    return;
+                }
+                // The other hand does not click as well.
+                event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+                if (!beamClicked) {
+                    beamClicked = true;
+                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.BindDigital(event.getPos(), false));
+                }
+                return;
+            }
             com.wrights.storage.DigitalLink.Kind kind = com.wrights.storage.DigitalNetworks.bindKindAt(event.getLevel(), event.getPos());
             if (kind == com.wrights.storage.DigitalLink.Kind.RS) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(

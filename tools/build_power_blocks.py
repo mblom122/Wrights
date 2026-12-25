@@ -21,6 +21,7 @@ Output:
 import base64
 import io
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -245,31 +246,61 @@ def crystal_generator():
 
 
 def beam_link():
-    """A small link that sits on any face. The model stands on the floor and points up; the block state turns it."""
+    """A small link that sits on any face. It has slopes a block model cannot have (its prongs and its crystal), so it is written as
+    OBJ. The model stands on the floor and points up; the block state turns it."""
     name = "beam_link"
     source = load(name)
     P = name + "_"
     save(picture(source, name + ".png"), name, "body")
-    save(picture(source, name + "_send.png"), name, "send", frametime=3)
-    save(picture(source, name + "_receive.png"), name, "receive", frametime=3)
+    save(picture(source, name + "_send.png"), name, "send", frametime=2)
+    save(picture(source, name + "_receive.png"), name, "receive", frametime=2)
     path = f"wrights:block/{name}/"
-    keys = {0: "#body", 1: "#send", 2: "#receive"}
-    body = {"body": path + "body", "particle": path + "body"}
     block = ASSETS / "models" / "block"
-    by = lambda start: [e for e in source["elements"] if e["name"].startswith(P + start)]
-    foot = [e for e in source["elements"] if not e["name"].startswith(P + "tip_")]
-    tips = {}
+    width = source["resolution"]["width"]
+    foot = [e for e in source["elements"] if not e["name"].startswith((P + "send_", P + "receive_"))]
+    tips = {mode: [e for e in source["elements"] if e["name"].startswith(f"{P}{mode}_")] for mode in ("send", "receive")}
+    lights = {mode: [e for e in tip if "_light_" in e["name"]] for mode, tip in tips.items()}
+    if len(foot) != 8 or any(len(tip) != 6 for tip in tips.values()) or any(len(light) != 2 for light in lights.values()):
+        sys.exit(f"{name}: unexpected parts: {[e['name'] for e in source['elements']]}")
+
+    def obj(file, parts, grow=0.0, pulse=False):
+        """What shines uses the material light, which the game draws at full light and without shade. What pulses uses pulse for the
+        crystal and pulse_line for the line round the foot, as the two have colours of their own."""
+        lines = [f"# {file}: made by tools/build_power_blocks.py", f"mtllib wrights:models/block/{name}.mtl"]
+        points = 0
+        for part in parts:
+            if part["type"] != "mesh" or any(part["rotation"]) or any(part["origin"]):
+                sys.exit(f"{part['name']} must be a mesh that is not turned")
+            corners = part["vertices"].values()
+            middle = [(min(c[k] for c in corners) + max(c[k] for c in corners)) / 2 for k in range(3)]
+            lines += [f"g {part['name']}", "usemtl " + (("pulse_line" if part["name"].endswith("_line") else "pulse") if pulse else "light" if "_light_" in part["name"] else "body")]
+            for face in part["faces"].values():
+                for corner in face["vertices"]:
+                    at = part["vertices"][corner]
+                    at = [(v + (grow if v > m + 0.01 else -grow if v < m - 0.01 else 0)) / 16 for v, m in zip(at, middle)]
+                    u, v = (0.5, 0.5) if pulse else (face["uv"][corner][0] / width, face["uv"][corner][1] / width)
+                    lines += ["v " + " ".join(f"{n:.6f}" for n in at), f"vt {u:.6f} {v:.6f}"]
+                n = len(face["vertices"])
+                lines.append("f " + " ".join(f"{points + k}/{points + k}" for k in range(1, n + 1)))
+                points += n
+        (block / f"{file}.obj").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+    def use(file, **textures):
+        return {"parent": "minecraft:block/block", "loader": "neoforge:obj", "model": f"wrights:models/block/{file}.obj", "automatic_culling": False, "shade_quads": False,
+                "render_type": "minecraft:cutout", "ambientocclusion": False, "textures": {k: path + v for k, v in textures.items()}}
+
+    (block / f"{name}.mtl").write_text("\n".join(["newmtl body", "Ka 0 0 0", "Kd 1 1 1", "map_Kd #body", "newmtl light", "Ka 1 1 1", "Kd 1 1 1", "map_Kd #body",
+                                                  "newmtl pulse", "Ka 1 1 1", "Kd 1 1 1", "map_Kd #pulse",
+                                                  "newmtl pulse_line", "Ka 1 1 1", "Kd 1 1 1", "map_Kd #line"]) + "\n", encoding="utf-8", newline="\n")
+    obj(name, foot)
+    write(block / f"{name}.json", use(name, body="body", particle="body"))
     for mode in ("send", "receive"):
-        lit = by(f"tip_{mode}_on_")
-        tip = [e for e in by(f"tip_{mode}_") if e not in lit]
-        # A tip is the line round the foot (4), the four prongs and the crystal (5); the crystal has a lit twin.
-        if len(tip) != 13 or len(lit) != 5:
-            sys.exit(f"{name}: the {mode} tip has {len(tip)} parts and {len(lit)} lit ones")
-        tips[mode] = [element(e, keys, "_prong_" not in e["name"]) for e in tip]
-        write(block / f"{name}_{mode}.json", model(body, tips[mode], parent=None))
-        write(block / f"{name}_{mode}_on.json", model({mode: path + mode, "particle": path + mode}, [element(e, keys, True) for e in lit], parent=None))
-    still = [element(e, keys, False) for e in foot]
-    write(block / f"{name}.json", model(body, still))
+        obj(f"{name}_{mode}", lights[mode])
+        write(block / f"{name}_{mode}.json", use(f"{name}_{mode}", body="body", particle="body"))
+        # While power goes through it, its lights are drawn a hair larger with a colour that pulses: the crystal blue on both, the
+        # line cyan on a Send link and amber on a Receive link.
+        obj(f"{name}_{mode}_on", lights[mode], grow=0.02, pulse=True)
+        write(block / f"{name}_{mode}_on.json", use(f"{name}_{mode}_on", pulse="send", line=mode, particle="body"))
     turns = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "east": {"x": 90, "y": 90}, "south": {"x": 90, "y": 180}, "west": {"x": 90, "y": 270}}
     parts = []
     for facing, turn in turns.items():
@@ -279,12 +310,23 @@ def beam_link():
             parts.append({"when": {"facing": facing, "mode": mode, "active": "true"}, "apply": {"model": f"wrights:block/{name}_{mode}_on", **turn}})
     write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
     # In the hand and in a slot it is a Send link, drawn larger than a block would be: it is small.
-    show = lambda scale, y=0, turn=(0, 0, 0): {"rotation": list(turn), "translation": [0, y, 0], "scale": [scale] * 3}
-    write(ASSETS / "models" / "item" / f"{name}.json", model(body, still + tips["send"], display={
+    show = lambda scale, y=0, turn=(0, 0, 0), z=0: {"rotation": list(turn), "translation": [0, y, z], "scale": [scale] * 3}
+    # One arm, turned back upright: BeamLinkRenderer leans the four of them in (Send) or out (Receive).
+    arm = next(e for e in tips["receive"] if e["name"] == f"{P}receive_prong_1")
+    turn, x0, y0 = 0.5, 9.95, 3.85
+    upright = {k: [x0 + (v[0] - x0) * math.cos(turn) - (v[1] - y0) * math.sin(turn), y0 + (v[0] - x0) * math.sin(turn) + (v[1] - y0) * math.cos(turn), v[2]]
+               for k, v in arm["vertices"].items()}
+    if min(v[0] for v in upright.values()) < 9.64 or max(v[0] for v in upright.values()) > 10.26:
+        sys.exit(f"{name}: the arm does not lean {turn} rad out")
+    obj(f"{name}_arm", [dict(arm, vertices=upright)])
+    (block / f"{name}_arm.obj").replace(ASSETS / "models" / "part" / f"{name}_arm.obj")
+    write(ASSETS / "models" / "part" / f"{name}_arm.json", use(f"{name}_arm", body="body", particle="body") | {"model": f"wrights:models/part/{name}_arm.obj"})
+    obj(f"{name}_item", foot + tips["send"])
+    write(ASSETS / "models" / "item" / f"{name}.json", use(f"{name}_item", body="body", particle="body") | {"display": {
         "gui": show(1.35, 4.5, (30, 225, 0)), "ground": show(0.7, 3), "fixed": show(1.3, 4.5, (0, 0, 0)), "head": show(1.2, 12),
-        "thirdperson_righthand": show(0.8, 5, (75, 45, 0)), "thirdperson_lefthand": show(0.8, 5, (75, 45, 0)),
-        "firstperson_righthand": show(0.9, 6, (0, 45, 0)), "firstperson_lefthand": show(0.9, 6, (0, 225, 0))}))
-    print(f"{name}: {len(still)} parts of the foot, 2 tips")
+        "thirdperson_righthand": show(0.8, 3.2, (75, 45, 0), 2.7), "thirdperson_lefthand": show(0.8, 3.2, (75, 45, 0), 2.7),
+        "firstperson_righthand": show(0.9, 6, (0, 45, 0)), "firstperson_lefthand": show(0.9, 6, (0, 225, 0))}})
+    print(f"{name}: {len(foot)} parts of the foot, 2 tips")
 
 
 if __name__ == "__main__":

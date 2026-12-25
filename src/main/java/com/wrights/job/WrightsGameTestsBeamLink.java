@@ -10,11 +10,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -25,6 +28,9 @@ import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.CrystalGrowerBlockEntity;
 import com.wrights.block.ModBlocks;
+import com.wrights.item.ModItems;
+import com.wrights.network.BeamPayloads;
+import com.wrights.network.BlueprintPayloads;
 import com.wrights.power.BeamLinkBlock;
 import com.wrights.power.BeamLinkBlockEntity;
 import com.wrights.power.BeamLinking;
@@ -35,6 +41,7 @@ import com.wrights.power.EnergyCableBlock;
 import com.wrights.research.ResearchCrafting;
 import com.wrights.research.ResearchLedger;
 import com.wrights.research.ResearchNode;
+import com.wrights.storage.DigitalBinder;
 
 /** The Beam Link: what a Send link takes and where it goes, how links are joined by hand, its reach and its limit. */
 @GameTestHolder(WrightsMod.MOD_ID)
@@ -379,6 +386,101 @@ public final class WrightsGameTestsBeamLink {
         helper.assertTrue(BeamLinking.click(owner, send) == Result.GONE, "A link that is gone was joined");
         helper.assertTrue(BeamLinking.click(owner, send) == Result.CANCELLED, "After that the click had not picked the link");
         helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void theControllerJoinsAndPartsLinksInLinkMode(GameTestHelper helper) {
+        var owner = player(helper, ResearchNode.BEAM_LINKS);
+        source(helper, SOURCE, FULL);
+        machine(helper, MACHINE);
+        var send = link(helper, SEND, Direction.NORTH, BeamMode.SEND, owner);
+        var receive = link(helper, RECEIVE, Direction.NORTH, BeamMode.RECEIVE, owner);
+        BlockPos from = send.getBlockPos();
+        BlockPos to = receive.getBlockPos();
+        owner.setPos(from.getX() + 1.5, from.getY(), from.getZ() - 1.5);
+        DigitalBinder.bind(owner, from, false);
+        helper.assertTrue(!BeamLinking.picking(owner), "A link was picked with no controller in the hand");
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+        owner.setPos(from.getX() + 0.5, from.getY() + 40, from.getZ() + 0.5);
+        DigitalBinder.bind(owner, from, false);
+        helper.assertTrue(!BeamLinking.picking(owner), "A link was picked from 40 blocks away");
+        owner.setPos(from.getX() + 1.5, from.getY(), from.getZ() - 1.5);
+        DigitalBinder.bind(owner, from, false);
+        helper.assertTrue(BeamLinking.picking(owner), "The controller did not pick the link");
+        DigitalBinder.bind(owner, to, false);
+        helper.assertTrue(!BeamLinking.picking(owner) && send.targets().equals(List.of(to)), "The controller did not join them");
+        DigitalBinder.bind(owner, to, false);
+        DigitalBinder.bind(owner, from, false);
+        helper.assertTrue(!BeamLinking.picking(owner) && send.targets().isEmpty(), "The same two clicks did not part them");
+        // One with the controller, the other with empty hands.
+        DigitalBinder.bind(owner, from, false);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.assertTrue(BeamLinking.click(owner, receive) == Result.CONNECTED, "Empty hands did not finish what the controller began");
+        // Letting go forgets the pick and changes nothing else.
+        BeamLinking.click(owner, send);
+        BeamLinking.letGo(owner);
+        helper.assertTrue(!BeamLinking.picking(owner) && send.targets().equals(List.of(to)), "It did not let go, or it parted the links");
+        helper.assertTrue(BeamLinking.click(owner, receive) == Result.PICKED, "The click after that was not a new pick");
+        BeamLinking.letGo(owner);
+        helper.succeed();
+    }
+
+    /** What a real player's game sends and is told: once when a pick starts and once when it ends. */
+    @GameTest(template = "test_empty")
+    public static void aPlayersGameIsToldOfThePick(GameTestHelper helper) {
+        var guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SURVIVAL);
+        try {
+            var owner = guest.player();
+            source(helper, SOURCE, FULL);
+            machine(helper, MACHINE);
+            var send = link(helper, SEND, Direction.NORTH, BeamMode.SEND, owner);
+            var receive = link(helper, RECEIVE, Direction.NORTH, BeamMode.RECEIVE, owner);
+            BlockPos from = send.getBlockPos();
+            owner.setPos(from.getX() + 1.5, from.getY(), from.getZ() - 1.5);
+            told(guest);
+            ItemStack controller = new ItemStack(ModItems.CONTROLLER.get());
+            // In the main hand the message picks, and the click the game sends of itself does nothing.
+            owner.setItemInHand(InteractionHand.MAIN_HAND, controller);
+            guest.send(new BlueprintPayloads.BindDigital(from, false));
+            use(helper, owner, from, InteractionHand.MAIN_HAND);
+            helper.assertTrue(BeamLinking.picking(owner), "Not one pick with the controller in the main hand");
+            helper.assertTrue(told(guest).equals(List.of(true)), "Their game was not told once that a link is picked");
+            guest.send(new BeamPayloads.LetGo());
+            helper.assertTrue(!BeamLinking.picking(owner) && told(guest).equals(List.of(false)), "Their game could not let go");
+            guest.send(new BeamPayloads.LetGo());
+            helper.assertTrue(told(guest).isEmpty(), "Told of a pick that was not there");
+            // In the other hand the click is the link's own.
+            owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            owner.setItemInHand(InteractionHand.OFF_HAND, controller);
+            use(helper, owner, from, InteractionHand.MAIN_HAND);
+            helper.assertTrue(BeamLinking.picking(owner) && told(guest).equals(List.of(true)), "Not one pick with the controller in the other hand");
+            guest.send(new BlueprintPayloads.BindDigital(receive.getBlockPos(), false));
+            helper.assertTrue(send.targets().equals(List.of(receive.getBlockPos())) && told(guest).equals(List.of(false)), "Not told that the pick ended when they were joined");
+            BeamLinking.click(owner, send);
+            BeamLinking.change(owner, receive);
+            helper.assertTrue(told(guest).equals(List.of(true, false)), "Not told that the pick ended when a link was changed");
+        } finally {
+            guest.leave();
+        }
+        helper.assertTrue(!BeamLinking.picking(guest.player()), "The pick is kept for a player who left");
+        helper.succeed();
+    }
+
+    private static void use(GameTestHelper helper, ServerPlayer player, BlockPos at, InteractionHand hand) {
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getItemInHand(hand), hand, new BlockHitResult(at.getCenter(), Direction.NORTH, at, false));
+    }
+
+    /** What their game has been told of picks since the last time. */
+    private static List<Boolean> told(WrightsGameTestsSpectator.Guest guest) {
+        guest.sent().runPendingTasks();
+        List<Boolean> picks = new java.util.ArrayList<>();
+        for (Object message : guest.sent().outboundMessages()) {
+            if (message instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof BeamPayloads.Picked picked) {
+                picks.add(picked.on());
+            }
+        }
+        guest.sent().outboundMessages().clear();
+        return picks;
     }
 
     @GameTest(template = "test_empty")

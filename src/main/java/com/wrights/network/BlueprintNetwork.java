@@ -78,9 +78,11 @@ public final class BlueprintNetwork {
         // 19: Scanned ores are sent with their kind, and what the player can tell apart and looks for. The ore map.
         // 20: A player in Spectator is told whether they came from Creative. A job can wait for an owner in Adventure.
         // 21: The lab screen and the sign over a lab are sent the power it holds and whether it stands still without.
-        PayloadRegistrar registrar = event.registrar("21");
+        // 22: A player's game is told whether a Beam Link is picked, and can ask to let go of it.
+        PayloadRegistrar registrar = event.registrar("22");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
+        BeamPayloads.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
         change(registrar, BlueprintPayloads.LibraryMove.TYPE, BlueprintPayloads.LibraryMove.STREAM_CODEC, BlueprintNetwork::libraryMove);
         // Which folders are open and what is a favorite is each player's own view.
