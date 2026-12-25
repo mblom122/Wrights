@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
@@ -481,13 +482,13 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         if (id == RESEARCH) {
             return openLab(player);
         }
-        if (!assembler.mayUse(player)) {
+        if (player.isSpectator() || !assembler.mayUse(player)) {
             return false;
         }
         if (id >= KEEP) {
             int index = (id - KEEP) / 4;
             int batches = ((id - KEEP & 2) != 0 ? KEEP_MANY : 1) * ((id - KEEP & 1) != 0 ? 1 : -1);
-            boolean set = !player.isSpectator() && index < recipes.size() && assembler.keep(recipes.get(index), batches);
+            boolean set = index < recipes.size() && assembler.keep(recipes.get(index), batches);
             kept = assembler.kept(recipes);
             return set;
         }
@@ -512,9 +513,17 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return stillValid(access, player, ModBlocks.ADVANCED_ASSEMBLER.get()) && (assembler == null || AssemblerRecipe.same(recipes, AssemblerRecipe.all(level)));
     }
 
+    /** A Spectator looks, but moves nothing. */
+    @Override
+    public void clicked(int slot, int button, ClickType click, Player player) {
+        if (!player.isSpectator()) {
+            super.clicked(slot, button, click, player);
+        }
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
+        if (player.isSpectator() || index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
             return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);

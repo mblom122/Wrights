@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SimpleContainerData;
@@ -292,6 +293,9 @@ public class BasicAssemblerMenu extends AbstractContainerMenu {
             showMake(id == MAKE_PAGE);
             return true;
         }
+        if (player.isSpectator()) {
+            return false;
+        }
         if (id >= CHOOSE) {
             return id - CHOOSE < recipes.size() && bench.make().choose(recipes.get(id - CHOOSE));
         }
@@ -316,9 +320,17 @@ public class BasicAssemblerMenu extends AbstractContainerMenu {
         return stillValid(access, player, ModBlocks.BASIC_ASSEMBLER.get()) && (bench == null || AssemblerRecipe.same(recipes, AssemblerRecipe.basic(level)));
     }
 
+    /** A Spectator looks, but moves nothing. */
+    @Override
+    public void clicked(int slot, int button, ClickType click, Player player) {
+        if (!player.isSpectator()) {
+            super.clicked(slot, button, click, player);
+        }
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
+        if (player.isSpectator() || index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
             return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);
