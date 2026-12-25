@@ -644,7 +644,7 @@ public final class WorkPicker {
 
     private static boolean heldByOther(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, Schematic.Entry entry) {
         for (BuildJob.Hand other : job.hands()) {
-            if (other == hand || other.idle || other.awaitingItems || other.waitingOnOthers || !ownsEntry(job, other, entry)
+            if (other == hand || other.idle || other.charging > 0 || other.awaitingItems || other.waitingOnOthers || !ownsEntry(job, other, entry)
                     || tooHard(level, job, other, entry)) {
                 continue;
             }

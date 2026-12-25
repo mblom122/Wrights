@@ -2210,6 +2210,8 @@ public final class BuildJob {
         public boolean idle;
         /** Consecutive ticks with no work while still out on site. Not saved. */
         public int idleTicks;
+        /** What the block costs that its port could not pay for, and 0 when it can. It stays at home that long. Not saved. */
+        public int charging;
         /** This tick the only work left is a block another wright has to place first. Not saved. */
         public boolean waitingOnOthers;
         /** Home because every block it can reach needs an item its supply does not have. Not saved. */

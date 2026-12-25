@@ -45,7 +45,7 @@ final class HandDig {
 
     /**
      * @param aim the block it flew here for, or -1 when it goes on with what it has
-     * @return DONE, or what stopped it: the caller leaves the job for this tick on PAUSE and ENERGY
+     * @return DONE, or what stopped it: the caller leaves the job for this tick on PAUSE, and on ENERGY this wright flies home
      */
     static PlaceResult tick(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, Schematic schematic,
             BuildJob.Hand hand, DroneEntity drone, int aim) {
@@ -107,7 +107,7 @@ final class HandDig {
                 }
             }
             case WAIT -> DroneFleet.parkForItems(level, player, hand);
-            case ENERGY -> DroneFleet.stallForEnergy(level, player, library, job);
+            case ENERGY -> DroneFleet.charge(level, player, library, job, hand);
             default -> {
             }
         }

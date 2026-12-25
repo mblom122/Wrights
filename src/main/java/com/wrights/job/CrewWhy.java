@@ -119,17 +119,20 @@ final class CrewWhy {
         if (stop.passes() && !only) {
             return Component.translatable("menu.wrights.why_queued");
         }
-        Component first = name(player, who.get(0));
+        if (stop == Stop.POWER && (who.size() > 1 || !only && CrewBook.get(player.getServer()).called(player.getUUID(), who.get(0)).isEmpty())) {
+            return Component.translatable(stop.key() + (who.size() == 1 ? "_yours" : only ? "_chosen" : "_all"));
+        }
+        Component first = name(player, who.get(0), only);
         if (stop.passes() && who.size() > 1) {
-            return who.size() == 2 ? Component.translatable("message.wrights.crew_waits_two", first, name(player, who.get(1)))
+            return who.size() == 2 ? Component.translatable("message.wrights.crew_waits_two", first, name(player, who.get(1), only))
                     : Component.translatable("message.wrights.crew_waits_many", first, who.size() - 1);
         }
         return Component.translatable(stop == Stop.GEAR ? stop.key() + "_" + job.digMode().id() : stop.key(), first);
     }
 
-    private static Component name(ServerPlayer player, UUID wright) {
+    private static Component name(ServerPlayer player, UUID wright, boolean chosen) {
         String name = CrewBook.get(player.getServer()).called(player.getUUID(), wright);
-        return name.isEmpty() ? Component.translatable("message.wrights.crew_why_someone") : Component.literal(name);
+        return name.isEmpty() ? Component.translatable(chosen ? "message.wrights.crew_why_someone" : "message.wrights.crew_why_yours") : Component.literal(name);
     }
 
     /** What keeps this wright from the job now, or null when it can go. */

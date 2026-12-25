@@ -899,13 +899,13 @@ public final class ShapeJobs {
         }
         if (job.waitKind() == BuildJob.WAIT_ENERGY && !fast) {
             int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
-            if (!CellPlacement.freePlace(player) && !com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
+            if (!DroneFleet.poweredAgain(level, player, library, job, cost)) {
                 job.setQueued(true);
                 library.setDirty();
                 return;
             }
             job.setWaitKind(BuildJob.WAIT_NONE);
-            job.setQueued(false);
+            job.setQueued(!job.hasCrew() && job.crewQuota() > 0);
         }
         if (job.queued()) {
             CrewRoster.topUpQueued(player, library, job);
@@ -1149,11 +1149,14 @@ public final class ShapeJobs {
                 setShapeHandStatus(level, hand, null, DroneEntity.WAIT_SHELTER);
                 continue;
             }
+            if (DroneFleet.charges(level, player, library, job, hand)) {
+                continue;
+            }
             int patterned = tickSmallPattern(
                     level, player, library, job, hand, usable, fillMode, random, shapeKind, shapePinLocal);
             if (patterned == JobManager.PATTERN_ENERGY) {
-                DroneFleet.stallForEnergy(level, player, library, job);
-                return;
+                DroneFleet.charge(level, player, library, job, hand);
+                continue;
             }
             if (patterned == JobManager.PATTERN_CHUNK) {
                 waitingChunk = true;
@@ -1324,8 +1327,8 @@ public final class ShapeJobs {
                     continue;
                 }
                 if (result == PlaceResult.ENERGY) {
-                    DroneFleet.stallForEnergy(level, player, library, job);
-                    return;
+                    DroneFleet.charge(level, player, library, job, hand);
+                    break;
                 }
                 resolveShapeCell(job, hand, index, false);
                 job.shapeOrderAdvance();
@@ -1342,6 +1345,10 @@ public final class ShapeJobs {
                 setShapeHandStatus(level, hand, owedIcon(level, player, job), DroneEntity.WAIT_ITEMS);
                 DroneFleet.parkForItems(level, player, hand);
             }
+        }
+        if (DroneFleet.allCharging(job) && job.cursor() < job.total()) {
+            DroneFleet.stallForEnergy(level, player, library, job);
+            return;
         }
         if (waitingChunk) {
             job.setWaitKind(BuildJob.WAIT_CHUNK);

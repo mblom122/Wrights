@@ -115,6 +115,26 @@ public final class WrightsGameTestsReady {
         });
     }
 
+    /** After running dry a wright waits for several blocks' worth, but never for more than the player can carry. */
+    @GameTest(template = "test_empty")
+    public static void aWornPortWaitsForAFewBlocksWorth(GameTestHelper helper) {
+        online(helper, player -> {
+            stand(helper, player);
+            BuildJob.Hand hand = new BuildJob.Hand();
+            ItemStack battery = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
+            int room = PortEnergy.itemCapacity(battery);
+            for (int energy : new int[] {0, 99, 100, 799, 800}) {
+                PortEnergy.writeItem(battery, energy);
+                player.getInventory().setItem(3, battery.copy());
+                helper.assertTrue(PortEnergy.canPay(helper.getLevel(), player, hand, 100, 1) == energy >= 100, "One block with " + energy);
+                helper.assertTrue(PortEnergy.canPay(helper.getLevel(), player, hand, 100, 8) == energy >= 800, "Eight blocks with " + energy);
+            }
+            PortEnergy.writeItem(battery, room);
+            player.getInventory().setItem(3, battery.copy());
+            helper.assertTrue(PortEnergy.canPay(helper.getLevel(), player, hand, 5000, room / 5000 + 10), "A full port is not enough");
+        });
+    }
+
     /** A running Fusion Core pays for the wrights of its port, also when the port is empty. */
     @GameTest(template = "test_empty")
     public static void aFusionCoreIsNeverWithoutPower(GameTestHelper helper) {

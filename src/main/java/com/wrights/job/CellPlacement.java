@@ -176,6 +176,7 @@ public final class CellPlacement {
         if (!freePlace(player)) {
             int cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, WrightsConfig.energyCost(job, hand, false, false));
             if (cost > 0 && !com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
+                noteCharging(hand, cost);
                 return PlaceResult.ENERGY;
             }
         }
@@ -386,6 +387,7 @@ public final class CellPlacement {
                 int cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, WrightsConfig.energyCost(job, clearFirst, mirrorPlace(job)));
                 if (cost > 0) {
                     if (!com.wrights.energy.PortEnergy.tryPay(level, player, hand, cost)) {
+                        noteCharging(hand, cost);
                         return PlaceResult.ENERGY;
                     }
                     charge.reserve(() -> com.wrights.energy.PortEnergy.refund(level, player, hand, cost));
@@ -717,6 +719,12 @@ public final class CellPlacement {
      */
     static boolean jobMayWork(ServerPlayer player, ServerLevel level, BlockPos pos) {
         return level.mayInteract(player, pos) && !player.blockActionRestricted(level, pos, com.wrights.util.EarlierMode.of(player));
+    }
+
+    private static void noteCharging(BuildJob.Hand hand, int cost) {
+        if (hand != null) {
+            hand.charging = cost;
+        }
     }
 
     /** False when the owner can change no block anywhere. In Adventure a tool in the hand can be made for some of them. */

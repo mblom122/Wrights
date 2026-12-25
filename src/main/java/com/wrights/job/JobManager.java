@@ -1564,12 +1564,12 @@ public final class JobManager {
         if (job.waitKind() == BuildJob.WAIT_ENERGY) {
             int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
             // A job that stalled for energy starts again as soon as the work becomes free.
-            if (!CellPlacement.freePlace(player) && !com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
+            if (!DroneFleet.poweredAgain(level, player, library, job, cost)) {
                 library.setDirty();
                 return;
             }
             job.setWaitKind(BuildJob.WAIT_NONE);
-            job.setQueued(false);
+            job.setQueued(!job.hasCrew() && job.crewQuota() > 0);
         }
         if (job.harvests() && !job.hasCrew()) {
             // It may have had to wait before anybody came.
@@ -2321,13 +2321,19 @@ public final class JobManager {
                 continue;
             }
             hand.waitingOnOthers = false;
+            if (DroneFleet.charges(level, player, library, job, hand)) {
+                continue;
+            }
             // It hangs where it is until everything it has started on is dug.
             DroneEntity digger = HandDig.at(level, job, hand);
             if (digger != null) {
                 working = true;
                 PlaceResult dug = HandDig.tick(level, player, library, job, schematic, hand, digger, -1);
-                if (dug == PlaceResult.PAUSE || dug == PlaceResult.ENERGY) {
+                if (dug == PlaceResult.PAUSE) {
                     return;
+                }
+                if (dug == PlaceResult.ENERGY) {
+                    continue;
                 }
                 waitingItems |= dug == PlaceResult.WAIT;
                 waiting |= dug == PlaceResult.WAIT;
@@ -2410,8 +2416,11 @@ public final class JobManager {
             }
             if (HandDig.takesTime(job, hand)) {
                 PlaceResult dug = HandDig.tick(level, player, library, job, schematic, hand, drone, index);
-                if (dug == PlaceResult.PAUSE || dug == PlaceResult.ENERGY) {
+                if (dug == PlaceResult.PAUSE) {
                     return;
+                }
+                if (dug == PlaceResult.ENERGY) {
+                    continue;
                 }
                 waitingItems |= dug == PlaceResult.WAIT;
                 waiting |= dug == PlaceResult.WAIT;
@@ -2499,8 +2508,8 @@ public final class JobManager {
                     break;
                 }
                 if (placed == PlaceResult.ENERGY) {
-                    DroneFleet.stallForEnergy(level, player, library, job);
-                    return;
+                    DroneFleet.charge(level, player, library, job, hand);
+                    break;
                 }
                 noteProgress(schematic, job, hand, entry, at);
                 burst++;
@@ -2509,6 +2518,10 @@ public final class JobManager {
                 HoverWork.countOp(job, hand, stand);
             }
             publishHandStatus(level, player, schematic, job, hand, handStatus);
+        }
+        if (DroneFleet.allCharging(job) && WorkPicker.firstOpen(level, schematic, job) >= 0) {
+            DroneFleet.stallForEnergy(level, player, library, job);
+            return;
         }
         // Neighbour places can re-schedule fall ticks on hung sand a tick or two later — keep clearing them.
         if (!job.hungFalls().isEmpty()) {

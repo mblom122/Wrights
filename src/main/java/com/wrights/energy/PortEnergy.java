@@ -377,6 +377,30 @@ public final class PortEnergy {
         }
     }
 
+    /** Whether what pays for this wright holds enough for so many blocks. One that cannot hold that much is enough when full. */
+    public static boolean canPay(ServerLevel level, ServerPlayer player, BuildJob.Hand hand, int cost, int blocks) {
+        if (cost <= 0) {
+            return true;
+        }
+        long stored;
+        long room;
+        if (hand.homePort != null) {
+            if (level == null || !level.isLoaded(hand.homePort) || !(level.getBlockEntity(hand.homePort) instanceof WrightportBlockEntity port)) {
+                return false;
+            }
+            stored = port.energyStored();
+            room = port.energyCapacity();
+        } else {
+            if (player == null || available(player) < cost) {
+                return false;
+            }
+            CarriedEnergy.Amount carried = CarriedEnergy.of(player);
+            stored = carried.stored();
+            room = carried.capacity();
+        }
+        return stored >= Math.max(cost, Math.min(room, (long) cost * blocks));
+    }
+
     /** True when some wright on the job can pay for one more block of the given base cost. */
     public static boolean canFund(ServerLevel level, ServerPlayer player, BuildJob job, int base) {
         if (base <= 0) {

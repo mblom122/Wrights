@@ -976,6 +976,33 @@ public final class CrewRoster {
 
     private static final int JOIN_TICKS = 20;
 
+    /** When every wright of a job is without power, others that may go and have power take over, by the same rule as for a new job. */
+    static boolean relieveDry(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (job.paused() || (player.getServer().getTickCount() + job.id().hashCode()) % JOIN_TICKS != 0) {
+            return false;
+        }
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        List<UUID> dry = job.crewUnits();
+        Owed owed = owedFor(library, level, job);
+        if (freeUnits(player, library, job, Integer.MAX_VALUE).stream().noneMatch(unit -> !dry.contains(unit.unit().id()) && canJoin(player, level, job, unit.homePort(), owed))) {
+            return false;
+        }
+        int quota = Math.max(1, Math.max(job.crewQuota(), dry.size()));
+        DroneFleet.sendHome(player.getServer(), player, job);
+        job.clearAssigned();
+        job.setCrewQuota(quota);
+        job.clearHold();
+        library.setDirty();
+        return true;
+    }
+
+    /** How many of its wrights are charging while the others work, or null. */
+    private static Component charging(BuildJob job) {
+        int charging = DroneFleet.charging(job);
+        return charging == 0 || charging == job.hands().size() ? null
+                : Component.translatable(charging == 1 ? "message.wrights.charging_one" : "message.wrights.charging", charging, job.hands().size());
+    }
+
     /**
      * What the job needs and how many have it, or that those who went are enough. Null when there is nothing to tell.
      * Why nobody goes is told by {@link #waitingText}.
@@ -990,6 +1017,11 @@ public final class CrewRoster {
         int can = (int) may.stream().filter(unit -> suits(job, unit)).count();
         Component gear = gear(player, library, job, may);
         Component hard = hard(library, job, may);
+        Component charging = charging(job);
+        if (charging != null) {
+            Component other = hard != null ? hard : gear;
+            return other == null ? charging : Component.translatable("message.wrights.two_notes", charging, other);
+        }
         if (hard != null) {
             return gear == null ? hard : Component.translatable("message.wrights.two_notes", hard, gear);
         }

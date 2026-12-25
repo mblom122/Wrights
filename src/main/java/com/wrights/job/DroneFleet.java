@@ -411,6 +411,71 @@ public final class DroneFleet {
         drone.setYRot(yaw);
     }
 
+    /** A wright whose port ran dry goes out again when the port can pay for this many blocks, or for all that are left. */
+    private static final int CHARGE_BLOCKS = 8;
+
+    /** Its port cannot pay for the next block. Only this wright goes home, and the others take over what it had left. */
+    static void charge(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, BuildJob.Hand hand) {
+        hand.charging = Math.max(1, hand.charging);
+        hand.digs.drop();
+        hand.aim = -1;
+        hand.idle = false;
+        hand.idleTicks = 0;
+        hand.awaitingItems = false;
+        hand.waitingOnOthers = false;
+        if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone) {
+            WrightSounds.at(drone, ModSounds.WRIGHT_LOW_POWER.get(), 0.6F, 1.0F);
+        }
+        recallHand(level, player, hand);
+        library.setDirty();
+        com.wrights.network.BlueprintNetwork.syncJobs(player);
+    }
+
+    /** True while this wright stays at home because its port cannot pay. One that is at home does not even set out. */
+    static boolean charges(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, BuildJob.Hand hand) {
+        int before = hand.charging;
+        if (before == 0 && hand.entityId != null) {
+            return false;
+        }
+        int cost = 0;
+        if (!CellPlacement.freePlace(player)) {
+            int base = job.digMode() == null ? com.wrights.WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job))
+                    : com.wrights.WrightsConfig.energyCost(job, hand, false, false);
+            cost = com.wrights.energy.PortEnergy.costFor(player, job, hand, base);
+            // The block it could not pay for can cost more than the others.
+            cost = cost <= 0 ? 0 : Math.max(cost, before);
+        }
+        int blocks = before == 0 ? 1 : Math.clamp(job.total() - job.placed() - job.skipped(), 1, CHARGE_BLOCKS);
+        hand.charging = com.wrights.energy.PortEnergy.canPay(level, player, hand, cost, blocks) ? 0 : cost;
+        if (before == 0 != (hand.charging == 0)) {
+            hand.aim = hand.charging == 0 ? hand.aim : -1;
+            hand.idle = false;
+            library.setDirty();
+            com.wrights.network.BlueprintNetwork.syncJobs(player);
+        }
+        return hand.charging > 0;
+    }
+
+    static int charging(BuildJob job) {
+        return (int) job.hands().stream().filter(hand -> hand.charging > 0).count();
+    }
+
+    static boolean allCharging(BuildJob job) {
+        return !job.hands().isEmpty() && charging(job) == job.hands().size();
+    }
+
+    /** Whether a job that stands still for energy can go on: some wright of it can pay again, or another one takes over. */
+    static boolean poweredAgain(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, int base) {
+        if (job.hands().isEmpty()) {
+            return CellPlacement.freePlace(player) || com.wrights.energy.PortEnergy.canFund(level, player, job, base);
+        }
+        boolean goes = false;
+        for (BuildJob.Hand hand : job.hands()) {
+            goes |= !charges(level, player, library, job, hand);
+        }
+        return goes || CrewRoster.relieveDry(player, library, job);
+    }
+
     /** Dock the crew, keep the job and its ghost, and wait until the port can pay for another block. */
     static void stallForEnergy(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
         // One wright speaks for the crew, and none does when they had not left home yet.
@@ -432,7 +497,7 @@ public final class DroneFleet {
         for (BuildJob.Hand hand : job.hands()) {
             hand.awaitingItems = false;
             hand.idle = false;
-            if (hand.entityId != null) {
+            if (hand.entityId != null || waitKind == BuildJob.WAIT_ENERGY && hand.charging > 0) {
                 returned++;
             }
             recallHand(level, player, hand);
