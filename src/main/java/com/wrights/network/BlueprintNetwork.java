@@ -53,7 +53,8 @@ public final class BlueprintNetwork {
         // 8: Who does which kind of job.
         // 9: Harvest crystals.
         // 12: A copy goes straight on to paste.
-        PayloadRegistrar registrar = event.registrar("12");
+        // 13: A port's screen is told how its chest is.
+        PayloadRegistrar registrar = event.registrar("13");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -199,6 +200,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
         registrar.playToClient(GrowerPriceSync.TYPE, GrowerPriceSync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> com.wrights.block.GrowerPrice.hear(payload.perTick())));
+        registrar.playToClient(PortChestSync.TYPE, PortChestSync.STREAM_CODEC, BlueprintNetwork::clientPortChest);
         registrar.playToClient(PortEnergySync.TYPE, PortEnergySync.STREAM_CODEC, BlueprintNetwork::clientPortEnergy);
         registrar.playToClient(BlueprintPayloads.DigitalSync.TYPE, BlueprintPayloads.DigitalSync.STREAM_CODEC, BlueprintNetwork::clientDigital);
         registrar.playToClient(BlueprintPayloads.DigitalInfoSync.TYPE, BlueprintPayloads.DigitalInfoSync.STREAM_CODEC, BlueprintNetwork::clientDigitalInfo);
@@ -1002,6 +1004,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hear(payload.tags()));
+    }
+
+    private static void clientPortChest(PortChestSync payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortChest(payload));
     }
 
     private static void clientPortEnergy(PortEnergySync payload, IPayloadContext context) {

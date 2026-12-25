@@ -409,16 +409,26 @@ final class PersonalView extends PortPicks {
 
     private void foot(MenuParts parts, Port port, @Nullable Wright wright, boolean free) {
         int x = ring.energy().x();
-        parts.add("energy", new Area(x, FOOT_Y, 104, 9), (draw, at, hover) -> {
+        // The corner in front is free of platforms, however many there are.
+        int up = FOOT_Y - 24;
+        parts.add("energy", new Area(x, up, 90, 9), (draw, at, hover) -> {
             if (free) {
                 draw.text(text("no_energy"), at.x(), at.y() + 1, at.w(), 1F, HoloStyle.LIGHT_CYAN);
                 return;
             }
             boolean low = port.energy() < 0.15F;
-            float wide = draw.text(text("energy", Math.round(port.energy() * 100)), at.x(), at.y() + 1, 66, 1F, low ? MenuParts.BAD : HoloStyle.LIGHT_CYAN);
+            float wide = draw.text(text("energy", Math.round(port.energy() * 100)), at.x(), at.y() + 1, 62, 1F, low ? MenuParts.BAD : HoloStyle.LIGHT_CYAN);
             draw.bar(at.x() + wide + 5, at.y() + 1, at.w() - wide - 5, 7, 7, port.energy(), low ? MenuParts.BAD : HoloStyle.CYAN);
         }).tip(free ? text("no_energy_tip") : text("energy_tip"));
-        parts.text(new Area(x, FOOT_Y + 11, 104, 9), text("bays_count", port.taken(), port.bays()), 1F, port.room() == 0 ? HangarView.AMBER : HoloStyle.MUTED);
+        parts.add("bays", new Area(x, up + 11, 90, 9), (draw, at, hover) ->
+                draw.text(text("bays_count", port.taken(), port.bays()), at.x(), at.y(), at.w(), 1F, port.room() == 0 ? HangarView.AMBER : HoloStyle.MUTED));
+        PortChestLine chest = port.chest();
+        boolean bind = chest.bind() && cover() == null;
+        chest.parts(parts, new Area(x, FOOT_Y, cover() != null ? 66 : bind ? 72 : 108, 20), false, false, () -> does.run(Tool.FIND));
+        if (bind) {
+            parts.button("bind", new Area(x + 74, FOOT_Y, 34, 20), text("chest_bind"), false, () -> does.run(Tool.LINK))
+                    .tip(text("link_tip_own")).lock(HangarView.unlinkable(port));
+        }
         if (cover() == null) {
             List<UUID> taken = wright == null ? List.of() : toTake(wright);
             parts.button("take", new Area(124, FOOT_Y, 72, 20), marked.isEmpty() ? text("take") : text("take_marked", taken.size()), false, () -> take(taken))

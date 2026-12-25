@@ -90,7 +90,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         Swarm swarm = swarm();
         boolean down = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         view.parts(parts, new HangarView.Port(PortStock.wrights(swarm, home()), swarm.slots(), PortEnergy.itemCapacity(port) <= 0 ? 0F : Math.clamp(PortEnergy.itemStored(port) / (float) PortEnergy.itemCapacity(port), 0F, 1F),
-                true, false, WrightportBounds.personalShowing(), false, false, null, notice(), PortStock::done, PortStock::upgrade, PortStock.now()),
+                true, PortChestLine.of(chest(), minecraft.player.blockPosition()), WrightportBounds.personalShowing(), com.wrights.item.ControllerItem.isHeld(minecraft.player), false, null, notice(), PortStock::done, PortStock::upgrade, PortStock.now()),
                 FusionCore.running(port), Util.getMillis(), down);
         menu.showSlots(view.slotsShown());
         checkNaming();
@@ -160,8 +160,16 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
             case AREA -> WrightportBounds.togglePersonal();
             case NAME -> startNaming();
             case BAG -> stopNaming();
-            // The chests belong to a placed port.
-            case LINK, FIND, STORAGE -> {
+            case LINK -> {
+                onClose();
+                WrightsClientState.selectBindTool();
+            }
+            case FIND -> {
+                WrightsClientState.highlightPortChest(chest().pos());
+                onClose();
+            }
+            // That page belongs to a placed port.
+            case STORAGE -> {
             }
         }
     }

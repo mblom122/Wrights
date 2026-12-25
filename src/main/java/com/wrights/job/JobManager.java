@@ -1028,6 +1028,13 @@ public final class JobManager {
         boolean areaBusy = overlapsJobBoxes(library, player.level().dimension(), origin, far);
         // Same queue rule as blueprints and shapes: only Queue builds waits on the list for a wright or the ground.
         queue |= CrewRoster.settleChoice(player, library, job);
+        Component nobody = CrewRoster.nobodyCan(player, library, job);
+        if (nobody != null) {
+            // It would only wait, for a wright the player does not have here.
+            library.removeSchematic(schematic.id());
+            Messages.actionBar(player, nobody);
+            return false;
+        }
         if (queue && !instant(player) && (areaBusy || CrewRoster.noCrewNow(player, library, job))) {
             int room = CrewRoster.crewRoom(schematic, job);
             int quota = wanted > 0 ? Math.min(wanted, room) : room;
@@ -1965,8 +1972,11 @@ public final class JobManager {
     }
 
     static Component minedDetail(BuildJob job) {
-        Component detail = job.tooHard() > 0
-                ? Component.translatable("hud.wrights.done_mined_hard", job.placed(), job.skipped() + job.leftOut(), job.tooHard())
+        Component detail = job.tooHard() > 0 && job.hardNeeds() > WrightTier.APEX
+                ? Component.translatable("hud.wrights.done_mined_none", job.placed(), job.skipped() + job.leftOut(), job.tooHard())
+                : job.tooHard() > 0
+                ? Component.translatable("hud.wrights.done_mined_hard", job.placed(), job.skipped() + job.leftOut(), job.tooHard(),
+                        Component.translatable(WrightTier.nameKey(job.hardNeeds())))
                 : Component.translatable("hud.wrights.done_mined", job.placed(), job.skipped() + job.leftOut());
         // Dug by someone else, or fallen, before a wright got to them. Without a word they would seem lost.
         int gone = job.total() - job.placed() - job.skipped();

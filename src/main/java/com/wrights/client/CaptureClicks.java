@@ -3,21 +3,19 @@ package com.wrights.client;
 /** What the clicks of the Copy tool do: right-click is on, left-click is back. */
 final class CaptureClicks {
     enum Do {
-        FIRST, SECOND, COPY, NOTHING
+        FIRST, SECOND, COPY
     }
 
     private CaptureClicks() {
     }
 
     /**
-     * The first click sets corner 1 and the next one corner 2, without any key. Shift + right-click sets corner 2 too,
-     * as it always has, and never touches corner 1.
+     * The first click sets corner 1 and the next one corner 2.
+     *
+     * @param moved whether both were there and corner 1 was moved just now
      */
-    static Do corner(boolean first, boolean second, boolean shift) {
-        if (shift) {
-            return first ? Do.SECOND : Do.NOTHING;
-        }
-        return first && !second ? Do.SECOND : Do.FIRST;
+    static Do corner(boolean first, boolean second, boolean moved) {
+        return first && (!second || moved) ? Do.SECOND : Do.FIRST;
     }
 
     /**
@@ -25,8 +23,8 @@ final class CaptureClicks {
      *
      * @param quick whether the copy goes straight on to paste. Not when the box of a saved blueprint is changed.
      */
-    static Do next(boolean first, boolean second, boolean shift, boolean quick) {
-        return quick && first && second && !shift ? Do.COPY : corner(first, second, shift);
+    static Do next(boolean first, boolean second, boolean moved, boolean quick) {
+        return quick && first && second ? Do.COPY : corner(first, second, moved);
     }
 
     /**

@@ -87,7 +87,7 @@ public final class WrightsHud {
         boolean showHelp = false;
         if (WrightsClientState.bindPort != null) {
             line = Component.translatable("hud.wrights.port_chest");
-            sub = Component.translatable("hud.wrights.port_chest_sub");
+            sub = ToolClicks.left();
         } else if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE) {
             boolean box = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.BOX;
             boolean move = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.MOVE;
@@ -131,39 +131,43 @@ public final class WrightsHud {
         } else if (WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
             if (WrightsClientState.placeToolActive()) {
                 line = placeStatusLine();
-                sub = placeFooter();
+                sub = ToolClicks.hint();
                 if (WrightsClientConfig.shapeMaterials().isEmpty()) {
                     note = Component.translatable("hud.wrights.shape_pick_material");
                 }
             } else if (WrightsClientState.exchangeToolActive()) {
                 line = exchangeStatusLine();
-                sub = Component.translatable("hud.wrights.exchange_explain");
+                sub = ToolClicks.hint();
                 if (WrightsClientConfig.shapeMaterials().isEmpty()) {
                     note = Component.translatable("hud.wrights.shape_pick_material");
                 }
             } else if (WrightsClientState.shapeToolActive()) {
                 line = shapeStatusLine();
-                sub = Component.translatable(shapeFooter(minecraft));
+                sub = ToolClicks.hint();
                 if (WrightsClientConfig.shapeMaterials().isEmpty()) {
                     note = Component.translatable("hud.wrights.shape_pick_material");
                 }
             } else if (WrightsClientState.mirrorToolActive()) {
                 line = mirrorStatusLine();
-                sub = Component.translatable(mirrorFooter(minecraft));
+                sub = ToolClicks.hint();
             } else if (WrightsClientState.bindSupply) {
                 // Must run before buildId == null — Bind inventory does not need a blueprint.
                 line = Component.translatable("hud.wrights.bind_explain");
                 sub = supplyChoice(minecraft);
+                note = ToolClicks.left();
             } else if (WrightsClientState.buildId == null) {
                 line = Component.translatable("hud.wrights.pick_blueprint");
             } else if (WrightsClientState.copyInHand()) {
                 line = WrightsClientState.copyUnsaved() ? Component.translatable("hud.wrights.copy_held", WrightsClientState.blockCount)
                         : Component.translatable("hud.wrights.build", WrightsClientState.buildName);
-                sub = Component.translatable("hud.wrights.copy_place");
+                sub = Component.translatable(WrightsClientState.pinned() ? "hud.wrights.copy_place_pinned" : "hud.wrights.copy_place");
                 note = Component.translatable(WrightsClientState.copyUnsaved() ? "hud.wrights.copy_turn_save" : "hud.wrights.rotate_scroll");
             } else {
                 line = Component.translatable("hud.wrights.build", WrightsClientState.buildName);
                 sub = Component.translatable(WrightsClientState.supplyBound ? "hud.wrights.build_chest" : "hud.wrights.build_inventory");
+                if (WrightsClientState.pinned()) {
+                    sub = Component.translatable("hud.wrights.two_clicks", sub, ToolClicks.left());
+                }
                 note = Component.translatable("hud.wrights.rotate_scroll");
             }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.MANAGE) {
@@ -172,6 +176,7 @@ public final class WrightsHud {
             if (MineTool.bindAim) {
                 line = Component.translatable("hud.wrights.mine_bind_aim");
                 sub = supplyChoice(minecraft);
+                note = ToolClicks.left();
             } else {
                 line = mineStatusLine();
                 sub = mineDropsLine();
@@ -183,6 +188,11 @@ public final class WrightsHud {
                     case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "hud.wrights.mine_stairs_scroll";
                     default -> "hud.wrights.mine_quarry_scroll";
                 });
+                Component clicks = ToolClicks.hint();
+                if (clicks != null) {
+                    // One line for the buttons and the scroll.
+                    note = Component.translatable("hud.wrights.two_clicks", clicks, note);
+                }
             }
         } else if (WrightsClientState.mode == WrightsClientState.Mode.INFO) {
             look = InfoLook.describe(minecraft);
@@ -239,14 +249,6 @@ public final class WrightsHud {
                 sub = null;
                 note = null;
                 offset = null;
-            } else {
-                // Explain footers are tips; status-only lines (job wait, missing materials) stay.
-                if (WrightsClientState.placeToolActive()
-                        || WrightsClientState.exchangeToolActive()
-                        || WrightsClientState.shapeToolActive()
-                        || WrightsClientState.mirrorToolActive()) {
-                    sub = null;
-                }
             }
         }
         net.minecraft.core.BlockPos resting = ControllerAim.resting();
@@ -412,7 +414,7 @@ public final class WrightsHud {
                 || WrightsClientState.placeToolActive()) {
             keyRow(rows, "hud.wrights.keys_pick", "hud.wrights.keys_pick_do");
         }
-        if (WrightsClientState.copyGoesBack()) {
+        if (ToolClicks.back() != ToolClicks.Back.NONE) {
             keyRow(rows, "hud.wrights.keys_attack", "hud.wrights.keys_attack_back");
         }
         if (WrightsClientState.copyUnsaved()) {
@@ -671,8 +673,9 @@ public final class WrightsHud {
         if (WrightsClientState.mode == WrightsClientState.Mode.SAVING) {
             return true;
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.JOBS && WrightsClientState.jobAimed() != null) {
-            return true;
+        if (WrightsClientState.mode == WrightsClientState.Mode.JOBS || WrightsClientState.mode == WrightsClientState.Mode.LINK
+                || WrightsClientState.mode == WrightsClientState.Mode.INFO) {
+            return line != null;
         }
         if (WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
             if (WrightsClientState.placeToolActive()
@@ -684,8 +687,7 @@ public final class WrightsHud {
             if (WrightsClientState.bindSupply) {
                 return line != null;
             }
-            // Armed blueprint name line is status; "pick a blueprint" is a tip.
-            return WrightsClientState.buildId != null && line != null;
+            return line != null;
         }
         // Two corners always says which corner the next click sets.
         if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
@@ -693,7 +695,7 @@ public final class WrightsHud {
             return line != null;
         }
         if (CarryTool.active()) {
-            return line != null && CarryTool.aim() != null;
+            return line != null;
         }
         // The box size is the status: it is what a right-click will dig.
         if (MineTool.active()) {
@@ -956,29 +958,6 @@ public final class WrightsHud {
         };
     }
 
-    private static Component placeFooter() {
-        int style = WrightsClientConfig.placeStyle();
-        if (style == 0 || style == 1) {
-            return Component.translatable("hud.wrights.place_me_explain");
-        }
-        if (WrightsClientConfig.placeStairsStyle()) {
-            return Component.translatable("hud.wrights.place_stairs_explain",
-                    Component.translatable(WrightsClientConfig.placeStairsUp()
-                            ? "menu.wrights.place_stairs_up"
-                            : "menu.wrights.place_stairs_down"));
-        }
-        if (WrightsClientConfig.placeBridgeStyle()) {
-            return WrightsClientState.bridgeActive
-                    ? Component.translatable(
-                            "hud.wrights.place_bridge_ready",
-                            Component.translatable("hud.wrights.place_bridge_state_on").withStyle(ChatFormatting.GREEN))
-                    : Component.translatable(
-                            "hud.wrights.place_bridge_explain",
-                            Component.translatable("hud.wrights.place_bridge_state_off").withStyle(ChatFormatting.RED));
-        }
-        return Component.translatable("hud.wrights.place_look_explain");
-    }
-
     /** Title line: Blocks/Blueprints plus copies or axis mix. */
     private static Component mirrorStatusLine() {
         Component mode = Component.translatable(
@@ -1037,29 +1016,6 @@ public final class WrightsHud {
             bits.append('Z');
         }
         return Component.literal(bits.toString());
-    }
-
-    private static String mirrorFooter(Minecraft minecraft) {
-        boolean placed = minecraft.level != null && WrightsClientConfig.mirrorPlaced(minecraft.level.dimension().location().toString());
-        if (WrightsClientConfig.mirrorBlocks()) {
-            return placed ? "hud.wrights.mirror_blocks_ready" : "hud.wrights.mirror_blocks_explain";
-        }
-        return placed ? "hud.wrights.mirror_blueprint_ready" : "hud.wrights.mirror_blueprint_explain";
-    }
-
-    private static String shapeFooter(Minecraft minecraft) {
-        if (WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get()) {
-            boolean placed = minecraft.level != null && WrightsClientConfig.shapePlaced(minecraft.level.dimension().location().toString());
-            return placed ? "hud.wrights.shape_anchor_ready" : "hud.wrights.shape_anchor_explain";
-        }
-        if (!WrightsClientConfig.SHAPE_LOOK_LOCK.get()) {
-            return WrightsClientState.shapeLookSnapActive()
-                    ? "hud.wrights.shape_look_snap_ready"
-                    : "hud.wrights.shape_look_explain";
-        }
-        return WrightsClientState.shapeLookSnapActive()
-                ? "hud.wrights.shape_look_locked"
-                : "hud.wrights.shape_look_lock_explain";
     }
 
     /** Nested Shift row. Depth 0 is a main mode; deeper rows belong to the open branch. */

@@ -1,7 +1,6 @@
 package com.wrights.client;
 
 import java.util.List;
-import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -53,12 +52,6 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         return Hangar.placed(minecraft.player.getUUID(), minecraft.level.dimension(), menu.pos());
     }
 
-    @Nullable
-    private BlockPos chest() {
-        WrightportBlockEntity port = menu.port();
-        return port == null ? null : port.supplyChest();
-    }
-
     private boolean mine() {
         WrightportBlockEntity port = menu.port();
         return port != null && (port.owner() == null || port.owner().equals(minecraft.player.getUUID()));
@@ -96,7 +89,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         Swarm swarm = swarm();
         List<HangarView.Wright> wrights = PortStock.wrights(swarm, home());
         parts.add("window", MenuLayout.WINDOW, (draw, at, hover) -> MenuFrame.window(draw, Component.translatable("screen.wrights.port_hangar")));
-        view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), chest() != null,
+        view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), PortChestLine.of(chest(), menu.pos()),
                 WrightportBounds.showing(menu.pos()), com.wrights.item.ControllerItem.isHeld(minecraft.player), StorageTool.allowed(),
                 StorageTool.lockedWhy(), notice(),
                 node -> Research.has(minecraft.player, node), PortStock::upgrade, PortStock.now()));
@@ -129,10 +122,8 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
                 }
             }
             case FIND -> {
-                if (chest() != null) {
-                    WrightsClientState.highlightPortChest(chest());
-                    onClose();
-                }
+                WrightsClientState.highlightPortChest(chest().pos());
+                onClose();
             }
             case STORAGE -> {
                 minecraft.player.closeContainer();

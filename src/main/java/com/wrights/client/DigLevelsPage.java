@@ -44,6 +44,14 @@ final class DigLevelsPage implements MenuPage {
         return ResearchNode.Group.FABRICATOR.nodes().stream().filter(node -> node.tier() == tier).allMatch(node -> Research.has(game == null ? null : game.player, node));
     }
 
+    private static Component obsidian(int level) {
+        if (!DigSpeed.canHarvest(net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState(), level)) {
+            return Component.translatable("menu.wrights.dig_obsidian_no");
+        }
+        int ticks = DigSpeed.ticks(50F, level);
+        return ticks == 0 ? Component.translatable("menu.wrights.dig_obsidian_instant") : Component.translatable("menu.wrights.dig_obsidian", DigSpeed.seconds(ticks));
+    }
+
     @Override
     public void parts(MenuParts parts) {
         parts.wrapped(new Area(24, 38, 432, 20), Component.translatable("menu.wrights.dig_levels_about"), 0.9F, HoloStyle.LIGHT_CYAN);
@@ -63,12 +71,13 @@ final class DigLevelsPage implements MenuPage {
                 draw.item(pickaxe(level).getDefaultInstance(), middle, at.y() + 101, 18);
                 MenuParts.overItems(draw, () -> {
                     draw.centered(Component.translatable(WrightTier.nameKey(level)), middle, at.y() + 79, at.w() - 8, 1F, open ? Ages.color(level) : HoloStyle.MUTED);
-                    draw.centered(time, middle, at.y() + 114, at.w() - 8, 0.85F, HoloStyle.TEXT);
-                    draw.centered(Component.translatable("menu.wrights.dig_at_once", WrightTier.actionsPerTick(level)), middle, at.y() + 125, at.w() - 8, 0.85F, HoloStyle.LIGHT_CYAN);
+                    draw.centered(time, middle, at.y() + 111, at.w() - 8, 0.85F, HoloStyle.TEXT);
+                    draw.centered(obsidian(level), middle, at.y() + 121, at.w() - 8, 0.85F, HoloStyle.TEXT);
+                    draw.centered(Component.translatable("menu.wrights.dig_at_once", WrightTier.actionsPerTick(level)), middle, at.y() + 131, at.w() - 8, 0.85F, HoloStyle.LIGHT_CYAN);
                     if (open) {
-                        draw.centered(Component.translatable(here ? "menu.wrights.dig_level_here" : "menu.wrights.dig_level_found"), middle, at.y() + 141, at.w() - 8, 0.85F, here ? HoloStyle.CYAN : MenuParts.GOOD);
+                        draw.centered(Component.translatable(here ? "menu.wrights.dig_level_here" : "menu.wrights.dig_level_found"), middle, at.y() + 144, at.w() - 8, 0.85F, here ? HoloStyle.CYAN : MenuParts.GOOD);
                     } else {
-                        draw.lock(middle - 3, at.y() + 141);
+                        draw.lock(middle - 3, at.y() + 144);
                     }
                 });
             }).tip(open ? null : Component.translatable("menu.wrights.dig_locked"));

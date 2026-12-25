@@ -13,10 +13,10 @@ class CaptureClicksTest {
         assertEquals(Do.SECOND, CaptureClicks.corner(true, false, false));
     }
 
+    /** The box of a saved blueprint: corner 1 and corner 2 are moved in turn. */
     @Test
-    void shiftNeverLosesTheFirstCorner() {
-        assertEquals(Do.NOTHING, CaptureClicks.corner(false, false, true));
-        assertEquals(Do.SECOND, CaptureClicks.corner(true, false, true));
+    void aBoxThatIsThereGetsItsCornersMovedInTurn() {
+        assertEquals(Do.FIRST, CaptureClicks.corner(true, true, false));
         assertEquals(Do.SECOND, CaptureClicks.corner(true, true, true));
     }
 
@@ -25,8 +25,6 @@ class CaptureClicksTest {
         assertEquals(Do.COPY, CaptureClicks.next(true, true, false, true));
         assertEquals(Do.SECOND, CaptureClicks.next(true, false, false, true));
         assertEquals(Do.FIRST, CaptureClicks.next(false, false, false, true));
-        // Shift still moves corner 2.
-        assertEquals(Do.SECOND, CaptureClicks.next(true, true, true, true));
         // Changing the box of a saved blueprint goes on as before.
         assertEquals(Do.FIRST, CaptureClicks.next(true, true, false, false));
     }

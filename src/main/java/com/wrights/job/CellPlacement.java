@@ -576,7 +576,7 @@ public final class CellPlacement {
         if (job.retire(index)) {
             job.skippedOne();
             if (job.keepsBlocks()) {
-                job.tooHardOne();
+                job.tooHardOne(com.wrights.dig.DigSpeed.needs(entry.state()));
             }
         }
         job.settleGhost(entry.x(), entry.y(), entry.z());

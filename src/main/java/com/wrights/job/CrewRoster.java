@@ -960,12 +960,58 @@ public final class CrewRoster {
         List<Swarm.Unit> may = mayGo(player, library, job, level);
         int can = (int) may.stream().filter(unit -> suits(job, unit)).count();
         Component gear = gear(player, library, job, may);
+        Component hard = hard(library, job, may);
+        if (hard != null) {
+            return gear == null ? hard : Component.translatable("message.wrights.two_notes", hard, gear);
+        }
         List<UUID> on = job.crewUnits();
         if (gear != null || on.isEmpty() || job.queued() || job.crewFixed() || on.size() < can && someoneCouldHelp(player, library, job, on)) {
             return gear;
         }
         String first = com.wrights.crew.CrewBook.get(player.getServer()).called(player.getUUID(), on.get(0));
         return first.isEmpty() ? null : com.wrights.crew.CrewNeed.enough(Component.literal(first), on.size(), can);
+    }
+
+    /** What of a digging job is too hard for all of them, and which wright it takes. Null when nothing is, or nobody is there. */
+    @org.jetbrains.annotations.Nullable
+    private static Component hard(SchematicLibrary library, BuildJob job, List<Swarm.Unit> may) {
+        HardBlocks blocks = hardBlocks(library, job);
+        return blocks == null || may.stream().noneMatch(unit -> suits(job, unit)) ? null : blocks.word(best(job, may));
+    }
+
+    private static int best(BuildJob job, List<Swarm.Unit> may) {
+        return may.stream().filter(unit -> suits(job, unit)).mapToInt(unit -> WrightTier.clamp(unit.fabricator())).max().orElse(0);
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static HardBlocks hardBlocks(SchematicLibrary library, BuildJob job) {
+        if (!job.keepsBlocks() || job.undoing() || job.schematicId() == null) {
+            return null;
+        }
+        if (job.hardBlocks == null) {
+            library.schematic(job.schematicId()).ifPresent(schematic -> job.hardBlocks = new HardBlocks(schematic.entries()));
+        }
+        return job.hardBlocks;
+    }
+
+    /** What to tell when none of the wrights that may go, free or not, gets anything out of a single block of it. Else null. */
+    @org.jetbrains.annotations.Nullable
+    static Component nobodyCan(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        HardBlocks blocks = level == null || JobManager.instant(player) ? null : hardBlocks(library, job);
+        if (blocks == null || blocks.left(WrightTier.SCOUT) == 0) {
+            return null;
+        }
+        List<Swarm.Unit> may = mayGo(player, library, job, level);
+        return may.stream().anyMatch(unit -> suits(job, unit)) && blocks.nothingFor(best(job, may)) ? blocks.word(best(job, may)) : null;
+    }
+
+    /** What to tell when there is nothing in the job for that wright, because all of it is too hard. Else null. */
+    @org.jetbrains.annotations.Nullable
+    static Component tooWeak(SchematicLibrary library, BuildJob job, Swarm.Unit unit) {
+        HardBlocks blocks = hardBlocks(library, job);
+        int tier = WrightTier.clamp(unit.fabricator());
+        return blocks != null && blocks.nothingFor(tier) ? blocks.word(tier) : null;
     }
 
     /** What it needs in the digging slot, when not everyone near has that. */
@@ -1671,7 +1717,10 @@ public final class CrewRoster {
                         || ready.computeIfAbsent(unit.homePort(), home -> JobSupply.portSupplyReady(level, player, home)))
                 .toList(), requested);
         if (units.isEmpty()) {
-            if (level != null && !free.isEmpty()) {
+            Component weak = free.isEmpty() ? null : hard(library, job, free.stream().map(WrightHomes.FreeWright::unit).toList());
+            if (weak != null && free.stream().allMatch(unit -> tooWeak(library, job, unit.unit()) != null)) {
+                Messages.actionBar(player, weak);
+            } else if (level != null && !free.isEmpty()) {
                 Messages.actionBar(player, "message.wrights.port_need_supply");
             } else {
                 tellNoCrew(player, job, false);

@@ -38,7 +38,7 @@ import com.wrights.schematic.SchematicLibrary;
 final class CrewWhy {
     /** What keeps one wright from a job. The first are those that end by themselves, and then those that are easiest to put right. */
     enum Stop {
-        BUSY, RETURNING, CARRYING, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
+        BUSY, RETURNING, CARRYING, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
 
         /** It comes back by itself. */
         boolean passes() {
@@ -102,16 +102,19 @@ final class CrewWhy {
                 who.add(wright);
             }
         }
-        return new Why(best, text(player, job, best, who, only), places.get(who.get(0)) == null ? null : places.get(who.get(0)).port);
+        return new Why(best, text(player, library, job, best, who, only, places), places.get(who.get(0)) == null ? null : places.get(who.get(0)).port);
     }
 
     private static Why say(String key) {
         return new Why(null, Component.translatable(key), null);
     }
 
-    private static Component text(ServerPlayer player, BuildJob job, Stop stop, List<UUID> who, boolean only) {
+    private static Component text(ServerPlayer player, SchematicLibrary library, BuildJob job, Stop stop, List<UUID> who, boolean only, Map<UUID, Place> places) {
         if (stop == Stop.ITEMS) {
             return Component.translatable("menu.wrights.why_items");
+        }
+        if (stop == Stop.WEAK) {
+            return CrewRoster.tooWeak(library, job, places.get(who.get(0)).unit);
         }
         if (stop.passes() && !only) {
             return Component.translatable("menu.wrights.why_queued");
@@ -149,6 +152,9 @@ final class CrewWhy {
         }
         if (!CrewRoster.suits(job, place.unit)) {
             return Stop.GEAR;
+        }
+        if (CrewRoster.tooWeak(library, job, place.unit) != null) {
+            return Stop.WEAK;
         }
         Stop home = CrewRoster.homeStop(player, level, job, place.port);
         if (home != null) {

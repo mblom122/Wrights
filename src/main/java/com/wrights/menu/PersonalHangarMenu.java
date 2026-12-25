@@ -28,6 +28,9 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
     private final int index;
     private final Player player;
     private boolean slotsShown = true;
+    /** What the player was told about their chest, and the ticks until it is looked at again. */
+    private com.wrights.logistics.BoundChest chest;
+    private int chestAsked;
     private final SimpleContainer ghost = new SimpleContainer(1);
 
     public PersonalHangarMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
@@ -111,6 +114,10 @@ public class PersonalHangarMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         syncGhost();
         super.broadcastChanges();
+        if (player instanceof ServerPlayer server && chestAsked-- <= 0) {
+            chestAsked = 10;
+            chest = com.wrights.network.PortChestSync.tell(server, containerId, chest, com.wrights.logistics.BoundChest.ofPlayer(server));
+        }
     }
 
     @Override

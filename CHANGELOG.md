@@ -43,6 +43,8 @@
   - **Keep the Blocks** is a new project in the Scout age. Fortune I and Silk Touch follow in the Ranger age, Fortune II in the Vector age, and Fortune III and Own Pickaxe in the Apex age. Until Keep the Blocks is done, digging gives no blocks. The next age still opens when three quarters of an age's projects are done, so new projects raise the goal a little. An age you have reached is kept.
   - Fortune and Silk Touch are modules for single wrights, and only wrights that have one go on such a job. A tool in your other hand no longer decides the drops.
   - A better build head digs faster, digs harder blocks and digs more of them at once. Mining levels on the Dig page shows all five. An Apex wright takes no time at all.
+  - Obsidian and everything else that needs a diamond pickaxe takes a Vector or better. One such block takes a Vector 3 seconds at most and a Tempest 2.
+  - When your wrights can't dig some of the blocks, the job says at the start and at the end how many stay and which wright they need. The others go on with the rest. A job with nothing they can dig no longer waits for ever: it says "Obsidian needs a Vector wright or better".
   - Digging and keeping a block now costs 200 FE and voiding one 100 FE. Fortune costs 500 to 700 FE and Silk Touch 800 FE.
   - A block that a named banner hangs on is left, so the banner stays up. So is a block under sand, gravel or anything else that falls, when a named banner stands on it, or when it is suspicious sand or gravel. This goes for digging, Mirror, clearing before a build, Swap and Undo.
   - Signs and hanging signs are taken like any other block, with words or without, and so is what they stand or hang on. The sign goes in the chest when the job keeps blocks, and is gone with Void. Its words are lost.
@@ -68,6 +70,12 @@
   - Hold Ctrl+Shift to go straight to Build, Wrights and Dig. Let go of Ctrl and go on from there. Scrolling goes round within a row.
   - A click on a tool with nothing more inside opens its quick settings. The menu always says what scroll, click, right-click and Ctrl do.
 - **A chest or a machine is left alone by the tools you aim with.** Look at one with Quarry, Tunnel, Stairs, Mine ores, Harvest, Shape, To me, Bridge or Swap: the preview turns grey, a line says why, and nothing starts. Right-click opens the chest as usual. Digging an area with a chest inside it still works, and leaves the chest.
+- **A port says which chest it is bound to.** Both port screens always show the chest's name and how far away it is. Without one they say "No chest bound" in yellow, with a Bind button beside it. They also say when the chest is gone, full or can't be reached. Look at a placed port with the Controller in hand to see a line to its chest.
+- The network version is now 13, so the server and every player need this version.
+- **The same clicks in every tool.** Right-click does the next thing, left-click lets go of the last one, and Shift is only the tool menu. The line above the hotbar names the buttons.
+  - Shift + right-click no longer opens quick settings, sets corner 2 or clears an anchor. It opens the tool menu at once, where a click opens the quick settings. On a chest it still opens the chest's settings, and Ctrl + Shift + right-click still opens the tool's page.
+  - Left-click lets go of a held spot, then of the anchor, and lets a pinned blueprint or copy follow your aim again. That click never hits a block. With nothing to let go of it is the ordinary click.
+  - Left-click stops choosing a chest. A click on something that is no chest says so, and you go on choosing.
 - **Two corners needs no Shift any more.** Right-click corner 1, then right-click corner 2. The line above the hotbar says which one is next, and a held button never sets both.
 - **Copy goes straight on to paste.** When the box is set, with Two corners, Box or Move, it is copied and the copy hangs where you look. Right-click places it, and it stays in hand for the next one.
   - Left-click goes one step back: from paste to the box, then corner 2, then corner 1.

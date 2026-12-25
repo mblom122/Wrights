@@ -30,10 +30,19 @@ public final class DigSpeed {
         };
     }
 
+    /** The most ticks one block takes, however hard it is, so that obsidian does not hold up a wright that can dig it. */
+    private static int most(int tier) {
+        return switch (tier(tier)) {
+            case WrightTier.VECTOR -> 60;
+            case WrightTier.TEMPEST -> 40;
+            default -> Integer.MAX_VALUE;
+        };
+    }
+
     /** Ticks from the first crack to the break. 0 breaks at once. */
     public static int ticks(float hardness, int tier) {
         int speed = speed(tier);
-        return speed == 0 || hardness <= 0F ? 0 : (int) Math.ceil(hardness * 30.0 / speed - 1e-4);
+        return speed == 0 || hardness <= 0F ? 0 : Math.min(most(tier), (int) Math.ceil(hardness * 30.0 / speed - 1e-4));
     }
 
     /** That many ticks in seconds, as short as it can be written: "0.6", "0.25". */
@@ -59,6 +68,16 @@ public final class DigSpeed {
             return (long) Math.ceilDiv(blocks, WrightTier.actionsPerTick(tier(tiers[0]))) * Math.max(1, ticks(hardness, tiers[0]));
         }
         return perTick == 0 ? -1 : (long) Math.ceil(blocks / perTick);
+    }
+
+    /** The lowest tier that gets something out of the block, or one above Apex when none does. */
+    public static int needs(BlockState state) {
+        for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+            if (canHarvest(state, tier)) {
+                return tier;
+            }
+        }
+        return WrightTier.APEX + 1;
     }
 
     /** Whether a wright of that tier gets anything out of the block. Blocks that need no tool are always fine. */

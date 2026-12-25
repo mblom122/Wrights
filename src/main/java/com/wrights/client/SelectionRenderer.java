@@ -134,6 +134,9 @@ public final class SelectionRenderer {
         if (!minecraft.options.hideGui && !gui) {
             StorageTags.draw(pose, buffers, camera, minecraft);
         }
+        if (!minecraft.options.hideGui && !gui) {
+            drawAimedPortChest(pose, buffers, camera, minecraft);
+        }
         float alpha = WrightsClientConfig.ghostAlpha();
         // Over a chest or a machine the tool rests, and its preview is grey.
         resting = !gui && ControllerAim.resting() != null;
@@ -1025,6 +1028,37 @@ public final class SelectionRenderer {
         AABB glow = supplyBox(minecraft.level, pos).inflate(0.14D);
         drawBox(pose, lines, glow, camera, 1.0F, 0.86F, 0.2F, pulse);
         drawBox(pose, lines, glow.inflate(0.08D), camera, 1.0F, 0.96F, 0.55F, pulse * 0.7F);
+        buffers.endBatch(RenderType.lines());
+    }
+
+    /** The port in the crosshair: a line to its chest. The port itself is framed in the warning colour without one, and the empty place in red when the chest is gone. */
+    private static void drawAimedPortChest(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
+        Level level = minecraft.level;
+        if (level == null || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+        BlockState state = level.getBlockState(hit.getBlockPos());
+        if (!(state.getBlock() instanceof com.wrights.block.WrightportBlock)) {
+            return;
+        }
+        BlockPos base = com.wrights.block.WrightportBlock.base(state, hit.getBlockPos());
+        if (!(level.getBlockEntity(base) instanceof WrightportBlockEntity port)) {
+            return;
+        }
+        AABB tower = new AABB(base).expandTowards(0D, 1D, 0D);
+        BlockPos chest = port.supplyChest();
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        if (chest == null) {
+            drawBox(pose, lines, tower.inflate(0.05D), camera, 1.0F, 0.78F, 0.24F, 1.0F);
+        } else {
+            boolean gone = level.isLoaded(chest) && !isSupplyContainer(level, chest);
+            AABB box = gone ? new AABB(chest) : supplyBox(level, chest);
+            float red = gone ? 1.0F : 0.35F;
+            float green = gone ? 0.42F : 0.62F;
+            float blue = gone ? 0.42F : 1.0F;
+            drawBox(pose, lines, box.inflate(0.03D), camera, red, green, blue, 1.0F);
+            drawGuide(pose, lines, camera, tower, box, red, green, blue, 1.0F);
+        }
         buffers.endBatch(RenderType.lines());
     }
 

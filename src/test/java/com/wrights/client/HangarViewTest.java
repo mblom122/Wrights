@@ -86,6 +86,8 @@ class HangarViewTest {
     private Predicate<ResearchNode> done = node -> true;
     private UpgradeCheck answer = new UpgradeCheck(null, 3, NONE, NONE, NONE);
     private int bays = 4;
+    private boolean controller = true;
+    private PortChestLine chest = PortChestLine.NONE;
 
     @BeforeEach
     void fresh() {
@@ -98,7 +100,7 @@ class HangarViewTest {
 
     private void list() {
         parts.clear();
-        view.parts(parts, new Port(wrights, bays, 0.84F, true, false, false, true, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer),
+        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, false, controller, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer),
                 new AddWrights.Stock(3, 2, true, false)));
     }
 
@@ -117,6 +119,30 @@ class HangarViewTest {
     private void fits() {
         list();
         MenuChecks.page(parts.all());
+    }
+
+    /** Always there, whatever is open, and the way to bind one is beside it when something is wrong. */
+    @Test
+    void thePortSaysWhetherAChestIsBound() {
+        for (PortChestLine one : PortChestLineTest.ALL) {
+            chest = one;
+            for (boolean open : new boolean[] {false, true}) {
+                view.showBag(open);
+                fits();
+                assertNotNull(part("chest"));
+                assertNotNull(part("chest_more"));
+                assertEquals(one.bind(), part("bind") != null, one.state().name());
+            }
+            view.showBag(false);
+        }
+        chest = PortChestLine.NONE;
+        click("bind");
+        assertEquals(List.of("LINK"), did);
+        controller = false;
+        assertTrue(part("bind").locked(), "Without a Controller");
+        chest = PortChestLineTest.LONG;
+        click("chest");
+        assertEquals(List.of("LINK", "FIND"), did);
     }
 
     @Test
@@ -186,7 +212,7 @@ class HangarViewTest {
     @Test
     void aWrightAtTheAssemblerKeepsItsBay() {
         var port = new Port(List.of(wright(1, RANGER, WrightStatus.READY), new Wright(new UUID(0, 2), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(3, Stage.WORKING, 0.5F), modules)),
-                4, 1F, true, false, false, true, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
+                4, 1F, true, chest, false, true, storage, lock, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
         assertEquals(2, port.taken());
         assertEquals(2, port.room());
     }

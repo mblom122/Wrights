@@ -85,6 +85,8 @@ class PersonalViewTest {
     private Predicate<ResearchNode> done = node -> true;
     private UpgradeCheck answer = new UpgradeCheck(null, 3, NONE, NONE, NONE);
     private int bays = 10;
+    private boolean controller = true;
+    private PortChestLine chest = PortChestLine.NONE;
     private long now = 100_000;
     private boolean down;
 
@@ -103,8 +105,45 @@ class PersonalViewTest {
 
     private void list() {
         parts.clear();
-        view.parts(parts, new Port(wrights, bays, 0.84F, true, false, false, true, false, null, null, done, one -> PortView.of(one.parts(), done, answer),
+        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, false, controller, false, null, null, done, one -> PortView.of(one.parts(), done, answer),
                 new AddWrights.Stock(3, 2, true, false)), false, now, down);
+    }
+
+    /** With any number of wrights around the player, the line is free of their platforms. */
+    @Test
+    void thePortSaysWhetherAChestIsBound() {
+        for (int count = 0; count <= 10; count++) {
+            wrights = ready(count);
+            for (PortChestLine one : PortChestLineTest.ALL) {
+                chest = one;
+                now += 1000;
+                list();
+                now += 1000;
+                list();
+                for (String id : List.of("chest", "chest_more", "energy", "bays", "bind")) {
+                    MenuParts.Part line = part(id);
+                    if (line == null) {
+                        assertTrue(id.equals("bind") && !one.bind(), id + " is not there");
+                        continue;
+                    }
+                    MenuChecks.inside(line.area(), new Area(0, 0, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT));
+                    for (var place : RingLayout.of(count, count < 10, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT).wrights()) {
+                        assertFalse(MenuChecks.overlap(line.area(), new Area(place.box().x(), place.box().y(), place.box().w(), place.box().h())), id + " under a wright of " + count);
+                    }
+                }
+                MenuChecks.page(parts.all(), new Area(0, 0, HoldMenuLayout.WIDTH, HoldMenuLayout.HEIGHT));
+            }
+        }
+        chest = PortChestLine.NONE;
+        click("bind");
+        assertEquals(List.of("LINK"), did);
+        controller = false;
+        assertTrue(part("bind").locked());
+        chest = PortChestLineTest.LONG;
+        click("chest");
+        assertEquals(List.of("LINK", "FIND"), did);
+        view.showBag(true);
+        assertNotNull(part("chest"), "Also with the bag open");
     }
 
     private MenuParts.Part part(String id) {

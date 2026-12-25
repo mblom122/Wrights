@@ -21,7 +21,18 @@ class DigSpeedTest {
         assertArrayEquals(new int[] {12, 8, 6, 5, 0}, all(1.5F), "stone");
         assertArrayEquals(new int[] {4, 3, 2, 2, 0}, all(0.5F), "dirt");
         assertArrayEquals(new int[] {23, 15, 12, 10, 0}, all(3F), "ore");
-        assertArrayEquals(new int[] {375, 250, 188, 167, 0}, all(50F), "obsidian");
+        assertArrayEquals(new int[] {23, 15, 12, 10, 0}, all(3F), "deepslate");
+    }
+
+    /** However hard, a block takes a Vector no more than 3 seconds and a Tempest no more than 2. */
+    @Test
+    void thereIsAMostABlockCanTake() {
+        for (float hardness : new float[] {30F, 50F, 1000F}) {
+            assertEquals(60, DigSpeed.ticks(hardness, WrightTier.VECTOR));
+            assertEquals(40, DigSpeed.ticks(hardness, WrightTier.TEMPEST));
+            assertEquals(0, DigSpeed.ticks(hardness, WrightTier.APEX));
+        }
+        assertArrayEquals(new int[] {38, 25, 19, 17, 0}, all(5F), "ordinary blocks as before");
     }
 
     @Test

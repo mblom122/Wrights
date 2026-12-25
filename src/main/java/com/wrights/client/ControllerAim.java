@@ -67,7 +67,7 @@ final class ControllerAim {
     /**
      * @param rests   whether the tool rests over the block aimed at
      * @param far     whether that block is too far away to be opened
-     * @param keys    whether Shift or Ctrl is held: those clicks set anchors and open settings
+     * @param keys    whether Ctrl is held: those clicks set anchors and open the tool's page
      * @param running whether Tunnel or Bridge is on, and this click would stop it
      */
     static Click click(boolean rests, boolean far, boolean keys, boolean running) {
@@ -84,7 +84,7 @@ final class ControllerAim {
      * Whether holding Shift opens the Shift menu by itself. Ctrl + Shift opens it anywhere.
      *
      * @param data     whether a chest, a machine or the like is looked at: Shift + right-click may be the block's own there
-     * @param choosing whether the player is choosing a chest, where Shift has its own meaning
+     * @param choosing whether the player is choosing a chest
      */
     static boolean shiftOpensMenu(boolean data, boolean choosing, boolean control) {
         return control || !data && !choosing;

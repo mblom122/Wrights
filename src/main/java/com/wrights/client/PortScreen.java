@@ -41,6 +41,20 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
         UpgradeNeeds.reset();
     }
 
+    /** What the server said last about the port's chest, or null before it has. */
+    @Nullable
+    private com.wrights.logistics.BoundChest chest;
+
+    public void hear(com.wrights.network.PortChestSync said) {
+        if (said.menu() == menu.containerId) {
+            chest = said.chest();
+        }
+    }
+
+    com.wrights.logistics.BoundChest chest() {
+        return chest == null ? com.wrights.logistics.BoundChest.NONE : chest;
+    }
+
     protected abstract Hangar home();
 
     protected abstract Swarm swarm();

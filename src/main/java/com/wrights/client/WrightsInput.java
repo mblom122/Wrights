@@ -260,20 +260,27 @@ public final class WrightsInput {
             event.setSwingHand(false);
             return;
         }
-        boolean open = HOLD_MENU.isOpen() && Minecraft.getInstance().screen == null;
+        Minecraft game = Minecraft.getInstance();
+        if (event.isUseItem() && !HOLD_MENU.isOpen() && game.screen == null && game.player != null && com.wrights.item.ControllerItem.isHeld(game.player)
+                && ToolClicks.opensMenu(game.player.isShiftKeyDown(), controlHeld(), ControllerAim.shiftOpensMenu(overBlockOfItsOwn(game), ControllerAim.choosing(), false))) {
+            // Before the menu came up by itself. The click opens it and does nothing else.
+            openHoldMenu(game, false);
+        }
+        boolean open = HOLD_MENU.isOpen() && game.screen == null;
         // Ctrl + Shift + right-click is still the tool's options page.
         HoldMenuPress.Result result = event.isAttack()
                 ? ATTACK_PRESS.click(open, true)
                 : USE_PRESS.click(open, !controlHeld());
         if (result == HoldMenuPress.Result.PASS) {
-            // The Copy tool: a left-click is one step back, and the block behind is not hit however long it is held.
+            // A left-click lets go of one thing, and the block behind is not hit however long it is held.
             if (event.isAttack() && !open) {
-                HoldMenuPress.Result back = BACK_PRESS.click(copyGoesBack(), true);
+                ToolClicks.Back letGo = ToolClicks.back();
+                HoldMenuPress.Result back = BACK_PRESS.click(letGo != ToolClicks.Back.NONE, true);
                 if (back != HoldMenuPress.Result.PASS) {
                     event.setCanceled(true);
                     event.setSwingHand(false);
                     if (back == HoldMenuPress.Result.STEP) {
-                        WrightsClientState.copyBack();
+                        ToolClicks.letGo(letGo);
                     }
                     return;
                 }
@@ -302,12 +309,6 @@ public final class WrightsInput {
                 }
             }
         }
-    }
-
-    private static boolean copyGoesBack() {
-        Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.screen == null && minecraft.player != null && com.wrights.item.ControllerItem.isHeld(minecraft.player)
-                && !WrightsClientState.portChestAim() && WrightsClientState.copyGoesBack();
     }
 
     /** Whether a left-click opens the settings of what the Shift menu stands on. */
@@ -417,11 +418,6 @@ public final class WrightsInput {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
-            if (event.getEntity().isShiftKeyDown()) {
-                WrightsClientState.clearPortChestAim();
-                event.getEntity().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.port_chest_cancel"), true);
-                return;
-            }
             if (SelectionRenderer.isSupplyContainer(event.getLevel(), event.getPos())) {
                 WrightsClientState.finishPortChest(event.getPos());
             } else {
@@ -498,20 +494,16 @@ public final class WrightsInput {
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
             // Ctrl+Shift = capture adjust / Building page.
-            // Shift on a block sets the second corner. Shift with nothing to place opens the style tweak.
             if (menuChord(event.getEntity())) {
                 openCaptureMenu();
                 return;
             }
-            if (event.getEntity().isShiftKeyDown() && WrightsClientState.openCaptureTweak(event.getPos())) {
-                return;
-            }
-            WrightsClientState.onCaptureClick(event.getPos(), event.getEntity().isShiftKeyDown());
+            WrightsClientState.onCaptureClick(event.getPos());
             return;
         }
         // A chest or a machine opens as it does without the controller; no tool starts on it.
         if (Minecraft.getInstance().screen == null && ControllerAim.click(ControllerAim.restsOver(event.getLevel(), event.getPos()), false,
-                event.getEntity().isShiftKeyDown() || controlHeld(), ControllerAim.running()) == ControllerAim.Click.BLOCK) {
+                controlHeld(), ControllerAim.running()) == ControllerAim.Click.BLOCK) {
             return;
         }
         if (com.wrights.blueprint.BlueprintClientFlags.build && Minecraft.getInstance().screen == null) {
@@ -576,10 +568,6 @@ public final class WrightsInput {
         }
         if (WrightsClientState.portChestAim() && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
-            if (event.getEntity().isShiftKeyDown()) {
-                WrightsClientState.clearPortChestAim();
-                event.getEntity().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.port_chest_cancel"), true);
-            }
             return;
         }
         if (!com.wrights.item.ControllerItem.isHeld(event.getEntity())) {
@@ -598,15 +586,12 @@ public final class WrightsInput {
             }
             if (!(Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
                     || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
-                if (event.getEntity().isShiftKeyDown() && WrightsClientState.openCaptureTweak(null)) {
-                    return;
-                }
-                WrightsClientState.onCaptureClick(null, event.getEntity().isShiftKeyDown());
+                WrightsClientState.onCaptureClick(null);
             }
             return;
         }
         BlockPos resting = Minecraft.getInstance().screen == null ? ControllerAim.resting() : null;
-        if (ControllerAim.click(resting != null, true, event.getEntity().isShiftKeyDown() || controlHeld(), ControllerAim.running())
+        if (ControllerAim.click(resting != null, true, controlHeld(), ControllerAim.running())
                 == ControllerAim.Click.REFUSE) {
             event.setCanceled(true);
             event.getEntity().displayClientMessage(ControllerAim.why(event.getLevel(), resting), true);
@@ -683,7 +668,7 @@ public final class WrightsInput {
     /**
      * Shared controller chords:
      * Ctrl+right-click = set / clear that mode’s anchor,
-     * Shift+right-click = mode special action (second corner, Shape/Exchange size tweak, Bind menu, …),
+     * Left-click = let go of the last thing ({@link ToolClicks}), Shift = only the tool menu,
      * Middle-click = pick the aimed block as Shape / Exchange material (like creative pick),
      * Ctrl+Shift+right-click = that mode’s options page (Shape / Exchange / Mirror / …),
      * Alt+right-click = undo last finished build.
@@ -751,11 +736,6 @@ public final class WrightsInput {
     private static void useBuildClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face, BlockHitResult hit) {
         // Port Bind Chest must win over Place / Shape even if aims were restored under the HUD.
         if (WrightsClientState.portChestAim()) {
-            if (player.isShiftKeyDown()) {
-                WrightsClientState.clearPortChestAim();
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.port_chest_cancel"), true);
-                return;
-            }
             if (pos != null && Minecraft.getInstance().level != null
                     && SelectionRenderer.isSupplyContainer(Minecraft.getInstance().level, pos)) {
                 WrightsClientState.finishPortChest(pos);
@@ -785,8 +765,7 @@ public final class WrightsInput {
         }
         if (WrightsClientState.bindSupply) {
             // Ctrl+Shift = bind options (same chord as Shape / Exchange).
-            // Shift = bind tweak menu (teleport / highlight / clear).
-            if (menuChord(player) || player.isShiftKeyDown()) {
+            if (menuChord(player)) {
                 Minecraft.getInstance().setScreen(new SupplyBindScreen());
                 return;
             }
@@ -839,13 +818,9 @@ public final class WrightsInput {
     }
 
     private static void useMirrorClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face, BlockHitResult hit) {
-        // Ctrl+Shift = Mirror page. Shift = quick tweak. Ctrl = set / clear mirror anchor.
+        // Ctrl+Shift = Mirror page. Ctrl = set / clear mirror anchor.
         if (menuChord(player)) {
             openToolMenu();
-            return;
-        }
-        if (player.isShiftKeyDown()) {
-            Minecraft.getInstance().setScreen(new MirrorTweakScreen());
             return;
         }
         if (controlHeld()) {
@@ -917,15 +892,11 @@ public final class WrightsInput {
 
     /**
      * Mining mode: right-click does what the mode does (Quarry, Tunnel on/off, Stairs, Scan, Mine ores).
-     * Shift opens the quick settings for that mode; Ctrl+Shift opens the Mining page.
+     * Ctrl+Shift opens the Mining page.
      */
     private static void useMineClick(net.minecraft.world.entity.player.Player player) {
         if (menuChord(player)) {
             openToolMenu();
-            return;
-        }
-        if (player.isShiftKeyDown() && !MineTool.bindAim) {
-            Minecraft.getInstance().setScreen(new MineTweakScreen());
             return;
         }
         MineTool.click(player);
@@ -1103,16 +1074,6 @@ public final class WrightsInput {
             setShapeWorldAnchor(player, pos);
             return;
         }
-        // Shift+air = clear anchor and switch to Where I look.
-        // Shift+block = look-snap / world-anchor tweak menu.
-        if (player.isShiftKeyDown()) {
-            if (aimingAtAir()) {
-                clearShapeAnchorToLook(player);
-                return;
-            }
-            openShapeTweakMenu(false);
-            return;
-        }
         boolean lookMode = !com.wrights.WrightsClientConfig.SHAPE_USE_ANCHOR.get()
                 || !com.wrights.WrightsConfig.allowShapeAnchor();
         if (lookMode) {
@@ -1143,12 +1104,6 @@ public final class WrightsInput {
             return;
         }
         WrightsClientState.tryShape(false, pos, face);
-    }
-
-    /** True when the crosshair is not on a block (Shift+air clear uses this). */
-    private static boolean aimingAtAir() {
-        BlockHitResult aim = WrightsClientState.lookHit();
-        return aim == null || aim.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK;
     }
 
     /** Clear the shared world anchor and switch Shape / Exchange back to Where I look. */
@@ -1184,14 +1139,9 @@ public final class WrightsInput {
         clearShapeAnchorToLook(player);
     }
 
-    /** Shift+block: compact translucent size / aim tweak (Style matches look-snap). */
-    private static void openShapeTweakMenu(boolean exchange) {
-        Minecraft.getInstance().setScreen(new ShapeTweakScreen(exchange));
-    }
-
     /**
      * Place tool: To me, Bridge, or Stairs. Look / Anchor belongs to Shape and Exchange.
-     * Shift+RMB opens the quick tweak. Ctrl+Shift opens the Place page.
+     * Ctrl+Shift opens the Place page.
      */
     private static void usePlaceClick(net.minecraft.world.entity.player.Player player, BlockPos pos, Direction face) {
         if (!com.wrights.WrightsConfig.allowPlaceTool()) {
@@ -1200,10 +1150,6 @@ public final class WrightsInput {
         }
         if (menuChord(player)) {
             openToolMenu();
-            return;
-        }
-        if (player.isShiftKeyDown()) {
-            Minecraft.getInstance().setScreen(new PlaceTweakScreen());
             return;
         }
         WrightsClientState.tryPlace(false, pos, face);
@@ -1221,16 +1167,6 @@ public final class WrightsInput {
         }
         if (controlHeld()) {
             setShapeWorldAnchor(player, pos);
-            return;
-        }
-        // Shift+air = clear anchor and switch to Where I look (same as Shape).
-        // Shift+block = look-snap / world-anchor tweak menu.
-        if (player.isShiftKeyDown()) {
-            if (aimingAtAir()) {
-                clearShapeAnchorToLook(player);
-                return;
-            }
-            openShapeTweakMenu(true);
             return;
         }
         boolean lookMode = !com.wrights.WrightsClientConfig.SHAPE_USE_ANCHOR.get()

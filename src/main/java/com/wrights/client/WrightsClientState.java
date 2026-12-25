@@ -103,6 +103,8 @@ public final class WrightsClientState {
     public static boolean sampled;
     public static boolean concealed;
     public static boolean follow;
+    /** The box of a saved blueprint is changed and corner 1 was just moved, so corner 2 is next. */
+    static boolean secondNext;
     public static boolean bindSupply;
     /** Build-tool slot that sets the face a mirror is measured from. */
     public static boolean mirrorAim;
@@ -1367,14 +1369,35 @@ public final class WrightsClientState {
     }
 
     /** Whether a left-click goes one step back with the Copy tool. */
+    /** Whether the blueprint or the copy in hand is held at a place, and does not follow the aim. */
+    static boolean pinned() {
+        return mode == Mode.BUILD && buildId != null && !follow && anchor != null && !bindSupply && bindPort == null && !placeAim && !shapeAim && !exchangeAim
+                && !(mirrorAim && WrightsClientConfig.mirrorBlocks());
+    }
+
+    /** No chest is chosen after all: not for the port, not for builds and not for what is dug. */
+    static void stopChoosing() {
+        clearPortChestAim();
+        MineTool.bindAim = false;
+        if (bindSupply) {
+            bindSupply = false;
+            rememberMode();
+        }
+        updateFlags();
+    }
+
     static boolean copyGoesBack() {
-        return CaptureClicks.back(mode == Mode.SAVING && quickCopies() || copyInHand(), mode == Mode.CAPTURE && cornerA != null && quickCopies(),
+        return CaptureClicks.back(mode == Mode.SAVING && quickCopies() || copyInHand() || mode == Mode.CAPTURE && boxDragging, mode == Mode.CAPTURE && cornerA != null && quickCopies(),
                 captureStyle == CaptureStyle.MOVE, mode == Mode.CAPTURE && moveGrabbed);
     }
 
     static void copyBack() {
         if (mode == Mode.CAPTURE && moveGrabbed) {
             cancelMove();
+            return;
+        }
+        if (boxDragging && !quickCopies()) {
+            releaseBoxDrag();
             return;
         }
         if (boxDragging) {
@@ -1954,7 +1977,7 @@ public final class WrightsClientState {
 
     /**
      * Close the wrightport UI and put the held controller into Bind mode for that port
-     * (right-click a chest inside the boundary; sneak-click to cancel).
+     * (right-click a chest inside the boundary; left-click to cancel).
      */
     public static boolean beginPortChest(BlockPos port) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -2021,6 +2044,12 @@ public final class WrightsClientState {
     }
 
     /** Pulse the wrightport's bound chest in the world for 5 seconds. */
+    public static void hearPortChest(com.wrights.network.PortChestSync said) {
+        if (Minecraft.getInstance().screen instanceof PortScreen<?> screen) {
+            screen.hear(said);
+        }
+    }
+
     public static void highlightPortChest(BlockPos chest) {
         if (chest == null) {
             return;
@@ -3047,7 +3076,7 @@ public final class WrightsClientState {
         rememberMode();
     }
 
-    /** Shift+right-click style picker for New template. Move stays locked until a box exists. */
+    /** The style picker for New template. Move stays locked until a box exists. */
     public static void chooseCaptureStyle(CaptureStyle style) {
         if (style == null || (style == CaptureStyle.MOVE && !hasBox())) {
             return;
@@ -3055,28 +3084,6 @@ public final class WrightsClientState {
         selectNewStyle(style);
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
-    }
-
-    /**
-     * Opens the capture-style tweak when Shift+right-click is not already
-     * the second corner, a box-drag cancel, or a move cancel.
-     */
-    public static boolean openCaptureTweak(BlockPos clicked) {
-        if (mode != Mode.CAPTURE || !captureTweakInstead(clicked)) {
-            return false;
-        }
-        Minecraft.getInstance().setScreen(new CaptureTweakScreen());
-        return true;
-    }
-
-    private static boolean captureTweakInstead(BlockPos clicked) {
-        if (captureStyle == CaptureStyle.BOX) {
-            return !boxDragging;
-        }
-        if (captureStyle == CaptureStyle.MOVE) {
-            return !moveGrabbed;
-        }
-        return cornerA == null || clicked == null;
     }
 
     public static boolean supplyHighlighting() {
@@ -3185,7 +3192,7 @@ public final class WrightsClientState {
         minecraft.setScreen(new UndoConfirmScreen(payload.id(), payload.extra(), payload.drop(), minecraft.screen));
     }
 
-    public static void onCaptureClick(BlockPos clicked, boolean shift) {
+    public static void onCaptureClick(BlockPos clicked) {
         if (mode != Mode.CAPTURE || pickCooldown > 0 || pickHeld) {
             return;
         }
@@ -3198,10 +3205,6 @@ public final class WrightsClientState {
         pickHeld = true;
         if (captureStyle == CaptureStyle.MOVE) {
             if (!hasBox()) {
-                return;
-            }
-            if (shift) {
-                cancelMove();
                 return;
             }
             if (moveGrabbed) {
@@ -3222,10 +3225,6 @@ public final class WrightsClientState {
             return;
         }
         if (captureStyle == CaptureStyle.BOX) {
-            if (shift) {
-                releaseBoxDrag();
-                return;
-            }
             if (!boxDragging) {
                 if (cornerA != null && cornerB == null) {
                     boxDragging = true;
@@ -3259,24 +3258,22 @@ public final class WrightsClientState {
             }
             return;
         }
-        // Two corners: right-click sets corner A, the next one corner B, and the box is copied. Shift+right-click sets / moves corner B too.
+        // Two corners: right-click sets corner A, the next one corner B, and the box is copied.
         // Never clear the other corner here — only a left-click and leaving New / capture do.
-        CaptureClicks.Do next = CaptureClicks.next(cornerA != null, cornerB != null, shift, quickCopies());
+        CaptureClicks.Do next = CaptureClicks.next(cornerA != null, cornerB != null, secondNext, quickCopies());
         if (next == CaptureClicks.Do.COPY) {
             sendQuickCopy();
             return;
         }
-        if (hasBox() && !shift && aimingAtSelection()) {
+        if (hasBox() && !secondNext && aimingAtSelection()) {
             minecraft.setScreen(new BlueprintAdjustScreen());
             return;
         }
         if (clicked == null) {
             return;
         }
-        if (next == CaptureClicks.Do.NOTHING) {
-            return;
-        }
         if (next == CaptureClicks.Do.SECOND) {
+            secondNext = false;
             cornerB = clicked;
             PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.SECOND));
             if (quickCopies()) {
@@ -3284,6 +3281,7 @@ public final class WrightsClientState {
             }
             return;
         }
+        secondNext = cornerB != null;
         cornerA = clicked;
         PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.CORNER));
     }

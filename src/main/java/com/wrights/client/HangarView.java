@@ -31,8 +31,9 @@ import com.wrights.research.ResearchNode;
  * its upgrade takes at the right. 
  */
 final class HangarView extends PortPicks {
-    static final Area ENERGY = new Area(226, 14, 104, 12);
-    static final Area CHEST = new Area(334, 14, 122, 12);
+    static final Area ENERGY = new Area(150, 16, 100, 12);
+    static final Area CHEST = new Area(256, 11, 200, 20);
+    static final Area BIND = new Area(410, 11, 46, 20);
     /** Where the wright stands. */
     static final Area STAGE = new Area(106, 64, 136, 95);
     static final Area NAME = new Area(244, 76, 92, 17);
@@ -69,7 +70,7 @@ final class HangarView extends PortPicks {
      * @param bays how many the port has now
      * @param energy 0 to 1
      * @param mine whether the player may link its chest
-     * @param linked it has a chest of its own
+     * @param chest how the bound chest is
      * @param area its reach is shown in the world
      * @param controller the player holds one
      * @param storage chest sorting is on, so its chests have a page
@@ -77,7 +78,7 @@ final class HangarView extends PortPicks {
      * @param notice something the server just said, or null
      * @param upgrade what a wright's next job is
      */
-    record Port(List<Wright> wrights, int bays, float energy, boolean mine, boolean linked, boolean area, boolean controller, boolean storage, @Nullable Component storageLock, @Nullable Component notice,
+    record Port(List<Wright> wrights, int bays, float energy, boolean mine, PortChestLine chest, boolean area, boolean controller, boolean storage, @Nullable Component storageLock, @Nullable Component notice,
             Predicate<ResearchNode> done, Function<Wright, PortView> upgrade, AddWrights.Stock stock) {
         int room() {
             return Math.max(0, bays - taken());
@@ -222,11 +223,17 @@ final class HangarView extends PortPicks {
     private void top(MenuParts parts, Port port) {
         int low = port.energy() < 0.15F ? MenuParts.BAD : HoloStyle.LIGHT_CYAN;
         right(parts, ENERGY, text("energy", Math.round(port.energy() * 100)), low).tip(text("energy_tip"));
-        MenuParts.Part chest = right(parts, CHEST, text(port.linked() ? "chest_linked" : "no_chest"), port.linked() ? HoloStyle.LIGHT_CYAN : HoloStyle.MUTED);
-        if (port.linked() && port.mine()) {
-            chest.click(() -> does.run(Tool.FIND));
+        PortChestLine chest = port.chest();
+        chest.parts(parts, chest.bind() ? new Area(CHEST.x(), CHEST.y(), CHEST.w() - BIND.w() - 6, CHEST.h()) : CHEST, true, true, () -> does.run(Tool.FIND));
+        if (chest.bind()) {
+            parts.button("bind", BIND, text("chest_bind"), false, () -> does.run(Tool.LINK)).tip(text("link_tip")).lock(unlinkable(port));
         }
-        chest.tip(text(port.linked() ? "chest_tip" : "no_chest_tip"));
+    }
+
+    /** Why the player cannot bind a chest now, or null. */
+    @Nullable
+    static Component unlinkable(Port port) {
+        return !port.mine() ? text("not_yours") : !port.controller() ? Component.translatable("screen.wrights.port_chest_need_controller") : null;
     }
 
     static MenuParts.Part right(MenuParts parts, Area area, Component text, int color) {
@@ -260,7 +267,7 @@ final class HangarView extends PortPicks {
         }
         tool(parts, 244, 127, "area", port.area(), () -> does.run(Tool.AREA), REACH).tip(text("area_tip"));
         tool(parts, 276, 127, "link", false, () -> does.run(Tool.LINK), (draw, at) -> draw.item(new ItemStack(Items.CHEST), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14))
-                .tip(text("link_tip")).lock(!port.mine() ? text("not_yours") : !port.controller() ? Component.translatable("screen.wrights.port_chest_need_controller") : null);
+                .tip(text("link_tip")).lock(unlinkable(port));
         List<UUID> home = atHome();
         boolean all = !home.isEmpty() && marked.containsAll(home);
         tool(parts, 308, 127, "mark_all", all, () -> markAll(!all), TICK).tip(text("mark_all_tip"))

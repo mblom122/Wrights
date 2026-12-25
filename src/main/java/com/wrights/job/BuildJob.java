@@ -96,6 +96,7 @@ public final class BuildJob {
     private com.wrights.dig.DigMode digMode;
     /** Blocks left standing because no wright on the job could dig them. */
     private int tooHard;
+    private int hardNeeds;
     private int mineFirst;
     /** Not saved: worked out again after a reload. */
     private boolean firstDone;
@@ -808,8 +809,14 @@ public final class BuildJob {
         return tooHard;
     }
 
-    public void tooHardOne() {
+    /** The lowest tier that would have taken all of those, or one above Apex when none does. */
+    public int hardNeeds() {
+        return hardNeeds;
+    }
+
+    public void tooHardOne(int needs) {
         tooHard++;
+        hardNeeds = Math.max(hardNeeds, needs);
     }
 
     /** Mining: the first this many blocks (a tunnel) are all mined before any block after them. 0 = any order. */
@@ -1051,6 +1058,8 @@ public final class BuildJob {
     /** Not saved: how much there is to do, and for which blueprint. */
     com.wrights.crew.CrewPick.Work crewWork;
     UUID crewWorkFor;
+    /** Not saved. What of it is too hard for some, counted once. */
+    HardBlocks hardBlocks;
     @org.jetbrains.annotations.Nullable
     private com.wrights.crew.CrewChoice crewChoice;
     /** Waiting for wrights. It only accepts homes that can reach the build. */
@@ -1719,6 +1728,7 @@ public final class BuildJob {
             if (digMode != null) {
                 tag.putString("digMode", digMode.id());
                 tag.putInt("tooHard", tooHard);
+                tag.putInt("hardNeeds", hardNeeds);
             }
             if (mineFirst > 0) {
                 tag.putInt("mineFirst", mineFirst);
@@ -1951,6 +1961,8 @@ public final class BuildJob {
         job.mineVoid = tag.getBoolean("mineVoid");
         job.digMode = com.wrights.dig.DigMode.byId(tag.getString("digMode"));
         job.tooHard = tag.getInt("tooHard");
+        // One from before this was kept: what a Scout could not take was most often obsidian.
+        job.hardNeeds = tag.contains("hardNeeds") ? tag.getInt("hardNeeds") : com.wrights.drone.WrightTier.VECTOR;
         job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
         job.harvestCrew = Math.max(0, tag.getInt("harvestCrew"));
         job.harvested = Math.max(0, tag.getInt("harvested"));

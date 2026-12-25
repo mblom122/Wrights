@@ -1,0 +1,148 @@
+package com.wrights.client;
+
+import java.util.Locale;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+
+import com.wrights.WrightsClientConfig;
+import com.wrights.WrightsConfig;
+import com.wrights.blueprint.Shapes;
+
+/**
+ * One rule for the clicks of all tools: a right-click does the next thing, a left-click lets go of the last one, and
+ * Shift is only the tool menu. With nothing to let go of, a left-click is the ordinary one.
+ */
+final class ToolClicks {
+    /** What a left-click lets go of. */
+    enum Back {
+        NONE,
+        /** Choosing a chest, for a port, for builds or for what is dug. */
+        PICK,
+        /** The spot a shape is held at. */
+        SPOT,
+        /** The anchor shapes are built from. */
+        ANCHOR,
+        /** The place a blueprint or a copy is held at. */
+        PIN,
+        /** One step of the Copy tool. */
+        COPY;
+
+        String key() {
+            return "hud.wrights.back_" + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** What a right-click does. */
+    enum Use {
+        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST;
+
+        String key() {
+            return "hud.wrights.use_" + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /**
+     * @param picking  whether a chest is being chosen
+     * @param spot     whether a shape is held at a spot
+     * @param anchored whether shapes are built from the anchor
+     * @param pinned   whether the blueprint in hand is held at a place
+     * @param copy     whether the Copy tool has a step to take back
+     */
+    record Now(boolean picking, boolean spot, boolean anchored, boolean pinned, boolean copy) {
+    }
+
+    private ToolClicks() {
+    }
+
+    static Back back(Now now) {
+        return now.picking ? Back.PICK : now.spot ? Back.SPOT : now.anchored ? Back.ANCHOR : now.pinned ? Back.PIN : now.copy ? Back.COPY : Back.NONE;
+    }
+
+    /**
+     * Whether a right-click opens the tool menu instead of being the tool's. It does before the menu has come up by
+     * itself, so that a fast click and a slow one mean the same.
+     *
+     * @param free whether Shift opens the menu there: {@link ControllerAim#shiftOpensMenu}
+     */
+    static boolean opensMenu(boolean shift, boolean control, boolean free) {
+        return shift && !control && free;
+    }
+
+    /** What a left-click lets go of now. */
+    static Back back() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen != null || minecraft.player == null || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
+            return Back.NONE;
+        }
+        boolean shapes = WrightsClientState.shapeToolActive() || WrightsClientState.exchangeToolActive();
+        return back(new Now(ControllerAim.choosing(), shapes && WrightsClientState.shapeLookSnapActive(),
+                shapes && WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get(),
+                WrightsClientState.pinned(), WrightsClientState.copyGoesBack()));
+    }
+
+    static void letGo(Back back) {
+        Minecraft minecraft = Minecraft.getInstance();
+        switch (back) {
+            case PICK -> {
+                WrightsClientState.stopChoosing();
+                minecraft.player.displayClientMessage(Component.translatable("message.wrights.port_chest_cancel"), true);
+            }
+            case SPOT -> WrightsClientState.clearShapeLookSnap();
+            // The anchor stays where it is, for the next time it is used.
+            case ANCHOR -> {
+                WrightsClientConfig.setShapeUseAnchor(false);
+                WrightsClientState.clearShapeLookSnap();
+                minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look_mode"), true);
+            }
+            case PIN -> WrightsClientState.follow = true;
+            case COPY -> WrightsClientState.copyBack();
+            case NONE -> {
+            }
+        }
+    }
+
+    /** What a right-click does with the tool in hand, or null when its own lines say it. */
+    private static Use use() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (WrightsClientState.placeToolActive()) {
+            return !WrightsClientConfig.placeBridgeStyle() ? Use.BUILD : WrightsClientState.bridgeActive ? Use.STOP : Use.START;
+        }
+        boolean swap = WrightsClientState.exchangeToolActive();
+        if (swap || WrightsClientState.shapeToolActive()) {
+            if (WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get()
+                    && (minecraft.level == null || !WrightsClientConfig.shapePlaced(minecraft.level.dimension().location().toString()))) {
+                return Use.SET_SPOT;
+            }
+            return swap ? Use.SWAP : WrightsClientConfig.SHAPE_LOOK_LOCK.get() && !WrightsClientConfig.SHAPE_USE_ANCHOR.get() && !WrightsClientState.shapeLookSnapActive()
+                    ? Use.HOLD_SPOT : Use.BUILD;
+        }
+        if (WrightsClientState.mirrorToolActive()) {
+            return WrightsClientConfig.mirrorBlocks() ? Use.MIRROR : Use.PLACE;
+        }
+        if (MineTool.active()) {
+            return switch (MineTool.style()) {
+                case MineTool.TUNNEL -> MineTool.digActive ? Use.STOP : Use.START;
+                case MineTool.SCAN -> Use.SCAN;
+                case MineTool.MINE_ORES -> OreMap.count() > 0 ? Use.MINE : null;
+                case MineTool.HARVEST -> Use.HARVEST;
+                default -> Use.DIG;
+            };
+        }
+        return null;
+    }
+
+    /** The hint line that names the buttons: the right one, and the left one when it lets go of something. Null when there is nothing to say. */
+    static Component hint() {
+        Use use = use();
+        Component right = use == null ? null : Component.translatable(use.key());
+        Component left = left();
+        return right == null ? left : left == null ? right : Component.translatable("hud.wrights.two_clicks", right, left);
+    }
+
+    /** The left-click part alone, for tools with a line of their own for the right one. */
+    static Component left() {
+        Back back = back();
+        return back == Back.NONE || back == Back.COPY ? null : Component.translatable(back.key());
+    }
+}

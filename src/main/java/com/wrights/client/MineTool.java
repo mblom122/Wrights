@@ -300,10 +300,10 @@ public final class MineTool {
             return;
         }
         if (bindAim) {
-            bindAim = false;
             Minecraft minecraft = Minecraft.getInstance();
             BlockPos aim = SelectionRenderer.supplyTarget(minecraft);
             if (aim != null && minecraft.level != null && SelectionRenderer.isSupplyContainer(minecraft.level, aim)) {
+                bindAim = false;
                 WrightsClientState.finishSupplyBind(aim);
                 player.displayClientMessage(Component.translatable("message.wrights.mine_chest_bound", aim.getX(), aim.getY(), aim.getZ()), true);
             } else {

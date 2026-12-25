@@ -140,10 +140,17 @@ public final class WrightsGameTestsDig {
             }
         }
 
-        boolean start(DigMode mode) {
-            Schematic schematic = new Schematic(UUID.randomUUID(), "Mine - Quarry", last.getX() - first.getX() + 1, last.getY() - first.getY() + 1, 1, entries, first, last,
+        Schematic schematic() {
+            return new Schematic(UUID.randomUUID(), "Mine - Quarry", last.getX() - first.getX() + 1, last.getY() - first.getY() + 1, 1, entries, first, last,
                     level.dimension().location().toString(), 0, 0, 0, true);
-            boolean ok = JobManager.startMine(player, schematic, first, true, mode, "Mine - Quarry", 0);
+        }
+
+        boolean start(DigMode mode) {
+            return start(mode, false);
+        }
+
+        boolean start(DigMode mode, boolean queue) {
+            boolean ok = JobManager.startMine(player, schematic(), first, true, mode, "Mine - Quarry", 0, queue);
             job = SchematicLibrary.get(level.getServer()).jobsFor(player.getUUID()).stream().filter(each -> !each.finished()).findFirst().orElse(null);
             return ok;
         }
@@ -326,6 +333,116 @@ public final class WrightsGameTestsDig {
             it.check(it.job.tooHard() == 2 && it.job.placed() == 1, it.job.tooHard() + " too hard");
             it.check(it.paid() == price(200, 1), "Paid " + it.paid());
         });
+    }
+
+    /**
+     * Every way of keeping the blocks, with every tier: what needs a diamond pickaxe is for Vector and better, and is
+     * left standing by the others, also by one with a pickaxe of its own.
+     */
+    @net.minecraft.gametest.framework.GameTestGenerator
+    public static java.util.Collection<net.minecraft.gametest.framework.TestFunction> whatNeedsADiamondPickaxe() {
+        List<net.minecraft.gametest.framework.TestFunction> tests = new ArrayList<>();
+        for (String way : new String[] {"keep", "fortune", "silk", "tool"}) {
+            for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
+                int level = tier;
+                tests.add(new net.minecraft.gametest.framework.TestFunction("defaultBatch", "diamond_needed_" + way + "_" + tier, WrightsMod.MOD_ID + ":test_empty",
+                        900, 0L, true, helper -> diamondNeeded(helper, way, level)));
+            }
+        }
+        return tests;
+    }
+
+    private static void diamondNeeded(GameTestHelper helper, String way, int tier) {
+        ItemStack wright = switch (way) {
+            case "fortune" -> with(tier, ModItems.FORTUNE_MODULE_1);
+            case "silk" -> with(tier, ModItems.SILK_TOUCH_MODULE);
+            case "tool" -> withTool(helper, tier, ModItems.FORTUNE_MODULE_1, Enchantments.SILK_TOUCH, 1);
+            default -> tier(tier);
+        };
+        List<Block> hard = new ArrayList<>(List.of(Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN, Blocks.ANCIENT_DEBRIS));
+        // One from another mod, when some mod there has it.
+        BuiltInRegistries.BLOCK.stream().filter(block -> !BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft"))
+                .filter(block -> block.defaultBlockState().is(net.minecraft.tags.BlockTags.NEEDS_DIAMOND_TOOL) && block.defaultBlockState().requiresCorrectToolForDrops())
+                .filter(block -> !block.defaultBlockState().hasBlockEntity() && block.defaultBlockState().getDestroySpeed(helper.getLevel(), BlockPos.ZERO) > 0
+                        && block.defaultBlockState().isCollisionShapeFullBlock(helper.getLevel(), BlockPos.ZERO))
+                .findFirst().ifPresent(hard::add);
+        int many = hard.size();
+        hard.add(Blocks.STONE);
+        var site = new Site(helper, 1_000_000, List.of(wright), hard.toArray(Block[]::new));
+        helper.assertTrue(site.start(way.equals("tool") ? DigMode.SILK : DigMode.byId(way)), "The job did not start");
+        boolean takes = tier >= WrightTier.VECTOR;
+        site.run(() -> {
+            if (!takes) {
+                site.check(site.job.hands().stream().flatMap(hand -> hand.digs.cells().values().stream()).allMatch(cell -> cell.state().is(Blocks.STONE)), "It digs what is too hard for it");
+            }
+            if (!site.job.finished()) {
+                return;
+            }
+            for (int i = 0; i < many; i++) {
+                site.check(site.is(i, takes ? Blocks.AIR : hard.get(i)), hard.get(i) + (takes ? " stands" : " is gone"));
+            }
+            site.check(site.is(many, Blocks.AIR) && site.job.tooHard() == (takes ? 0 : many), site.job.tooHard() + " too hard");
+            helper.succeed();
+        });
+    }
+
+    /** Only the one that can take it goes to it. The other does the rest, and is never set on the hard ones. */
+    @GameTest(template = "test_empty", timeoutTicks = 900)
+    public static void aScoutGoesOnWithTheRestBesideAVector(GameTestHelper helper) {
+        var site = new Site(helper, 1_000_000, List.of(tier(WrightTier.SCOUT), tier(WrightTier.VECTOR)), net.minecraft.core.Direction.EAST,
+                Blocks.OBSIDIAN, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.OBSIDIAN);
+        site.start(DigMode.KEEP);
+        site.run(() -> {
+            for (var hand : site.job.hands()) {
+                site.check(hand.fabricator >= WrightTier.VECTOR || hand.digs.cells().values().stream().noneMatch(cell -> cell.state().is(Blocks.OBSIDIAN)), "The Scout digs obsidian");
+            }
+            if (site.job.finished()) {
+                site.check(site.got(Items.OBSIDIAN) == 2 && site.got(Items.COBBLESTONE) == 7, site.got(Items.OBSIDIAN) + " obsidian");
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Nothing but what nobody there can take: it does not start, and the player hears which wright it needs. */
+    @GameTest(template = "test_empty")
+    public static void aJobNobodyCanDigDoesNotStart(GameTestHelper helper) {
+        for (boolean queue : new boolean[] {false, true}) {
+            var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT), tier(WrightTier.RANGER)), Blocks.OBSIDIAN, Blocks.OBSIDIAN);
+            helper.assertTrue(!site.start(DigMode.KEEP, queue) && site.job == null, "It started, or waits for ever");
+            helper.assertTrue(reads(new HardBlocks(site.entries).word(WrightTier.RANGER), "message.wrights.crew_why_weak"), "No reason");
+        }
+        helper.succeed();
+    }
+
+    /** Some of it is too hard: the rest is done, and both the start and the end say what stays and whom it needs. */
+    @GameTest(template = "test_empty", timeoutTicks = 600)
+    public static void aJobSaysWhatStaysAndWhomItNeeds(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.OBSIDIAN, Blocks.STONE, Blocks.OBSIDIAN);
+        helper.assertTrue(site.start(DigMode.KEEP), "The job did not start");
+        helper.assertTrue(reads(CrewRoster.note(site.player, SchematicLibrary.get(site.level.getServer()), site.job), "message.wrights.hard_stay"), "Nothing said at the start");
+        site.done(it -> {
+            it.check(it.is(0, Blocks.OBSIDIAN) && it.is(1, Blocks.AIR) && it.job.tooHard() == 2 && it.job.hardNeeds() == WrightTier.VECTOR, "Needs " + it.job.hardNeeds());
+            it.check(JobManager.minedDetail(it.job).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                    && text.getKey().equals("hud.wrights.done_mined_hard") && text.getArgs().length == 4, "The end does not say it");
+        });
+    }
+
+    /** The only one that can dig it left while the job waited. Then it says whom it needs, and does not wait without a word. */
+    @GameTest(template = "test_empty")
+    public static void aWaitingJobSaysThatItNeedsABetterWright(GameTestHelper helper) {
+        var site = new Site(helper, 100_000, List.of(tier(WrightTier.VECTOR)), Blocks.OBSIDIAN, Blocks.OBSIDIAN);
+        helper.assertTrue(site.start(DigMode.KEEP), "The job did not start");
+        site.job.clearAssigned();
+        site.job.setQueued(true);
+        site.port.setSwarm(Swarm.EMPTY.addWright(tier(WrightTier.SCOUT), null));
+        var why = CrewWhy.of(site.player, SchematicLibrary.get(site.level.getServer()), site.job);
+        helper.assertTrue(why != null && why.stop() == CrewWhy.Stop.WEAK && reads(why.text(), "message.wrights.crew_why_weak"), "It says " + why);
+        JobManager.stop(site.player, site.job);
+        helper.succeed();
+    }
+
+    private static boolean reads(net.minecraft.network.chat.Component text, String key) {
+        return text != null && text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents words && words.getKey().equals(key);
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 600)
