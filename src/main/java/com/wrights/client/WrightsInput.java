@@ -196,25 +196,35 @@ public final class WrightsInput {
             return;
         }
         if (!HOLD_MENU.isOpen()) {
-            if (!StorageClicks.shiftOpensMenu(StorageTool.overContainer(minecraft), controlHeld())) {
+            if (!ControllerAim.shiftOpensMenu(overBlockOfItsOwn(minecraft), ControllerAim.choosing(), controlHeld())) {
                 // Over a chest Shift + right-click is the chest's settings; the menu stays away. Ctrl + Shift opens it anywhere.
                 shiftTicks = 0;
             } else if (++shiftTicks >= HOLD_MENU_TICKS) {
-                openHoldMenu(minecraft);
+                openHoldMenu(minecraft, controlHeld());
             }
         } else if (controlHeld() && HOLD_MENU.level() > 0) {
-            // Ctrl+Shift changes the main mode, so it shows the tools.
-            HOLD_MENU.open();
+            // Ctrl + Shift goes straight out to the tools, and the menu stays there when Ctrl is let go of.
+            openHoldMenu(minecraft, true);
         }
     }
 
-    private static void openHoldMenu(Minecraft minecraft) {
+    /** Whether the block looked at has a use for Shift itself: a chest, a machine or anything else that digging leaves. */
+    private static boolean overBlockOfItsOwn(Minecraft minecraft) {
+        return ControllerAim.overDataBlock(minecraft) || StorageTool.overContainer(minecraft);
+    }
+
+    /** @param top at the first level, else at the level of the tool in use */
+    private static void openHoldMenu(Minecraft minecraft, boolean top) {
         if (HOLD_MENU.isOpen()) {
             UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
         } else {
             UiSounds.play(com.wrights.sound.ModSounds.UI_OPEN, UiSounds.DISCREET);
         }
-        HOLD_MENU.open();
+        if (top) {
+            HOLD_MENU.openTop();
+        } else {
+            HOLD_MENU.open();
+        }
         ATTACK_PRESS.menuOpened(minecraft.options.keyAttack.isDown());
         USE_PRESS.menuOpened(minecraft.options.keyUse.isDown());
         // A block half broken when the menu opens is let go of; the game refuses right-clicks while it breaks one.
@@ -231,7 +241,10 @@ public final class WrightsInput {
         }
     }
 
-    /** With the Shift menu open, left-click opens a level and right-click goes back one. The world gets neither. */
+    /**
+     * With the Shift menu open, left-click opens a level, or the settings of a tool on the last one, and right-click
+     * goes back one. The world gets neither.
+     */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onHoldMenuClick(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack() && !event.isUseItem()) {
@@ -246,10 +259,10 @@ public final class WrightsInput {
             return;
         }
         boolean open = HOLD_MENU.isOpen() && Minecraft.getInstance().screen == null;
-        // Right-click at the first level still opens the quick settings.
+        // Ctrl + Shift + right-click is still the tool's options page.
         HoldMenuPress.Result result = event.isAttack()
                 ? ATTACK_PRESS.click(open, true)
-                : USE_PRESS.click(open, open && HOLD_MENU.level() > 0 && !controlHeld());
+                : USE_PRESS.click(open, !controlHeld());
         if (result == HoldMenuPress.Result.PASS) {
             // Tagging chests: a left-click takes the tag away, and never breaks the chest.
             if (event.isAttack() && !open && StorageTool.click(Minecraft.getInstance())) {
@@ -270,9 +283,36 @@ public final class WrightsInput {
                     UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_IN);
                 } else if (HOLD_MENU.selectionLocked()) {
                     UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
+                } else if (menuSettings()) {
+                    openMenuSettings();
                 }
             }
         }
+    }
+
+    /** Whether a left-click opens the settings of what the Shift menu stands on. */
+    static boolean menuSettings() {
+        return switch (ControllerAim.settings(HOLD_MENU.path())) {
+            case NONE -> false;
+            case PASTE -> WrightsClientState.buildId != null;
+            default -> !HOLD_MENU.selectionLocked();
+        };
+    }
+
+    private static void openMenuSettings() {
+        net.minecraft.client.gui.screens.Screen screen = switch (ControllerAim.settings(HOLD_MENU.path())) {
+            case PLACE -> new PlaceTweakScreen();
+            case SHAPE -> new ShapeTweakScreen(false);
+            case SWAP -> new ShapeTweakScreen(true);
+            case MIRROR -> new MirrorTweakScreen();
+            case COPY -> new CaptureTweakScreen();
+            case PASTE -> new PlacementScreen();
+            case BIND -> new SupplyBindScreen();
+            case DIG -> new MineTweakScreen();
+            case NONE -> null;
+        };
+        UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);
+        Minecraft.getInstance().setScreen(screen);
     }
 
     @SubscribeEvent
@@ -449,6 +489,11 @@ public final class WrightsInput {
             WrightsClientState.onCaptureClick(event.getPos(), event.getEntity().isShiftKeyDown());
             return;
         }
+        // A chest or a machine opens as it does without the controller; no tool starts on it.
+        if (Minecraft.getInstance().screen == null && ControllerAim.click(ControllerAim.restsOver(event.getLevel(), event.getPos()), false,
+                event.getEntity().isShiftKeyDown() || controlHeld(), ControllerAim.running()) == ControllerAim.Click.BLOCK) {
+            return;
+        }
         if (com.wrights.blueprint.BlueprintClientFlags.build && Minecraft.getInstance().screen == null) {
             event.setCanceled(true);
             event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
@@ -538,6 +583,13 @@ public final class WrightsInput {
                 }
                 WrightsClientState.onCaptureClick(null, event.getEntity().isShiftKeyDown());
             }
+            return;
+        }
+        BlockPos resting = Minecraft.getInstance().screen == null ? ControllerAim.resting() : null;
+        if (ControllerAim.click(resting != null, true, event.getEntity().isShiftKeyDown() || controlHeld(), ControllerAim.running())
+                == ControllerAim.Click.REFUSE) {
+            event.setCanceled(true);
+            event.getEntity().displayClientMessage(ControllerAim.why(event.getLevel(), resting), true);
             return;
         }
         if (com.wrights.blueprint.BlueprintClientFlags.build && Minecraft.getInstance().screen == null) {
@@ -896,9 +948,10 @@ public final class WrightsInput {
                 || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
         if (shift && control) {
             event.setCanceled(true);
-            WrightsClientState.cycleMainMode(event.getScrollDeltaY() > 0.0D ? -1 : 1);
-            // Again from the first level, on the tool this landed on.
-            openHoldMenu(minecraft);
+            if (!HOLD_MENU.isOpen() || HOLD_MENU.level() > 0) {
+                openHoldMenu(minecraft, true);
+            }
+            scrollHoldMenu(event.getScrollDeltaY(), true);
             return;
         }
         // Tagging chests: plain scroll picks the role while a chest is looked at.
@@ -984,13 +1037,19 @@ public final class WrightsInput {
         event.setCanceled(true);
         boolean opened = !HOLD_MENU.isOpen();
         if (opened) {
-            openHoldMenu(minecraft);
-        }
-        // Saving a name keeps you where you are; the menu only shows it.
-        if (WrightsClientState.mode != WrightsClientState.Mode.SAVING) {
-            if (HOLD_MENU.scroll(event.getScrollDeltaY() > 0.0D ? -1 : 1) && !opened) {
-                UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+            if (!ControllerAim.shiftOpensMenu(overBlockOfItsOwn(minecraft), false, false)) {
+                // Over a chest Shift is the chest's; the scroll must not pick a tool nobody sees.
+                return;
             }
+            openHoldMenu(minecraft, false);
+        }
+        scrollHoldMenu(event.getScrollDeltaY(), !opened);
+    }
+
+    private static void scrollHoldMenu(double delta, boolean sound) {
+        // Saving a name keeps you where you are; the menu only shows it.
+        if (WrightsClientState.mode != WrightsClientState.Mode.SAVING && HOLD_MENU.scroll(delta > 0.0D ? -1 : 1) && sound) {
+            UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
         }
         // The menu itself shows the change, so nothing is announced after it closes.
         WrightsClientState.styleHudTicks = 0;

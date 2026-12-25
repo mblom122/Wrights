@@ -180,6 +180,8 @@ class HoldMenuTreeTest {
         player.using = "wrights/carry/drop";
         HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
         menu.open();
+        assertEquals("wrights/carry/drop", menu.path());
+        menu.openTop();
         menu.enter();
         assertEquals("carry", menu.entries().get(menu.selected()).id());
         menu.enter();
@@ -192,12 +194,25 @@ class HoldMenuTreeTest {
             player.using = "build/" + tool;
             HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
             menu.open();
+            assertEquals(player.using, menu.path());
+            menu.openTop();
             assertEquals("build", menu.entries().get(menu.selected()).id());
             menu.enter();
             assertEquals(tool.substring(0, tool.indexOf('/')), menu.entries().get(menu.selected()).id());
             menu.enter();
             assertEquals(tool.substring(tool.indexOf('/') + 1), menu.entries().get(menu.selected()).id());
         }
+    }
+
+    @Test
+    void theMenuOpensOnEveryOtherToolToo() {
+        for (String tool : List.of("dig/quarry", "dig/mine_ores", "wrights/jobs", "wrights/storage", "wrights/carry/pick_up")) {
+            player.using = tool;
+            HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
+            menu.open();
+            assertEquals(tool, menu.path());
+        }
+        assertEquals(List.of(), player.picked);
     }
 
     @Test

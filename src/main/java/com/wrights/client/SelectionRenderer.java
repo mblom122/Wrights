@@ -86,6 +86,11 @@ public final class SelectionRenderer {
     private SelectionRenderer() {
     }
 
+    /** The tool in use does nothing on the block aimed at, so its preview is grey in this frame. */
+    private static boolean resting;
+    private static final int RESTING_SHADE = 110;
+    private static final float RESTING_LINE = 0.55F;
+
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
@@ -130,6 +135,8 @@ public final class SelectionRenderer {
             StorageTags.draw(pose, buffers, camera, minecraft);
         }
         float alpha = WrightsClientConfig.ghostAlpha();
+        // Over a chest or a machine the tool rests, and its preview is grey.
+        resting = !gui && ControllerAim.resting() != null;
         models.begin(alpha <= 0.004F ? 0 : WrightsConfig.ghostBudget(), rangeSqr());
         if (!capture) {
             drawActiveBuilds(pose, buffers, camera, minecraft, !gui);
@@ -528,13 +535,13 @@ public final class SelectionRenderer {
                 lines,
                 box,
                 camera,
-                com.wrights.WrightsClientConfig.channel(place, 16),
-                com.wrights.WrightsClientConfig.channel(place, 8),
-                com.wrights.WrightsClientConfig.channel(place, 0),
+                resting ? RESTING_LINE : com.wrights.WrightsClientConfig.channel(place, 16),
+                resting ? RESTING_LINE : com.wrights.WrightsClientConfig.channel(place, 8),
+                resting ? RESTING_LINE : com.wrights.WrightsClientConfig.channel(place, 0),
                 0.45F * pulse);
         buffers.endBatch(RenderType.lines());
 
-        if (pin != null) {
+        if (pin != null && !resting) {
             drawAnchorMarker(pose, buffers, camera, pin);
         }
     }
@@ -647,7 +654,7 @@ public final class SelectionRenderer {
         // Stairs draw one box per step, so the staircase shape shows.
         for (int[] box : boxes) {
             AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
-            drawBox(pose, lines, bounds, camera, 0.86F, 0.45F, 0.38F, alpha);
+            drawBox(pose, lines, bounds, camera, resting ? RESTING_LINE : 0.86F, resting ? RESTING_LINE : 0.45F, resting ? RESTING_LINE : 0.38F, alpha);
         }
         buffers.endBatch(RenderType.lines());
     }
@@ -1699,10 +1706,10 @@ public final class SelectionRenderer {
     }
 
     private static MultiBufferSource ghostBuffers(MultiBufferSource.BufferSource buffers, float alpha) {
-        if (alpha >= 0.996F) {
+        if (alpha >= 0.996F && !resting) {
             return buffers;
         }
-        int packed = Math.round(alpha * 255.0F);
+        int packed = Math.round(alpha * (resting ? 0.5F : 1F) * 255.0F);
         return type -> new GhostConsumer(buffers.getBuffer(ghostLayer(type)), packed);
     }
 
@@ -1809,7 +1816,11 @@ public final class SelectionRenderer {
 
         @Override
         public VertexConsumer setColor(int red, int green, int blue, int ignored) {
-            delegate.setColor(red, green, blue, alpha);
+            if (resting) {
+                delegate.setColor(RESTING_SHADE, RESTING_SHADE, RESTING_SHADE, alpha);
+            } else {
+                delegate.setColor(red, green, blue, alpha);
+            }
             return this;
         }
 

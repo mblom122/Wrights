@@ -115,10 +115,8 @@ public final class WrightsHud {
                 }
             } else if (WrightsClientState.cornerA == null) {
                 line = Component.translatable("hud.wrights.capture");
-                sub = Component.translatable("hud.wrights.mode_how");
             } else if (WrightsClientState.cornerB == null) {
                 line = Component.translatable("hud.wrights.capture_second");
-                sub = Component.translatable("hud.wrights.mode_how");
             } else {
                 line = volumeLine();
                 sub = Component.translatable("hud.wrights.shape_open");
@@ -241,6 +239,13 @@ public final class WrightsHud {
                     sub = null;
                 }
             }
+        }
+        net.minecraft.core.BlockPos resting = ControllerAim.resting();
+        if (resting != null) {
+            // The tool does nothing on this block, so its own lines would be wrong.
+            line = ControllerAim.why(minecraft.level, resting);
+            sub = null;
+            note = null;
         }
         GuiGraphics graphics = event.getGuiGraphics();
         int taskWidth = minecraft.font.width(task) + 16;
@@ -379,13 +384,11 @@ public final class WrightsHud {
      */
     private static void drawKeyHints(GuiGraphics graphics, Minecraft minecraft, int[] avoid) {
         List<Component[]> rows = new java.util.ArrayList<>();
-        int main = WrightsClientState.currentMainMode();
         boolean build = WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
                 || WrightsClientState.mode == WrightsClientState.Mode.BUILD;
         keyRow(rows, "hud.wrights.keys_shift", "hud.wrights.keys_shift_do");
-        keyRow(rows, "hud.wrights.keys_shift_scroll", main == 0 || main == 4
-                ? "hud.wrights.keys_shift_scroll_do" : "hud.wrights.keys_shift_scroll_mode");
-        keyRow(rows, "hud.wrights.keys_ctrl_shift_scroll", "hud.wrights.keys_ctrl_shift_scroll_do");
+        keyRow(rows, "hud.wrights.keys_shift_scroll", "hud.wrights.keys_shift_scroll_do");
+        keyRow(rows, "hud.wrights.keys_ctrl_shift", "hud.wrights.keys_ctrl_shift_do");
         if (ctrlHelpKind() != CtrlHelp.NONE || MineTool.active()) {
             keyRow(rows, "hud.wrights.keys_ctrl", "hud.wrights.keys_ctrl_do");
         }
@@ -669,7 +672,9 @@ public final class WrightsHud {
             // Armed blueprint name line is status; "pick a blueprint" is a tip.
             return WrightsClientState.buildId != null && line != null;
         }
-        if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE && WrightsClientState.hasBox()) {
+        // Two corners always says which corner the next click sets.
+        if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE
+                && (WrightsClientState.hasBox() || WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.CORNERS)) {
             return line != null;
         }
         if (CarryTool.active()) {
@@ -812,33 +817,6 @@ public final class WrightsHud {
         int y = HudAnchor.modeY(graphics.guiHeight(), height);
         WrightsUi.hudPanel(graphics, x, y, width, height);
         graphics.drawString(minecraft.font, text, x + 12, y + 7, 0xFFF2C14E, false);
-    }
-
-    /** What Ctrl+scroll does with the tool in hand, as the end of a {@code hold_do_} key, or null when it does nothing. */
-    static String ctrlScrollHint() {
-        if (MineTool.active()) {
-            return switch (MineTool.style()) {
-                case MineTool.TUNNEL -> "ahead";
-                case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "steps";
-                case MineTool.HARVEST -> "size";
-                case MineTool.MINE_ORES -> "ore_tunnel";
-                case MineTool.SCAN -> null;
-                default -> "depth";
-            };
-        }
-        return switch (ctrlHelpKind()) {
-            case RESIZE -> "size";
-            case ROTATE -> "turn";
-            case SIZE -> {
-                if (WrightsClientState.placeToolActive()
-                        && (WrightsClientConfig.placePathStyle() || WrightsClientConfig.placeStairsStyle())) {
-                    yield "distance";
-                }
-                Shapes.ExchangeForm form = WrightsClientConfig.exchangeForm();
-                yield form == Shapes.ExchangeForm.PILLAR ? "height" : form.line() ? "length" : "size";
-            }
-            case NONE -> null;
-        };
     }
 
     private static String mainModeKey(int id) {

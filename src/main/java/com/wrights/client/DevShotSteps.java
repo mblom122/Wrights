@@ -457,6 +457,7 @@ final class DevShotSteps {
                 research(player, true, ResearchNode.values());
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
             }, () -> net.minecraft.client.Minecraft.getInstance().options.keyShift.setDown(true), () -> {
+                WrightsInput.HOLD_MENU.openTop();
                 if (build) {
                     WrightsInput.HOLD_MENU.enter();
                 }

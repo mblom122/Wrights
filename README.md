@@ -35,7 +35,7 @@ Creative mode and a Creative Wright Controller bypass research. The server can a
 
 ## Controller
 
-With the controller in hand, **Ctrl + Shift + scroll** switches between Build, Jobs, Info, Link / Bind and Mining. Hold **Shift** for the tool menu: scroll to pick a tool, click to see its modes, right-click to go back, and let go to use it. **Shift + right-click** opens quick settings for the tool. **B** opens the menu, with Build, Wrights and Dig on the front and Blueprints, Research, Hangar, Learn and Settings under them.
+With the controller in hand, hold **Shift** for the tool menu. It opens on the tool you use: scroll to pick, click to go in or to open the tool's quick settings, right-click to go back, and let go to use it. **Ctrl + Shift** goes straight to Build, Wrights and Dig. Over a chest or a machine the tools rest, and a right-click opens it as usual. **B** opens the menu, with Build, Wrights and Dig on the front and Blueprints, Research, Hangar, Learn and Settings under them.
 
 **New template** marks a blueprint. Select two corners or drag a box. Move lets you reposition the box before saving. Chests and machines can be saved empty or with permitted settings. Copying their full contents requires Creative mode and server approval.
 
@@ -55,7 +55,7 @@ A wright from the Personal Wrightport you wear can lift one block with its conte
 
 1. Research **Carry** and make a **Carry Module** in the Advanced Assembler.
 2. Hold the module and right-click to fit it to a wright in the port you wear. Sneak and right-click takes it back.
-3. Hold **Shift** with the controller, open Wrights and choose Carry. Right-click a block to lift it, and right-click where it shall stand. **Ctrl + scroll** turns it.
+3. Hold **Ctrl + Shift** with the controller, open Wrights and choose Carry. Right-click a block to lift it, and right-click where it shall stand. **Ctrl + scroll** turns it.
 
 By default a lift costs 500,000 FE (`carryEnergy`), more than a port holds without Energy Upgrades. Energy items you carry count too. Carrying and setting down are free. Blocks that are part of something larger, unbreakable blocks and blocks where you may not build stay where they are. Packs can add more to the block tag `wrights:never_carry`. The world keeps a carried block safe through logout and death. `carryEnabled` turns Carry off; a block that is already carried can still be set down.
 

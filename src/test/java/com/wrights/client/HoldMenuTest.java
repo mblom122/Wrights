@@ -40,7 +40,7 @@ class HoldMenuTest {
     @Test
     void opensOnTheToolInUseWithoutPickingIt() {
         assertFalse(menu.isOpen());
-        menu.open();
+        menu.openTop();
         assertTrue(menu.isOpen());
         assertEquals(0, menu.level());
         assertEquals("build", selectedId());
@@ -50,7 +50,7 @@ class HoldMenuTest {
 
     @Test
     void scrollPicksTheNextEntryOnce() {
-        menu.open();
+        menu.openTop();
         menu.scroll(1);
         assertEquals("copy", selectedId());
         assertEquals(List.of("copy"), picked);
@@ -58,7 +58,7 @@ class HoldMenuTest {
 
     @Test
     void scrollSkipsLockedEntriesAndWraps() {
-        menu.open();
+        menu.openTop();
         menu.scroll(-1);
         assertEquals("wrights", selectedId());
         menu.scroll(-1);
@@ -72,7 +72,7 @@ class HoldMenuTest {
     @Test
     void scrollStaysWhenEverythingElseIsLocked() {
         tree = List.of(entry("a", true, null), entry("b", false, "locked"), entry("c", false, "locked"));
-        menu.open();
+        menu.openTop();
         menu.scroll(1);
         menu.scroll(-1);
         assertEquals("a", selectedId());
@@ -81,7 +81,7 @@ class HoldMenuTest {
 
     @Test
     void enterOpensOnTheChildInUse() {
-        menu.open();
+        menu.openTop();
         assertTrue(menu.enter());
         assertEquals(1, menu.level());
         assertEquals("bridge", selectedId());
@@ -92,7 +92,7 @@ class HoldMenuTest {
 
     @Test
     void enterDoesNothingOnALeaf() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         assertFalse(menu.enter());
         assertEquals(1, menu.level());
@@ -101,7 +101,7 @@ class HoldMenuTest {
 
     @Test
     void enterReachesTheThirdLevel() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         menu.scroll(1);
         assertEquals("shape", selectedId());
@@ -113,7 +113,7 @@ class HoldMenuTest {
 
     @Test
     void backReturnsToTheParentItCameFrom() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         menu.scroll(1);
         menu.enter();
@@ -128,11 +128,11 @@ class HoldMenuTest {
 
     @Test
     void openingAgainStartsAtTheFirstLevel() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         menu.close();
         assertFalse(menu.isOpen());
-        menu.open();
+        menu.openTop();
         assertEquals(0, menu.level());
         assertEquals("build", selectedId());
     }
@@ -140,7 +140,7 @@ class HoldMenuTest {
     @Test
     void anEmptyTreeHasNothingSelected() {
         tree = List.of();
-        menu.open();
+        menu.openTop();
         menu.scroll(1);
         assertFalse(menu.enter());
         assertFalse(menu.back());
@@ -152,19 +152,19 @@ class HoldMenuTest {
     @Test
     void scrollFromNothingInUsePicksTheFirstEntryThatIsOpen() {
         tree = List.of(entry("a", false, "locked"), entry("b", false, null), entry("c", false, null));
-        menu.open();
+        menu.openTop();
         assertEquals(-1, menu.selected());
         menu.scroll(1);
         assertEquals("b", selectedId());
         menu.close();
-        menu.open();
+        menu.openTop();
         menu.scroll(-1);
         assertEquals("c", selectedId());
     }
 
     @Test
     void fallsBackWhenTheOpenedEntryDisappears() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         tree = List.of(entry("copy", true, null), entry("wrights", false, null));
         assertEquals(0, menu.level());
@@ -176,7 +176,7 @@ class HoldMenuTest {
 
     @Test
     void fallsBackWhenTheOpenedEntryIsLocked() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         tree = List.of(entry("build", true, "locked", entry("bridge", true, null)), entry("copy", false, null));
         assertEquals(0, menu.level());
@@ -188,7 +188,7 @@ class HoldMenuTest {
 
     @Test
     void theSelectionMovesToTheEntryInUseWhenItsOwnDisappears() {
-        menu.open();
+        menu.openTop();
         menu.scroll(1);
         tree = List.of(entry("build", false, null), entry("wrights", true, null));
         assertEquals("wrights", selectedId());
@@ -197,7 +197,7 @@ class HoldMenuTest {
     @Test
     void theSelectionKeepsItsIdWhenTheOrderChanges() {
         tree = List.of(entry("a", true, null), entry("b", false, "locked"), entry("c", false, null));
-        menu.open();
+        menu.openTop();
         menu.scroll(1);
         assertEquals("c", selectedId());
         tree = List.of(entry("c", true, null), entry("a", false, null), entry("b", false, null));
@@ -207,11 +207,91 @@ class HoldMenuTest {
 
     @Test
     void theOpenedEntryKeepsItsIdWhenTheOrderChanges() {
-        menu.open();
+        menu.openTop();
         menu.enter();
         tree = List.of(entry("copy", false, null), entry("build", true, null, entry("bridge", true, null), entry("shape", false, null)));
         assertEquals(1, menu.level());
         assertEquals("bridge", selectedId());
         assertEquals(1, menu.parents().get(0).selected());
+    }
+
+    /** Micke: hold Shift and scroll straight through what you were on. */
+    @Test
+    void opensAtTheLevelOfTheToolInUse() {
+        tree = List.of(entry("build", true, null,
+                entry("place", false, null, entry("bridge", false, null)),
+                entry("shape", true, null, entry("circle", false, null), entry("sphere", true, null))), entry("dig", false, null));
+        menu.open();
+        assertEquals(2, menu.level());
+        assertEquals("sphere", selectedId());
+        assertEquals(List.of(), picked);
+        menu.scroll(1);
+        assertEquals(List.of("circle"), picked);
+        assertTrue(menu.back());
+        assertEquals("shape", selectedId());
+        assertTrue(menu.back());
+        assertEquals("build", selectedId());
+        assertFalse(menu.back());
+    }
+
+    @Test
+    void aToolWithoutAThirdLevelOpensAtItsOwn() {
+        menu.open();
+        assertEquals(1, menu.level());
+        assertEquals("bridge", selectedId());
+    }
+
+    @Test
+    void opensAtTheTopWithNothingInUse() {
+        tree = List.of(entry("build", false, null, entry("shape", false, null)), entry("dig", false, null));
+        menu.open();
+        assertEquals(0, menu.level());
+        assertEquals(-1, menu.selected());
+    }
+
+    @Test
+    void openingAgainFollowsAToolChangedElsewhere() {
+        menu.open();
+        menu.close();
+        tree = List.of(entry("build", false, null, entry("shape", false, null)), entry("dig", true, null, entry("quarry", false, null), entry("tunnel", true, null)));
+        menu.open();
+        assertEquals(1, menu.level());
+        assertEquals("tunnel", selectedId());
+    }
+
+    @Test
+    void aLockedToolOpensAtTheNearestLevelThereIs() {
+        tree = List.of(entry("build", true, null, entry("place", false, null), entry("shape", true, "research", entry("circle", true, null))));
+        menu.open();
+        assertEquals(1, menu.level());
+        assertEquals("shape", selectedId());
+        tree = List.of(entry("build", true, "research", entry("place", true, null)), entry("dig", false, null));
+        menu.close();
+        menu.open();
+        assertEquals(0, menu.level());
+    }
+
+    /** Ctrl + Shift goes to the tools, and the menu stays there when Ctrl is let go of. */
+    @Test
+    void openTopGoesOutFromAnyLevelAndTheNextOpenComesBack() {
+        menu.open();
+        assertEquals(1, menu.level());
+        menu.openTop();
+        assertEquals(0, menu.level());
+        assertEquals("build", selectedId());
+        assertEquals(List.of(), picked);
+        menu.close();
+        menu.open();
+        assertEquals(1, menu.level());
+    }
+
+    @Test
+    void thePathNamesWhatIsSelected() {
+        menu.open();
+        assertEquals("build/bridge", menu.path());
+        menu.back();
+        assertEquals("build", menu.path());
+        tree = List.of();
+        assertEquals("", menu.path());
     }
 }

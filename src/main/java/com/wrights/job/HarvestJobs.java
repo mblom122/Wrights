@@ -70,6 +70,11 @@ public final class HarvestJobs {
         return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, name));
     }
 
+    /** Whether a harvest works on this: a crystal, or what crystals grow on. */
+    public static boolean target(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(CLUSTERS) || state.is(BUDS);
+    }
+
     public static void start(ServerPlayer player, BlueprintPayloads.HarvestArea payload) {
         if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowMining())
                 || Research.refuse(player, ResearchNode.HARVEST)

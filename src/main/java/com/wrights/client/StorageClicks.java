@@ -104,15 +104,6 @@ final class StorageClicks {
     }
 
     /**
-     * Whether holding Shift opens the Shift menu by itself. Not while a container is looked at with the controller in
-     * hand: there Shift + right-click is the container's settings, and the menu would be in the way. Ctrl + Shift
-     * opens the menu anywhere.
-     */
-    static boolean shiftOpensMenu(boolean container, boolean control) {
-        return control || !container;
-    }
-
-    /**
      * Whether a scroll picks the role in the Storage task's row: over a container, without Ctrl, and with Shift only
      * while the Shift menu is not showing, where a scroll is the menu's.
      */

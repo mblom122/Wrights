@@ -216,6 +216,8 @@ public final class WrightsClientState {
     public static boolean styleAnnounce;
     public static boolean mainPicker;
     private static int pickCooldown;
+    /** The button of the last pick has not been let go of. */
+    private static boolean pickHeld;
     private static int boxSlot = -1;
     private static int moveSlot = -1;
     private static int moveOffX;
@@ -1267,12 +1269,7 @@ public final class WrightsClientState {
      * Controller scroll tasks, in scroll order. Manage is only on the B menu now.
      * Ids: 0 Building, 1 Jobs, 2 Info, 3 Link, 4 Mining, 5 Carry.
      */
-    /** Main modes the server allows, in the Shift menu's order. 0 Build, 1 Jobs, 2 Info, 3 Link, 5 Storage, 6 Carry, 4 Mining. */
-    public static int[] mainModeIds() {
-        return mainModes();
-    }
-
-    /** Which main mode is on, by the ids of {@link #mainModeIds()}; -1 for none. */
+    /** Which main mode is on: 0 Build, 1 Jobs, 2 Info, 3 Link, 4 Mining, 5 Storage, 6 Carry; -1 for none. */
     public static int currentMainMode() {
         if (MineTool.active()) {
             return 4;
@@ -1287,112 +1284,6 @@ public final class WrightsClientState {
             case CARRY -> 6;
             default -> -1;
         };
-    }
-
-    private static int[] mainModes() {
-        int count = 0;
-        if (WrightsConfig.showBuilding()) {
-            count++;
-        }
-        if (WrightsConfig.allowMining()) {
-            count++;
-        }
-        if (WrightsConfig.allowJobs()) {
-            count++;
-        }
-        if (WrightsConfig.allowInfo()) {
-            count++;
-        }
-        if (WrightsConfig.allowLink()) {
-            count++;
-        }
-        if (CarryTool.allowed()) {
-            count++;
-        }
-        if (StorageTool.usable()) {
-            count++;
-        }
-        int[] modes = new int[Math.max(1, count)];
-        int n = 0;
-        if (WrightsConfig.showBuilding()) {
-            modes[n++] = 0;
-        }
-        if (WrightsConfig.allowJobs()) {
-            modes[n++] = 1;
-        }
-        if (WrightsConfig.allowInfo()) {
-            modes[n++] = 2;
-        }
-        if (WrightsConfig.allowLink()) {
-            modes[n++] = 3;
-        }
-        if (StorageTool.usable()) {
-            modes[n++] = 5;
-        }
-        if (CarryTool.allowed()) {
-            modes[n++] = 6;
-        }
-        if (WrightsConfig.allowMining()) {
-            modes[n++] = 4;
-        }
-        if (n == 0) {
-            return new int[0];
-        }
-        if (n == modes.length) {
-            return modes;
-        }
-        int[] trimmed = new int[n];
-        System.arraycopy(modes, 0, trimmed, 0, n);
-        return trimmed;
-    }
-
-    /** Ctrl+Shift+scroll: the next main mode, on the tool last used there. */
-    public static void cycleMainMode(int delta) {
-        int[] modes = mainModes();
-        if (modes.length == 0) {
-            return;
-        }
-        int current = switch (mode) {
-            case CAPTURE, SAVING, BUILD -> 0;
-            case JOBS -> 1;
-            case INFO -> 2;
-            case LINK -> 3;
-            case MINE -> 4;
-            case STORAGE -> 5;
-            case CARRY -> 6;
-            default -> -1;
-        };
-        int at = 0;
-        for (int i = 0; i < modes.length; i++) {
-            if (modes[i] == current) {
-                at = i;
-                break;
-            }
-        }
-        if (current < 0) {
-            at = delta > 0 ? -1 : 0;
-        }
-        int next = modes[Math.floorMod(at + delta, modes.length)];
-        if (next == 0) {
-            enterBuildFromLast();
-            applyLastBuildTool();
-            rememberMode();
-        } else if (next == 1) {
-            enterJobs();
-        } else if (next == 2) {
-            enterInfo();
-        } else if (next == 4) {
-            enterMine();
-        } else if (next == 5) {
-            enterStorage();
-        } else if (next == 6) {
-            enterCarry();
-        } else {
-            enterLink();
-        }
-        mainPicker = true;
-        styleHudTicks = STYLE_HUD_TICKS;
-        styleAnnounce = true;
     }
 
     private static UUID lastBlueprintId() {
@@ -2802,6 +2693,9 @@ public final class WrightsClientState {
         if (pickCooldown > 0) {
             pickCooldown--;
         }
+        if (pickHeld && !Minecraft.getInstance().options.keyUse.isDown()) {
+            pickHeld = false;
+        }
         if (styleHudTicks > 0) {
             styleHudTicks--;
         } else {
@@ -3216,7 +3110,7 @@ public final class WrightsClientState {
     }
 
     public static void onCaptureClick(BlockPos clicked, boolean shift) {
-        if (mode != Mode.CAPTURE || pickCooldown > 0) {
+        if (mode != Mode.CAPTURE || pickCooldown > 0 || pickHeld) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -3224,6 +3118,8 @@ public final class WrightsClientState {
             return;
         }
         pickCooldown = 4;
+        // The game repeats the click of a held button, and the next click does the next thing.
+        pickHeld = true;
         if (captureStyle == CaptureStyle.MOVE) {
             if (!hasBox()) {
                 return;
@@ -3276,7 +3172,7 @@ public final class WrightsClientState {
             PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(pos, BlueprintPayloads.CapturePick.BOX_COMMIT));
             return;
         }
-        // Two corners: right-click sets / moves corner A, Shift+right-click sets / moves corner B.
+        // Two corners: right-click sets corner A, and the next one corner B. Shift+right-click sets / moves corner B too.
         // Never clear the other corner here — only leaving New / capture clears the box.
         if (hasBox() && !shift && aimingAtSelection()) {
             minecraft.setScreen(new BlueprintAdjustScreen());
@@ -3285,10 +3181,11 @@ public final class WrightsClientState {
         if (clicked == null) {
             return;
         }
-        if (shift) {
-            if (cornerA == null) {
-                return;
-            }
+        CaptureClicks.Do next = CaptureClicks.corner(cornerA != null, cornerB != null, shift);
+        if (next == CaptureClicks.Do.NOTHING) {
+            return;
+        }
+        if (next == CaptureClicks.Do.SECOND) {
             cornerB = clicked;
             PacketDistributor.sendToServer(new BlueprintPayloads.CapturePick(clicked, BlueprintPayloads.CapturePick.SECOND));
             return;

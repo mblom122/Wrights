@@ -145,14 +145,12 @@ final class HoldMenuHud {
         boolean more = selected != null && !selected.locked() && !selected.children().isEmpty();
         if (more) {
             rows.add(new String[] {"click", "more"});
-        } else {
-            String ctrl = WrightsHud.ctrlScrollHint();
-            if (ctrl != null) {
-                rows.add(new String[] {"ctrl_scroll", ctrl});
-            }
+        } else if (selected != null && WrightsInput.menuSettings()) {
+            rows.add(new String[] {"click", "settings"});
         }
         if (level > 0) {
             rows.add(new String[] {"right_click", "back"});
+            rows.add(new String[] {"ctrl", "top"});
         }
         rows.add(new String[] {"let_go", "use"});
         // Under the lowest button of each level.

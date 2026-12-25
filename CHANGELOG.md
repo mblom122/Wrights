@@ -62,10 +62,13 @@
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.
-- **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. Scroll to pick one, click to see its modes, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
+- **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. It opens on the tool you use, so Shift and scroll goes straight through the shapes when you are on Shape. Scroll to pick, click to go in, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
   - The menu starts with Build, Wrights and Dig. Build holds Place, Shape, Copy, Swap and Mirror, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
-  - Scrolling goes round within a row instead of on into the next main mode. Ctrl+Shift+scroll still changes main mode, now in the order Build, Jobs, Info, Link / Bind, Mining.
+  - Hold Ctrl+Shift to go straight to Build, Wrights and Dig. Let go of Ctrl and go on from there. Scrolling goes round within a row.
+  - A click on a tool with nothing more inside opens its quick settings. The menu always says what scroll, click, right-click and Ctrl do.
+- **A chest or a machine is left alone by the tools you aim with.** Look at one with Quarry, Tunnel, Stairs, Mine ores, Harvest, Shape, To me, Bridge or Swap: the preview turns grey, a line says why, and nothing starts. Right-click opens the chest as usual. Digging an area with a chest inside it still works, and leaves the chest.
+- **Two corners needs no Shift any more.** Right-click corner 1, then right-click corner 2. The line above the hotbar says which one is next, and a held button never sets both.
 - **The menu on B is new.** Build, Wrights and Dig are platforms on the front page, with your job, your wrights and your energy beside them. Blueprints, Research, Ports, Learn and Settings are below. Everything the old menu could do is still there.
   - Each page shows the settings you use most, and More settings has the rest. Locked tools say which research they need.
   - Escape closes the menu and Backspace goes back one page. The menu opens on the front page. Settings > Screen can make it open the page you used last.
@@ -179,7 +182,7 @@
   - Fixed: changing a chest's role no longer throws away its filter or its request lines. They stay with the chest, unused while the role has no use for them, and are back when the role is. Only removing the tag drops them. `/wrights storage tag <pos> storage` with nothing after it keeps the filter too; add `any` to clear it.
   - Shift + right-click on a chest leaves the click to another tool that is in the middle of a pick: the Copy tool's second corner, box and Move, the Wrightport's "point at a chest", Bind inventory and the Mining tool's chest pick.
   - Fixed: a Stack Upgrade held on the mouse went into the upgrade slot only when the mouse was perfectly still during the click. Every click on the slot counts now, left or right.
-  - Holding Shift does not open the Shift menu while you look at a chest or another container; Ctrl + Shift opens it anywhere.
+  - Holding Shift does not open the Shift menu while you look at a chest, a machine or another container; Ctrl + Shift opens it anywhere.
   - Shift + right-click any chest or other container with the Controller in hand, whatever tool is picked, for its settings. A chest without a tag offers the four roles there. The settings hold: what a storage chest takes (Remember, Pick or Any), what a request chest asks for and how many, its priority, and Remove tag. In Pick and Request you choose among the items you carry.
   - While you hold the controller, each of your tagged chests near you shows a small tag over it: the role in its colour, and under it what the chest is for, such as "Iron Ingot, Gold Ingot +2", "Anything" or "Coal 64". A chest without a tag shows nothing.
   - A wright on its way between two chests shows the item it carries.

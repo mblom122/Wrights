@@ -269,10 +269,9 @@ final class DevShotStepsChests {
             }
             case 5 -> minecraft.options.keyShift.setDown(true);
             case 6, 9 -> {
+                WrightsInput.HOLD_MENU.openTop();
                 pick("wrights");
-                if (WrightsInput.HOLD_MENU.level() == 0) {
-                    WrightsInput.HOLD_MENU.enter();
-                }
+                WrightsInput.HOLD_MENU.enter();
                 pick("storage");
             }
             case 8 -> DevShots.server((player, pos) -> DevShotSteps.research(player, true, ResearchNode.MINING, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR, ResearchNode.CHEST_TAGS));

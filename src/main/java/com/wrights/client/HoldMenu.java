@@ -36,9 +36,33 @@ final class HoldMenu {
         this.tree = tree;
     }
 
+    /** Opens at the level of the tool in use, as far in as nothing on the way is locked. */
     void open() {
+        openTop();
+        List<Entry> entries = tree.get();
+        int at = inUse(entries);
+        while (at >= 0 && !entries.get(at).locked() && !entries.get(at).children().isEmpty()) {
+            path.add(entries.get(at).id());
+            entries = entries.get(at).children();
+            at = inUse(entries);
+        }
+    }
+
+    /** Opens at the first level, or goes out to it. */
+    void openTop() {
         reset();
         open = true;
+    }
+
+    /** The ids from the first level to the selection: "build/shape/box". Empty when nothing is selected at the first level. */
+    String path() {
+        StringBuilder ids = new StringBuilder();
+        for (Level level : levels()) {
+            if (level.selected() >= 0) {
+                ids.append(ids.isEmpty() ? "" : "/").append(level.entries().get(level.selected()).id());
+            }
+        }
+        return ids.toString();
     }
 
     void close() {

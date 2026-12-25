@@ -58,6 +58,13 @@ final class HoldMenuTree {
         return build(GAME);
     }
 
+    /** The place in the menu of the tool in use: "build/shape/box". */
+    static String inUse() {
+        HoldMenu menu = new HoldMenu(HoldMenuTree::build);
+        menu.open();
+        return menu.path();
+    }
+
     static List<HoldMenu.Entry> build(Source source) {
         return level(
                 folder(source, "build", "hud.wrights.main_build", "house", level(

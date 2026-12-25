@@ -101,14 +101,6 @@ class StorageClicksTest {
     }
 
     @Test
-    void theShiftMenuStaysAwayOverAContainerAndCtrlShiftStillOpensIt() {
-        assertEquals(false, StorageClicks.shiftOpensMenu(true, false));
-        assertEquals(true, StorageClicks.shiftOpensMenu(true, true));
-        assertEquals(true, StorageClicks.shiftOpensMenu(false, false));
-        assertEquals(true, StorageClicks.shiftOpensMenu(false, true));
-    }
-
-    @Test
     void aScrollOverAContainerPicksTheRoleWithShiftTooWhileTheMenuIsNotShowing() {
         assertEquals(true, StorageClicks.scrollPicksRole(true, false, false, false));
         assertEquals(true, StorageClicks.scrollPicksRole(true, false, true, false));

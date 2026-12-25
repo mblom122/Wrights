@@ -798,4 +798,64 @@ public final class WrightsGameTestsKept {
         }
         helper.succeed();
     }
+
+    /** A named banner falls with the sand under it and would lose its name, so the mirrored side is left alone. */
+    @GameTest(template = "test_empty")
+    public static void mirrorMiningLeavesANamedBannerOnSand(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.player.moveTo(site.at.getX() + 2.5, site.at.getY(), site.at.getZ() + 1.5);
+        for (int x : new int[] {0, 1, 3, 4}) {
+            site.set(x, Blocks.STONE);
+        }
+        set(site, 4, 1, Blocks.SAND.defaultBlockState());
+        set(site, 4, 2, Blocks.RED_BANNER.defaultBlockState());
+        ItemStack banner = new ItemStack(Items.RED_BANNER);
+        banner.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Ours"));
+        ((net.minecraft.world.level.block.entity.BannerBlockEntity) site.level.getBlockEntity(site.at.offset(4, 2, 0))).applyComponentsFromItemStack(banner);
+        for (int x : new int[] {0, 1}) {
+            MirrorLaunch.mine(site.player, new BlueprintPayloads.MirrorMine(site.at.east(x), Block.getId(STONE), site.at.east(2),
+                    Direction.EAST.get3DDataValue(), 0, 1, false, true, false));
+            for (BuildJob job : new ArrayList<>(SchematicLibrary.get(site.level.getServer()).jobsFor(site.player.getUUID()))) {
+                if (!job.finished()) {
+                    site.work();
+                }
+            }
+        }
+        helper.runAfterDelay(40, () -> {
+            String now = "3: " + site.level.getBlockState(site.at.east(3)) + ", 4: " + site.level.getBlockState(site.at.east(4)) + ", sand: "
+                    + site.level.getBlockState(site.at.offset(4, 1, 0)) + ", banner: " + site.level.getBlockState(site.at.offset(4, 2, 0)) + ", at " + site.at;
+            site.check(site.is(4, Blocks.STONE), "The stone under the banner was taken. " + now);
+            site.check(site.level.getBlockEntity(site.at.offset(4, 2, 0)) instanceof net.minecraft.world.level.block.entity.BannerBlockEntity there
+                    && there.getCustomName() != null, "The banner or its name is gone. " + now);
+            site.check(site.is(3, Blocks.AIR), "Nothing was mirrored. " + now);
+            helper.succeed();
+        });
+    }
+
+    /** The controller asks this about the block under the crosshair: tools that work where you aim rest over these. */
+    @GameTest(template = "test_empty")
+    public static void toolsRestOverWhatDiggingLeaves(GameTestHelper helper) {
+        List<Block> rest = new ArrayList<>(List.of(Blocks.CHEST, Blocks.FURNACE, Blocks.SPAWNER, Blocks.BUDDING_AMETHYST, ModBlocks.WRIGHTPORT.get(),
+                ModBlocks.RESEARCH_LAB.get(), ModBlocks.BASIC_RESEARCH_LAB.get()));
+        // A chest from another mod, in the setup that has one.
+        net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse("ae2:sky_stone_chest")).ifPresent(rest::add);
+        for (Block block : rest) {
+            helper.assertTrue(KeptBlocks.fromDigging(block.defaultBlockState()), block + " is dug where you aim");
+        }
+        for (Block block : List.of(Blocks.STONE, Blocks.OAK_SIGN, Blocks.OAK_WALL_SIGN, Blocks.OAK_HANGING_SIGN, Blocks.CRAFTING_TABLE)) {
+            helper.assertFalse(KeptBlocks.fromDigging(block.defaultBlockState()), block + " stops the tools");
+        }
+        // Digging leaves what crystals grow on, and Harvest still works there. It rests over all the others.
+        List<Block> crystals = new ArrayList<>(List.of(Blocks.BUDDING_AMETHYST, Blocks.AMETHYST_CLUSTER));
+        for (String id : List.of("ae2:flawless_budding_quartz", "ae2:damaged_budding_quartz", "ae2:quartz_cluster")) {
+            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(id)).ifPresent(crystals::add);
+        }
+        for (Block block : crystals) {
+            helper.assertTrue(HarvestJobs.target(block.defaultBlockState()), block + " stops Harvest");
+        }
+        for (Block block : List.of(Blocks.CHEST, Blocks.SPAWNER, Blocks.REINFORCED_DEEPSLATE, ModBlocks.WRIGHTPORT.get())) {
+            helper.assertFalse(HarvestJobs.target(block.defaultBlockState()), block + " does not stop Harvest");
+        }
+        helper.succeed();
+    }
 }

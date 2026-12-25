@@ -268,6 +268,8 @@ public final class BlueprintActions {
         BlockPos nextA = second ? session.cornerA() : pos;
         BlockPos nextB = second ? pos : session.cornerB();
         if (nextA != null && nextB != null && !acceptBox(player, nextA, nextB)) {
+            // The client has the new corner already; give it back the ones that count.
+            BlueprintNetwork.syncCapture(player);
             return;
         }
         session.setCornerA(nextA);
