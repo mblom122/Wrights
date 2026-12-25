@@ -94,6 +94,11 @@ class OreMapPageTest {
             }
 
             @Override
+            public boolean here(GlobalPos port) {
+                return true;
+            }
+
+            @Override
             public void chest(GlobalPos port) {
             }
         }, PORT);

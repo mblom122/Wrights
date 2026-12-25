@@ -34,6 +34,7 @@ class OreOrderPageTest {
 
     private final List<CustomPacketPayload> sent = new ArrayList<>();
     private final List<GlobalPos> chests = new ArrayList<>();
+    private boolean here = true;
     private final OreMapPage.World world = new OreMapPage.World() {
         @Override
         public void send(CustomPacketPayload payload) {
@@ -70,6 +71,11 @@ class OreOrderPageTest {
         }
 
         @Override
+        public boolean here(GlobalPos port) {
+            return here;
+        }
+
+        @Override
         public void chest(GlobalPos port) {
             chests.add(port);
         }
@@ -95,7 +101,11 @@ class OreOrderPageTest {
     }
 
     private static void hear(@Nullable OrePayloads.Order order) {
-        OreMapPage.hear(new OrePayloads.MapView(List.of(PORT), Optional.of(PORT), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+        hear(List.of(PORT), PORT, order);
+    }
+
+    private static void hear(List<GlobalPos> ports, GlobalPos at, @Nullable OrePayloads.Order order) {
+        OreMapPage.hear(new OrePayloads.MapView(ports, Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
     }
 
     private static OrePayloads.Order order(String kind, int have, int want) {
@@ -148,6 +158,12 @@ class OreOrderPageTest {
         OreOrderPage page = page(1, new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(IRON, 0, 64)), Component.translatable("message.wrights.order_no_chest"), true));
         click(page, "chest");
         assertEquals(List.of(PORT), chests);
+        assertFalse(ToolPageTest.part(ToolPageTest.parts(page), "chest").locked());
+        here = false;
+        var away = ToolPageTest.part(ToolPageTest.parts(page), "chest");
+        assertTrue(away.locked());
+        assertEquals(Component.translatable("menu.wrights.order_chest_world"), away.tip());
+        here = true;
         assertFalse(has(page(1, order(IRON, 0, 64)), "chest"));
         assertFalse(has(page(1, new OrePayloads.Order(DigMode.KEEP.ordinal(), List.of(new OrePayloads.Want(IRON, 0, 64)), Component.translatable("message.wrights.order_full"), true)), "chest"));
     }
@@ -239,6 +255,43 @@ class OreOrderPageTest {
         says.accept(other, order(GOLD, 1, 64));
         assertTrue(has(page, "want/" + GOLD + "/value"));
         assertFalse(has(page, "want/" + IRON + "/value"));
+    }
+
+    /** The player walks past another port while the page is open. It has no order yet, and must not get this one. */
+    @Test
+    void theTabStaysWithThePortItWasOpenedFor() {
+        GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().east(40));
+        OreChips.accept(new OrePayloads.Sight(true, 2, 2, List.of(IRON, GOLD, COAL), List.of()));
+        OreOrderPage page = new OreOrderPage(world, null);
+        page.tick();
+        hear(order(IRON, 1, 64));
+        click(page, "want/" + IRON + "/more");
+        for (int i = 0; i < OreMapPage.ASK_TICKS; i++) {
+            page.tick();
+        }
+        assertEquals(Optional.of(PORT), ((OrePayloads.MapAsk) sent.getLast()).port());
+        // An answer about the nearest port that was on its way already.
+        hear(List.of(other, PORT), other, null);
+        assertNull(page.action(), "Nothing can be sent to the other port");
+        hear(List.of(other, PORT), PORT, order(IRON, 1, 64));
+        page.action().run().run();
+        assertEquals(PORT, last().port());
+        assertEquals(List.of(new OrePayloads.Want(IRON, 0, 128)), last().wants());
+    }
+
+    /** Its port is broken while the page is open. It does not wait for ever for a port that is gone. */
+    @Test
+    void aPortThatIsGoneIsLetGo() {
+        GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().east(40));
+        OreOrderPage page = page(2, order(IRON, 1, 64));
+        click(page, "want/" + IRON + "/more");
+        hear(List.of(other), other, order(GOLD, 1, 64));
+        assertNull(page.action());
+        page.tick();
+        assertEquals(Optional.empty(), ((OrePayloads.MapAsk) sent.getLast()).port());
+        hear(List.of(other), other, order(GOLD, 1, 64));
+        assertTrue(has(page, "want/" + GOLD + "/value"));
+        assertFalse(has(page, "want/" + IRON + "/value"), "That was for the port that is gone");
     }
 
     /** A page closed right after Start never hears the answer, so the last the client knows is that there is no order. */

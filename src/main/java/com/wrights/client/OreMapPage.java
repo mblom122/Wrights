@@ -69,6 +69,9 @@ final class OreMapPage implements MenuPage {
 
         ItemStack stack(int slot);
 
+        /** Whether the player is in the world that port stands in. */
+        boolean here(GlobalPos port);
+
         /** Closes the menu, and the next chest the player points at becomes that port's. */
         void chest(GlobalPos port);
     }
@@ -541,9 +544,15 @@ final class OreMapPage implements MenuPage {
         }
 
         @Override
+        public boolean here(GlobalPos port) {
+            var level = Minecraft.getInstance().level;
+            return level != null && level.dimension().equals(port.dimension());
+        }
+
+        @Override
         public void chest(GlobalPos port) {
             var game = Minecraft.getInstance();
-            if (game.level != null && game.level.dimension().equals(port.dimension()) && WrightsClientState.beginPortChest(port.pos())) {
+            if (here(port) && WrightsClientState.beginPortChest(port.pos())) {
                 game.setScreen(null);
             }
         }

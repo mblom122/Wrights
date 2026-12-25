@@ -39,7 +39,7 @@ final class OreOrderPage implements MenuPage {
     private static final Area END = new Area(116, 228, 100, 22);
 
     private final OreMapPage.World world;
-    /** The port asked for, or empty for the player's nearest. */
+    /** The port asked for, or empty for the player's nearest. The first answer decides which that is, and then the page stays with it. */
     private Optional<GlobalPos> port;
     /** The server has said what the port's order is, and it is in {@link #wants}. */
     private boolean filled;
@@ -88,6 +88,7 @@ final class OreOrderPage implements MenuPage {
         if (!current() || view() == null) {
             return;
         }
+        port = view().port();
         OrePayloads.Order order = order();
         boolean load = !filled || !changed && order != null && !alike(order, known);
         filled = true;
@@ -161,12 +162,27 @@ final class OreOrderPage implements MenuPage {
 
     @Override
     public void tick() {
+        OrePayloads.MapView heard = OreMapPage.heard();
+        if (port.isPresent() && current() && heard != null && !heard.ports().contains(port.get())) {
+            // That port is gone.
+            turnTo(Optional.empty());
+        }
         if (--wait <= 0) {
             wait = OreMapPage.ASK_TICKS;
             int number = OreMapPage.asking();
             question = question == 0 ? number : question;
             world.send(new OrePayloads.MapAsk(port, mode.ordinal()));
         }
+    }
+
+    /** Another port has an order of its own, so what was written for the one before does not come along. */
+    private void turnTo(Optional<GlobalPos> next) {
+        port = next;
+        filled = false;
+        changed = false;
+        question = 0;
+        scroll = 0;
+        wait = 0;
     }
 
     /** Changes the order on the server, and asks what it is after that. */
@@ -195,12 +211,7 @@ final class OreOrderPage implements MenuPage {
             }
         }).tip(text("map_tip"));
         OreMapPage.name(parts, NAME, view, next -> {
-            port = Optional.of(next);
-            filled = false;
-            changed = false;
-            question = 0;
-            scroll = 0;
-            wait = 0;
+            turnTo(Optional.of(next));
             tick();
         });
         OrePayloads.Order order = order();
@@ -222,7 +233,7 @@ final class OreOrderPage implements MenuPage {
             boolean chest = needsChest(order);
             parts.text(new Area(STATE.x(), STATE.y() + 6, STATE.w() - (chest ? CHEST_W + 8 : 0), 9), order.text(), 1F, order.waits() ? JobText.WAITS : HoloStyle.LIGHT_CYAN);
             if (chest) {
-                parts.button("chest", new Area(STATE.x() + STATE.w() - CHEST_W, STATE.y(), CHEST_W, STATE.h()), text("chest"), false, () -> world.chest(at)).lock(world.lock()).tip(text("chest_tip"));
+                parts.button("chest", new Area(STATE.x() + STATE.w() - CHEST_W, STATE.y(), CHEST_W, STATE.h()), text("chest"), false, () -> world.chest(at)).lock(world.lock() != null ? world.lock() : world.here(at) ? null : text("chest_world")).tip(text("chest_tip"));
             }
             parts.button("end", END, text("end"), false, () -> {
                 send(at, List.of());
