@@ -46,13 +46,16 @@ class ToolClicksTest {
         assertEquals("hud.wrights.back_beam", Back.BEAM.key());
     }
 
-    /** However fast it comes, Shift + right-click is the menu, and never a click of the tool. */
+    /** However fast it comes, a click with Shift held is the menu's, and never one of the tool or the world. */
     @Test
-    void shiftAndRightClickOpensTheMenu() {
-        assertTrue(ToolClicks.opensMenu(true, false, true));
-        assertFalse(ToolClicks.opensMenu(false, false, true), "Without Shift");
-        assertFalse(ToolClicks.opensMenu(true, true, true), "Ctrl + Shift opens the tool's page");
-        assertFalse(ToolClicks.opensMenu(true, false, false), "Over a chest, or while one is chosen");
+    void aClickWithShiftOpensTheMenu() {
+        assertTrue(ToolClicks.opensMenu(false, true, false, true));
+        assertTrue(ToolClicks.opensMenu(true, true, false, true));
+        assertTrue(ToolClicks.opensMenu(true, true, true, true), "Ctrl + Shift + left-click must not hit the world");
+        assertFalse(ToolClicks.opensMenu(false, false, false, true), "Without Shift");
+        assertFalse(ToolClicks.opensMenu(true, false, false, true), "Without Shift");
+        assertFalse(ToolClicks.opensMenu(false, true, true, true), "Ctrl + Shift + right-click opens the tool's page");
+        assertFalse(ToolClicks.opensMenu(true, true, false, false), "Over a chest, or while one is chosen");
     }
 
     @Test
@@ -72,19 +75,37 @@ class ToolClicksTest {
         }
     }
 
-    /** The old quick click is gone from every tool, so no text may tell of it, but for the chest's settings and the tool's page. */
+    /** In the Shift menu a left-click goes on and a right-click goes back. No text may say it the other way round. */
     @Test
-    void noTextTellsOfTheOldShiftClick() throws Exception {
-        // A chest's settings, whatever tool is picked. That one stays.
-        var chest = java.util.Set.of("help.wrights.chests.p_rules", "help.wrights.keys.p2", "hud.wrights.storage_filter_hint", "hud.wrights.storage_key_settings");
+    void noTextTurnsTheMenuClicksRound() throws Exception {
         JsonObject texts;
         try (var in = new InputStreamReader(getClass().getResourceAsStream("/assets/wrights/lang/en_us.json"), StandardCharsets.UTF_8)) {
             texts = JsonParser.parseReader(in).getAsJsonObject();
         }
         for (String key : texts.keySet()) {
-            String said = texts.get(key).getAsString().toLowerCase(java.util.Locale.ROOT).replace(" ", "").replace("ctrl+shift", "");
-            boolean tells = said.contains("shift+right-click") || said.contains("shift+air") || said.contains("sneak-click") || said.contains("orsneak") || said.contains("shifttweaks");
-            assertFalse(tells && !chest.contains(key), key);
+            String said = texts.get(key).getAsString().toLowerCase(java.util.Locale.ROOT).replace("shift + ", "shift+");
+            for (String old : java.util.List.of("left-click to go back", "left-click goes back", "left-click goes one level", "scroll to build and right-click", "scroll to dig and right-click", "scroll to copy and right-click",
+                    "right-click to go in", "right-click goes in", "right-click goes on:", "right-click build to", "right-click a tool", "shift+right-click opens the quick", "shift+right-click opens quick")) {
+                assertFalse(said.contains(old), key + " says " + old);
+            }
         }
+    }
+
+    /** Ctrl + Shift + right-click opens the tool's own page, and a tool that needs a blueprint opens the blueprints. */
+    @Test
+    void everyToolHasItsPage() {
+        assertEquals("shape", ToolClicks.page("build/shape/box", false));
+        assertEquals("copy", ToolClicks.page("build/copy/corners", false));
+        assertEquals("copy", ToolClicks.page("build/copy/use", true));
+        assertEquals("blueprints", ToolClicks.page("build/copy/use", false));
+        assertEquals("blueprints", ToolClicks.page("build/mirror/blueprints", false));
+        assertEquals("mirror", ToolClicks.page("build/mirror/blocks", false));
+        assertEquals("dig", ToolClicks.page("dig/scan", false));
+        assertEquals("harvest", ToolClicks.page("routines/harvest", false));
+        assertEquals("storage", ToolClicks.page("routines/storage", false));
+        assertEquals("stock", ToolClicks.page("wrights/info", false));
+        assertEquals("link", ToolClicks.page("wrights/link", false));
+        assertEquals("jobs", ToolClicks.page("jobs", false));
+        org.junit.jupiter.api.Assertions.assertNull(ToolClicks.page("", false));
     }
 }

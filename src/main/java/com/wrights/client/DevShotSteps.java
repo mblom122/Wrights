@@ -630,7 +630,7 @@ final class DevShotSteps {
             java.util.UUID id = new java.util.UUID(8, i);
             lines.add(new com.wrights.network.BlueprintPayloads.JobLine(id, called[i % 3], finished ? 300 : 40 + i * 30, 300, 0, 0, i == 1, false, finished, finished && i % 2 == 0, false, i == running + 3, i == running + 4,
                     "minecraft:overworld", new BlockPos(120, 64, -30), new BlockPos(120, 64, -30), 9, 6, 7, i == 1 ? 0 : 2, i == 0 ? crew : List.of(), 2400, i == 1 ? com.wrights.job.BuildJob.HOLD_MANUAL : com.wrights.job.BuildJob.HOLD_NONE,
-                    i == running ? com.wrights.job.BuildJob.WAIT_ITEMS : com.wrights.job.BuildJob.WAIT_NONE, 1, BlockPos.ZERO, false, i == running + 1, 2, 5, "", false, List.of(hand)));
+                    i == running ? com.wrights.job.BuildJob.WAIT_ITEMS : com.wrights.job.BuildJob.WAIT_NONE, 1, BlockPos.ZERO, false, i == running + 1, 2, 5, "", false, List.of(hand), finished ? 300 : 40 + i * 30, 7 + i * 5));
             if (!finished) {
                 var bits = new java.util.ArrayList<com.wrights.network.BlueprintPayloads.Bit>();
                 var kinds = com.wrights.blueprint.Shapes.Kind.values();

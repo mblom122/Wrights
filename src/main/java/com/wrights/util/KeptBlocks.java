@@ -66,6 +66,11 @@ public final class KeptBlocks {
         return state.hasBlockEntity() && !sign(state);
     }
 
+    /** Whether it is an ordinary block but for the tag: it stores nothing, and a pack may have put a whole floor of it there. */
+    public static boolean onlyNeverDug(BlockState state) {
+        return special(state) && !stores(state);
+    }
+
     /** Digging leaves what {@link #fromDigging(BlockState)} says, and what something with contents hangs on. */
     public static boolean fromDigging(Level level, BlockPos pos) {
         return fromDigging(level.getBlockState(pos)) || holdsUp(level, pos, AIR, AIR, there -> false);

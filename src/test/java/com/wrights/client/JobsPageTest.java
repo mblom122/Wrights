@@ -48,7 +48,7 @@ class JobsPageTest {
         int n = 0;
         for (int i = 0; i < 30; i++) {
             for (Is is : Is.values()) {
-                all.add(job(n++, is, 10));
+                all.add(job(n++, is, 10, i % 3 * 1234));
             }
         }
         WrightsClientState.jobs = all;
@@ -109,7 +109,7 @@ class JobsPageTest {
     void theDetailsFitForEveryKindAndCloseWhenTheJobIsGone() {
         int n = 1;
         for (Is is : Is.values()) {
-            jobs(job(n, is, 10));
+            jobs(job(n, is, 10, 1234));
             JobPage one = new JobPage(id(n), new JobList(sent::add, () -> now), () -> lock);
             MenuChecks.page(ToolPageTest.parts(one).all());
             assertFalse(one.gone());

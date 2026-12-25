@@ -37,7 +37,7 @@ final class ToolClicks {
 
     /** What a right-click does. */
     enum Use {
-        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, LOOK;
+        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, LOOK, PICK_BLUEPRINT;
 
         String key() {
             return "hud.wrights.use_" + name().toLowerCase(Locale.ROOT);
@@ -63,13 +63,37 @@ final class ToolClicks {
     }
 
     /**
-     * Whether a right-click opens the tool menu instead of being the tool's. It does before the menu has come up by
-     * itself, so that a fast click and a slow one mean the same.
+     * Whether a click opens the tool menu instead of being the tool's or the world's. It does before the menu has come up
+     * by itself, so that a fast click and a slow one mean the same. Ctrl + Shift + right-click is the tool's page.
      *
+     * @param left whether it is a left-click
      * @param free whether Shift opens the menu there: {@link ControllerAim#shiftOpensMenu}
      */
-    static boolean opensMenu(boolean shift, boolean control, boolean free) {
-        return shift && !control && free;
+    static boolean opensMenu(boolean left, boolean shift, boolean control, boolean free) {
+        return shift && (left || !control) && free;
+    }
+
+    /**
+     * The page of the menu that belongs to a tool, which Ctrl + Shift + right-click opens. Info, Jobs and the tools that
+     * place a blueprint open theirs with a right-click too. Null for the front page.
+     *
+     * @param path      the tool's place in the Shift menu
+     * @param blueprint whether a blueprint is in hand
+     */
+    @org.jetbrains.annotations.Nullable
+    static String page(String path, boolean blueprint) {
+        if (!blueprint && (path.equals("build/copy/use") || path.equals("build/mirror/blueprints"))) {
+            return "blueprints";
+        }
+        if (path.equals("wrights/info")) {
+            return "stock";
+        }
+        String[] ids = path.split("/");
+        return switch (ids[0]) {
+            case "build", "wrights", "routines" -> ids.length > 1 ? ids[1] : null;
+            case "dig", "jobs" -> ids[0];
+            default -> null;
+        };
     }
 
     /** What a left-click lets go of now. */
@@ -130,7 +154,7 @@ final class ToolClicks {
                     ? Use.HOLD_SPOT : Use.BUILD;
         }
         if (WrightsClientState.mirrorToolActive()) {
-            return WrightsClientConfig.mirrorBlocks() ? Use.MIRROR : Use.PLACE;
+            return WrightsClientConfig.mirrorBlocks() ? Use.MIRROR : WrightsClientState.buildId == null ? Use.PICK_BLUEPRINT : Use.PLACE;
         }
         if (MineTool.active()) {
             return switch (MineTool.style()) {

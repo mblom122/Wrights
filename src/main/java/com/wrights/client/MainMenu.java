@@ -128,6 +128,8 @@ final class MainMenu {
             case "dig" -> new ToolPage(name, ToolViews.id(HoldMenuTree.lastDig()), HoldMenuTree::build, MainMenu::open);
             case "blueprints" -> new BlueprintsPage(new PlanShelf(PacketDistributor::sendToServer), PlanActions::lock, new PlanActions());
             case "wrights" -> CrewPage.live(CrewPage.View.WRIGHTS);
+            case "stock" -> new StockPage();
+            case "link" -> new LinkPage(PacketDistributor::sendToServer, PlanActions::holds);
             case "jobs" -> JobsPage.live();
             case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
             case "ore_map" -> OreMapPage.locked() == null ? OreMapPage.live(null) : null;

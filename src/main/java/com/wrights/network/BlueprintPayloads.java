@@ -313,10 +313,11 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** Saves the copy in hand as a blueprint. */
-    public record KeepCopy() implements CustomPacketPayload {
+    /** Saves the copy in hand as a blueprint. An empty name keeps the one the copy has. */
+    public record KeepCopy(String name) implements CustomPacketPayload {
         public static final Type<KeepCopy> TYPE = payloadType("keep_copy");
-        public static final StreamCodec<RegistryFriendlyByteBuf, KeepCopy> STREAM_CODEC = empty(new KeepCopy());
+        public static final StreamCodec<RegistryFriendlyByteBuf, KeepCopy> STREAM_CODEC = StreamCodec.composite(
+                net.minecraft.network.codec.ByteBufCodecs.stringUtf8(256), KeepCopy::name, KeepCopy::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -929,7 +930,11 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record JobLine(UUID id, String name, int done, int total, int skipped, int held, boolean paused, boolean saving, boolean finished, boolean canUndo, boolean undoing, boolean stopped, boolean undone, String dimension, BlockPos anchor, BlockPos origin, int sizeX, int sizeY, int sizeZ, int drones, List<UUID> crew, int workedTicks, int hold, int waitKind, int source, BlockPos sourcePort, boolean labelPort, boolean queued, int quota, int crewCap, String sourceName, boolean cellMarks, List<CrewHand> crewHands) {
+    /**
+     * @param placed     the blocks it has built or dug, without those it left out
+     * @param operations how many turns that took, or 0 when it was not counted
+     */
+    public record JobLine(UUID id, String name, int done, int total, int skipped, int held, boolean paused, boolean saving, boolean finished, boolean canUndo, boolean undoing, boolean stopped, boolean undone, String dimension, BlockPos anchor, BlockPos origin, int sizeX, int sizeY, int sizeZ, int drones, List<UUID> crew, int workedTicks, int hold, int waitKind, int source, BlockPos sourcePort, boolean labelPort, boolean queued, int quota, int crewCap, String sourceName, boolean cellMarks, List<CrewHand> crewHands, int placed, int operations) {
         public JobLine {
             crewHands = crewHands == null ? List.of() : List.copyOf(crewHands);
             // Config maxWrightsPerJob for this job kind — not owned/free count.
@@ -988,6 +993,8 @@ public final class BlueprintPayloads {
             for (CrewHand hand : crewHands) {
                 hand.write(buf);
             }
+            buf.writeVarInt(placed);
+            buf.writeVarInt(operations);
         }
 
         public static JobLine read(RegistryFriendlyByteBuf buf) {
@@ -1024,7 +1031,9 @@ public final class BlueprintPayloads {
                     buf.readVarInt(),
                     buf.readUtf(32),
                     buf.readBoolean(),
-                    readCrewHands(buf));
+                    readCrewHands(buf),
+                    buf.readVarInt(),
+                    buf.readVarInt());
         }
 
         private static List<UUID> readCrew(RegistryFriendlyByteBuf buf) {

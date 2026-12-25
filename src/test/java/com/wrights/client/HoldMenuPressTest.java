@@ -54,4 +54,14 @@ class HoldMenuPressTest {
         assertEquals(Result.STEP, press.click(true, true));
         assertEquals(Result.SWALLOW, press.click(true, false));
     }
+
+    /** Faster than the menu comes up: the click opens it and is its first step, and the world never gets it. */
+    @Test
+    void aFastClickIsAStepAtOnce() {
+        press.menuOpened(true);
+        press.menuOpened(false);
+        assertEquals(Result.STEP, press.click(true, true));
+        press.tick(true);
+        assertEquals(Result.SWALLOW, press.click(false, true));
+    }
 }

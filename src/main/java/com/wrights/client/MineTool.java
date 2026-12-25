@@ -51,9 +51,6 @@ public final class MineTool {
     /** Look for ore: wrights with a Survey Module fly out. */
     public static final int LOOK = 7;
 
-    /** Menu order: the Dig group, then the Ores group. */
-    static final int[] ORDER = {QUARRY, TUNNEL, STAIRS_DOWN, STAIRS_UP, HARVEST, SCAN, MINE_ORES, LOOK};
-
     /** Tunnel is switched on. Right-click toggles it while that mode is selected. */
     public static boolean digActive;
     /** The next right-click on a chest binds it as the drop chest. Set from the quick settings. */

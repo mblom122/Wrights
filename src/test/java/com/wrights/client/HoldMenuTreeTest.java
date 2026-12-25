@@ -269,4 +269,70 @@ class HoldMenuTreeTest {
         player.using = "";
         assertEquals("", com.wrights.TestLang.text(HoldMenuTree.name(() -> HoldMenuTree.build(player))));
     }
+
+    private static List<String> leaves(List<Entry> entries, String before) {
+        List<String> paths = new ArrayList<>();
+        for (Entry entry : entries) {
+            if (entry.children().isEmpty()) {
+                paths.add(before + entry.id());
+            } else {
+                paths.addAll(leaves(entry.children(), before + entry.id() + "/"));
+            }
+        }
+        return paths;
+    }
+
+    /** With any tool in use, Shift + left-click opens its quick settings. Only these have none. */
+    @Test
+    void everyToolOpensItsQuickSettingsWithOneClick() {
+        List<String> without = List.of("wrights/info", "jobs", "build/carry/pick_up", "build/carry/drop", "routines/storage");
+        for (String path : leaves(level(), "")) {
+            player.using = path;
+            HoldMenu menu = new HoldMenu(() -> HoldMenuTree.build(player));
+            menu.open();
+            assertEquals(path, menu.path());
+            assertEquals(without.contains(path) ? HoldMenu.Act.NO_SETTINGS : HoldMenu.Act.SETTINGS,
+                    menu.click(at -> ControllerAim.settings(at) != ControllerAim.Settings.NONE), path);
+            assertEquals(path, menu.path());
+            assertEquals(List.of(), player.picked, "The click picked something");
+        }
+    }
+
+    /** The row in a quick menu is the group the tool lies in now, whatever tool it is. */
+    @Test
+    void theQuickChoicesAreTheToolsOfItsOwnGroup() {
+        for (String path : leaves(level(), "")) {
+            player.using = path;
+            List<Entry> row = HoldMenuTree.siblings(HoldMenuTree.build(player));
+            int cut = path.lastIndexOf('/');
+            List<Entry> group = cut < 0 ? List.of() : level(path.substring(0, cut).split("/"));
+            assertEquals(ids(group), ids(row), path);
+            if (cut >= 0) {
+                assertTrue(find(row, path.substring(cut + 1)).on(), path + " is not marked");
+            }
+        }
+        player.using = "routines/harvest";
+        assertEquals(List.of("storage", "harvest"), ids(HoldMenuTree.siblings(HoldMenuTree.build(player))));
+        player.using = "dig/quarry";
+        assertFalse(ids(HoldMenuTree.siblings(HoldMenuTree.build(player))).contains("harvest"));
+    }
+
+    @Test
+    void aToolAloneInItsGroupHasNoRow() {
+        player.using = "routines/harvest";
+        player.off.add("routines/storage");
+        assertEquals(List.of(), HoldMenuTree.siblings(HoldMenuTree.build(player)));
+    }
+
+    /** No quick menu of a tool has a list of its own. */
+    @Test
+    void everyQuickMenuReadsItsRowFromTheTree() throws Exception {
+        for (String screen : List.of("PlaceTweakScreen", "ShapeTweakScreen", "MirrorTweakScreen", "CaptureTweakScreen", "MineTweakScreen")) {
+            try (var in = getClass().getResourceAsStream(screen + ".class")) {
+                String code = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+                assertTrue(code.contains("group"), screen + " does not ask the tree");
+                assertFalse(code.contains("QuickEditScreen$Tile") && !screen.equals("MineTweakScreen"), screen + " has tiles of its own");
+            }
+        }
+    }
 }

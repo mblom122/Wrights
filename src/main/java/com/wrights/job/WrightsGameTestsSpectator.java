@@ -377,10 +377,10 @@ public final class WrightsGameTestsSpectator {
             leaveOnError(guest, () -> {
                 helper.assertTrue(BlueprintSessions.get(player).copyInHand(), "No copy in hand");
                 player.setGameMode(GameType.SPECTATOR);
-                guest.send(new BlueprintPayloads.KeepCopy());
+                guest.send(new BlueprintPayloads.KeepCopy(""));
                 helper.assertTrue(!BlueprintSessions.get(player).copy().saved(), "A spectator saved a blueprint");
                 player.setGameMode(GameType.SURVIVAL);
-                guest.send(new BlueprintPayloads.KeepCopy());
+                guest.send(new BlueprintPayloads.KeepCopy(""));
                 helper.assertTrue(BlueprintSessions.get(player).copy().saved(), "A player could not save");
             });
             guest.leave();

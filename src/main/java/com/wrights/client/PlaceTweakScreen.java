@@ -23,10 +23,7 @@ public class PlaceTweakScreen extends QuickEditScreen {
     void addRows() {
         boolean bridge = WrightsClientConfig.placeBridgeStyle();
         boolean stairs = WrightsClientConfig.placeStairsStyle();
-        tiles(List.of(
-                new Tile("menu.wrights.place_aim_me", "path", !bridge && !stairs, null, () -> WrightsClientConfig.setPlaceStyle(1)),
-                new Tile("menu.wrights.place_aim_bridge", "bridge", bridge, null, () -> WrightsClientConfig.setPlaceStyle(2)),
-                new Tile("menu.wrights.place_aim_stairs", "stairs", stairs, null, () -> WrightsClientConfig.setPlaceStyle(3))));
+        group();
         if (bridge || stairs) {
             stepper(stairs ? "menu.wrights.place_stairs_height" : "menu.wrights.place_bridge_offset", 1, MAX,
                     WrightsClientConfig::placeBridgeOffset, WrightsClientConfig::setPlaceBridgeOffset);

@@ -81,6 +81,10 @@ final class CrewPage implements MenuPage {
     private int ticks;
     /** The wrights in the ports nearby are shown, and not those in the port the player wears. */
     private boolean near;
+    /** Which of the two lists shows is settled, by what there was when the page opened or by a click. It does not turn after that. */
+    private boolean settled;
+    /** Ticks left in which ports that come late are still shown at once. */
+    private int late = 60;
     private final CrewPicker picker = new CrewPicker();
 
     CrewPage(Consumer<CustomPacketPayload> send, Supplier<Component> lock) {
@@ -266,6 +270,10 @@ final class CrewPage implements MenuPage {
         List<WrightHomes.Port> ports = CrewWrights.ports.get();
         List<Row> theirs = new ArrayList<>();
         ports.forEach(port -> theirs.addAll(rows(port.swarm(), port.pos(), unpowered)));
+        if (!settled) {
+            near = yours.isEmpty() && !ports.isEmpty();
+            settled = near || !yours.isEmpty();
+        }
         parts.button("yours", new Area(24, 34, 112, 17), Component.translatable("menu.wrights.wrights_yours", yours.size()), !near, () -> look(false)).tip(Component.translatable("menu.wrights.wrights_yours_tip"));
         parts.button("near", new Area(138, 34, 112, 17), Component.translatable("menu.wrights.wrights_near", ports.size()), near, () -> look(true)).tip(Component.translatable("menu.wrights.wrights_near_tip"));
         List<Row> shown = near ? theirs : yours;
@@ -317,6 +325,7 @@ final class CrewPage implements MenuPage {
 
     private void look(boolean near) {
         this.near = near;
+        settled = true;
         scroll = 0;
     }
 
@@ -420,6 +429,9 @@ final class CrewPage implements MenuPage {
     /** While the places for modules show, the server is asked once a second what the player has for them. */
     @Override
     public void tick() {
+        if (view == View.WRIGHTS && late-- <= 0) {
+            settled = true;
+        }
         if (asks != null && view == View.WRIGHTS && ticks++ % 20 == 0) {
             var home = CrewWrights.home(asks.id(), asks.port());
             if (home != null) {

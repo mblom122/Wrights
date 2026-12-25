@@ -123,7 +123,7 @@ class FrontPageTest {
 
     @Test
     void theLineUnderThePlatformsExplainsTheOneUnderTheMouse() {
-        assertEquals("menu.wrights.front_hint", key(FrontPage.line(status, null)));
+        assertEquals(net.minecraft.network.chat.Component.empty(), FrontPage.line(status, null));
         assertEquals("menu.wrights.front_dig", key(FrontPage.line(status, "dig")));
         for (String id : List.of("wrights", "jobs", "build", "dig", "routines")) {
             assertTrue(com.wrights.TestLang.has("menu.wrights.front_" + id), id);

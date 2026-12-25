@@ -173,12 +173,67 @@ final class JobText {
         return Component.translatable("menu.wrights.harvest_count", WrightsUi.count(Math.max(0, job.total() - job.done())), WrightsUi.count(job.done()));
     }
 
+    /** "1 operation" or "6 operations", or null when they were not counted. */
+    @Nullable
+    static Component operations(JobLine job) {
+        return job.operations() <= 0 ? null : job.operations() == 1 ? Component.translatable("hud.wrights.done_operations_one")
+                : Component.translatable("hud.wrights.done_operations", WrightsUi.count(job.operations()));
+    }
+
+    /** The same, for a job that goes on. */
+    @Nullable
+    static Component soFar(JobLine job) {
+        Component operations = operations(job);
+        return operations == null || job.finished() ? operations : Component.translatable("menu.wrights.jobs_so_far", operations);
+    }
+
+    private static Component blocks(int count) {
+        return count == 1 ? Component.translatable("menu.wrights.jobs_one_block") : Component.translatable("menu.wrights.job_preview_blocks", WrightsUi.count(count));
+    }
+
+    /** How far it is and how many operations that took: "40 blocks in 6 operations, 17s". Null when there is nothing to tell. */
+    @Nullable
+    static Component progress(JobLine job) {
+        Component so = soFar(job);
+        if (job.finished()) {
+            if (so == null || job.undone() || job.undoing() || job.placed() <= 0) {
+                return so;
+            }
+            Component done = Component.translatable("menu.wrights.jobs_blocks_in", blocks(job.placed()), so);
+            return job.workedTicks() < 20 ? done : Component.translatable("menu.wrights.jobs_and", done, WrightsClientState.formatSeconds(job.workedTicks() / 20));
+        }
+        if (harvests(job)) {
+            return so;
+        }
+        int left = Math.max(0, job.total() - job.done());
+        Component far = reason(job) != null ? left == 1 ? Component.translatable("menu.wrights.jobs_one_block_left") : Component.translatable("menu.wrights.jobs_n_blocks_left", WrightsUi.count(left))
+                : Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total()));
+        return so == null ? far : Component.translatable("menu.wrights.jobs_and", far, so);
+    }
+
+    /** How many blocks one operation took, or null when that is not known. */
+    @Nullable
+    static Component each(JobLine job) {
+        if (job.operations() <= 0 || job.placed() <= 0 || job.undoing() || job.undone()) {
+            return null;
+        }
+        // One decimal, and none for a whole number.
+        long tenths = Math.round(job.placed() * 10D / job.operations());
+        return tenths == 10 ? Component.translatable("menu.wrights.jobs_each_one")
+                : Component.translatable("menu.wrights.jobs_each", tenths % 10 == 0 ? WrightsUi.count(tenths / 10) : WrightsUi.count(tenths / 10) + "." + tenths % 10);
+    }
+
     static Component tip(JobLine job) {
         MutableComponent text = Component.literal(job.name()).append("\n").append(state(job))
                 .append("\n").append(harvests(job) ? crystals(job) : Component.translatable("menu.wrights.job_percent", percent(job), WrightsUi.count(job.done()), WrightsUi.count(job.total())))
                 .append("\n").append(Component.translatable("menu.wrights.size", job.sizeX(), job.sizeY(), job.sizeZ()));
         if (job.finished() && job.workedTicks() >= 20) {
             text.append("\n").append(Component.translatable("history.wrights.took", WrightsClientState.formatSeconds(job.workedTicks() / 20)));
+        }
+        for (Component line : java.util.Arrays.asList(soFar(job), each(job))) {
+            if (line != null) {
+                text.append("\n").append(line);
+            }
         }
         Component note = note(job);
         if (note != null) {

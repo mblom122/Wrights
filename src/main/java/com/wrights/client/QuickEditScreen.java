@@ -154,6 +154,25 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
         lastFocused = getFocused();
     }
 
+    /** The tools in the same group of the Shift menu as the one in use. A tool that is alone there has no such row. */
+    void group() {
+        List<Tile> tiles = new ArrayList<>();
+        for (HoldMenu.Entry entry : HoldMenuTree.siblings(HoldMenuTree.build())) {
+            tiles.add(new Tile(entry.labelKey(), entry.icon(), entry.on(), entry.lockedKey(), () -> {
+                ControllerAim.Settings before = ControllerAim.settings(HoldMenuTree.inUse());
+                entry.select().run();
+                String now = HoldMenuTree.inUse();
+                if (ControllerAim.settings(now) != before) {
+                    // That one has other settings, or none.
+                    this.minecraft.setScreen(WrightsInput.hasSettings(now) ? WrightsInput.quickScreen(now) : null);
+                }
+            }));
+        }
+        if (!tiles.isEmpty()) {
+            tiles(tiles);
+        }
+    }
+
     void tiles(List<Tile> tiles) {
         int columns = tiles.size() <= 4 ? tiles.size() : tiles.size() == 6 ? 3 : 5;
         int lines = (tiles.size() + columns - 1) / columns;
@@ -196,8 +215,9 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             int now = value.getAsInt();
             int lit = QuickEditLayout.barSegments(now, min, max, BAR_PARTS);
             float barX = control.x() + ROW + 5;
+            int bars = QuickEditLayout.bars(min, max, BAR_PARTS);
             float part = (control.w() - ROW * 2 - 36) / (float) BAR_PARTS;
-            for (int i = 0; i < BAR_PARTS; i++) {
+            for (int i = 0; i < bars; i++) {
                 draw.rect(barX + i * part, control.y() + 4, part - 1, 8, i < lit ? HoloStyle.CYAN : HoloStyle.BAR_OFF);
             }
             Component text = Component.literal(Integer.toString(now));

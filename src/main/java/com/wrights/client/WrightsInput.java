@@ -44,6 +44,8 @@ public final class WrightsInput {
     private static final HoldMenuPress USE_PRESS = new HoldMenuPress();
     private static int shiftTicks;
     private static int holdSlot = -1;
+    /** Whether Ctrl was held a tick ago. */
+    private static boolean controlWas;
 
     private static boolean wasHeld;
     private static int resumeDelay;
@@ -204,6 +206,9 @@ public final class WrightsInput {
         if (held) {
             HoldMenuTree.remember();
         }
+        boolean control = controlHeld();
+        boolean controlPressed = control && !controlWas;
+        controlWas = control;
         boolean shift = held && minecraft.screen == null && minecraft.player.isAlive() && minecraft.player.isShiftKeyDown();
         if (!shift || slot != holdSlot) {
             holdSlot = slot;
@@ -217,8 +222,8 @@ public final class WrightsInput {
             } else if (++shiftTicks >= HOLD_MENU_TICKS) {
                 openHoldMenu(minecraft, controlHeld());
             }
-        } else if (controlHeld() && HOLD_MENU.level() > 0) {
-            // Ctrl + Shift goes straight out to the tools, and the menu stays there when Ctrl is let go of.
+        } else if (controlPressed && HOLD_MENU.level() > 0) {
+            // Ctrl goes straight out to the tools. The player can go in again without letting go of it.
             openHoldMenu(minecraft, true);
         }
     }
@@ -257,8 +262,8 @@ public final class WrightsInput {
     }
 
     /**
-     * With the Shift menu open, left-click opens a level, or the settings of a tool on the last one, and right-click
-     * goes back one. The world gets neither.
+     * With the Shift menu open a left-click goes on: into a group, to the tool that is marked, or to the quick settings
+     * of the tool in use. A right-click goes back one level. The world gets neither.
      */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onHoldMenuClick(InputEvent.InteractionKeyMappingTriggered event) {
@@ -266,7 +271,7 @@ public final class WrightsInput {
             return;
         }
         // Shift + right-click on a chest or another container opens its storage settings, whatever tool is picked.
-        // Not while the Shift menu is open: there a right-click goes back.
+        // Not while the Shift menu is open: there a right-click is the menu's.
         BlockPos chest = event.isUseItem() && !HOLD_MENU.isOpen() ? StorageTool.shiftAim(Minecraft.getInstance()) : null;
         if (chest != null && StorageTool.openSettings(chest)) {
             event.setCanceled(true);
@@ -274,16 +279,18 @@ public final class WrightsInput {
             return;
         }
         Minecraft game = Minecraft.getInstance();
-        if (event.isUseItem() && !HOLD_MENU.isOpen() && game.screen == null && game.player != null && com.wrights.item.ControllerItem.isHeld(game.player)
-                && ToolClicks.opensMenu(game.player.isShiftKeyDown(), controlHeld(), ControllerAim.shiftOpensMenu(overBlockOfItsOwn(game), ControllerAim.choosing(), false))) {
-            // Before the menu came up by itself. The click opens it and does nothing else.
-            openHoldMenu(game, false);
+        boolean control = controlHeld();
+        if (!HOLD_MENU.isOpen() && game.screen == null && game.player != null && com.wrights.item.ControllerItem.isHeld(game.player)
+                && ToolClicks.opensMenu(event.isAttack(), game.player.isShiftKeyDown(), control, ControllerAim.shiftOpensMenu(overBlockOfItsOwn(game), ControllerAim.choosing(), control))) {
+            // Before the menu came up by itself: a fast click and a slow one mean the same.
+            openHoldMenu(game, control);
+            (event.isAttack() ? ATTACK_PRESS : USE_PRESS).menuOpened(false);
         }
         boolean open = HOLD_MENU.isOpen() && game.screen == null;
         // Ctrl + Shift + right-click is still the tool's options page.
         HoldMenuPress.Result result = event.isAttack()
                 ? ATTACK_PRESS.click(open, true)
-                : USE_PRESS.click(open, !controlHeld());
+                : USE_PRESS.click(open, !optionsClick());
         if (result == HoldMenuPress.Result.PASS) {
             // A left-click lets go of one thing, and the block behind is not hit however long it is held.
             if (event.isAttack() && !open) {
@@ -312,29 +319,52 @@ public final class WrightsInput {
                 if (HOLD_MENU.back()) {
                     UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_OUT);
                 }
-            } else if (!controlHeld()) {
-                if (HOLD_MENU.enter()) {
-                    UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_IN);
-                } else if (HOLD_MENU.selectionLocked()) {
+                return;
+            }
+            switch (HOLD_MENU.click(WrightsInput::hasSettings)) {
+                case OPEN -> UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_IN);
+                case CHOOSE -> UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+                case SETTINGS -> openMenuSettings();
+                case LOCKED -> UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
+                case NO_SETTINGS -> {
+                    HoldMenuHud.say(Component.translatable(noSettings(HOLD_MENU.path())));
                     UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
-                } else if (menuSettings()) {
-                    openMenuSettings();
+                }
+                case NONE -> {
                 }
             }
         }
     }
 
-    /** Whether a left-click opens the settings of what the Shift menu stands on. */
-    static boolean menuSettings() {
-        return switch (ControllerAim.settings(HOLD_MENU.path())) {
+    /** Ctrl + Shift + right-click is the options page of the tool in use. Inside a group a right-click goes back, also with Ctrl held. */
+    static boolean optionsClick() {
+        return controlHeld() && HOLD_MENU.level() == 0;
+    }
+
+    /** Whether the tool at this place in the Shift menu has quick settings to open now. */
+    static boolean hasSettings(String path) {
+        return switch (ControllerAim.settings(path)) {
             case NONE -> false;
             case PASTE -> WrightsClientState.buildId != null;
-            default -> !HOLD_MENU.selectionLocked();
+            default -> true;
         };
     }
 
+    /** Why no quick settings open there. */
+    static String noSettings(String path) {
+        return ControllerAim.settings(path) == ControllerAim.Settings.PASTE ? "hud.wrights.hold_no_blueprint" : "hud.wrights.hold_no_settings";
+    }
+
     private static void openMenuSettings() {
-        net.minecraft.client.gui.screens.Screen screen = switch (ControllerAim.settings(HOLD_MENU.path())) {
+        net.minecraft.client.gui.screens.Screen screen = quickScreen(HOLD_MENU.path());
+        UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);
+        Minecraft.getInstance().setScreen(screen);
+    }
+
+    /** The quick settings of the tool at a place in the Shift menu, or null when it has none. */
+    @org.jetbrains.annotations.Nullable
+    static net.minecraft.client.gui.screens.Screen quickScreen(String path) {
+        return switch (ControllerAim.settings(path)) {
             case PLACE -> new PlaceTweakScreen();
             case SHAPE -> new ShapeTweakScreen(false);
             case SWAP -> new ShapeTweakScreen(true);
@@ -345,8 +375,6 @@ public final class WrightsInput {
             case DIG -> new MineTweakScreen();
             case NONE -> null;
         };
-        UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);
-        Minecraft.getInstance().setScreen(screen);
     }
 
     @SubscribeEvent
@@ -531,7 +559,8 @@ public final class WrightsInput {
             return;
         }
         // A chest or a machine opens as it does without the controller; no tool starts on it.
-        if (Minecraft.getInstance().screen == null && ControllerAim.click(ControllerAim.restsOver(event.getLevel(), event.getPos()), false,
+        if (Minecraft.getInstance().screen == null && ControllerAim.click(ControllerAim.restsOver(event.getLevel(), event.getPos()),
+                com.wrights.util.KeptBlocks.onlyNeverDug(event.getLevel().getBlockState(event.getPos())),
                 controlHeld(), ControllerAim.running()) == ControllerAim.Click.BLOCK) {
             return;
         }
@@ -704,6 +733,47 @@ public final class WrightsInput {
      */
 
     /**
+     * The pick key saves the copy in hand, wherever the player aims. It is read before the game reads it: the game drops
+     * the key when nothing is within reach, which is where a copy often hangs, and in Creative it would pick a block.
+     */
+    @SubscribeEvent
+    public static void onSaveKey(ClientTickEvent.Pre event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player) || !WrightsClientState.copyUnsaved()) {
+            return;
+        }
+        boolean pressed = false;
+        while (minecraft.options.keyPickItem.consumeClick()) {
+            pressed = true;
+        }
+        if (!pressed) {
+            return;
+        }
+        WrightsHud.wakeKeyHints();
+        if (!com.wrights.WrightsConfig.allowCapture()) {
+            minecraft.player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+        } else if (!BuildModes.refuse(com.wrights.research.ResearchNode.BLUEPRINTS)) {
+            minecraft.setScreen(new CopySaveScreen());
+        }
+    }
+
+    /** The name of the pick key as it is bound, or null when it is bound to nothing. */
+    @org.jetbrains.annotations.Nullable
+    static Component pickKey() {
+        KeyMapping key = Minecraft.getInstance().options.keyPickItem;
+        return key.isUnbound() ? null
+                : key.getKey().equals(InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) ? Component.translatable("hud.wrights.keys_pick")
+                : key.getTranslatedKeyMessage();
+    }
+
+    /** The pick key as {@link #onPickBlock} takes it: only with the controller in the main hand. */
+    @org.jetbrains.annotations.Nullable
+    static Component materialKey() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.getMainHandItem().getItem() instanceof com.wrights.item.ControllerItem ? pickKey() : null;
+    }
+
+    /**
      * Middle mouse / pick-block while the controller is the main-hand tool.
      * Always cancels vanilla creative pick so it cannot replace the controller,
      * then (in Shape / Exchange) sets the aimed block as the material.
@@ -724,10 +794,6 @@ public final class WrightsInput {
         event.setCanceled(true);
         WrightsHud.wakeKeyHints();
         event.setSwingHand(false);
-        if (WrightsClientState.copyUnsaved()) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new BlueprintPayloads.KeepCopy());
-            return;
-        }
         if (WrightsClientState.exchangeToolActive() && com.wrights.WrightsConfig.allowExchange()) {
             pickMaterialBlock(minecraft.player, true);
             return;
@@ -756,8 +822,10 @@ public final class WrightsInput {
         return player.isShiftKeyDown() && controlHeld();
     }
 
+    /** The page of the tool in use, or the front page when it has none. */
     private static void openToolMenu() {
-        Minecraft.getInstance().setScreen(MainMenu.key());
+        String page = ToolClicks.page(HoldMenuTree.inUse(), WrightsClientState.buildId != null);
+        Minecraft.getInstance().setScreen(page == null ? MainMenu.key() : MainMenu.at(page));
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                 new BlueprintPayloads.LibraryRequest(WrightsClientState.libraryGlobal));
     }
@@ -972,7 +1040,7 @@ public final class WrightsInput {
                 || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
         if (shift && control) {
             event.setCanceled(true);
-            if (!HOLD_MENU.isOpen() || HOLD_MENU.level() > 0) {
+            if (!HOLD_MENU.isOpen()) {
                 openHoldMenu(minecraft, true);
             }
             scrollHoldMenu(event.getScrollDeltaY(), true);

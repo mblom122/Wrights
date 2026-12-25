@@ -85,6 +85,14 @@ final class HoldMenuTree {
         return named;
     }
 
+    /** The group the tool in use lies in, itself with it. Empty for a tool that is in none, or alone in it. */
+    static List<HoldMenu.Entry> siblings(List<HoldMenu.Entry> tree) {
+        HoldMenu menu = new HoldMenu(() -> tree);
+        menu.open();
+        List<HoldMenu.Entry> entries = menu.entries();
+        return menu.level() == 0 || entries.size() < 2 ? List.of() : entries;
+    }
+
     static Component name(Supplier<List<HoldMenu.Entry>> tree) {
         HoldMenu menu = new HoldMenu(tree);
         menu.open();

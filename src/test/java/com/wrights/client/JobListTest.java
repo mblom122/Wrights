@@ -29,12 +29,16 @@ class JobListTest {
     }
 
     static JobLine job(int n, Is is, int done) {
+        return job(n, is, done, 0);
+    }
+
+    static JobLine job(int n, Is is, int done, int operations) {
         boolean finished = is == Is.DONE || is == Is.STOPPED || is == Is.UNDONE;
         int wait = is == Is.NO_ITEMS ? BuildJob.WAIT_ITEMS : is == Is.FLOOR ? BuildJob.WAIT_FLOOR : BuildJob.WAIT_NONE;
         int hold = is == Is.PAUSED ? BuildJob.HOLD_MANUAL : is == Is.NO_WRIGHTS ? BuildJob.HOLD_NO_WRIGHTS : BuildJob.HOLD_NONE;
         return new JobLine(id(n), "Job " + n, done, 100, 0, 0, is == Is.PAUSED || is == Is.NO_WRIGHTS, is == Is.SAVING, finished, finished && is != Is.UNDONE, false,
                 is == Is.STOPPED, is == Is.UNDONE, "minecraft:overworld", new BlockPos(1, 2, 3), BlockPos.ZERO, 5, 6, 7, 2, List.of(new UUID(4, n), new UUID(5, n)), 400, hold, wait, 1,
-                BlockPos.ZERO, false, is == Is.QUEUED, 2, 4, "", false, List.of());
+                BlockPos.ZERO, false, is == Is.QUEUED, 2, 4, "", false, List.of(), done, operations);
     }
 
     static void jobs(JobLine... jobs) {

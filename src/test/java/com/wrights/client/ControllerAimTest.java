@@ -32,16 +32,28 @@ class ControllerAimTest {
     void toolsThatWorkWhereYouAimRestOverAChest() {
         for (String path : List.of("dig/quarry", "dig/tunnel", "dig/stairs_down", "dig/stairs_up", "dig/mine_ores", "routines/harvest",
                 "build/shape/circle", "build/place/to_me", "build/place/bridge", "build/place/stairs_up", "build/swap/floor")) {
-            assertTrue(ControllerAim.rests(path, DATA), path);
-            assertFalse(ControllerAim.rests(path, false), path);
+            assertTrue(ControllerAim.rests(path, DATA, false), path);
+            assertFalse(ControllerAim.rests(path, false, false), path);
         }
+    }
+
+    /** A pack can put an ordinary floor among the blocks that are never dug. You build on it as on any other, and Dig and Swap rest. */
+    @Test
+    void buildingGoesOnOverABlockThatIsOnlyNeverDug() {
+        for (String path : List.of("build/shape/sphere", "build/place/to_me", "build/place/bridge", "build/place/stairs_up", "build/copy/use", "build/mirror/blocks", "build/carry/pick_up")) {
+            assertFalse(ControllerAim.rests(path, DATA, true), path);
+        }
+        for (String path : List.of("dig/quarry", "dig/tunnel", "dig/stairs_down", "dig/mine_ores", "routines/harvest", "build/swap/floor")) {
+            assertTrue(ControllerAim.rests(path, DATA, true), path);
+        }
+        assertEquals("This block is protected here", com.wrights.TestLang.text(net.minecraft.network.chat.Component.translatable("hud.wrights.aim_protected")));
     }
 
     @Test
     void theOthersGoOnOverAChest() {
         for (String path : List.of("build/carry/pick_up", "routines/storage", "wrights/link", "jobs", "wrights/info", "dig/scan",
                 "build/copy/corners", "build/copy/box", "build/copy/move", "build/copy/use", "build/mirror/blocks", "build", "")) {
-            assertFalse(ControllerAim.rests(path, DATA), path);
+            assertFalse(ControllerAim.rests(path, DATA, false), path);
         }
     }
 

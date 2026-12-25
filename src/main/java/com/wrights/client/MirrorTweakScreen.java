@@ -19,11 +19,7 @@ public class MirrorTweakScreen extends QuickEditScreen {
     void addRows() {
         boolean blocks = WrightsClientConfig.mirrorBlocks();
         int axes = WrightsClientConfig.MIRROR_AXES.get() & 7;
-        if (WrightsConfig.allowMirrorBlocks() && WrightsConfig.allowMirrorBlueprints()) {
-            choice("menu.wrights.mirror_mode", null,
-                    new Option("menu.wrights.mirror_blocks", blocks, () -> WrightsClientConfig.setMirrorBlocks(true)),
-                    new Option("menu.wrights.mirror_blueprints", !blocks, () -> WrightsClientConfig.setMirrorBlocks(false)));
-        }
+        group();
         if (WrightsConfig.allowMirrorAxes()) {
             choice("menu.wrights.mirror_style", null,
                     new Option("menu.wrights.mirror_style_axis", axes != 0, WrightsClientConfig::setMirrorStyleAxes),

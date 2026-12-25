@@ -74,7 +74,7 @@ public class ShapeTweakScreen extends QuickEditScreen {
                 ? WrightsClientConfig.exchangeForm().plate() && WrightsClientConfig.exchangeEqualSides()
                 : WrightsClientConfig.shapeEqualSides();
         int max = WrightsConfig.maxShapeAxis();
-        tiles(forms());
+        group();
         if (!line) {
             stepper(usesDiameter(kind) ? "screen.wrights.shape_tweak_diameter" : "screen.wrights.shape_tweak_size", 1, max,
                     WrightsClientConfig.SHAPE_SIZE::get, this::setSize);
@@ -128,22 +128,6 @@ public class ShapeTweakScreen extends QuickEditScreen {
                     }),
                     new Option("menu.wrights.on", lock, () -> WrightsClientConfig.setShapeLookLock(true)));
         }
-    }
-
-    private List<Tile> forms() {
-        List<Tile> tiles = new ArrayList<>();
-        if (exchange) {
-            for (Shapes.ExchangeForm form : Shapes.ExchangeForm.exchangeForms()) {
-                tiles.add(new Tile(form.langKey(), HoldMenuTree.icon(form), form == form(), null,
-                        () -> WrightsClientConfig.applyExchangeForm(form.ordinal(), Minecraft.getInstance().player)));
-            }
-        } else {
-            for (Shapes.Kind kind : shapeKindOrder()) {
-                tiles.add(new Tile(kindKey(kind), HoldMenuTree.icon(kind), kind == kind(), null,
-                        () -> WrightsClientConfig.setShapeKind(kind.ordinal())));
-            }
-        }
-        return tiles;
     }
 
     private static Option match(String key, ExchangeFamilies.Match match) {

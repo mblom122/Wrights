@@ -133,19 +133,19 @@ public final class WrightsHud {
                 line = placeStatusLine();
                 sub = ToolClicks.hint();
                 if (WrightsClientConfig.shapeMaterials().isEmpty()) {
-                    note = Component.translatable("hud.wrights.shape_pick_material");
+                    note = materialNote();
                 }
             } else if (WrightsClientState.exchangeToolActive()) {
                 line = exchangeStatusLine();
                 sub = ToolClicks.hint();
                 if (WrightsClientConfig.shapeMaterials().isEmpty()) {
-                    note = Component.translatable("hud.wrights.shape_pick_material");
+                    note = materialNote();
                 }
             } else if (WrightsClientState.shapeToolActive()) {
                 line = shapeStatusLine();
                 sub = ToolClicks.hint();
                 if (WrightsClientConfig.shapeMaterials().isEmpty()) {
-                    note = Component.translatable("hud.wrights.shape_pick_material");
+                    note = materialNote();
                 }
             } else if (WrightsClientState.mirrorToolActive()) {
                 line = mirrorStatusLine();
@@ -161,7 +161,8 @@ public final class WrightsHud {
                 line = WrightsClientState.copyUnsaved() ? Component.translatable("hud.wrights.copy_held", WrightsClientState.blockCount)
                         : Component.translatable("hud.wrights.build", WrightsClientState.buildName);
                 sub = Component.translatable(WrightsClientState.pinned() ? "hud.wrights.copy_place_pinned" : "hud.wrights.copy_place");
-                note = Component.translatable(WrightsClientState.copyUnsaved() ? "hud.wrights.copy_turn_save" : "hud.wrights.rotate_scroll");
+                Component save = WrightsClientState.copyUnsaved() ? WrightsInput.pickKey() : null;
+                note = save == null ? Component.translatable("hud.wrights.rotate_scroll") : Component.translatable("hud.wrights.copy_turn_save", save);
             } else {
                 line = Component.translatable("hud.wrights.build", WrightsClientState.buildName);
                 sub = Component.translatable(WrightsClientState.supplyBound ? "hud.wrights.build_chest" : "hud.wrights.build_inventory");
@@ -344,6 +345,19 @@ public final class WrightsHud {
         }
     }
 
+    /** How to set a material, or null when the pick key does not do it now. */
+    private static Component materialNote() {
+        Component key = WrightsInput.materialKey();
+        return key == null ? null : Component.translatable("hud.wrights.shape_pick_material", key);
+    }
+
+    /** A row for the pick key, as it is bound. None when it does nothing. */
+    private static void pickRow(List<Component[]> rows, Component key, String does) {
+        if (key != null) {
+            rows.add(new Component[] {key, Component.translatable(does)});
+        }
+    }
+
     /** Nothing is added for a line that is not there. */
     private static void addHelp(Minecraft minecraft, List<FormattedCharSequence> help, List<Integer> colors, Component text, int color, int room) {
         if (text != null) {
@@ -405,13 +419,13 @@ public final class WrightsHud {
         }
         if (WrightsClientState.shapeToolActive() || WrightsClientState.exchangeToolActive()
                 || WrightsClientState.placeToolActive()) {
-            keyRow(rows, "hud.wrights.keys_pick", "hud.wrights.keys_pick_do");
+            pickRow(rows, WrightsInput.materialKey(), "hud.wrights.keys_pick_do");
         }
         if (ToolClicks.back() != ToolClicks.Back.NONE) {
             keyRow(rows, "hud.wrights.keys_attack", "hud.wrights.keys_attack_back");
         }
         if (WrightsClientState.copyUnsaved()) {
-            keyRow(rows, "hud.wrights.keys_pick", "hud.wrights.keys_pick_save");
+            pickRow(rows, WrightsInput.pickKey(), "hud.wrights.keys_pick_save");
         }
         rows.add(new Component[] {
                 WrightsInput.MENU.getTranslatedKeyMessage(),

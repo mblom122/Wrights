@@ -35,12 +35,12 @@
   - A lens shows which ore is which. The Metals Lens tells iron, copper and gold apart, then come the Minerals, Gems and Deep Lens. Use a lens once and it stays in for good. Ores you have no lens for are white and say "Unknown signal". You can still scan and mine them.
   - Pick what to look for under Dig and Mine ores, or in the quick menu. Only the kinds you pick are marked.
   - In a world where Scanning is done you get Ore Ping and the Metals Lens. Other ores are white until you fit their lens.
-- **Wrights find ore for you.** Research Survey, put a Survey Module in a wright and put it in a placed Wrightport. Then pick Look for ore under Dig. The ore map is under Dig in the main menu too, and on the port. Wrights fly over the chunks round the port, with a light under them, and the map shows the ores in each one. Each chunk costs 5,000 FE.
-  - Tick the ores you want and press Mine my pick. Only ores you have the lens for have a name. The map is kept right when ores are dug or placed.
+- **Wrights find ore for you.** Research Survey, put a Survey Module in a wright and put it in a placed Wrightport. Then pick Ore survey under Dig. The ore map is under Dig in the main menu too, and on the port. Wrights fly over the chunks round the port, with a light under them, and the map shows the ores in each one. Each chunk costs 5,000 FE.
+  - Tick the ores you want and press Mine selected. Only ores you have the lens for have a name. The map is kept right when ores are dug or placed.
   - The first Survey project reaches 3 by 3 chunks, Standing Order 5 by 5 and Deep Scan 7 by 7. A chunk that is not loaded waits. Nothing is paid for a chunk that was not finished.
   - A **standing order** keeps ores in stock. Choose how many of each, and the port's own wrights mine more when there is less in its chest, or in a linked AE2 or Refined Storage. It looks for more ore by itself and stops at the number. When it waits, it says why. It works while you are in the game, also in creative, where other digging gives nothing. It digs fewer blocks of ores that give several each, such as redstone. If what it digs never reaches the stock, it stops and says so, and Try again starts it once more.
   - The buttons on the ore map, in the order and under Mine ores are larger, and the texts are shorter. When the wrightport has no chest, the order has a button to choose one. In another world than the port, the button says that you must go there first. The order page stays with the port it was opened for, also when you walk past another. Dig a tunnel to each vein is under More settings now, and Mine ores still shows whether it is on.
-  - Ore mined for a standing order gives no experience orbs unless a player is within 8 blocks. Mine my pick and other digging give them as before.
+  - Ore mined for a standing order gives no experience orbs unless a player is within 8 blocks. Mine selected and other digging give them as before.
   - A vein of 12 blocks or more is a rich find, when you have ticked that ore or have it in a standing order there. You are told once for each chunk, and the map marks it.
   - The light under the wright is off when the game's Particles setting is Minimal.
 - Wrights now ask a linked AE2 or Refined Storage network whether it has room before they dig a block. When the network and the chest are full, the block stays, the job waits and says "The network is full". A stack that is not full counts as room too, in a chest and in your inventory. Before, what they dug could end up on the ground and be lost. What a job holds while it waits is saved with the world. If the job ends, you get it, also when you were away.
@@ -82,7 +82,7 @@
   - A job for only some wrights waits when they are away, and says who it waits for.
   - Only you pause a job. One that loses its wrights, because they were taken out or their port was broken, waits and goes on by itself when one can take it. Jobs from older worlds that the game paused for this go on too. A job you took the last wright off stays paused.
   - Two waiting jobs at the same place no longer wait for each other for ever.
-  - Turn on Ask me each time to pick when a job starts. A job that is going has its own choice under Who does it.
+  - Turn on Always ask to pick when a job starts. A job that is going has its own choice under Crew.
   - Wrights without a name now have a short one, so you can tell them apart. Renaming works as before.
   - A job that waits says why and what you can do, such as "Bind a chest to Digger's wrightport" or "Put a Fortune Module in Digger". It looks at the wrights that may go on it.
   - When a digging job is done it also says how many blocks were already gone, so the numbers add up.
@@ -90,14 +90,19 @@
 - **Scanning needs no module any more.** Research Scanning, and Scan and Mine ores are there. It builds on Mining only.
   - The Scanning Module can no longer be made. Take an old one out of your controller by right-clicking the controller with an empty cursor. Then hold the module and right-click to get back what it was made of.
   - Controller Modules is gone from the research map. If you have researched it you keep it. It no longer counts towards the Ranger age, and an age you have opened stays open.
-- **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. It opens on the tool you use, so Shift and scroll goes straight through the shapes when you are on Shape. Scroll to pick, click to go in, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
+- **Hold Shift for the new tool menu.** The tools stand as holograms on platforms over the controller. It opens on the tool you use, so Shift and scroll goes straight through the shapes when you are on Shape. Scroll to pick, left-click to go in, right-click to go back, and let go of Shift to use what is selected. The tools you came from stay in view, and locked ones are grey and say what they need.
   - Shape forms, Exchange forms, Stairs up or down, and capture style can now be picked here too.
   - The menu starts with Wrights, Jobs, Build, Dig and Routines. Build holds Place, Shape, Copy, Swap, Mirror and Move block, in the order you unlock them, and locked tools always come last. Build goes back to the tool you used last.
   - Hold Ctrl+Shift to go straight to Wrights, Jobs, Build, Dig and Routines. Let go of Ctrl and go on from there. Scrolling goes round within a row.
-  - A click on a tool with nothing more inside opens its quick settings. The menu always says what scroll, click, right-click and Ctrl do.
+  - Shift + left-click opens the quick settings of the tool you use, however fast you click, and never hits a block. Scroll to another tool, and a left-click makes that one yours first. A tool without quick settings says so.
+  - The menu always says what scroll, left-click, right-click and Ctrl do with what is marked.
+  - Ctrl + Shift + right-click opens the page of the tool you use. It opened the front page before.
 - **A chest or a machine is left alone by the tools you aim with.** Look at one with Quarry, Tunnel, Stairs, Mine ores, Harvest, Shape, To me, Bridge or Swap: the preview turns grey, a line says why, and nothing starts. Right-click opens the chest as usual. Digging an area with a chest inside it still works, and leaves the chest.
 - **A new front page.** Press B, and the wright on the left is a button to your wrights. Jobs has its own button beside Build and Dig, with the number of jobs that run.
   - Wrights shows who is ready first, with tier, modules and what each one does. Ports nearby lists the wrightports close enough to help you, and the wrights in them. Click a wright for its modules, its jobs, its port and the job it is on.
+  - With no wrights of your own, the page opens on Ports nearby.
+  - Jobs shows how many operations a job took, such as "40 blocks in 6 operations, 17s", and how many it has used so far while it runs. Click the job to see how many blocks each operation took. A job from before this was counted shows no number.
+  - A job that waits for a better wright says how many blocks are left.
   - Who does what, Table, Stock and Link are tabs beside it.
   - Carry is now Move block, under Build in both menus. Aim at a spawner with a tool that leaves it, and the line on the screen says that Move block can lift it, or what you need for that.
   - Routines is new. It holds the work that goes on by itself: Storage, which was under Wrights, and Harvest, which was under Dig. A card for each says in words what it does now, or what to research first. The harvests are listed there, each with a button to pause it.
@@ -111,13 +116,14 @@
 - **A port says which chest it is bound to.** Both port screens always show the chest's name and how far away it is. Without one they say "No chest bound" in yellow, with a Bind button beside it. They also say when the chest is gone, full or can't be reached. Look at a placed port with the Controller in hand to see a line to its chest.
 - The network version is now 13, so the server and every player need this version.
 - **The same clicks in every tool.** Right-click does the next thing, left-click lets go of the last one, and Shift is only the tool menu. The line above the hotbar names the buttons.
-  - Shift + right-click no longer opens quick settings, sets corner 2 or clears an anchor. It opens the tool menu at once, where a click opens the quick settings. On a chest it still opens the chest's settings, and Ctrl + Shift + right-click still opens the tool's page.
+  - Shift + right-click no longer sets corner 2 or clears an anchor. In the tool menu it goes one level back, and at the top it does nothing. On a chest it still opens the chest's settings, and Ctrl + Shift + right-click still opens the tool's page.
   - Left-click lets go of a held spot, then of the anchor, and lets a pinned blueprint or copy follow your aim again. That click never hits a block. With nothing to let go of it is the ordinary click.
   - Left-click stops choosing a chest. A click on something that is no chest says so, and you go on choosing.
 - **Two corners needs no Shift any more.** Right-click corner 1, then right-click corner 2. The line above the hotbar says which one is next, and a held button never sets both.
 - **Copy goes straight on to paste.** When the box is set, with Two corners, Box or Move, it is copied and the copy hangs where you look. Right-click places it, and it stays in hand for the next one.
   - Left-click goes one step back: from paste to the box, then corner 2, then corner 1.
-  - Middle-click saves the copy as a blueprint. Until then it is not in your Blueprints list, and it is gone when you leave the world.
+  - Middle-click opens a small page where you name the copy and save it as a blueprint. It works wherever you aim, also at air, and the line above the hotbar names the key you have bound. Until the copy is saved it is not in your Blueprints list, and it is gone when you leave the world.
+  - Network version 25: the server and every player need this version.
   - A double-click on corner 2 never places anything. The copy has to be there for a moment first.
   - When nothing can be copied, a line says why, and corner 1 stays.
   - The page with name, turning and what to copy no longer opens by itself. Ctrl+Shift+right-click opens it while the box is there.
@@ -127,7 +133,7 @@
   - Research shows the whole map wherever you are. Projects are still started at a lab.
   - Ports shows the ports you carry and the ones you have placed, and the wrights in them, on one page.
 - **New: Learn.** Six short lessons show you one thing at a time while you play: get your first wright, build a bridge, build a shape, copy a building, dig a hole, and fit new parts. A card at the top left says what to do next. Each lesson gives experience the first time. Servers can change how much with `lessonExperiencePercent`, and 0 gives none. A number on Learn tells how many new lessons you can take.
-  - The help pages are under Learn > Look something up, and can be searched.
+  - The help pages are under Learn > Guide, and can be searched.
 - **Docking leaves your view alone.** The game no longer switches to third person when new wrights fly in, and the hangar stays open. The setting Watch docking is gone.
 - **Quick settings have the same look.** Shift+right-click shows what you are editing as a hologram beside its settings. For Shape, To me, Bridge, Stairs, and Exchange it is built from the blocks you chose and changes as you change form, size or materials.
 

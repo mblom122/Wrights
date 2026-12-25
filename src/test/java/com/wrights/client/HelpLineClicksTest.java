@@ -1,0 +1,117 @@
+package com.wrights.client;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.Test;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+/**
+ * Every line on the screen that names a click, with the method that takes that click. A new line without one fails, and
+ * so does one whose method is gone. That the method does what the line says is for the tests of each tool.
+ */
+class HelpLineClicksTest {
+    private static final Map<String, String> TAKES = new LinkedHashMap<>();
+
+    private static void takes(String handlers, String... keys) {
+        for (String key : keys) {
+            TAKES.put("hud.wrights." + key, handlers);
+        }
+    }
+
+    static {
+        takes("WrightsClientState.onCaptureClick", "capture", "capture_second", "box_idle", "box_sub", "move_aim", "move_sub", "shape_open");
+        takes("WrightsClientState.onCaptureClick ToolClicks.letGo", "capture_undo", "copy_it", "box_set", "move_drop");
+        takes("WrightsInput.useBuildClick ToolClicks.letGo", "copy_place", "copy_place_pinned");
+        takes("WrightsInput.useBuildClick", "build_inventory", "build_chest", "bind_explain");
+        takes("WrightsInput.openToolMenu", "pick_blueprint", "manage_explain", "info_explain", "keys_options");
+        takes("WrightsInput.onSaveKey WrightsInput.pickKey", "copy_turn_save");
+        takes("WrightsInput.onPickBlock WrightsInput.materialKey", "shape_pick_material");
+        takes("WrightsInput.pickKey", "keys_pick");
+        takes("WrightsInput.openAimedJob WrightsInput.openToolMenu", "jobs_explain");
+        takes("WrightsInput.onBlock", "link_explain", "link_beam");
+        takes("CarryTool.click", "carry_explain", "carry_drop_explain");
+        takes("MineTool.click", "mine_bind_aim", "mine_ores_scan");
+        takes("WrightsClientState.finishPortChest", "port_chest");
+        takes("WrightsInput.setShapeWorldAnchor", "need_shape_anchor");
+        takes("WrightsInput.useMirrorClick", "need_mirror_anchor");
+        takes("WrightsInput.onHoldMenuClick WrightsInput.openMenuSettings", "keys_shift_use");
+        takes("ToolClicks.letGo", "keys_attack");
+        takes("StorageTool.use", "storage_explain", "storage_hint_tag", "storage_hint_tag_machine", "storage_hint_open", "storage_hint_pick",
+                "storage_hint_fixed", "storage_hint_fixed_settings");
+        takes("StorageTool.use StorageTool.click", "storage_hint_change", "storage_hint_open_remove", "storage_hint_settings", "storage_remove_warn");
+        takes("StorageTool.shiftAim StorageTool.openSettings", "storage_filter_hint", "storage_key_settings");
+        takes("WrightsInput.onHoldMenuClick", "hold_key_right_click", "hold_key_left_click");
+        for (ToolClicks.Back back : ToolClicks.Back.values()) {
+            TAKES.put(back.key(), "ToolClicks.letGo");
+        }
+        for (ToolClicks.Use use : ToolClicks.Use.values()) {
+            TAKES.put(use.key(), switch (use) {
+                case DIG, SCAN, MINE, HARVEST, LOOK -> "MineTool.click";
+                case MIRROR, PLACE, PICK_BLUEPRINT -> "WrightsInput.useMirrorClick";
+                case SWAP -> "WrightsInput.useExchangeClick";
+                case HOLD_SPOT -> "WrightsInput.useShapeClick";
+                case SET_SPOT -> "WrightsInput.setShapeWorldAnchor";
+                case BUILD -> "WrightsInput.useShapeClick WrightsInput.usePlaceClick";
+                case START, STOP -> "WrightsInput.usePlaceClick MineTool.click";
+            });
+        }
+    }
+
+    @Test
+    void everyLineThatNamesAClickHasOneThatTakesIt() throws Exception {
+        JsonObject texts;
+        try (var in = new InputStreamReader(getClass().getResourceAsStream("/assets/wrights/lang/en_us.json"), StandardCharsets.UTF_8)) {
+            texts = JsonParser.parseReader(in).getAsJsonObject();
+        }
+        String code = code();
+        assertTrue(code.contains((char) 0 + "" + (char) "hud.wrights.capture_second".length() + "hud.wrights.capture_second"), "The code was not read");
+        var bare = new TreeSet<String>();
+        for (String key : texts.keySet()) {
+            boolean names = texts.get(key).getAsString().toLowerCase(java.util.Locale.ROOT).contains("click");
+            // A text no code asks for is never on the screen.
+            if (key.startsWith("hud.wrights.") && names && !TAKES.containsKey(key) && code.contains((char) 0 + "" + (char) key.length() + key)) {
+                bare.add(key);
+            }
+        }
+        assertEquals(new TreeSet<>(), bare, "These lines name a click that nothing is known to take");
+    }
+
+    @Test
+    void whatTakesEachClickIsThere() throws Exception {
+        for (var line : TAKES.entrySet()) {
+            for (String handler : line.getValue().split(" ")) {
+                String[] at = handler.split("\\.");
+                Class<?> owner = Class.forName("com.wrights.client." + at[0], false, getClass().getClassLoader());
+                assertTrue(Arrays.stream(owner.getDeclaredMethods()).anyMatch(method -> method.getName().equals(at[1])), line.getKey() + " needs " + handler);
+            }
+        }
+    }
+
+    /** All the compiled classes. Each text in them has its length in front of it. */
+    private static String code() throws Exception {
+        Path classes = Path.of(MainMenu.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        try (var files = Files.walk(classes)) {
+            return files.filter(file -> file.toString().endsWith(".class")).map(file -> {
+                try {
+                    return Files.readString(file, StandardCharsets.ISO_8859_1);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }).collect(Collectors.joining());
+        }
+    }
+}

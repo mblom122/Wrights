@@ -20,8 +20,18 @@ final class HoldMenuHud {
 
     private static String shownLevel = "";
     private static long shownSince;
+    /** How long a line that answers a click stays. */
+    private static final long SAID_MILLIS = 3000L;
+    private static Component said;
+    private static long saidAt;
 
     private HoldMenuHud() {
+    }
+
+    /** Answers a click in the menu with a short line under the title. */
+    static void say(Component text) {
+        said = text;
+        saidAt = Util.getMillis();
     }
 
     static void draw(GuiGraphics graphics, HoldMenu menu) {
@@ -63,10 +73,12 @@ final class HoldMenuHud {
         title(draw, parents, selected < 0 ? null : entries.get(selected), titleY);
         int main = WrightsClientState.currentMainMode();
         // The crew line only matters where a right-click starts a job. Two rows of platforms leave no room for it.
-        if ((main == 0 || main == 4) && entries.size() <= 6) {
+        if (said != null && Util.getMillis() - saidAt < SAID_MILLIS) {
+            draw.centered(said, 240, titleY + 18, 300, 1F, HoloStyle.TEXT);
+        } else if ((main == 0 || main == 4) && entries.size() <= 6) {
             draw.centered(WrightsHud.buildModesCrewLine(), 240, titleY + 18, 300, 0.8F, HoloStyle.MUTED);
         }
-        hints(draw, menu.level(), selected < 0 ? null : entries.get(selected), parents);
+        hints(draw, rows(menu.level(), WrightsInput.optionsClick(), menu.act(WrightsInput::hasSettings)), menu.level());
         graphics.pose().popPose();
         graphics.flush();
     }
@@ -87,6 +99,7 @@ final class HoldMenuHud {
     /** The menu was closed, so its first level fades in next time. */
     static void closed() {
         shownLevel = "";
+        said = null;
     }
 
     private static void platform(HoloDraw draw, HoldMenuLayout.Spot spot, HoldMenu.Entry entry, boolean selected, int index) {
@@ -138,20 +151,35 @@ final class HoldMenuHud {
         path.append(Component.translatable(entry.labelKey()));
     }
 
-    private static void hints(HoloDraw draw, int level, HoldMenu.Entry selected, List<HoldMenu.Level> parents) {
+    /**
+     * What each button does right now, as the ends of the keys of its two texts.
+     *
+     * @param options whether a right-click opens the options page of the tool in use
+     */
+    static List<String[]> rows(int level, boolean options, HoldMenu.Act act) {
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[] {"scroll", level == 0 ? "pick_tool" : "pick"});
-        boolean more = selected != null && !selected.locked() && !selected.children().isEmpty();
-        if (more) {
-            rows.add(new String[] {"click", "more"});
-        } else if (selected != null && WrightsInput.menuSettings()) {
-            rows.add(new String[] {"click", "settings"});
+        String left = switch (act) {
+            case OPEN -> "open";
+            case CHOOSE -> "choose";
+            case SETTINGS -> "settings";
+            case NONE, LOCKED, NO_SETTINGS -> null;
+        };
+        if (left != null) {
+            rows.add(new String[] {"left_click", left});
+        }
+        if (options) {
+            rows.add(new String[] {"right_click", "options"});
         }
         if (level > 0) {
             rows.add(new String[] {"right_click", "back"});
             rows.add(new String[] {"ctrl", "top"});
         }
         rows.add(new String[] {"let_go", "use"});
+        return rows;
+    }
+
+    private static void hints(HoloDraw draw, List<String[]> rows, int level) {
         // Under the lowest button of each level.
         float top = level == 0 ? 186 : level == 1 ? 203 : 212;
         float pitch = Math.min(15F, (268F - top) / rows.size());

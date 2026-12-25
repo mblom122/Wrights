@@ -95,17 +95,31 @@ class QuickEditLayoutTest {
         }
     }
 
+    /** Every stepper: one more is one bar more, as long as there is a bar for each. Zero has none, and a lowest value above zero has one. */
     @Test
-    void theBarGrowsWithTheValueAndIsNeverEmpty() {
-        for (int max : new int[] {9, 12, 64, 512}) {
-            int last = 0;
-            for (int value = 1; value <= max; value++) {
-                int lit = QuickEditLayout.barSegments(value, 1, max, 16);
-                assertTrue(lit >= Math.max(1, last) && lit <= 16, value + " of " + max + " is " + lit);
-                last = lit;
+    void theGaugeShowsAsManyBarsAsTheValue() {
+        assertEquals(0, QuickEditLayout.barSegments(0, 0, 16, 16));
+        assertEquals(1, QuickEditLayout.barSegments(1, 0, 16, 16));
+        assertEquals(7, QuickEditLayout.barSegments(7, 0, 16, 16));
+        assertEquals(16, QuickEditLayout.barSegments(16, 0, 16, 16));
+        for (int min : new int[] {0, 1, 3}) {
+            for (int max : new int[] {min, 9, 12, 16, 17, 32, 33, 64, 256}) {
+                int bars = QuickEditLayout.bars(min, max, 16);
+                assertTrue(bars <= 16 && (max == 0 || bars > 0), min + " to " + max);
+                int last = min == 0 ? 0 : 1;
+                for (int value = min; value <= max; value++) {
+                    int lit = QuickEditLayout.barSegments(value, min, max, 16);
+                    String said = value + " of " + min + " to " + max + " is " + lit;
+                    assertTrue(lit >= last && lit <= bars, said);
+                    assertEquals(value == 0, lit == 0, said);
+                    assertEquals(value == max, lit == bars, said);
+                    if (max - min < 16) {
+                        assertEquals(min == 0 ? value : value - min + 1, lit, said);
+                    }
+                    last = lit;
+                }
+                assertEquals(min == 0 ? 0 : 1, QuickEditLayout.barSegments(min, min, Math.max(max, min + 1), 16));
             }
-            assertEquals(16, last);
         }
-        assertEquals(16, QuickEditLayout.barSegments(1, 1, 1, 16));
     }
 }

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class HarvestListTest {
     private static JobLine job(int n, int done, int total, int wait, boolean finished) {
         return new JobLine(new UUID(9, n), "Mine - Harvest", done, total, 0, 0, false, false, finished, false, false, false, false, "minecraft:overworld",
-                new BlockPos(1, 2, 3), BlockPos.ZERO, 3, 3, 3, 0, List.of(), 0, BuildJob.HOLD_NONE, wait, 1, BlockPos.ZERO, false, false, 1, 4, "", false, List.of());
+                new BlockPos(1, 2, 3), BlockPos.ZERO, 3, 3, 3, 0, List.of(), 0, BuildJob.HOLD_NONE, wait, 1, BlockPos.ZERO, false, false, 1, 4, "", false, List.of(), done, 0);
     }
 
     @AfterEach

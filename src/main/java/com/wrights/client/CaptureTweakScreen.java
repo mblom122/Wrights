@@ -17,15 +17,7 @@ public class CaptureTweakScreen extends QuickEditScreen {
 
     @Override
     void addRows() {
-        tiles(List.of(
-                style(CaptureStyle.CORNERS, "hud.wrights.mode_corners", null),
-                style(CaptureStyle.BOX, "hud.wrights.mode_box", null),
-                style(CaptureStyle.MOVE, "hud.wrights.mode_move", WrightsClientState.hasBox() ? null : "hud.wrights.mode_move_need")));
-    }
-
-    private static Tile style(CaptureStyle style, String key, String lockedKey) {
-        return new Tile(key, icon(style), WrightsClientState.captureStyle == style, lockedKey,
-                () -> WrightsClientState.chooseCaptureStyle(style));
+        group();
     }
 
     /** The same pictures as in the Shift menu. */

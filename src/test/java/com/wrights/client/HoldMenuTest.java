@@ -294,4 +294,98 @@ class HoldMenuTest {
         tree = List.of();
         assertEquals("", menu.path());
     }
+
+    private HoldMenu.Act click() {
+        return menu.click(path -> !path.endsWith("bridge"));
+    }
+
+    /** Shift opens on the tool in use, and a left-click there is its quick settings at once. */
+    @Test
+    void aLeftClickOnTheToolInUseIsItsSettings() {
+        tree = List.of(entry("shape", true, null, entry("circle", false, null), entry("sphere", true, null)));
+        menu.open();
+        assertEquals(HoldMenu.Act.SETTINGS, click());
+        assertEquals("shape/sphere", menu.path());
+        assertEquals(List.of(), picked);
+    }
+
+    /** Another tool is made the one in use first. The next click opens its settings. */
+    @Test
+    void aLeftClickOnAnotherToolChoosesIt() {
+        tree = List.of(entry("shape", true, null, entry("circle", false, null), entry("sphere", true, null)));
+        menu.open();
+        menu.scroll(-1);
+        assertEquals(HoldMenu.Act.CHOOSE, click());
+        assertEquals("shape/circle", menu.path());
+        assertEquals(HoldMenu.Act.SETTINGS, click());
+    }
+
+    @Test
+    void scrollingAwayAndBackIsStillTheToolInUse() {
+        tree = List.of(entry("shape", true, null, entry("circle", false, null), entry("sphere", true, null)));
+        menu.open();
+        menu.scroll(1);
+        menu.scroll(1);
+        assertEquals("shape/sphere", menu.path());
+        assertEquals(HoldMenu.Act.SETTINGS, click());
+    }
+
+    @Test
+    void aLeftClickOpensAGroupAndStandsOnTheToolInUseThere() {
+        menu.openTop();
+        assertEquals(HoldMenu.Act.OPEN, click());
+        assertEquals("build/bridge", menu.path());
+        assertEquals(HoldMenu.Act.NO_SETTINGS, click());
+        assertEquals("build/bridge", menu.path());
+    }
+
+    @Test
+    void aLockedOneAndNothingAtAllDoNothing() {
+        tree = List.of(entry("mirror", true, "locked"));
+        menu.open();
+        assertEquals(HoldMenu.Act.LOCKED, click());
+        tree = List.of(entry("copy", false, null));
+        assertEquals(HoldMenu.Act.NONE, click());
+    }
+
+    /** One level a click, from the innermost to the top, and there it stops. */
+    @Test
+    void aRightClickGoesBackFromEveryLevel() {
+        tree = List.of(entry("build", true, null, entry("shape", true, null, entry("sphere", true, null))));
+        menu.open();
+        assertEquals(2, menu.level());
+        assertTrue(menu.back());
+        assertEquals(HoldMenu.Act.OPEN, menu.act(path -> true));
+        assertTrue(menu.back());
+        assertEquals(0, menu.level());
+        assertFalse(menu.back());
+    }
+
+    /** The menu names what both buttons do with what is marked, and each line has its words. */
+    @Test
+    void theHintsNameBothButtons() {
+        assertEquals("settings", does("left_click", 1, false, HoldMenu.Act.SETTINGS));
+        assertEquals("open", does("left_click", 0, false, HoldMenu.Act.OPEN));
+        assertEquals("choose", does("left_click", 1, false, HoldMenu.Act.CHOOSE));
+        assertEquals(null, does("left_click", 1, false, HoldMenu.Act.NO_SETTINGS));
+        assertEquals("back", does("right_click", 1, false, HoldMenu.Act.OPEN));
+        assertEquals(null, does("right_click", 0, false, HoldMenu.Act.OPEN), "It does nothing at the top");
+        // Ctrl + Shift: the tool's page.
+        assertEquals("options", does("right_click", 0, true, HoldMenu.Act.OPEN));
+        assertEquals("open", does("left_click", 0, true, HoldMenu.Act.OPEN));
+        for (int level = 0; level < 3; level++) {
+            for (HoldMenu.Act act : HoldMenu.Act.values()) {
+                for (boolean options : new boolean[] {false, true}) {
+                    for (String[] row : HoldMenuHud.rows(level, options, act)) {
+                        assertTrue(com.wrights.TestLang.has("hud.wrights.hold_key_" + row[0]), row[0]);
+                        assertTrue(com.wrights.TestLang.has("hud.wrights.hold_do_" + row[1]), row[1]);
+                    }
+                }
+            }
+        }
+    }
+
+    private static String does(String button, int level, boolean options, HoldMenu.Act act) {
+        return HoldMenuHud.rows(level, options, act).stream().filter(row -> row[0].equals(button)).map(row -> row[1]).findFirst().orElse(null);
+    }
 }

@@ -81,7 +81,8 @@ public final class BlueprintNetwork {
         // 22: A player's game is told whether a Beam Link is picked, and can ask to let go of it.
         // 23: The window of a Crystal Grower no longer has a number for the Wrightport beside it.
         // 24: A chest with work waiting is sent with the reason nobody comes.
-        PayloadRegistrar registrar = event.registrar("24");
+        // 25: A copy is saved with a name, and a job is sent with the blocks and operations it has used.
+        PayloadRegistrar registrar = event.registrar("25");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);
@@ -405,7 +406,7 @@ public final class BlueprintNetwork {
 
     private static void keepCopy(BlueprintPayloads.KeepCopy payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> BlueprintActions.keepCopy(player));
+        context.enqueueWork(() -> BlueprintActions.keepCopy(player, payload.name()));
     }
 
     public static void copyHeld(ServerPlayer player, com.wrights.blueprint.BlueprintSessions.Copy copy) {
@@ -1366,7 +1367,9 @@ public final class BlueprintNetwork {
                     com.wrights.WrightsConfig.maxWrightsPerJob(job),
                     jobSourceName(player, job),
                     cellMarks(library, job),
-                    crewHands(player.getServer(), job)));
+                    crewHands(player.getServer(), job),
+                    job.harvests() ? job.harvested() : job.placed(),
+                    job.operations()));
         }
         PacketDistributor.sendToPlayer(player, new CrewPayloads.JobCrews(jobs.stream().filter(job -> !job.finished())
                 .map(job -> new CrewPayloads.JobCrewLine(job.id(), com.wrights.job.CrewRoster.typeOf(library, job), job.crewChoice(), com.wrights.job.CrewRoster.waitingText(player, library, job),

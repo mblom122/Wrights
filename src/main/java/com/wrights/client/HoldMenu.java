@@ -2,6 +2,7 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -25,12 +26,29 @@ final class HoldMenu {
     record Level(List<Entry> entries, int selected) {
     }
 
+    /** What a left-click does with the entry that is marked. A right-click always goes back one level. */
+    enum Act {
+        NONE,
+        /** It cannot be used yet. */
+        LOCKED,
+        /** Shows what is inside it. */
+        OPEN,
+        /** Makes it the tool in use. */
+        CHOOSE,
+        /** It is the tool in use: its quick settings open. */
+        SETTINGS,
+        /** It is the tool in use, and has no quick settings. */
+        NO_SETTINGS
+    }
+
     private final Supplier<List<Entry>> tree;
     /** Ids of the opened entries, outermost first. */
     private final List<String> path = new ArrayList<>();
     /** Id of the selection in the current level, or null for the entry in use. */
     private String pick;
     private boolean open;
+    /** Path of the tool in use. Another one that is marked is chosen before its settings open. */
+    private String chosen = "";
 
     HoldMenu(Supplier<List<Entry>> tree) {
         this.tree = tree;
@@ -46,12 +64,48 @@ final class HoldMenu {
             entries = entries.get(at).children();
             at = inUse(entries);
         }
+        chosen = path();
     }
 
     /** Opens at the first level, or goes out to it. */
     void openTop() {
         reset();
         open = true;
+        chosen = path();
+    }
+
+    /** Whether the selection cannot be used yet. */
+    boolean selectionLocked() {
+        Level level = current();
+        return level.selected() >= 0 && level.entries().get(level.selected()).locked();
+    }
+
+    /** @param settings whether the tool at a path has quick settings */
+    Act act(Predicate<String> settings) {
+        Level level = current();
+        if (level.selected() < 0) {
+            return Act.NONE;
+        }
+        Entry entry = level.entries().get(level.selected());
+        if (entry.locked()) {
+            return Act.LOCKED;
+        }
+        if (!entry.children().isEmpty()) {
+            return Act.OPEN;
+        }
+        String path = path();
+        return !path.equals(chosen) ? Act.CHOOSE : settings.test(path) ? Act.SETTINGS : Act.NO_SETTINGS;
+    }
+
+    /** Takes the step a left-click takes, and says which it was. Opening the settings is left to the caller. */
+    Act click(Predicate<String> settings) {
+        Act act = act(settings);
+        if (act == Act.OPEN) {
+            enter();
+        } else if (act == Act.CHOOSE) {
+            chosen = path();
+        }
+        return act;
     }
 
     /** The ids from the first level to the selection: "build/shape/box". Empty when nothing is selected at the first level. */
@@ -142,13 +196,9 @@ final class HoldMenu {
         }
         path.add(entry.id());
         pick = null;
+        // The tool in use inside it is marked now.
+        chosen = path();
         return true;
-    }
-
-    /** Whether the selection cannot be used yet. */
-    boolean selectionLocked() {
-        Level level = current();
-        return level.selected() >= 0 && level.entries().get(level.selected()).locked();
     }
 
     /** Back to the level above. False at the first level. */

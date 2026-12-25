@@ -20,9 +20,11 @@ import com.wrights.network.BlueprintPayloads.JobLine;
 /** One job: how far it is, the blocks that are left, and the wrights on it. */
 final class JobPage implements MenuPage {
     private static final Area ABOUT = new Area(24, 34, 134, 188);
-    private static final Area MODEL = new Area(28, 38, 126, 70);
+    private static final Area MODEL = new Area(28, 38, 126, 56);
     private static final Area CREW = new Area(166, 50, 184, 172);
     private static final int ROW = 24;
+    /** From one line about the job to the next. */
+    private static final int LINE = 10;
     private static final int RIGHT = 364;
     private static final int RIGHT_W = 92;
 
@@ -91,47 +93,58 @@ final class JobPage implements MenuPage {
         parts.add("model", MODEL, (draw, at, hover) -> {
             float x = at.x() + at.w() / 2F;
             draw.platform(x, at.y() + at.h() - 18, 40, !job.finished(), false);
-            JobText.picture(draw, job, x, at.y() + at.h() - 16, 44, 50, Util.getMillis() % 36_000L / 1000F * QuickEditModel.DEGREES_PER_SECOND);
+            JobText.picture(draw, job, x, at.y() + at.h() - 16, 36, 40, Util.getMillis() % 36_000L / 1000F * QuickEditModel.DEGREES_PER_SECOND);
         });
         int x = ABOUT.x() + 6;
         int w = ABOUT.w() - 12;
-        parts.name(new Area(x, 112, w, 10), job.name(), 1.1F, HoloStyle.TEXT).tip(Component.literal(job.name()));
+        parts.name(new Area(x, 98, w, 10), job.name(), 1.1F, HoloStyle.TEXT).tip(Component.literal(job.name()));
         // Why it waits can take three lines, so that no word is lost or gets too small.
-        int down = JobText.reason(job) == null ? 0 : 14;
-        if (down > 0) {
-            parts.wrapped(new Area(x, 124, w, 24), JobText.state(job), 0.75F, JobText.color(job)).tip(JobText.state(job));
+        int y = JobText.reason(job) == null ? 123 : 137;
+        if (y > 123) {
+            parts.wrapped(new Area(x, 110, w, 24), JobText.state(job), 0.75F, JobText.color(job)).tip(JobText.state(job));
         } else {
-            parts.text(new Area(x, 125, w, 9), JobText.state(job), 0.9F, JobText.color(job)).tip(JobText.state(job));
+            parts.text(new Area(x, 111, w, 9), JobText.state(job), 0.9F, JobText.color(job)).tip(JobText.state(job));
         }
         int percent = JobText.percent(job);
         if (JobText.harvests(job)) {
-            parts.text(new Area(x, 137 + down, w, 9), JobText.crystals(job), 0.9F, HoloStyle.LIGHT_CYAN);
+            parts.text(new Area(x, y, w, 9), JobText.crystals(job), 0.9F, HoloStyle.LIGHT_CYAN);
+            y += LINE + 1;
         } else {
-            parts.add("bar", new Area(x, 137 + down, w, 8), (draw, at, hover) -> {
+            parts.add("bar", new Area(x, y, w, 8), (draw, at, hover) -> {
                 draw.bar(at.x(), at.y(), at.w() - 30, 8, 16, percent / 100F, HoloStyle.CYAN);
                 draw.text(Component.literal(percent + "%"), at.x() + at.w() - 26, at.y(), 26, 0.9F, HoloStyle.TEXT);
             });
-            parts.text(new Area(x, 149 + down, w, 9), Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total())), 0.85F, HoloStyle.LIGHT_CYAN);
+            parts.text(new Area(x, y + LINE + 1, w, 9), Component.translatable("menu.wrights.jobs_done_of", WrightsUi.count(job.done()), WrightsUi.count(job.total())), 0.85F, HoloStyle.LIGHT_CYAN);
+            y += 2 * LINE + 1;
+        }
+        Component operations = JobText.soFar(job);
+        if (operations != null) {
+            parts.add("operations", new Area(x, y, w, 9), (draw, at, hover) -> draw.text(operations, at.x(), at.y(), at.w(), 0.85F, HoloStyle.LIGHT_CYAN));
+            y += LINE;
+        }
+        Component each = JobText.each(job);
+        if (each != null) {
+            parts.text(new Area(x, y, w, 9), each, 0.85F, HoloStyle.LIGHT_CYAN).tip(each);
+            y += LINE;
         }
         String left = WrightsClientState.timeLeft(job);
         Component time = !left.isEmpty() ? Component.translatable("menu.wrights.jobs_left", left)
                 : job.workedTicks() >= 20 ? Component.translatable("history.wrights.took", WrightsClientState.formatSeconds(job.workedTicks() / 20)) : null;
-        int y = 161 + down;
-        if (time != null && down == 0) {
+        if (time != null && JobText.reason(job) == null) {
             parts.text(new Area(x, y, w, 9), time, 0.85F, HoloStyle.LIGHT_CYAN);
-            y += 11;
+            y += LINE;
         }
         parts.text(new Area(x, y, w, 9), Component.translatable("menu.wrights.size", job.sizeX(), job.sizeY(), job.sizeZ()), 0.85F, HoloStyle.MUTED);
-        y += 11;
+        y += LINE;
         // The place shows itself in the world.
-        parts.add("place", new Area(x, y, w, 10), (draw, at, hover) ->
+        parts.add("place", new Area(x, y, w, LINE), (draw, at, hover) ->
                 draw.text(Component.translatable("menu.wrights.jobs_place", JobCrew.at(job.anchor())), at.x(), at.y() + 1, at.w(), 0.85F, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.MUTED))
                 .click(this::mark).tip(Component.translatable("menu.wrights.jobs_mark_tip"));
-        y += 11;
+        y += LINE;
         for (Component line : java.util.Arrays.asList(JobText.source(job), JobText.skipped(job))) {
             if (line != null) {
                 parts.text(new Area(x, y, w, 9), line, 0.85F, HoloStyle.MUTED).tip(line);
-                y += 11;
+                y += LINE;
             }
         }
     }
@@ -267,7 +280,7 @@ final class JobPage implements MenuPage {
             y += 22;
         }
         boolean marked = WrightsClientState.markedJobs.contains(id);
-        parts.button("mark", new Area(RIGHT, y, RIGHT_W, 18), Component.translatable(marked ? "menu.wrights.jobs_marked" : "menu.wrights.jobs_mark"), marked, this::mark)
+        parts.button("mark", new Area(RIGHT, y, RIGHT_W, 20), Component.translatable(marked ? "menu.wrights.jobs_marked" : "menu.wrights.jobs_mark"), marked, this::mark)
                 .tip(Component.translatable("menu.wrights.jobs_mark_tip"));
         y += 22;
         if (JobCrew.visits()) {
@@ -278,9 +291,9 @@ final class JobPage implements MenuPage {
             right(parts, "remove", y, "menu.wrights.jobs_remove", () -> jobs.remove(id)).tip(Component.translatable("menu.wrights.jobs_remove_tip"));
         } else {
             if (!job.saving() && !job.undoing()) {
-                parts.button("less", new Area(RIGHT, y, 18, 18), Component.literal("-"), false, () -> jobs.crew(id, -1)).lock(lock.get()).tip(Component.translatable("menu.wrights.jobs_less_tip"));
-                parts.centered(new Area(RIGHT + 20, y + 5, RIGHT_W - 40, 9), Component.translatable("menu.wrights.jobs_wrights", JobList.crew(job)), 0.9F, HoloStyle.TEXT);
-                parts.button("more", new Area(RIGHT + RIGHT_W - 18, y, 18, 18), Component.literal("+"), false, () -> jobs.crew(id, 1)).lock(lock.get()).tip(Component.translatable("menu.wrights.jobs_more_tip"));
+                parts.button("less", new Area(RIGHT, y, 20, 20), Component.literal("-"), false, () -> jobs.crew(id, -1)).lock(lock.get()).tip(Component.translatable("menu.wrights.jobs_less_tip"));
+                parts.centered(new Area(RIGHT + 21, y + 6, RIGHT_W - 42, 9), Component.translatable("menu.wrights.jobs_wrights", JobList.crew(job)), 0.9F, HoloStyle.TEXT);
+                parts.button("more", new Area(RIGHT + RIGHT_W - 20, y, 20, 20), Component.literal("+"), false, () -> jobs.crew(id, 1)).lock(lock.get()).tip(Component.translatable("menu.wrights.jobs_more_tip"));
                 y += 22;
             }
             blocks(parts, job, RIGHT, y + 2, RIGHT_W, Math.max(1, (208 - y) / 15 - 1));
@@ -288,6 +301,6 @@ final class JobPage implements MenuPage {
     }
 
     private MenuParts.Part right(MenuParts parts, String name, int y, String label, Runnable click) {
-        return parts.button(name, new Area(RIGHT, y, RIGHT_W, 18), Component.translatable(label), label.endsWith("sure"), click).lock(lock.get());
+        return parts.button(name, new Area(RIGHT, y, RIGHT_W, 20), Component.translatable(label), label.endsWith("sure"), click).lock(lock.get());
     }
 }

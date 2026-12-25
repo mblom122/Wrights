@@ -33,7 +33,7 @@ final class ControllerAim {
         REFUSE
     }
 
-    /** The quick settings a left-click opens on the last level of the Shift menu. */
+    /** The quick settings a right-click opens for the tool in use in the Shift menu. */
     enum Settings {
         PLACE, SHAPE, SWAP, MIRROR, COPY, PASTE, BIND, DIG, NONE
     }
@@ -66,15 +66,16 @@ final class ControllerAim {
      *
      * @param path the tool's place in the Shift menu
      * @param data whether the block aimed at {@link #keeps} tools away
+     * @param only whether it does so only by being one that is never dug: then what builds goes on over it
      */
-    static boolean rests(String path, boolean data) {
+    static boolean rests(String path, boolean data, boolean only) {
         return data && (path.startsWith("dig/") && !path.equals("dig/scan") && !path.equals("dig/look_ore") || path.equals("routines/harvest")
-                || path.startsWith("build/shape/") || path.startsWith("build/place/") || path.startsWith("build/swap/"));
+                || path.startsWith("build/swap/") || !only && (path.startsWith("build/shape/") || path.startsWith("build/place/")));
     }
 
     /**
      * @param rests   whether the tool rests over the block aimed at
-     * @param far     whether that block is too far away to be opened
+     * @param far     whether that block is too far away to be opened, or has nothing to open
      * @param keys    whether Ctrl is held: those clicks set anchors and open the tool's page
      * @param running whether Tunnel or Bridge is on, and this click would stop it
      */
@@ -156,7 +157,7 @@ final class ControllerAim {
     /** Whether the tool in use rests over this block. */
     static boolean restsOver(Level level, BlockPos pos) {
         // The block first: most are ordinary ones, and then the tool need not be looked up.
-        return keeps(level, pos) && !choosing() && rests(HoldMenuTree.inUse(), true);
+        return keeps(level, pos) && !choosing() && rests(HoldMenuTree.inUse(), true, KeptBlocks.onlyNeverDug(level.getBlockState(pos)));
     }
 
     /** The block the tool in use rests over, as far off as tools aim, or null. A tool that is on goes on. */
@@ -175,13 +176,16 @@ final class ControllerAim {
         if (!KeptBlocks.special(state)) {
             return Component.translatable("hud.wrights.aim_stored");
         }
+        if (KeptBlocks.onlyNeverDug(state)) {
+            return Component.translatable("hud.wrights.aim_protected");
+        }
         Player player = Minecraft.getInstance().player;
         return Component.translatable(player == null ? "hud.wrights.aim_special" : special(CarryRules.block(level, pos, state) == CarryRules.Refusal.NONE, WrightsConfig.carryEnabled(),
                 Research.has(player, ResearchNode.CARRY), Wrightports.swarm(player).units().stream().anyMatch(CarryActions::able)));
     }
 
     /**
-     * What to say at a block that is never dug.
+     * What to say at a block that is never dug and stores something, such as a spawner.
      *
      * @param liftable   a wright could lift it
      * @param on         the server has Carry on

@@ -106,7 +106,7 @@ final class FrontPage implements MenuPage {
     }
 
     static Component line(Status now, @Nullable String over) {
-        return Component.translatable("menu.wrights.front_" + (over != null ? over : now.held() ? "hint" : "no_controller"));
+        return over == null && now.held() ? Component.empty() : Component.translatable("menu.wrights.front_" + (over != null ? over : "no_controller"));
     }
 
     @Override

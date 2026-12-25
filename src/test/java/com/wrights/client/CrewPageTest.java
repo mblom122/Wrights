@@ -287,4 +287,70 @@ class CrewPageTest {
         assertNull(part(parts, "place/work").click());
         MenuChecks.page(parts.all());
     }
+
+    private boolean nearShows() {
+        MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
+        MenuChecks.page(parts.all());
+        return parts.all().stream().anyMatch(part -> part.id().startsWith("port/"));
+    }
+
+    /** Wrights that are out flying are the port's own all the same: they are in the same list. */
+    @Test
+    void thePageOpensOnYourOwnWrightsWhenYouHaveSome() {
+        wrights(1);
+        ports(unit(7, Loadout.SCOUT));
+        assertFalse(nearShows());
+        // They all leave while the player reads.
+        wrights(0);
+        assertFalse(nearShows());
+    }
+
+    @Test
+    void thePageOpensOnThePortsNearbyWhenYourOwnIsEmpty() {
+        wrights(0);
+        ports(unit(7, Loadout.SCOUT));
+        assertTrue(nearShows());
+        // One comes home while the player reads.
+        wrights(1);
+        assertTrue(nearShows());
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "yours").click().run();
+        assertFalse(nearShows());
+    }
+
+    @Test
+    void withNothingAnywhereItStaysOnYourOwn() {
+        wrights(0);
+        CrewWrights.ports = List::of;
+        assertFalse(nearShows());
+        assertTrue(parts(CrewPage.View.WRIGHTS, JobType.BUILD).all().stream().noneMatch(part -> part.id().startsWith("wright/")));
+    }
+
+    /** The list can come a moment after the page. */
+    @Test
+    void portsThatComeLateAreShownUnlessATabWasClicked() {
+        wrights(0);
+        CrewWrights.ports = List::of;
+        assertFalse(nearShows());
+        ports(unit(7, Loadout.SCOUT));
+        assertTrue(nearShows());
+
+        page = new CrewPage(sent::add, () -> lock);
+        CrewWrights.ports = List::of;
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "yours").click().run();
+        ports(unit(7, Loadout.SCOUT));
+        assertFalse(nearShows());
+    }
+
+    /** After a few seconds the player is reading, and the page stays where it is. */
+    @Test
+    void portsThatComeMuchLaterDoNotTurnThePage() {
+        wrights(0);
+        CrewWrights.ports = List::of;
+        assertFalse(nearShows());
+        for (int i = 0; i < 100; i++) {
+            page.tick();
+        }
+        ports(unit(7, Loadout.SCOUT));
+        assertFalse(nearShows());
+    }
 }

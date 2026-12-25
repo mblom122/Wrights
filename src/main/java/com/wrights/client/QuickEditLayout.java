@@ -77,12 +77,29 @@ record QuickEditLayout(Area left, Area panel, Area view, Area footer, int[] rowT
         return parts;
     }
 
-    /** Lit parts of a value bar. Small values take bigger steps, since most sizes are far below the limit. */
-    static int barSegments(int value, int min, int max, int segments) {
+    /** How many bars a gauge has: one for each step, or all there is room for when the range is longer. */
+    static int bars(int min, int max, int most) {
+        return Math.min(most, min > 0 ? max - min + 1 : max - min);
+    }
+
+    /**
+     * Lit bars of a gauge. Zero has none and a lowest value above zero has one; from there each step is a bar. In a range
+     * longer than the bars small values take bigger steps, since most sizes are far below the limit, and only the
+     * highest value lights them all.
+     */
+    static int barSegments(int value, int min, int max, int most) {
+        int bars = bars(min, max, most);
+        int first = min > 0 ? 1 : 0;
         if (value >= max) {
-            return segments;
+            return bars;
         }
-        double part = Math.log(value - min + 2) / Math.log(max - min + 2);
-        return Math.max(1, Math.min(segments, (int) Math.round(part * segments)));
+        if (value <= min) {
+            return first;
+        }
+        if (max - min + first <= most) {
+            return value - min + first;
+        }
+        double part = Math.log(value - min + 1) / Math.log(max - min + 1);
+        return Math.max(1, Math.min(bars - 1, first + (int) Math.round(part * (bars - first))));
     }
 }

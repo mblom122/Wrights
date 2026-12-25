@@ -37,6 +37,8 @@ import com.wrights.blueprint.BlueprintSessions;
 import com.wrights.blueprint.MineLaunch;
 import com.wrights.blueprint.MirrorLaunch;
 import com.wrights.blueprint.OreScan;
+import com.wrights.blueprint.Shapes;
+import com.wrights.blueprint.ShapeLaunch;
 import com.wrights.item.ControllerModules;
 import com.wrights.item.ModItems;
 import com.wrights.network.BlueprintPayloads;
@@ -725,6 +727,84 @@ public final class WrightsGameTestsKept {
         }
         site.check(site.is(0, Blocks.CHEST) && site.container(0).countItem(Items.DIAMOND) == 5 && site.is(1, Blocks.CHEST), "A chest is gone");
         site.check(site.is(2, Blocks.BUDDING_AMETHYST) && site.is(3, Blocks.STONE), "The wrong block was replaced");
+        helper.succeed();
+    }
+
+    /** Works on the player's one job until it is done. */
+    private static BuildJob finish(Site site) {
+        SchematicLibrary library = SchematicLibrary.get(site.level.getServer());
+        BuildJob job = library.jobsFor(site.player.getUUID()).stream().reduce((first, last) -> last).orElse(null);
+        site.check(job != null, "Nothing started");
+        for (int i = 0; i < 60 && !job.finished(); i++) {
+            WrightsGameTestsMeasure.online(site.player, true);
+            try {
+                ShapeJobs.tickShape(site.level.getServer(), library, job);
+            } finally {
+                WrightsGameTestsMeasure.online(site.player, false);
+            }
+        }
+        site.check(job.finished(), "The job goes on: placed " + job.placed() + ", left " + job.left() + ", skipped " + job.skipped() + ", wait " + job.waitKind()
+                + ", at " + job.cursor() + " of " + job.total() + ", queued " + job.queued() + ", paused " + job.paused() + ", instant " + JobManager.instant(site.player));
+        return job;
+    }
+
+    private static int stones(Site site) {
+        int stones = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(site.at.offset(-1, -3, -1), site.at.offset(5, 5, 5))) {
+            stones += site.level.getBlockState(pos).is(Blocks.STONE) ? 1 : 0;
+        }
+        return stones;
+    }
+
+    private static void sphere(Site site, boolean pinned, boolean voids) {
+        ShapeLaunch.place(site.player, new BlueprintPayloads.ShapePlace(site.at.offset(1, 0, 1), Direction.UP.get3DDataValue(), false, false, BlockPos.ZERO,
+                Shapes.Kind.SPHERE.ordinal(), 3, 3, 3, 0, 0, Shapes.PIVOT_CENTER, false, voids, true, pinned, 0, 1, "minecraft:stone",
+                com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, false, "", false, 1, false, false));
+    }
+
+    /** A floor that is only never dug is built on like any other. A shape through it leaves it, and counts what it left. */
+    @GameTest(template = "test_empty")
+    public static void youBuildOnAFloorThatIsNeverDug(GameTestHelper helper) {
+        int[][] built = new int[2][3];
+        int turn = 0;
+        for (Block floor : List.of(Blocks.DIRT, Blocks.REINFORCED_DEEPSLATE)) {
+            Site site = new Site(helper);
+            Runnable lay = () -> {
+                for (BlockPos pos : BlockPos.betweenClosed(site.at.offset(-1, -3, -1), site.at.offset(5, 5, 5))) {
+                    boolean low = pos.getY() == site.at.getY() && pos.getX() >= site.at.getX() && pos.getX() < site.at.getX() + 3
+                            && pos.getZ() >= site.at.getZ() && pos.getZ() < site.at.getZ() + 3;
+                    site.level.setBlockAndUpdate(pos, (low ? floor : Blocks.AIR).defaultBlockState());
+                }
+            };
+            lay.run();
+            sphere(site, false, false);
+            built[turn][0] = finish(site).left();
+            built[turn][1] = stones(site);
+            for (int x = 0; x < 3; x++) {
+                site.check(site.is(x, floor), "The floor under the ball is gone: " + floor);
+            }
+            lay.run();
+            sphere(site, true, true);
+            BuildJob through = finish(site);
+            built[turn][2] = stones(site);
+            if (turn == 1) {
+                site.check(site.is(0, floor) && site.is(1, floor) && site.is(2, floor), "The shape took the floor it goes through");
+                site.check(through.left() > 0 && built[0][2] - built[1][2] == through.left(), "Left " + through.left() + ", but " + (built[0][2] - built[1][2]) + " are missing");
+            }
+            lay.run();
+            ShapeLaunch.placeCells(site.player, new BlueprintPayloads.PlaceCells(List.of(site.at.east(2), site.at.east(3), site.at.east(4)), false, true, 0, 1,
+                    "minecraft:stone", com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, "Bridge", 1, false, true));
+            site.work();
+            site.check(site.is(2, floor) && site.is(3, Blocks.STONE) && site.is(4, Blocks.STONE), "No bridge out from " + floor);
+            turn++;
+        }
+        helper.assertTrue(built[0][0] == built[1][0] && built[0][1] == built[1][1] && built[0][1] > 7,
+                "A ball on dirt has " + built[0][1] + " blocks, on the other floor " + built[1][1]);
+        helper.assertTrue(KeptBlocks.onlyNeverDug(Blocks.REINFORCED_DEEPSLATE.defaultBlockState()) && KeptBlocks.onlyNeverDug(Blocks.BUDDING_AMETHYST.defaultBlockState()),
+                "A block that stores nothing stops what builds");
+        for (Block block : List.of(Blocks.CHEST, Blocks.SPAWNER, Blocks.SUSPICIOUS_SAND, Blocks.STONE, Blocks.OAK_SIGN)) {
+            helper.assertFalse(KeptBlocks.onlyNeverDug(block.defaultBlockState()), block + " counts as one that is only never dug");
+        }
         helper.succeed();
     }
 

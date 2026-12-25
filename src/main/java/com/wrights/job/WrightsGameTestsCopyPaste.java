@@ -294,11 +294,11 @@ public final class WrightsGameTestsCopyPaste {
         copier.copyBoth();
         helper.runAfterDelay(5, () -> {
             copier.copyInHand();
-            BlueprintActions.keepCopy(copier.player);
-            BlueprintActions.keepCopy(copier.player);
+            BlueprintActions.keepCopy(copier.player, "My tower");
+            BlueprintActions.keepCopy(copier.player, "My tower");
             copier.check(copier.blueprints().size() == 1, "Saved " + copier.blueprints().size() + " times");
             Schematic saved = copier.blueprints().get(0);
-            copier.check(saved.blockCount() == 2 && !saved.name().isBlank(), "Saved " + saved.name() + " with " + saved.blockCount());
+            copier.check(saved.blockCount() == 2 && saved.name().equals("My tower"), "Saved " + saved.name() + " with " + saved.blockCount());
             copier.copyInHand();
             copier.paste();
             helper.runAfterDelay(20, () -> {
@@ -308,6 +308,31 @@ public final class WrightsGameTestsCopyPaste {
                 copier.check(copier.blueprints().size() == 1, "Going back took the blueprint");
                 copier.done();
             });
+        });
+    }
+
+    /** The hologram is the same one after the save. An empty name keeps the copy's own, and a taken one gets a number. */
+    @GameTest(template = "test_empty")
+    public static void aSavedCopyKeepsItsHologramAndGetsAFreeName(GameTestHelper helper) {
+        Copier copier = new Copier(helper);
+        // Tests beside this one save theirs in the same library.
+        copier.session().setName("Own " + copier.player.getUUID().toString().substring(0, 8));
+        copier.copyBoth();
+        String[] first = new String[1];
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            UUID id = copier.session().buildId();
+            String own = copier.session().draft().name();
+            BlueprintActions.keepCopy(copier.player, "  ");
+            copier.check(copier.blueprints().size() == 1 && !own.isBlank() && copier.blueprints().get(0).name().equals(own), "An empty name did not keep " + own);
+            copier.check(id.equals(copier.session().buildId()), "The hologram is another one");
+            first[0] = copier.blueprints().get(0).name();
+            BlueprintActions.copyBack(copier.player);
+            copier.copy();
+        }).thenExecuteAfter(5, () -> {
+            copier.copyInHand();
+            BlueprintActions.keepCopy(copier.player, first[0]);
+            copier.check(copier.blueprints().stream().map(Schematic::name).distinct().count() == 2, "Two blueprints have one name");
+            copier.done();
         });
     }
 

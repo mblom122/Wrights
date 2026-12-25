@@ -26,12 +26,7 @@ public class MineTweakScreen extends QuickEditScreen {
     @Override
     void addRows() {
         int style = MineTool.style();
-        List<Tile> modes = new ArrayList<>();
-        for (int mode : MineTool.ORDER) {
-            modes.add(new Tile(MineTool.styleKey(mode), HoldMenuTree.icon(mode), style == mode,
-                    MineTool.oreStyle(mode) ? MineTool.oresLockedKey() : mode == MineTool.LOOK ? BuildModes.lockedKey(com.wrights.research.ResearchNode.SURVEY) : null, () -> MineTool.choose(mode)));
-        }
-        tiles(modes);
+        group();
         switch (style) {
             case MineTool.TUNNEL -> {
                 stepper("menu.wrights.mine_width", 1, 9, WrightsClientConfig::digWidth, WrightsClientConfig::setDigWidth);
@@ -143,6 +138,6 @@ public class MineTweakScreen extends QuickEditScreen {
             default -> Component.translatable("menu.wrights.size",
                     WrightsClientConfig.mineWidth(), WrightsClientConfig.mineHeight(), WrightsClientConfig.mineDepth());
         };
-        return new Subject(path("hud.wrights.hold_dig"), Component.translatable(MineTool.styleKey()), HoldMenuTree.icon(style), size, null);
+        return new Subject(path(style == MineTool.HARVEST ? "hud.wrights.main_routines" : "hud.wrights.hold_dig"), Component.translatable(MineTool.styleKey()), HoldMenuTree.icon(style), size, null);
     }
 }

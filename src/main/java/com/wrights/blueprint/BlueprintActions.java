@@ -545,11 +545,11 @@ public final class BlueprintActions {
         BlueprintNetwork.syncCapture(player);
     }
 
-    /** Saves the copy in hand as a blueprint. It stays in hand. */
-    public static void keepCopy(ServerPlayer player) {
+    /** Saves the copy in hand as a blueprint with this name, or its own when that is empty. It stays in hand. */
+    public static void keepCopy(ServerPlayer player, String name) {
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         if (session.draft() != null) {
-            keepCopy(player, session.draft());
+            keepCopy(player, name.isBlank() ? session.draft() : session.draft().withName(cleanName(name)));
         }
     }
 
