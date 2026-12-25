@@ -532,8 +532,12 @@ public final class WrightHomes {
     public record Port(BlockPos pos, net.minecraft.network.chat.Component name, Swarm swarm) {
     }
 
-    /** The wrights of a player's worn port and of the ports near them, the energy in those ports, and the placed ones by themselves. */
-    public record Nearby(List<Swarm.Unit> units, long energy, long capacity, List<Port> ports) {
+    /**
+     * The wrights of a player's worn port and of the ports near them, the energy in those ports, and the placed ones by themselves.
+     *
+     * @param unpowered those with no power to work with
+     */
+    public record Nearby(List<Swarm.Unit> units, long energy, long capacity, List<Port> ports, java.util.Set<UUID> unpowered) {
         /** -1 without a port. */
         public int energyPercent() {
             return capacity <= 0 ? -1 : (int) Math.min(100, energy * 100 / capacity);
@@ -542,6 +546,8 @@ public final class WrightHomes {
 
     public static Nearby nearby(Player player) {
         List<Swarm.Unit> units = new ArrayList<>(Wrightports.swarm(player).units());
+        java.util.Set<UUID> unpowered = new java.util.HashSet<>();
+        units.stream().filter(unit -> com.wrights.energy.WrightPower.lacks(player, null, unit)).forEach(unit -> unpowered.add(unit.id()));
         net.minecraft.world.item.ItemStack worn = Wrightports.worn(player);
         long energy = worn.isEmpty() ? 0 : com.wrights.energy.PortEnergy.itemStored(worn);
         long capacity = worn.isEmpty() ? 0 : com.wrights.energy.PortEnergy.itemCapacity(worn);
@@ -560,7 +566,9 @@ public final class WrightHomes {
                     // The same box as countUnits.
                     if (entity instanceof WrightportBlockEntity port && ownedBy(port, player) && Math.abs(pos.getX() - center.getX()) <= BLOCK_RANGE
                             && Math.abs(pos.getY() - center.getY()) <= 8 && Math.abs(pos.getZ() - center.getZ()) <= BLOCK_RANGE) {
-                        units.addAll(port.swarm().units());
+                        List<Swarm.Unit> inside = port.swarm().units();
+                        units.addAll(inside);
+                        inside.stream().filter(unit -> com.wrights.energy.WrightPower.lacks(player, port, unit)).forEach(unit -> unpowered.add(unit.id()));
                         ports.add(new Port(pos, port.title(), port.swarm()));
                         energy += port.energyStored();
                         capacity += port.energyCapacity();
@@ -569,7 +577,7 @@ public final class WrightHomes {
             }
         }
         ports.sort(java.util.Comparator.comparingDouble(port -> port.pos().distSqr(center)));
-        return new Nearby(List.copyOf(units), energy, capacity, List.copyOf(ports));
+        return new Nearby(List.copyOf(units), energy, capacity, List.copyOf(ports), java.util.Set.copyOf(unpowered));
     }
 
     /** Wrights in the worn port and in placed wrightports within {@link #BLOCK_RANGE}, kept when {@code include} says so. */

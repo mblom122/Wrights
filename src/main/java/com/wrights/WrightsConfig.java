@@ -806,6 +806,12 @@ public final class WrightsConfig {
         return read(ENERGY, true) ? read(ENERGY_PLACE, 75) : 0;
     }
 
+    /** Forge Energy for the cheapest thing a wright does with a block. */
+    public static int leastEnergy() {
+        return !read(ENERGY, true) ? 0
+                : Math.min(Math.min(read(ENERGY_PLACE, 75), read(ENERGY_EXCHANGE, ENERGY_EXCHANGE.getDefault())), Math.min(read(ENERGY_MINE, 200), read(ENERGY_VOID, 100)));
+    }
+
     public static int portEnergyCapacity() {
         return read(PORT_ENERGY, 1_000_000);
     }

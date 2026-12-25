@@ -23,7 +23,9 @@ enum WrightStatus {
     /** At the Advanced Assembler, or on its way home from there. */
     UPGRADING(HoloStyle.CYAN),
     /** At home, but it lacks parts and cannot work. */
-    NOT_WHOLE(0xFFFFA62B);
+    NOT_WHOLE(0xFFFFA62B),
+    /** At home and whole, but there is no power for it to work with. */
+    NO_POWER(0xFFFFA62B);
 
     private final int color;
 
@@ -37,7 +39,7 @@ enum WrightStatus {
 
     /** It is not in its port, so nothing can be done with it. */
     boolean out() {
-        return this != READY && this != NOT_WHOLE;
+        return this != READY && this != NOT_WHOLE && this != NO_POWER;
     }
 
     Component text() {
@@ -58,10 +60,10 @@ enum WrightStatus {
         return digs ? DIGGING : BUILDING;
     }
 
-    /** What it does now. One that is on its way out, or waits in its port for its turn on a job, is not ready. */
-    static WrightStatus of(com.wrights.drone.Swarm.Unit unit) {
+    /** What it does now. One that is on its way out, or waits in its port for its turn on a job, is not ready, and neither is one without power. */
+    static WrightStatus of(com.wrights.drone.Swarm.Unit unit, boolean powered) {
         WrightStatus status = of(unit.id(), unit.parts().complete());
-        return status == READY && JobCrew.jobOf(unit.id()) != null ? WAITING : status;
+        return status != READY ? status : JobCrew.jobOf(unit.id()) != null ? WAITING : powered ? READY : NO_POWER;
     }
 
     /** As the server last told. @param complete it has all its parts */

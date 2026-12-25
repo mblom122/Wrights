@@ -48,6 +48,12 @@ final class CrewWrights {
         return game == null || game.player == null ? List.of() : WrightHomes.nearby(game.player).ports();
     };
 
+    /** Those of them that have no power to work with. Swapped in tests. */
+    static Supplier<java.util.Set<UUID>> unpowered = () -> {
+        Minecraft game = Minecraft.getInstance();
+        return game == null || game.player == null ? java.util.Set.of() : SteadyPower.of(WrightHomes.nearby(game.player));
+    };
+
     /** The places for modules the player sees on a wright, with what is in them. Swapped in tests. */
     static java.util.function.Function<Swarm.Unit, List<WrightModuleRow.Place>> modules = unit -> {
         Minecraft game = Minecraft.getInstance();

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FrontPageTest {
     private final List<String> went = new ArrayList<>();
-    private Status status = new Status(true, new CrewCount(1, 5, 0), 84, 3, 2, new Job(Component.literal("House"), 42, "2m"));
+    private Status status = new Status(true, new CrewCount(1, 5, 0, 0), 84, 3, 2, new Job(Component.literal("House"), 42, "2m"));
     private List<HoldMenu.Entry> tools = List.of(tool("build", null), tool("wrights", null), tool("dig", null), tool("routines", null));
     private int news;
     private final FrontPage page = new FrontPage(() -> status, () -> tools, () -> news, went::add);
@@ -44,7 +44,7 @@ class FrontPageTest {
     @Test
     void everythingIsInTheWindowAndNothingLiesOnAnother() {
         MenuChecks.page(parts().all());
-        status = new Status(false, new CrewCount(0, 0, 0), -1, 0, 0, null);
+        status = new Status(false, new CrewCount(0, 0, 0, 0), -1, 0, 0, null);
         MenuChecks.page(parts().all());
         tools = List.of(tool("wrights", null));
         MenuChecks.page(parts().all());
@@ -97,7 +97,7 @@ class FrontPageTest {
     @Test
     void theNumberOfJobsThatRunIsOnJobs() {
         assertFalse(part(parts(), "jobs_running").live());
-        status = new Status(true, new CrewCount(6, 0, 0), 84, 3, 0, null);
+        status = new Status(true, new CrewCount(6, 0, 0, 0), 84, 3, 0, null);
         assertTrue(parts().all().stream().noneMatch(part -> part.id().equals("jobs_running")));
     }
 
@@ -109,15 +109,15 @@ class FrontPageTest {
 
     @Test
     void theTextTellsHowManyJobsWait() {
-        assertEquals("menu.wrights.front_idle", key(FrontPage.idle(new Status(true, new CrewCount(6, 0, 0), -1, 0, 0, null))));
-        assertEquals("3 jobs are waiting", com.wrights.TestLang.text(FrontPage.idle(new Status(true, new CrewCount(6, 0, 0), -1, 0, 0, null, 3))));
-        assertEquals("1 job is waiting", com.wrights.TestLang.text(FrontPage.idle(new Status(true, new CrewCount(6, 0, 0), -1, 0, 0, null, 1))));
+        assertEquals("menu.wrights.front_idle", key(FrontPage.idle(new Status(true, new CrewCount(6, 0, 0, 0), -1, 0, 0, null))));
+        assertEquals("3 jobs are waiting", com.wrights.TestLang.text(FrontPage.idle(new Status(true, new CrewCount(6, 0, 0, 0), -1, 0, 0, null, 3))));
+        assertEquals("1 job is waiting", com.wrights.TestLang.text(FrontPage.idle(new Status(true, new CrewCount(6, 0, 0, 0), -1, 0, 0, null, 1))));
     }
 
     @Test
     void energyIsShownOnlyWhenThereIsAPort() {
         assertEquals("menu.wrights.front_energy", key(page.corner()));
-        status = new Status(true, new CrewCount(0, 0, 0), -1, 0, 0, null);
+        status = new Status(true, new CrewCount(0, 0, 0, 0), -1, 0, 0, null);
         assertNull(page.corner());
     }
 
@@ -128,7 +128,7 @@ class FrontPageTest {
         for (String id : List.of("wrights", "jobs", "build", "dig", "routines")) {
             assertTrue(com.wrights.TestLang.has("menu.wrights.front_" + id), id);
         }
-        assertEquals("menu.wrights.front_no_controller", key(FrontPage.line(new Status(false, new CrewCount(1, 0, 0), 50, 1, 0, null), null)));
+        assertEquals("menu.wrights.front_no_controller", key(FrontPage.line(new Status(false, new CrewCount(1, 0, 0, 0), 50, 1, 0, null), null)));
     }
 
     @Test

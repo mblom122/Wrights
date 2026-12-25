@@ -278,6 +278,7 @@
 
 ### Fixes
 
+- **"Ready" means that a wright can go now.** Before, wrights in a port without power were counted as ready too. Now the pages say for example "3 ready, 1 at work, 1 without power", and the wright itself says "No power".
 - **Nothing is lost when your inventory is full in Creative.** Before, wrights you took out of a port were gone, with their names and modules. Now those with no room stay in the port, and you are told why. The same went for modules, fuel and upgrades taken out of a personal port with Shift, written blueprints and folders, blocks an undo pays back and empty buckets: they now fall at your feet, as in Survival. Shards from a harvest stay with the job until there is room.
 - With a full inventory you can swap a wright's module with one from a storage chest. The old module goes into the chest the new one came from.
 - The help lines over the hotbar are no longer cut on a small screen: a long line goes on below. "Changed to …" and the Ctrl help no longer run in behind the hotbar.

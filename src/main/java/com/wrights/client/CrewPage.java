@@ -223,8 +223,8 @@ final class CrewPage implements MenuPage {
 
     // ------------------------------------------------------------------ the wrights
 
-    /** @param port where it lives, or null for the port the player wears */
-    private record Row(Swarm.Unit unit, Component name, @Nullable BlockPos port) {
+    /** @param port where it lives, or null for the port the player wears, @param powered it has power to work with */
+    private record Row(Swarm.Unit unit, Component name, @Nullable BlockPos port, boolean powered) {
         UUID id() {
             return unit.id();
         }
@@ -239,7 +239,7 @@ final class CrewPage implements MenuPage {
         }
 
         WrightStatus status() {
-            return WrightStatus.of(unit);
+            return WrightStatus.of(unit, powered);
         }
 
         /** One word, and the job when it has one. */
@@ -250,26 +250,28 @@ final class CrewPage implements MenuPage {
     }
 
     /** The ready ones first. */
-    private static List<Row> rows(Swarm swarm, @Nullable BlockPos port) {
+    private static List<Row> rows(Swarm swarm, @Nullable BlockPos port, java.util.Set<UUID> unpowered) {
         List<Row> rows = new ArrayList<>();
         for (int i = 0; i < swarm.units().size(); i++) {
             Swarm.Unit unit = swarm.units().get(i);
-            rows.add(new Row(unit, unit.title(i + 1), port));
+            rows.add(new Row(unit, unit.title(i + 1), port, !unpowered.contains(unit.id())));
         }
         rows.sort(Comparator.comparing(row -> row.status() != WrightStatus.READY));
         return rows;
     }
 
     private void wrights(MenuParts parts) {
-        List<Row> yours = rows(JobCrew.worn.get(), null);
+        java.util.Set<UUID> unpowered = CrewWrights.unpowered.get();
+        List<Row> yours = rows(JobCrew.worn.get(), null, unpowered);
         List<WrightHomes.Port> ports = CrewWrights.ports.get();
         List<Row> theirs = new ArrayList<>();
-        ports.forEach(port -> theirs.addAll(rows(port.swarm(), port.pos())));
+        ports.forEach(port -> theirs.addAll(rows(port.swarm(), port.pos(), unpowered)));
         parts.button("yours", new Area(24, 34, 112, 17), Component.translatable("menu.wrights.wrights_yours", yours.size()), !near, () -> look(false)).tip(Component.translatable("menu.wrights.wrights_yours_tip"));
         parts.button("near", new Area(138, 34, 112, 17), Component.translatable("menu.wrights.wrights_near", ports.size()), near, () -> look(true)).tip(Component.translatable("menu.wrights.wrights_near_tip"));
         List<Row> shown = near ? theirs : yours;
         if (!shown.isEmpty()) {
-            parts.text(new Area(266, 39, 190, 9), CrewCount.of(shown.stream().map(Row::unit).toList()).text(), 0.9F, HoloStyle.LIGHT_CYAN);
+            CrewCount count = CrewCount.of(shown.stream().map(Row::unit).toList(), unpowered);
+            parts.text(new Area(266, 39, 190, 9), count.text(), 0.9F, HoloStyle.LIGHT_CYAN).tip(count.full());
         }
         if (near ? ports.isEmpty() : yours.isEmpty()) {
             parts.wrapped(new Area(LIST.x() + 10, 110, LIST.w() - 20, 40), Component.translatable(near ? "menu.wrights.wrights_none_near" : "menu.wrights.wrights_none_worn"), 1F, HoloStyle.MUTED);

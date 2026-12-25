@@ -481,7 +481,7 @@ public final class PortEnergy {
         }
     }
 
-    private static int available(ServerPlayer player) {
+    static int available(Player player) {
         int rate = WrightsConfig.personalEnergyRate();
         int remaining = pullInventory(player.getInventory(), rate, true);
         remaining = pullCurios(player, remaining, true);
@@ -504,7 +504,7 @@ public final class PortEnergy {
         return left;
     }
 
-    private static int pullCurios(ServerPlayer player, int need, boolean simulate) {
+    private static int pullCurios(Player player, int need, boolean simulate) {
         ICuriosItemHandler handler = CuriosApi.getCuriosInventory(player).orElse(null);
         if (handler == null) {
             return need;

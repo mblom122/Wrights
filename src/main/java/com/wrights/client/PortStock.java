@@ -7,11 +7,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.AssemblyTransfers;
 import com.wrights.drone.CraftDeliveries.Hangar;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
+import com.wrights.energy.WrightPower;
 import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
@@ -27,7 +29,7 @@ final class PortStock {
     static List<HangarView.Wright> wrights(Swarm swarm, Hangar home) {
         List<HangarView.Wright> out = new ArrayList<>();
         for (Swarm.Unit unit : swarm.units()) {
-            out.add(new HangarView.Wright(unit.id(), unit.name(), unit.parts(), WrightStatus.of(unit.id(), unit.parts().complete()), null, places(unit, home)));
+            out.add(new HangarView.Wright(unit.id(), unit.name(), unit.parts(), status(unit, home), null, places(unit, home)));
         }
         AssemblyTransfers.AwayList away = AwayWrights.of(home);
         if (away != null) {
@@ -42,6 +44,17 @@ final class PortStock {
             }
         }
         return out;
+    }
+
+    private static WrightStatus status(Swarm.Unit unit, Hangar home) {
+        WrightStatus status = WrightStatus.of(unit.id(), unit.parts().complete());
+        var player = Minecraft.getInstance().player;
+        if (status != WrightStatus.READY || player == null) {
+            return status;
+        }
+        var port = home.placed() && player.level().dimension().equals(home.dimension()) && player.level().getBlockEntity(home.pos()) instanceof WrightportBlockEntity at ? at : null;
+        boolean lacks = (!home.placed() || port != null) && WrightPower.lacks(player, port, unit);
+        return SteadyPower.lacks(unit.id(), lacks) ? WrightStatus.NO_POWER : status;
     }
 
     private static List<WrightModuleRow.Place> places(Swarm.Unit unit, Hangar home) {

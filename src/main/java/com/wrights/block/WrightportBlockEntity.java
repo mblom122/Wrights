@@ -60,6 +60,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     private final PortEnergy.Buffer energy = new PortEnergy.Buffer(this::setChanged);
     /** Gauge the client last heard about. Server-only, not saved. */
     private int syncedBars = -1;
+    private int toldEnergy;
     /** Player who placed this port. Their stored wrights share one limit. */
     private UUID owner;
     private String ownerName = "";
@@ -317,10 +318,18 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         refreshLamp();
         // Cables charge the buffer without telling the port, so the gauge is checked here.
         int bars = energyBars();
-        if (previous != this.lamp || bars != this.syncedBars) {
+        // A port that runs down stops with a little left, too little for a block. That is told too, long before the next bar.
+        int stored = energy.stored();
+        boolean low = stored != toldEnergy && Math.min(stored, toldEnergy) < com.wrights.energy.WrightPower.low();
+        if (previous != this.lamp || bars != this.syncedBars || low) {
             this.syncedBars = bars;
             sync();
         }
+    }
+
+    /** The energy the players' screens know of. Exact when it is low, so they know when it no longer pays for a block. */
+    public int toldEnergy() {
+        return toldEnergy;
     }
 
     /** Lit bars on the tower's charge gauge. */
@@ -358,6 +367,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
 
     private void sync() {
         if (level instanceof ServerLevel server) {
+            this.toldEnergy = energy.stored();
             server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }

@@ -74,7 +74,7 @@ final class FrontPage implements MenuPage {
         Job job = WrightsClientState.jobs.stream().filter(FrontPage::runs).findFirst()
                 .map(line -> new Job(Component.literal(line.name()), WrightsClientState.percent(line), WrightsClientState.timeLeft(line))).orElse(null);
         int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
-        return new Status(ControllerItem.isHeld(player), CrewCount.of(near.units()), near.energyPercent(), tier, running, job,
+        return new Status(ControllerItem.isHeld(player), CrewCount.of(near), near.energyPercent(), tier, running, job,
                 (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving()).count());
     }
 

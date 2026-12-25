@@ -74,7 +74,8 @@ final class JobsPage implements MenuPage {
         jobs.shown(places(running, waiting, finished));
 
         Component credits = JobText.credits();
-        parts.text(new Area(24, 38, 200, 9), CrewCount.now().text(), 0.9F, HoloStyle.LIGHT_CYAN);
+        CrewCount count = CrewCount.now();
+        parts.text(new Area(24, 38, 200, 9), count.text(), 0.9F, HoloStyle.LIGHT_CYAN).tip(count.full());
         if (credits != null) {
             parts.text(new Area(250, 38, 200, 9), credits, 0.9F, JobText.creditColor()).tip(JobText.creditTip());
         }

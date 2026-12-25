@@ -107,7 +107,7 @@ public final class FusionCore {
         return pays(player, null);
     }
 
-    private static boolean pays(@Nullable Player player, @Nullable UUID unit) {
+    static boolean pays(@Nullable Player player, @Nullable UUID unit) {
         if (player == null || !WrightsConfig.fusionCore()) {
             return false;
         }
