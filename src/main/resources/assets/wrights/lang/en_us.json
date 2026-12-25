@@ -974,6 +974,7 @@
   "hud.wrights.hold_do_settings": "Settings",
   "hud.wrights.hold_do_top": "All tools",
   "hud.wrights.aim_stored": "Chests and machines stay where they are",
+  "hud.wrights.aim_no_menu": "This block stores things, so Shift opens no menu here. Ctrl + Shift does",
   "hud.wrights.aim_special": "This block stays where it is",
   "hud.wrights.aim_carry": "Build > Move block can lift this",
   "hud.wrights.aim_carry_research": "Research Carry to move this block",

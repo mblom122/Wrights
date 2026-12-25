@@ -223,9 +223,9 @@ public final class WrightsInput {
         }
     }
 
-    /** Whether the block looked at has a use for Shift itself: a chest, a machine or anything else that digging leaves. */
-    private static boolean overBlockOfItsOwn(Minecraft minecraft) {
-        return ControllerAim.overDataBlock(minecraft) || StorageTool.overContainer(minecraft);
+    /** Whether the block looked at has a use for Shift itself: a chest, a machine or anything else that stores something. */
+    static boolean overBlockOfItsOwn(Minecraft minecraft) {
+        return ControllerAim.overStoringBlock(minecraft) || StorageTool.overContainer(minecraft);
     }
 
     /** @param top at the first level, else at the level of the tool in use */

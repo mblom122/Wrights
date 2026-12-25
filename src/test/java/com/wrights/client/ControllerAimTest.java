@@ -2,6 +2,7 @@ package com.wrights.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -82,6 +83,17 @@ class ControllerAimTest {
         assertTrue(ControllerAim.shiftOpensMenu(false, false, false));
         assertTrue(ControllerAim.shiftOpensMenu(true, false, true));
         assertTrue(ControllerAim.shiftOpensMenu(false, true, true));
+    }
+
+    /** Nothing may happen without a word: the player who holds Shift over a chest is told why no menu comes. */
+    @Test
+    void whenNoMenuComesThePlayerIsToldWhy() {
+        assertEquals("hud.wrights.aim_no_menu", ControllerAim.menuAway(true, true, false, false));
+        assertTrue(com.wrights.TestLang.has("hud.wrights.aim_no_menu"));
+        assertNull(ControllerAim.menuAway(false, true, false, false));
+        assertNull(ControllerAim.menuAway(true, false, false, false));
+        assertNull(ControllerAim.menuAway(true, true, true, false));
+        assertNull(ControllerAim.menuAway(true, true, false, true));
     }
 
     @Test

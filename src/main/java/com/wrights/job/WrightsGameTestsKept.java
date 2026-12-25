@@ -851,6 +851,19 @@ public final class WrightsGameTestsKept {
         });
     }
 
+    /** Holding Shift opens the menu over every ordinary block, also one that is never dug. It stays away only from those that store something. */
+    @GameTest(template = "test_empty")
+    public static void theShiftMenuStaysAwayOnlyFromBlocksThatStore(GameTestHelper helper) {
+        for (Block block : List.of(Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.STONE_PRESSURE_PLATE, Blocks.OAK_LOG, Blocks.OAK_WALL_SIGN,
+                Blocks.REINFORCED_DEEPSLATE, Blocks.BUDDING_AMETHYST)) {
+            helper.assertFalse(KeptBlocks.stores(block.defaultBlockState()), "No menu over " + block);
+        }
+        for (Block block : List.of(Blocks.CHEST, Blocks.FURNACE, Blocks.SPAWNER, ModBlocks.WRIGHTPORT.get(), ModBlocks.RESEARCH_LAB.get())) {
+            helper.assertTrue(KeptBlocks.stores(block.defaultBlockState()), "The menu covers " + block);
+        }
+        helper.succeed();
+    }
+
     /** The controller asks this about the block under the crosshair: tools that work where you aim rest over these. */
     @GameTest(template = "test_empty")
     public static void toolsRestOverWhatDiggingLeaves(GameTestHelper helper) {

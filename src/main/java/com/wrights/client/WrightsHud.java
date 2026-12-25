@@ -263,6 +263,14 @@ public final class WrightsHud {
             sub = null;
             note = null;
         }
+        String away = ControllerAim.menuAway(minecraft.player.isShiftKeyDown(), WrightsInput.overBlockOfItsOwn(minecraft), ControllerAim.choosing(),
+                net.minecraft.client.gui.screens.Screen.hasControlDown());
+        if (away != null) {
+            line = Component.translatable(away);
+            look = List.of();
+            sub = null;
+            note = null;
+        }
         GuiGraphics graphics = event.getGuiGraphics();
         int taskWidth = minecraft.font.width(task) + 16;
         // Every line of help with its colour. A long one goes on below, so nothing is cut on a small screen.

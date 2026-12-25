@@ -21,7 +21,7 @@ import com.wrights.util.KeptBlocks;
 /**
  * What the block under the crosshair decides while the controller is in hand. Tools that work where you aim rest
  * over a chest, a machine or another block that digging leaves: the preview is grey, a click is the block's own,
- * and Shift keeps the menu away. Only the aim counts: an area that holds a chest still runs, and leaves the chest.
+ * and Shift keeps the menu away from those that store something. Only the aim counts: an area that holds a chest still runs, and leaves the chest.
  */
 final class ControllerAim {
     /** Who gets a right-click. */
@@ -47,7 +47,7 @@ final class ControllerAim {
     }
 
     /**
-     * Whether the block aimed at keeps the tools and the Shift menu away.
+     * Whether the block aimed at keeps the tools away.
      *
      * @param data       whether it is a {@link #dataBlock}
      * @param target     whether it is something Harvest works on. Budding Amethyst is both.
@@ -122,10 +122,25 @@ final class ControllerAim {
         };
     }
 
-    /** Whether the block within reach under the crosshair is a {@link #dataBlock}, and not what Harvest is to work on. */
-    static boolean overDataBlock(Minecraft minecraft) {
+    /**
+     * Whether the block within reach under the crosshair stores something. Shift may be its own there. A block that is
+     * only never dug is an ordinary one here: a pack can put stone in that tag, and the menu still opens over it.
+     */
+    static boolean overStoringBlock(Minecraft minecraft) {
         return minecraft.level != null && minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                && keeps(minecraft.level, hit.getBlockPos());
+                && KeptBlocks.stores(minecraft.level.getBlockState(hit.getBlockPos()));
+    }
+
+    /**
+     * What to say while Shift is held and the menu stays away, or null.
+     *
+     * @param shift    whether Shift is held
+     * @param data     whether a block that stores something is looked at
+     * @param choosing whether the player is choosing a chest: then the line about that stays
+     */
+    @org.jetbrains.annotations.Nullable
+    static String menuAway(boolean shift, boolean data, boolean choosing, boolean control) {
+        return shift && data && !choosing && !shiftOpensMenu(true, false, control) ? "hud.wrights.aim_no_menu" : null;
     }
 
     /** Whether the player is choosing a chest for a port, for builds or for what is dug. */
