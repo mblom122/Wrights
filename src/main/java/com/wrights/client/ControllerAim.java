@@ -125,11 +125,12 @@ final class ControllerAim {
 
     /**
      * Whether the block within reach under the crosshair stores something. Shift may be its own there. A block that is
-     * only never dug is an ordinary one here: a pack can put stone in that tag, and the menu still opens over it.
+     * only never dug is an ordinary one here: a pack can put stone in that tag, and the menu still opens over it. So it
+     * does over a bed and a bell.
      */
     static boolean overStoringBlock(Minecraft minecraft) {
         return minecraft.level != null && minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                && KeptBlocks.stores(minecraft.level.getBlockState(hit.getBlockPos()));
+                && KeptBlocks.mayHoldThings(minecraft.level.getBlockState(hit.getBlockPos()));
     }
 
     /**
@@ -174,7 +175,7 @@ final class ControllerAim {
     static Component why(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (!KeptBlocks.special(state)) {
-            return Component.translatable("hud.wrights.aim_stored");
+            return Component.translatable(KeptBlocks.mayHoldThings(state) ? "hud.wrights.aim_stored" : "hud.wrights.aim_special");
         }
         if (KeptBlocks.onlyNeverDug(state)) {
             return Component.translatable("hud.wrights.aim_protected");

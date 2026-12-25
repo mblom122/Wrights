@@ -15,6 +15,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
@@ -64,6 +66,15 @@ public final class KeptBlocks {
     /** Whether it can store something that has to be looked after. */
     public static boolean stores(BlockState state) {
         return state.hasBlockEntity() && !sign(state);
+    }
+
+    /**
+     * Whether something may be stored in it, as far as a player can tell by the block. A bed and a bell only have their looks
+     * there. Those are known by their very own class: a block of another mod that builds on them may store more.
+     */
+    public static boolean mayHoldThings(BlockState state) {
+        Class<?> kind = state.getBlock().getClass();
+        return stores(state) && kind != BedBlock.class && kind != BellBlock.class;
     }
 
     /** Whether it is an ordinary block but for the tag: it stores nothing, and a pack may have put a whole floor of it there. */

@@ -980,7 +980,7 @@
   "hud.wrights.hold_no_blueprint": "Pick a blueprint first",
   "hud.wrights.hold_do_top": "All tools",
   "hud.wrights.aim_stored": "Chests and machines stay where they are",
-  "hud.wrights.aim_no_menu": "This block stores things, so Shift opens no menu here. Ctrl + Shift does",
+  "hud.wrights.aim_no_menu": "This block may store things. Use Ctrl + Shift here",
   "hud.wrights.aim_special": "This block stays where it is",
   "hud.wrights.aim_protected": "This block is protected here",
   "hud.wrights.aim_carry": "Build > Move block can lift this",

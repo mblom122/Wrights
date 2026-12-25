@@ -935,11 +935,84 @@ public final class WrightsGameTestsKept {
     @GameTest(template = "test_empty")
     public static void theShiftMenuStaysAwayOnlyFromBlocksThatStore(GameTestHelper helper) {
         for (Block block : List.of(Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.STONE_PRESSURE_PLATE, Blocks.OAK_LOG, Blocks.OAK_WALL_SIGN,
-                Blocks.REINFORCED_DEEPSLATE, Blocks.BUDDING_AMETHYST)) {
-            helper.assertFalse(KeptBlocks.stores(block.defaultBlockState()), "No menu over " + block);
+                Blocks.REINFORCED_DEEPSLATE, Blocks.BUDDING_AMETHYST, Blocks.RED_BED, Blocks.BELL)) {
+            helper.assertFalse(KeptBlocks.mayHoldThings(block.defaultBlockState()), "No menu over " + block);
         }
-        for (Block block : List.of(Blocks.CHEST, Blocks.FURNACE, Blocks.SPAWNER, ModBlocks.WRIGHTPORT.get(), ModBlocks.RESEARCH_LAB.get())) {
-            helper.assertTrue(KeptBlocks.stores(block.defaultBlockState()), "The menu covers " + block);
+        List<Block> away = new ArrayList<>(List.of(Blocks.CHEST, Blocks.ENDER_CHEST, Blocks.BARREL, Blocks.SHULKER_BOX, Blocks.FURNACE, Blocks.LECTERN, Blocks.SPAWNER,
+                ModBlocks.WRIGHTPORT.get(), ModBlocks.RESEARCH_LAB.get()));
+        away.addAll(others());
+        for (Block block : away) {
+            helper.assertTrue(KeptBlocks.mayHoldThings(block.defaultBlockState()), "The menu covers " + block);
+        }
+        helper.succeed();
+    }
+
+    /** Chests and machines from the mods that are there in this setup. */
+    private static List<Block> others() {
+        List<Block> found = new ArrayList<>();
+        for (String id : List.of("ae2:sky_stone_chest", "ae2:drive", "mekanism:basic_bin", "mekanism:energized_smelter", "refinedstorage:disk_drive")) {
+            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(id)).ifPresent(found::add);
+        }
+        return found;
+    }
+
+    /** Both halves of a bed and a bell are not dug, though nothing is in them. */
+    private static void bedAndBell(Site site) {
+        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.EAST);
+        site.level.setBlock(site.at.east(8), bed, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        site.level.setBlock(site.at.east(9), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD),
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        site.set(10, Blocks.BELL);
+    }
+
+    /** Build, Swap, Dig and Void through the same row as a player starts them, and then Undo: what stays, stays through all of it. */
+    @GameTest(template = "test_empty")
+    public static void noJobTakesThemAndNeitherDoesUndo(GameTestHelper helper) {
+        List<Block> mods = others();
+        int last = 10 + mods.size();
+        for (String kind : List.of("build", "swap", "dig", "void")) {
+            // Higher up than the tests beside this one, whose chests and rows would else stand in the same places.
+            Site site = new Site(helper, new BlockPos(0, 350, 0));
+            site.row();
+            bedAndBell(site);
+            for (int i = 0; i < mods.size(); i++) {
+                site.set(11 + i, mods.get(i));
+            }
+            List<BlockPos> cells = new ArrayList<>();
+            for (int x = 0; x <= last; x++) {
+                cells.add(site.at.east(x));
+            }
+            switch (kind) {
+                case "build" -> ShapeLaunch.placeCells(site.player, new BlueprintPayloads.PlaceCells(cells, true, true, 0, 1, "minecraft:gold_block",
+                        com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, "Bridge", 1, false, false));
+                case "swap" -> ShapeLaunch.place(site.player, new BlueprintPayloads.ShapePlace(site.at.east(last / 2), Direction.UP.get3DDataValue(), false, false, BlockPos.ZERO,
+                        Shapes.Kind.BOX.ordinal(), last + 2, 1, 1, 0, 0, Shapes.PIVOT_CENTER, false, true, true, true, 0, 1, "minecraft:gold_block",
+                        com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, true, "", false, 1, false, false));
+                default -> MineLaunch.mine(site.player, new BlueprintPayloads.MineArea(site.at, site.at.east(last), BlueprintPayloads.MineArea.QUARRY,
+                        kind.equals("void") ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP, 0, false));
+            }
+            BuildJob job = kind.equals("swap") ? finish(site) : site.work();
+            Runnable stand = () -> {
+                site.rowStands();
+                site.check(site.is(8, Blocks.RED_BED) && site.is(9, Blocks.RED_BED) && site.is(10, Blocks.BELL), "The bed or the bell is gone: " + kind);
+                for (int i = 0; i < mods.size(); i++) {
+                    site.check(site.is(11 + i, mods.get(i)), mods.get(i) + " is gone: " + kind);
+                }
+            };
+            stand.run();
+            Block now = kind.equals("build") || kind.equals("swap") ? Blocks.GOLD_BLOCK : Blocks.AIR;
+            site.check(site.is(0, now) && site.is(7, now), "The stone was not worked on: " + kind);
+            if (now == Blocks.GOLD_BLOCK) {
+                site.check(job.beginUndo(), "Nothing to undo: " + kind);
+                CellPlacement.undoAll(site.level, site.level.getServer(), SchematicLibrary.get(site.level.getServer()), site.player, job);
+                stand.run();
+                site.check(!site.is(0, now) && !site.is(7, now), "Undo left the gold: " + kind);
+            }
+            // The next kind of job starts on the same place.
+            for (BlockPos cell : cells) {
+                KeptBlocks.forget(site.level, cell);
+                site.level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            }
         }
         helper.succeed();
     }
