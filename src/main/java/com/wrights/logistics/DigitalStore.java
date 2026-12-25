@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 
 import com.mojang.authlib.GameProfile;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -23,12 +24,38 @@ import com.wrights.storage.ItemSource;
 
 /**
  * The digital storage network of a placed port's owner, when the owner lets hauling use it. Wrights fly to the
- * network block the owner bound, and put in and take out there. Nothing is counted or kept here: every answer is
- * asked of the network at that moment, and what it does not take stays with the wright.
+ * network block the owner bound, and put in and take out there. What the network does not take stays with the wright.
+ *
+ * <p>How many of each item a network holds is read in one walk of its inventory and kept for a few ticks, so that
+ * planning asks about any number of items for the price of one walk. A big network has thousands of kinds, and a
+ * walk for every request line was most of a server tick. The numbers are thrown away the moment a wright puts in
+ * or takes out. When they are a little old no harm is done: a wright takes what is really there when it arrives.
  */
 public final class DigitalStore {
     /** How many of an item the network is asked about at a time. More than any wright carries. */
     private static final int PROBE = 1024;
+    /** How long one walk of a network's inventory answers for. */
+    static final int FRESH_TICKS = 10;
+
+    private record Stock(long at, java.util.Map<Item, Long> counts) {
+    }
+
+    private static final java.util.Map<GlobalPos, Stock> STOCK = new java.util.HashMap<>();
+
+    /** Forgets what was read, when the server starts or stops. */
+    public static void reset() {
+        STOCK.clear();
+    }
+
+    private static java.util.Map<Item, Long> stock(ServerLevel level, DigitalLink link) {
+        long now = level.getGameTime();
+        Stock read = STOCK.get(link.pos());
+        if (read == null || now < read.at() || now - read.at() >= FRESH_TICKS) {
+            read = new Stock(now, DigitalNetworks.all(level, link));
+            STOCK.put(link.pos(), read);
+        }
+        return read.counts();
+    }
 
     private DigitalStore() {
     }
@@ -45,9 +72,14 @@ public final class DigitalStore {
             return new ChestTag(link.pos(), null, actor.getUUID(), port, ChestRole.STORAGE, member.filter(), member.priority(), "", false);
         }
 
-        /** How many of the item the network holds. */
+        /** How many of the item the network holds, as last read: at most {@link #FRESH_TICKS} old, and never older than the port's own last put or take. */
         public long count(Item item) {
-            return DigitalNetworks.count(level, link, item);
+            return stock(level, link).getOrDefault(item, 0L);
+        }
+
+        /** Whether a device of the network stands next to this block and reaches into it. Only read from the world. */
+        public boolean reaches(BlockPos chest) {
+            return DigitalNetworks.reaches(level, link, chest);
         }
 
         /** How many of the item the network would take now, asked without putting anything in. */
@@ -57,11 +89,13 @@ public final class DigitalStore {
 
         /** Takes up to {@code count} out. What comes back is out of the network and must be kept. */
         public List<ItemStack> take(Item item, int count) {
+            STOCK.remove(link.pos());
             return DigitalNetworks.extractStacks(actor, level, link, item, count);
         }
 
         /** Puts the stack in as far as the network takes it, and shrinks it by that much. */
         public void put(ItemStack stack) {
+            STOCK.remove(link.pos());
             long stored = DigitalNetworks.insert(actor, level, link, stack.copy());
             stack.shrink((int) Math.clamp(stored, 0L, stack.getCount()));
         }

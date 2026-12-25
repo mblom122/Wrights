@@ -241,7 +241,10 @@ class StoragePayloadsTest {
         var view = new StoragePayloads.PageView(Optional.of(at(0)), true, List.of(at(0), at(500)), List.of(
                 new StorageBoard.Row(at(1), ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of(ORES)), 3, "Metals", barrel, 26, 27, true),
                 new StorageBoard.Row(at(2), ChestRole.REQUEST, ChestFilter.request(wanted), -1, "", ResourceLocation.parse("minecraft:air"), 0, 0, false),
-                new StorageBoard.Row(at(3), ChestRole.DUMP, ChestFilter.any(), 0, "", barrel, 5, 54, true)), 2, 5,
+                new StorageBoard.Row(at(3), ChestRole.DUMP, ChestFilter.any(), 0, "", barrel, 5, 54, true),
+                // Two chests the digital storage sees, one of them out of reach: both marks arrive, each on its own.
+                new StorageBoard.Row(at(4), ChestRole.DUMP, ChestFilter.any(), 0, "", barrel, 5, 54, true, true),
+                new StorageBoard.Row(at(5), ChestRole.REQUEST, ChestFilter.request(wanted), 0, "", barrel, 1, 27, false, true)), 2, 5,
                 List.of(new StorageBoard.Total(COAL, 5_000_000_000L), new StorageBoard.Total(IRON, 20)), 1, 4, List.of(new StorageBoard.Stuck(COAL, 128)));
         assertEquals(view, sent(StoragePayloads.PageView.STREAM_CODEC, view));
         var empty = new StoragePayloads.PageView(Optional.empty(), false, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of());

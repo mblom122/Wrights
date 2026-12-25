@@ -487,7 +487,7 @@ public final class StoragePayloads {
                 buf.writeResourceLocation(row.block());
                 buf.writeVarInt(row.used());
                 buf.writeVarInt(row.slots());
-                buf.writeBoolean(row.reachable());
+                buf.writeByte((row.reachable() ? 1 : 0) | (row.digital() ? 2 : 0));
             }
             buf.writeVarInt(value.carrying);
             buf.writeVarInt(value.wrights);
@@ -525,8 +525,14 @@ public final class StoragePayloads {
             for (int i = 0; i < count; i++) {
                 GlobalPos pos = buf.readGlobalPos();
                 ChestRole role = roleOf(buf.readByte());
-                rows.add(new StorageBoard.Row(pos, role == null ? ChestRole.STORAGE : role, readFilter(buf), buf.readVarInt(), buf.readUtf(ChestTag.MAX_NAME),
-                        readId(buf), buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
+                ChestFilter filter = readFilter(buf);
+                int priority = buf.readVarInt();
+                String name = buf.readUtf(ChestTag.MAX_NAME);
+                ResourceLocation block = readId(buf);
+                int used = buf.readVarInt();
+                int slots = buf.readVarInt();
+                int flags = buf.readByte();
+                rows.add(new StorageBoard.Row(pos, role == null ? ChestRole.STORAGE : role, filter, priority, name, block, used, slots, (flags & 1) != 0, (flags & 2) != 0));
             }
             int carrying = buf.readVarInt();
             int wrights = buf.readVarInt();

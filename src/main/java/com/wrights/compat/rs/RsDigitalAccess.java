@@ -153,6 +153,54 @@ public final class RsDigitalAccess implements DigitalAccess {
         return network.getComponent(StorageNetworkComponent.class).insert(ItemResource.ofItemStack(stack), stack.getCount(), Action.SIMULATE, new PlayerActor(player));
     }
 
+    /**
+     * An external storage, importer or exporter of this network that points at the chest, or a device of another
+     * mod on this network beside it, whose doings are not known. Cables, controllers, storage blocks and the
+     * rest of Refined Storage's own blocks reach into nothing.
+     */
+    @Override
+    public boolean reaches(ServerLevel level, GlobalPos pos, BlockPos chest) {
+        Network network = networkAt(level, pos);
+        if (network == null) {
+            return false;
+        }
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            BlockPos beside = chest.relative(side);
+            if (!level.isLoaded(beside)
+                    || !(level.getBlockEntity(beside) instanceof com.refinedmods.refinedstorage.common.api.support.network.AbstractNetworkNodeContainerBlockEntity<?> device)) {
+                continue;
+            }
+            boolean joined = false;
+            for (var container : device.getContainerProvider().getContainers()) {
+                joined |= container.getNode() != null && container.getNode().getNetwork() == network;
+            }
+            if (!joined) {
+                continue;
+            }
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(beside);
+            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            if (!id.getNamespace().equals("refinedstorage")) {
+                return true;
+            }
+            if (!(device instanceof com.refinedmods.refinedstorage.common.storage.externalstorage.AbstractExternalStorageBlockEntity)
+                    && !(device instanceof com.refinedmods.refinedstorage.common.importer.AbstractImporterBlockEntity)
+                    && !(device instanceof com.refinedmods.refinedstorage.common.exporter.AbstractExporterBlockEntity)) {
+                continue;
+            }
+            // It points one way. When that cannot be read, it counts as pointing here.
+            Object points = null;
+            for (var property : state.getProperties()) {
+                if (property.getName().equals("direction")) {
+                    points = state.getValue(property);
+                }
+            }
+            if (!(points instanceof net.minecraft.core.Direction way) || way == side.getOpposite()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public boolean craftable(ServerLevel level, GlobalPos pos, Item item) {
         Network network = network(level, pos);

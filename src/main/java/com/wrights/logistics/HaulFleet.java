@@ -2,6 +2,7 @@ package com.wrights.logistics;
 
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -259,7 +260,37 @@ public final class HaulFleet {
         if (digital == null || target == null || target.role() != ChestRole.REQUEST) {
             return false;
         }
+        // A network that reaches into tagged chests may give what lies in one of them: in the request chest itself,
+        // or in another, which this haul would only empty. All of them are counted before and after, which moves nothing.
+        List<ItemAccess> read = new ArrayList<>();
+        for (ChestTag chest : ledger.all()) {
+            if (chest.pos().dimension().equals(level.dimension()) && ChestSpots.loaded(level, chest.pos().pos())
+                    && (chest.pos().equals(target.pos()) || DigitalSeen.sees(digital, chest))) {
+                ItemAccess access = ItemAccess.at(level, chest.pos().pos());
+                if (access != null) {
+                    read.add(access);
+                }
+            }
+        }
+        long before = 0L;
+        for (ItemAccess access : read) {
+            before += access.count(trip.item());
+        }
         digital.take(trip.item(), trip.count()).forEach(trip::load);
+        long after = 0L;
+        for (ItemAccess access : read) {
+            after += access.count(trip.item());
+        }
+        if (after < before) {
+            // It did: no chest is fuller for this haul. Everything goes back into the network, what the network
+            // does not take stays with the wright, and the two are left alone.
+            DigitalSeen.ring(target.pos(), digital.pos(), level.getGameTime());
+            putIn(trip, digital, false);
+            StorageIndex.look(level.getServer(), ledger, target.pos());
+            if (trip.cargo().isEmpty()) {
+                return false;
+            }
+        }
         if (trip.cargo().isEmpty()) {
             // It said it had some and gave none. Left alone for a while, so no wright keeps trying.
             HaulPlanner.refused(trip.source(), level.getGameTime());
@@ -308,9 +339,24 @@ public final class HaulFleet {
             DigitalStore.Spot digital = DigitalStore.at(server, ledger, level, trip.port(), pos);
             if (digital != null) {
                 int before = trip.carried();
+                // If the network sees the chest these came from, it may lay them straight back into it. Counted before and after.
+                ItemAccess came = asTarget && ledger.tag(trip.source()) != null && ChestSpots.loaded(level, trip.source().pos())
+                        ? ItemAccess.at(level, trip.source().pos()) : null;
+                long lay = came == null ? 0L : came.count(trip.item());
                 putIn(trip, digital, asTarget);
                 if (asTarget && trip.carried() == before) {
                     HaulPlanner.refused(pos, level.getGameTime());
+                }
+                if (came != null) {
+                    long lies = came.count(trip.item());
+                    long now = level.getGameTime();
+                    if (lies > lay) {
+                        DigitalSeen.ring(trip.source(), pos, now);
+                        StorageIndex.look(server, ledger, trip.source());
+                    } else if (before > trip.carried()
+                            && DigitalSeen.carried(trip.source(), pos, trip.item(), before - trip.carried(), lies, digital.count(trip.item()), now)) {
+                        StorageIndex.look(server, ledger, trip.source());
+                    }
                 }
             }
             return;
@@ -372,7 +418,7 @@ public final class HaulFleet {
     private static boolean redirect(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
         Set<GlobalPos> skip = new HashSet<>(trip.tried());
         skip.add(trip.source());
-        HaulPlanner.Target next = HaulPlanner.target(ledger, level, ledger.net(NetKey.placed(trip.port())), trip.item(), skip);
+        HaulPlanner.Target next = HaulPlanner.target(ledger, level, ledger.net(NetKey.placed(trip.port())), trip.item(), skip, trip.source());
         if (next != null) {
             trip.retarget(next.chest().pos());
             trip.phase(HaulTrip.Phase.TO_TARGET);
@@ -403,7 +449,7 @@ public final class HaulFleet {
             }
             StorageNet net = ledger.net(NetKey.placed(trip.port()));
             for (int tries = 0; tries < 16 && !trip.cargo().isEmpty(); tries++) {
-                HaulPlanner.Target next = HaulPlanner.target(ledger, level, net, trip.item(), skip);
+                HaulPlanner.Target next = HaulPlanner.target(ledger, level, net, trip.item(), skip, trip.source());
                 if (next == null) {
                     break;
                 }

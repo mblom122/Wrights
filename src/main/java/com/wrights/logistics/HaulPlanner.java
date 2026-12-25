@@ -63,6 +63,8 @@ public final class HaulPlanner {
     public static void reset() {
         RESTING.clear();
         REFUSED.clear();
+        DigitalStore.reset();
+        DigitalSeen.reset();
         cursor = 0;
     }
 
@@ -225,7 +227,12 @@ public final class HaulPlanner {
                 // No chest has it: the digital network comes last.
                 if (digital != null && !refusing(level, digital.pos())) {
                     long there = digital.count(item) - Reservation.taken(trips, digital.pos(), item);
+                    // A network counts what lies in every chest it reads. That is no stock to fill a chest with:
+                    // not this chest's own, and not another's, which the haul would only empty.
                     if (there > 0) {
+                        there -= read(ledger, level, digital, item);
+                    }
+                    if (there > 0 && !DigitalSeen.resting(request.pos(), digital.pos(), level.getGameTime())) {
                         return new Move(digital.tag(), request, item, (int) Math.min(Math.min(shortOf, there), carry));
                     }
                 }
@@ -241,7 +248,7 @@ public final class HaulPlanner {
                 if (there <= 0) {
                     continue;
                 }
-                Target target = target(ledger, level, net, item, Set.of(dump.pos()));
+                Target target = target(ledger, level, net, item, Set.of(dump.pos()), dump.pos());
                 if (target != null) {
                     return new Move(dump, target.chest(), item, Math.min(Math.min(there, target.room()), carry));
                 }
@@ -263,7 +270,7 @@ public final class HaulPlanner {
             }
             for (Map.Entry<Item, Integer> held : StorageIndex.of(dump.pos()).counts().entrySet()) {
                 int there = held.getValue() - Reservation.taken(trips, dump.pos(), held.getKey());
-                if (there > 0 && target(ledger, level, net, held.getKey(), Set.of(dump.pos())) == null) {
+                if (there > 0 && target(ledger, level, net, held.getKey(), Set.of(dump.pos()), dump.pos()) == null && !stored(ledger, level, net, dump.pos(), held.getKey())) {
                     waiting.merge(held.getKey(), there, Integer::sum);
                 }
             }
@@ -294,6 +301,40 @@ public final class HaulPlanner {
      */
     @Nullable
     public static Target target(StorageLedger ledger, ServerLevel level, StorageNet net, Item item, Set<GlobalPos> skip) {
+        return target(ledger, level, net, item, skip, null);
+    }
+
+    /** True when the digital network of this net takes the item and already holds what lies in this chest. */
+    private static boolean stored(StorageLedger ledger, ServerLevel level, StorageNet net, GlobalPos chest, Item item) {
+        DigitalStore.Spot digital = DigitalStore.of(level.getServer(), ledger, level, net.key().port());
+        ChestTag tag = ledger.tag(chest);
+        return digital != null && tag != null && digital.member().filter().matches(new ItemStack(item)) && DigitalSeen.sees(digital, tag);
+    }
+
+    /**
+     * How many of the item lie in tagged chests that this network reads, whoever tagged them and whatever net they
+     * are in: the network counts them as its own, and they are not there to be hauled out of it. As last looked at.
+     */
+    static long read(StorageLedger ledger, ServerLevel level, DigitalStore.Spot digital, Item item) {
+        long total = 0L;
+        for (ChestTag chest : ledger.all()) {
+            if (!chest.pos().dimension().equals(level.dimension())) {
+                continue;
+            }
+            int held = StorageIndex.of(chest.pos()).count(item);
+            if (held > 0 && DigitalSeen.sees(digital, chest)) {
+                total += held;
+            }
+        }
+        return total;
+    }
+
+    /**
+     * @param from the tagged chest the items lie in or came from, or null. A digital network that sees that chest
+     *             holds them already and is never chosen: carrying them there moves nothing
+     */
+    @Nullable
+    public static Target target(StorageLedger ledger, ServerLevel level, StorageNet net, Item item, Set<GlobalPos> skip, @Nullable GlobalPos from) {
         record Ranked(ChestTag chest, int rank, int room) {
         }
         ItemStack sample = new ItemStack(item);
@@ -326,7 +367,8 @@ public final class HaulPlanner {
             ChestFilter filter = digital.member().filter();
             int rank = HaulRules.targetRank(ChestRole.STORAGE, filter.mode(), filter.matches(sample), false, 0);
             long room = rank == HaulRules.NOT_USED ? 0L : digital.room(item) - Reservation.incoming(ledger.trips(), digital.pos(), item);
-            if (room > 0) {
+            ChestTag came = from == null ? null : ledger.tag(from);
+            if (room > 0 && (came == null || !DigitalSeen.sees(digital, came))) {
                 found.add(new Ranked(digital.tag(), rank, (int) Math.min(Integer.MAX_VALUE, room)));
             }
         }

@@ -160,6 +160,46 @@ public final class Ae2DigitalAccess implements DigitalAccess {
         return Math.max(0L, grid.getStorageService().getInventory().insert(key, stack.getCount(), Actionable.SIMULATE, IActionSource.ofPlayer(player)));
     }
 
+    /**
+     * A part of this grid on the side of a cable that faces the chest: a storage bus, an import or export bus, an
+     * interface or pattern provider, or a part of another mod. Terminals, planes and the like reach into nothing.
+     * A whole block of this grid beside the chest counts only when it is another mod's, whose doings are not known.
+     */
+    @Override
+    public boolean reaches(ServerLevel level, GlobalPos pos, BlockPos chest) {
+        IGrid grid = grid(level, pos);
+        if (grid == null) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            BlockPos beside = chest.relative(side);
+            if (!level.isLoaded(beside)) {
+                continue;
+            }
+            BlockEntity entity = level.getBlockEntity(beside);
+            Direction facing = side.getOpposite();
+            if (entity instanceof appeng.api.parts.IPartHost host) {
+                appeng.api.parts.IPart part = host.getPart(facing);
+                IGridNode node = part == null ? null : part.getGridNode();
+                if (node == null || node.getGrid() != grid) {
+                    continue;
+                }
+                ResourceLocation id = appeng.api.parts.IPartItem.getId(part.getPartItem());
+                if (part instanceof appeng.parts.storagebus.StorageBusPart || part instanceof appeng.parts.automation.IOBusPart
+                        || id == null || !id.getNamespace().equals("ae2") || id.getPath().contains("interface") || id.getPath().contains("pattern_provider")) {
+                    return true;
+                }
+            } else if (entity instanceof IInWorldGridNodeHost host) {
+                IGridNode node = host.getGridNode(facing);
+                if (node != null && node.getGrid() == grid
+                        && !BuiltInRegistries.BLOCK.getKey(level.getBlockState(beside).getBlock()).getNamespace().equals("ae2")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public boolean craftable(ServerLevel level, GlobalPos pos, Item item) {
         IGrid grid = grid(level, pos);

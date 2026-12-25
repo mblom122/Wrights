@@ -84,18 +84,18 @@ public final class WrightsGameTestsBigChestNetworks {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends Comparable<T>> BlockState turned(BlockState state, Property<T> property, Object value) {
+    static <T extends Comparable<T>> BlockState turned(BlockState state, Property<T> property, Object value) {
         return state.setValue(property, (T) value);
     }
 
-    private static CompoundTag part(String id) {
+    static CompoundTag part(String id) {
         CompoundTag part = new CompoundTag();
         part.putString("id", id);
         return part;
     }
 
     /** Puts saved data into the block that stands there, as when its chunk is loaded. */
-    private static void reload(ServerLevel level, BlockPos at, CompoundTag more) {
+    static void reload(ServerLevel level, BlockPos at, CompoundTag more) {
         BlockEntity old = level.getBlockEntity(at);
         CompoundTag tag = old.saveWithFullMetadata(level.registryAccess());
         tag.merge(more);

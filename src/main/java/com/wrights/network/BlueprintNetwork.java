@@ -55,6 +55,7 @@ public final class BlueprintNetwork {
         // 12: A copy goes straight on to paste.
         // 13: A port's screen is told how its chest is.
         // 14: Digital storage on the Storage page, and what a tagged chest keeps unused is counted for the removal warning.
+        // A chest there is sent with whether the digital storage sees it.
         PayloadRegistrar registrar = event.registrar("14");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);

@@ -85,9 +85,13 @@ public final class StorageBoards {
 
         List<StorageBoard.Row> rows = new ArrayList<>();
         Map<ResourceLocation, Long> counts = new LinkedHashMap<>();
+        // The network block of a placed port's owner, to mark the chests that network sees.
+        GlobalPos network = port.map(at -> server.getLevel(at.dimension()) instanceof ServerLevel world && world.isLoaded(at.pos())
+                && world.getBlockEntity(at.pos()) instanceof WrightportBlockEntity home ? DigitalStore.link(server, home.owner()).pos() : null).orElse(null);
+        long now = server.overworld().getGameTime();
         for (ChestTag chest : mine) {
             StorageIndex.Entry seen = StorageIndex.of(chest.pos());
-            rows.add(StorageBoard.row(chest, seen, block(server, chest.pos())));
+            rows.add(StorageBoard.row(chest, seen, block(server, chest.pos())).inDigital(network != null && DigitalSeen.part(chest.pos(), network, now)));
             seen.counts().forEach((item, count) -> counts.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
         }
         List<StorageBoard.Total> totals = StorageBoard.totals(counts);

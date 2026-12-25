@@ -2726,6 +2726,8 @@
   "menu.wrights.storage_fill_tip": "%s of %s slots in use",
   "menu.wrights.storage_full_tip": "Nearly full: %s of %s slots in use. Tag one more chest for these items.",
   "menu.wrights.storage_far": "Out of reach: its chunk is not loaded. It last had %s of %s slots in use.",
+  "menu.wrights.storage_in_digital": "In the digital storage",
+  "menu.wrights.storage_in_digital_tip": "This chest is already part of the digital storage, or what wrights carried between the two kept coming back. Wrights carry nothing between it and the network for now.",
   "menu.wrights.storage_tag": "+ Tag a chest",
   "menu.wrights.storage_tag_tip": "Closes the menu with the Storage task on: look at a chest, scroll to a role and right-click.",
   "menu.wrights.storage_priority_tip": "Wrights fill the chest with the highest number first, among chests that take the same item. The list is in that order.",

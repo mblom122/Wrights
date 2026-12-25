@@ -56,7 +56,7 @@ public final class WrightsGameTestsDigital {
     /** Long enough for an idle wright to have been sent, had there been anything for it to do. */
     private static final int IDLE_TICKS = 200;
 
-    private static boolean none() {
+    static boolean none() {
         return !DigitalNetworks.ae2Loaded() && !DigitalNetworks.rsLoaded();
     }
 
@@ -93,43 +93,43 @@ public final class WrightsGameTestsDigital {
         return link;
     }
 
-    private static WrightportBlockEntity crewedPort(GameTestHelper helper, ServerPlayer owner) {
+    static WrightportBlockEntity crewedPort(GameTestHelper helper, ServerPlayer owner) {
         var port = WrightsGameTestsStorage.port(helper, owner);
         port.setSwarm(port.swarm().addUnit());
         port.energyStorage().loadAmount(1000);
         return port;
     }
 
-    private static Container tagged(GameTestHelper helper, ServerPlayer owner, BlockPos relative, ChestRole role, ChestFilter filter, ItemStack... stacks) {
+    static Container tagged(GameTestHelper helper, ServerPlayer owner, BlockPos relative, ChestRole role, ChestFilter filter, ItemStack... stacks) {
         var barrel = WrightsGameTestsStorage.barrel(helper, relative, stacks);
         var outcome = StorageNets.tag(owner, helper.getLevel(), helper.absolutePos(relative), role, filter);
         helper.assertTrue(outcome.ok(), "Could not tag " + relative + " as " + role + ": " + outcome);
         return barrel;
     }
 
-    private static GlobalPos home(GameTestHelper helper, WrightportBlockEntity port) {
+    static GlobalPos home(GameTestHelper helper, WrightportBlockEntity port) {
         return GlobalPos.of(helper.getLevel().dimension(), port.getBlockPos());
     }
 
-    private static List<HaulTrip> trips(GameTestHelper helper, WrightportBlockEntity port) {
+    static List<HaulTrip> trips(GameTestHelper helper, WrightportBlockEntity port) {
         var home = home(helper, port);
         return StorageLedger.get(helper.getLevel().getServer()).trips().stream().filter(trip -> trip.port().equals(home)).toList();
     }
 
-    private static void switchOn(GameTestHelper helper, ServerPlayer owner, WrightportBlockEntity port) {
+    static void switchOn(GameTestHelper helper, ServerPlayer owner, WrightportBlockEntity port) {
         var outcome = StorageBoards.digital(owner, new StoragePayloads.PageDigital(home(helper, port), StoragePayloads.PageDigital.SWITCH, 1));
         helper.assertTrue(outcome == Outcome.OK, "The digital storage could not be switched on: " + outcome);
     }
 
     /** What a test set up once its network had joined. */
-    private record Scene(WrightportBlockEntity port, Container first, Container second, long since) {
+    record Scene(WrightportBlockEntity port, Container first, Container second, long since) {
     }
 
     /**
      * Builds the network, lets it join, then lets {@code setup} place the port and the chests. Nothing else is asked of
      * the test helper from inside that wait: the checks are set by the test itself and hold off until the scene is there.
      */
-    private static Scene[] scene(GameTestHelper helper, ServerPlayer owner, DigitalLink link, java.util.function.Function<WrightportBlockEntity, Container[]> setup) {
+    static Scene[] scene(GameTestHelper helper, ServerPlayer owner, DigitalLink link, java.util.function.Function<WrightportBlockEntity, Container[]> setup) {
         Scene[] scene = new Scene[1];
         helper.runAfterDelay(JOIN_TICKS, () -> {
             var port = crewedPort(helper, owner);
@@ -140,16 +140,16 @@ public final class WrightsGameTestsDigital {
     }
 
     /** The scene, or a failed check while it is not there or has not been watched for {@code ticks} yet. */
-    private static Scene after(GameTestHelper helper, Scene[] scene, int ticks) {
+    static Scene after(GameTestHelper helper, Scene[] scene, int ticks) {
         helper.assertTrue(scene[0] != null && helper.getTick() >= scene[0].since() + ticks, "Still waiting");
         return scene[0];
     }
 
-    private static long held(GameTestHelper helper, DigitalLink link, Item item) {
+    static long held(GameTestHelper helper, DigitalLink link, Item item) {
         return DigitalNetworks.count(helper.getLevel(), link, item);
     }
 
-    private static int carried(GameTestHelper helper, WrightportBlockEntity port) {
+    static int carried(GameTestHelper helper, WrightportBlockEntity port) {
         return trips(helper, port).stream().mapToInt(HaulTrip::carried).sum();
     }
 

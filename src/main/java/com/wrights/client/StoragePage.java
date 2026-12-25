@@ -388,11 +388,12 @@ final class StoragePage implements MenuPage {
             draw.text(draw.cut(rowName(row), 104, 0.9F), at.x() + 30, at.y() + 3, 104, 0.9F, HoloStyle.TEXT);
             Component role = Component.translatable(StorageTool.nameKey(row.role()));
             float wide = draw.text(role, at.x() + 30, at.y() + 14, 44, 0.75F, color);
-            String what = summary(row);
+            // A chest the digital storage sees says so in place of what it takes: nothing is carried between the two.
+            String what = row.digital() ? Component.translatable("menu.wrights.storage_in_digital").getString() : summary(row);
             if (what != null) {
-                draw.text(draw.cut(what, 100 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 100 - wide, 0.75F, HoloStyle.MUTED);
+                draw.text(draw.cut(what, 100 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 100 - wide, 0.75F, row.digital() ? 0xFFFFC85A : HoloStyle.MUTED);
             }
-        }).click(() -> {
+        }).tip(row.digital() ? Component.translatable("menu.wrights.storage_in_digital_tip") : null).click(() -> {
             chosen = row.pos();
             removing = null;
             ruleSel = null;

@@ -31,6 +31,7 @@ public final class DigitalNetworks {
     private static final List<DigitalAccess> ACCESS = new ArrayList<>();
     private static final ThreadLocal<Boolean> CRAFT_FAILURE = ThreadLocal.withInitial(() -> false);
     private static boolean booted;
+    private static long walks;
 
     private DigitalNetworks() {
     }
@@ -101,11 +102,38 @@ public final class DigitalNetworks {
         return access == null ? DigitalAccess.Trouble.NONE : access.trouble(level, link.pos());
     }
 
+    /** How many times a network's whole inventory has been walked since the game started. For tests and timing. */
+    public static long walks() {
+        return walks;
+    }
+
+    /** Everything the network holds, by item, in one walk of its inventory. */
+    public static Map<Item, Long> all(ServerLevel level, DigitalLink link) {
+        Map<Item, Long> stock = new IdentityHashMap<>();
+        DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
+        if (access != null) {
+            walks++;
+            access.forEachStored(level, link.pos(), (item, amount) -> {
+                if (amount > 0) {
+                    stock.merge(item, amount, DigitalNetworks::addStock);
+                }
+            });
+        }
+        return stock;
+    }
+
+    /** Whether a device of the network stands next to the block at {@code chest} and reaches into it. Only read from the world. */
+    public static boolean reaches(ServerLevel level, DigitalLink link, BlockPos chest) {
+        DigitalAccess access = level == null || link == null || !link.bound() || chest == null ? null : access(link.kind());
+        return access != null && access.reaches(level, link.pos(), chest);
+    }
+
     public static long count(ServerLevel level, DigitalLink link, Item item) {
         DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
         if (access == null) {
             return 0L;
         }
+        walks++;
         long[] total = {0L};
         access.forEachStored(level, link.pos(), (stored, amount) -> {
             if (stored == item && amount > 0) {
@@ -123,6 +151,7 @@ public final class DigitalNetworks {
         }
         DigitalAccess access = level == null || link == null || !link.bound() ? null : access(link.kind());
         if (access != null && !stock.isEmpty()) {
+            walks++;
             access.forEachStored(level, link.pos(), (item, amount) -> {
                 Long previous = stock.get(item);
                 if (previous != null && amount > 0) {

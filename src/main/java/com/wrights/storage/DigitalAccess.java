@@ -58,6 +58,16 @@ public interface DigitalAccess {
         return 0L;
     }
 
+    /**
+     * Whether a device of the network bound at {@code pos} stands next to {@code chest} and reaches into it: a
+     * storage bus, an importer or exporter, or a device of the network whose kind cannot be told. Only read from
+     * the world: nothing is asked of the network's storage and nothing is moved. A cable that merely passes by is
+     * no such device.
+     */
+    default boolean reaches(ServerLevel level, GlobalPos pos, BlockPos chest) {
+        return false;
+    }
+
     boolean craftable(ServerLevel level, GlobalPos pos, Item item);
 
     /** Whether the network is making some of the item now, or planning to. */

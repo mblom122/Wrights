@@ -36,9 +36,21 @@ public final class StorageBoard {
      * @param block     the block it is, or air when its chunk is not loaded
      * @param used      slots with something in them
      * @param reachable false when it could not be opened when last looked at; the numbers are then old
+     * @param digital   the owner's digital storage network sees this chest, so wrights carry nothing between the two
      */
     public record Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
-            int used, int slots, boolean reachable) {
+            int used, int slots, boolean reachable, boolean digital) {
+        /** A chest no digital storage network sees. */
+        public Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
+                int used, int slots, boolean reachable) {
+            this(pos, role, filter, priority, name, block, used, slots, reachable, false);
+        }
+
+        /** The same row, known to be a part of the digital storage or not. */
+        public Row inDigital(boolean part) {
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part);
+        }
+
         /** How many parts of the fill bar are lit. A chest with anything in it lights at least one. */
         public int segments() {
             return StorageBoard.segments(used, slots);
