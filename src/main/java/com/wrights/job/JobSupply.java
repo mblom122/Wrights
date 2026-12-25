@@ -285,38 +285,16 @@ public final class JobSupply {
         return rest;
     }
 
-    /**
-     * True when a mining job's drops still have somewhere to go, in the order {@link #giveReturns} tries:
-     * an empty slot in a crew port's chest, the bound chest or a storage chest of the net, a bound digital network that is online,
-     * or an empty slot in the owner's inventory. With none of those, the drops would land on the ground.
-     */
-    public static boolean roomForDrops(ServerLevel level, ServerPlayer player, BuildJob job) {
-        if (player == null || job == null) {
+    /** Whether the port of that wright, or its chest, is in a place that is not loaded. Nothing can be put there now. */
+    static boolean chestAway(ServerLevel level, @javax.annotation.Nullable BuildJob.Hand hand) {
+        if (hand == null || hand.homePort == null) {
+            return false;
+        }
+        if (!level.isLoaded(hand.homePort)) {
             return true;
         }
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.isEmpty()) {
-                return true;
-            }
-        }
-        if (hasEmptySlot(supply(level, player, job))) {
-            return true;
-        }
-        if (NetStock.hasEmptySlot(player.server, StorageNets.netOfPlayer(player.server, player.getUUID()))) {
-            return true;
-        }
-        for (BuildJob.Hand hand : job.hands()) {
-            if (hand.homePort != null && (hasEmptySlot(portChest(level, hand.homePort))
-                    || NetStock.hasEmptySlot(player.server, StorageNets.netOfPort(level, hand.homePort)))) {
-                return true;
-            }
-        }
-        DigitalLink link = ItemSource.linkOf(player);
-        return link != null && link.bound() && DigitalNetworks.online(level, link);
-    }
-
-    private static boolean hasEmptySlot(ItemAccess container) {
-        return container != null && container.hasEmptySlot();
+        return level.getBlockEntity(hand.homePort) instanceof com.wrights.block.WrightportBlockEntity port
+                && port.supplyChest() != null && !level.isLoaded(port.supplyChest());
     }
 
     private static boolean boundChestTagged(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand) {

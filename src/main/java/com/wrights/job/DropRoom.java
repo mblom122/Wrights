@@ -157,7 +157,8 @@ public final class DropRoom {
             return true;
         }
         if (job.roomFor.isEmpty()) {
-            return !JobSupply.roomForDrops(level, player, job);
+            // It waited with something it held, and that is stored. The next block is asked about before it is dug.
+            return false;
         }
         int wait = wait(level, player, job, job.roomPort, job.roomFor, !OreOrders.started(player.getServer(), job.id()));
         if (wait != BuildJob.WAIT_NONE) {
@@ -182,22 +183,25 @@ public final class DropRoom {
         if (job.harvestHeld().isEmpty()) {
             return true;
         }
+        BuildJob.Hand hand = job.hands().isEmpty() ? null : job.hands().getFirst();
         if (level.getServer().getTickCount() % AGAIN_TICKS == 0) {
             List<ItemStack> held = new ArrayList<>(job.harvestHeld());
             job.harvestHeld().clear();
-            HarvestJobs.store(level, player, job, job.hands().isEmpty() ? null : job.hands().getFirst(), held);
+            HarvestJobs.store(level, player, job, hand, held);
             library.setDirty();
         }
         if (job.harvestHeld().isEmpty()) {
+            // A block it waited for before may be dug by now.
+            job.roomFor = List.of();
             return true;
         }
         DigitalLink link = ItemSource.linkOf(player);
         int wait = JobSupply.networkOff(level, player) ? BuildJob.WAIT_NET_OFF : link != null && link.bound() ? BuildJob.WAIT_NET_FULL : BuildJob.WAIT_FULL;
-        if (waiting(job)) {
-            job.setWaitKind(wait);
-        } else {
+        boolean away = JobSupply.chestAway(level, hand);
+        if (!waiting(job) && !(away && job.queued() && job.waitKind() == BuildJob.WAIT_CHUNK)) {
             DroneFleet.stall(level, player, library, job, wait);
         }
+        job.setWaitKind(away ? BuildJob.WAIT_CHUNK : wait);
         return false;
     }
 }

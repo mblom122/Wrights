@@ -1587,9 +1587,6 @@ public final class JobManager {
             job.setWaitKind(BuildJob.WAIT_NONE);
             job.setQueued(!job.hasCrew() && job.crewQuota() > 0);
             job.setStallNoticed(false);
-        } else if (job.mining() && !job.mineVoid() && (!job.queued() || job.harvests() && job.hasCrew()) && !JobSupply.roomForDrops(level, player, job)) {
-            DroneFleet.stall(level, player, library, job, JobSupply.networkOff(level, player) ? BuildJob.WAIT_NET_OFF : BuildJob.WAIT_FULL);
-            return;
         }
         if (job.waitKind() == BuildJob.WAIT_ENERGY) {
             int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));

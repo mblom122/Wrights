@@ -124,11 +124,11 @@ public final class WrightsGameTestsNetSupply {
         for (int slot = 0; slot < owner.getInventory().items.size(); slot++) {
             owner.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
         }
-        helper.assertTrue(JobSupply.roomForDrops(level, owner, job), "A net with empty storage slots counts as full");
+        helper.assertTrue(DropRoom.wait(level, owner, job, home, List.of(new ItemStack(Items.DIAMOND)), true) == BuildJob.WAIT_NONE, "A net with empty storage slots counts as full");
         for (int slot = 0; slot < anything.getContainerSize(); slot++) {
             anything.setItem(slot, new ItemStack(Items.DIRT, 64));
         }
-        helper.assertTrue(!JobSupply.roomForDrops(level, owner, job), "Full chests and a full player still count as room");
+        helper.assertTrue(DropRoom.wait(level, owner, job, home, List.of(new ItemStack(Items.DIAMOND)), true) == BuildJob.WAIT_FULL, "Full chests and a full player still count as room");
         owner.getInventory().clearContent();
         helper.succeed();
     }

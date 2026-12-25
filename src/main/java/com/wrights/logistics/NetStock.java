@@ -167,18 +167,4 @@ public final class NetStock {
             }
         }
     }
-
-    /** True when a storage chest of the net has an empty slot, so something dug up still has somewhere to go. */
-    public static boolean hasEmptySlot(MinecraftServer server, StorageNet net) {
-        if (!WrightsConfig.chestSorting()) {
-            return false;
-        }
-        for (ChestTag chest : net.withRole(ChestRole.STORAGE)) {
-            ItemAccess access = open(server, chest.pos());
-            if (access != null && access.hasEmptySlot()) {
-                return true;
-            }
-        }
-        return false;
-    }
 }
