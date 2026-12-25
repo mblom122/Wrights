@@ -106,6 +106,63 @@ public final class WrightsGameTestsTagging {
         helper.succeed();
     }
 
+    /**
+     * A tagged chest whose port was broken is not left behind. When it is next looked at it joins the owner's nearest
+     * port that covers it, and their personal net when there is none, with all it had. A port set down later takes
+     * it in, and it is emptied again with no new tag. A chest the player tagged with no port near stays as it was.
+     */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aChestWhosePortIsGoneJoinsTheNextPortThatCoversIt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var server = level.getServer();
+        var owner = holder(helper, "Mover");
+        var ledger = com.wrights.logistics.StorageLedger.get(server);
+        var apart = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(1, 1, 2)));
+        WrightsGameTestsStorage.barrel(helper, new BlockPos(1, 1, 2));
+        helper.assertTrue(StorageNets.tag(owner, level, apart.pos(), ChestRole.STORAGE, null).ok() && ledger.tag(apart).port() == null, "Not tagged into the personal net");
+        var port = WrightsGameTestsStorage.port(helper, owner);
+        var home = port.getBlockPos();
+        Container dump = WrightsGameTestsStorage.barrel(helper, CHEST, new ItemStack(Items.COBBLESTONE, 5));
+        Container store = WrightsGameTestsStorage.barrel(helper, new BlockPos(2, 1, 2));
+        var from = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(CHEST));
+        var to = net.minecraft.core.GlobalPos.of(level.dimension(), helper.absolutePos(new BlockPos(2, 1, 2)));
+        helper.assertTrue(StorageNets.tag(owner, level, from.pos(), ChestRole.DUMP, null).ok()
+                && StorageNets.tag(owner, level, to.pos(), ChestRole.STORAGE, ChestFilter.pick(List.of(COBBLE), List.of())).ok()
+                && StorageNets.setPriority(owner, level, to.pos(), 4, false).ok(), "Could not tag");
+        ledger.put(ledger.tag(to).withName("Stone"));
+        var before = ledger.tag(to);
+        helper.assertTrue(before.port() != null && before.port().pos().equals(home), "The chest is not in the port's net: " + before);
+
+        // The port is broken, and no other covers the chests.
+        level.removeBlock(home, false);
+        com.wrights.logistics.StorageIndex.look(server, ledger, from);
+        com.wrights.logistics.StorageIndex.look(server, ledger, to);
+        var alone = ledger.tag(to);
+        helper.assertTrue(alone != null && alone.port() == null && ledger.tag(from) != null && ledger.tag(from).port() == null,
+                "A chest is still in the net of a port that is gone: " + alone + " and " + ledger.tag(from));
+        helper.assertTrue(alone.role() == before.role() && alone.filter().equals(before.filter()) && alone.priority() == 4 && alone.name().equals("Stone")
+                && alone.label().equals(before.label()) && alone.owner().equals(before.owner()), "The tag changed: " + alone + ", was " + before);
+        helper.assertTrue(ledger.tag(from).role() == ChestRole.DUMP && dump.countItem(Items.COBBLESTONE) == 5, "The dump chest changed");
+
+        // A new port two blocks off, with a wright in it.
+        var spot = helper.absolutePos(new BlockPos(0, 1, 2));
+        level.setBlockAndUpdate(spot, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+        var next = (com.wrights.block.WrightportBlockEntity) level.getBlockEntity(spot);
+        next.assignOwner(owner.getUUID(), owner.getGameProfile().getName());
+        next.setSwarm(next.swarm().addUnit());
+        next.energyStorage().loadAmount(1000);
+        var joined = net.minecraft.core.GlobalPos.of(level.dimension(), spot);
+        helper.succeedWhen(() -> {
+            // The game tells of a new port on the tick after it was set down.
+            helper.assertTrue(joined.equals(ledger.tag(from).port()) && joined.equals(ledger.tag(to).port()), "The chests did not join the new port: " + ledger.tag(from) + " and " + ledger.tag(to));
+            helper.assertTrue(ledger.tag(apart).port() == null, "A chest the player tagged with no port near was moved into the new port's net");
+            helper.assertTrue(store.countItem(Items.COBBLESTONE) + dump.countItem(Items.COBBLESTONE) <= 5, "Cobblestone was made");
+            helper.assertTrue(store.countItem(Items.COBBLESTONE) == 5 && dump.countItem(Items.COBBLESTONE) == 0, "The dump chest is not emptied: " + dump.countItem(Items.COBBLESTONE) + " left");
+            var kept = ledger.tag(to);
+            helper.assertTrue(kept.priority() == 4 && kept.name().equals("Stone") && kept.filter().equals(before.filter()), "The tag changed: " + kept);
+        });
+    }
+
     /** The player clicks the container and its screen opens, as the game tells the mod of it. */
     private static void open(ServerPlayer player, BlockPos pos, Container container, int id) {
         var menu = new ChestMenu(MenuType.GENERIC_9x3, id, player.getInventory(), container, 3);

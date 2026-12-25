@@ -83,7 +83,8 @@ public final class StorageIndex {
             for (ChestTag chest : ledger.all()) {
                 ROUND.add(chest.pos());
             }
-            ENTRIES.keySet().retainAll(new java.util.HashSet<>(ROUND));
+            Set<GlobalPos> tagged = new java.util.HashSet<>(ROUND);
+            ENTRIES.keySet().retainAll(tagged);
             roundVersion = ledger.version();
         }
         int scans = Math.min(ROUND.size(), WrightsConfig.logisticsScansPerTick());
@@ -120,6 +121,7 @@ public final class StorageIndex {
         if (chest == null) {
             return null;
         }
+        chest = StorageNets.rehome(server, ledger, level, chest);
         Map<Item, Integer> counts = new HashMap<>();
         Map<Item, Integer> room = new HashMap<>();
         Set<ResourceLocation> seen = new LinkedHashSet<>();
@@ -145,7 +147,8 @@ public final class StorageIndex {
             }
             seen.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         }
-        ENTRIES.put(chest.pos(), new Entry(counts, room, empty, slots, true, access.stacks()));
+        Entry entry = new Entry(counts, room, empty, slots, true, access.stacks());
+        ENTRIES.put(chest.pos(), entry);
         ChestFilter learned = chest.filter().learn(seen);
         if (learned != chest.filter()) {
             chest = chest.withFilter(learned);
@@ -163,6 +166,7 @@ public final class StorageIndex {
             return chest;
         }
         ENTRIES.remove(pos);
+        boolean portless = ledger.portless().contains(pos);
         ledger.remove(pos);
         BlockPos other = chest.other();
         if (other != null && level.isLoaded(other) && ItemAccess.at(level, other) != null) {
@@ -170,6 +174,7 @@ public final class StorageIndex {
             GlobalPos moved = GlobalPos.of(pos.dimension(), other);
             if (ledger.tag(moved) == null) {
                 ledger.put(chest.at(moved, null));
+                ledger.portless(moved, portless);
                 return look(server, ledger, moved);
             }
         }
@@ -189,6 +194,7 @@ public final class StorageIndex {
         }
         GlobalPos moved = GlobalPos.of(chest.pos().dimension(), normal);
         ENTRIES.remove(chest.pos());
+        boolean portless = ledger.portless().contains(chest.pos());
         ledger.remove(chest.pos());
         if (ledger.tag(moved) != null) {
             // Two tagged chests became one. The tag on the kept half stays.
@@ -196,6 +202,7 @@ public final class StorageIndex {
         }
         chest = chest.at(moved, chest.pos().pos());
         ledger.put(chest);
+        ledger.portless(moved, portless);
         return chest;
     }
 }

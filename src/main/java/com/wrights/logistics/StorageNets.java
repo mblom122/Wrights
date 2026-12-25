@@ -291,6 +291,64 @@ public final class StorageNets {
         return true;
     }
 
+    /**
+     * A chest whose port is gone is not left in a net that nothing hauls for. It joins its owner's nearest placed
+     * port that covers it, and their personal net when there is none, where it waits for a port: see
+     * {@link #takeIn}. Role, filter, name and all else are kept. Called when the index looks at the chest, so no
+     * tick scans for it. A port in a chunk that is not loaded is not gone.
+     */
+    static ChestTag rehome(MinecraftServer server, StorageLedger ledger, ServerLevel level, ChestTag chest) {
+        GlobalPos port = chest.port();
+        // The chest a port was bound to follows that port, and is not ours to move.
+        if (port == null || chest.bound()) {
+            return chest;
+        }
+        ServerLevel home = server.getLevel(port.dimension());
+        if (home == null || !home.isLoaded(port.pos()) || home.getBlockEntity(port.pos()) instanceof WrightportBlockEntity) {
+            return chest;
+        }
+        BlockPos next = WrightHomes.closestPort(level, chest.pos().pos(), chest.owner(), true);
+        if (next == null && chest.owner().equals(ChestTag.NOBODY)) {
+            // Nobody's chest has no personal net to wait in.
+            return chest;
+        }
+        ChestTag moved = chest.withPort(next == null ? null : GlobalPos.of(level.dimension(), next.immutable()));
+        ledger.put(moved);
+        ledger.portless(moved.pos(), next == null);
+        joined(server, moved);
+        return moved;
+    }
+
+    /**
+     * A port stands here now. The owner's chests that lost their port, and that this one covers, join a port again:
+     * the nearest, when more than one has come.
+     */
+    private static void takeIn(MinecraftServer server, StorageLedger ledger, ServerLevel level, GlobalPos at, WrightportBlockEntity port) {
+        if (ledger.portless().isEmpty() || port.owner() == null) {
+            return;
+        }
+        for (GlobalPos pos : List.copyOf(ledger.portless())) {
+            ChestTag chest = ledger.tag(pos);
+            if (chest == null || chest.port() != null) {
+                ledger.portless(pos, false);
+            } else if (chest.owner().equals(port.owner()) && WrightHomes.portCovers(level.dimension(), at.pos(), pos.dimension(), pos.pos())) {
+                BlockPos nearest = WrightHomes.closestPort(level, pos.pos(), chest.owner(), true);
+                ChestTag moved = chest.withPort(nearest == null ? at : GlobalPos.of(level.dimension(), nearest));
+                ledger.put(moved);
+                ledger.portless(pos, false);
+                joined(server, moved);
+            }
+        }
+    }
+
+    private static void joined(MinecraftServer server, ChestTag chest) {
+        if (chest.port() != null) {
+            HaulPlanner.wake(NetKey.placed(chest.port()));
+        }
+        ChestPlates.changed(server, chest);
+        sync(server, chest.owner());
+    }
+
     /** Sends the owner their tags again when they are online. */
     private static void sync(MinecraftServer server, UUID owner) {
         ServerPlayer player = server.getPlayerList().getPlayer(owner);
@@ -345,6 +403,7 @@ public final class StorageNets {
             if (ledger.adoptPort(at) && port.supplyChest() != null) {
                 bind(ledger, level, port.supplyChest(), port.owner(), at);
             }
+            takeIn(server, ledger, level, at, port);
         }
     }
 

@@ -124,6 +124,11 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         return new ChestTag(nextPos, nextOther, owner, port, role, filter, priority, name, bound, label, restRules, restLines, fuel);
     }
 
+    /** The same tag in the net of another port, or with null in its owner's personal net. */
+    public ChestTag withPort(@Nullable GlobalPos next) {
+        return new ChestTag(pos, other, owner, next, role, filter, priority, name, bound, label, restRules, restLines, fuel);
+    }
+
     public ChestTag withFilter(ChestFilter next) {
         return new ChestTag(pos, other, owner, port, role, next, priority, name, bound, label, restRules, restLines, fuel);
     }

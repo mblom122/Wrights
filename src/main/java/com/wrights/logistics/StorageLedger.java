@@ -97,6 +97,13 @@ public final class StorageLedger extends SavedData {
                 ledger.stopped.add(pos);
             }
         }
+        ListTag left = tag.getList("portless", Tag.TAG_COMPOUND);
+        for (int i = 0; i < left.size(); i++) {
+            GlobalPos pos = ChestTag.readPos(left.getCompound(i), "pos");
+            if (pos != null) {
+                ledger.portless.add(pos);
+            }
+        }
         ListTag waiting = tag.getList("held", Tag.TAG_COMPOUND);
         for (int i = 0; i < waiting.size(); i++) {
             GlobalPos port = ChestTag.readPos(waiting.getCompound(i), "port");
@@ -177,6 +184,13 @@ public final class StorageLedger extends SavedData {
             stops.add(entry);
         }
         tag.put("stopped", stops);
+        ListTag left = new ListTag();
+        for (GlobalPos pos : portless) {
+            CompoundTag entry = new CompoundTag();
+            ChestTag.writePos(entry, "pos", pos);
+            left.add(entry);
+        }
+        tag.put("portless", left);
         return tag;
     }
 
@@ -298,8 +312,26 @@ public final class StorageLedger extends SavedData {
         }
     }
 
+    /**
+     * Chests whose port was broken with no other port to take them. They wait in their owner's personal net, and
+     * join the next port of the owner that covers them. A chest the player tagged with no port near is not one.
+     */
+    private final java.util.Set<GlobalPos> portless = new java.util.LinkedHashSet<>();
+
+    public java.util.Set<GlobalPos> portless() {
+        return java.util.Collections.unmodifiableSet(portless);
+    }
+
+    /** @param waits true when the chest lost its port, false when it has one again */
+    public void portless(GlobalPos chest, boolean waits) {
+        if (waits ? portless.add(chest) : portless.remove(chest)) {
+            changed();
+        }
+    }
+
     public ChestTag remove(GlobalPos pos) {
         stopped.remove(pos);
+        portless.remove(pos);
         ChestTag removed = tags.remove(pos);
         if (removed != null) {
             changed();
