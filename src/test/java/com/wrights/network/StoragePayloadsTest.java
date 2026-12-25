@@ -199,8 +199,12 @@ class StoragePayloadsTest {
                 new StoragePayloads.TagView(POS.below(), Optional.empty(), ChestRole.STORAGE, ChestFilter.remember(List.of()), 0, ""),
                 new StoragePayloads.TagView(POS.north(), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), -1, ""),
                 new StoragePayloads.TagView(POS.south(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(wanted), 0, ""),
-                new StoragePayloads.TagView(POS.west(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(Map.of()), 0, "")));
+                new StoragePayloads.TagView(POS.west(), Optional.empty(), ChestRole.REQUEST, ChestFilter.request(Map.of()), 0, ""),
+                // A Dump chest that keeps rules from when it was a Storage chest, or has a label of its own: sent as "more".
+                new StoragePayloads.TagView(POS.west().above(), Optional.empty(), ChestRole.DUMP, ChestFilter.any(), 0, "", true)));
         assertEquals(tags, sent(StoragePayloads.Tags.STREAM_CODEC, tags));
+        assertEquals(true, sent(StoragePayloads.Tags.STREAM_CODEC, tags).tags().getLast().more());
+        assertEquals(false, sent(StoragePayloads.Tags.STREAM_CODEC, tags).tags().getFirst().more());
     }
 
     @Test

@@ -46,6 +46,8 @@ public final class StorageNets {
         NEEDS_RESEARCH,
         /** The chest is one of the mod's own, which are a research project the player has not done. */
         NEEDS_CHESTS,
+        /** The player has bound no digital storage network with the controller. */
+        NO_NETWORK,
         /** The player is in Spectator, and may look but change nothing. Refused without a message. */
         LOOK_ONLY,
         /** The chest would not let its contents be moved about. Everything is where it was. */

@@ -62,6 +62,12 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
     public static final String UPGRADE = "Upgrade";
     private static final String NAME = "CustomName";
 
+    /**
+     * What was saved in a slot and could not be read as an item, such as an item of a mod that is no longer there:
+     * kept as it was and written back unchanged, so that it is an item again when it can be read. Null for the
+     * other slots. Nothing goes into such a slot and nothing comes out of it.
+     */
+    private final CompoundTag[] unreadable = new CompoundTag[SLOTS];
     private final ChestSlots slots = new ChestSlots(this::stacks, this::open, this::setChanged, player -> Container.stillValidBlockEntity(this, player));
     /** The upgrade slot: one Stack Upgrade or nothing. */
     private final SimpleContainer upgrades = new SimpleContainer(1) {
@@ -169,7 +175,18 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
 
     /** Whether anything may be put into that slot. */
     public boolean open(int slot) {
-        return slot >= 0 && slot < open();
+        return slot >= 0 && slot < open() && unreadable[slot] == null;
+    }
+
+    /** The slots that hold something the game could not read, one bit for each. */
+    public long unreadable() {
+        long bits = 0L;
+        for (int slot = 0; slot < SLOTS; slot++) {
+            if (unreadable[slot] != null) {
+                bits |= 1L << slot;
+            }
+        }
+        return bits;
     }
 
     /** What a comparator reads: how full the slots that can be used are, of what they hold with the upgrade. */
@@ -189,7 +206,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
 
     /** Whether the chest has anything to keep when it is broken: an item, a Stack Upgrade or a name of its own. */
     public boolean holdsAnything() {
-        return !slots.isEmpty() || !upgrades.getItem(0).isEmpty() || name != null;
+        return !slots.isEmpty() || !upgrades.getItem(0).isEmpty() || name != null || unreadable() != 0L;
     }
 
     /** Whether the chest holds too much for one item, as last weighed, and what {@link #changes} was then. */
@@ -219,6 +236,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
 
     /** Empties the chest without dropping anything, after its contents went into its item. */
     public void give() {
+        java.util.Arrays.fill(unreadable, null);
         slots.clearContent();
         upgrades.getItems().set(0, ItemStack.EMPTY);
         name = null;
@@ -293,6 +311,7 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         ItemStack[] loaded = new ItemStack[SLOTS];
+        java.util.Arrays.fill(unreadable, null);
         if (tag.contains(STORED, Tag.TAG_LIST)) {
             ListTag list = tag.getList(STORED, Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
@@ -304,6 +323,8 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
                     if (!item.isEmpty()) {
                         item.setCount(count);
                         loaded[slot] = item;
+                    } else if (loaded[slot] == null && !entry.getCompound(ITEM).isEmpty()) {
+                        unreadable[slot] = entry.copy();
                     }
                 }
             }
@@ -315,6 +336,16 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
                 int slot = entry.getByte(SLOT) & 255;
                 if (slot < SLOTS) {
                     loaded[slot] = ItemStack.parse(registries, entry).orElse(ItemStack.EMPTY);
+                    if (loaded[slot].isEmpty() && entry.contains("id", Tag.TAG_STRING)) {
+                        // Kept in the form the chest saves now: the item as it was, and its count beside it.
+                        CompoundTag kept = new CompoundTag();
+                        kept.putByte(SLOT, (byte) slot);
+                        kept.putInt(COUNT, Math.max(1, entry.getInt("count")));
+                        CompoundTag item = entry.copy();
+                        item.remove(SLOT);
+                        kept.put(ITEM, item);
+                        unreadable[slot] = kept;
+                    }
                 }
             }
         }
@@ -340,6 +371,8 @@ public class RoleChestBlockEntity extends BlockEntity implements MenuProvider, N
                 entry.putInt(COUNT, stack.getCount());
                 entry.put(ITEM, stack.copyWithCount(1).save(registries));
                 list.add(entry);
+            } else if (unreadable[slot] != null) {
+                list.add(unreadable[slot].copy());
             }
         }
         tag.put(STORED, list);

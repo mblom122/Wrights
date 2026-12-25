@@ -53,6 +53,11 @@ public interface DigitalAccess {
         return 0L;
     }
 
+    /** How many of {@code stack} the network would store now. Nothing is put in. */
+    default long insertable(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack stack) {
+        return 0L;
+    }
+
     boolean craftable(ServerLevel level, GlobalPos pos, Item item);
 
     /** Whether the network is making some of the item now, or planning to. */

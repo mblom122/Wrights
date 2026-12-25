@@ -63,6 +63,17 @@ public final class StorageBoard {
     public record Total(ResourceLocation item, long count) {
     }
 
+    /**
+     * The owner's digital storage network as the first row of a placed port's net.
+     *
+     * @param pos       the network block it is bound at
+     * @param block     that block, or air when its chunk is not loaded
+     * @param on        hauling uses it
+     * @param reachable the wrights of the port can get to it and it answers
+     */
+    public record Digital(GlobalPos pos, ResourceLocation block, boolean on, int priority, boolean reachable) {
+    }
+
     /** One kind of item that no chest takes, and how many of it wait in dump chests. */
     public record Stuck(ResourceLocation item, long count) {
     }

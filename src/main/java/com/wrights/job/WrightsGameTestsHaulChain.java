@@ -317,4 +317,36 @@ public final class WrightsGameTestsHaulChain {
             helper.assertTrue(watch.trips() == 4, watch.trips() + " loads were flown, 4 are enough");
         });
     }
+
+    /** The owner takes the wright out of carrying on the crew page while it is out: it brings its load in and flies home. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aWrightKeptOutOfCarryingInTheMiddleOfAChainFinishesItsLoadAndFliesHome(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Chooser");
+        var port = crewedPort(helper, owner, 1, 5000);
+        int carry = WrightsConfig.haulCarry(WrightTier.SCOUT);
+        int all = carry * 4;
+        var store = tagged(helper, owner, FIRST, ChestRole.STORAGE, null, new ItemStack(Items.COBBLESTONE, all));
+        var request = tagged(helper, owner, SECOND, ChestRole.REQUEST, ChestFilter.request(Map.of(COBBLE, all)));
+        var book = com.wrights.crew.CrewBook.get(level.getServer());
+        Watch watch = new Watch();
+        long[] kept = { -1L };
+        helper.onEachTick(() -> {
+            var out = trips(level, port);
+            watch.see(out);
+            helper.assertTrue(store.countItem(Items.COBBLESTONE) + request.countItem(Items.COBBLESTONE) + carried(out) == all, "Items were lost or made");
+            if (kept[0] < 0L && watch.trips() == 2 && !out.isEmpty() && out.getFirst().phase() == HaulTrip.Phase.TO_TARGET) {
+                book.choose(owner.getUUID(), com.wrights.crew.JobType.HAUL,
+                        new com.wrights.crew.CrewChoice(com.wrights.crew.CrewChoice.Mode.EVERYONE, Set.of(), Set.of(out.getFirst().unit()), false));
+                kept[0] = level.getGameTime();
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(kept[0] >= 0L && level.getGameTime() >= kept[0] + 100L && trips(level, port).isEmpty(), "Not settled yet");
+            helper.assertTrue(request.countItem(Items.COBBLESTONE) == carry * 2 && store.countItem(Items.COBBLESTONE) == carry * 2,
+                    "Two loads were under way or done, the request chest holds " + request.countItem(Items.COBBLESTONE));
+            helper.assertTrue(watch.trips() == 2 && watch.mostFlyers() == 1, "Trips " + watch.trips() + ", flyers " + watch.flyers);
+            book.choose(owner.getUUID(), com.wrights.crew.JobType.HAUL, com.wrights.crew.CrewChoice.EVERYONE);
+        });
+    }
 }

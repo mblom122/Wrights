@@ -186,9 +186,12 @@ public final class StorageTool {
         return new StorageClicks.Aim(tag == null ? null : tag.role(), fixedRole(level, pos), com.wrights.item.ControllerItem.opens(level, pos), tag != null && carriesSettings(tag));
     }
 
-    /** Whether a tag holds something the player set and would lose with it: rules, request lines, a name or a priority. */
+    /**
+     * Whether a tag holds something the player set and would lose with it: rules, request lines, a name or a priority,
+     * rules or lines kept unused from another role, or a label with its own colour, icon or glow.
+     */
     static boolean carriesSettings(StoragePayloads.TagView tag) {
-        return !tag.filter().rules().isEmpty() || !tag.filter().wanted().isEmpty() || tag.priority() != 0 || !tag.name().isEmpty()
+        return tag.more() || !tag.filter().rules().isEmpty() || !tag.filter().wanted().isEmpty() || tag.priority() != 0 || !tag.name().isEmpty()
                 || tag.role() == ChestRole.STORAGE && tag.filter().mode() != com.wrights.logistics.ChestFilter.Mode.ANY;
     }
 

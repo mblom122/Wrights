@@ -7,6 +7,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -417,6 +418,131 @@ public final class WrightsGameTestsChestKept {
         }
         helper.assertTrue(before.equals(WrightsGameTestsStackUpgrade.counts(ground)), "The heavy chest held " + before.size() + " kinds and spilled " + WrightsGameTestsStackUpgrade.counts(ground).size());
         // With a few books taken out it is one item again.
+        WrightsGameTestsStackUpgrade.tidy(helper);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ items the game cannot read
+
+    /** A chest's saved data with a slot of an item that no mod here has, as after a mod was taken out. */
+    private static CompoundTag withUnknown(RoleChestBlockEntity chest, HolderLookup.Provider registries, int slot, int count) {
+        CompoundTag saved = chest.saveWithoutMetadata(registries);
+        CompoundTag item = new CompoundTag();
+        item.putString("id", "gone_mod:strange_gear");
+        item.putInt("count", 1);
+        CompoundTag parts = new CompoundTag();
+        parts.putString("gone_mod:charge", "seventeen");
+        item.put("components", parts);
+        CompoundTag entry = new CompoundTag();
+        entry.putByte("Slot", (byte) slot);
+        entry.putInt(RoleChestBlockEntity.COUNT, count);
+        entry.put(RoleChestBlockEntity.ITEM, item);
+        saved.getList(RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
+        return saved;
+    }
+
+    private static CompoundTag slot(CompoundTag saved, int slot) {
+        ListTag list = saved.getList(RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            if ((list.getCompound(i).getByte("Slot") & 255) == slot) {
+                return list.getCompound(i);
+            }
+        }
+        return null;
+    }
+
+    @GameTest(template = "test_empty")
+    public static void anItemTheGameCannotReadStaysInItsSlotThroughSavingLoadingAndBreaking(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        var pos = helper.absolutePos(AT);
+        var owner = player(helper, "Keeper", 4);
+        var chest = WrightsGameTestsStackUpgrade.place(helper, owner, AT, ChestRole.STORAGE, 4);
+        chest.inside().setItem(0, new ItemStack(Items.COBBLESTONE, 777));
+        chest.inside().setItem(9, new ItemStack(Items.COAL, 5));
+        // Slot 5 holds 700 of an item no mod here has, with data of its own.
+        CompoundTag written = withUnknown(chest, registries, 5, 700);
+        CompoundTag kept = slot(written, 5).copy();
+        chest.loadWithComponents(written, registries);
+        // As the chest saves it, with its slots in order.
+        CompoundTag first = chest.saveWithoutMetadata(registries);
+        helper.assertTrue(chest.unreadable() == 1L << 5 && chest.inside().getItem(5).isEmpty() && !chest.open(5) && chest.open(4) && chest.holdsAnything(),
+                "After loading, the unreadable slots are " + Long.toBinaryString(chest.unreadable()));
+
+        // Save, load, save, load: the slot's data is the same to the last bit, and the rest of the chest too.
+        for (int round = 0; round < 2; round++) {
+            CompoundTag saved = chest.saveWithoutMetadata(registries);
+            helper.assertTrue(kept.equals(slot(saved, 5)), "Round " + round + " saved " + slot(saved, 5) + " for " + kept);
+            helper.assertTrue(saved.equals(first), "Round " + round + " saved another chest: " + saved);
+            chest.loadWithComponents(saved, registries);
+            helper.assertTrue(chest.unreadable() == 1L << 5 && chest.inside().getItem(0).getCount() == 777 && chest.inside().getItem(9).getCount() == 5, "Round " + round + " loaded another chest");
+        }
+
+        // Nothing goes into the slot and nothing comes out of it, however it is asked.
+        var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+        ItemStack coal = new ItemStack(Items.COAL, 3);
+        helper.assertTrue(!handler.isItemValid(5, coal) && handler.insertItem(5, coal.copy(), true).getCount() == 3 && handler.insertItem(5, coal.copy(), false).getCount() == 3
+                && handler.extractItem(5, 64, false).isEmpty() && handler.getStackInSlot(5).isEmpty(), "A pipe reached the unreadable slot");
+        ItemAccess access = ItemAccess.at(level, pos);
+        helper.assertTrue(!access.accepts(5, coal) && !access.open(5), "A wright may use the unreadable slot");
+        helper.assertTrue(!chest.inside().open(5) && !chest.inside().canPlaceItem(5, coal) && chest.inside().add(new ItemStack(Items.GOLD_INGOT, 3), 5, 6) == 0,
+                "The slots took something into the unreadable slot");
+        var menu = new RoleChestMenu(1, owner.getInventory(), chest);
+        owner.containerMenu = menu;
+        helper.assertTrue(menu.blocked(5) && !menu.blocked(4) && !menu.blocked(0), "The menu does not show slot 5 as blocked");
+        menu.setCarried(coal.copy());
+        menu.clicked(5, 0, ClickType.PICKUP, owner);
+        helper.assertTrue(menu.getCarried().getCount() == 3 && chest.inside().getItem(5).isEmpty(), "A click put coal into the unreadable slot");
+        menu.setCarried(ItemStack.EMPTY);
+        // What is added to the chest goes around the slot: eight kinds take slots 1, 2, 3, 4, 6, 7, 8 and 10.
+        var kinds = List.of(Items.STICK, Items.FLINT, Items.BONE, Items.STRING, Items.FEATHER, Items.CLAY_BALL, Items.BRICK, Items.PAPER);
+        for (var kind : kinds) {
+            helper.assertTrue(access.insert(new ItemStack(kind, 3)).isEmpty(), kind + " did not go in");
+        }
+        helper.assertTrue(chest.inside().getItem(5).isEmpty() && chest.inside().getItem(4).is(Items.STRING) && chest.inside().getItem(6).is(Items.FEATHER) && chest.inside().getItem(10).is(Items.PAPER),
+                "What was added lies in " + WrightsGameTestsStackUpgrade.held(chest.inside()));
+        for (int slot = 1; slot < 11; slot++) {
+            if (slot != 9) {
+                chest.inside().setItem(slot, ItemStack.EMPTY);
+            }
+        }
+        owner.containerMenu = owner.inventoryMenu;
+
+        // Broken, it is one item that says so, and set down again the slot is as it was.
+        level.destroyBlock(pos, false);
+        ItemStack item = onlyDrop(helper, "Unreadable");
+        helper.assertTrue(RoleChestItem.unknown(item) == 1 && RoleChestItem.usedSlots(item) == 3, "The item counts " + RoleChestItem.unknown(item) + " unknown of " + RoleChestItem.usedSlots(item));
+        var held = RoleChestItem.held(item, registries);
+        helper.assertTrue(held.size() == 2 && held.get(0).count() == 777 && held.get(1).count() == 5, "The item says it holds " + held);
+        var again = setDown(helper, owner, item);
+        CompoundTag last = again.saveWithoutMetadata(registries);
+        helper.assertTrue(again.unreadable() == 1L << 5 && kept.equals(slot(last, 5)) && again.inside().getItem(0).getCount() == 777 && again.inside().getItem(9).getCount() == 5
+                && again.upgrade().is(ModItems.stackUpgrade(4)), "Set down again the chest saved " + last);
+
+        // A chest that holds nothing but the unreadable item is still not an empty chest.
+        again.inside().clearContent();
+        again.upgrades().clearContent();
+        helper.assertTrue(again.holdsAnything(), "A chest with only an unreadable item counts as empty");
+        level.destroyBlock(pos, false);
+        ItemStack only = onlyDrop(helper, "Only unreadable");
+        helper.assertTrue(RoleChestItem.filled(only) && RoleChestItem.unknown(only) == 1, "It dropped as " + only);
+
+        // A chest saved before Stack Upgrades, in the game's own list: the unreadable item is kept from there too.
+        var old = WrightsGameTestsStackUpgrade.place(helper, owner, AT, ChestRole.STORAGE, 0);
+        CompoundTag before = old.saveWithoutMetadata(registries);
+        before.remove(RoleChestBlockEntity.STORED);
+        ListTag items = new ListTag();
+        CompoundTag strange = new CompoundTag();
+        strange.putByte("Slot", (byte) 2);
+        strange.putString("id", "gone_mod:strange_gear");
+        strange.putInt("count", 40);
+        items.add(strange);
+        before.put("Items", items);
+        old.loadWithComponents(before, registries);
+        CompoundTag after = old.saveWithoutMetadata(registries);
+        helper.assertTrue(old.unreadable() == 1L << 2 && slot(after, 2) != null && slot(after, 2).getInt(RoleChestBlockEntity.COUNT) == 40
+                && slot(after, 2).getCompound(RoleChestBlockEntity.ITEM).getString("id").equals("gone_mod:strange_gear"), "The old chest saved " + after);
+        old.clearContent();
         WrightsGameTestsStackUpgrade.tidy(helper);
         helper.succeed();
     }

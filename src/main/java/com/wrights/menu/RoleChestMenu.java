@@ -41,18 +41,32 @@ public class RoleChestMenu extends AbstractContainerMenu {
     private final ChestSlots chest;
     private final Container upgrades;
     private final DataSlot open;
+    private final net.minecraft.world.inventory.ContainerData blocked;
     private final Player player;
 
     /** On the client: the server says what is in the slots and how many are open. */
     public RoleChestMenu(int id, Inventory inventory, FriendlyByteBuf buffer) {
-        this(id, inventory, new SimpleContainer(1), DataSlot.standalone());
+        this(id, inventory, new SimpleContainer(1), DataSlot.standalone(), new net.minecraft.world.inventory.SimpleContainerData(BLOCKED_PARTS));
         open.set(ChestSpace.slots(0));
     }
 
-    private RoleChestMenu(int id, Inventory inventory, Container upgrades, DataSlot open) {
+    private RoleChestMenu(int id, Inventory inventory, Container upgrades, DataSlot open, net.minecraft.world.inventory.ContainerData blocked) {
         this(id, inventory, new ChestSlots(() -> StackUpgradeItem.stacks(upgrades.getItem(0)),
-                slot -> slot < Math.clamp(open.get(), 0, ChestSpace.SLOTS), () -> {
-                }, player -> true), upgrades, open);
+                slot -> slot < Math.clamp(open.get(), 0, ChestSpace.SLOTS) && !blocked(blocked, slot), () -> {
+                }, player -> true), upgrades, open, blocked);
+    }
+
+    /** The slots that hold something the game cannot read go to the client as four numbers of 14 bits each. */
+    private static final int BLOCKED_BITS = 14;
+    private static final int BLOCKED_PARTS = 4;
+
+    private static boolean blocked(net.minecraft.world.inventory.ContainerData blocked, int slot) {
+        return slot >= 0 && slot < ChestSpace.SLOTS && (blocked.get(slot / BLOCKED_BITS) >> slot % BLOCKED_BITS & 1) != 0;
+    }
+
+    /** Whether this slot holds something the game cannot read: it is kept, and nothing goes in or comes out. */
+    public boolean blocked(int slot) {
+        return blocked(blocked, slot);
     }
 
     public RoleChestMenu(int id, Inventory inventory, RoleChestBlockEntity chest) {
@@ -65,14 +79,29 @@ public class RoleChestMenu extends AbstractContainerMenu {
             @Override
             public void set(int value) {
             }
+        }, new net.minecraft.world.inventory.ContainerData() {
+            @Override
+            public int get(int part) {
+                return (int) (chest.unreadable() >>> part * BLOCKED_BITS & (1 << BLOCKED_BITS) - 1);
+            }
+
+            @Override
+            public void set(int part, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return BLOCKED_PARTS;
+            }
         });
     }
 
-    private RoleChestMenu(int id, Inventory inventory, ChestSlots chest, Container upgrades, DataSlot open) {
+    private RoleChestMenu(int id, Inventory inventory, ChestSlots chest, Container upgrades, DataSlot open, net.minecraft.world.inventory.ContainerData blocked) {
         super(ModMenus.ROLE_CHEST.get(), id);
         this.chest = chest;
         this.upgrades = upgrades;
         this.open = open;
+        this.blocked = blocked;
         this.player = inventory.player;
         for (int slot = 0; slot < ChestSpace.SLOTS; slot++) {
             addSlot(new Big(chest, slot, 8 + slot % ChestSpace.COLUMNS * 18, CHEST_Y + slot / ChestSpace.COLUMNS * 18));
@@ -102,6 +131,7 @@ public class RoleChestMenu extends AbstractContainerMenu {
             }
         });
         addDataSlot(open);
+        addDataSlots(blocked);
     }
 
     /** A slot of the chest. It holds what the chest lets it hold, and gives at most one ordinary stack at a time. */
@@ -112,7 +142,7 @@ public class RoleChestMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return RoleChestMenu.this.open(getContainerSlot()) && !com.wrights.item.RoleChestItem.filled(stack);
+            return RoleChestMenu.this.open(getContainerSlot()) && !blocked(getContainerSlot()) && !com.wrights.item.RoleChestItem.filled(stack);
         }
 
         @Override

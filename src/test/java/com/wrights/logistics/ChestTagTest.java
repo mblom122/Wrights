@@ -176,4 +176,17 @@ class ChestTagTest {
         assertNull(empty.restRules());
         assertNull(empty.restLines());
     }
+
+    @Test
+    void aTagSaysWhetherItHoldsMoreThanIsSentWithIt() {
+        ChestTag plain = tagged(ChestRole.STORAGE, ChestFilter.rules(TWO_RULES));
+        // Rules in use are sent with the tag: nothing more.
+        assertEquals(false, com.wrights.network.StoragePayloads.TagView.more(plain));
+        // Rules or lines kept unused, and a label that is not the plain one.
+        assertEquals(true, com.wrights.network.StoragePayloads.TagView.more(as(plain, ChestRole.DUMP, null)));
+        assertEquals(true, com.wrights.network.StoragePayloads.TagView.more(as(as(plain, ChestRole.REQUEST, ChestFilter.request(java.util.Map.of(COAL, 1))), ChestRole.STORAGE, null)));
+        assertEquals(true, com.wrights.network.StoragePayloads.TagView.more(plain.withLabel(new ChestLabel(true, 4, null, ChestLabel.DEFAULT.sort()))));
+        assertEquals(true, com.wrights.network.StoragePayloads.TagView.more(plain.withLabel(new ChestLabel(false, ChestLabel.ROLE_COLOR, null, ChestLabel.DEFAULT.sort()))));
+        assertEquals(false, com.wrights.network.StoragePayloads.TagView.more(plain.withLabel(ChestLabel.DEFAULT)));
+    }
 }

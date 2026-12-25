@@ -183,6 +183,26 @@ public class RoleChestItem extends BlockItem {
     }
 
     /** What the item holds, one entry for each kind in the order of the slots, and the Stack Upgrade or an empty stack. */
+    /** Whether a saved slot names an item this game has. One it does not have is kept in the chest, and is not read here. */
+    private static boolean known(CompoundTag entry) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(entry.getCompound(RoleChestBlockEntity.ITEM).getString("id"));
+        return id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id);
+    }
+
+    /** How many of the chest's slots hold something this game cannot read. */
+    public static int unknown(ItemStack stack) {
+        CustomData inside = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (inside == null) {
+            return 0;
+        }
+        ListTag slots = inside.getUnsafe().getList(RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
+        int unknown = 0;
+        for (int i = 0; i < slots.size(); i++) {
+            unknown += known(slots.getCompound(i)) ? 0 : 1;
+        }
+        return unknown;
+    }
+
     public static List<Held> held(ItemStack stack, @Nullable HolderLookup.Provider registries) {
         List<Held> held = new ArrayList<>();
         CustomData inside = stack.get(DataComponents.BLOCK_ENTITY_DATA);
@@ -192,6 +212,9 @@ public class RoleChestItem extends BlockItem {
         ListTag slots = inside.getUnsafe().getList(RoleChestBlockEntity.STORED, Tag.TAG_COMPOUND);
         for (int i = 0; i < slots.size(); i++) {
             CompoundTag entry = slots.getCompound(i);
+            if (!known(entry)) {
+                continue;
+            }
             ItemStack item = ItemStack.parse(registries, entry.getCompound(RoleChestBlockEntity.ITEM)).orElse(ItemStack.EMPTY);
             int count = entry.getInt(RoleChestBlockEntity.COUNT);
             if (item.isEmpty() || count <= 0) {
@@ -250,6 +273,10 @@ public class RoleChestItem extends BlockItem {
         }
         if (held.size() > SHOWN) {
             lines.add(Component.translatable("item.wrights.role_chest.more", held.size() - SHOWN).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        }
+        int unknown = unknown(stack);
+        if (unknown > 0) {
+            lines.add(Component.translatable("item.wrights.role_chest.unknown", unknown).withStyle(ChatFormatting.GOLD));
         }
         if (stack.has(DataComponents.BLOCK_ENTITY_DATA)) {
             lines.add(Component.translatable("item.wrights.role_chest.place").withStyle(ChatFormatting.DARK_GRAY));

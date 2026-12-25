@@ -71,6 +71,7 @@ final class CrewWrights {
             case HARVEST -> "crystal";
             case COPY -> "copy";
             case SWAP -> "swap";
+            case HAUL -> "box";
         };
     }
 

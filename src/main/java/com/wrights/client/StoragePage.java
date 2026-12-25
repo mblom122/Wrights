@@ -325,17 +325,55 @@ final class StoragePage implements MenuPage {
 
     private void chests(MenuParts parts, StoragePayloads.PageView view, @Nullable StorageBoard.Row picked) {
         List<StorageBoard.Row> rows = view.rows();
-        if (rows.isEmpty()) {
+        // The owner's digital storage network is the first row of a placed port's net, above its chests.
+        int first = view.digital().isPresent() ? 1 : 0;
+        if (rows.isEmpty() && first == 0) {
             parts.wrapped(new Area(LIST.x() + 10, LIST.y() + 50, LIST.w() - 20, 40), Component.translatable("menu.wrights.storage_none"), 0.9F, HoloStyle.MUTED);
             return;
         }
-        int content = rows.size() * ROW_STEP - (ROW_STEP - ROW);
+        int count = rows.size() + first;
+        int content = count * ROW_STEP - (ROW_STEP - ROW);
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - LIST.h()));
         parts.scroll(LIST, content, scroll, ROW_STEP, value -> scroll = value);
-        for (int i = scroll / ROW_STEP; i < rows.size() && i * ROW_STEP - scroll < LIST.h(); i++) {
-            row(parts, rows.get(i), LIST.y() + i * ROW_STEP - scroll, picked != null && picked.pos().equals(rows.get(i).pos()));
+        for (int i = scroll / ROW_STEP; i < count && i * ROW_STEP - scroll < LIST.h(); i++) {
+            int y = LIST.y() + i * ROW_STEP - scroll;
+            if (i < first) {
+                digital(parts, view.port().orElse(null), view.digital().get(), y);
+            } else {
+                row(parts, rows.get(i - first), y, picked != null && picked.pos().equals(rows.get(i - first).pos()));
+            }
         }
         parts.clip(null);
+    }
+
+    /** The row of the digital storage network: what it is, whether hauling uses it, a switch, and its priority while it is on. */
+    private void digital(MenuParts parts, @Nullable GlobalPos port, StorageBoard.Digital digital, int y) {
+        int x = LIST.x();
+        boolean on = digital.on();
+        Component state = Component.translatable(!on ? "menu.wrights.storage_digital_off" : digital.reachable() ? "menu.wrights.storage_digital_on" : "menu.wrights.storage_digital_far");
+        int stateColor = !on ? HoloStyle.MUTED : digital.reachable() ? MenuParts.GOOD : MenuParts.BAD;
+        parts.add("digital", new Area(x, y, LIST.w() - 2, ROW), (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, on ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
+            draw.rect(at.x() + 1, at.y() + 1, 3, at.h() - 2, HoloStyle.CYAN);
+            draw.text(draw.cut(world.blockName(digital.block()), 96, 0.9F), at.x() + 8, at.y() + 3, 96, 0.9F, HoloStyle.TEXT);
+            draw.text(state, at.x() + 8, at.y() + 14, 96, 0.75F, stateColor);
+        }).tip(Component.translatable("menu.wrights.storage_digital_tip", coords(digital.pos())));
+        if (port == null) {
+            return;
+        }
+        parts.button("digital/switch", new Area(x + 108, y + 5, 28, 14), Component.translatable(on ? "menu.wrights.storage_digital_is_on" : "menu.wrights.storage_digital_is_off"), on,
+                () -> send.accept(new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.SWITCH, on ? 0 : 1))).onTop()
+                .tip(Component.translatable(on ? "menu.wrights.storage_digital_turn_off_tip" : "menu.wrights.storage_digital_turn_on_tip"));
+        if (!on) {
+            return;
+        }
+        parts.button("digital/lower", new Area(x + 140, y + 5, 14, 14), Component.literal("-"), false,
+                () -> send.accept(new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.PRIORITY, digital.priority() - 1))).onTop()
+                .tip(Component.translatable("menu.wrights.storage_digital_priority_tip"));
+        parts.centered(new Area(x + 156, y + 8, 34, 9), Component.literal(Integer.toString(digital.priority())), 1F, HoloStyle.TEXT);
+        parts.button("digital/higher", new Area(x + 192, y + 5, 14, 14), Component.literal("+"), false,
+                () -> send.accept(new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.PRIORITY, digital.priority() + 1))).onTop()
+                .tip(Component.translatable("menu.wrights.storage_digital_priority_tip"));
     }
 
     private void row(MenuParts parts, StorageBoard.Row row, int y, boolean on) {

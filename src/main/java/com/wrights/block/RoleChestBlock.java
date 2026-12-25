@@ -191,7 +191,14 @@ public class RoleChestBlock extends BaseEntityBlock {
                 // The chest goes as one item with everything in it, and how it was set up. Only a chest that holds too
                 // much for one item spills: each slot in ordinary stacks, and the upgrade.
                 ItemStack whole = RoleChestItem.pack(chest, gone, level.registryAccess());
-                List<ItemStack> drops = !RoleChestItem.tooHeavy(whole, level.registryAccess()) ? List.of(whole) : chest.empty();
+                List<ItemStack> drops = List.of(whole);
+                if (RoleChestItem.tooHeavy(whole, level.registryAccess())) {
+                    drops = new java.util.ArrayList<>(chest.empty());
+                    if (chest.holdsAnything() || RoleChestItem.setUp(gone)) {
+                        // What could not be read cannot lie on the ground as a stack: it stays in the chest's item, with the set-up.
+                        drops.add(RoleChestItem.pack(chest, gone, level.registryAccess()));
+                    }
+                }
                 chest.give();
                 for (ItemStack dropped : drops) {
                     ItemEntity item = new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, dropped,

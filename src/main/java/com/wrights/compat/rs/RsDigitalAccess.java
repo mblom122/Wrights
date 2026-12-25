@@ -145,6 +145,15 @@ public final class RsDigitalAccess implements DigitalAccess {
     }
 
     @Override
+    public long insertable(ServerPlayer player, ServerLevel level, GlobalPos pos, ItemStack stack) {
+        Network network = network(level, pos);
+        if (network == null || stack.isEmpty()) {
+            return 0L;
+        }
+        return network.getComponent(StorageNetworkComponent.class).insert(ItemResource.ofItemStack(stack), stack.getCount(), Action.SIMULATE, new PlayerActor(player));
+    }
+
+    @Override
     public boolean craftable(ServerLevel level, GlobalPos pos, Item item) {
         Network network = network(level, pos);
         return network != null && craftKey(network.getComponent(AutocraftingNetworkComponent.class), item) != null;

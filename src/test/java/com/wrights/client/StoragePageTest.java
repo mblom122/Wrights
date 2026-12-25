@@ -442,4 +442,38 @@ class StoragePageTest {
         assertEquals("1.0M", StoragePage.shortCount(1_000_000));
         assertEquals("2.5M", StoragePage.shortCount(2_560_000));
     }
+
+    private static StoragePayloads.PageView digitalView(boolean on, int priority, boolean reachable, List<StorageBoard.Row> rows) {
+        return new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), rows, 0, 4, List.of(), 0, 1, List.of(),
+                Optional.of(new StorageBoard.Digital(at(40), ResourceLocation.parse("ae2:wireless_access_point"), on, priority, reachable)));
+    }
+
+    @Test
+    void theDigitalNetworkIsTheFirstRowWithASwitchAndAPriorityWhileItIsOn() {
+        StoragePage.hear(view(someRows(), someTotals(), List.of()));
+        assertFalse(has("digital"), "A net without a network shows a network row");
+
+        // Off: the row and its switch, and no priority to set.
+        StoragePage.hear(digitalView(false, -99, true, someRows()));
+        MenuChecks.page(parts().all());
+        assertTrue(has("digital") && has("digital/switch") && !has("digital/lower") && !has("digital/higher"));
+        assertTrue(part("digital").area().y() < part("chest/" + id(1)).area().y(), "The network is not above the chests");
+        part("digital/switch").click().run();
+        assertEquals(new StoragePayloads.PageDigital(PORT, StoragePayloads.PageDigital.SWITCH, 1), sent.getLast());
+
+        // On: the switch turns it off, and minus and plus change its priority by one.
+        StoragePage.hear(digitalView(true, -99, true, someRows()));
+        MenuChecks.page(parts().all());
+        part("digital/switch").click().run();
+        assertEquals(new StoragePayloads.PageDigital(PORT, StoragePayloads.PageDigital.SWITCH, 0), sent.getLast());
+        part("digital/higher").click().run();
+        assertEquals(new StoragePayloads.PageDigital(PORT, StoragePayloads.PageDigital.PRIORITY, -98), sent.getLast());
+        part("digital/lower").click().run();
+        assertEquals(new StoragePayloads.PageDigital(PORT, StoragePayloads.PageDigital.PRIORITY, -100), sent.getLast());
+
+        // With no chests tagged yet, the network row is there alone, and fits when it is out of reach too.
+        StoragePage.hear(digitalView(true, 5, false, List.of()));
+        MenuChecks.page(parts().all());
+        assertTrue(has("digital") && has("digital/switch"));
+    }
 }

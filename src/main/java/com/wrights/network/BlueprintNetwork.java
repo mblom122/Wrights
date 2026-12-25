@@ -54,7 +54,8 @@ public final class BlueprintNetwork {
         // 9: Harvest crystals.
         // 12: A copy goes straight on to paste.
         // 13: A port's screen is told how its chest is.
-        PayloadRegistrar registrar = event.registrar("13");
+        // 14: Digital storage on the Storage page, and what a tagged chest keeps unused is counted for the removal warning.
+        PayloadRegistrar registrar = event.registrar("14");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         registrar.playToServer(BlueprintPayloads.LibraryRequest.TYPE, BlueprintPayloads.LibraryRequest.STREAM_CODEC, BlueprintNetwork::library);
@@ -195,6 +196,8 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.toggle((ServerPlayer) context.player(), payload)));
         registrar.playToServer(StoragePayloads.PageWant.TYPE, StoragePayloads.PageWant.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.want((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.PageDigital.TYPE, StoragePayloads.PageDigital.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.digital((ServerPlayer) context.player(), payload)));
         registrar.playToClient(StoragePayloads.PageView.TYPE, StoragePayloads.PageView.STREAM_CODEC, BlueprintNetwork::clientStoragePage);
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);

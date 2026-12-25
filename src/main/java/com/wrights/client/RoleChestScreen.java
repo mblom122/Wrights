@@ -55,7 +55,18 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
         graphics.blit(BACKGROUND, leftPos, topPos + RoleChestLayout.CUT_FROM, 0, RoleChestLayout.CUT_FROM + RoleChestLayout.CUT, imageWidth,
                 imageHeight - RoleChestLayout.CUT_FROM);
         tab(graphics);
+        for (int index = 0; index < ChestSpace.SLOTS; index++) {
+            if (menu.blocked(index)) {
+                // Something the game cannot read lies here and is kept: a dark slot with a question mark.
+                Slot slot = menu.slots.get(index);
+                graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, DARK);
+                graphics.drawCenteredString(font, "?", leftPos + slot.x + 8, topPos + slot.y + 4, 0xFFE0B040);
+            }
+        }
         for (int index = menu.open(); index < ChestSpace.SLOTS; index++) {
+            if (menu.blocked(index)) {
+                continue;
+            }
             Slot slot = menu.slots.get(index);
             int x = leftPos + slot.x;
             int y = topPos + slot.y;
@@ -148,6 +159,11 @@ public class RoleChestScreen extends AbstractContainerScreen<RoleChestMenu> {
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int x, int y) {
+        if (hoveredSlot != null && menu.getCarried().isEmpty() && menu.blocked(menu.slots.indexOf(hoveredSlot))) {
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("menu.wrights.chest_slot_unreadable"),
+                    Component.translatable("menu.wrights.chest_slot_unreadable.hint").withStyle(net.minecraft.ChatFormatting.GRAY)), x, y);
+            return;
+        }
         ResearchNode needs = needed();
         if (needs != null) {
             graphics.renderTooltip(font, Component.translatable("menu.wrights.chest_row_locked", Research.name(needs)), x, y);

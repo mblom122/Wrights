@@ -37,6 +37,8 @@ public final class StorageLedger extends SavedData {
     private final Map<NetKey, StorageNet> nets = new HashMap<>();
     /** Hauls under way. Saved, because a trip owns the items its wright carries. */
     private final Map<UUID, HaulTrip> trips = new LinkedHashMap<>();
+    /** Placed ports whose owner lets hauling use their digital storage network, and how. */
+    private final Map<GlobalPos, DigitalMember> digital = new HashMap<>();
     /** Goes up on every change, so a list made earlier can tell it is old. */
     private int version;
 
@@ -72,6 +74,13 @@ public final class StorageLedger extends SavedData {
                 ledger.trips.put(trip.id(), trip);
             }
         }
+        ListTag digital = tag.getList("digital", Tag.TAG_COMPOUND);
+        for (int i = 0; i < digital.size(); i++) {
+            GlobalPos port = ChestTag.readPos(digital.getCompound(i), "port");
+            if (port != null) {
+                ledger.digital.put(port, DigitalMember.load(digital.getCompound(i)));
+            }
+        }
         return ledger;
     }
 
@@ -99,6 +108,13 @@ public final class StorageLedger extends SavedData {
             hauls.add(trip.save(registries));
         }
         tag.put("trips", hauls);
+        ListTag networks = new ListTag();
+        digital.forEach((port, member) -> {
+            CompoundTag entry = member.save();
+            ChestTag.writePos(entry, "port", port);
+            networks.add(entry);
+        });
+        tag.put("digital", networks);
         return tag;
     }
 
@@ -175,6 +191,16 @@ public final class StorageLedger extends SavedData {
             setDirty();
         }
         return first;
+    }
+
+    /** How the port at {@code port} uses its owner's digital storage network. Never null; off when nothing was set. */
+    public DigitalMember digital(GlobalPos port) {
+        return digital.getOrDefault(port, DigitalMember.OFF);
+    }
+
+    public void setDigital(GlobalPos port, DigitalMember member) {
+        digital.put(port, member);
+        changed();
     }
 
     public Collection<HaulTrip> trips() {

@@ -124,9 +124,22 @@ public final class StoragePayloads {
      * @param other the second half of a double chest, when it has one
      * @param name  the name the player gave it, or empty
      */
-    public record TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name) {
+    public record TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name, boolean more) {
         public TagView {
             name = name.length() > ChestTag.MAX_NAME ? name.substring(0, ChestTag.MAX_NAME) : name;
+        }
+
+        /** A tag with nothing set beyond what is sent: no rules or lines kept unused from another role, and a plain label. */
+        public TagView(BlockPos pos, Optional<BlockPos> other, ChestRole role, ChestFilter filter, int priority, String name) {
+            this(pos, other, role, filter, priority, name, false);
+        }
+
+        /**
+         * Whether a tag holds more that the player set than is sent with it, and would lose with the tag: rules or
+         * request lines kept unused from another role, or a label with its own colour, icon or glow.
+         */
+        public static boolean more(ChestTag tag) {
+            return tag.restRules() != null || tag.restLines() != null || !tag.label().equals(com.wrights.logistics.ChestLabel.DEFAULT);
         }
 
         static void write(FriendlyByteBuf buf, TagView value) {
@@ -140,13 +153,14 @@ public final class StoragePayloads {
             writeFilter(buf, value.filter, rules);
             buf.writeVarInt(value.priority);
             buf.writeUtf(value.name, ChestTag.MAX_NAME);
+            buf.writeBoolean(value.more);
         }
 
         static TagView read(FriendlyByteBuf buf) {
             BlockPos pos = buf.readBlockPos();
             Optional<BlockPos> other = buf.readOptional(in -> in.readBlockPos());
             ChestRole role = roleOf(buf.readByte());
-            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, readFilter(buf), buf.readVarInt(), buf.readUtf(ChestTag.MAX_NAME));
+            return new TagView(pos, other, role == null ? ChestRole.STORAGE : role, readFilter(buf), buf.readVarInt(), buf.readUtf(ChestTag.MAX_NAME), buf.readBoolean());
         }
     }
 
@@ -440,7 +454,7 @@ public final class StoragePayloads {
      * @param noRoom   what waits in a dump chest and no chest takes
      */
     public record PageView(Optional<GlobalPos> port, boolean personal, List<GlobalPos> nets, List<StorageBoard.Row> rows, int carrying, int wrights,
-            List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom) implements CustomPacketPayload {
+            List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom, Optional<StorageBoard.Digital> digital) implements CustomPacketPayload {
         public static final Type<PageView> TYPE = new Type<>(id("storage_page_view"));
         public static final StreamCodec<FriendlyByteBuf, PageView> STREAM_CODEC = StreamCodec.of(PageView::write, PageView::read);
 
@@ -449,6 +463,12 @@ public final class StoragePayloads {
             rows = List.copyOf(rows.subList(0, Math.min(StorageBoard.MAX_ROWS, rows.size())));
             totals = List.copyOf(totals.subList(0, Math.min(StorageBoard.TOTALS_PER_PAGE, totals.size())));
             noRoom = List.copyOf(noRoom.subList(0, Math.min(StorageBoard.MAX_NO_ROOM, noRoom.size())));
+        }
+
+        /** A net without a digital storage network. */
+        public PageView(Optional<GlobalPos> port, boolean personal, List<GlobalPos> nets, List<StorageBoard.Row> rows, int carrying, int wrights,
+                List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom) {
+            this(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, Optional.empty());
         }
 
         private static void write(FriendlyByteBuf buf, PageView value) {
@@ -483,6 +503,13 @@ public final class StoragePayloads {
                 buf.writeResourceLocation(stuck.item());
                 buf.writeVarLong(stuck.count());
             }
+            buf.writeOptional(value.digital, (out, digital) -> {
+                out.writeGlobalPos(digital.pos());
+                out.writeResourceLocation(digital.block());
+                out.writeBoolean(digital.on());
+                out.writeVarInt(digital.priority());
+                out.writeBoolean(digital.reachable());
+            });
         }
 
         private static PageView read(FriendlyByteBuf buf) {
@@ -515,7 +542,9 @@ public final class StoragePayloads {
             for (int i = 0; i < count; i++) {
                 noRoom.add(new StorageBoard.Stuck(readId(buf), buf.readVarLong()));
             }
-            return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom);
+            Optional<StorageBoard.Digital> digital = buf.readOptional(in -> new StorageBoard.Digital(in.readGlobalPos(), in.readResourceLocation(),
+                    in.readBoolean(), in.readVarInt(), in.readBoolean()));
+            return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital);
         }
 
         @Override
@@ -566,6 +595,29 @@ public final class StoragePayloads {
         public ChestFilter.Mode mode() {
             return modeOf(value);
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * One change to how a placed port uses its owner's digital storage network.
+     *
+     * @param action {@link #SWITCH} with 1 for on and 0 for off, or {@link #PRIORITY} with the new priority
+     */
+    public record PageDigital(GlobalPos port, int action, int value) implements CustomPacketPayload {
+        public static final int SWITCH = 0;
+        public static final int PRIORITY = 1;
+        public static final Type<PageDigital> TYPE = new Type<>(id("storage_page_digital"));
+        public static final StreamCodec<FriendlyByteBuf, PageDigital> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeGlobalPos(value.port);
+                    buf.writeByte(value.action);
+                    buf.writeVarInt(value.value);
+                },
+                buf -> new PageDigital(buf.readGlobalPos(), buf.readByte(), buf.readVarInt()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

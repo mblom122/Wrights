@@ -31,6 +31,7 @@ import com.wrights.logistics.StorageNets.Outcome;
 import com.wrights.logistics.StorageNets.Result;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.StoragePayloads;
+import com.wrights.storage.DigitalLink;
 
 /**
  * The server's side of the Storage page: what one net looks like to the player who owns it, and the changes
@@ -95,6 +96,7 @@ public final class StorageBoards {
 
         int wrights = 0;
         int carrying = 0;
+        Optional<StorageBoard.Digital> digital = Optional.empty();
         Map<ResourceLocation, Long> waiting = new LinkedHashMap<>();
         ServerLevel level = port.map(at -> server.getLevel(at.dimension())).orElse(null);
         if (level != null && level.isLoaded(port.get().pos()) && level.getBlockEntity(port.get().pos()) instanceof WrightportBlockEntity home
@@ -111,9 +113,15 @@ public final class StorageBoards {
             }
             HaulPlanner.stuck(ledger, level, new StorageNet(key, mine))
                     .forEach((item, count) -> waiting.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
+            DigitalLink link = DigitalStore.link(server, home.owner());
+            if (link.bound()) {
+                // What the network holds is not counted here: it can be far more than a page should carry.
+                DigitalMember member = ledger.digital(port.get()).of(id);
+                digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(), DigitalStore.reachable(level, link)));
+            }
         }
         return new StoragePayloads.PageView(port, !own(ledger.net(NetKey.personal(id)), id).isEmpty(), nets, StorageBoard.ordered(rows), carrying, wrights,
-                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting));
+                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital);
     }
 
     private static List<ChestTag> own(StorageNet net, UUID player) {
@@ -192,6 +200,53 @@ public final class StorageBoards {
             }
         }
         return done(player, put(player, found.tag().withLabel(next)));
+    }
+
+    /**
+     * Switches the use of the player's digital storage network on or off for one of their placed ports, or sets
+     * where it stands among the storage chests. Only a port the player owns, and only with a network bound.
+     */
+    public static Outcome digital(ServerPlayer player, StoragePayloads.PageDigital ask) {
+        Outcome outcome = digitalFor(player, ask.port());
+        if (outcome != Outcome.OK) {
+            PacketDistributor.sendToPlayer(player, new BlueprintPayloads.Notice(StorageEdits.message(outcome), false, 0));
+            return outcome;
+        }
+        StorageLedger ledger = StorageLedger.get(player.server);
+        DigitalMember member = ledger.digital(ask.port());
+        UUID id = player.getUUID();
+        switch (ask.action()) {
+            case StoragePayloads.PageDigital.SWITCH -> ledger.setDigital(ask.port(), member.switched(id, ask.value() != 0));
+            case StoragePayloads.PageDigital.PRIORITY -> ledger.setDigital(ask.port(), member.withPriority(id, ask.value()));
+            default -> {
+                return Outcome.NO_ACCESS;
+            }
+        }
+        // The net may have something to do now.
+        HaulPlanner.wake(NetKey.placed(ask.port()));
+        Watch watch = WATCHING.get(id);
+        PacketDistributor.sendToPlayer(player, view(player, Optional.of(ask.port()), false, watch == null ? 0 : watch.page()));
+        return Outcome.OK;
+    }
+
+    private static Outcome digitalFor(ServerPlayer player, GlobalPos port) {
+        if (player.isSpectator()) {
+            return Outcome.LOOK_ONLY;
+        }
+        if (!WrightsConfig.chestSorting()) {
+            return Outcome.DISABLED;
+        }
+        if (!StorageEdits.unlocked(player)) {
+            return Outcome.NEEDS_RESEARCH;
+        }
+        ServerLevel level = player.server.getLevel(port.dimension());
+        if (level == null || !level.isLoaded(port.pos()) || !(level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity home)) {
+            return Outcome.NO_ACCESS;
+        }
+        if (!player.getUUID().equals(home.owner())) {
+            return Outcome.NOT_YOURS;
+        }
+        return DigitalStore.link(player.server, player.getUUID()).bound() ? Outcome.OK : Outcome.NO_NETWORK;
     }
 
     public static Result rename(ServerPlayer player, StoragePayloads.PageRename ask) {

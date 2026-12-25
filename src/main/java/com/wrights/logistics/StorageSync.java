@@ -81,7 +81,8 @@ public final class StorageSync {
         found.sort(Comparator.comparingDouble(chest -> chest.pos().pos().distSqr(at)));
         List<StoragePayloads.TagView> views = new ArrayList<>();
         for (ChestTag chest : found.subList(0, Math.min(StoragePayloads.MAX_TAGS, found.size()))) {
-            views.add(new StoragePayloads.TagView(chest.pos().pos(), Optional.ofNullable(chest.other()), chest.role(), chest.filter(), chest.priority(), chest.name()));
+            views.add(new StoragePayloads.TagView(chest.pos().pos(), Optional.ofNullable(chest.other()), chest.role(), chest.filter(), chest.priority(), chest.name(),
+                    StoragePayloads.TagView.more(chest)));
         }
         return views;
     }

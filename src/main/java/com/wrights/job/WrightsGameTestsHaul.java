@@ -92,6 +92,60 @@ public final class WrightsGameTestsHaul {
         });
     }
 
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void theCrewPageDecidesWhichWrightsCarry(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var server = level.getServer();
+        var owner = WrightsGameTestsStorage.player(helper, "Chooser");
+        var port = crewedPort(helper, owner, 3);
+        var ledger = StorageLedger.get(server);
+        var book = com.wrights.crew.CrewBook.get(server);
+        var kind = com.wrights.crew.JobType.HAUL;
+        var units = port.swarm().units();
+        java.util.UUID a = units.get(0).id();
+        java.util.UUID b = units.get(1).id();
+        java.util.UUID c = units.get(2).id();
+        java.util.function.Supplier<java.util.UUID> next = () -> {
+            var unit = com.wrights.logistics.HaulPlanner.idleWright(server, ledger, level, port);
+            return unit == null ? null : unit.id();
+        };
+        var everyone = com.wrights.crew.CrewChoice.Mode.EVERYONE;
+        var firstMode = com.wrights.crew.CrewChoice.Mode.FIRST;
+        var only = com.wrights.crew.CrewChoice.Mode.ONLY;
+        // Nothing chosen: as before, the first of three wrights that carry the same.
+        helper.assertTrue(book.choice(owner.getUUID(), kind).plain() && a.equals(next.get()), "With nothing chosen " + next.get() + " goes, not the first");
+        // Everyone, but the first never: the second goes.
+        book.choose(owner.getUUID(), kind, new com.wrights.crew.CrewChoice(everyone, java.util.Set.of(), java.util.Set.of(a), false));
+        helper.assertTrue(b.equals(next.get()), "A wright that never carries was picked, or the wrong one: " + next.get());
+        // These first: the third goes before the others, and the others still may.
+        book.choose(owner.getUUID(), kind, new com.wrights.crew.CrewChoice(firstMode, java.util.Set.of(c), java.util.Set.of(), false));
+        helper.assertTrue(c.equals(next.get()), "The wright chosen to go first did not: " + next.get());
+        // Only these, with a wright that is not in this port: nobody of this port carries.
+        book.choose(owner.getUUID(), kind, new com.wrights.crew.CrewChoice(only, java.util.Set.of(new java.util.UUID(7, 7)), java.util.Set.of(), false));
+        helper.assertTrue(next.get() == null, "A wright that is not chosen would carry: " + next.get());
+        // Only the second: every haul of 20 items, more than two loads, is flown by that one wright, and all 20 arrive.
+        book.choose(owner.getUUID(), kind, new com.wrights.crew.CrewChoice(only, java.util.Set.of(b), java.util.Set.of(), false));
+        int all = WrightsConfig.haulCarry(WrightTier.SCOUT) * 2 + 4;
+        var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, all));
+        var store = tagged(helper, owner, SECOND, ChestRole.STORAGE, null);
+        int[] hauls = new int[1];
+        java.util.Set<java.util.UUID> seen = new java.util.HashSet<>();
+        helper.onEachTick(() -> {
+            for (HaulTrip trip : trips(level, port)) {
+                helper.assertTrue(trip.unit().equals(b), "A wright that was not chosen carries: " + trip.unit());
+                if (seen.add(trip.id())) {
+                    hauls[0]++;
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(store.countItem(Items.COBBLESTONE) == all && dump.isEmpty() && trips(level, port).isEmpty(),
+                    store.countItem(Items.COBBLESTONE) + " of " + all + " arrived");
+            helper.assertTrue(hauls[0] >= 3, "The one wright flew " + hauls[0] + " hauls for three loads");
+            book.choose(owner.getUUID(), kind, com.wrights.crew.CrewChoice.EVERYONE);
+        });
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void twoWrightsNeverGoForTheSameItems(GameTestHelper helper) {
         var level = helper.getLevel();

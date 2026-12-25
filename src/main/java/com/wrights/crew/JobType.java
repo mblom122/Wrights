@@ -21,10 +21,12 @@ public enum JobType {
     QUARRY("quarry", (job, schematic) -> job.mining()),
     /** A blueprint. A schematic that was only made for one job is not one the player has saved. */
     COPY("copy", (job, schematic) -> job.kind() == BuildJob.Kind.PASTE && (schematic == null || !schematic.ephemeral())),
+    /** Carrying between tagged chests. No job on the Jobs list is of this kind: the storage net asks for this choice itself. */
+    HAUL("haul", (job, schematic) -> false),
     BUILD("build", (job, schematic) -> true);
 
     /** As the player sees them. */
-    public static final java.util.List<JobType> SHOWN = java.util.List.of(BUILD, QUARRY, TUNNEL, ORES, HARVEST, COPY, SWAP);
+    public static final java.util.List<JobType> SHOWN = java.util.List.of(BUILD, QUARRY, TUNNEL, ORES, HARVEST, COPY, SWAP, HAUL);
 
     private interface Fits {
         boolean test(BuildJob job, @Nullable Schematic schematic);

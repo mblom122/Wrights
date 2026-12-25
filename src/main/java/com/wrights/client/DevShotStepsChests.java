@@ -94,6 +94,18 @@ final class DevShotStepsChests {
         }, () -> DevShots.burst(RULE_SHOTS, TAG_EVERY, DevShotStepsChests::ruling)));
         steps.put("chest_space", new Step(DevShotStepsChests::spaceScene, () -> {
         }, () -> DevShots.burst(SPACE_SHOTS, TAG_EVERY, DevShotStepsChests::spacing)));
+        steps.put("chest_digital", new Step(DevShotStepsChests::digitalScene, DevShotStepsChests::openPort,
+                () -> DevShots.burst(6, TAG_EVERY * 2, DevShotStepsChests::digital)));
+        steps.put("chest_unreadable", new Step(DevShotStepsChests::unreadableScene, () -> {
+        }, () -> DevShots.burst(4, TAG_EVERY, shot -> {
+            switch (shot) {
+                case 1 -> open("space");
+                case 2 -> pointAt(5);
+                case 3 -> pointAt(0);
+                default -> {
+                }
+            }
+        })));
         steps.put("chest_kept", new Step(DevShotStepsChests::keptScene, () -> {
         }, () -> DevShots.burst(KEPT_SHOTS, TAG_EVERY, DevShotStepsChests::keeping)));
         steps.put("chest_stacks", new Step(DevShotStepsChests::stackScene, () -> {
@@ -548,6 +560,62 @@ final class DevShotStepsChests {
         named(player, "space", at, null, "Metals and more", ChestLabel.DEFAULT);
         com.wrights.research.Research.sync(player);
         WrightsMod.LOGGER.info("QA space: chest at {}, open {}", at.toShortString(), own.open());
+    }
+
+    /** The Storage page's scene with a small Applied Energistics 2 network that the player has bound. */
+    private static void digitalScene(ServerPlayer player, BlockPos pos) {
+        pageScene(player, pos);
+        ServerLevel level = player.serverLevel();
+        BlockPos core = base.offset(6, 0, 6);
+        String[] ids = {"ae2:controller", "ae2:creative_energy_cell", "ae2:drive"};
+        BlockPos[] at = {core, core.above(), core.east()};
+        for (int i = 0; i < ids.length; i++) {
+            var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.parse(ids[i]));
+            level.setBlockAndUpdate(at[i], block.defaultBlockState());
+        }
+        com.wrights.schematic.SchematicLibrary.get(player.getServer()).setDigital(player.getUUID(),
+                new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2, net.minecraft.core.GlobalPos.of(level.dimension(), core)));
+        WrightsMod.LOGGER.info("QA digital: network at {} is {}", core, level.getBlockState(core));
+    }
+
+    /** The network's row on the Storage page: off, switched on, and with a higher priority. */
+    private static void digital(int shot) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (shot == 1) {
+            if (minecraft.screen instanceof WrightportScreen port) {
+                StorageTool.openPage(port.getMenu().pos());
+            } else {
+                WrightsMod.LOGGER.error("QA digital: the port's screen is not open, but {}", minecraft.screen);
+            }
+            return;
+        }
+        if (shot == 3 || shot == 5) {
+            DevShots.server((player, pos) -> {
+                var port = net.minecraft.core.GlobalPos.of(player.serverLevel().dimension(), base.offset(0, 0, 6));
+                var ask = shot == 3 ? new com.wrights.network.StoragePayloads.PageDigital(port, com.wrights.network.StoragePayloads.PageDigital.SWITCH, 1)
+                        : new com.wrights.network.StoragePayloads.PageDigital(port, com.wrights.network.StoragePayloads.PageDigital.PRIORITY, 5);
+                WrightsMod.LOGGER.info("QA digital: shot {} answered {}", shot, com.wrights.logistics.StorageBoards.digital(player, ask));
+            });
+        }
+    }
+
+    /** The upgraded chest with one slot that holds an item of a mod that is not there. */
+    private static void unreadableScene(ServerPlayer player, BlockPos pos) {
+        stackScene(player, pos);
+        var level = player.serverLevel();
+        var own = (com.wrights.block.RoleChestBlockEntity) level.getBlockEntity(CHESTS.get("space"));
+        own.inside().setItem(5, ItemStack.EMPTY);
+        var saved = own.saveWithoutMetadata(level.registryAccess());
+        var item = new net.minecraft.nbt.CompoundTag();
+        item.putString("id", "gone_mod:strange_gear");
+        item.putInt("count", 1);
+        var entry = new net.minecraft.nbt.CompoundTag();
+        entry.putByte("Slot", (byte) 5);
+        entry.putInt(com.wrights.block.RoleChestBlockEntity.COUNT, 300);
+        entry.put(com.wrights.block.RoleChestBlockEntity.ITEM, item);
+        saved.getList(com.wrights.block.RoleChestBlockEntity.STORED, net.minecraft.nbt.Tag.TAG_COMPOUND).add(entry);
+        own.loadWithComponents(saved, level.registryAccess());
+        WrightsMod.LOGGER.info("QA unreadable: the chest's unreadable slots are {}", Long.toBinaryString(own.unreadable()));
     }
 
     /** The chest of the Stack Upgrade look, with a label and a rule, for breaking and setting down again. */

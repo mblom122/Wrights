@@ -32,6 +32,9 @@ import com.wrights.entity.ModEntities;
  * The chest index is never trusted here: both chests are opened and checked on arrival. Items that a
  * target will not take go to another chest that wants them, else back to where they came from, else to
  * the owner, else onto the ground at the port. They are never deleted.
+ * <p>
+ * A haul to or from the owner's digital storage network flies to the block the network is bound at. What the
+ * network does not take, or cannot take because it went dark on the way, stays with the wright like any other cargo.
  */
 public final class HaulFleet {
     /** How close to the spot above a chest counts as being there. */
@@ -213,10 +216,15 @@ public final class HaulFleet {
     private static boolean pickUp(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
         ChestTag source = ledger.tag(trip.source());
         ChestTag target = ledger.tag(trip.target());
+        if (source == null) {
+            return pickUpDigital(ledger, level, port, trip, target);
+        }
         ItemAccess access = source == null || !ChestSpots.loaded(level, trip.source().pos()) ? null : ItemAccess.at(level, trip.source().pos());
+        // The digital network takes what a storage chest would.
+        boolean forRequest = target != null ? target.role() == ChestRole.REQUEST : false;
+        boolean known = target != null || DigitalStore.at(server, ledger, level, trip.port(), trip.target()) != null;
         // The tags may have changed since the haul was planned. An untagged chest is never opened.
-        if (access == null || target == null
-                || HaulRules.sourceRank(source.role(), target.role() == ChestRole.REQUEST) == HaulRules.NOT_USED) {
+        if (access == null || !known || HaulRules.sourceRank(source.role(), forRequest) == HaulRules.NOT_USED) {
             return false;
         }
         int want = trip.count();
@@ -245,6 +253,42 @@ public final class HaulFleet {
         return !trip.cargo().isEmpty();
     }
 
+    /** Takes the items out of the digital network, for a request chest. False when it gave nothing or is not there. */
+    private static boolean pickUpDigital(StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip, @Nullable ChestTag target) {
+        DigitalStore.Spot digital = DigitalStore.at(level.getServer(), ledger, level, trip.port(), trip.source());
+        if (digital == null || target == null || target.role() != ChestRole.REQUEST) {
+            return false;
+        }
+        digital.take(trip.item(), trip.count()).forEach(trip::load);
+        if (trip.cargo().isEmpty()) {
+            // It said it had some and gave none. Left alone for a while, so no wright keeps trying.
+            HaulPlanner.refused(trip.source(), level.getGameTime());
+            return false;
+        }
+        if (!port.energyStorage().consume(WrightsConfig.haulEnergy(trip.carried()))) {
+            putIn(trip, digital, false);
+        }
+        return !trip.cargo().isEmpty();
+    }
+
+    /**
+     * Puts what the trip carries into the digital network, as far as the network takes it. The rest stays cargo.
+     *
+     * @param asTarget true to follow the network's filter; false to return items it gave out
+     */
+    private static void putIn(HaulTrip trip, DigitalStore.Spot digital, boolean asTarget) {
+        for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
+            ItemStack stack = cargo.next();
+            if (asTarget && !digital.member().filter().matches(stack)) {
+                continue;
+            }
+            digital.put(stack);
+            if (stack.isEmpty()) {
+                cargo.remove();
+            }
+        }
+    }
+
     private static void putBack(HaulTrip trip, ItemAccess access) {
         for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
             if (insert(access, cargo.next(), Integer.MAX_VALUE)) {
@@ -260,7 +304,18 @@ public final class HaulFleet {
      */
     private static void deliver(MinecraftServer server, StorageLedger ledger, ServerLevel level, HaulTrip trip, GlobalPos pos, boolean asTarget) {
         ChestTag chest = ledger.tag(pos);
-        if (chest == null || !pos.dimension().equals(level.dimension()) || !ChestSpots.loaded(level, pos.pos())) {
+        if (chest == null) {
+            DigitalStore.Spot digital = DigitalStore.at(server, ledger, level, trip.port(), pos);
+            if (digital != null) {
+                int before = trip.carried();
+                putIn(trip, digital, asTarget);
+                if (asTarget && trip.carried() == before) {
+                    HaulPlanner.refused(pos, level.getGameTime());
+                }
+            }
+            return;
+        }
+        if (!pos.dimension().equals(level.dimension()) || !ChestSpots.loaded(level, pos.pos())) {
             return;
         }
         ItemAccess access = ItemAccess.at(level, pos.pos());
@@ -323,7 +378,8 @@ public final class HaulFleet {
             trip.phase(HaulTrip.Phase.TO_TARGET);
             return true;
         }
-        if (!trip.tried().contains(trip.source()) && ledger.tag(trip.source()) != null) {
+        if (!trip.tried().contains(trip.source()) && (ledger.tag(trip.source()) != null
+                || DigitalStore.at(level.getServer(), ledger, level, trip.port(), trip.source()) != null)) {
             trip.phase(HaulTrip.Phase.BACK);
             return true;
         }

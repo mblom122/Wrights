@@ -211,8 +211,7 @@ public final class WrightsGameTestsHarvest {
         site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
         site.fill(true);
         BuildJob job = site.start();
-        long from = site.level.getGameTime();
-        site.steps(when(() -> job.waitKind() == BuildJob.WAIT_FULL || site.level.getGameTime() > from + 300), then(() -> {
+        site.steps(when(() -> job.waitKind() == BuildJob.WAIT_FULL), then(() -> {
             site.check(job.waitKind() == BuildJob.WAIT_FULL, "It does not say that it is full");
             site.check(site.nothingOnTheGround(), "Something fell out");
             site.fill(false);
