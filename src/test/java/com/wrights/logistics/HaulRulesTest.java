@@ -83,6 +83,32 @@ class HaulRulesTest {
     }
 
     @Test
+    void anItemGoesToARequestFirstThenToTheHighestPriorityWhereverItStands() {
+        record Place(String name, int rank, int priority, double far) {
+        }
+        java.util.function.Function<List<Place>, List<String>> sorted = places -> {
+            List<Place> list = new ArrayList<>(places);
+            list.sort(HaulRules.targetOrder(Place::rank, Place::priority, Place::far));
+            return list.stream().map(Place::name).toList();
+        };
+        // A far chest that takes anything, with the higher priority, comes before a near chest set aside for the item.
+        assertEquals(List.of("far any high", "near exact"), sorted.apply(List.of(
+                new Place("near exact", HaulRules.TARGET_LOCKED, 0, 2.0D), new Place("far any high", HaulRules.TARGET_ANY, 5, 900.0D))));
+        // A request chest that is short comes before every storage chest, whatever their priority.
+        assertEquals(List.of("request high", "request low", "storage high"), sorted.apply(List.of(
+                new Place("storage high", HaulRules.TARGET_LOCKED, 99, 1.0D), new Place("request low", HaulRules.TARGET_REQUEST, -3, 1.0D),
+                new Place("request high", HaulRules.TARGET_REQUEST, 4, 50.0D))));
+        // With one priority all round it is as before: the rank decides, and then the nearest.
+        assertEquals(List.of("request", "exact", "tag", "rest", "holding near", "holding far", "any"), sorted.apply(List.of(
+                new Place("any", HaulRules.TARGET_ANY, 0, 1.0D), new Place("holding far", HaulRules.TARGET_HOLDING, 0, 9.0D),
+                new Place("rest", HaulRules.TARGET_REST, 0, 5.0D), new Place("holding near", HaulRules.TARGET_HOLDING, 0, 3.0D),
+                new Place("tag", HaulRules.TARGET_TAG, 0, 70.0D), new Place("exact", HaulRules.TARGET_LOCKED, 0, 80.0D),
+                new Place("request", HaulRules.TARGET_REQUEST, 0, 99.0D))));
+        // Equal in everything: the order they were tagged in.
+        assertEquals(List.of("first", "second"), sorted.apply(List.of(new Place("first", HaulRules.TARGET_ANY, 1, 4.0D), new Place("second", HaulRules.TARGET_ANY, 1, 4.0D))));
+    }
+
+    @Test
     void rankComesBeforePriorityAndEqualChestsKeepTheirOrder() {
         List<Chest> chests = new ArrayList<>(List.of(
                 new Chest("any", HaulRules.TARGET_ANY, 9),

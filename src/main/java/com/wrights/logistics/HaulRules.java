@@ -106,6 +106,17 @@ public final class HaulRules {
         return role == ChestRole.STORAGE || role == ChestRole.SUPPLY;
     }
 
+    /**
+     * Where an item is put first. A request chest that is short comes before all storage. Then the highest priority
+     * is filled first, wherever the chest stands and however its filter takes the item. Between chests of one
+     * priority the best rank goes first, then the nearest, then the order the chests were tagged in.
+     */
+    public static <T> Comparator<T> targetOrder(java.util.function.ToIntFunction<T> rank, java.util.function.ToIntFunction<T> priority,
+            java.util.function.ToDoubleFunction<T> distance) {
+        return Comparator.<T>comparingInt(target -> rank.applyAsInt(target) == TARGET_REQUEST ? 0 : 1)
+                .thenComparing(Comparator.comparingInt(priority).reversed()).thenComparingInt(rank).thenComparingDouble(distance);
+    }
+
     /** Best rank first, then the higher priority, then the order the chests were tagged in. */
     public static <T> Comparator<T> order(java.util.function.ToIntFunction<T> rank, java.util.function.ToIntFunction<T> priority) {
         return Comparator.comparingInt(rank).thenComparing(Comparator.comparingInt(priority).reversed());

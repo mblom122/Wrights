@@ -118,11 +118,10 @@ public final class WrightsGameTestsRules {
         var owner = WrightsGameTestsStorage.player(helper, "Smith");
         var port = crewedPort(helper, owner);
         var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.GOLD_INGOT, 3), new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.DIRT, 1));
-        // The chest that takes everything has the highest priority of the three, and still comes last.
+        // All three have the same priority, so how the filter takes the item decides. With a higher priority the
+        // chest that takes everything would be filled first: see theHighestPriorityIsFilledFirstWhereverTheChestStands.
         var any = tagged(helper, owner, SECOND, ChestRole.STORAGE, ChestFilter.any());
-        StorageNets.setPriority(owner, helper.getLevel(), helper.absolutePos(SECOND), 9, false);
         var ingots = tagged(helper, owner, THIRD, ChestRole.STORAGE, ChestFilter.rules(List.of(Rule.takeTag(INGOTS))));
-        StorageNets.setPriority(owner, helper.getLevel(), helper.absolutePos(THIRD), 5, false);
         var gold = tagged(helper, owner, FOURTH, ChestRole.STORAGE, ChestFilter.rules(List.of(Rule.take(GOLD))));
         helper.succeedWhen(() -> {
             helper.assertTrue(dump.isEmpty() && idle(helper, port), "The dump chest still holds items or a wright is still out");

@@ -457,7 +457,7 @@ public final class HaulFleet {
     private static boolean redirect(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
         Set<GlobalPos> skip = new HashSet<>(trip.tried());
         skip.add(trip.source());
-        HaulPlanner.Target next = HaulPlanner.target(ledger, level, ledger.net(NetKey.placed(trip.port())), trip.item(), skip, trip.source());
+        HaulPlanner.Target next = HaulPlanner.target(ledger, level, HaulDispatch.netOf(ledger, trip.port()), trip.item(), skip, trip.source());
         if (next != null) {
             trip.retarget(next.chest().pos());
             trip.phase(HaulTrip.Phase.TO_TARGET);
@@ -490,7 +490,7 @@ public final class HaulFleet {
                 deliver(server, ledger, level, trip, trip.target(), true);
                 skip.add(trip.target());
             }
-            StorageNet net = ledger.net(NetKey.placed(trip.port()));
+            StorageNet net = HaulDispatch.netOf(ledger, trip.port());
             for (int tries = 0; tries < 16 && !trip.cargo().isEmpty(); tries++) {
                 HaulPlanner.Target next = HaulPlanner.target(ledger, level, net, trip.item(), skip, trip.source());
                 if (next == null) {

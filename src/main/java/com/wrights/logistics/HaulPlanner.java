@@ -100,13 +100,7 @@ public final class HaulPlanner {
     /** Starts at most a few new hauls, taking the ports in turn. Called once a tick. */
     public static void tick(MinecraftServer server) {
         StorageLedger ledger = StorageLedger.get(server);
-        List<NetKey> nets = new ArrayList<>();
-        for (NetKey key : ledger.netKeys()) {
-            // Only placed ports haul. A personal net has no wrights standing by it.
-            if (key.isPlaced()) {
-                nets.add(key);
-            }
-        }
+        List<NetKey> nets = HaulDispatch.get().ports(ledger);
         if (nets.isEmpty()) {
             return;
         }
@@ -137,18 +131,24 @@ public final class HaulPlanner {
         }
         // A job that waits for wrights does not hold hauling back: it may wait for ever, for supplies or for a
         // player who is away. The job takes the wright it wants, and that ends the wright's haul at once.
-        Swarm.Unit wright = idleWright(server, ledger, level, port);
-        if (wright == null) {
-            return false;
+        HaulDispatch dispatch = HaulDispatch.get();
+        Set<GlobalPos> asked = new java.util.HashSet<>();
+        for (Swarm.Unit wright : dispatch.carriers(server, ledger, level, port)) {
+            // The haul belongs to the port that pays: the wright lives there, and its chests are the ones it carries
+            // between. One question for each such port, so a port with nothing to do costs one look at its net.
+            WrightportBlockEntity payer = dispatch.payer(level, port, wright);
+            GlobalPos from = GlobalPos.of(level.dimension(), payer.getBlockPos());
+            if (!asked.add(from)) {
+                continue;
+            }
+            Move move = next(server, ledger, level, HaulDispatch.netOf(ledger, from), WrightsConfig.haulCarry(wright.fabricator()));
+            if (move != null && payer.energyStorage().canPay(WrightsConfig.haulEnergy(move.count()))) {
+                ledger.addTrip(new HaulTrip(UUID.randomUUID(), from, wright.id(), move.source().pos(), move.target().pos(),
+                        move.item(), move.count(), level.getGameTime()));
+                return true;
+            }
         }
-        int carry = WrightsConfig.haulCarry(wright.fabricator());
-        Move move = next(server, ledger, level, ledger.net(key), carry);
-        if (move == null || !port.energyStorage().canPay(WrightsConfig.haulEnergy(move.count()))) {
-            return false;
-        }
-        ledger.addTrip(new HaulTrip(UUID.randomUUID(), key.port(), wright.id(), move.source().pos(), move.target().pos(),
-                move.item(), move.count(), level.getGameTime()));
-        return true;
+        return false;
     }
 
     /**
@@ -165,7 +165,8 @@ public final class HaulPlanner {
                 || port.owner() != null && !com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL).allows(wright.id())) {
             return null;
         }
-        Move move = next(server, ledger, level, ledger.net(NetKey.placed(GlobalPos.of(level.dimension(), port.getBlockPos()))),
+        // The port is the one that paid for the last haul: a wright works for the port it lives in.
+        Move move = next(server, ledger, level, HaulDispatch.netOf(ledger, GlobalPos.of(level.dimension(), port.getBlockPos())),
                 WrightsConfig.haulCarry(wright.fabricator()));
         return move == null || !port.energyStorage().canPay(WrightsConfig.haulEnergy(move.count())) ? null : move;
     }
@@ -177,21 +178,27 @@ public final class HaulPlanner {
      */
     @Nullable
     public static Swarm.Unit idleWright(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {
+        List<Swarm.Unit> idle = idleWrights(server, ledger, level, port);
+        return idle.isEmpty() ? null : idle.getFirst();
+    }
+
+    /** Every idle wright of the port that may carry, in the order they are sent: see {@link #idleWright}. */
+    public static List<Swarm.Unit> idleWrights(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {
         ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
         com.wrights.crew.CrewChoice choice = port.owner() == null ? com.wrights.crew.CrewChoice.EVERYONE
                 : com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL);
-        Swarm.Unit best = null;
+        List<Swarm.Unit> idle = new ArrayList<>();
         for (Swarm.Unit unit : port.swarm().units()) {
             if (!unit.parts().complete() || Reservation.flying(ledger.trips(), unit.id()) || WrightFlights.isReturning(unit.id()) || SurveyFleet.out(server, unit.id())
                     || onJob(server, port.owner(), unit.id()) || owner != null && ManageLock.blocks(owner, unit.id()) || !choice.allows(unit.id())) {
                 continue;
             }
-            boolean sooner = best != null && choice.first(unit.id()) != choice.first(best.id());
-            if (best == null || (sooner ? choice.first(unit.id()) : WrightsConfig.haulCarry(unit.fabricator()) > WrightsConfig.haulCarry(best.fabricator()))) {
-                best = unit;
-            }
+            idle.add(unit);
         }
-        return best;
+        // The owner's chosen ones first, then the one that carries the most. Equal wrights keep the port's order.
+        idle.sort(java.util.Comparator.<Swarm.Unit, Boolean>comparing(unit -> !choice.first(unit.id()))
+                .thenComparing(java.util.Comparator.<Swarm.Unit>comparingInt(unit -> WrightsConfig.haulCarry(unit.fabricator())).reversed()));
+        return idle;
     }
 
     /** True when an unfinished job has this wright on its crew. */
@@ -312,7 +319,7 @@ public final class HaulPlanner {
 
     /** Where a request's item is fetched from: a dump first, then storage, then supply. */
     @Nullable
-    private static ChestTag source(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag request, Item item) {
+    static ChestTag source(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag request, Item item) {
         List<ChestTag> found = new ArrayList<>();
         for (ChestTag chest : net.chests()) {
             if (chest.pos().equals(request.pos()) || HaulRules.sourceRank(chest.role(), true) == HaulRules.NOT_USED || !usable(level, chest)) {
@@ -337,7 +344,7 @@ public final class HaulPlanner {
     }
 
     /** True when the digital network of this net takes the item and already holds what lies in this chest. */
-    private static boolean stored(StorageLedger ledger, ServerLevel level, StorageNet net, GlobalPos chest, Item item) {
+    static boolean stored(StorageLedger ledger, ServerLevel level, StorageNet net, GlobalPos chest, Item item) {
         DigitalStore.Spot digital = DigitalStore.of(level.getServer(), ledger, level, net.key().port());
         ChestTag tag = ledger.tag(chest);
         return digital != null && tag != null && digital.member().filter().matches(new ItemStack(item)) && DigitalSeen.sees(digital, tag);
@@ -368,6 +375,10 @@ public final class HaulPlanner {
     @Nullable
     public static Target target(StorageLedger ledger, ServerLevel level, StorageNet net, Item item, Set<GlobalPos> skip, @Nullable GlobalPos from) {
         record Ranked(ChestTag chest, int rank, int room) {
+            /** The digital network counts as the farthest, so a chest that is otherwise equal comes before it. */
+            double distance(@Nullable GlobalPos from, @Nullable DigitalStore.Spot digital) {
+                return digital != null && chest.pos().equals(digital.pos()) ? Double.MAX_VALUE : from == null ? 0.0D : chest.pos().pos().distSqr(from.pos());
+            }
         }
         ItemStack sample = new ItemStack(item);
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -404,7 +415,7 @@ public final class HaulPlanner {
                 found.add(new Ranked(digital.tag(), rank, (int) Math.min(Integer.MAX_VALUE, room)));
             }
         }
-        found.sort(HaulRules.order(Ranked::rank, ranked -> ranked.chest().priority()));
+        found.sort(HaulRules.targetOrder(Ranked::rank, ranked -> ranked.chest().priority(), ranked -> ranked.distance(from, digital)));
         return found.isEmpty() ? null : new Target(found.getFirst().chest(), found.getFirst().room());
     }
 

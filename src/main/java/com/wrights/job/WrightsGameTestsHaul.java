@@ -170,6 +170,43 @@ public final class WrightsGameTestsHaul {
                 "Not all arrived (" + store.countItem(Items.COBBLESTONE) + " of " + all + "), or the two wrights never flew at the same time"));
     }
 
+    /** The chest with the highest priority is filled first, though a nearer chest is set aside for the very item. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void theHighestPriorityIsFilledFirstWhereverTheChestStands(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "First");
+        var port = crewedPort(helper, owner, 1);
+        var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, 7));
+        // Two blocks from the dump chest, and it names cobblestone itself.
+        var near = tagged(helper, owner, THIRD, ChestRole.STORAGE, ChestFilter.pick(List.of(COBBLE), List.of()));
+        // Farther off, and it takes anything.
+        var far = tagged(helper, owner, SECOND, ChestRole.STORAGE, null);
+        helper.assertTrue(StorageNets.setPriority(owner, level, helper.absolutePos(SECOND), 5, false).ok(), "The priority could not be set");
+        helper.onEachTick(() -> helper.assertTrue(near.countItem(Items.COBBLESTONE) == 0, "The near chest got " + near.countItem(Items.COBBLESTONE)
+                + " though a chest with a higher priority has room"));
+        helper.succeedWhen(() -> helper.assertTrue(far.countItem(Items.COBBLESTONE) == 7 && dump.countItem(Items.COBBLESTONE) == 0 && trips(level, port).isEmpty(),
+                "The chest with the highest priority holds " + far.countItem(Items.COBBLESTONE) + " of 7"));
+    }
+
+    /** Request chests that are short come before storage whatever its priority, and among themselves the highest priority first. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void amongRequestChestsTheHighestPriorityIsFilledFirst(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Asker");
+        var port = crewedPort(helper, owner, 1);
+        var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, 6));
+        var low = tagged(helper, owner, THIRD, ChestRole.REQUEST, ChestFilter.request(Map.of(COBBLE, 6)));
+        var high = tagged(helper, owner, SECOND, ChestRole.REQUEST, ChestFilter.request(Map.of(COBBLE, 6)));
+        BlockPos shelf = new BlockPos(1, 1, 2);
+        var store = tagged(helper, owner, shelf, ChestRole.STORAGE, null);
+        helper.assertTrue(StorageNets.setPriority(owner, level, helper.absolutePos(SECOND), 3, false).ok()
+                && StorageNets.setPriority(owner, level, helper.absolutePos(shelf), 9, false).ok(), "The priorities could not be set");
+        helper.onEachTick(() -> helper.assertTrue(low.countItem(Items.COBBLESTONE) == 0 && store.countItem(Items.COBBLESTONE) == 0,
+                "The request chest with the lower priority got " + low.countItem(Items.COBBLESTONE) + " and the storage chest " + store.countItem(Items.COBBLESTONE)));
+        helper.succeedWhen(() -> helper.assertTrue(high.countItem(Items.COBBLESTONE) == 6 && dump.countItem(Items.COBBLESTONE) == 0 && trips(level, port).isEmpty(),
+                "The request chest with the highest priority holds " + high.countItem(Items.COBBLESTONE) + " of 6"));
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void itemsForAChestThatFilledUpGoToTheNextOne(GameTestHelper helper) {
         var level = helper.getLevel();

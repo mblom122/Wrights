@@ -164,6 +164,58 @@ public final class WrightsGameTestsDigital {
         return trips(helper, port).stream().mapToInt(HaulTrip::carried).sum();
     }
 
+    /** A whole stack and a little more, many loads for one wright: every one of them is carried, the last too. */
+    private static void emptied(GameTestHelper helper, String name, int count, boolean toNetwork) {
+        if (toNetwork && none()) {
+            helper.succeed();
+            return;
+        }
+        var owner = WrightsGameTestsStorage.player(helper, name);
+        var link = toNetwork ? network(helper, owner, true) : null;
+        var scene = scene(helper, owner, link, port -> {
+            port.energyStorage().loadAmount(100000);
+            var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.STONE_BRICKS, Math.min(count, 64)),
+                    count > 64 ? new ItemStack(Items.STONE_BRICKS, count - 64) : ItemStack.EMPTY);
+            if (toNetwork) {
+                switchOn(helper, owner, port);
+                return new Container[] {dump};
+            }
+            return new Container[] {dump, tagged(helper, owner, SECOND, ChestRole.STORAGE, null)};
+        });
+        helper.succeedWhen(() -> {
+            var port = after(helper, scene, 0).port();
+            var dump = scene[0].first();
+            long there = toNetwork ? held(helper, link, Items.STONE_BRICKS) : scene[0].second().countItem(Items.STONE_BRICKS);
+            helper.assertTrue(dump.isEmpty() && trips(helper, port).isEmpty() && there == count, "Of " + count + ", " + dump.countItem(Items.STONE_BRICKS)
+                    + " are still in the Dump chest and " + there + " arrived, with " + trips(helper, port).size() + " wrights out");
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    public static void aWholeStackInADumpChestGoesToTheDigitalNetworkToTheLastItem(GameTestHelper helper) {
+        emptied(helper, "Stack", 64, true);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    public static void aStackAndOneInADumpChestGoesToTheDigitalNetworkToTheLastItem(GameTestHelper helper) {
+        emptied(helper, "StackOne", 65, true);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    public static void nineLoadsInADumpChestGoToTheDigitalNetworkToTheLastItem(GameTestHelper helper) {
+        emptied(helper, "Nine", 72, true);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    public static void aWholeStackInADumpChestGoesToAStorageChestToTheLastItem(GameTestHelper helper) {
+        emptied(helper, "Plain", 64, false);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 3000)
+    public static void nineLoadsInADumpChestGoToAStorageChestToTheLastItem(GameTestHelper helper) {
+        emptied(helper, "PlainNine", 72, false);
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void aDumpChestIsEmptiedIntoTheDigitalNetworkWhenNoChestTakesTheItem(GameTestHelper helper) {
         if (none()) {
