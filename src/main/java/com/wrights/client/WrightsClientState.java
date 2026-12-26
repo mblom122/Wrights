@@ -783,6 +783,10 @@ public final class WrightsClientState {
     }
 
     private static void rememberMode() {
+        if (RouteAim.active()) {
+            // Only for one click: the tool the player had comes back.
+            return;
+        }
         int modeId = switch (mode) {
             case CAPTURE, SAVING -> 1;
             case BUILD -> 2;
@@ -2017,9 +2021,9 @@ public final class WrightsClientState {
      * The controller picks a chest in the world with the next right-click, whatever tool it has.
      *
      * @param armed says what the chest is for
-     * @param line  what the player is to do
+     * @param line  what the player is to do, for over the hotbar, or null when the line of the tool says it
      */
-    static boolean aimAtChest(Runnable armed, Component line) {
+    static boolean aimAtChest(Runnable armed, @org.jetbrains.annotations.Nullable Component line) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return false;
@@ -2038,7 +2042,9 @@ public final class WrightsClientState {
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
         updateFlags();
-        minecraft.player.displayClientMessage(line, true);
+        if (line != null) {
+            minecraft.player.displayClientMessage(line, true);
+        }
         return true;
     }
 

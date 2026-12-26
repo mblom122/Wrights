@@ -594,7 +594,7 @@ public final class WrightsHud {
             }
             return missing;
         }
-        if (!WrightsClientState.bindSupply && WrightsClientState.buildId == null) {
+        if (!WrightsClientState.bindSupply && !WrightsClientState.portChestAim() && WrightsClientState.buildId == null) {
             missing.add(Component.translatable("hud.wrights.need_blueprint"));
         }
         return missing;

@@ -31,12 +31,12 @@ final class RouteAim {
     }
 
     static void start(RouteDraft of, boolean from) {
-        WrightsClientState.Mode mode = WrightsClientState.mode;
+        WrightsClientState.Mode mode = active() ? before : WrightsClientState.mode;
         if (WrightsClientState.aimAtChest(() -> {
             draft = of;
             first = from;
             before = mode;
-        }, Component.translatable(from ? "hud.wrights.route_aim_from" : "hud.wrights.route_aim_to"))) {
+        }, null)) {
             Minecraft.getInstance().setScreen(null);
         }
     }
@@ -67,7 +67,9 @@ final class RouteAim {
         RouteDraft of = draft;
         WrightsClientState.clearPortChestAim();
         if (of != null) {
-            if (before != null && before != WrightsClientState.mode) {
+            if (before == WrightsClientState.Mode.CAPTURE || before == WrightsClientState.Mode.SAVING) {
+                WrightsClientState.enterNewMode();
+            } else if (before != null && before != WrightsClientState.mode) {
                 WrightsClientState.mode = before;
                 WrightsClientState.updateFlags();
             } else {

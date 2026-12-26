@@ -587,6 +587,11 @@ final class DevShotStepsChests {
 
     /** A click on a part of the open menu page by its name, as the mouse would do it. */
     static void tapPart(String id) {
+        tapPart(id, 0.5D, 0.5D);
+    }
+
+    /** The same click, so far across the part and down it. */
+    static void tapPart(String id, double across, double down) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         if (!(minecraft.screen instanceof MenuFrame frame)) {
             WrightsMod.LOGGER.error("QA rules: no menu to click {} in, but {}", id, minecraft.screen);
@@ -598,7 +603,7 @@ final class DevShotStepsChests {
             for (MenuParts.Part part : ((MenuParts) field.get(frame)).all()) {
                 if (id.endsWith("*") ? part.id().startsWith(id.substring(0, id.length() - 1)) : part.id().equals(id)) {
                     WrightsMod.LOGGER.info("QA rules: click on {}", part.id());
-                    tap(part.area().x() + part.area().w() / 2.0D, part.area().y() + part.area().h() / 2.0D);
+                    tap(part.area().x() + part.area().w() * across, part.area().y() + part.area().h() * down);
                     return;
                 }
             }

@@ -56,7 +56,7 @@ final class RouteDraft {
     }
 
     private static String called(int number) {
-        return net.minecraft.network.chat.Component.translatable("menu.wrights.route_name", number).getString();
+        return net.minecraft.network.chat.Component.translatable("menu.wrights.route_called", number).getString();
     }
 
     static RouteDraft of(HaulRoute route) {

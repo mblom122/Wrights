@@ -178,8 +178,8 @@ final class RoutePage implements MenuPage {
             draw.text(draw.cut(label.getString(), box.w() - left - 5, 1F), box.x() + left, box.y() + 6, box.w() - left - 5, 1F, draft.said ? HoloStyle.TEXT : HoloStyle.MUTED);
         }).click(() -> open(new RouteItemsPage(world, draft, false))).tip(label);
         parts.button("item", new Area(234, y, 46, 20), text("add_item"), false, () -> open(new RouteItemsPage(world, draft, false))).tip(text("add_item_tip"));
-        parts.button("tag", new Area(283, y, 52, 20), text("add_tag"), false, () -> open(new RouteItemsPage(world, draft, true))).tip(text("add_tag_tip"));
-        parts.button("everything", new Area(338, y, 60, 20), text("all"), everything, draft::everything).tip(text("all_tip"));
+        parts.button("tag", new Area(283, y, 48, 20), text("add_tag"), false, () -> open(new RouteItemsPage(world, draft, true))).tip(text("add_tag_tip"));
+        parts.button("everything", new Area(334, y, 64, 20), text("all"), everything, draft::everything).tip(text("all_tip"));
     }
 
     /** The two chests with the way between them. */

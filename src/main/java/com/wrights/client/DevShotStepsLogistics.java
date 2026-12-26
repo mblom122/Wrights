@@ -45,10 +45,10 @@ final class DevShotStepsLogistics {
                 Map.entry("the chests it can go to", () -> tap("to")),
                 Map.entry("to the furnace", () -> tapChest("smelter")),
                 Map.entry("items to carry", () -> tap("item")),
-                Map.entry("an item chosen", () -> tap("item/minecraft:raw_iron")),
+                Map.entry("an item chosen", () -> tap("item/minecraft:cobblestone")),
                 Map.entry("back on the route", () -> tap("back")),
                 Map.entry("tags to carry", () -> tap("tag")),
-                Map.entry("the tags of an item", () -> tap("item/minecraft:oak_log")),
+                Map.entry("the tags of an item", () -> tap("item/minecraft:oak_planks")),
                 Map.entry("a tag chosen", () -> tap("tag/*")),
                 Map.entry("the whole route", () -> tap("back")),
                 Map.entry("leave a number", () -> tap("much/leave")),
@@ -59,7 +59,7 @@ final class DevShotStepsLogistics {
                 }),
                 Map.entry("further down the list", () -> DevShotStepsChests.roll(200, 180, -1)),
                 Map.entry("at the end of the list", () -> DevShotStepsChests.roll(200, 180, -3)),
-                Map.entry("change a route", () -> tap("row/*")),
+                Map.entry("change a route", () -> DevShotStepsChests.tapPart("row/*", 0.1D, 0.2D)),
                 Map.entry("storage with paused chests", () -> MainMenu.open("storage")),
                 Map.entry("its problems", () -> tap("tab/problems")),
                 Map.entry("the list again", () -> game.setScreen(MainMenu.at("logistics"))),
@@ -69,7 +69,11 @@ final class DevShotStepsLogistics {
                     DevShots.server((player, pos) -> player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.wrights.item.ModItems.CONTROLLER.get())));
                     RouteAim.start(RouteDraft.fresh(LogisticsPage.heard()), true);
                 }),
-                Map.entry("the pick with the controller in hand", () -> RouteAim.start(RouteDraft.fresh(LogisticsPage.heard()), true)),
+                Map.entry("the pick with the controller in hand", () -> {
+                    if (!RouteAim.active()) {
+                        RouteAim.start(RouteDraft.fresh(LogisticsPage.heard()), true);
+                    }
+                }),
                 Map.entry("the chest is picked", () -> RouteAim.click(DevShotStepsChests.chestAt("metals"))),
                 Map.entry("end", () -> game.setScreen(null)));
     }
