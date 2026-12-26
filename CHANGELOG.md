@@ -24,6 +24,15 @@
   - **Worlds and servers from before keep 50** until you change `maxJobs` in `config/wrights-server.toml`, or in the world's own `serverconfig` folder.
   - Many jobs now cost a server far less time. Waiting jobs no longer slow each other down, and wrights find the next block to dig faster.
   - With more than 25 waiting jobs it can take up to a second before the next one starts. The first in the queue still goes first.
+- **Storage has its own place in the menu.** It is a sixth pad on the front page and a group of its own in the Shift menu, before Routines. The front page shows how many chests you have and whether something is wrong.
+  - **Chests** lists your tagged chests. Click one to change its role, filter, priority, name, picture and label colour, to show it in the world, or to remove its tag. "+ Tag a chest" gives you the tool for a new one.
+  - **Items** shows everything in the chests together with what your digital storage holds. You can search it and turn pages. The digital storage is read once each time you open the list.
+  - **Problems** collects what is wrong: chests that wait, items no chest takes, items that wait at a port, and a digital storage your wrights cannot reach. Click a line to see the chest in the world for five seconds, or press Set up to go to it.
+  - **Your digital storage has one switch.** Carrying between your chests and the digital storage is now on or off for all your ports at once, with one priority, and a new port starts the same way. If it was on at one of your ports, it is on for your next ones too. Which storage each port uses is still ticked in the Wright Hangar.
+  - A rule can now keep out a whole item tag with one click.
+  - The tab Storage under Routines is now called **Logistics**. It shows what your wrights carry by themselves: emptying Dump Chests, filling Request Chests and feeding machines.
+  - You can no longer change a chest from the page if you may not use blocks where it stands, for example under spawn protection. You can still remove your own tag.
+  - Network version 34: the server and every player need this version.
 - **Tick which storage a Wrightport uses.** A new button beside the wright in the Wright Hangar opens three ticks: **Chosen chest**, **Storage network** and **Digital storage**. Tick any of them, or none. It holds for all the port does: digging, harvests, builds, undo, ore orders, modules and carrying between chests.
   - All three are ticked from the start. **A port with a bound chest uses only that chest**, also in worlds from before, until you tick more. Then what you tick stays, also when you bind another chest. If you unbind the only chest a port uses, all three are ticked again.
   - The storage network is every chest with a role at the port and at the ports it works with. The digital storage is your linked Applied Energistics 2 or Refined Storage network. Link it once, and all your ports can use it, but no other player's port can.

@@ -243,7 +243,7 @@ public class StorageTweakScreen extends QuickEditScreen {
     Subject subject() {
         StoragePayloads.TagView tag = StorageTool.tagAt(pos);
         ChestRole role = tag == null ? null : tag.role();
-        return new Subject(path("hud.wrights.main_routines", "hud.wrights.hold_storage"), Component.translatable(StorageTool.nameKey(role)),
+        return new Subject(path("hud.wrights.hold_storage"), Component.translatable(StorageTool.nameKey(role)),
                 StorageTool.icon(role), Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()), null);
     }
 }

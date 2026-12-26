@@ -79,11 +79,42 @@ public final class StorageTool {
 
     /** The server's list of this player's chests that have work waiting and nobody doing it. */
     public static void hearWaits(List<StoragePayloads.WaitView> heard) {
-        java.util.Map<net.minecraft.core.GlobalPos, StoragePayloads.WaitView> next = new java.util.HashMap<>();
+        java.util.Map<net.minecraft.core.GlobalPos, StoragePayloads.WaitView> next = new java.util.LinkedHashMap<>();
         for (StoragePayloads.WaitView wait : heard) {
             next.put(wait.pos(), wait);
         }
         waits = next;
+    }
+
+    /** All the player's chests in numbers, as the server last said. Null before the first answer. */
+    @Nullable
+    private static com.wrights.logistics.StorageBoard.Counts counts;
+
+    public static void hearCounts(com.wrights.logistics.StorageBoard.Counts heard) {
+        counts = heard;
+    }
+
+    @Nullable
+    static com.wrights.logistics.StorageBoard.Counts counts() {
+        return usable() ? counts : null;
+    }
+
+    /** Asks the server for {@link #counts}, when the player can have chests at all. */
+    static void askCounts() {
+        if (Minecraft.getInstance() != null && Minecraft.getInstance().getConnection() != null && usable()) {
+            PacketDistributor.sendToServer(new StoragePayloads.CountAsk());
+        }
+    }
+
+    /** Every chest of the player's that waits, as the server last said. */
+    static java.util.Collection<StoragePayloads.WaitView> waits() {
+        return waits.values();
+    }
+
+    /** Another world: nothing the last one said is true here. */
+    static void forget() {
+        counts = null;
+        waits = java.util.Map.of();
     }
 
     /** Why the chest waits, or null when it does not. */
@@ -141,7 +172,7 @@ public final class StorageTool {
     }
 
     /**
-     * Opens the Storage page without a port, as the main menu's Storage tab does: the page picks the player's first
+     * Opens the Storage page without a port, as Storage on the main menu's front page does: the page picks the player's first
      * net, a placed port's or their personal one.
      *
      * @return false when nothing opened: chest sorting is off or locked, or there is no world
@@ -161,6 +192,11 @@ public final class StorageTool {
      */
     public static int taggedCount() {
         return usable() ? tags.size() : 0;
+    }
+
+    /** One page of what the digital storage holds. */
+    public static void hearDigital(StoragePayloads.DigitalView view) {
+        StoragePage.hear(view);
     }
 
     /** The server's answer to the Storage page. */
@@ -217,7 +253,7 @@ public final class StorageTool {
         return StorageClicks.Pick.of(ROLES[picked]);
     }
 
-    /** Picks a place in the row: 0 to 3 the roles, 4 "No tag". */
+    /** Picks a place in the row: the roles in order, and "No tag" last. */
     static void pick(int index) {
         picked = Math.floorMod(index, ROLES.length);
     }

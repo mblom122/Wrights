@@ -37,17 +37,26 @@ public final class StorageBoard {
      * @param used      slots with something in them
      * @param reachable false when it could not be opened when last looked at; the numbers are then old
      * @param digital   the owner's digital storage network sees this chest, so wrights carry nothing between the two
+     * @param stopped   a machine that is no longer fed, because it did not hold what it was given
+     * @param color     the dye colour of its label, or {@link ChestLabel#ROLE_COLOR}
+     * @param icon      the picture on its label, picked by the player or proposed by the chest; null for none
+     * @param machine   the block is a machine wrights can feed, so it can have the Machine role
      */
     public record Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
-            int used, int slots, boolean reachable, boolean digital, boolean stopped) {
+            int used, int slots, boolean reachable, boolean digital, boolean stopped, int color, @Nullable ResourceLocation icon, boolean machine) {
         public Row(GlobalPos pos, ChestRole role, ChestFilter filter, int priority, String name, ResourceLocation block,
                 int used, int slots, boolean reachable, boolean digital) {
-            this(pos, role, filter, priority, name, block, used, slots, reachable, digital, false);
+            this(pos, role, filter, priority, name, block, used, slots, reachable, digital, false, ChestLabel.ROLE_COLOR, null, false);
         }
 
         /** The same row for a machine that is no longer fed, because it did not hold what it was given. */
         public Row stopped(boolean is) {
-            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, is);
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, is, color, icon, machine);
+        }
+
+        /** The same row with how its label looks, and whether the block is a machine. */
+        public Row looks(int color, @Nullable ResourceLocation icon, boolean machine) {
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, digital, stopped, color, icon, machine);
         }
 
         /** A chest no digital storage network sees. */
@@ -58,7 +67,7 @@ public final class StorageBoard {
 
         /** The same row, known to be a part of the digital storage or not. */
         public Row inDigital(boolean part) {
-            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part, stopped);
+            return new Row(pos, role, filter, priority, name, block, used, slots, reachable, part, stopped, color, icon, machine);
         }
 
         /** How many parts of the fill bar are lit. A chest with anything in it lights at least one. */
@@ -72,7 +81,6 @@ public final class StorageBoard {
         }
     }
 
-    /** One kind of item and how many of it the net holds. */
     /** The role built into a block when it is one of the mod's own chests, told by its name alone; else null. */
     @Nullable
     public static ChestRole fixedRole(ResourceLocation block) {
@@ -84,11 +92,37 @@ public final class StorageBoard {
         return role != null && ChestRole.CHESTS.contains(role) ? role : null;
     }
 
+    /** One kind of item and how many of it the net holds. */
     public record Total(ResourceLocation item, long count) {
     }
 
     /**
-     * The owner's digital storage network as the first row of a placed port's net.
+     * All the player's chests in numbers, for the front page and the pages that lead to Storage.
+     *
+     * @param nets     in how many storage nets they are
+     * @param problems how many things the player has to put right: chests with work nobody can do, machines that are no longer
+     *                 fed, ports where something waits, and a digital storage that is switched on and out of reach
+     * @param digitalOut that last one
+     * @param roles    how many chests of each role, in the order of {@link ChestRole}
+     */
+    public record Counts(int nets, int problems, boolean digitalOut, List<Integer> roles) {
+        public static final Counts NONE = new Counts(0, 0, false, List.of());
+
+        public Counts {
+            roles = List.copyOf(roles);
+        }
+
+        public int chests() {
+            return roles.stream().mapToInt(Integer::intValue).sum();
+        }
+
+        public int of(ChestRole role) {
+            return role.ordinal() < roles.size() ? roles.get(role.ordinal()) : 0;
+        }
+    }
+
+    /**
+     * The owner's digital storage network as the first row of a net. It is the same one for all the player's ports.
      *
      * @param pos       the network block it is bound at
      * @param block     that block, or air when its chunk is not loaded

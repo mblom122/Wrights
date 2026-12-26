@@ -32,8 +32,10 @@ final class DevShotStepsMenus {
         shift(steps, "hold_other", MineTool.QUARRY, Blocks.STONE, () -> WrightsInput.HOLD_MENU.scroll(1));
         shift(steps, "hold_harvest", MineTool.HARVEST, Blocks.STONE, () -> { });
         shift(steps, "hold_answer", MineTool.HARVEST, Blocks.STONE, () -> {
-            // Storage has none: the first click chooses it, and the next one asks for them.
-            WrightsInput.HOLD_MENU.scroll(-1);
+            // A role for a chest has none: the first click chooses it, and the next one asks for them.
+            WrightsInput.HOLD_MENU.openTop();
+            DevShotStepsChests.pick("storage");
+            WrightsInput.HOLD_MENU.enter();
             WrightsInput.HOLD_MENU.click(WrightsInput::hasSettings);
             if (WrightsInput.HOLD_MENU.click(WrightsInput::hasSettings) == HoldMenu.Act.NO_SETTINGS) {
                 HoldMenuHud.say(net.minecraft.network.chat.Component.translatable(WrightsInput.noSettings(WrightsInput.HOLD_MENU.path())));

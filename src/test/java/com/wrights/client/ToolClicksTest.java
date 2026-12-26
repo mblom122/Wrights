@@ -103,7 +103,7 @@ class ToolClicksTest {
         assertEquals("mirror", ToolClicks.page("build/mirror/blocks", false));
         assertEquals("dig", ToolClicks.page("dig/scan", false));
         assertEquals("harvest_tool", ToolClicks.page("routines/harvest", false));
-        assertEquals("storage", ToolClicks.page("routines/storage", false));
+        assertEquals("storage", ToolClicks.page("storage/dump", false));
         assertEquals("stock", ToolClicks.page("wrights/info", false));
         assertEquals("link", ToolClicks.page("wrights/link", false));
         assertEquals("jobs", ToolClicks.page("jobs", false));

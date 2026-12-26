@@ -169,7 +169,8 @@ public final class SharedNets {
             Map<Team, List<GlobalPos>> found = new LinkedHashMap<>();
             for (GlobalPos port : all) {
                 PortStorage.Choice choice = ledger.storage(port);
-                DigitalMember digital = choice.digital() && ledger.digital(port).on() ? ledger.digital(port) : DigitalMember.OFF;
+                DigitalMember member = ledger.digital(port, WrightLedger.get(server).owner(port.dimension(), port.pos()));
+                DigitalMember digital = choice.digital() && member.on() ? member : DigitalMember.OFF;
                 // A port with one place to use has nothing to carry between, but for what waits at it.
                 StorageNet net = choice.network() || choice.chest() && digital.on() ? PortStorage.hauls(server, ledger, port) : null;
                 if (net != null && !net.isEmpty()) {

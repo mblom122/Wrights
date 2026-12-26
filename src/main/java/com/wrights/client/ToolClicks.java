@@ -97,7 +97,7 @@ final class ToolClicks {
         String[] ids = path.split("/");
         return switch (ids[0]) {
             case "build", "wrights", "routines" -> ids.length > 1 ? ids[1] : null;
-            case "dig", "jobs" -> ids[0];
+            case "dig", "jobs", "storage" -> ids[0];
             default -> null;
         };
     }

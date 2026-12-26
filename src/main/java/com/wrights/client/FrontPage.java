@@ -31,26 +31,35 @@ final class FrontPage implements MenuPage {
      * @param job    the first job that runs, or null
      * @param waiting how many jobs wait
      * @param routines how many harvests only watch
+     * @param storage the player's chests in numbers, or null before the server has said
      */
-    record Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting, int routines) {
+    record Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting, int routines,
+            @Nullable com.wrights.logistics.StorageBoard.Counts storage) {
         Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting) {
-            this(held, crew, energy, tier, running, job, waiting, 0);
+            this(held, crew, energy, tier, running, job, waiting, 0, null);
         }
 
         Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job) {
-            this(held, crew, energy, tier, running, job, 0, 0);
+            this(held, crew, energy, tier, running, job, 0, 0, null);
         }
     }
 
+    /** How often the page asks how the player's chests are. */
+    private static final int ASK_TICKS = 40;
     /** The colour of what is new. */
     static final int NEWS = 0xFFFFA62B;
-    private static final int[] PLATFORM_X = {197, 271, 345, 419};
+    private static final int[] PLATFORM_X = {186, 246, 306, 366, 426};
+    private static final int PLATFORM_R = 29;
+    /** How wide a platform's name and the lines under it can be, so they stay clear of the next one's. */
+    private static final int ROOM = 58;
     private static final int PLATFORM_Y = 140;
+    /** The first of two lines under a platform's name. */
+    private static final int UNDER_Y = 172;
     /** The wright itself is the button to the wrights. */
     private static final Area WRIGHTS = new Area(24, 38, 124, 128);
     private static final Area CARD = new Area(24, 170, 124, 38);
-    private static final Area LINE = new Area(160, 184, 296, 10);
-    private static final List<String> ORDER = List.of("build", "dig", "routines");
+    private static final Area LINE = new Area(156, 198, 300, 10);
+    private static final List<String> ORDER = List.of("build", "dig", "storage", "routines");
     private static final String[] BUTTONS = {"blueprints", "research", "hangar", "learn", "settings"};
     /** As wide as their names need, so that Link has room after them. */
     private static final int[] WIDE = {84, 77, 64, 73, 77};
@@ -63,6 +72,7 @@ final class FrontPage implements MenuPage {
     private final IntSupplier lessons;
     /** Opens a page by its name. */
     private final Consumer<String> open;
+    private int wait;
 
     FrontPage(Supplier<Status> status, Supplier<List<HoldMenu.Entry>> tools, IntSupplier lessons, Consumer<String> open) {
         this.status = status;
@@ -84,7 +94,7 @@ final class FrontPage implements MenuPage {
         int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
         return new Status(ControllerItem.isHeld(player), CrewCount.of(near), near.energyPercent(), tier, running, job,
                 (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving() && !JobList.idle(line)).count(),
-                (int) WrightsClientState.jobs.stream().filter(JobList::idle).count());
+                (int) WrightsClientState.jobs.stream().filter(JobList::idle).count(), StorageTool.counts());
     }
 
     private static boolean runs(BlueprintPayloads.JobLine job) {
@@ -106,6 +116,30 @@ final class FrontPage implements MenuPage {
     @Override
     public void opened(MenuFrame frame) {
         MainMenu.atFront();
+        wait = 0;
+    }
+
+    @Override
+    public void tick() {
+        if (--wait <= 0) {
+            wait = ASK_TICKS;
+            StorageTool.askCounts();
+        }
+    }
+
+    /**
+     * The groups of the Shift menu, with Routines there also when none of its tools is.
+     *
+     * @param routines there is something under Routines that is no tool: Logistics or Ore orders
+     */
+    static List<HoldMenu.Entry> pads(List<HoldMenu.Entry> tree, boolean routines) {
+        if (!routines || tree.stream().anyMatch(entry -> entry.id().equals("routines"))) {
+            return tree;
+        }
+        List<HoldMenu.Entry> pads = new java.util.ArrayList<>(tree);
+        pads.add(new HoldMenu.Entry("routines", "hud.wrights.main_routines", "swap", null, false, () -> {
+        }, List.of()));
+        return pads;
     }
 
     /** What the card says when no job runs. */
@@ -139,12 +173,12 @@ final class FrontPage implements MenuPage {
 
         List<HoldMenu.Entry> entries = tools.get();
         String over = parts.over(wrights) ? "wrights" : null;
-        MenuParts.Part jobs = parts.platform("jobs", PLATFORM_X[0], PLATFORM_Y, 35, 1F, "parts", Component.translatable("hud.wrights.main_jobs"), 1F, 72, false, 0, () -> open.accept("jobs"));
+        MenuParts.Part jobs = parts.platform("jobs", PLATFORM_X[0], PLATFORM_Y, PLATFORM_R, 0.9F, "parts", Component.translatable("hud.wrights.main_jobs"), 1F, ROOM, false, 0, () -> open.accept("jobs"));
         if (parts.over(jobs)) {
             over = "jobs";
         }
         if (now.running() > 0) {
-            parts.add("jobs_running", new Area(PLATFORM_X[0] + 18, PLATFORM_Y - 54, 17, 14), (draw, at, hover) -> MenuParts.overItems(draw, () -> {
+            parts.add("jobs_running", new Area(PLATFORM_X[0] + 12, PLATFORM_Y - 49, 17, 14), (draw, at, hover) -> MenuParts.overItems(draw, () -> {
                 draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.CYAN, HoloStyle.CYAN, HoloStyle.CYAN);
                 draw.graphics.flush();
                 draw.centered(Component.literal(now.running() > 99 ? "99+" : Integer.toString(now.running())), at.x() + at.w() / 2F + 0.3F, at.y() + 3.5F, at.w() - 2, 1F, 0xFF10161E);
@@ -155,14 +189,25 @@ final class FrontPage implements MenuPage {
                 .sorted(java.util.Comparator.comparing(entry -> ORDER.indexOf(entry.id()))).limit(PLATFORM_X.length - 1).toList();
         for (int i = 0; i < groups.size(); i++) {
             HoldMenu.Entry entry = groups.get(i);
-            MenuParts.Part part = parts.platform(entry.id(), PLATFORM_X[i + 1], PLATFORM_Y, 35, 1F, entry.icon(), Component.translatable(entry.labelKey()),
-                    1F, 72, false, i + 1, () -> open.accept(entry.id())).lock(entry.locked() && !entry.id().equals("routines") ? Component.translatable(entry.lockedKey()) : null);
+            MenuParts.Part part = parts.platform(entry.id(), PLATFORM_X[i + 1], PLATFORM_Y, PLATFORM_R, 0.9F, entry.icon(), Component.translatable(entry.labelKey()),
+                    1F, ROOM, false, i + 1, () -> open.accept(entry.id())).lock(entry.locked() && !entry.id().equals("routines") ? Component.translatable(entry.lockedKey()) : null);
             if (parts.over(part)) {
                 over = entry.id();
             }
             if (entry.id().equals("routines") && now.routines() > 0) {
-                parts.centered(new Area(PLATFORM_X[i + 1] - 36, 172, 72, 9), now.routines() == 1 ? Component.translatable("menu.wrights.front_routine_on")
+                parts.centered(new Area(PLATFORM_X[i + 1] - ROOM / 2, UNDER_Y, ROOM, 9), now.routines() == 1 ? Component.translatable("menu.wrights.front_routine_on")
                         : Component.translatable("menu.wrights.front_routines_on", now.routines()), 0.8F, HoloStyle.MUTED);
+            }
+            if (entry.id().equals("storage") && !entry.locked() && now.storage() != null) {
+                int chests = now.storage().chests();
+                int problems = now.storage().problems();
+                parts.centered(new Area(PLATFORM_X[i + 1] - ROOM / 2, UNDER_Y, ROOM, 9), chests == 0 ? Component.translatable("menu.wrights.front_no_chests")
+                        : chests == 1 ? Component.translatable("menu.wrights.front_chest") : Component.translatable("menu.wrights.front_chests", StoragePage.shortCount(chests)),
+                        0.8F, HoloStyle.MUTED);
+                if (problems > 0) {
+                    parts.centered(new Area(PLATFORM_X[i + 1] - ROOM / 2, UNDER_Y + 9, ROOM, 9), problems == 1 ? Component.translatable("menu.wrights.front_problem")
+                            : Component.translatable("menu.wrights.front_problems", StoragePage.shortCount(problems)), 0.8F, NEWS);
+                }
             }
         }
         parts.centered(LINE, line(now, over), 0.9F, over == null && !now.held() ? 0xFFFFA62B : HoloStyle.LIGHT_CYAN);

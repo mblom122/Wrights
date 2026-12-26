@@ -51,7 +51,7 @@ class ControllerAimTest {
 
     @Test
     void theOthersGoOnOverAChest() {
-        for (String path : List.of("build/carry/pick_up", "routines/storage", "wrights/link", "jobs", "wrights/info", "dig/scan",
+        for (String path : List.of("build/carry/pick_up", "storage/dump", "wrights/link", "jobs", "wrights/info", "dig/scan",
                 "build/copy/corners", "build/copy/box", "build/copy/move", "build/copy/use", "build/mirror/blocks", "build", "")) {
             assertFalse(ControllerAim.rests(path, DATA, false), path);
         }

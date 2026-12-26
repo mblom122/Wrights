@@ -57,7 +57,7 @@ final class DevShotStepsChests {
     private static final int BLOCK_SHOTS = 12;
     private static final int RESEARCH_SHOTS = 14;
     private static final int LABEL_SHOTS = 24;
-    private static final int RULE_SHOTS = 25;
+    private static final int RULE_SHOTS = 31;
     private static final int SPACE_SHOTS = 15;
     private static final int STACK_SHOTS = 12;
     /** Open, pick up, then nine points with a moving mouse and nine with a still one, each to lay and to take; then the tab beside the slot, a right-click and the sum. */
@@ -233,7 +233,7 @@ final class DevShotStepsChests {
     }
 
     /** Opens the placed port as a right-click on it does. */
-    private static void openPort() {
+    static void openPort() {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         BlockPos home = base.offset(0, 0, 6);
         minecraft.gameMode.useItemOn(minecraft.player, net.minecraft.world.InteractionHand.MAIN_HAND,
@@ -255,22 +255,23 @@ final class DevShotStepsChests {
                     WrightsMod.LOGGER.error("QA chests: the port's screen is not open, but {}", minecraft.screen);
                 }
             }
-            // The second row is the metals chest, which remembers.
-            case 3 -> tap(80, 86);
-            case 4 -> tap(373, 171);
-            case 5 -> tap(260, 75);
-            case 6 -> tap(160, 208);
+            // The metals chest remembers. Adding an item gives it a list to add to.
+            case 3 -> tapChest("metals");
+            case 4 -> tapPart("add");
+            case 5 -> tapPart("total/minecraft:cobblestone");
+            case 6 -> tapPart("done");
             case 7 -> {
-                tap(160, 208);
+                tapPart("higher");
                 scale(minecraft, 4);
             }
             case 8 -> scale(minecraft, 5);
             case 9 -> scale(minecraft, 6);
             case 10 -> {
                 scale(minecraft, 3);
-                // The fourth row is the sand chest, which is nearly full.
-                tap(80, 138);
+                // The sand chest is nearly full.
+                tapChest("sand");
             }
+            case 12 -> tapPart("rename");
             case 11 -> {
                 if (minecraft.screen != null) {
                     net.minecraft.client.gui.components.EditBox last = null;
@@ -283,18 +284,14 @@ final class DevShotStepsChests {
                         last.setValue("Sand pit");
                     }
                 }
-                tap(383, 153);
             }
-            // The sixth row is the request chest, half under the edge of the list: one more coal, and sand kept too.
-            case 13 -> tap(80, 188);
-            case 14 -> {
-                tap(445, 171);
-                tap(260, 75);
-            }
-            case 15 -> {
-                tap(80, 138);
+            // The request chest: one more coal, and what else it keeps.
+            case 13 -> tapChest("request");
+            case 14 -> tapPart("more/minecraft:coal");
+            case 15 -> tapChest("sand");
+            case 16 -> {
                 look(1.5D, 0.6D, 25.0F);
-                tap(300, 208);
+                tapPart("show");
             }
             case 17 -> minecraft.setScreen(MainMenu.at("storage"));
             default -> {
@@ -342,8 +339,6 @@ final class DevShotStepsChests {
             case 5 -> minecraft.options.keyShift.setDown(true);
             case 6, 9 -> {
                 WrightsInput.HOLD_MENU.openTop();
-                pick("wrights");
-                WrightsInput.HOLD_MENU.enter();
                 pick("storage");
             }
             case 8 -> DevShots.server((player, pos) -> DevShotSteps.research(player, true, ResearchNode.MINING, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR, ResearchNode.CHEST_TAGS));
@@ -368,7 +363,7 @@ final class DevShotStepsChests {
     }
 
     /** Turns the Shift menu to the entry of that name at the level it is on. */
-    private static void pick(String id) {
+    static void pick(String id) {
         var menu = WrightsInput.HOLD_MENU;
         for (int i = 0; menu.isOpen() && i < menu.entries().size() && !menu.entries().get(menu.selected()).id().endsWith(id); i++) {
             menu.scroll(1);
@@ -568,8 +563,16 @@ final class DevShotStepsChests {
         WrightsMod.LOGGER.info("QA rules: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
     }
 
+    static BlockPos chestAt(String name) {
+        return CHESTS.get(name);
+    }
+
+    private static void tapChest(String name) {
+        tapPart("chest/" + CHESTS.get(name).toShortString());
+    }
+
     /** A click on a part of the open menu page by its name, as the mouse would do it. */
-    private static void tapPart(String id) {
+    static void tapPart(String id) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         if (!(minecraft.screen instanceof MenuFrame frame)) {
             WrightsMod.LOGGER.error("QA rules: no menu to click {} in, but {}", id, minecraft.screen);
@@ -623,7 +626,7 @@ final class DevShotStepsChests {
     }
 
     /** The Storage page's scene with a small Applied Energistics 2 network that the player has bound. */
-    private static void digitalScene(ServerPlayer player, BlockPos pos) {
+    static void digitalScene(ServerPlayer player, BlockPos pos) {
         pageScene(player, pos);
         ServerLevel level = player.serverLevel();
         BlockPos core = base.offset(6, 0, 6);
@@ -1047,31 +1050,33 @@ final class DevShotStepsChests {
             }
             case 9 -> tapPart("chest/" + metals.pos().toShortString());
             case 10 -> tapPart("rules");
-            case 11 -> tapPart("total/minecraft:coal");
-            case 12 -> tapPart("total/minecraft:cobblestone");
-            case 13 -> tapPart("tag/*");
-            case 14 -> {
-                tapPart("notting");
-                tapPart("total/minecraft:dirt");
-            }
-            case 15 -> tapPart("up/minecraft:coal");
-            case 16 -> tapPart("flip/minecraft:coal");
+            case 11 -> tapPart("add");
+            case 12 -> tapPart("total/minecraft:coal");
+            case 13 -> tapPart("total/minecraft:cobblestone");
+            case 14 -> tapPart("notting");
+            case 15 -> tapPart("total/minecraft:dirt");
+            case 16 -> tapPart("done");
+            case 17 -> tapPart("add_tag");
+            case 18 -> tapPart("total/minecraft:iron_ingot");
+            case 19 -> tapPart("tag/*");
+            case 20 -> tapPart("up/minecraft:coal");
+            case 21 -> tapPart("flip/minecraft:coal");
             // Iron after all ingots: a rule that is never reached.
-            case 17 -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+            case 22 -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(
                     com.wrights.network.StoragePayloads.RuleEdit.add(metals, ChestFilter.Rule.take(ResourceLocation.parse("minecraft:iron_ingot"))));
-            case 18 -> tapPart("rule/minecraft:iron_ingot");
-            case 19 -> tapPart("drop/minecraft:coal");
-            case 20 -> tapPart("chests");
-            case 21 -> {
+            case 23 -> tapPart("rule/minecraft:iron_ingot");
+            case 24 -> tapPart("drop/minecraft:coal");
+            case 25 -> tapPart("chests");
+            case 26 -> {
                 minecraft.setScreen(null);
                 DevShots.server((player, pos) -> {
                     player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
                     player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
                 });
             }
-            case 22 -> WrightsClientState.enterStorage();
-            case 23 -> StorageTool.settings(CHESTS.get("metals"));
-            case 25 -> minecraft.setScreen(null);
+            case 27 -> WrightsClientState.enterStorage();
+            case 28 -> StorageTool.settings(CHESTS.get("metals"));
+            case 30 -> minecraft.setScreen(null);
             default -> {
             }
         }

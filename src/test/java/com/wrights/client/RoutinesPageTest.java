@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RoutinesPageTest {
     private final List<CustomPacketPayload> sent = new ArrayList<>();
     private final List<String> went = new ArrayList<>();
-    private List<String> offered = List.of("storage", "harvest");
+    private List<String> offered = List.of("logistics", "harvest");
     private String storageLock;
     private String harvestLock;
     private String orderLock;
@@ -49,9 +49,8 @@ class RoutinesPageTest {
     }
 
     private List<HoldMenu.Entry> tree() {
-        return List.of(new HoldMenu.Entry("routines", "x", "swap", null, false, () -> {
-        }, offered.stream().map(id -> new HoldMenu.Entry(id, "x", "box", id.equals("storage") ? storageLock : id.equals("ore_orders") ? orderLock : harvestLock, false, () -> {
-        }, List.of())).toList()));
+        return offered.stream().map(id -> new HoldMenu.Entry(id, "x", "box", id.equals("logistics") ? storageLock : id.equals("ore_orders") ? orderLock : harvestLock, false, () -> {
+        }, List.of())).toList();
     }
 
     private MenuParts parts() {
@@ -93,7 +92,7 @@ class RoutinesPageTest {
 
     @Test
     void threeCardsAndManyHarvestsFit() {
-        offered = List.of("storage", "harvest", "ore_orders");
+        offered = List.of("logistics", "harvest", "ore_orders");
         MenuChecks.page(parts().all());
         harvests(12);
         MenuChecks.page(parts().all());
@@ -121,19 +120,19 @@ class RoutinesPageTest {
 
     @Test
     void eachCardOpensItsPage() {
-        part(parts(), "open/storage").click().run();
+        part(parts(), "open/logistics").click().run();
         part(parts(), "open/harvest").click().run();
-        assertEquals(List.of("storage", "harvest"), went);
+        assertEquals(List.of("logistics", "harvest"), went);
     }
 
     /** What is not researched stays in sight, with what opens it. What the server has off does not. */
     @Test
     void aLockedRoutineSaysWhatOpensIt() {
         harvestLock = "x";
-        assertFalse(part(parts(), "open/storage").locked());
+        assertFalse(part(parts(), "open/logistics").locked());
         assertTrue(part(parts(), "open/harvest").locked());
         assertEquals("message.wrights.research_needed", key(page.state("harvest")));
-        offered = List.of("storage");
+        offered = List.of("logistics");
         assertFalse(has("open/harvest"));
     }
 
@@ -153,15 +152,15 @@ class RoutinesPageTest {
 
     @Test
     void theStateOfStorageIsInWords() {
-        assertEquals("menu.wrights.storage_asking", key(page.state("storage")));
+        assertEquals("menu.wrights.storage_asking", key(page.state("logistics")));
         StoragePage.hear(new StoragePayloads.PageView(Optional.empty(), true, List.of(), List.of(), 0, 0, List.of(), 0, 1, List.of()));
-        assertEquals("menu.wrights.routine_no_chests", key(page.state("storage")));
+        assertEquals("menu.wrights.routine_no_chests", key(page.state("logistics")));
         assertEquals("menu.wrights.routine_no_harvest", key(page.state("harvest")));
     }
 
     @Test
     void everyTextIsThere() {
-        for (String key : List.of("routine_storage_about", "routine_harvest_about", "routine_no_chests", "routine_no_harvest", "routine_two", "routine_chest", "routine_chests", "routine_carrying_none",
+        for (String key : List.of("routine_logistics_about", "routine_harvest_about", "routine_no_chests", "routine_no_harvest", "routine_two", "routine_chest", "routine_chests", "routine_carrying_none",
                 "routine_carrying_one", "routine_carrying", "routine_nobody", "routine_place", "routine_places", "routine_ready", "routine_open", "routine_who", "routine_nets",
                 "routines_tab_all", "front_routines", "routine_ore_orders_about", "routine_no_order")) {
             assertTrue(TestLang.has("menu.wrights." + key), key);

@@ -123,10 +123,10 @@ public final class DigitalStore {
         if (port == null || !port.dimension().equals(level.dimension())) {
             return null;
         }
-        DigitalMember member = ledger.digital(port);
         if (!level.isLoaded(port.pos()) || !(level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity home)) {
             return null;
         }
+        DigitalMember member = ledger.digital(port, home.owner());
         PortStorage.Choice choice = home.storage();
         // A port that uses digital storage alone has nowhere else to bring what waits at it, so its wrights need no leave for that.
         boolean alone = choice == PortStorage.Choice.DIGITAL && home.owner() != null;

@@ -90,7 +90,8 @@ public final class BlueprintNetwork {
         // 31: The Storage page is told how many ports share their chests, and a chest can wait for one that is not loaded.
         // 32: Which kinds of job a wright takes.
         // 34: The menu can open the screen of a port the player carries.
-        PayloadRegistrar registrar = event.registrar("34");
+        // 35: Storage has a page of its own: chests are sent with their label, counted for the front page, and the digital storage's items come in pages.
+        PayloadRegistrar registrar = event.registrar("35");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -279,6 +280,12 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.digital((ServerPlayer) context.player(), payload)));
         change(registrar, StoragePayloads.PageHeld.TYPE, StoragePayloads.PageHeld.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.takeHeld((ServerPlayer) context.player(), payload)));
+        registrar.playToServer(StoragePayloads.CountAsk.TYPE, StoragePayloads.CountAsk.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageBoards.askCounts((ServerPlayer) context.player())));
+        registrar.playToServer(StoragePayloads.DigitalAsk.TYPE, StoragePayloads.DigitalAsk.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.DigitalItems.ask((ServerPlayer) context.player(), payload)));
+        registrar.playToClient(StoragePayloads.CountView.TYPE, StoragePayloads.CountView.STREAM_CODEC, BlueprintNetwork::clientStorageCounts);
+        registrar.playToClient(StoragePayloads.DigitalView.TYPE, StoragePayloads.DigitalView.STREAM_CODEC, BlueprintNetwork::clientStorageDigital);
         registrar.playToClient(StoragePayloads.PageView.TYPE, StoragePayloads.PageView.STREAM_CODEC, BlueprintNetwork::clientStoragePage);
         registrar.playToClient(BlueprintPayloads.PlacedSwarm.TYPE, BlueprintPayloads.PlacedSwarm.STREAM_CODEC, BlueprintNetwork::clientPlacedSwarm);
         registrar.playToClient(BlueprintPayloads.DeployPool.TYPE, BlueprintPayloads.DeployPool.STREAM_CODEC, BlueprintNetwork::clientDeployPool);
@@ -1167,6 +1174,20 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyWrightSpots(payload));
+    }
+
+    private static void clientStorageCounts(StoragePayloads.CountView payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.StorageTool.hearCounts(payload.counts()));
+    }
+
+    private static void clientStorageDigital(StoragePayloads.DigitalView payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.StorageTool.hearDigital(payload));
     }
 
     private static void clientStoragePage(StoragePayloads.PageView payload, IPayloadContext context) {

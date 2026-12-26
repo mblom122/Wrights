@@ -34,6 +34,8 @@ public final class StorageNets {
         NOT_STORAGE,
         /** The player may not use that block, or it is not loaded. */
         NO_ACCESS,
+        /** The chest is in a chunk that is not loaded, and what was asked for has to look at it. */
+        NOT_LOADED,
         /** Outside the port's area, or too far from the player for a personal chest. */
         TOO_FAR,
         /** The chest, or the port, belongs to another player. */

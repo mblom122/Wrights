@@ -256,7 +256,8 @@ class StoragePayloadsTest {
         wanted.put(COAL, 64);
         ResourceLocation barrel = ResourceLocation.parse("minecraft:barrel");
         var view = new StoragePayloads.PageView(Optional.of(at(0)), true, List.of(at(0), at(500)), List.of(
-                new StorageBoard.Row(at(1), ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of(ORES)), 3, "Metals", barrel, 26, 27, true),
+                new StorageBoard.Row(at(1), ChestRole.STORAGE, ChestFilter.pick(List.of(IRON), List.of(ORES)), 3, "Metals", barrel, 26, 27, true).looks(15, IRON, false),
+                new StorageBoard.Row(at(6), ChestRole.MACHINE, ChestFilter.rules(List.of()), 0, "", barrel, 0, 3, true).stopped(true).looks(0, null, true),
                 new StorageBoard.Row(at(2), ChestRole.REQUEST, ChestFilter.request(wanted), -1, "", ResourceLocation.parse("minecraft:air"), 0, 0, false),
                 new StorageBoard.Row(at(3), ChestRole.DUMP, ChestFilter.any(), 0, "", barrel, 5, 54, true),
                 // Two chests the digital storage sees, one of them out of reach: both marks arrive, each on its own.
@@ -333,6 +334,48 @@ class StoragePayloadsTest {
             assertEquals(mode, sent(StoragePayloads.PageSet.STREAM_CODEC, StoragePayloads.PageSet.mode(at(1), mode)).mode());
         }
         assertEquals(new StoragePayloads.PageToggle(at(2), IRON), sent(StoragePayloads.PageToggle.STREAM_CODEC, new StoragePayloads.PageToggle(at(2), IRON)));
+    }
+
+    @Test
+    void aRoleFromThePageArrivesAndOneThatIsNoneIsNone() {
+        for (ChestRole role : ChestRole.values()) {
+            var ask = StoragePayloads.PageSet.role(at(1), role);
+            assertEquals(ask, sent(StoragePayloads.PageSet.STREAM_CODEC, ask));
+        }
+        var tag = StoragePayloads.RuleEdit.notTag(at(3), ORES);
+        assertEquals(tag, sent(StoragePayloads.RuleEdit.STREAM_CODEC, tag));
+    }
+
+    @Test
+    void theSwitchForDigitalStorageArrivesWithAPortAndWithout() {
+        for (GlobalPos port : new GlobalPos[] {at(4), null}) {
+            var ask = new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.SWITCH, 1);
+            assertEquals(ask, sent(StoragePayloads.PageDigital.STREAM_CODEC, ask));
+        }
+    }
+
+    @Test
+    void theCountsForTheFrontPageArrive() {
+        assertEquals(new StoragePayloads.CountAsk(), sent(StoragePayloads.CountAsk.STREAM_CODEC, new StoragePayloads.CountAsk()));
+        for (var counts : List.of(StorageBoard.Counts.NONE, new StorageBoard.Counts(2, 1, true, List.of(1, 5, 0, 3, 0)))) {
+            assertEquals(counts, sent(StoragePayloads.CountView.STREAM_CODEC, new StoragePayloads.CountView(counts)).counts());
+        }
+    }
+
+    @Test
+    void theItemsOfTheDigitalStorageArriveInPagesOfABoundedSize() {
+        assertEquals(3, sent(StoragePayloads.DigitalAsk.STREAM_CODEC, new StoragePayloads.DigitalAsk(3)).page());
+        assertEquals(0, sent(StoragePayloads.DigitalAsk.STREAM_CODEC, new StoragePayloads.DigitalAsk(-1)).page());
+        for (var state : com.wrights.logistics.DigitalItems.State.values()) {
+            var view = new StoragePayloads.DigitalView(9, state, 1, 4, List.of(new StorageBoard.Total(COAL, 5_000_000_000L)));
+            assertEquals(view, sent(StoragePayloads.DigitalView.STREAM_CODEC, view));
+        }
+        List<StorageBoard.Total> many = new ArrayList<>();
+        for (int i = 0; i < 400; i++) {
+            many.add(new StorageBoard.Total(ResourceLocation.parse("minecraft:item_" + i), i + 1));
+        }
+        assertEquals(many.subList(0, StorageBoard.TOTALS_PER_PAGE), sent(StoragePayloads.DigitalView.STREAM_CODEC,
+                new StoragePayloads.DigitalView(1, com.wrights.logistics.DigitalItems.State.READ, 0, 2, many)).totals());
     }
 
     @Test

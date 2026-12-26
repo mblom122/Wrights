@@ -32,9 +32,10 @@ import com.wrights.logistics.StorageBoard;
 import com.wrights.network.StoragePayloads;
 
 /**
- * The tagged chests of one storage net and everything in them: a row for each chest on the left, the net's
- * items counted together on the right, and under those the chest that is picked. The server sends the net
- * when the page opens and again every second; every change is asked of the server and shows when it answers.
+ * Setting up chests: the tagged chests of one storage net with the one that is picked beside them, everything in them
+ * together with what the player's digital storage holds, and what is wrong. The server sends the net when the page
+ * opens and again every second; every change is asked of the server and shows when it answers. The digital storage is
+ * read once, the first time its items are to be seen.
  */
 final class StoragePage implements MenuPage {
     /** What the page needs from the game. A test gives it its own. */
@@ -59,6 +60,21 @@ final class StoragePage implements MenuPage {
         /** How much one click on minus or plus changes a count: more while Shift is held. */
         int step();
 
+        /** A mod with digital storage is installed, so there is something to link. */
+        default boolean digitalMod() {
+            return false;
+        }
+
+        /** Opens another page of the menu by its name. */
+        default void open(String page) {
+        }
+
+        /** All the player's chests in numbers, or null before the server has said. */
+        @Nullable
+        default StorageBoard.Counts counts() {
+            return null;
+        }
+
         /** A text of the game by its key, as a string. */
         default String say(String key, Object... args) {
             return Component.translatable(key, args).getString();
@@ -80,22 +96,53 @@ final class StoragePage implements MenuPage {
         }
     }
 
+    /** The page's three parts. */
+    enum Tab {
+        CHESTS, ITEMS, PROBLEMS;
+
+        String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** What a click on an item is for, while one is picked for the chosen chest. */
+    enum Pick {
+        NONE, RULE, TAG, WANT, ICON
+    }
+
+    /** One kind of item: how many lie in the chests, and how many in the digital storage. */
+    record Found(ResourceLocation item, long chests, long digital) {
+        long count() {
+            return chests + digital;
+        }
+    }
+
     /** A row of the rule list, and the room at its foot for the tags of the picked rule. */
     private static final int RULE_STEP = 18;
     private static final int TAG_ROOM = 32;
     /** How many names a line of plain words writes out before the rest are counted. */
     static final int NAMED = 3;
 
-    private static final Area LIST = new Area(24, 50, 210, 146);
-    private static final Area GRID = new Area(250, 66, 200, 72);
-    private static final Area PANEL = new Area(250, 142, 206, 78);
-    private static final Area SEARCH = new Area(250, 49, 206, 14);
-    private static final Area NAME = new Area(256, 146, 112, 14);
+    /** Under the tabs: the list on the left, or all of the width. */
+    private static final Area LIST = new Area(24, 54, 260, 148);
+    private static final Area WIDE = new Area(24, 54, 426, 168);
+    /** One line under the list, for what is wrong. */
+    private static final Area STRIP = new Area(24, 205, 262, 17);
+    private static final Area PANEL = new Area(298, 33, 158, 189);
+    /** The rules or lines of the picked chest, inside the panel. */
+    private static final Area LINES = new Area(302, 92, 144, 42);
+    private static final int LINE_STEP = 14;
+    private static final Area SEARCH = new Area(24, 54, 150, 14);
+    private static final Area NAME = new Area(302, 168, 92, 14);
     private static final int ROW = 24;
     private static final int ROW_STEP = 26;
     private static final int CELL_W = 20;
     private static final int CELL_H = 18;
-    private static final int COLUMNS = GRID.w() / CELL_W;
+    private static final Area GRID = new Area(24, 72, 420, 7 * CELL_H);
+    /** The grid with the chosen chest beside it. */
+    private static final Area GRID_SMALL = new Area(24, 90, 260, 7 * CELL_H);
+    /** The colours a label can have here: the one of the chest's role, and six dyes. The bar over an open chest has them all. */
+    static final int[] COLORS = {com.wrights.logistics.ChestLabel.ROLE_COLOR, 0, 4, 5, 3, 2, 14};
     static final int ASK_TICKS = 20;
     /** A second click on Remove tag counts for this long. */
     private static final long CONFIRM_MILLIS = 3000L;
@@ -106,6 +153,12 @@ final class StoragePage implements MenuPage {
     @Nullable
     private static StoragePayloads.PageView heard;
     private static final TreeMap<Integer, List<StorageBoard.Total>> PAGES = new TreeMap<>();
+    /** What the server last sent of the digital storage, and the pages of it that have come, all from one reading. */
+    @Nullable
+    private static StoragePayloads.DigitalView digitalHeard;
+    private static final TreeMap<Integer, List<StorageBoard.Total>> DIGITAL = new TreeMap<>();
+    /** Goes up when there are other items to show. */
+    private static int news;
 
     private final Consumer<CustomPacketPayload> send;
     private final World world;
@@ -126,12 +179,21 @@ final class StoragePage implements MenuPage {
     @Nullable
     private GlobalPos removing;
     private long removeUntil;
-    /** The line of a request chest that minus and plus change, and the chest it belongs to. */
+    private Tab tab = Tab.CHESTS;
+    private Pick pick = Pick.NONE;
+    /** The item whose tags are offered as rules, while a tag is picked. */
     @Nullable
-    private ResourceLocation wantItem;
-    @Nullable
-    private GlobalPos wantFor;
-    private boolean ordering;
+    private ResourceLocation tagOf;
+    /** The digital storage was asked for since the page opened, and the last page of it that was. */
+    private boolean read;
+    private int digitalAsked;
+    /** The items as they were last put together: for which news and which search. */
+    private List<Found> found = List.of();
+    private int foundAt = -1;
+    private String foundFor = "";
+    private final java.util.Map<ResourceLocation, String> names = new java.util.HashMap<>();
+    private int lineScroll;
+    private int problemScroll;
     /** The list on the left shows the rules of the picked chest and not the chests. */
     private boolean ruling;
     /** A click on an item in the grid makes a "Not" rule at the top, not a "Take" rule at the bottom. */
@@ -142,7 +204,7 @@ final class StoragePage implements MenuPage {
     private int ruleScroll;
     private String query = "";
     private int scroll;
-    private int gridScroll;
+    private int gridPage;
     private int wait;
 
     /** @param port the placed port whose net to show, or null to let the server pick the player's nearest */
@@ -161,10 +223,29 @@ final class StoragePage implements MenuPage {
     public static void hear(StoragePayloads.PageView view) {
         if (heard == null || !heard.port().equals(view.port())) {
             PAGES.clear();
+            news++;
         }
         heard = view;
-        PAGES.put(view.page(), view.totals());
-        PAGES.keySet().removeIf(page -> page >= view.pages());
+        if (!view.totals().equals(PAGES.put(view.page(), view.totals())) | PAGES.keySet().removeIf(page -> page >= view.pages())) {
+            news++;
+        }
+    }
+
+    /** One page of what the digital storage holds. */
+    public static void hear(StoragePayloads.DigitalView view) {
+        if (digitalHeard == null || digitalHeard.stamp() != view.stamp()) {
+            if (view.page() != 0) {
+                // The rest of a reading that is over.
+                return;
+            }
+            DIGITAL.clear();
+        }
+        digitalHeard = view;
+        DIGITAL.put(view.page(), view.totals());
+        // A big network comes in many pages. They are not all put in order again for each one.
+        if (view.page() == 0 || view.page() % 16 == 0 || view.page() == view.pages() - 1) {
+            news++;
+        }
     }
 
     /** What the server last sent, or null. */
@@ -176,11 +257,27 @@ final class StoragePage implements MenuPage {
     static void forget() {
         heard = null;
         PAGES.clear();
+        digitalHeard = null;
+        DIGITAL.clear();
+        news++;
     }
 
     @Override
     public Component title() {
-        return RoutineTabs.title();
+        return Component.translatable("hud.wrights.hold_storage");
+    }
+
+    /** "9 chests in 2 nets". */
+    @Override
+    @Nullable
+    public Component corner() {
+        StorageBoard.Counts counts = world.counts();
+        if (counts == null) {
+            return null;
+        }
+        int chests = counts.chests();
+        return chests == 0 ? Component.translatable("menu.wrights.front_no_chests")
+                : Component.translatable(chests == 1 ? "menu.wrights.storage_count_one" : counts.nets() == 1 ? "menu.wrights.storage_count_net" : "menu.wrights.storage_count", chests, counts.nets());
     }
 
     @Override
@@ -188,14 +285,16 @@ final class StoragePage implements MenuPage {
         this.frame = frame;
         forget();
         wait = 0;
+        read = false;
         search = frame.field(SEARCH, Component.translatable("menu.wrights.search"), 32);
         search.setValue(query);
         search.setResponder(text -> {
             if (!text.equals(query)) {
                 query = text;
-                gridScroll = 0;
+                gridPage = 0;
             }
         });
+        search.visible = false;
         name = frame.field(NAME, Component.translatable("menu.wrights.storage_name_hint"), ChestTag.MAX_NAME);
         name.visible = false;
         named = null;
@@ -203,13 +302,23 @@ final class StoragePage implements MenuPage {
 
     @Override
     public void tick() {
+        boolean items = tab == Tab.ITEMS;
+        if (items && !read) {
+            // Asked before the net itself, so that the server counts no chest twice that is a part of the digital storage.
+            read = true;
+            digitalAsked = 0;
+            wait = 0;
+            send.accept(new StoragePayloads.DigitalAsk(0));
+        } else if (items && digitalHeard != null && digitalHeard.page() == digitalAsked && digitalAsked + 1 < digitalHeard.pages()) {
+            send.accept(new StoragePayloads.DigitalAsk(++digitalAsked));
+        }
         if (--wait > 0) {
             return;
         }
         wait = ASK_TICKS;
         send.accept(new StoragePayloads.PageAsk(port, auto, 0));
         StoragePayloads.PageView view = view();
-        for (int page = 1; view != null && page < view.pages(); page++) {
+        for (int page = 1; items && view != null && page < view.pages(); page++) {
             send.accept(new StoragePayloads.PageAsk(port, false, page));
         }
     }
@@ -252,38 +361,92 @@ final class StoragePage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        RoutineTabs.add(parts, RoutineTabs.STORAGE, frame);
         StoragePayloads.PageView view = view();
         StorageBoard.Row picked = row(view, chosen);
-        field(picked);
+        if (picked == null || tab != Tab.ITEMS) {
+            pick = Pick.NONE;
+        }
+        fields(view == null ? null : picked);
+        parts.button("logistics", new Area(116, 228, 200, 22), Component.translatable("menu.wrights.storage_logistics"), false, () -> world.open("logistics"))
+                .tip(Component.translatable("menu.wrights.storage_logistics_tip"));
+        List<Problem> problems = view == null ? List.of() : problems(view);
+        tabs(parts, (int) problems.stream().filter(Problem::counts).count());
         if (view == null) {
-            parts.centered(new Area(100, 120, 280, 10), Component.translatable("menu.wrights.storage_asking"), 1F, HoloStyle.MUTED);
+            parts.centered(new Area(100, 120, 190, 10), Component.translatable("menu.wrights.storage_asking"), 1F, HoloStyle.MUTED);
             return;
         }
         if (ruling && !ruled(picked)) {
             ruling = false;
         }
         heading(parts, view);
-        if (ruling) {
-            rules(parts, picked);
-        } else {
-            chests(parts, view, picked);
-            under(parts);
-        }
-        totals(parts, view, picked);
-        panel(parts, picked);
-        if (!held(parts, view) && !noRoom(parts, view)) {
-            waiting(parts, view);
+        switch (tab) {
+            case CHESTS -> {
+                if (ruling) {
+                    rules(parts, picked);
+                } else {
+                    chests(parts, view, picked);
+                    strip(parts, view, problems);
+                }
+                panel(parts, picked);
+            }
+            case ITEMS -> {
+                items(parts, view, picked);
+                if (pick != Pick.NONE) {
+                    panel(parts, picked);
+                }
+            }
+            case PROBLEMS -> problems(parts, view, problems);
         }
     }
 
+    private void tabs(MenuParts parts, int wrong) {
+        int x = 24;
+        int[] wide = {50, 46, 72};
+        for (Tab each : Tab.values()) {
+            boolean red = each == Tab.PROBLEMS && wrong > 0;
+            Component label = red ? Component.translatable("menu.wrights.storage_tab_problems_count", wrong) : Component.translatable("menu.wrights.storage_tab_" + each.id());
+            Area at = new Area(x, 35, wide[each.ordinal()], 16);
+            parts.add("tab/" + each.id(), at, (draw, area, hover) -> {
+                draw.button(area.x(), area.y(), area.w(), area.h(), tab == each, hover);
+                draw.centered(label, area.x() + area.w() / 2F, area.y() + 4, area.w() - 6, 1F, red ? MenuParts.BAD : HoloStyle.TEXT);
+            }).click(() -> open(each));
+            x += wide[each.ordinal()] + 2;
+        }
+        parts.button("tag", new Area(200, 35, 86, 16), Component.translatable("menu.wrights.storage_tag"), false, world::tagTool)
+                .lock(world.tagLock()).tip(Component.translatable("menu.wrights.storage_tag_tip"));
+    }
+
+    private void open(Tab next) {
+        tab = next;
+        pick = Pick.NONE;
+        gridPage = 0;
+    }
+
+    /** Opens the items to pick one for the chosen chest. */
+    private void pick(Pick next) {
+        tab = Tab.ITEMS;
+        pick = next;
+        tagOf = null;
+        gridPage = 0;
+        notting = false;
+    }
+
+    private void choose(@Nullable GlobalPos chest) {
+        chosen = chest;
+        removing = null;
+        ruleSel = null;
+        ruleScroll = 0;
+        lineScroll = 0;
+    }
+
     /** Shows the name field for the picked chest, with its name in it when another chest was picked. */
-    private void field(@Nullable StorageBoard.Row picked) {
-        if (name == null) {
+    private void fields(@Nullable StorageBoard.Row picked) {
+        if (name == null || search == null) {
             return;
         }
-        name.visible = picked != null;
-        name.active = picked != null;
+        // The tags of one item take the place of all the items, and there is nothing to search.
+        search.visible = search.active = tab == Tab.ITEMS && !(pick == Pick.TAG && tagOf != null);
+        name.visible = name.active = picked != null && (tab == Tab.CHESTS || pick != Pick.NONE);
         GlobalPos now = picked == null ? null : picked.pos();
         if (now != null && !now.equals(named)) {
             name.setValue(picked.name());
@@ -292,35 +455,31 @@ final class StoragePage implements MenuPage {
         named = now;
     }
 
+    /** Which net it is, and the way to the next one. */
     private void heading(MenuParts parts, StoragePayloads.PageView view) {
         Component net = view.port().isPresent()
                 ? Component.translatable("menu.wrights.storage_net_port", coords(view.port().get()))
                 : Component.translatable("menu.wrights.storage_net_personal");
         List<Optional<GlobalPos>> nets = nets(view);
-        boolean more = nets.size() > 1 && !ruling;
-        StorageBoard.Row shown = ruling ? row(view, chosen) : null;
-        MenuParts.Part title = parts.text(new Area(24, 38, more ? 168 : 210, 9), shown != null ? Component.translatable("menu.wrights.rules_of", rowName(shown))
-                : Component.translatable("menu.wrights.storage_chests", view.rows().size(), net), 0.9F, HoloStyle.LIGHT_CYAN);
-        if (view.sharing() > 0 && !ruling) {
-            title.tip(Component.translatable(view.sharing() == 1 ? "menu.wrights.storage_shares_one" : "menu.wrights.storage_shares", view.sharing()));
+        boolean more = nets.size() > 1;
+        net.minecraft.network.chat.MutableComponent tip = view.wrights() > 0 ? Component.translatable("menu.wrights.storage_carrying", view.carrying(), view.wrights()) : Component.empty();
+        if (view.sharing() > 0) {
+            tip.append(view.wrights() > 0 ? "\n" : "").append(Component.translatable(view.sharing() == 1 ? "menu.wrights.storage_shares_one" : "menu.wrights.storage_shares", view.sharing()));
         }
+        parts.add("net_name", new Area(166, 18, more ? 142 : 180, 9), (draw, at, hover) -> draw.text(net, at.x(), at.y(), at.w(), 0.9F, HoloStyle.LIGHT_CYAN)).tip(tip);
         if (more) {
-            parts.button("net", new Area(196, 35, 38, 13), Component.translatable("menu.wrights.storage_next_net"), false, () -> {
+            parts.button("net", new Area(312, 14, 34, 16), Component.translatable("menu.wrights.storage_next_net"), false, () -> {
                 port = nets.get((nets.indexOf(port) + 1) % nets.size());
-                chosen = null;
+                choose(null);
+                pick = Pick.NONE;
+                ruling = false;
                 scroll = 0;
-                gridScroll = 0;
-                forget();
+                gridPage = 0;
+                heard = null;
+                PAGES.clear();
+                news++;
                 wait = 0;
             }).tip(Component.translatable("menu.wrights.storage_next_net_tip", nets.size()));
-        }
-        parts.text(new Area(250, 38, 100, 9), Component.translatable("menu.wrights.storage_everything"), 0.9F, HoloStyle.LIGHT_CYAN);
-        if (view.wrights() > 0) {
-            Component carrying = Component.translatable("menu.wrights.storage_carrying", view.carrying(), view.wrights());
-            parts.add("text", new Area(354, 38, 102, 9), (draw, at, hover) -> {
-                float wide = Math.min(at.w(), draw.font.width(carrying) * 0.9F);
-                draw.text(carrying, at.x() + at.w() - wide, at.y(), wide, 0.9F, view.carrying() > 0 ? MenuParts.GOOD : HoloStyle.MUTED);
-            });
         }
     }
 
@@ -336,11 +495,10 @@ final class StoragePage implements MenuPage {
 
     private void chests(MenuParts parts, StoragePayloads.PageView view, @Nullable StorageBoard.Row picked) {
         List<StorageBoard.Row> rows = view.rows();
-        // The owner's digital storage network is the first row of a placed port's net, above its chests.
-        int first = view.digital().isPresent() ? 1 : 0;
-        if (rows.isEmpty() && first == 0) {
+        // The player's digital storage is the first row, above the chests, also when there is none to use yet.
+        int first = view.digital().isPresent() || world.digitalMod() ? 1 : 0;
+        if (rows.isEmpty()) {
             parts.wrapped(new Area(LIST.x() + 10, LIST.y() + 50, LIST.w() - 20, 40), Component.translatable("menu.wrights.storage_none"), 0.9F, HoloStyle.MUTED);
-            return;
         }
         int count = rows.size() + first;
         int content = count * ROW_STEP - (ROW_STEP - ROW);
@@ -349,7 +507,7 @@ final class StoragePage implements MenuPage {
         for (int i = scroll / ROW_STEP; i < count && i * ROW_STEP - scroll < LIST.h(); i++) {
             int y = LIST.y() + i * ROW_STEP - scroll;
             if (i < first) {
-                digital(parts, view.port().orElse(null), view.digital().get(), y);
+                digital(parts, view, y);
             } else {
                 row(parts, rows.get(i - first), y, picked != null && picked.pos().equals(rows.get(i - first).pos()));
             }
@@ -357,35 +515,45 @@ final class StoragePage implements MenuPage {
         parts.clip(null);
     }
 
-    /** The row of the digital storage network: what it is, whether hauling uses it, a switch, and its priority while it is on. */
-    private void digital(MenuParts parts, @Nullable GlobalPos port, StorageBoard.Digital digital, int y) {
+    /**
+     * The row of the player's digital storage: its state, one switch for whether wrights carry to and from it, and its
+     * priority while that is on. It is the same storage and the same switch whichever net is shown.
+     */
+    private void digital(MenuParts parts, StoragePayloads.PageView view, int y) {
         int x = LIST.x();
-        // Carrying to it is one thing, and whether the port may use it at all is another: that is ticked in the hangar.
-        boolean on = digital.on() && digital.ticked();
-        Component state = Component.translatable(!digital.ticked() ? "menu.wrights.storage_digital_unticked" : !on ? "menu.wrights.storage_digital_off" : digital.reachable() ? "menu.wrights.storage_digital_on" : "menu.wrights.storage_digital_far");
+        StorageBoard.Digital digital = view.digital().orElse(null);
+        // Carrying to it is one thing, and whether this port may use it at all is another: that is ticked in the hangar.
+        boolean ticked = digital != null && digital.ticked();
+        boolean on = ticked && digital.on();
+        Component state = Component.translatable(digital == null ? "menu.wrights.storage_digital_unlinked" : !ticked ? "menu.wrights.storage_digital_unticked"
+                : !on ? "menu.wrights.storage_digital_off" : digital.reachable() ? "menu.wrights.storage_digital_on" : "menu.wrights.storage_digital_far");
         int stateColor = !on ? HoloStyle.MUTED : digital.reachable() ? MenuParts.GOOD : MenuParts.BAD;
         parts.add("digital", new Area(x, y, LIST.w() - 2, ROW), (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, on ? HoloStyle.CYAN : HoloStyle.INNER_EDGE);
             draw.rect(at.x() + 1, at.y() + 1, 3, at.h() - 2, HoloStyle.CYAN);
-            draw.text(draw.cut(world.blockName(digital.block()), 96, 0.9F), at.x() + 8, at.y() + 3, 96, 0.9F, HoloStyle.TEXT);
-            draw.text(state, at.x() + 8, at.y() + 14, 96, 0.75F, stateColor);
-        }).tip(Component.translatable("menu.wrights.storage_digital_tip", coords(digital.pos())));
-        if (port == null) {
+            draw.text(Component.translatable("menu.wrights.storage_digital"), at.x() + 8, at.y() + 3, 128, 0.9F, HoloStyle.TEXT);
+            draw.text(state, at.x() + 8, at.y() + 14, 128, 0.75F, stateColor);
+        }).tip(digital == null ? Component.translatable("menu.wrights.storage_digital_unlinked_tip")
+                : Component.translatable("menu.wrights.storage_digital_tip", world.blockName(digital.block()), coords(digital.pos())));
+        if (digital == null) {
+            parts.button("digital/link", new Area(x + 206, y + 2, 50, 20), Component.translatable("menu.wrights.storage_digital_link"), false, () -> world.open("link")).onTop()
+                    .tip(Component.translatable("menu.wrights.storage_digital_unlinked_tip"));
             return;
         }
-        parts.button("digital/switch", new Area(x + 108, y + 5, 28, 14), Component.translatable(on ? "menu.wrights.storage_digital_is_on" : "menu.wrights.storage_digital_is_off"), on,
-                () -> send.accept(new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.SWITCH, on ? 0 : 1))).onTop()
+        GlobalPos at = view.port().orElse(null);
+        parts.button("digital/switch", new Area(x + 142, y + 2, 36, 20), Component.translatable(on ? "menu.wrights.storage_digital_is_on" : "menu.wrights.storage_digital_is_off"), on,
+                () -> send.accept(new StoragePayloads.PageDigital(at, StoragePayloads.PageDigital.SWITCH, on ? 0 : 1))).onTop()
                 .tip(Component.translatable(on ? "menu.wrights.storage_digital_turn_off_tip" : "menu.wrights.storage_digital_turn_on_tip"))
-                .lock(digital.ticked() ? null : Component.translatable("menu.wrights.storage_digital_unticked_tip"));
+                .lock(ticked ? null : Component.translatable("menu.wrights.storage_digital_unticked_tip"));
         if (!on) {
             return;
         }
-        parts.button("digital/lower", new Area(x + 140, y + 5, 14, 14), Component.literal("-"), false,
-                () -> send.accept(new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.PRIORITY, digital.priority() - 1))).onTop()
+        parts.button("digital/lower", new Area(x + 182, y + 2, 20, 20), Component.literal("-"), false,
+                () -> send.accept(new StoragePayloads.PageDigital(at, StoragePayloads.PageDigital.PRIORITY, digital.priority() - world.step()))).onTop()
                 .tip(Component.translatable("menu.wrights.storage_digital_priority_tip"));
-        parts.centered(new Area(x + 156, y + 8, 34, 9), Component.literal(Integer.toString(digital.priority())), 1F, HoloStyle.TEXT);
-        parts.button("digital/higher", new Area(x + 192, y + 5, 14, 14), Component.literal("+"), false,
-                () -> send.accept(new StoragePayloads.PageDigital(port, StoragePayloads.PageDigital.PRIORITY, digital.priority() + 1))).onTop()
+        parts.centered(new Area(x + 204, y + 8, 30, 9), Component.literal(Integer.toString(digital.priority())), 1F, HoloStyle.TEXT);
+        parts.button("digital/higher", new Area(x + 236, y + 2, 20, 20), Component.literal("+"), false,
+                () -> send.accept(new StoragePayloads.PageDigital(at, StoragePayloads.PageDigital.PRIORITY, digital.priority() + world.step()))).onTop()
                 .tip(Component.translatable("menu.wrights.storage_digital_priority_tip"));
     }
 
@@ -399,7 +567,7 @@ final class StoragePage implements MenuPage {
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
             draw.rect(at.x() + 1, at.y() + 1, 3, at.h() - 2, color);
             draw.icon(StorageTool.icon(row.role()) + "_c", at.x() + 6, at.y() + 3, 22, 18, on ? 1.3F : 1F);
-            draw.text(draw.cut(rowName(row), 104, 0.9F), at.x() + 30, at.y() + 3, 104, 0.9F, HoloStyle.TEXT);
+            draw.text(draw.cut(rowName(row), 126, 0.9F), at.x() + 30, at.y() + 3, 126, 0.9F, HoloStyle.TEXT);
             Component role = Component.translatable(StorageTool.nameKey(row.role()));
             float wide = draw.text(role, at.x() + 30, at.y() + 14, 44, 0.75F, color);
             // A chest the digital storage sees says so in place of what it takes: nothing is carried between the two.
@@ -409,33 +577,18 @@ final class StoragePage implements MenuPage {
                     : waits != null ? StorageTool.waitLine(waits, world::itemName).getString()
                     : row.digital() ? Component.translatable("menu.wrights.storage_in_digital").getString() : summary(row);
             if (what != null) {
-                draw.text(draw.cut(what, 100 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 100 - wide, 0.75F,
+                draw.text(draw.cut(what, 122 - wide, 0.75F), at.x() + 34 + wide, at.y() + 14, 122 - wide, 0.75F,
                         row.stopped() ? MenuParts.BAD : waits != null ? StorageTool.waitColor(waits) : row.digital() ? 0xFFFFC85A : HoloStyle.MUTED);
             }
         }).tip(row.stopped() ? Component.translatable("menu.wrights.storage_stopped_tip")
                 : waits != null ? StorageTool.waitText(waits, world::itemName)
-                : row.digital() ? Component.translatable("menu.wrights.storage_in_digital_tip") : null).click(() -> {
-            chosen = row.pos();
-            removing = null;
-            ruleSel = null;
-            ruleScroll = 0;
-        });
-        if (ordering) {
-            parts.button("lower/" + id, new Area(x + 140, y + 5, 14, 14), Component.literal("-"), false,
-                    () -> send.accept(new StoragePayloads.PageSet(row.pos(), StoragePayloads.PageSet.PRIORITY, row.priority() - 1))).onTop()
-                    .tip(Component.translatable("menu.wrights.storage_priority_tip"));
-            parts.centered(new Area(x + 156, y + 8, 34, 9), Component.literal(Integer.toString(row.priority())), 1F, HoloStyle.TEXT);
-            parts.button("higher/" + id, new Area(x + 192, y + 5, 14, 14), Component.literal("+"), false,
-                    () -> send.accept(new StoragePayloads.PageSet(row.pos(), StoragePayloads.PageSet.PRIORITY, row.priority() + 1))).onTop()
-                    .tip(Component.translatable("menu.wrights.storage_priority_tip"));
-            return;
-        }
+                : row.digital() ? Component.translatable("menu.wrights.storage_in_digital_tip") : null).click(() -> choose(row.pos()));
         int fill = !row.reachable() ? HoloStyle.MUTED : row.crowded() ? MenuParts.BAD : color;
-        parts.add("fill/" + id, new Area(x + 138, y + 8, 36, 8), (draw, at, hover) -> draw.bar(at.x(), at.y(), at.w(), at.h(), StorageBoard.SEGMENTS,
+        parts.add("fill/" + id, new Area(x + 164, y + 8, 48, 8), (draw, at, hover) -> draw.bar(at.x(), at.y(), at.w(), at.h(), StorageBoard.SEGMENTS,
                 row.segments() / (float) StorageBoard.SEGMENTS, fill))
                 .tip(Component.translatable(!row.reachable() ? "menu.wrights.storage_far" : row.crowded() ? "menu.wrights.storage_full_tip" : "menu.wrights.storage_fill_tip",
                         row.used(), row.slots()));
-        parts.button("show/" + id, new Area(x + 178, y + 5, 28, 14), Component.translatable("menu.wrights.storage_show"), false, () -> show(row.pos())).onTop()
+        parts.button("show/" + id, new Area(x + 218, y + 2, 38, 20), Component.translatable("menu.wrights.storage_show"), false, () -> show(row.pos())).onTop()
                 .tip(Component.translatable("menu.wrights.storage_show_tip", coords(row.pos())));
     }
 
@@ -465,13 +618,6 @@ final class StoragePage implements MenuPage {
                 tag -> world.say("menu.wrights.rule_all", world.tagName(tag)));
         return summary.kind() == FilterSummary.Kind.NONE ? null
                 : summary.text(Component.translatable("hud.wrights.storage_anything").getString(), Component.translatable("hud.wrights.storage_nothing").getString());
-    }
-
-    private void under(MenuParts parts) {
-        parts.button("tag", new Area(24, 200, 100, 16), Component.translatable("menu.wrights.storage_tag"), false, world::tagTool)
-                .lock(world.tagLock()).tip(Component.translatable("menu.wrights.storage_tag_tip"));
-        parts.button("priority", new Area(128, 200, 64, 16), Component.translatable("menu.wrights.storage_priority"), ordering, () -> ordering = !ordering)
-                .tip(Component.translatable("menu.wrights.storage_priority_tip"));
     }
 
     // ------------------------------------------------------------------ the rules of the picked chest
@@ -548,7 +694,7 @@ final class StoragePage implements MenuPage {
             com.wrights.logistics.TagChoices.Choice choice = tags.get(i);
             int at = picked;
             Component label = Component.translatable("menu.wrights.rule_all_count", world.tagName(choice.tag()), choice.count());
-            parts.add("tag/" + choice.tag(), new Area(LIST.x() + i % 3 * 70, list.y() + list.h() + 4 + i / 3 * 14, 68, 13), (draw, area, hover) -> {
+            parts.add("tag/" + choice.tag(), new Area(LIST.x() + i % 3 * 87, list.y() + list.h() + 4 + i / 3 * 14, 84, 13), (draw, area, hover) -> {
                 draw.button(area.x(), area.y(), area.w(), area.h(), false, hover);
                 draw.centered(draw.cut(label.getString(), area.w() - 4, 0.75F), area.x() + area.w() / 2F, area.y() + 3, area.w() - 4, 0.75F, HoloStyle.TEXT);
             }).click(() -> {
@@ -556,10 +702,9 @@ final class StoragePage implements MenuPage {
                 ruleSel = new ChestFilter.Rule(rules.get(at).take(), true, choice.tag());
             }).tip(Component.translatable("menu.wrights.rule_to_tag_tip", label, world.itemName(rules.get(at).id())));
         }
-        parts.button("chests", new Area(24, 200, 100, 16), Component.translatable("menu.wrights.rules_back"), false, () -> ruling = false)
+        parts.button("chests", new Area(24, 205, 100, 17), Component.translatable("menu.wrights.rules_back"), false, () -> ruling = false)
                 .tip(Component.translatable("menu.wrights.rules_back_tip"));
-        parts.button("notting", new Area(128, 200, 64, 16), Component.translatable("menu.wrights.rule_not_this"), notting, () -> notting = !notting)
-                .tip(Component.translatable("menu.wrights.rule_not_this_tip"));
+        parts.text(new Area(130, 210, 156, 9), Component.translatable("menu.wrights.rules_order"), 0.8F, HoloStyle.MUTED);
     }
 
     private void rule(MenuParts parts, StorageBoard.Row row, List<ChestFilter.Rule> rules, int index, int y, boolean on, boolean dead) {
@@ -571,7 +716,7 @@ final class StoragePage implements MenuPage {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
                     on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
             draw.item(StorageTool.ruleIcon(rule), at.x() + 28, at.y() + 8, 12);
-            draw.text(draw.cut(name, 106, 0.9F), at.x() + 38, at.y() + 4, 106, 0.9F, dead ? HoloStyle.MUTED : HoloStyle.TEXT);
+            draw.text(draw.cut(name, 156, 0.9F), at.x() + 38, at.y() + 4, 156, 0.9F, dead ? HoloStyle.MUTED : HoloStyle.TEXT);
         }).click(() -> ruleSel = rule);
         line.tip(dead ? Component.translatable("menu.wrights.rule_never") : Component.translatable(rule.take() ? "menu.wrights.rule_take_tip" : "menu.wrights.rule_not_tip", name));
         // Green plus: the chest takes it. Red minus: it does not.
@@ -582,89 +727,201 @@ final class StoragePage implements MenuPage {
             send.accept(StoragePayloads.RuleEdit.flip(row.pos(), index));
             ruleSel = rule.flipped();
         }).onTop().tip(Component.translatable(rule.take() ? "menu.wrights.rule_flip_not_tip" : "menu.wrights.rule_flip_take_tip"));
-        MenuParts.Part up = parts.button("up/" + id, new Area(x + 148, y + 1, 14, 14), Component.literal("\u25B2"), false,
+        MenuParts.Part up = parts.button("up/" + id, new Area(x + 200, y + 1, 14, 14), Component.literal("\u25B2"), false,
                 () -> send.accept(StoragePayloads.RuleEdit.move(row.pos(), index, index - 1))).onTop();
-        MenuParts.Part down = parts.button("down/" + id, new Area(x + 164, y + 1, 14, 14), Component.literal("\u25BC"), false,
+        MenuParts.Part down = parts.button("down/" + id, new Area(x + 216, y + 1, 14, 14), Component.literal("\u25BC"), false,
                 () -> send.accept(StoragePayloads.RuleEdit.move(row.pos(), index, index + 1))).onTop();
         up.lock(index == 0 ? Component.translatable("menu.wrights.rule_first") : null).tip(Component.translatable("menu.wrights.rule_up_tip"));
         down.lock(index == rules.size() - 1 ? Component.translatable("menu.wrights.rule_last") : null).tip(Component.translatable("menu.wrights.rule_down_tip"));
-        parts.button("drop/" + id, new Area(x + 190, y + 1, 14, 14), Component.literal("x"), false,
+        parts.button("drop/" + id, new Area(x + 240, y + 1, 14, 14), Component.literal("x"), false,
                 () -> send.accept(StoragePayloads.RuleEdit.remove(row.pos(), index))).onTop().tip(Component.translatable("menu.wrights.rule_drop_tip", name));
     }
 
     // ------------------------------------------------------------------ everything you have
 
-    /** The kinds that have come from the server so far, the most first, that match what is searched for. */
-    List<StorageBoard.Total> found() {
+    /**
+     * Everything the chests and the digital storage hold that has come so far and matches what is searched for, counted
+     * together, the most first. Put together again only when something new came or another word is searched for.
+     */
+    List<Found> found() {
         String wanted = query.strip().toLowerCase(Locale.ROOT);
-        List<StorageBoard.Total> found = new ArrayList<>();
-        for (List<StorageBoard.Total> page : PAGES.values()) {
-            for (StorageBoard.Total total : page) {
-                if (wanted.isEmpty() || world.itemName(total.item()).toLowerCase(Locale.ROOT).contains(wanted) || total.item().getPath().contains(wanted)) {
-                    found.add(total);
-                }
-            }
+        if (foundAt == news && foundFor.equals(wanted)) {
+            return found;
         }
+        java.util.Map<ResourceLocation, Found> all = new java.util.LinkedHashMap<>();
+        PAGES.values().forEach(page -> page.forEach(total -> {
+            if (matches(total.item(), wanted)) {
+                all.merge(total.item(), new Found(total.item(), total.count(), 0), (one, other) -> new Found(one.item(), one.chests() + other.chests(), one.digital()));
+            }
+        }));
+        DIGITAL.values().forEach(page -> page.forEach(total -> {
+            if (matches(total.item(), wanted)) {
+                all.merge(total.item(), new Found(total.item(), 0, total.count()), (one, other) -> new Found(one.item(), one.chests(), one.digital() + other.digital()));
+            }
+        }));
+        List<Found> next = new ArrayList<>(all.values());
+        next.sort(java.util.Comparator.comparingLong(Found::count).reversed().thenComparing(one -> one.item().toString()));
+        found = List.copyOf(next);
+        foundAt = news;
+        foundFor = wanted;
         return found;
     }
 
-    private void totals(MenuParts parts, StoragePayloads.PageView view, @Nullable StorageBoard.Row picked) {
-        List<StorageBoard.Total> found = found();
+    private boolean matches(ResourceLocation item, String wanted) {
+        return wanted.isEmpty() || item.getPath().contains(wanted) || names.computeIfAbsent(item, id -> world.itemName(id).toLowerCase(Locale.ROOT)).contains(wanted);
+    }
+
+    private void items(MenuParts parts, StoragePayloads.PageView view, @Nullable StorageBoard.Row picked) {
+        boolean picking = pick != Pick.NONE;
+        Area grid = picking ? GRID_SMALL : GRID;
+        if (picking) {
+            picking(parts, picked);
+            if (pick == Pick.TAG && tagOf != null) {
+                tagsOf(parts, picked, tagOf);
+                return;
+            }
+        }
+        List<Found> found = found();
+        int columns = grid.w() / CELL_W;
+        int each = columns * (grid.h() / CELL_H);
+        int pages = Math.max(1, (found.size() + each - 1) / each);
+        gridPage = Mth.clamp(gridPage, 0, pages - 1);
+        int right = picking ? 284 : 444;
+        parts.button("page/back", new Area(right - 84, 54, 20, 14), Component.literal("<"), false, () -> gridPage--)
+                .lock(gridPage == 0 ? Component.translatable("menu.wrights.storage_first_page") : null);
+        parts.centered(new Area(right - 62, 57, 40, 9), Component.translatable("menu.wrights.storage_page", gridPage + 1, pages), 0.9F, HoloStyle.TEXT);
+        parts.button("page/next", new Area(right - 20, 54, 20, 14), Component.literal(">"), false, () -> gridPage++)
+                .lock(gridPage == pages - 1 ? Component.translatable("menu.wrights.storage_last_page") : null);
+        if (!picking) {
+            parts.text(new Area(182, 57, 170, 9), Component.translatable(found.size() == 1 ? "menu.wrights.storage_kind" : "menu.wrights.storage_kinds", WrightsUi.count(found.size())), 0.9F, HoloStyle.MUTED);
+            digitalLine(parts, view);
+        }
         if (found.isEmpty()) {
-            parts.centered(new Area(GRID.x(), GRID.y() + 30, GRID.w(), 10),
+            parts.centered(new Area(grid.x(), grid.y() + 50, grid.w(), 10),
                     Component.translatable(query.isBlank() ? "menu.wrights.storage_empty" : "menu.wrights.storage_no_match"), 0.9F, HoloStyle.MUTED);
             return;
         }
-        boolean picking = ruled(picked);
-        int lines = (found.size() + COLUMNS - 1) / COLUMNS;
-        int content = lines * CELL_H;
-        gridScroll = Mth.clamp(gridScroll, 0, Math.max(0, content - GRID.h()));
-        parts.scroll(GRID, content, gridScroll, CELL_H, value -> gridScroll = value);
-        for (int i = gridScroll / CELL_H * COLUMNS; i < found.size() && i / COLUMNS * CELL_H - gridScroll < GRID.h(); i++) {
-            StorageBoard.Total total = found.get(i);
-            boolean requesting = picked != null && picked.role() == ChestRole.REQUEST;
-            // Lit when the rules take it, whether by its own rule or by a tag. A click adds or removes the item's own rule.
-            boolean own = picking && picked.filter().rules().stream().anyMatch(rule -> !rule.tag() && rule.id().equals(total.item()));
-            boolean on = picking ? picked.filter().match(total.item(), tag -> world.tagItems(tag).contains(total.item())).taken()
-                    : requesting && picked.filter().wanted().containsKey(total.item());
-            Area cell = new Area(GRID.x() + i % COLUMNS * CELL_W, GRID.y() + i / COLUMNS * CELL_H - gridScroll, CELL_W - 1, CELL_H - 1);
-            String itemName = world.itemName(total.item());
-            Component tip = picking
-                    ? Component.translatable(own ? "menu.wrights.storage_item_drop" : notting ? "menu.wrights.storage_item_not" : "menu.wrights.storage_item_add",
-                            itemName, WrightsUi.count(total.count()), rowName(picked))
-                    : requesting ? Component.translatable(on ? "menu.wrights.storage_want_pick" : "menu.wrights.storage_want_add", itemName, WrightsUi.count(total.count()), rowName(picked))
-                    : Component.translatable("menu.wrights.storage_item_tip", itemName, WrightsUi.count(total.count()));
-            MenuParts.Part part = parts.add("total/" + total.item(), cell, (draw, at, hover) -> {
-                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
-                        on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
-                draw.item(new ItemStack(BuiltInRegistries.ITEM.get(total.item())), at.x() + at.w() / 2F, at.y() + 7, 12);
-                Component count = Component.literal(shortCount(total.count()));
-                MenuParts.overItems(draw, () -> {
-                    float wide = Math.min(at.w() - 2, draw.font.width(count) * 0.6F);
-                    draw.text(count, at.x() + at.w() - 1 - wide, at.y() + at.h() - 6, wide, 0.6F, HoloStyle.TEXT);
-                });
-            }).tip(tip);
-            if (picking) {
-                part.click(() -> {
-                    if (own || !notting) {
-                        send.accept(new StoragePayloads.PageToggle(picked.pos(), total.item()));
-                        ruleSel = own ? null : ChestFilter.Rule.take(total.item());
-                    } else {
-                        send.accept(StoragePayloads.RuleEdit.notThis(picked.pos(), total.item()));
-                        ruleSel = ChestFilter.Rule.not(total.item());
-                    }
-                });
-            } else if (requesting) {
-                part.click(() -> {
-                    wantFor = picked.pos();
-                    wantItem = total.item();
-                    if (!on) {
-                        send.accept(new StoragePayloads.PageWant(picked.pos(), total.item(), WANT_START));
-                    }
-                });
-            }
+        // The wheel turns a whole page.
+        parts.scroll(grid, pages * grid.h(), gridPage * grid.h(), grid.h(), value -> gridPage = Math.round(value / (float) grid.h()));
+        for (int i = 0; i < each && gridPage * each + i < found.size(); i++) {
+            item(parts, found.get(gridPage * each + i), new Area(grid.x() + i % columns * CELL_W, grid.y() + i / columns * CELL_H, CELL_W - 1, CELL_H - 1), picked);
         }
         parts.clip(null);
+    }
+
+    /** Whether the digital storage is in these numbers, or why not. */
+    private void digitalLine(MenuParts parts, StoragePayloads.PageView view) {
+        StoragePayloads.DigitalView digital = digitalHeard;
+        if (digital == null || digital.state() == com.wrights.logistics.DigitalItems.State.NONE) {
+            parts.text(new Area(24, 206, 420, 9), Component.translatable("menu.wrights.storage_items_chests"), 0.85F, HoloStyle.MUTED);
+            return;
+        }
+        boolean whole = DIGITAL.size() >= digital.pages();
+        Component line = switch (digital.state()) {
+            case FAR -> Component.translatable("menu.wrights.storage_items_far");
+            case OFFLINE -> Component.translatable("menu.wrights.storage_items_offline");
+            default -> whole ? Component.translatable("menu.wrights.storage_items_both")
+                    : Component.translatable("menu.wrights.storage_items_reading", DIGITAL.size(), digital.pages());
+        };
+        parts.text(new Area(24, 206, 420, 9), line, 0.85F, digital.state() == com.wrights.logistics.DigitalItems.State.READ ? HoloStyle.LIGHT_CYAN : NOT_READ);
+    }
+
+    private static final int NOT_READ = 0xFFFFC85A;
+
+    /** Over the grid while an item is picked for a chest: what a click does, and the way back. */
+    private void picking(MenuParts parts, StorageBoard.Row row) {
+        String key = switch (pick) {
+            case WANT -> "menu.wrights.storage_pick_want";
+            case ICON -> "menu.wrights.storage_pick_icon";
+            case TAG -> tagOf == null ? "menu.wrights.storage_pick_tag" : "menu.wrights.storage_pick_tag_which";
+            default -> "menu.wrights.storage_pick_rule";
+        };
+        boolean rule = pick == Pick.RULE || pick == Pick.TAG;
+        parts.text(new Area(24, 75, rule ? 142 : pick == Pick.ICON ? 142 : 210, 9), Component.translatable(key), 0.85F, HoloStyle.LIGHT_CYAN);
+        if (rule) {
+            parts.button("notting", new Area(170, 71, 66, 16), Component.translatable(notting ? "menu.wrights.rule_add_not" : "menu.wrights.rule_add_take"), notting, () -> notting = !notting)
+                    .tip(Component.translatable("menu.wrights.rule_not_this_tip"));
+        }
+        if (pick == Pick.ICON) {
+            parts.button("no_icon", new Area(170, 71, 66, 16), Component.translatable("menu.wrights.storage_icon_auto"), false, () -> {
+                send.accept(StoragePayloads.LabelSet.icon(row.pos(), null));
+                open(Tab.CHESTS);
+            }).tip(Component.translatable("menu.wrights.storage_icon_auto_tip"));
+        }
+        parts.button("done", new Area(240, 71, 44, 16), Component.translatable("menu.wrights.storage_pick_done"), true, () -> {
+            if (tagOf != null) {
+                tagOf = null;
+            } else {
+                open(Tab.CHESTS);
+            }
+        });
+    }
+
+    /** The item tags of the item that was clicked: one of them becomes a rule. */
+    private void tagsOf(MenuParts parts, StorageBoard.Row row, ResourceLocation item) {
+        List<com.wrights.logistics.TagChoices.Choice> tags = world.tagsOf(item);
+        if (tags.isEmpty()) {
+            parts.wrapped(new Area(34, 120, 240, 40), Component.translatable("menu.wrights.storage_no_tags", world.itemName(item)), 0.9F, HoloStyle.MUTED);
+            return;
+        }
+        for (int i = 0; i < tags.size() && i < 6; i++) {
+            com.wrights.logistics.TagChoices.Choice choice = tags.get(i);
+            Component label = Component.translatable("menu.wrights.rule_all_count", world.tagName(choice.tag()), choice.count());
+            parts.button("tag/" + choice.tag(), new Area(24, 92 + i * 21, 260, 19), label, false, () -> {
+                // A Not goes to the top, where it decides before what the chest takes.
+                send.accept(notting ? StoragePayloads.RuleEdit.notTag(row.pos(), choice.tag()) : StoragePayloads.RuleEdit.add(row.pos(), ChestFilter.Rule.takeTag(choice.tag())));
+                open(Tab.CHESTS);
+            });
+        }
+    }
+
+    private void item(MenuParts parts, Found item, Area cell, @Nullable StorageBoard.Row row) {
+        boolean rule = pick == Pick.RULE && ruled(row);
+        // Lit when the rules take it, whether by its own rule or by a tag. A click adds or removes the item's own rule.
+        boolean own = rule && row.filter().rules().stream().anyMatch(each -> !each.tag() && each.id().equals(item.item()));
+        boolean on = switch (pick) {
+            case RULE -> rule && row.filter().match(item.item(), tag -> world.tagItems(tag).contains(item.item())).taken();
+            case WANT -> row.filter().wanted().containsKey(item.item());
+            case ICON -> item.item().equals(row.icon());
+            default -> false;
+        };
+        String itemName = world.itemName(item.item());
+        String count = WrightsUi.count(item.count());
+        Component tip = switch (pick) {
+            case RULE -> Component.translatable(own ? "menu.wrights.storage_item_drop" : notting ? "menu.wrights.storage_item_not" : "menu.wrights.storage_item_add", itemName, count, rowName(row));
+            case TAG -> Component.translatable("menu.wrights.storage_item_tags", itemName);
+            case WANT -> Component.translatable(on ? "menu.wrights.storage_want_drop" : "menu.wrights.storage_want_add", itemName, count, rowName(row));
+            case ICON -> Component.translatable("menu.wrights.storage_item_icon", itemName, rowName(row));
+            case NONE -> item.digital() == 0 ? Component.translatable("menu.wrights.storage_item_tip", itemName, count)
+                    : Component.translatable("menu.wrights.storage_item_both_tip", itemName, count, WrightsUi.count(item.chests()), WrightsUi.count(item.digital()));
+        };
+        MenuParts.Part part = parts.add("total/" + item.item(), cell, (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_TOP, on ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM,
+                    on ? HoloStyle.CYAN : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+            draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item.item())), at.x() + at.w() / 2F, at.y() + 7, 12);
+            Component short_ = Component.literal(shortCount(item.count()));
+            MenuParts.overItems(draw, () -> {
+                float wide = Math.min(at.w() - 2, draw.font.width(short_) * 0.6F);
+                draw.text(short_, at.x() + at.w() - 1 - wide, at.y() + at.h() - 6, wide, 0.6F, HoloStyle.TEXT);
+            });
+        }).tip(tip);
+        switch (pick) {
+            case RULE -> part.click(() -> {
+                if (own || !notting) {
+                    send.accept(new StoragePayloads.PageToggle(row.pos(), item.item()));
+                } else {
+                    send.accept(StoragePayloads.RuleEdit.notThis(row.pos(), item.item()));
+                }
+            });
+            case TAG -> part.click(() -> tagOf = item.item());
+            case WANT -> part.click(() -> send.accept(new StoragePayloads.PageWant(row.pos(), item.item(), on ? 0 : WANT_START)));
+            case ICON -> part.click(() -> {
+                send.accept(StoragePayloads.LabelSet.icon(row.pos(), item.item()));
+                open(Tab.CHESTS);
+            });
+            default -> {
+            }
+        }
     }
 
     /** A count in the little room of a grid cell: 950, 1.2k, 38k, 1.5M. */
@@ -686,95 +943,204 @@ final class StoragePage implements MenuPage {
     private void panel(MenuParts parts, @Nullable StorageBoard.Row row) {
         parts.panel(PANEL, HoloStyle.INNER_EDGE);
         if (row == null) {
-            parts.wrapped(new Area(PANEL.x() + 16, PANEL.y() + 28, PANEL.w() - 32, 30), Component.translatable("menu.wrights.storage_pick_chest"), 0.9F, HoloStyle.MUTED);
+            parts.wrapped(new Area(PANEL.x() + 12, PANEL.y() + 70, PANEL.w() - 24, 60), Component.translatable("menu.wrights.storage_pick_chest"), 0.9F, HoloStyle.MUTED);
             return;
         }
-        int x = PANEL.x() + 6;
-        parts.button("rename", new Area(NAME.x() + NAME.w() + 2, NAME.y(), 26, 14), Component.translatable("menu.wrights.storage_rename"), false, this::rename)
-                .tip(Component.translatable("menu.wrights.storage_rename_tip"));
-        parts.text(new Area(x + 144, NAME.y() + 3, 52, 9), Component.translatable(StorageTool.nameKey(row.role())), 0.9F, StorageTool.color(row.role()));
-        if (row.role() == ChestRole.STORAGE) {
-            parts.text(new Area(x, PANEL.y() + 25, 36, 9), Component.translatable("menu.wrights.storage_takes"), 0.9F, HoloStyle.LIGHT_CYAN);
-            ChestFilter.Mode[] modes = {ChestFilter.Mode.REMEMBER, ChestFilter.Mode.PICK, ChestFilter.Mode.ANY};
-            parts.choice("takes", new Area(x + 38, PANEL.y() + 22, 158, 14), List.of(modes).indexOf(row.filter().mode()),
-                    index -> send.accept(StoragePayloads.PageSet.mode(row.pos(), modes[index])),
-                    Component.translatable("menu.wrights.storage_mode_remember"), Component.translatable("menu.wrights.storage_mode_pick"),
-                    Component.translatable("menu.wrights.storage_mode_any"));
+        int x = PANEL.x() + 4;
+        parts.name(new Area(x, 37, 150, 9), rowName(row), 1F, HoloStyle.TEXT);
+        parts.text(new Area(x, 48, 150, 8), !row.reachable() ? Component.translatable("menu.wrights.storage_not_loaded")
+                : Component.translatable("menu.wrights.storage_slots", world.blockName(row.block()), row.used(), row.slots()), 0.75F, HoloStyle.MUTED);
+        roles(parts, row, x);
+        switch (row.role()) {
+            case STORAGE -> {
+                ChestFilter.Mode[] modes = {ChestFilter.Mode.REMEMBER, ChestFilter.Mode.PICK, ChestFilter.Mode.ANY};
+                parts.choice("takes", new Area(x, 75, 150, 14), List.of(modes).indexOf(row.filter().mode()),
+                        index -> send.accept(StoragePayloads.PageSet.mode(row.pos(), modes[index])),
+                        Component.translatable("menu.wrights.storage_mode_remember"), Component.translatable("menu.wrights.storage_mode_pick"),
+                        Component.translatable("menu.wrights.storage_mode_any"));
+            }
+            case REQUEST -> parts.text(new Area(x, 79, 150, 9), Component.translatable("menu.wrights.storage_keeps_these"), 0.85F, HoloStyle.LIGHT_CYAN);
+            case MACHINE -> parts.text(new Area(x, 79, 150, 9), Component.translatable("menu.wrights.storage_feeds_these"), 0.85F, HoloStyle.LIGHT_CYAN);
+            default -> {
+            }
         }
-        if (row.role() == ChestRole.REQUEST) {
-            request(parts, row, x);
-        }
-        boolean lined = row.role() == ChestRole.STORAGE || row.role() == ChestRole.REQUEST;
-        if (ruled(row)) {
-            // What the rules come to, and the way to the list of them.
+        if (row.role() == ChestRole.REQUEST && !row.filter().wanted().isEmpty()) {
+            wants(parts, row);
+        } else if (ruled(row) && !ruling && !row.filter().rules().isEmpty()) {
+            lines(parts, row);
+        } else if (ruled(row)) {
             Component plain = plain(row.filter());
-            parts.wrapped(new Area(x, PANEL.y() + 40, 150, 16), plain, 0.75F, HoloStyle.TEXT).tip(plain);
-            parts.button("rules", new Area(x + 154, PANEL.y() + 40, 42, 14), Component.translatable("menu.wrights.rules", row.filter().rules().size()), ruling,
-                    () -> ruling = !ruling).tip(Component.translatable("menu.wrights.rules_tip"));
+            parts.wrapped(new Area(x, LINES.y() + 2, 150, 40), plain, 0.8F, HoloStyle.TEXT).tip(plain);
         } else {
-            parts.wrapped(new Area(x, PANEL.y() + (lined ? 40 : 24), 196, lined ? 16 : 32),
-                    Component.translatable(helpKey(row)), 0.75F, HoloStyle.MUTED);
+            boolean low = row.role() != ChestRole.DUMP && row.role() != ChestRole.SUPPLY;
+            parts.wrapped(new Area(x, low ? LINES.y() + 2 : 79, 150, low ? 40 : 55), Component.translatable(helpKey(row)), 0.8F, HoloStyle.MUTED);
         }
-        parts.button("show", new Area(x, PANEL.y() + 58, 96, 16), Component.translatable("menu.wrights.storage_show_world"), false, () -> show(row.pos()))
+        adds(parts, row, x);
+        parts.text(new Area(x, 155, 60, 9), Component.translatable("menu.wrights.storage_priority"), 0.9F, HoloStyle.LIGHT_CYAN).tip(Component.translatable("menu.wrights.storage_priority_tip"));
+        parts.button("lower", new Area(x + 64, 151, 20, 14), Component.literal("-"), false,
+                () -> send.accept(new StoragePayloads.PageSet(row.pos(), StoragePayloads.PageSet.PRIORITY, row.priority() - world.step()))).tip(Component.translatable("menu.wrights.storage_priority_tip"));
+        parts.centered(new Area(x + 86, 155, 42, 9), Component.literal(Integer.toString(row.priority())), 1F, HoloStyle.TEXT);
+        parts.button("higher", new Area(x + 130, 151, 20, 14), Component.literal("+"), false,
+                () -> send.accept(new StoragePayloads.PageSet(row.pos(), StoragePayloads.PageSet.PRIORITY, row.priority() + world.step()))).tip(Component.translatable("menu.wrights.storage_priority_tip"));
+        parts.button("rename", new Area(x + 94, NAME.y(), 26, 14), Component.translatable("menu.wrights.storage_rename"), false, this::rename)
+                .tip(Component.translatable("menu.wrights.storage_rename_tip"));
+        parts.add("icon", new Area(x + 122, NAME.y(), 28, 14), (draw, at, hover) -> {
+            draw.button(at.x(), at.y(), at.w(), at.h(), pick == Pick.ICON, hover);
+            if (row.icon() == null) {
+                draw.centered(Component.literal("?"), at.x() + at.w() / 2F, at.y() + 3, at.w(), 1F, HoloStyle.MUTED);
+            } else {
+                draw.item(new ItemStack(BuiltInRegistries.ITEM.get(row.icon())), at.x() + at.w() / 2F, at.y() + 7, 11);
+            }
+        }).click(() -> pick(Pick.ICON)).tip(Component.translatable("menu.wrights.storage_icon_tip"));
+        colors(parts, row, x);
+        parts.button("show", new Area(x, 202, 74, 17), Component.translatable("menu.wrights.storage_show_world"), false, () -> show(row.pos()))
                 .tip(Component.translatable("menu.wrights.storage_show_tip", coords(row.pos())));
+        remove(parts, row, new Area(x + 76, 202, 74, 17));
+    }
+
+    /** What the chest is for: a click changes it. A chest of the mod's own has its role built in. */
+    private void roles(MenuParts parts, StorageBoard.Row row, int x) {
+        ChestRole fixed = StorageBoard.fixedRole(row.block());
+        List<ChestRole> roles = StorageClicks.roles(fixed, row.machine() || row.role() == ChestRole.MACHINE);
+        // Each as wide as its word needs, so that the words are as big as they can be.
+        int[] needs = new int[roles.size()];
+        int all = 0;
+        for (int i = 0; i < needs.length; i++) {
+            needs[i] = MenuParts.wide(Component.translatable(StorageTool.nameKey(roles.get(i)))) + 6;
+            all += needs[i];
+        }
+        int room = 150 - 2 * (needs.length - 1);
+        int from = x;
+        for (int i = 0; i < needs.length; i++) {
+            ChestRole role = roles.get(i);
+            int wide = i == needs.length - 1 ? x + 150 - from : room * needs[i] / all;
+            boolean on = role == row.role();
+            boolean locked = role == ChestRole.MACHINE && !on && Minecraft.getInstance() != null && BuildModes.lockedKey(com.wrights.logistics.StorageEdits.MACHINES) != null;
+            Component label = Component.translatable(StorageTool.nameKey(role));
+            parts.add("role/" + role.id(), new Area(from, 57, wide, 15), (draw, at, hover) -> {
+                draw.button(at.x(), at.y(), at.w(), at.h(), on, hover && !on && !locked);
+                draw.centered(label, at.x() + at.w() / 2F, at.y() + 4, at.w() - 4, 0.9F, locked ? HoloStyle.MUTED : StorageTool.color(role));
+            }).click(on ? null : () -> send.accept(StoragePayloads.PageSet.role(row.pos(), role)))
+                    .tip(Component.translatable(fixed != null ? "commands.wrights.storage.role_fixed" : "hud.wrights.storage_role_tip_" + role.id()))
+                    .lock(locked ? com.wrights.research.Research.needs(com.wrights.logistics.StorageEdits.MACHINES) : null);
+            from += wide + 2;
+        }
+    }
+
+    /** The buttons under the rules: an item more, an item tag more, and the whole list with its order. */
+    private void adds(MenuParts parts, StorageBoard.Row row, int x) {
+        if (row.role() == ChestRole.REQUEST) {
+            parts.button("add", new Area(x, 135, 74, 14), Component.translatable("menu.wrights.storage_add_item"), pick == Pick.WANT, () -> pick(Pick.WANT))
+                    .tip(Component.translatable("menu.wrights.storage_add_want_tip"));
+            return;
+        }
+        if (row.role() != ChestRole.STORAGE && row.role() != ChestRole.MACHINE) {
+            return;
+        }
+        parts.button("add", new Area(x, 135, 44, 14), Component.translatable("menu.wrights.storage_add_item"), pick == Pick.RULE, () -> adding(row, Pick.RULE))
+                .tip(Component.translatable("menu.wrights.storage_add_item_tip"));
+        parts.button("add_tag", new Area(x + 46, 135, 58, 14), Component.translatable("menu.wrights.storage_add_tag"), pick == Pick.TAG, () -> adding(row, Pick.TAG))
+                .tip(Component.translatable("menu.wrights.storage_add_tag_tip"));
+        if (ruled(row)) {
+            parts.button("rules", new Area(x + 106, 135, 44, 14), Component.translatable("menu.wrights.rules", row.filter().rules().size()), ruling, () -> {
+                boolean next = !ruling;
+                open(Tab.CHESTS);
+                ruling = next;
+            }).tip(Component.translatable("menu.wrights.rules_tip"));
+        }
+    }
+
+    /** A chest that takes anything or remembers gets a list of rules first: it starts with what the chest keeps now. */
+    private void adding(StorageBoard.Row row, Pick next) {
+        if (!row.filter().ruled()) {
+            send.accept(StoragePayloads.PageSet.mode(row.pos(), ChestFilter.Mode.PICK));
+        }
+        pick(next);
+    }
+
+    /** The rules from the top, three in sight: Take or Not, and what. */
+    private void lines(MenuParts parts, StorageBoard.Row row) {
+        List<ChestFilter.Rule> rules = row.filter().rules();
+        boolean[] dead = FilterRules.neverReached(rules, world::tagItems);
+        lineScroll = Mth.clamp(lineScroll, 0, Math.max(0, rules.size() * LINE_STEP - LINES.h()));
+        parts.scroll(LINES, rules.size() * LINE_STEP, lineScroll, LINE_STEP, value -> lineScroll = value);
+        for (int i = lineScroll / LINE_STEP; i < rules.size() && i * LINE_STEP - lineScroll < LINES.h(); i++) {
+            ChestFilter.Rule rule = rules.get(i);
+            int index = i;
+            int y = LINES.y() + i * LINE_STEP - lineScroll;
+            String id = (rule.tag() ? "#" : "") + rule.id();
+            String name = ruleName(rule);
+            boolean never = dead[i];
+            parts.add("line/" + id, new Area(LINES.x() + 30, y, LINES.w() - 46, LINE_STEP - 1), (draw, at, hover) -> {
+                draw.item(StorageTool.ruleIcon(rule), at.x() + 6, at.y() + 6, 10);
+                draw.text(draw.cut(name, at.w() - 14, 0.8F), at.x() + 14, at.y() + 3, at.w() - 14, 0.8F, never ? HoloStyle.MUTED : HoloStyle.TEXT);
+            }).tip(never ? Component.translatable("menu.wrights.rule_never") : Component.literal(name));
+            parts.add("flip/" + id, new Area(LINES.x(), y, 28, LINE_STEP - 1), (draw, at, hover) -> {
+                draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
+                draw.centered(Component.translatable(rule.take() ? "menu.wrights.rule_take" : "menu.wrights.rule_not"), at.x() + at.w() / 2F, at.y() + 3, at.w() - 4, 0.8F,
+                        never ? HoloStyle.MUTED : rule.take() ? MenuParts.GOOD : MenuParts.BAD);
+            }).click(() -> send.accept(StoragePayloads.RuleEdit.flip(row.pos(), index))).tip(Component.translatable(rule.take() ? "menu.wrights.rule_flip_not_tip" : "menu.wrights.rule_flip_take_tip"));
+            parts.button("drop/" + id, new Area(LINES.x() + LINES.w() - 14, y, 14, LINE_STEP - 1), Component.literal("x"), false,
+                    () -> send.accept(StoragePayloads.RuleEdit.remove(row.pos(), index))).tip(Component.translatable("menu.wrights.rule_drop_tip", name));
+        }
+        parts.clip(null);
+    }
+
+    /** What a request chest is kept filled with, three in sight: the item, and minus and plus round how many. */
+    private void wants(MenuParts parts, StorageBoard.Row row) {
+        List<java.util.Map.Entry<ResourceLocation, Integer>> wanted = List.copyOf(row.filter().wanted().entrySet());
+        lineScroll = Mth.clamp(lineScroll, 0, Math.max(0, wanted.size() * LINE_STEP - LINES.h()));
+        parts.scroll(LINES, wanted.size() * LINE_STEP, lineScroll, LINE_STEP, value -> lineScroll = value);
+        for (int i = lineScroll / LINE_STEP; i < wanted.size() && i * LINE_STEP - lineScroll < LINES.h(); i++) {
+            ResourceLocation item = wanted.get(i).getKey();
+            int count = wanted.get(i).getValue();
+            int y = LINES.y() + i * LINE_STEP - lineScroll;
+            String itemName = world.itemName(item);
+            parts.add("want/" + item, new Area(LINES.x(), y, LINES.w() - 66, LINE_STEP - 1), (draw, at, hover) -> {
+                draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item)), at.x() + 6, at.y() + 6, 10);
+                draw.text(draw.cut(itemName, at.w() - 14, 0.8F), at.x() + 14, at.y() + 3, at.w() - 14, 0.8F, HoloStyle.TEXT);
+            }).tip(Component.translatable("menu.wrights.storage_want_tip", itemName, WrightsUi.count(count)));
+            parts.button("fewer/" + item, new Area(LINES.x() + LINES.w() - 64, y, 14, LINE_STEP - 1), Component.literal("-"), false,
+                    () -> send.accept(new StoragePayloads.PageWant(row.pos(), item, Math.max(0, count - world.step())))).tip(Component.translatable("menu.wrights.storage_want_fewer_tip"));
+            parts.centered(new Area(LINES.x() + LINES.w() - 49, y + 3, 34, 9), Component.literal(WrightsUi.count(count)), 0.8F, HoloStyle.TEXT);
+            parts.button("more/" + item, new Area(LINES.x() + LINES.w() - 14, y, 14, LINE_STEP - 1), Component.literal("+"), false,
+                    () -> send.accept(new StoragePayloads.PageWant(row.pos(), item, Math.min(StoragePayloads.MAX_COUNT, count + world.step()))))
+                    .tip(Component.translatable("menu.wrights.storage_want_more_tip"));
+        }
+        parts.clip(null);
+    }
+
+    /** The colour of the name on the chest's front. */
+    private void colors(MenuParts parts, StorageBoard.Row row, int x) {
+        parts.text(new Area(x, 188, 34, 9), Component.translatable("menu.wrights.storage_label"), 0.85F, HoloStyle.LIGHT_CYAN);
+        for (int i = 0; i < COLORS.length; i++) {
+            int color = COLORS[i];
+            boolean on = row.color() == color;
+            parts.add("color/" + color, new Area(x + 38 + i * 16, 185, 14, 14), (draw, at, hover) -> {
+                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, on ? HoloStyle.TEXT : hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+                draw.rect(at.x() + 3, at.y() + 3, at.w() - 6, at.h() - 6, com.wrights.logistics.ChestLabel.textColor(color, StorageTool.color(row.role())));
+            }).click(() -> send.accept(StoragePayloads.LabelSet.color(row.pos(), color)))
+                    .tip(Component.translatable(color < 0 ? "menu.wrights.storage_label_role_tip" : "menu.wrights.storage_label_tip"));
+        }
+    }
+
+    private void remove(MenuParts parts, StorageBoard.Row row, Area at) {
         boolean armed = row.pos().equals(removing) && world.now() < removeUntil;
         if (StorageBoard.fixedRole(row.block()) != null) {
             // One of the mod's own chests: its tag stays for as long as the chest stands.
-            parts.button("remove", new Area(x + 100, PANEL.y() + 58, 96, 16), Component.translatable("menu.wrights.storage_remove"), false, () -> { })
+            parts.button("remove", at, Component.translatable("menu.wrights.storage_remove"), false, () -> { })
                     .lock(Component.translatable("commands.wrights.storage.role_fixed"));
             return;
         }
-        parts.button("remove", new Area(x + 100, PANEL.y() + 58, 96, 16), Component.translatable(armed ? "menu.wrights.storage_remove_sure" : "menu.wrights.storage_remove"), armed, () -> {
+        parts.button("remove", at, Component.translatable(armed ? "menu.wrights.storage_remove_sure" : "menu.wrights.storage_remove"), armed, () -> {
             if (armed) {
                 send.accept(new StoragePayloads.PageSet(row.pos(), StoragePayloads.PageSet.REMOVE, 0));
-                removing = null;
-                chosen = null;
+                choose(null);
             } else {
                 removing = row.pos();
                 removeUntil = world.now() + CONFIRM_MILLIS;
             }
         }).tip(Component.translatable("menu.wrights.storage_remove_tip"));
-    }
-
-    /** The line of a request chest that minus and plus change: the one last clicked, else its first. Null when it keeps nothing yet. */
-    @Nullable
-    private ResourceLocation wanting(StorageBoard.Row row) {
-        var wanted = row.filter().wanted();
-        if (row.pos().equals(wantFor) && wantItem != null && wanted.containsKey(wantItem)) {
-            return wantItem;
-        }
-        return wanted.isEmpty() ? null : wanted.keySet().iterator().next();
-    }
-
-    private void request(MenuParts parts, StorageBoard.Row row, int x) {
-        int y = PANEL.y() + 22;
-        parts.text(new Area(x, y + 3, 36, 9), Component.translatable("menu.wrights.storage_keeps"), 0.9F, HoloStyle.LIGHT_CYAN);
-        ResourceLocation item = wanting(row);
-        if (item == null) {
-            parts.text(new Area(x + 38, y + 3, 158, 9), Component.translatable("menu.wrights.storage_keeps_nothing"), 0.9F, HoloStyle.MUTED);
-            return;
-        }
-        var wanted = row.filter().wanted();
-        int count = wanted.get(item);
-        String itemName = world.itemName(item);
-        MenuParts.Part line = parts.add("want", new Area(x + 38, y, 90, 14), (draw, at, hover) -> {
-            draw.item(new ItemStack(BuiltInRegistries.ITEM.get(item)), at.x() + 7, at.y() + 7, 12);
-            draw.text(draw.cut(itemName, 74, 0.9F), at.x() + 16, at.y() + 3, 74, 0.9F, hover && wanted.size() > 1 ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
-        }).tip(Component.translatable(wanted.size() > 1 ? "menu.wrights.storage_want_next_tip" : "menu.wrights.storage_want_tip", itemName, WrightsUi.count(count), wanted.size()));
-        if (wanted.size() > 1) {
-            line.click(() -> {
-                List<ResourceLocation> all = new ArrayList<>(wanted.keySet());
-                wantFor = row.pos();
-                wantItem = all.get((all.indexOf(item) + 1) % all.size());
-            });
-        }
-        parts.button("fewer", new Area(x + 130, y, 14, 14), Component.literal("-"), false,
-                () -> send.accept(new StoragePayloads.PageWant(row.pos(), item, Math.max(0, count - world.step()))))
-                .tip(Component.translatable("menu.wrights.storage_want_fewer_tip"));
-        parts.centered(new Area(x + 146, y + 3, 34, 9), Component.literal(WrightsUi.count(count)), 0.9F, HoloStyle.TEXT);
-        parts.button("more", new Area(x + 182, y, 14, 14), Component.literal("+"), false,
-                () -> send.accept(new StoragePayloads.PageWant(row.pos(), item, Math.min(StoragePayloads.MAX_COUNT, count + world.step()))))
-                .tip(Component.translatable("menu.wrights.storage_want_more_tip"));
     }
 
     private static String helpKey(StorageBoard.Row row) {
@@ -788,74 +1154,112 @@ final class StoragePage implements MenuPage {
         };
     }
 
-    /**
-     * What waits at the port because no chest took it, in red, with a button to take it. It stands where the line
-     * about the Dump chests does, and before it: this is what a wright had to bring home.
-     */
-    private boolean held(MenuParts parts, StoragePayloads.PageView view) {
-        if (view.held().isEmpty() || view.heldPort().isEmpty()) {
-            return false;
-        }
-        GlobalPos port = view.heldPort().get();
-        StorageBoard.Stuck first = view.held().getFirst();
-        Component line = Component.translatable(view.held().size() > 1 ? "menu.wrights.storage_held_more" : "menu.wrights.storage_held",
-                coords(port), WrightsUi.count(first.count()), world.itemName(first.item()), view.held().size() - 1);
-        StringBuilder all = new StringBuilder();
-        for (StorageBoard.Stuck stuck : view.held()) {
-            all.append(all.isEmpty() ? "" : ", ").append(WrightsUi.count(stuck.count())).append(' ').append(world.itemName(stuck.item()));
-        }
-        parts.text(new Area(116, 234, 298, 9), line, 0.85F, MenuParts.BAD).tip(view.heldMore() > 0
-                ? Component.translatable("menu.wrights.storage_held_tip", all.toString()).append(" ").append(Component.translatable("menu.wrights.storage_held_ports", view.heldMore()))
-                : Component.translatable("menu.wrights.storage_held_tip", all.toString()));
-        parts.button("held/take", new Area(418, 231, 38, 13), Component.translatable("menu.wrights.storage_held_take"), false,
-                () -> send.accept(new StoragePayloads.PageHeld(port))).onTop().tip(Component.translatable("menu.wrights.storage_held_take_tip"));
-        return true;
-    }
+    // ------------------------------------------------------------------ what is wrong
 
     /**
-     * The first chest of this port that has work waiting and nobody doing it, with the reason: "Dump at 4, 70, -2:
-     * No wrights in the Wrightport." The tooltip lists them all.
+     * One thing to put right.
+     *
+     * @param at     the chest or port it is about, which a click shows in the world, or null
+     * @param chest  that is one of the chests in the list
+     * @param counts it is a fault. Wrights that are only busy are told of and not counted
      */
-    private void waiting(MenuParts parts, StoragePayloads.PageView view) {
-        List<Component> all = new ArrayList<>();
-        Component first = null;
-        int color = StorageTool.WAIT_TOLD;
-        for (StorageBoard.Row row : view.rows()) {
-            StoragePayloads.WaitView wait = StorageTool.waiting(row.pos());
-            // A fault comes before a crew that is only busy.
-            if (wait == null) {
-                continue;
-            }
-            Component line = Component.translatable("menu.wrights.storage_waits", rowName(row), StorageTool.waitText(wait, world::itemName));
-            all.add(line);
-            if (first == null || wait.reason().warns() && color != StorageTool.WAIT_WARN) {
-                first = wait.reason().warns() ? Component.literal(StorageTool.WAIT_MARK + " ").append(line) : line;
-                color = StorageTool.waitColor(wait);
+    private record Problem(String id, Component line, Component more, int color, @Nullable GlobalPos at, boolean chest, boolean counts) {
+    }
+
+    private List<Problem> problems(StoragePayloads.PageView view) {
+        List<Problem> problems = new ArrayList<>();
+        if (!view.held().isEmpty() && view.heldPort().isPresent()) {
+            StorageBoard.Stuck first = view.held().getFirst();
+            Component line = Component.translatable(view.held().size() > 1 ? "menu.wrights.storage_held_more" : "menu.wrights.storage_held",
+                    coords(view.heldPort().get()), WrightsUi.count(first.count()), world.itemName(first.item()), view.held().size() - 1);
+            problems.add(new Problem("held", line, Component.translatable("menu.wrights.storage_held_tip", all(view.held())), MenuParts.BAD, view.heldPort().get(), false, true));
+            if (view.heldMore() > 0) {
+                Component more = Component.translatable("menu.wrights.storage_held_ports", view.heldMore());
+                problems.add(new Problem("held_more", more, more, MenuParts.BAD, null, false, true));
             }
         }
-        if (first == null) {
+        java.util.Collection<StoragePayloads.WaitView> waits = StorageTool.waits();
+        for (StorageBoard.Stuck stuck : view.noRoom()) {
+            // A chest that waits because of it says so itself.
+            if (waits.stream().noneMatch(wait -> wait.reason() == com.wrights.logistics.WaitReason.NO_ROOM && wait.item().filter(stuck.item()::equals).isPresent())) {
+                problems.add(new Problem("no_room/" + stuck.item(), Component.translatable("menu.wrights.storage_no_room", world.itemName(stuck.item()), WrightsUi.count(stuck.count())),
+                        Component.translatable("menu.wrights.storage_no_room_tip", all(List.of(stuck))), MenuParts.BAD, null, false, true));
+            }
+        }
+        StorageBoard.Digital digital = view.digital().orElse(null);
+        if (digital != null && digital.on() && digital.ticked() && !digital.reachable()) {
+            problems.add(new Problem("digital", Component.translatable("menu.wrights.storage_digital_problem"), Component.translatable("menu.wrights.storage_digital_problem_tip", coords(digital.pos())),
+                    MenuParts.BAD, digital.pos(), false, true));
+        }
+        // A fault comes before a crew that is only busy.
+        for (boolean fault : new boolean[] {true, false}) {
+            for (StoragePayloads.WaitView wait : waits) {
+                if (wait.reason().warns() == fault) {
+                    StorageBoard.Row row = row(view, wait.pos());
+                    Component line = Component.translatable("menu.wrights.storage_waits", row == null ? world.say("menu.wrights.storage_chest") : rowName(row), StorageTool.waitText(wait, world::itemName));
+                    Component more = row == null ? Component.translatable("menu.wrights.storage_at", coords(wait.pos()))
+                            : Component.translatable("menu.wrights.storage_role_at", Component.translatable(StorageTool.nameKey(row.role())), coords(wait.pos()));
+                    problems.add(new Problem("wait/" + wait.pos().pos().toShortString(), line, more, StorageTool.waitColor(wait), wait.pos(), row != null, fault));
+                }
+            }
+        }
+        return problems;
+    }
+
+    private String all(List<StorageBoard.Stuck> stuck) {
+        return String.join(", ", stuck.stream().map(one -> WrightsUi.count(one.count()) + " " + world.itemName(one.item())).toList());
+    }
+
+    /** The first thing that is wrong, in one line under the chests. */
+    private void strip(MenuParts parts, StoragePayloads.PageView view, List<Problem> problems) {
+        if (problems.isEmpty()) {
             return;
         }
-        net.minecraft.network.chat.MutableComponent tip = Component.empty();
-        for (int i = 0; i < all.size(); i++) {
-            tip.append(i == 0 ? "" : "\n").append(all.get(i));
-        }
-        parts.text(new Area(116, 234, 340, 9), first, 0.85F, color).tip(tip);
+        Problem first = problems.getFirst();
+        parts.add("strip", STRIP, (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, first.counts() ? first.color() : HoloStyle.INNER_EDGE);
+            draw.text(draw.cut(first.line().getString(), at.w() - 52, 0.8F), at.x() + 5, at.y() + 5, at.w() - 52, 0.8F, first.color());
+        }).tip(first.line());
+        parts.button("fix", new Area(STRIP.x() + STRIP.w() - 42, STRIP.y() + 1, 41, 15), Component.translatable(first.counts() ? "menu.wrights.storage_fix" : "menu.wrights.storage_see"), false,
+                () -> open(Tab.PROBLEMS)).onTop().tip(Component.translatable("menu.wrights.storage_fix_tip"));
     }
 
-    private boolean noRoom(MenuParts parts, StoragePayloads.PageView view) {
-        if (view.noRoom().isEmpty()) {
-            return false;
+    private void problems(MenuParts parts, StoragePayloads.PageView view, List<Problem> problems) {
+        if (problems.isEmpty()) {
+            parts.centered(new Area(WIDE.x(), WIDE.y() + 60, WIDE.w(), 10), Component.translatable("menu.wrights.storage_no_problems"), 1F, MenuParts.GOOD);
+            return;
         }
-        StorageBoard.Stuck first = view.noRoom().getFirst();
-        Component line = Component.translatable(view.noRoom().size() > 1 ? "menu.wrights.storage_no_room_more" : "menu.wrights.storage_no_room",
-                world.itemName(first.item()), WrightsUi.count(first.count()), view.noRoom().size() - 1);
-        StringBuilder all = new StringBuilder();
-        for (StorageBoard.Stuck stuck : view.noRoom()) {
-            all.append(all.isEmpty() ? "" : ", ").append(world.itemName(stuck.item())).append(' ').append(WrightsUi.count(stuck.count()));
+        int content = problems.size() * ROW_STEP - (ROW_STEP - ROW);
+        problemScroll = Mth.clamp(problemScroll, 0, Math.max(0, content - WIDE.h()));
+        parts.scroll(WIDE, content, problemScroll, ROW_STEP, value -> problemScroll = value);
+        for (int i = problemScroll / ROW_STEP; i < problems.size() && i * ROW_STEP - problemScroll < WIDE.h(); i++) {
+            problem(parts, view, problems.get(i), WIDE.y() + i * ROW_STEP - problemScroll);
         }
-        parts.text(new Area(116, 234, 340, 9), line, 0.85F, MenuParts.BAD).tip(Component.translatable("menu.wrights.storage_no_room_tip", all.toString()));
-        return true;
+        parts.clip(null);
+    }
+
+    private void problem(MenuParts parts, StoragePayloads.PageView view, Problem problem, int y) {
+        int right = WIDE.x() + WIDE.w() - 4;
+        MenuParts.Part line = parts.add("problem/" + problem.id(), new Area(WIDE.x(), y, WIDE.w() - 2, ROW), (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover && problem.at() != null ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+            draw.rect(at.x() + 1, at.y() + 1, 3, at.h() - 2, problem.color());
+            draw.text(problem.line(), at.x() + 9, at.y() + 3, 318, 0.9F, problem.color());
+            draw.text(draw.cut(problem.more().getString(), 318, 0.75F), at.x() + 9, at.y() + 14, 318, 0.75F, HoloStyle.MUTED);
+        }).tip(problem.more());
+        if (problem.at() != null) {
+            line.click(() -> show(problem.at()));
+            parts.button("look/" + problem.id(), new Area(right - 40, y + 2, 40, 20), Component.translatable("menu.wrights.storage_show"), false, () -> show(problem.at())).onTop()
+                    .tip(Component.translatable("menu.wrights.storage_show_tip", coords(problem.at())));
+        }
+        if (problem.id().equals("held")) {
+            parts.button("held/take", new Area(right - 84, y + 2, 42, 20), Component.translatable("menu.wrights.storage_held_take"), false,
+                    () -> send.accept(new StoragePayloads.PageHeld(problem.at()))).onTop().tip(Component.translatable("menu.wrights.storage_held_take_tip"));
+        } else if (problem.chest()) {
+            parts.button("set/" + problem.id(), new Area(right - 84, y + 2, 42, 20), Component.translatable("menu.wrights.storage_set_up"), false, () -> {
+                open(Tab.CHESTS);
+                choose(problem.at());
+            }).onTop().tip(Component.translatable("menu.wrights.storage_set_up_tip"));
+        }
     }
 
     /** The game itself. */
@@ -889,6 +1293,21 @@ final class StoragePage implements MenuPage {
         @Override
         public List<com.wrights.logistics.TagChoices.Choice> tagsOf(ResourceLocation item) {
             return StorageTool.tagsOf(item);
+        }
+
+        @Override
+        public boolean digitalMod() {
+            return com.wrights.storage.DigitalNetworks.ae2Loaded() || com.wrights.storage.DigitalNetworks.rsLoaded();
+        }
+
+        @Override
+        public void open(String page) {
+            MainMenu.open(page);
+        }
+
+        @Override
+        public StorageBoard.Counts counts() {
+            return StorageTool.counts();
         }
 
         @Override

@@ -29,7 +29,7 @@ class ToolPageTest {
     }
 
     private List<HoldMenu.Entry> tree() {
-        return List.of(group("build", BUILD), group("dig", DIG), group("routines", List.of("storage", "harvest")));
+        return List.of(group("build", BUILD), group("dig", DIG), group("routines", List.of("harvest")));
     }
 
     private HoldMenu.Entry group(String id, List<String> tools) {
@@ -172,7 +172,7 @@ class ToolPageTest {
             DIG.forEach(other -> assertTrue(has(parts, "rail/" + other), other));
         }
         MenuParts harvest = parts(page("routines", "harvest"));
-        assertTrue(has(harvest, "way/keep") && has(harvest, "tab/storage"));
+        assertTrue(has(harvest, "way/keep") && has(harvest, "tab/logistics"));
         assertFalse(has(harvest, "rail/quarry"));
         // Nothing is researched in a unit test, so the blocks can only vanish.
         assertTrue(part(parts(page("dig", "quarry")), "way/keep").locked());

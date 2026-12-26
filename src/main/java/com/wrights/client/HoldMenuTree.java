@@ -51,8 +51,6 @@ final class HoldMenuTree {
     private static boolean copyNew = true;
     /** The one of Info and Link used last. */
     private static String wrightsLast;
-    /** The one of Storage and Harvest used last. */
-    private static String routinesLast;
     /** The way to dig used last. Harvest is not one of them. */
     private static int digLast = MineTool.QUARRY;
 
@@ -134,9 +132,10 @@ final class HoldMenuTree {
                         leaf(source, "dig/scan", "hud.wrights.mine_scan", icon(MineTool.SCAN)),
                         leaf(source, "dig/mine_ores", "hud.wrights.mine_ores", icon(MineTool.MINE_ORES)),
                         leaf(source, "dig/look_ore", "hud.wrights.mine_look_ore", icon(MineTool.LOOK)))),
+                // The roles of chests. They are set up here; what is carried between them is a routine.
+                tool(source, "storage", "hud.wrights.hold_storage", "box", roles(source)),
                 // Work that goes on by itself.
                 folder(source, "routines", "hud.wrights.main_routines", "swap", level(
-                        leaf(source, "routines/storage", "hud.wrights.hold_storage", "box"),
                         leaf(source, "routines/harvest", "hud.wrights.mine_harvest", icon(MineTool.HARVEST)))));
     }
 
@@ -158,6 +157,19 @@ final class HoldMenuTree {
             kinds.add(leaf(source, "build/shape/" + name, "menu.wrights.shape_kind_" + name, icon(kind)));
         }
         return level(kinds.toArray(HoldMenu.Entry[]::new));
+    }
+
+    /** The row of roles over a chest, and "No tag" last. */
+    private static List<HoldMenu.Entry> roles(Source source) {
+        List<HoldMenu.Entry> roles = new ArrayList<>();
+        for (com.wrights.logistics.ChestRole role : StorageTool.ROLES) {
+            roles.add(leaf(source, "storage/" + role(role), StorageTool.nameKey(role), StorageTool.icon(role)));
+        }
+        return level(roles.toArray(HoldMenu.Entry[]::new));
+    }
+
+    private static String role(@org.jetbrains.annotations.Nullable com.wrights.logistics.ChestRole role) {
+        return role == null ? "none" : role.id();
     }
 
     private static List<HoldMenu.Entry> forms(Source source) {
@@ -231,16 +243,13 @@ final class HoldMenuTree {
             copyNew = false;
         }
         if (MineTool.active()) {
-            if (MineTool.style() == MineTool.HARVEST) {
-                routinesLast = "harvest";
-            } else {
+            if (MineTool.style() != MineTool.HARVEST) {
                 digLast = MineTool.style();
             }
         }
         switch (WrightsClientState.currentMainMode()) {
             case INFO -> wrightsLast = "info";
             case LINK -> wrightsLast = "link";
-            case STORAGE -> routinesLast = "storage";
             default -> {
             }
         }
@@ -266,7 +275,7 @@ final class HoldMenuTree {
                 case "jobs" -> WrightsConfig.allowJobs();
                 case "wrights/info" -> WrightsConfig.allowInfo();
                 case "wrights/link" -> WrightsConfig.allowLink();
-                case "routines/storage" -> StorageTool.allowed();
+                case "storage" -> StorageTool.allowed();
                 case "routines/harvest" -> WrightsConfig.allowMining();
                 case "build/carry" -> CarryTool.allowed();
                 case "dig" -> WrightsConfig.allowMining();
@@ -284,7 +293,8 @@ final class HoldMenuTree {
                 case "build/copy/move" -> making() && WrightsClientState.hasBox() ? null : "hud.wrights.mode_move_need";
                 case "build/swap" -> BuildModes.lockedKey(ResearchNode.EXCHANGE);
                 case "build/mirror" -> BuildModes.lockedKey(ResearchNode.MIRROR);
-                case "routines/storage" -> StorageTool.lockedKey();
+                case "storage" -> StorageTool.lockedKey();
+                case "storage/machine" -> BuildModes.lockedKey(com.wrights.logistics.StorageEdits.MACHINES);
                 case "build/carry/pick_up" -> CarryTool.carrying() ? "hud.wrights.carry_full" : null;
                 case "build/carry/drop" -> CarryTool.carrying() ? null : "hud.wrights.carry_empty";
                 case "dig" -> BuildModes.lockedKey(ResearchNode.MINING);
@@ -316,18 +326,19 @@ final class HoldMenuTree {
                 case "build/mirror/blocks" -> WrightsClientConfig.mirrorBlocks();
                 case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
                 case "wrights" -> main == INFO || main == LINK;
-                case "routines" -> main == STORAGE || harvesting();
+                case "routines" -> harvesting();
                 case "routines/harvest" -> harvesting();
                 case "jobs" -> main == JOBS;
                 case "wrights/info" -> main == INFO;
                 case "wrights/link" -> main == LINK;
-                case "routines/storage" -> main == STORAGE;
+                case "storage" -> main == STORAGE;
                 case "build/carry" -> main == CARRY;
                 case "build/carry/pick_up" -> main == CARRY && !CarryTool.carrying();
                 case "build/carry/drop" -> main == CARRY && CarryTool.carrying();
                 case "dig" -> MineTool.active() && !harvesting();
                 default -> path.startsWith("build/shape/") ? kind(path).ordinal() == WrightsClientConfig.SHAPE_KIND.get()
                         : path.startsWith("build/swap/") ? form(path) == exchangeForm()
+                        : path.startsWith("storage/") ? main == STORAGE && path.equals("storage/" + role(StorageTool.ROLES[StorageTool.picked()]))
                         : path.startsWith("dig/") && digStyle(path) == MineTool.style();
             };
         }
@@ -338,7 +349,7 @@ final class HoldMenuTree {
                 return wrightsLast;
             }
             if (path.equals("routines")) {
-                return routinesLast;
+                return "harvest";
             }
             if (CarryTool.carrying()) {
                 return "carry";
@@ -385,7 +396,7 @@ final class HoldMenuTree {
                 case "jobs" -> WrightsClientState.enterJobs();
                 case "wrights/info" -> WrightsClientState.enterInfo();
                 case "wrights/link" -> WrightsClientState.enterLink();
-                case "routines/storage" -> WrightsClientState.enterStorage();
+                case "storage" -> WrightsClientState.enterStorage();
                 case "routines/harvest" -> {
                     MineTool.choose(MineTool.HARVEST);
                     WrightsClientState.enterMine();
@@ -400,6 +411,13 @@ final class HoldMenuTree {
                         WrightsClientConfig.setShapeKind(kind(path).ordinal());
                     } else if (path.startsWith("build/swap/")) {
                         WrightsClientConfig.applyExchangeForm(form(path).ordinal(), Minecraft.getInstance().player);
+                    } else if (path.startsWith("storage/")) {
+                        for (int i = 0; i < StorageTool.ROLES.length; i++) {
+                            if (path.equals("storage/" + role(StorageTool.ROLES[i]))) {
+                                StorageTool.pick(i);
+                            }
+                        }
+                        WrightsClientState.enterStorage();
                     } else if (path.startsWith("dig/")) {
                         MineTool.choose(digStyle(path));
                     }

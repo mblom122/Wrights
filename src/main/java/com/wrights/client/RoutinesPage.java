@@ -35,6 +35,7 @@ final class RoutinesPage implements MenuPage {
     private int wait;
 
     /**
+     * @param tree what each card is for
      * @param open opens another page of the menu by its name
      */
     RoutinesPage(Supplier<List<HoldMenu.Entry>> tree, Consumer<CustomPacketPayload> send, Consumer<String> open) {
@@ -47,12 +48,22 @@ final class RoutinesPage implements MenuPage {
         return new RoutinesPage(RoutinesPage::tree, PacketDistributor::sendToServer, MainMenu::open);
     }
 
-    /** The Shift menu, and Ore orders. That one is no tool to aim with, so the Shift menu has not got it. */
+    /** Logistics, what Routines holds in the Shift menu, and Ore orders. Only the middle ones are tools to aim with. */
     private static List<HoldMenu.Entry> tree() {
-        return HoldMenuTree.build().stream().map(entry -> !entry.id().equals("routines") || !com.wrights.WrightsConfig.allowScan() ? entry
-                : new HoldMenu.Entry(entry.id(), entry.labelKey(), entry.icon(), entry.lockedKey(), entry.on(), entry.select(), java.util.stream.Stream.concat(entry.children().stream(),
-                        java.util.stream.Stream.of(new HoldMenu.Entry("ore_orders", "menu.wrights.ore_orders", "ore", BuildModes.lockedKey(ResearchNode.STANDING_ORDER), false, () -> {
-                        }, List.of()))).toList())).toList();
+        List<HoldMenu.Entry> cards = new java.util.ArrayList<>();
+        if (StorageTool.allowed()) {
+            cards.add(card("logistics", "menu.wrights.logistics", "swap", StorageTool.lockedKey()));
+        }
+        HoldMenuTree.build().stream().filter(entry -> entry.id().equals("routines")).forEach(entry -> cards.addAll(entry.children()));
+        if (com.wrights.WrightsConfig.allowScan()) {
+            cards.add(card("ore_orders", "menu.wrights.ore_orders", "ore", BuildModes.lockedKey(ResearchNode.STANDING_ORDER)));
+        }
+        return cards;
+    }
+
+    private static HoldMenu.Entry card(String id, String label, String icon, @Nullable String lock) {
+        return new HoldMenu.Entry(id, label, icon, lock, false, () -> {
+        }, List.of());
     }
 
     /** What has to be researched before crystals can be harvested, or null. */
@@ -80,7 +91,7 @@ final class RoutinesPage implements MenuPage {
             return;
         }
         wait = StoragePage.ASK_TICKS;
-        if (open("storage")) {
+        if (open("logistics")) {
             send.accept(new StoragePayloads.PageAsk(Optional.empty(), true, 0));
         }
         if (open("ore_orders")) {
@@ -94,7 +105,7 @@ final class RoutinesPage implements MenuPage {
     }
 
     private List<HoldMenu.Entry> routines() {
-        return tree.get().stream().filter(entry -> entry.id().equals("routines")).flatMap(entry -> entry.children().stream()).toList();
+        return tree.get();
     }
 
     // ------------------------------------------------------------------ what each one does now
@@ -108,13 +119,13 @@ final class RoutinesPage implements MenuPage {
         boolean locked = routines().stream().anyMatch(entry -> entry.id().equals(id) && entry.locked());
         if (locked) {
             return Research.needs(switch (id) {
-                case "storage" -> StorageEdits.TAGS;
+                case "logistics" -> StorageEdits.TAGS;
                 case "ore_orders" -> ResearchNode.STANDING_ORDER;
                 default -> ResearchNode.HARVEST;
             });
         }
         return switch (id) {
-            case "storage" -> storage();
+            case "logistics" -> storage();
             case "ore_orders" -> orders();
             default -> harvest();
         };
@@ -130,7 +141,7 @@ final class RoutinesPage implements MenuPage {
     /** Whether the routine does something now. */
     private static boolean works(String id) {
         return switch (id) {
-            case "storage" -> StoragePage.heard() != null && StoragePage.heard().carrying() > 0;
+            case "logistics" -> StoragePage.heard() != null && StoragePage.heard().carrying() > 0;
             case "ore_orders" -> OreMapPage.heard() != null && OreMapPage.heard().order().filter(order -> !order.waits()).isPresent();
             default -> !HarvestList.on().isEmpty();
         };
@@ -170,7 +181,7 @@ final class RoutinesPage implements MenuPage {
 
     private void card(MenuParts parts, HoldMenu.Entry entry, int y) {
         String id = entry.id();
-        boolean storage = id.equals("storage");
+        boolean storage = id.equals("logistics");
         Component state = state(id);
         parts.panel(new Area(24, y, 432, CARD_H), HoloStyle.INNER_EDGE);
         parts.add("picture/" + id, new Area(34, y + 5, 42, 35), (draw, at, hover) -> {

@@ -32,7 +32,11 @@ public final class FilterRules {
 
     /** "Not this": a "Not" rule for the item at the top, where it decides before everything else. An older rule for the same item goes. */
     public static List<Rule> notThis(List<Rule> rules, ResourceLocation item) {
-        Rule not = Rule.not(item);
+        return notThis(rules, Rule.not(item));
+    }
+
+    /** The same for a "Not" rule of either kind. */
+    static List<Rule> notThis(List<Rule> rules, Rule not) {
         List<Rule> next = new ArrayList<>();
         next.add(not);
         for (Rule rule : rules) {

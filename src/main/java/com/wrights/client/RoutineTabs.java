@@ -10,7 +10,7 @@ import com.wrights.client.QuickEditLayout.Area;
 
 /** The pages behind Routines on the front page, and the row of tabs each of them has. */
 enum RoutineTabs {
-    ALL, STORAGE, HARVEST, ORE_ORDERS;
+    ALL, LOGISTICS, HARVEST, ORE_ORDERS;
 
     private static final int LEFT = 186;
     private static final int WIDE = 66;
@@ -22,7 +22,7 @@ enum RoutineTabs {
     private Component label() {
         return Component.translatable(switch (this) {
             case ALL -> "menu.wrights.routines_tab_all";
-            case STORAGE -> "hud.wrights.hold_storage";
+            case LOGISTICS -> "menu.wrights.logistics";
             case HARVEST -> "hud.wrights.mine_harvest";
             case ORE_ORDERS -> "menu.wrights.ore_orders";
         });
@@ -31,7 +31,7 @@ enum RoutineTabs {
     private MenuPage page() {
         return switch (this) {
             case ALL -> RoutinesPage.live();
-            case STORAGE -> StoragePage.live(null);
+            case LOGISTICS -> LogisticsPage.live();
             case HARVEST -> HarvestListPage.live();
             case ORE_ORDERS -> OreOrdersPage.live();
         };
@@ -60,7 +60,7 @@ enum RoutineTabs {
                 if (frame != null && (inside || tab != now)) {
                     frame.swap(tab.page());
                 }
-            }).lock(tab == STORAGE ? StorageTool.lockedWhy() : tab == HARVEST ? RoutinesPage.harvestLock() : tab == ORE_ORDERS ? OreOrderPage.locked() : null);
+            }).lock(tab == LOGISTICS ? StorageTool.lockedWhy() : tab == HARVEST ? RoutinesPage.harvestLock() : tab == ORE_ORDERS ? OreOrderPage.locked() : null);
         }
     }
 }

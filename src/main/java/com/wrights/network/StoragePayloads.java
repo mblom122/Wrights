@@ -419,12 +419,12 @@ public final class StoragePayloads {
      * @param action what to do; see the constants
      * @param index  the rule's place in the list, for all but {@link #ADD} and {@link #NOT_THIS}
      * @param to     where {@link #MOVE} puts the rule
-     * @param rule   the new rule for {@link #ADD}; the item for {@link #NOT_THIS}; the tag for {@link #TO_TAG}
+     * @param rule   the new rule for {@link #ADD}; the item or tag for {@link #NOT_THIS}; the tag for {@link #TO_TAG}
      */
     public record RuleEdit(GlobalPos pos, int action, int index, int to, Optional<ChestFilter.Rule> rule) implements CustomPacketPayload {
         /** A new rule at the bottom. */
         public static final int ADD = 0;
-        /** A "Not" rule for an item at the top. */
+        /** A "Not" rule for an item or an item tag at the top. */
         public static final int NOT_THIS = 1;
         public static final int REMOVE = 2;
         /** "Take" becomes "Not" and back. */
@@ -449,6 +449,10 @@ public final class StoragePayloads {
 
         public static RuleEdit notThis(GlobalPos pos, ResourceLocation item) {
             return new RuleEdit(pos, NOT_THIS, 0, 0, Optional.of(ChestFilter.Rule.not(item)));
+        }
+
+        public static RuleEdit notTag(GlobalPos pos, ResourceLocation tag) {
+            return new RuleEdit(pos, NOT_THIS, 0, 0, Optional.of(ChestFilter.Rule.notTag(tag)));
         }
 
         public static RuleEdit remove(GlobalPos pos, int index) {
@@ -604,7 +608,9 @@ public final class StoragePayloads {
                 buf.writeResourceLocation(row.block());
                 buf.writeVarInt(row.used());
                 buf.writeVarInt(row.slots());
-                buf.writeByte((row.reachable() ? 1 : 0) | (row.digital() ? 2 : 0) | (row.stopped() ? 4 : 0));
+                buf.writeByte((row.reachable() ? 1 : 0) | (row.digital() ? 2 : 0) | (row.stopped() ? 4 : 0) | (row.machine() ? 8 : 0));
+                buf.writeByte(row.color());
+                buf.writeOptional(Optional.ofNullable(row.icon()), (out, item) -> out.writeResourceLocation(item));
             }
             buf.writeVarInt(value.carrying);
             buf.writeVarInt(value.wrights);
@@ -658,7 +664,8 @@ public final class StoragePayloads {
                 int used = buf.readVarInt();
                 int slots = buf.readVarInt();
                 int flags = buf.readByte();
-                rows.add(new StorageBoard.Row(pos, role == null ? ChestRole.STORAGE : role, filter, priority, name, block, used, slots, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0));
+                rows.add(new StorageBoard.Row(pos, role == null ? ChestRole.STORAGE : role, filter, priority, name, block, used, slots, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
+                        buf.readByte(), buf.readOptional(StoragePayloads::readId).orElse(null), (flags & 8) != 0));
             }
             int carrying = buf.readVarInt();
             int wrights = buf.readVarInt();
@@ -712,12 +719,13 @@ public final class StoragePayloads {
     /**
      * One change to a tagged chest from the Storage page.
      *
-     * @param action {@link #PRIORITY} with the new priority, {@link #REMOVE}, or {@link #MODE} with what a storage chest takes
+     * @param action {@link #PRIORITY} with the new priority, {@link #REMOVE}, {@link #MODE} with what a storage chest takes, or {@link #ROLE} with the new role
      */
     public record PageSet(GlobalPos pos, int action, int value) implements CustomPacketPayload {
         public static final int PRIORITY = 0;
         public static final int REMOVE = 1;
         public static final int MODE = 2;
+        public static final int ROLE = 3;
         public static final Type<PageSet> TYPE = new Type<>(id("storage_page_set"));
         public static final StreamCodec<FriendlyByteBuf, PageSet> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
@@ -729,6 +737,16 @@ public final class StoragePayloads {
 
         public static PageSet mode(GlobalPos pos, ChestFilter.Mode mode) {
             return new PageSet(pos, MODE, mode.ordinal());
+        }
+
+        public static PageSet role(GlobalPos pos, ChestRole role) {
+            return new PageSet(pos, ROLE, role.ordinal());
+        }
+
+        /** The new role, for {@link #ROLE}, or null when there is none like it. */
+        @javax.annotation.Nullable
+        public ChestRole role() {
+            return roleOf(value);
         }
 
         /** What a storage chest is asked to take, for {@link #MODE}. */
@@ -743,21 +761,107 @@ public final class StoragePayloads {
     }
 
     /**
-     * One change to how a placed port uses its owner's digital storage network.
+     * One change to how the player's wrights use their digital storage network. It is one switch for all their ports.
      *
+     * @param port   the placed port whose net is shown, or null for the personal net
      * @param action {@link #SWITCH} with 1 for on and 0 for off, or {@link #PRIORITY} with the new priority
      */
-    public record PageDigital(GlobalPos port, int action, int value) implements CustomPacketPayload {
+    public record PageDigital(@javax.annotation.Nullable GlobalPos port, int action, int value) implements CustomPacketPayload {
         public static final int SWITCH = 0;
         public static final int PRIORITY = 1;
         public static final Type<PageDigital> TYPE = new Type<>(id("storage_page_digital"));
         public static final StreamCodec<FriendlyByteBuf, PageDigital> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
-                    buf.writeGlobalPos(value.port);
+                    buf.writeOptional(Optional.ofNullable(value.port), (out, at) -> out.writeGlobalPos(at));
                     buf.writeByte(value.action);
                     buf.writeVarInt(value.value);
                 },
-                buf -> new PageDigital(buf.readGlobalPos(), buf.readByte(), buf.readVarInt()));
+                buf -> new PageDigital(buf.readOptional(in -> in.readGlobalPos()).orElse(null), buf.readByte(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Asks how many chests the player has and how many things are wrong with them. */
+    public record CountAsk() implements CustomPacketPayload {
+        public static final Type<CountAsk> TYPE = new Type<>(id("storage_count_ask"));
+        public static final StreamCodec<FriendlyByteBuf, CountAsk> STREAM_CODEC = StreamCodec.unit(new CountAsk());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record CountView(StorageBoard.Counts counts) implements CustomPacketPayload {
+        public static final Type<CountView> TYPE = new Type<>(id("storage_counts"));
+        public static final StreamCodec<FriendlyByteBuf, CountView> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeVarInt(value.counts.nets());
+                    buf.writeVarInt(value.counts.problems());
+                    buf.writeBoolean(value.counts.digitalOut());
+                    buf.writeCollection(value.counts.roles(), FriendlyByteBuf::writeVarInt);
+                },
+                buf -> new CountView(new StorageBoard.Counts(buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readList(FriendlyByteBuf::readVarInt))));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Asks for what the player's own digital storage network holds, one page of kinds at a time. The first page reads the
+     * network, once; the others come out of what was read then.
+     */
+    public record DigitalAsk(int page) implements CustomPacketPayload {
+        public static final Type<DigitalAsk> TYPE = new Type<>(id("storage_digital_ask"));
+        public static final StreamCodec<FriendlyByteBuf, DigitalAsk> STREAM_CODEC = StreamCodec.of((buf, value) -> buf.writeVarInt(value.page),
+                buf -> new DigitalAsk(Math.max(0, buf.readVarInt())));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * One page of what the player's digital storage network holds.
+     *
+     * @param stamp which reading of the network it is from. Pages of two readings do not go together
+     */
+    public record DigitalView(int stamp, com.wrights.logistics.DigitalItems.State state, int page, int pages, List<StorageBoard.Total> totals) implements CustomPacketPayload {
+        public static final Type<DigitalView> TYPE = new Type<>(id("storage_digital_view"));
+        public static final StreamCodec<FriendlyByteBuf, DigitalView> STREAM_CODEC = StreamCodec.of(
+                (buf, value) -> {
+                    buf.writeVarInt(value.stamp);
+                    buf.writeEnum(value.state);
+                    buf.writeVarInt(value.page);
+                    buf.writeVarInt(value.pages);
+                    buf.writeVarInt(value.totals.size());
+                    for (StorageBoard.Total total : value.totals) {
+                        buf.writeResourceLocation(total.item());
+                        buf.writeVarLong(total.count());
+                    }
+                },
+                buf -> {
+                    int stamp = buf.readVarInt();
+                    com.wrights.logistics.DigitalItems.State state = buf.readEnum(com.wrights.logistics.DigitalItems.State.class);
+                    int page = buf.readVarInt();
+                    int pages = buf.readVarInt();
+                    int count = Math.min(StorageBoard.TOTALS_PER_PAGE, buf.readVarInt());
+                    List<StorageBoard.Total> totals = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        totals.add(new StorageBoard.Total(readId(buf), buf.readVarLong()));
+                    }
+                    return new DigitalView(stamp, state, page, pages, totals);
+                });
+
+        public DigitalView {
+            totals = List.copyOf(totals.subList(0, Math.min(StorageBoard.TOTALS_PER_PAGE, totals.size())));
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

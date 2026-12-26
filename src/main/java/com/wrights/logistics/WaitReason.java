@@ -34,7 +34,9 @@ public enum WaitReason {
     /** The only chest that holds or takes the item is in a chunk that is not loaded. Names the item. */
     NOT_LOADED("not_loaded", true),
     /** The wrights that are free are set to other work than carrying. */
-    OTHER_WORK("other_work", true);
+    OTHER_WORK("other_work", true),
+    /** A machine that did not hold what it was given. Wrights leave it alone until it is tagged again. */
+    STOPPED("stopped", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;

@@ -53,6 +53,11 @@ public final class StorageLedger extends SavedData {
     /** Placed ports whose owner lets hauling use their digital storage network, and how. */
     private final Map<GlobalPos, DigitalMember> digital = new HashMap<>();
     /**
+     * How each player's digital storage network is used, by player. A player has one network and one switch for it, on
+     * the Storage page, and a port they place later starts with it. What each port has is kept beside it.
+     */
+    private final Map<UUID, DigitalMember> digitalOwners = new LinkedHashMap<>();
+    /**
      * What wrights brought home because no chest took it, by port. Saved with the world, so it stays while the
      * port's chunk is not loaded and over a stop of the server, and it is never an item lying in the world.
      */
@@ -99,6 +104,19 @@ public final class StorageLedger extends SavedData {
             GlobalPos port = ChestTag.readPos(digital.getCompound(i), "port");
             if (port != null) {
                 ledger.digital.put(port, DigitalMember.load(digital.getCompound(i)));
+            }
+        }
+        ListTag owners = tag.getList("digitalOwners", Tag.TAG_COMPOUND);
+        for (int i = 0; i < owners.size(); i++) {
+            DigitalMember member = DigitalMember.load(owners.getCompound(i));
+            if (member.owner() != null) {
+                ledger.digitalOwners.put(member.owner(), member);
+            }
+        }
+        // A world from when each port had a switch of its own: the player's is on when one of them was.
+        for (DigitalMember member : ledger.digital.values()) {
+            if (member.owner() != null && !tag.contains("digitalOwners")) {
+                ledger.digitalOwners.merge(member.owner(), member, (one, other) -> one.on() ? one : other);
             }
         }
         ListTag stops = tag.getList("stopped", Tag.TAG_COMPOUND);
@@ -188,6 +206,9 @@ public final class StorageLedger extends SavedData {
             networks.add(entry);
         });
         tag.put("digital", networks);
+        ListTag owners = new ListTag();
+        digitalOwners.values().forEach(member -> owners.add(member.save()));
+        tag.put("digitalOwners", owners);
         ListTag waiting = new ListTag();
         Set<GlobalPos> holding = new java.util.LinkedHashSet<>(held.keySet());
         holding.addAll(heldUnread.keySet());
@@ -392,6 +413,10 @@ public final class StorageLedger extends SavedData {
     /** Machines that did not hold what they were given. They are not fed until they are tagged anew. */
     private final java.util.Set<GlobalPos> stopped = new java.util.LinkedHashSet<>();
 
+    public java.util.Set<GlobalPos> stopped() {
+        return java.util.Collections.unmodifiableSet(stopped);
+    }
+
     public boolean stopped(GlobalPos machine) {
         return stopped.contains(machine);
     }
@@ -511,6 +536,24 @@ public final class StorageLedger extends SavedData {
 
     public void setDigital(GlobalPos port, DigitalMember member) {
         digital.put(port, member);
+        changed();
+    }
+
+    /** How that port of this player's uses their network: as it was set there, or as the player has it when nothing was. */
+    public DigitalMember digital(GlobalPos port, @Nullable UUID owner) {
+        DigitalMember here = digital(port);
+        return owner == null || owner.equals(here.owner()) ? here : digital(owner);
+    }
+
+    /** How the player's network is used by the ports they place. Never null; off when they set nothing. */
+    public DigitalMember digital(UUID owner) {
+        return digitalOwners.getOrDefault(owner, DigitalMember.OFF);
+    }
+
+    /** Sets how a player's network is used, for every port of theirs. */
+    public void setDigital(UUID owner, java.util.function.UnaryOperator<DigitalMember> change) {
+        digitalOwners.put(owner, change.apply(digital(owner)));
+        digital.replaceAll((port, member) -> owner.equals(member.owner()) ? change.apply(member) : member);
         changed();
     }
 

@@ -51,10 +51,64 @@ public final class StorageBoards {
 
     public static void reset() {
         WATCHING.clear();
+        DigitalItems.reset();
     }
 
     public static void forget(ServerPlayer player) {
         WATCHING.remove(player.getUUID());
+        DigitalItems.forget(player);
+    }
+
+    /** Tells the player how many chests they have and how many things are wrong. */
+    public static StorageBoard.Counts askCounts(ServerPlayer player) {
+        StorageBoard.Counts counts = counts(player);
+        PacketDistributor.sendToPlayer(player, new StoragePayloads.CountView(counts));
+        return counts;
+    }
+
+    /** All the player's own chests in numbers. */
+    public static StorageBoard.Counts counts(ServerPlayer player) {
+        if (!WrightsConfig.chestSorting() || !StorageEdits.unlocked(player)) {
+            return StorageBoard.Counts.NONE;
+        }
+        UUID id = player.getUUID();
+        StorageLedger ledger = StorageLedger.get(player.server);
+        List<Integer> roles = new ArrayList<>(java.util.Collections.nCopies(ChestRole.values().length, 0));
+        for (ChestTag chest : ledger.ownedBy(id)) {
+            roles.set(chest.role().ordinal(), roles.get(chest.role().ordinal()) + 1);
+        }
+        List<GlobalPos> nets = nets(ledger, player);
+        boolean out = nets.stream().map(port -> home(player.server, port)).anyMatch(home -> home != null && digitalOut(player, ledger, home));
+        int problems = (int) StorageSync.waits(player).stream().filter(wait -> wait.reason().warns()).count() + heldPorts(ledger, player).size() + (out ? 1 : 0);
+        return new StorageBoard.Counts(nets.size() + (own(ledger.net(NetKey.personal(id)), id).isEmpty() ? 0 : 1), problems, out, roles);
+    }
+
+    @javax.annotation.Nullable
+    private static WrightportBlockEntity home(MinecraftServer server, GlobalPos port) {
+        ServerLevel level = server.getLevel(port.dimension());
+        return level != null && level.isLoaded(port.pos()) && level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity home ? home : null;
+    }
+
+    /** Whether the wrights of this port of the player's should carry to the digital storage, and cannot get to it. */
+    private static boolean digitalOut(ServerPlayer player, StorageLedger ledger, WrightportBlockEntity home) {
+        GlobalPos port = GlobalPos.of(home.getLevel().dimension(), home.getBlockPos());
+        DigitalLink link = DigitalStore.link(player.server, player.getUUID());
+        return player.getUUID().equals(home.owner()) && link.bound() && ledger.storage(port).digital() && ledger.digital(port, home.owner()).on()
+                && !DigitalStore.reachable((ServerLevel) home.getLevel(), link);
+    }
+
+    /** The player's ports where something waits because no chest took it, the nearest first. */
+    private static List<GlobalPos> heldPorts(StorageLedger ledger, ServerPlayer player) {
+        List<GlobalPos> ports = new ArrayList<>();
+        for (GlobalPos port : ledger.heldPorts()) {
+            WrightportBlockEntity home = ledger.held(port).isEmpty() ? null : home(player.server, port);
+            if (home != null && player.getUUID().equals(home.owner())) {
+                ports.add(port);
+            }
+        }
+        ports.sort(Comparator.comparing((GlobalPos at) -> !at.dimension().equals(player.level().dimension()))
+                .thenComparingDouble(at -> at.pos().distSqr(player.blockPosition())));
+        return ports;
     }
 
     /** Answers the page: sends the net it asked for. */
@@ -63,6 +117,7 @@ public final class StorageBoards {
         WATCHING.put(player.getUUID(), new Watch(view.port(), view.page()));
         PacketDistributor.sendToPlayer(player, view);
         StorageSync.sendWaits(player, false);
+        askCounts(player);
         return view;
     }
 
@@ -93,8 +148,10 @@ public final class StorageBoards {
         for (ChestTag chest : mine) {
             StorageIndex.Entry seen = StorageIndex.of(chest.pos());
             rows.add(StorageBoard.row(chest, seen, block(server, chest.pos())).inDigital(network != null && DigitalSeen.part(chest.pos(), network, now))
-                    .stopped(ledger.stopped(chest.pos())));
-            seen.counts().forEach((item, count) -> counts.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
+                    .stopped(ledger.stopped(chest.pos())).looks(chest.label().color(), ChestPlates.icon(chest, seen), machine(server, chest.pos())));
+            if (!DigitalItems.counted(player, chest.pos())) {
+                seen.counts().forEach((item, count) -> counts.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
+            }
         }
         List<StorageBoard.Total> totals = StorageBoard.totals(counts);
         int pages = StorageBoard.pages(totals.size());
@@ -126,10 +183,20 @@ public final class StorageBoards {
             }
             DigitalLink link = DigitalStore.link(server, home.owner());
             if (link.bound()) {
-                // What the network holds is not counted here: it can be far more than a page should carry.
-                DigitalMember member = ledger.digital(port.get()).of(id);
+                // What the network holds is not counted here: the page asks for that by itself, see DigitalItems.
+                DigitalMember member = ledger.digital(port.get(), home.owner()).of(id);
                 digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(), DigitalStore.reachable(level, link),
                         ledger.storage(port.get()).digital()));
+            }
+        }
+        if (port.isEmpty()) {
+            // The personal net has no port to carry for it. The switch is the player's own, for all their ports.
+            DigitalLink link = DigitalStore.link(server, id);
+            ServerLevel there = link.bound() ? server.getLevel(link.pos().dimension()) : null;
+            if (link.bound()) {
+                DigitalMember member = ledger.digital(id);
+                digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(),
+                        there != null && DigitalStore.reachable(there, link), true));
             }
         }
         // A port without the storage network ticked shares nothing, whatever ports it works with.
@@ -140,16 +207,8 @@ public final class StorageBoards {
         // so the page says it wherever it was opened from. Each port's is taken on its own.
         Optional<GlobalPos> heldPort = held.isEmpty() ? Optional.empty() : port;
         int heldMore = 0;
-        List<GlobalPos> others = new ArrayList<>();
-        for (GlobalPos other : ledger.heldPorts()) {
-            ServerLevel there = server.getLevel(other.dimension());
-            if (!(port.isPresent() && other.equals(port.get())) && !ledger.held(other).isEmpty() && there != null && there.isLoaded(other.pos())
-                    && there.getBlockEntity(other.pos()) instanceof WrightportBlockEntity theirs && id.equals(theirs.owner())) {
-                others.add(other);
-            }
-        }
-        others.sort(Comparator.comparing((GlobalPos at) -> !at.dimension().equals(player.level().dimension()))
-                .thenComparingDouble(at -> at.pos().distSqr(player.blockPosition())));
+        List<GlobalPos> others = heldPorts(ledger, player);
+        port.ifPresent(others::remove);
         if (held.isEmpty() && !others.isEmpty()) {
             heldPort = Optional.of(others.removeFirst());
             ledger.held(heldPort.get()).forEach(stack -> held.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), (long) stack.getCount(), Long::sum));
@@ -246,10 +305,25 @@ public final class StorageBoards {
         return level == null || !level.isLoaded(pos.pos()) ? UNKNOWN_BLOCK : BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.pos()).getBlock());
     }
 
+    private static boolean machine(MinecraftServer server, GlobalPos pos) {
+        ServerLevel level = server.getLevel(pos.dimension());
+        return level != null && level.isLoaded(pos.pos()) && MachineAccess.is(level, pos.pos());
+    }
+
     // ------------------------------------------------------------------ changes from the page
 
-    /** The player's own tag at {@code pos}, or why they may not change it. */
+    /**
+     * The player's own tag at {@code pos}, or why they may not change it. A chest that stands where they may not use
+     * blocks, as under spawn protection, is not changed either.
+     */
     private static Result mine(ServerPlayer player, GlobalPos pos) {
+        Result found = owned(player, pos);
+        ServerLevel level = found.ok() ? player.server.getLevel(pos.dimension()) : null;
+        return level != null && level.isLoaded(pos.pos()) && !level.mayInteract(player, pos.pos()) ? Result.of(Outcome.NO_ACCESS) : found;
+    }
+
+    /** As {@link #mine}, wherever the chest stands: a player can always take away a tag of their own. */
+    private static Result owned(ServerPlayer player, GlobalPos pos) {
         if (player.isSpectator()) {
             // A spectator may read the page, and change nothing on it.
             return Result.of(Outcome.LOOK_ONLY);
@@ -293,8 +367,9 @@ public final class StorageBoards {
     }
 
     /**
-     * Switches the use of the player's digital storage network on or off for one of their placed ports, or sets
-     * where it stands among the storage chests. Only a port the player owns, and only with a network bound.
+     * Switches the use of the player's digital storage network on or off, or sets where it stands among the storage
+     * chests. It is one network and one switch for all the ports they own; which ports use it at all is ticked in the
+     * hangar and stays as it is. Only from the net of a port the player owns or their personal one, and only with a network bound.
      */
     public static Outcome digital(ServerPlayer player, StoragePayloads.PageDigital ask) {
         Outcome outcome = digitalFor(player, ask.port());
@@ -303,23 +378,28 @@ public final class StorageBoards {
             return outcome;
         }
         StorageLedger ledger = StorageLedger.get(player.server);
-        DigitalMember member = ledger.digital(ask.port());
         UUID id = player.getUUID();
+        java.util.function.UnaryOperator<DigitalMember> change;
         switch (ask.action()) {
-            case StoragePayloads.PageDigital.SWITCH -> ledger.setDigital(ask.port(), member.switched(id, ask.value() != 0));
-            case StoragePayloads.PageDigital.PRIORITY -> ledger.setDigital(ask.port(), member.withPriority(id, ask.value()));
+            case StoragePayloads.PageDigital.SWITCH -> change = member -> member.switched(id, ask.value() != 0);
+            case StoragePayloads.PageDigital.PRIORITY -> change = member -> member.withPriority(id, ask.value());
             default -> {
                 return Outcome.NO_ACCESS;
             }
         }
-        // The net may have something to do now.
+        if (ask.port() != null) {
+            ledger.setDigital(ask.port(), change.apply(ledger.digital(ask.port(), id)));
+        }
+        ledger.setDigital(id, change);
+        // The nets may have something to do now.
         HaulPlanner.wake(player.server, ask.port());
+        nets(ledger, player).forEach(port -> HaulPlanner.wake(player.server, port));
         Watch watch = WATCHING.get(id);
-        PacketDistributor.sendToPlayer(player, view(player, Optional.of(ask.port()), false, watch == null ? 0 : watch.page()));
+        PacketDistributor.sendToPlayer(player, view(player, Optional.ofNullable(ask.port()), false, watch == null ? 0 : watch.page()));
         return Outcome.OK;
     }
 
-    private static Outcome digitalFor(ServerPlayer player, GlobalPos port) {
+    private static Outcome digitalFor(ServerPlayer player, @javax.annotation.Nullable GlobalPos port) {
         if (player.isSpectator()) {
             return Outcome.LOOK_ONLY;
         }
@@ -329,11 +409,11 @@ public final class StorageBoards {
         if (!StorageEdits.unlocked(player)) {
             return Outcome.NEEDS_RESEARCH;
         }
-        ServerLevel level = player.server.getLevel(port.dimension());
-        if (level == null || !level.isLoaded(port.pos()) || !(level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity home)) {
+        WrightportBlockEntity home = port == null ? null : home(player.server, port);
+        if (port != null && home == null) {
             return Outcome.NO_ACCESS;
         }
-        if (!player.getUUID().equals(home.owner())) {
+        if (home != null && !player.getUUID().equals(home.owner())) {
             return Outcome.NOT_YOURS;
         }
         return DigitalStore.link(player.server, player.getUUID()).bound() ? Outcome.OK : Outcome.NO_NETWORK;
@@ -356,7 +436,7 @@ public final class StorageBoards {
     }
 
     public static Result set(ServerPlayer player, StoragePayloads.PageSet ask) {
-        Result found = mine(player, ask.pos());
+        Result found = ask.action() == StoragePayloads.PageSet.REMOVE ? owned(player, ask.pos()) : mine(player, ask.pos());
         if (!found.ok()) {
             return done(player, found);
         }
@@ -373,6 +453,9 @@ public final class StorageBoards {
                 }
                 ledger.remove(tag.pos());
                 return done(player, new Result(Outcome.OK, tag));
+            }
+            case StoragePayloads.PageSet.ROLE -> {
+                return done(player, role(player, tag, ask.role()));
             }
             case StoragePayloads.PageSet.MODE -> {
                 if (tag.role() != ChestRole.STORAGE) {
@@ -395,6 +478,38 @@ public final class StorageBoards {
                 return done(player, Result.of(Outcome.NO_ACCESS));
             }
         }
+    }
+
+    /** Gives one of the player's tagged chests another role, by the same rules as with the controller. It stays in the net it is in. */
+    private static Result role(ServerPlayer player, ChestTag tag, @javax.annotation.Nullable ChestRole role) {
+        ServerLevel level = player.server.getLevel(tag.pos().dimension());
+        if (role == null || level == null || !level.isLoaded(tag.pos().pos())) {
+            return Result.of(role == null ? Outcome.NO_ACCESS : Outcome.NOT_LOADED);
+        }
+        if (role == ChestRole.MACHINE && !com.wrights.research.Research.has(player, StorageEdits.MACHINES)) {
+            return Result.of(Outcome.NEEDS_MACHINES);
+        }
+        if (StorageNets.fixedRole(level, tag.pos().pos())) {
+            return Result.of(Outcome.ROLE_FIXED);
+        }
+        if (ItemAccess.at(level, tag.pos().pos()) == null) {
+            return Result.of(Outcome.NOT_STORAGE);
+        }
+        if (role == ChestRole.MACHINE && !MachineAccess.is(level, tag.pos().pos())) {
+            return Result.of(Outcome.NOT_MACHINE);
+        }
+        if (role == tag.role()) {
+            return new Result(Outcome.OK, tag);
+        }
+        // What the chest was told under its old role is kept with it, unused, for when that role comes back.
+        ChestTag.Settings kept = ChestTag.settings(tag, role, null);
+        StorageLedger ledger = StorageLedger.get(player.server);
+        ledger.put(new ChestTag(tag.pos(), tag.other(), tag.owner(), tag.port(), role, kept.filter(), tag.priority(), tag.name(), false, tag.label(),
+                kept.restRules(), kept.restLines(), tag.fuel()));
+        ledger.resume(tag.pos());
+        // A remembering chest learns what is in it right away.
+        ChestTag seen = StorageIndex.look(player.server, ledger, tag.pos());
+        return new Result(Outcome.OK, seen == null ? ledger.tag(tag.pos()) : seen);
     }
 
     private static List<ResourceLocation> held(GlobalPos pos) {
@@ -476,7 +591,7 @@ public final class StorageBoards {
                 : BuiltInRegistries.ITEM.get(rule.id()) != Items.AIR);
         List<ChestFilter.Rule> next = switch (ask.action()) {
             case StoragePayloads.RuleEdit.ADD -> known ? FilterRules.add(rules, rule) : rules;
-            case StoragePayloads.RuleEdit.NOT_THIS -> known && !rule.tag() ? FilterRules.notThis(rules, rule.id()) : rules;
+            case StoragePayloads.RuleEdit.NOT_THIS -> known ? FilterRules.notThis(rules, new ChestFilter.Rule(false, rule.tag(), rule.id())) : rules;
             case StoragePayloads.RuleEdit.REMOVE -> FilterRules.remove(rules, ask.index());
             case StoragePayloads.RuleEdit.FLIP -> FilterRules.flip(rules, ask.index());
             case StoragePayloads.RuleEdit.MOVE -> FilterRules.move(rules, ask.index(), ask.to());

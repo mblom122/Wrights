@@ -35,6 +35,7 @@ final class MainMenu {
     /** Another world, so nothing was left there. */
     static void forget() {
         last = null;
+        StorageTool.forget();
     }
 
     static void atFront() {
@@ -42,7 +43,7 @@ final class MainMenu {
     }
 
     private static FrontPage frontPage() {
-        return new FrontPage(FrontPage::look, HoldMenuTree::build, () -> Integer.bitCount(LearnState.news(MainMenu::lock)), MainMenu::open);
+        return new FrontPage(FrontPage::look, () -> FrontPage.pads(HoldMenuTree.build(), StorageTool.allowed() || com.wrights.WrightsConfig.allowScan()), () -> Integer.bitCount(LearnState.news(MainMenu::lock)), MainMenu::open);
     }
 
     /** Why the player cannot take that lesson yet, or null. */
@@ -139,6 +140,7 @@ final class MainMenu {
             case "ore_map" -> OreMapPage.locked() == null ? OreMapPage.live(null) : null;
             case "ore_orders" -> OreOrderPage.locked() == null ? OreOrdersPage.live() : null;
             case "routines" -> RoutinesPage.live();
+            case "logistics" -> StorageTool.lockedKey() == null ? LogisticsPage.live() : null;
             case "harvest" -> HarvestListPage.live();
             case "harvest_tool" -> RoutineTabs.harvestTool();
             case "settings" -> settings();
