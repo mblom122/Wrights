@@ -92,7 +92,8 @@ public final class BlueprintNetwork {
         // 34: The menu can open the screen of a port the player carries.
         // 35: Storage has a page of its own: chests are sent with their label, counted for the front page, and the digital storage's items come in pages.
         // 36: Routes between chests, what goes on by itself paused and who does it, and a chest that waits because of that.
-        PayloadRegistrar registrar = event.registrar("36");
+        // 37: Seven messages that no screen sent any more are gone.
+        PayloadRegistrar registrar = event.registrar("37");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -156,7 +157,6 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.MineOresStop.TYPE, BlueprintPayloads.MineOresStop.STREAM_CODEC, BlueprintNetwork::mineOresStop);
         change(registrar, BlueprintPayloads.ShapePlace.TYPE, BlueprintPayloads.ShapePlace.STREAM_CODEC, BlueprintNetwork::shapePlace);
         change(registrar, BlueprintPayloads.PlaceCells.TYPE, BlueprintPayloads.PlaceCells.STREAM_CODEC, BlueprintNetwork::placeCells);
-        change(registrar, BlueprintPayloads.StopJob.TYPE, BlueprintPayloads.StopJob.STREAM_CODEC, BlueprintNetwork::stop);
         change(registrar, BlueprintPayloads.SaveSession.TYPE, BlueprintPayloads.SaveSession.STREAM_CODEC, BlueprintNetwork::saveSession);
         change(registrar, BlueprintPayloads.JobControl.TYPE, BlueprintPayloads.JobControl.STREAM_CODEC, BlueprintNetwork::control,
                 ask -> ask.action() != BlueprintPayloads.JobControl.VISIT);
@@ -178,9 +178,7 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.SetJobQuota.TYPE, BlueprintPayloads.SetJobQuota.STREAM_CODEC, BlueprintNetwork::jobQuota);
         change(registrar, BlueprintPayloads.MoveDrone.TYPE, BlueprintPayloads.MoveDrone.STREAM_CODEC, BlueprintNetwork::moveDrone);
         registrar.playToServer(BlueprintPayloads.VisitWright.TYPE, BlueprintPayloads.VisitWright.STREAM_CODEC, BlueprintNetwork::visitWright);
-        change(registrar, BlueprintPayloads.HangarEdit.TYPE, BlueprintPayloads.HangarEdit.STREAM_CODEC, BlueprintNetwork::hangar);
         change(registrar, BlueprintPayloads.HangarBatch.TYPE, BlueprintPayloads.HangarBatch.STREAM_CODEC, BlueprintNetwork::hangarBatch);
-        change(registrar, BlueprintPayloads.PortEdit.TYPE, BlueprintPayloads.PortEdit.STREAM_CODEC, BlueprintNetwork::portEdit);
         change(registrar, BlueprintPayloads.PortBatch.TYPE, BlueprintPayloads.PortBatch.STREAM_CODEC, BlueprintNetwork::portBatch);
         registrar.playToServer(BlueprintPayloads.PortHold.TYPE, BlueprintPayloads.PortHold.STREAM_CODEC, BlueprintNetwork::portHold);
         change(registrar, BlueprintPayloads.PortItemClick.TYPE, BlueprintPayloads.PortItemClick.STREAM_CODEC, BlueprintNetwork::portItemClick);
@@ -205,10 +203,7 @@ public final class BlueprintNetwork {
                 (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.StorageEdits.setPriority((ServerPlayer) context.player(), payload)));
         registrar.playToServer(BlueprintPayloads.PlacedSwarmAsk.TYPE, BlueprintPayloads.PlacedSwarmAsk.STREAM_CODEC, BlueprintNetwork::placedSwarmAsk);
         registrar.playToServer(BlueprintPayloads.PlacedVisit.TYPE, BlueprintPayloads.PlacedVisit.STREAM_CODEC, BlueprintNetwork::placedVisit);
-        change(registrar, BlueprintPayloads.PlacedEdit.TYPE, BlueprintPayloads.PlacedEdit.STREAM_CODEC, BlueprintNetwork::placedEdit);
-        change(registrar, BlueprintPayloads.PlacedBatch.TYPE, BlueprintPayloads.PlacedBatch.STREAM_CODEC, BlueprintNetwork::placedBatch);
         change(registrar, BlueprintPayloads.RenameWrightport.TYPE, BlueprintPayloads.RenameWrightport.STREAM_CODEC, BlueprintNetwork::renameWrightport);
-        change(registrar, BlueprintPayloads.RenameWright.TYPE, BlueprintPayloads.RenameWright.STREAM_CODEC, BlueprintNetwork::renameWright);
         change(registrar, BlueprintPayloads.BindSupply.TYPE, BlueprintPayloads.BindSupply.STREAM_CODEC, BlueprintNetwork::bindSupply);
         registrar.playToServer(BlueprintPayloads.VisitSupply.TYPE, BlueprintPayloads.VisitSupply.STREAM_CODEC, BlueprintNetwork::visitSupply);
         change(registrar, BlueprintPayloads.BindPortChest.TYPE, BlueprintPayloads.BindPortChest.STREAM_CODEC, BlueprintNetwork::bindPortChest);
@@ -219,7 +214,6 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.EditCell.TYPE, BlueprintPayloads.EditCell.STREAM_CODEC, BlueprintNetwork::editCell);
         change(registrar, BlueprintPayloads.EditLayer.TYPE, BlueprintPayloads.EditLayer.STREAM_CODEC, BlueprintNetwork::editLayer);
         change(registrar, BlueprintPayloads.TransformBlueprint.TYPE, BlueprintPayloads.TransformBlueprint.STREAM_CODEC, BlueprintNetwork::transform);
-        change(registrar, BlueprintPayloads.RecaptureBlueprint.TYPE, BlueprintPayloads.RecaptureBlueprint.STREAM_CODEC, BlueprintNetwork::recapture);
         registrar.playToServer(BlueprintPayloads.RequestBlueprintItems.TYPE, BlueprintPayloads.RequestBlueprintItems.STREAM_CODEC, BlueprintNetwork::requestBlueprintItems);
         registrar.playToServer(BlueprintPayloads.RequestSlipLibrary.TYPE, BlueprintPayloads.RequestSlipLibrary.STREAM_CODEC, BlueprintNetwork::requestSlipLibrary);
         change(registrar, BlueprintPayloads.WriteBlueprintItem.TYPE, BlueprintPayloads.WriteBlueprintItem.STREAM_CODEC, BlueprintNetwork::writeBlueprintItem);
@@ -662,19 +656,6 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> BlueprintActions.transform(player, payload.id(), payload.operation()));
     }
 
-    private static void recapture(BlueprintPayloads.RecaptureBlueprint payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> BlueprintActions.recapture(player, payload.id()));
-    }
-
-    private static void stop(BlueprintPayloads.StopJob payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> {
-            BlueprintActions.stop(player);
-            syncJobs(player);
-        });
-    }
-
     private static void saveSession(BlueprintPayloads.SaveSession payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> BlueprintActions.saveSession(player, payload.placeFluids(), payload.voidBlocks(), payload.voidFluids(), payload.voidNbt(), payload.placeNbt(), payload.placeSettings(), payload.placeAll()));
@@ -818,11 +799,6 @@ public final class BlueprintNetwork {
         });
     }
 
-    private static void portEdit(BlueprintPayloads.PortEdit payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.drone.HangarOps.editPort(player, payload.kind(), payload.index(), payload.action(), payload.unit()));
-    }
-
     private static void portBatch(BlueprintPayloads.PortBatch payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.drone.HangarOps.batchPort(player, payload.kind(), payload.index(), payload.action(), payload.value(), payload.units()));
@@ -958,36 +934,9 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> com.wrights.drone.PlacedPortManage.visit(player, payload.dimension(), payload.pos()));
     }
 
-    private static void placedEdit(BlueprintPayloads.PlacedEdit payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.drone.PlacedPortManage.edit(player, payload.dimension(), payload.pos(), payload.action(), payload.unit()));
-    }
-
-    private static void placedBatch(BlueprintPayloads.PlacedBatch payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> com.wrights.drone.PlacedPortManage.batch(player, payload.dimension(), payload.pos(), payload.action(), payload.value(), payload.units()));
-    }
-
     private static void renameWrightport(BlueprintPayloads.RenameWrightport payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.drone.PlacedPortManage.rename(player, payload.dimension(), payload.pos(), payload.name()));
-    }
-
-    private static void renameWright(BlueprintPayloads.RenameWright payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> {
-            if (payload.mode() == 1) {
-                com.wrights.drone.HangarOps.renamePort(player, payload.kind(), payload.port(), payload.unit(), payload.name());
-                return;
-            }
-            if (payload.mode() == 2) {
-                com.wrights.drone.PlacedPortManage.renameUnit(player, payload.dimension(), payload.pos(), payload.unit(), payload.name());
-                return;
-            }
-            if (player.containerMenu instanceof com.wrights.menu.WrightportMenu menu && menu.pos().equals(payload.pos())) {
-                com.wrights.drone.WrightportOps.rename(player, menu, payload.unit(), payload.name());
-            }
-        });
     }
 
     private static void clientPortGlow(BlueprintPayloads.PortGlow payload, IPayloadContext context) {
@@ -1009,15 +958,6 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyPlacedSwarm(payload.dimension(), payload.pos(), payload.missing(), payload.swarm()));
-    }
-
-    private static void hangar(BlueprintPayloads.HangarEdit payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> {
-            if (player.containerMenu instanceof com.wrights.menu.WrightportMenu menu && menu.pos().equals(payload.pos())) {
-                com.wrights.drone.WrightportOps.apply(player, menu, payload.action(), payload.index());
-            }
-        });
     }
 
     private static void bindSupply(BlueprintPayloads.BindSupply payload, IPayloadContext context) {

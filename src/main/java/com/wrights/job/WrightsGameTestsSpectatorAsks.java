@@ -267,11 +267,6 @@ public final class WrightsGameTestsSpectatorAsks {
     }
 
     @GameTest(template = "test_empty")
-    public static void aSpectatorStopsNoJobs(GameTestHelper helper) {
-        refused(helper, desk -> MineLaunch.mine(desk.player(), dig(desk)), desk -> new BlueprintPayloads.StopJob(), desk -> desk.open().isEmpty());
-    }
-
-    @GameTest(template = "test_empty")
     public static void aSpectatorPausesNoJob(GameTestHelper helper) {
         refused(helper, desk -> MineLaunch.mine(desk.player(), dig(desk)),
                 desk -> new BlueprintPayloads.JobControl(desk.open().getFirst().id(), BlueprintPayloads.JobControl.PAUSE), desk -> desk.open().getFirst().paused());
@@ -329,12 +324,6 @@ public final class WrightsGameTestsSpectatorAsks {
     @GameTest(template = "test_empty")
     public static void aSpectatorOpensNoEditor(GameTestHelper helper) {
         refused(helper, desk -> { }, desk -> new BlueprintPayloads.BeginEdit(desk.blueprint().id()), desk -> BlueprintSessions.get(desk.player()).editBaseline() != null);
-    }
-
-    @GameTest(template = "test_empty")
-    public static void aSpectatorCapturesNoBlueprintAgain(GameTestHelper helper) {
-        refused(helper, desk -> { }, desk -> new BlueprintPayloads.RecaptureBlueprint(desk.blueprint().id()),
-                desk -> BlueprintSessions.get(desk.player()).mode() == BlueprintSessions.Mode.CAPTURE);
     }
 
     @GameTest(template = "test_empty")

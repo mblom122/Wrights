@@ -925,43 +925,6 @@ public final class BlueprintActions {
         return true;
     }
 
-    public static void recapture(ServerPlayer player, java.util.UUID id) {
-        if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowEdit())
-                || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
-            return;
-        }
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        Schematic schematic = stored(player, id);
-        if (schematic == null) {
-            Messages.actionBar(player, "message.wrights.blueprint_missing");
-            BlueprintNetwork.syncLibrary(player);
-            return;
-        }
-        if (library.schematic(id).isPresent() && library.isInUse(id)) {
-            Messages.actionBar(player, "message.wrights.blueprint_in_use");
-            return;
-        }
-        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
-        session.startCapture(player.level().dimension(), schematic.name());
-        session.setEditingId(id);
-        session.setName(schematic.name());
-        boolean samePlace = schematic.hasSource()
-                && schematic.sourceDimension().equals(player.level().dimension().location().toString());
-        if (samePlace) {
-            session.setCornerA(schematic.sourceMin());
-            session.setCornerB(schematic.sourceMax());
-            if (!BoxEdits.fits(schematic.sourceMin(), schematic.sourceMax())) {
-                session.setCornerA(null);
-                session.setCornerB(null);
-                Messages.actionBar(player, "message.wrights.too_big", WrightsConfig.MAX_AXIS.getAsInt(), WrightsConfig.MAX_BLOCKS.getAsInt());
-            }
-        } else if (schematic.hasSource()) {
-            Messages.actionBar(player, "message.wrights.edit_other_dimension");
-        }
-        // First-corner tip lives on the controller HUD help tooltip — no action-bar duplicate.
-        BlueprintNetwork.syncCapture(player);
-    }
-
     public static void setAnchor(ServerPlayer player, java.util.UUID id, int x, int y, int z) {
         Schematic schematic = editable(player, id, true);
         if (schematic == null) {
@@ -1287,14 +1250,6 @@ public final class BlueprintActions {
         }
         BlueprintNetwork.preview(player, schematic, true, false);
         BlueprintNetwork.syncSupply(player);
-    }
-
-    public static void stop(ServerPlayer player) {
-        if (!requireTool(player)) {
-            return;
-        }
-        JobManager.cancel(player, true);
-        BlueprintNetwork.syncLibrary(player);
     }
 
     public static void launch(ServerPlayer player, java.util.UUID id, BlockPos anchorPoint, int sizeX, int sizeY, int sizeZ, int pivotX, int pivotY, int pivotZ) {

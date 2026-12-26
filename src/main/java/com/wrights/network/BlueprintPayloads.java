@@ -1417,39 +1417,6 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record HangarEdit(BlockPos pos, int action, int index) implements CustomPacketPayload {
-        public static final Type<HangarEdit> TYPE = payloadType("hangar_edit");
-        public static final StreamCodec<RegistryFriendlyByteBuf, HangarEdit> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> {
-                    buf.writeBlockPos(value.pos);
-                    buf.writeByte(value.action);
-                    buf.writeVarInt(value.index);
-                },
-                buf -> new HangarEdit(buf.readBlockPos(), buf.readByte(), buf.readVarInt()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    public record PortEdit(int kind, int index, int action, int unit) implements CustomPacketPayload {
-        public static final Type<PortEdit> TYPE = payloadType("port_edit");
-        public static final StreamCodec<RegistryFriendlyByteBuf, PortEdit> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> {
-                    buf.writeByte(value.kind);
-                    buf.writeVarInt(value.index);
-                    buf.writeByte(value.action);
-                    buf.writeVarInt(value.unit);
-                },
-                buf -> new PortEdit(buf.readByte(), buf.readVarInt(), buf.readByte(), buf.readVarInt()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     public record PortBatch(int kind, int index, int action, int value, int[] units) implements CustomPacketPayload {
         public static final Type<PortBatch> TYPE = payloadType("port_batch");
         public static final StreamCodec<RegistryFriendlyByteBuf, PortBatch> STREAM_CODEC = StreamCodec.of(
@@ -1613,27 +1580,6 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** mode 0 is the open wrightport block, 1 a carried personal port, 2 a placed port from Manage. */
-    public record RenameWright(int mode, String dimension, BlockPos pos, int kind, int port, int unit, String name) implements CustomPacketPayload {
-        public static final Type<RenameWright> TYPE = payloadType("rename_wright");
-        public static final StreamCodec<RegistryFriendlyByteBuf, RenameWright> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> {
-                    buf.writeByte(value.mode);
-                    buf.writeUtf(value.dimension == null ? "" : value.dimension);
-                    buf.writeBlockPos(value.pos == null ? BlockPos.ZERO : value.pos);
-                    buf.writeByte(value.kind);
-                    buf.writeVarInt(value.port);
-                    buf.writeVarInt(value.unit);
-                    buf.writeUtf(value.name == null ? "" : value.name, 32);
-                },
-                buf -> new RenameWright(buf.readByte(), buf.readUtf(), buf.readBlockPos(), buf.readByte(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(32)));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     public record PlacedPortsAsk() implements CustomPacketPayload {
         public static final Type<PlacedPortsAsk> TYPE = payloadType("placed_ports_ask");
         public static final StreamCodec<RegistryFriendlyByteBuf, PlacedPortsAsk> STREAM_CODEC = empty(new PlacedPortsAsk());
@@ -1712,59 +1658,6 @@ public final class BlueprintPayloads {
                     buf.writeBlockPos(value.pos);
                 },
                 buf -> new PlacedVisit(buf.readUtf(), buf.readBlockPos()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    public record PlacedEdit(String dimension, BlockPos pos, int action, int unit) implements CustomPacketPayload {
-        public static final Type<PlacedEdit> TYPE = payloadType("placed_edit");
-        public static final StreamCodec<RegistryFriendlyByteBuf, PlacedEdit> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> {
-                    buf.writeUtf(value.dimension);
-                    buf.writeBlockPos(value.pos);
-                    buf.writeByte(value.action);
-                    buf.writeVarInt(value.unit);
-                },
-                buf -> new PlacedEdit(buf.readUtf(), buf.readBlockPos(), buf.readByte(), buf.readVarInt()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    public record PlacedBatch(String dimension, BlockPos pos, int action, int value, int[] units) implements CustomPacketPayload {
-        public static final Type<PlacedBatch> TYPE = payloadType("placed_batch");
-        public static final StreamCodec<RegistryFriendlyByteBuf, PlacedBatch> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> {
-                    buf.writeUtf(value.dimension);
-                    buf.writeBlockPos(value.pos);
-                    buf.writeByte(value.action);
-                    buf.writeVarInt(value.value);
-                    int[] units = value.units == null ? new int[0] : value.units;
-                    buf.writeVarInt(units.length);
-                    for (int unit : units) {
-                        buf.writeVarInt(unit);
-                    }
-                },
-                buf -> {
-                    String dimension = buf.readUtf();
-                    BlockPos pos = buf.readBlockPos();
-                    int action = buf.readByte();
-                    int value = buf.readVarInt();
-                    int count = buf.readVarInt();
-                    if (count < 0 || count > 1024) {
-                        throw new IllegalArgumentException("port");
-                    }
-                    int[] units = new int[count];
-                    for (int i = 0; i < count; i++) {
-                        units[i] = buf.readVarInt();
-                    }
-                    return new PlacedBatch(dimension, pos, action, value, units);
-                });
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -1884,18 +1777,6 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record RecaptureBlueprint(UUID id) implements CustomPacketPayload {
-        public static final Type<RecaptureBlueprint> TYPE = payloadType("recapture_blueprint");
-        public static final StreamCodec<RegistryFriendlyByteBuf, RecaptureBlueprint> STREAM_CODEC = StreamCodec.of(
-                (buf, value) -> buf.writeUUID(value.id),
-                buf -> new RecaptureBlueprint(buf.readUUID()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     public record CapturePick(BlockPos pos, int action) implements CustomPacketPayload {
         public static final int CORNER = 0;
         public static final int SECOND = 1;
@@ -1908,16 +1789,6 @@ public final class BlueprintPayloads {
                     buf.writeByte(value.action);
                 },
                 buf -> new CapturePick(buf.readBlockPos(), buf.readByte()));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    public record StopJob() implements CustomPacketPayload {
-        public static final Type<StopJob> TYPE = payloadType("stop_job");
-        public static final StreamCodec<RegistryFriendlyByteBuf, StopJob> STREAM_CODEC = empty(new StopJob());
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

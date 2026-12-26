@@ -239,19 +239,19 @@ public final class WrightsGameTestsSpectator {
             String dimension = helper.getLevel().dimension().location().toString();
             try {
                 guest.click(helper, AT);
-                guest.send(new BlueprintPayloads.RenameWright(0, dimension, at, 0, 0, 0, "Bolt"));
+                CraftDeliveries.Hangar home = CraftDeliveries.Hangar.placed(guest.player().getUUID(), helper.getLevel().dimension(), at);
+                UUID wright = port.swarm().units().getFirst().id();
+                guest.send(new UpgradePayloads.WrightName(home, wright, "Bolt"));
                 helper.assertTrue(port.swarm().equals(before) != may, mode + " named a wright: " + !port.swarm().equals(before));
                 helper.assertTrue((port.owner() != null) == may, mode + " owns the port: " + port.owner());
 
                 port.assignOwner(guest.player().getUUID(), "Guest");
-                CraftDeliveries.Hangar home = CraftDeliveries.Hangar.placed(guest.player().getUUID(), helper.getLevel().dimension(), at);
-                UUID wright = port.swarm().units().getFirst().id();
                 guest.send(new BlueprintPayloads.RenameWrightport(dimension, at, "Tower"));
                 guest.send(new UpgradePayloads.WrightName(home, wright, "Nut"));
                 helper.assertTrue(port.label().equals("Tower") == may, mode + " named the port: " + port.label());
                 helper.assertTrue("Nut".equals(port.swarm().units().getFirst().name()) == may, mode + " named a wright from a list");
 
-                guest.send(new BlueprintPayloads.HangarEdit(at, HangarOps.TAKE, 0));
+                guest.send(new UpgradePayloads.WrightAct(home, wright, HangarOps.TAKE));
                 helper.assertTrue(port.swarm().units().isEmpty() == may, mode + " took a wright: " + port.swarm().units().size() + " left");
                 boolean has = guest.player().getInventory().contains(stack -> stack.getItem() instanceof WrightItem);
                 helper.assertTrue(has == may, mode + " has a wright: " + has);
