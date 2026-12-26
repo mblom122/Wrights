@@ -750,6 +750,10 @@ public final class BuildJob {
     boolean onlyHeld;
     /** The boxes a harvest looks after, each with its lowest corner first. */
     private final List<int[]> harvestAreas = new ArrayList<>();
+    /** What the player calls a harvest. */
+    private String harvestName = "";
+    /** Its area was picked from corner to corner, so a block picked beside it does not become part of it. */
+    private boolean harvestCorners;
     /** Server tick of the next look. Not saved, so a harvest looks as soon as the world is open again. */
     private int harvestLook;
     /** Where the crystals of a harvest can stand. Found again after a restart. */
@@ -812,6 +816,23 @@ public final class BuildJob {
 
     List<int[]> harvestAreas() {
         return harvestAreas;
+    }
+
+    /** Nothing for one from before harvests had names. */
+    public String harvestName() {
+        return harvestName;
+    }
+
+    void setHarvestName(String name) {
+        this.harvestName = name;
+    }
+
+    boolean harvestCorners() {
+        return harvestCorners;
+    }
+
+    void setHarvestCorners(boolean corners) {
+        this.harvestCorners = corners;
     }
 
     /** The box around all a harvest looks after. Only while it rests: the crystals on its list are counted from the corner. */
@@ -1912,6 +1933,8 @@ public final class BuildJob {
                 ListTag areas = new ListTag();
                 harvestAreas.forEach(area -> areas.add(new net.minecraft.nbt.IntArrayTag(area)));
                 tag.put("harvestAreas", areas);
+                tag.putString("harvestName", harvestName);
+                tag.putBoolean("harvestCorners", harvestCorners);
             }
             if (mineTool != null && !mineTool.isEmpty() && registries != null) {
                 tag.put("mineTool", mineTool.save(registries));
@@ -2137,6 +2160,8 @@ public final class BuildJob {
         job.mineFirst = Math.max(0, tag.getInt("mineFirst"));
         job.harvestCrew = Math.max(0, tag.getInt("harvestCrew"));
         job.harvested = Math.max(0, tag.getInt("harvested"));
+        job.harvestName = tag.getString("harvestName");
+        job.harvestCorners = tag.getBoolean("harvestCorners");
         for (Tag area : tag.getList("harvestAreas", Tag.TAG_INT_ARRAY)) {
             int[] box = ((net.minecraft.nbt.IntArrayTag) area).getAsIntArray();
             if (box.length == 6) {

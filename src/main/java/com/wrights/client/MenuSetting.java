@@ -44,6 +44,11 @@ interface MenuSetting {
             this(new MenuNumber(id, labelKey, tipKey, min, max, value, set));
         }
 
+        /** Says something else than the number itself. */
+        Number says(java.util.function.IntFunction<Component> shown) {
+            return new Number(new MenuNumber(number.id(), number.labelKey(), number.tipKey(), number.min(), number.max(), number.value(), number.set(), shown));
+        }
+
         @Override
         public int height(int w) {
             return MenuParts.NUMBER_H;

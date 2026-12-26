@@ -145,7 +145,7 @@ public final class JobManager {
             for (java.util.UUID owner : owners) {
                 net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(owner);
                 if (player != null) {
-                    com.wrights.network.BlueprintNetwork.syncJobs(player);
+                    com.wrights.network.BlueprintNetwork.syncJobs(player, false);
                 }
             }
         }

@@ -49,10 +49,12 @@ public final class HarvestJobs {
     public static final TagKey<Block> CLUSTERS = tag("crystal_clusters");
     /** What crystals grow on. A harvest never takes it, and only starts where there is some, or a crystal. */
     public static final TagKey<Block> BUDS = tag("crystal_buds");
-    /** Longest side of what is picked at once. A geode is at most about 17 across. */
-    public static final int MAX_SIDE = 33;
-    /** Longest side of all that one job looks after. */
-    static final int MAX_SPAN = 64;
+    /** Longest side of an area, and of all that one job looks after. A geode is at most about 17 across. */
+    public static final int MAX_SPAN = 64;
+    /** The most blocks in one area. */
+    public static final int MAX_BLOCKS = 33 * 33 * 33;
+    /** Longest name of a harvest. */
+    public static final int MAX_NAME = 32;
     private static final int MAX_AREAS = 256;
     /** A pick with no more than this many blocks between it and a harvest becomes part of it. */
     static final int NEAR = 4;
@@ -75,29 +77,45 @@ public final class HarvestJobs {
         return state.is(CLUSTERS) || state.is(BUDS);
     }
 
-    public static void start(ServerPlayer player, BlueprintPayloads.HarvestArea payload) {
+    /** Whether that box is small enough for one harvest. */
+    public static boolean fits(int[] box) {
+        return MineBoxes.fits(box, MAX_SPAN, MAX_BLOCKS);
+    }
+
+    /** The area the player picked in the world they are in, or null when it may not be one. Says why. */
+    @Nullable
+    private static int[] picked(ServerPlayer player, BlockPos one, BlockPos other) {
         if (!ControllerItem.isHeld(player) || WrightsConfig.refuse(player, WrightsConfig.allowMining())
-                || Research.refuse(player, ResearchNode.HARVEST)
-                || !BoxEdits.inWorld(payload.min()) || !BoxEdits.inWorld(payload.max())) {
-            return;
+                || Research.refuse(player, ResearchNode.HARVEST) || !BoxEdits.inWorld(one) || !BoxEdits.inWorld(other)) {
+            return null;
         }
-        int[] box = MineBoxes.span(payload.min().getX(), payload.min().getY(), payload.min().getZ(),
-                payload.max().getX(), payload.max().getY(), payload.max().getZ());
-        if (!MineBoxes.fits(box, MAX_SIDE, MAX_SIDE * MAX_SIDE * MAX_SIDE)) {
-            return;
+        int[] box = MineBoxes.span(one.getX(), one.getY(), one.getZ(), other.getX(), other.getY(), other.getZ());
+        if (!fits(box)) {
+            Messages.actionBar(player, "message.wrights.harvest_too_big", MAX_SPAN, MAX_BLOCKS);
+            return null;
         }
         double reach = WrightsConfig.MAX_RANGE.getAsInt();
         if (MineBoxes.distanceSqr(box, player.getX(), player.getEyeY(), player.getZ()) > reach * reach) {
             Messages.actionBar(player, "message.wrights.place_out_of_range");
+            return null;
+        }
+        BlockPos min = new BlockPos(box[0], box[1], box[2]);
+        BlockPos max = new BlockPos(box[3], box[4], box[5]);
+        if (find(player.serverLevel(), min, max, CLUSTERS).isEmpty() && find(player.serverLevel(), min, max, BUDS).isEmpty()) {
+            Messages.actionBar(player, "message.wrights.harvest_none");
+            return null;
+        }
+        return box;
+    }
+
+    public static void start(ServerPlayer player, BlueprintPayloads.HarvestArea payload) {
+        int[] box = picked(player, payload.min(), payload.max());
+        if (box == null) {
             return;
         }
         ServerLevel level = player.serverLevel();
         BlockPos min = new BlockPos(box[0], box[1], box[2]);
         BlockPos max = new BlockPos(box[3], box[4], box[5]);
-        if (find(level, min, max, CLUSTERS).isEmpty() && find(level, min, max, BUDS).isEmpty()) {
-            Messages.actionBar(player, "message.wrights.harvest_none");
-            return;
-        }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         DigMode mode = DigRules.allowed(player, payload.mode());
@@ -110,7 +128,7 @@ public final class HarvestJobs {
             return;
         }
         for (BuildJob job : here) {
-            if (job.digMode() == mode && java.util.Objects.equals(job.supplyPos(), session.supplyPos()) && joins(job, box)) {
+            if (!payload.corners() && !job.harvestCorners() && job.digMode() == mode && java.util.Objects.equals(job.supplyPos(), session.supplyPos()) && joins(job, box)) {
                 job.harvestAreas().removeIf(area -> apart(box, area, true) == 0);
                 job.harvestAreas().add(box);
                 job.harvestSpots.forget();
@@ -134,6 +152,8 @@ public final class HarvestJobs {
         job.setMining(true);
         job.setDigMode(mode);
         job.setBlueprintName(MineLaunch.TITLE_HARVEST);
+        job.setHarvestName(freeName(library.jobsFor(player.getUUID())));
+        job.setHarvestCorners(payload.corners());
         job.harvestAreas().add(box);
         fit(level, job);
         job.setSupply(session.supplyPos(), session.supplyDimension());
@@ -161,6 +181,169 @@ public final class HarvestJobs {
         library.setDirty();
         BlueprintNetwork.syncJobs(player);
         Messages.actionBar(player, "message.wrights.harvest_started");
+    }
+
+    // ------------------------------------------------------------------ names, and changes to one that goes on
+
+    /** "Harvest 1", or the lowest number none of those has. */
+    private static String freeName(java.util.Collection<BuildJob> jobs) {
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        jobs.forEach(job -> taken.add(job.harvestName()));
+        int number = 1;
+        while (taken.contains("Harvest " + number)) {
+            number++;
+        }
+        return "Harvest " + number;
+    }
+
+    /** Harvests from before they had names get one, in the order they were saved and those that go on first. */
+    public static void nameOld(java.util.Collection<BuildJob> jobs) {
+        for (boolean finished : new boolean[] {false, true}) {
+            for (BuildJob job : jobs) {
+                if (job.finished() == finished && job.harvests() && job.harvestName().isEmpty()) {
+                    job.setHarvestName(freeName(jobs.stream().filter(other -> other.owner().equals(job.owner())).toList()));
+                }
+            }
+        }
+    }
+
+    /** The player's own harvest when they may change it now, or null. The client may ask for anything. */
+    @Nullable
+    private static BuildJob mine(ServerPlayer player, UUID id) {
+        if (!ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
+            return null;
+        }
+        BuildJob job = SchematicLibrary.get(player.getServer()).job(id).orElse(null);
+        if (job == null || !job.owner().equals(player.getUUID()) || job.finished() || !job.harvests()) {
+            BlueprintNetwork.syncJobs(player);
+            return null;
+        }
+        return job;
+    }
+
+    /** False when it may not be. Without a name it gets a number again. */
+    public static boolean rename(ServerPlayer player, UUID id, String name) {
+        BuildJob job = mine(player, id);
+        if (job == null) {
+            return false;
+        }
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        String clean = com.wrights.drone.Swarm.cleanName(name);
+        if (!clean.equals(job.harvestName())) {
+            job.setHarvestName("");
+            job.setHarvestName(clean.isEmpty() ? freeName(library.jobsFor(player.getUUID())) : clean);
+            library.setDirty();
+        }
+        BlueprintNetwork.syncJobs(player);
+        return true;
+    }
+
+    /** Another area for a harvest, from corner to corner. False when it may not be. */
+    public static boolean move(ServerPlayer player, UUID id, BlockPos one, BlockPos other) {
+        BuildJob job = mine(player, id);
+        if (job == null) {
+            return false;
+        }
+        if (!job.dimension().equals(player.level().dimension())) {
+            Messages.actionBar(player, "message.wrights.harvest_other_world");
+            return false;
+        }
+        int[] box = picked(player, one, other);
+        if (box == null) {
+            return false;
+        }
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        if (library.jobsFor(player.getUUID()).stream().anyMatch(each -> each != job && !each.finished() && each.harvests() && each.dimension().equals(job.dimension())
+                && each.harvestAreas().stream().anyMatch(area -> apart(area, box, true) == 0))) {
+            Messages.actionBar(player, "message.wrights.harvest_already");
+            return false;
+        }
+        if (job.harvestAreas().size() != 1 || !java.util.Arrays.equals(job.harvestAreas().getFirst(), box)) {
+            endRound(player, library, job);
+            job.harvestAreas().clear();
+            job.harvestAreas().add(box);
+            fit(player.serverLevel(), job);
+        }
+        job.setHarvestCorners(true);
+        library.setDirty();
+        com.wrights.sound.WrightSounds.jobConfirmed(player);
+        Messages.actionBar(player, "message.wrights.harvest_moved", job.harvestName());
+        BlueprintNetwork.syncJobs(player);
+        return true;
+    }
+
+    /** Another way to dig for one harvest. False when it may not be. */
+    public static boolean dig(ServerPlayer player, UUID id, DigMode mode) {
+        BuildJob job = mine(player, id);
+        if (job == null || WrightsConfig.refuse(player, WrightsConfig.allowMining()) || !mode.keeps() || DigRules.allowed(player, mode) != mode) {
+            return false;
+        }
+        ResearchNode missing = mode.special() ? DigRules.missing(mode, node -> Research.has(player, node)) : null;
+        if (missing != null && Research.refuse(player, missing)) {
+            return false;
+        }
+        if (job.digMode() != mode) {
+            SchematicLibrary library = SchematicLibrary.get(player.getServer());
+            endRound(player, library, job);
+            job.setDigMode(mode);
+            library.setDirty();
+        }
+        BlueprintNetwork.syncJobs(player);
+        return true;
+    }
+
+    /** How many wrights it may have, or 0 for as many as there is work for. False when it may not be. */
+    public static boolean crew(ServerPlayer player, UUID id, int wrights) {
+        BuildJob job = mine(player, id);
+        if (job == null) {
+            return false;
+        }
+        if (wrights > 0 && !job.paused() && !job.resting()) {
+            CrewRoster.setJobQuota(player, id, wrights);
+            return true;
+        }
+        // Those on it stay, and one that is paused stays paused. The next round goes by the new number.
+        int most = Math.min(wrights, WrightsConfig.maxWrightsPerJob(job));
+        job.setHarvestCrew(most);
+        job.setCrewFixed(most > 0);
+        if (most > 0) {
+            job.setCrewQuota(most);
+        }
+        SchematicLibrary.get(player.getServer()).setDirty();
+        BlueprintNetwork.syncJobs(player);
+        return true;
+    }
+
+    /**
+     * The wrights on it leave as they do when all is taken, and it looks again at once. What was dug is stored already, or held
+     * by the job, so nothing is on its way. Pause, count and name stay.
+     */
+    private static void endRound(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (!job.resting()) {
+            JobManager.freeCrew(player.getServer(), player, library, job);
+            BlueprintNetwork.clearJobHologram(player, job.id());
+        }
+        job.rest(0);
+        job.harvestSpots.startOver();
+    }
+
+    /** Pauses all those jobs of the player, lets them go on or removes them, with one new list at the end. */
+    public static void control(ServerPlayer player, List<UUID> jobs, int action) {
+        if (action == BlueprintPayloads.JobControl.PAUSE || action == BlueprintPayloads.JobControl.RESUME || action == BlueprintPayloads.JobControl.REMOVE) {
+            BlueprintNetwork.syncOnce(player, () -> new java.util.LinkedHashSet<>(jobs).forEach(job -> JobManager.control(player, job, action)));
+        }
+    }
+
+    /** What the player's list shows of the areas. */
+    public static com.wrights.network.RoutinePayloads.HarvestZones zones(List<BuildJob> jobs) {
+        return new com.wrights.network.RoutinePayloads.HarvestZones(jobs.stream().filter(job -> !job.finished() && job.harvests() && !job.harvestAreas().isEmpty()).map(job -> {
+            // Hundreds of single blocks are shown as the box around them.
+            List<int[]> areas = job.harvestAreas().size() > com.wrights.network.RoutinePayloads.AREAS ? List.of(MineBoxes.bounds(job.harvestAreas())) : job.harvestAreas();
+            return new com.wrights.network.RoutinePayloads.Zone(job.id(), job.digMode() == null ? DigMode.KEEP : job.digMode(), areas.stream()
+                    .map(area -> new com.wrights.network.RoutinePayloads.Box(new BlockPos(area[0], area[1], area[2]), new BlockPos(area[3], area[4], area[5]))).toList(),
+                    job.harvestCrew(), java.util.Optional.ofNullable(job.supplyPos()));
+        }).toList());
     }
 
     /** Whether that pick can be a part of this job: it is near something it looks after, and the whole stays small enough. */

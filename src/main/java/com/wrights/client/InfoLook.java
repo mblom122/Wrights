@@ -297,6 +297,9 @@ public final class InfoLook {
         if (job.paused()) {
             return styled(holdKey(job.hold(), true), ChatFormatting.GOLD);
         }
+        if (JobList.idle(job)) {
+            return styled("menu.wrights.why_grow", ChatFormatting.AQUA);
+        }
         if (job.waitKind() == BuildJob.WAIT_ITEMS) {
             return styled("menu.wrights.stalled", ChatFormatting.GOLD);
         }

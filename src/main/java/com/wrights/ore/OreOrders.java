@@ -39,8 +39,10 @@ import com.wrights.drone.WrightModules;
 import com.wrights.drone.Swarm;
 import com.wrights.item.FreeWork;
 import com.wrights.job.BuildJob;
+import com.wrights.job.HarvestJobs;
 import com.wrights.job.JobManager;
 import com.wrights.job.JobSupply;
+import com.wrights.network.BlueprintPayloads;
 import com.wrights.ore.OreOrder.State;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -88,6 +90,10 @@ public final class OreOrders extends SavedData {
     void put(MinecraftServer server, OreOrder order) {
         OreOrder old = orders.put(order.port(), order);
         if (old != null) {
+            // Changing one that is paused does not start it. Sending the same again does.
+            if (old.paused && (old.mode() != order.mode() || !old.wants().equals(order.wants()))) {
+                order.paused = true;
+            }
             // The new one looks at the map itself for what is still missing.
             OreDig.stop(order.port());
             old.jobs.forEach((job, kind) -> {
@@ -97,8 +103,38 @@ public final class OreOrders extends SavedData {
                     stop(server, old, job);
                 }
             });
+            if (old.paused && !order.paused) {
+                control(server, order, BlueprintPayloads.JobControl.RESUME);
+            }
         }
         setDirty();
+    }
+
+    /** All the orders of that player. */
+    public List<OreOrder> of(UUID owner) {
+        return orders.values().stream().filter(order -> order.owner().equals(owner)).toList();
+    }
+
+    /** Pauses that order with its jobs, or lets it go on. */
+    void pause(MinecraftServer server, OreOrder order, boolean on) {
+        if (order.paused == on) {
+            return;
+        }
+        order.paused = on;
+        if (on) {
+            OreDig.stop(order.port());
+            // How much came in while it stood still says nothing about its jobs.
+            order.before.clear();
+        }
+        control(server, order, on ? BlueprintPayloads.JobControl.PAUSE : BlueprintPayloads.JobControl.RESUME);
+        setDirty();
+    }
+
+    private static void control(MinecraftServer server, OreOrder order, int action) {
+        ServerPlayer owner = server.getPlayerList().getPlayer(order.owner());
+        if (owner != null) {
+            HarvestJobs.control(owner, List.copyOf(order.jobs.keySet()), action);
+        }
     }
 
     /** Ends the order of that port, with what it started. */
@@ -154,6 +190,11 @@ public final class OreOrders extends SavedData {
         }
         if (order.wants().isEmpty()) {
             end(server, order.port());
+            return;
+        }
+        if (order.paused) {
+            // Only what is in stock is kept up to date.
+            lacking(owner, level, order);
             return;
         }
         if (!Research.has(owner, ResearchNode.STANDING_ORDER)) {

@@ -156,6 +156,15 @@ final class ToolViews {
         };
     }
 
+    /** An area that goes so many blocks out from one. */
+    static Component around(int reach) {
+        return sides(reach * 2 + 1, reach * 2 + 1, reach * 2 + 1);
+    }
+
+    static Component sides(int x, int y, int z) {
+        return x == 1 && y == 1 && z == 1 ? Component.translatable("menu.wrights.harvest_one") : size(x, y, z);
+    }
+
     private static Component size(int x, int y, int z) {
         return Component.translatable("menu.wrights.size", x, y, z);
     }
@@ -745,10 +754,13 @@ final class ToolViews {
             }
             case MineTool.HARVEST -> {
                 about = "harvest";
-                simple.add(dug("reach", "menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach));
-                more.add(Category.SIZE, simple, WrightsClientConfig.HARVEST_REACH);
-                int side = WrightsClientConfig.harvestReach() * 2 + 1;
-                size = size(side, side, side);
+                boolean corners = WrightsClientConfig.harvestCorners();
+                simple.add(new Choice("zone", "menu.wrights.harvest_pick", "menu.wrights.harvest_pick_tip",
+                        new Option("menu.wrights.harvest_pick_block", !corners, () -> WrightsClientConfig.setHarvestCorners(false)),
+                        new Option("hud.wrights.mode_corners", corners, () -> WrightsClientConfig.setHarvestCorners(true))));
+                simple.add(corners ? new Line("corners", Component.translatable("menu.wrights.harvest_corners_how"), 2, HoloStyle.LIGHT_CYAN, null, null)
+                        : dug("reach", "menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach).says(ToolViews::around));
+                more.add(Category.SIZE, simple, WrightsClientConfig.HARVEST_REACH, WrightsClientConfig.HARVEST_CORNERS);
             }
             case MineTool.SCAN -> {
                 about = "scan";

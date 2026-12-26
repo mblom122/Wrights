@@ -101,13 +101,20 @@ public final class WrightsGameTestsHarvest {
         }
 
         void start(BlockPos min, BlockPos max) {
-            HarvestJobs.start(player, new BlueprintPayloads.HarvestArea(min, max, DigMode.VOID, 0));
+            HarvestJobs.start(player, new BlueprintPayloads.HarvestArea(min, max, DigMode.VOID, 0, false));
         }
 
         BuildJob start() {
             start(bud.offset(-2, -2, -2), bud.offset(2, 2, 2));
             check(jobs().size() == 1, "The harvest did not start");
             return jobs().getFirst();
+        }
+
+        /** An empty blueprint for a job that is made by hand. */
+        UUID blank() {
+            Schematic none = new Schematic(UUID.randomUUID(), MineLaunch.TITLE_HARVEST, 3, 3, 3, List.of(), bud, bud.offset(2, 2, 2), level.dimension().location().toString(), 0, 0, 0, true);
+            library.putSchematic(none);
+            return none.id();
         }
 
         List<BuildJob> jobs() {
@@ -323,7 +330,7 @@ public final class WrightsGameTestsHarvest {
         Site site = new Site(helper);
         site.start(site.bud.above(3), site.bud.above(5));
         site.check(site.jobs().isEmpty(), "It started in the air");
-        site.start(site.bud, site.bud.offset(HarvestJobs.MAX_SIDE, 0, 0));
+        site.start(site.bud, site.bud.offset(HarvestJobs.MAX_SPAN, 0, 0));
         site.check(site.jobs().isEmpty(), "It started over too large an area");
         site.start();
         site.check(KeptBlocks.fromDigging(site.level, site.bud), "Budding amethyst can be dug");
@@ -484,5 +491,227 @@ public final class WrightsGameTestsHarvest {
             }
         });
         helper.succeedWhen(() -> site.check(ticks[0] > 30 && !job.paused() && !site.is(Direction.UP, Blocks.AMETHYST_CLUSTER), "It does not go on: " + ticks[0] + ", queued " + job.queued() + ", paused " + job.paused()));
+    }
+
+    // ------------------------------------------------------------------ changes to a harvest that goes on
+
+    private static void corners(Site site, BlockPos one, BlockPos other, DigMode mode) {
+        HarvestJobs.start(site.player, new BlueprintPayloads.HarvestArea(one, other, mode, 0, true));
+    }
+
+    /** All that was taken is there, nobody is still on it, and nothing lies on the ground. */
+    private static void whole(Site site, BuildJob job) {
+        site.check(site.shards() == 4 * job.harvested() && site.nothingOnTheGround(), site.shards() + " shards for " + job.harvested() + " crystals");
+        site.check(site.port.swarm().units().size() == 2 && site.library.jobsFor(site.player.getUUID()).stream().noneMatch(each -> each.finished() && each.hasCrew()), "A wright is missing or hangs");
+    }
+
+    /** The area is changed while a wright is on its way: it lets the old crystals be and takes those in the new area. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void anAreaChangesWhileTheWrightsWork(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        site.grow(Direction.DOWN, Blocks.AMETHYST_CLUSTER);
+        BlockPos second = site.bud.offset(-4, 0, 0);
+        site.level.setBlockAndUpdate(second, Blocks.BUDDING_AMETHYST.defaultBlockState());
+        site.level.setBlockAndUpdate(second.above(), Blocks.AMETHYST_CLUSTER.defaultBlockState());
+        corners(site, site.bud, site.bud, DigMode.KEEP);
+        BuildJob job = site.jobs().getFirst();
+        int[] before = {0, 0};
+        site.steps(when(job::hasCrew), then(() -> {
+            // From the high corner to the low one: the order says nothing.
+            site.check(HarvestJobs.move(site.player, job.id(), second.offset(1, 1, 1), second.offset(-1, -1, -1)), "It could not be changed");
+            site.check(!job.hasCrew() && job.resting(), "The wrights are still on the old area");
+            site.check(job.harvestAreas().size() == 1 && job.harvestAreas().getFirst()[0] == second.getX() - 1 && job.harvestAreas().getFirst()[5] == second.getZ() + 1, "It has another area");
+            before[0] = job.harvested();
+            before[1] = (site.is(Direction.UP, Blocks.AMETHYST_CLUSTER) ? 1 : 0) + (site.is(Direction.DOWN, Blocks.AMETHYST_CLUSTER) ? 1 : 0);
+            site.check(before[0] + before[1] == 2, "A crystal is gone");
+        }), when(() -> job.resting() && site.level.getBlockState(second.above()).isAir()), then(() -> {
+            site.check(job.harvested() == before[0] + 1, job.harvested() + " taken");
+            site.check((site.is(Direction.UP, Blocks.AMETHYST_CLUSTER) ? 1 : 0) + (site.is(Direction.DOWN, Blocks.AMETHYST_CLUSTER) ? 1 : 0) == before[1], "It took from the old area");
+            whole(site, job);
+        }));
+    }
+
+    /** Two harvests, each with its own dig mode. One is changed while its wright is out, and the other keeps what it has. */
+    @GameTest(template = "test_empty", timeoutTicks = 1600)
+    public static void eachHarvestHasItsOwnDigMode(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        BlockPos second = site.bud.offset(-4, 0, 0);
+        site.level.setBlockAndUpdate(second, Blocks.BUDDING_AMETHYST.defaultBlockState());
+        corners(site, site.bud, site.bud, DigMode.KEEP);
+        corners(site, second, second, DigMode.KEEP);
+        site.check(site.jobs().size() == 2, "Two areas from corner to corner are " + site.jobs().size() + " harvests");
+        BuildJob job = site.jobs().stream().filter(each -> each.harvestAreas().getFirst()[0] == site.bud.getX()).findFirst().orElseThrow();
+        BuildJob other = site.jobs().stream().filter(each -> each != job).findFirst().orElseThrow();
+        site.check(!HarvestJobs.dig(site.player, job.id(), DigMode.SILK) && job.digMode() == DigMode.KEEP, "Silk Touch without its research");
+        site.check(!HarvestJobs.dig(site.player, job.id(), DigMode.VOID) && job.digMode() == DigMode.KEEP, "It would throw the crystals away");
+        site.steps(when(job::hasCrew), then(() -> {
+            ResearchLedger.get(site.level.getServer()).finish(site.player.getUUID(), ResearchNode.SILK_TOUCH);
+            site.check(HarvestJobs.dig(site.player, job.id(), DigMode.SILK), "The dig mode could not be changed");
+            site.check(job.digMode() == DigMode.SILK && other.digMode() == DigMode.KEEP && !job.hasCrew(), "The other one changed too");
+        }), when(() -> !job.resting() && CrewRoster.waitingText(site.player, site.library, job) != null), then(() -> {
+            // Nobody has the module, and the harvest says so.
+            site.check(site.is(Direction.UP, Blocks.AMETHYST_CLUSTER) && site.shards() == 0, "Somebody without the module took it");
+            site.check(HarvestJobs.dig(site.player, job.id(), DigMode.KEEP), "It could not be changed back");
+        }), when(() -> job.resting() && job.harvested() == 1), then(() -> whole(site, job)));
+    }
+
+    /** Pause, name, corners and crew live through changes and a restart. */
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void aPausedHarvestStaysPausedWhenItChanges(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.start();
+        site.check(job.harvestName().equals("Harvest 1") && JobTitles.jobCardTitle(job, site.library).equals("Harvest 1"), "It is called " + job.harvestName());
+        site.check(HarvestJobs.rename(site.player, job.id(), "  Geode  ") && job.harvestName().equals("Geode"), "It is called " + job.harvestName());
+        HarvestJobs.control(site.player, List.of(job.id()), BlueprintPayloads.JobControl.PAUSE);
+        site.check(HarvestJobs.crew(site.player, job.id(), 1) && job.harvestCrew() == 1 && HarvestJobs.crew(site.player, job.id(), 0) && job.harvestCrew() == 0, "The crew is " + job.harvestCrew());
+        site.check(HarvestJobs.move(site.player, job.id(), site.bud, site.bud.above()) && job.paused() && job.harvestCorners(), "It is not paused any more");
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        var access = site.level.registryAccess();
+        var saved = job.save(access);
+        BuildJob loaded = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), access);
+        site.check(loaded.harvestName().equals("Geode") && loaded.harvestCorners() && loaded.paused() && loaded.harvestAreas().size() == 1, "It was not saved");
+        // One from before harvests had names.
+        saved.remove("harvestName");
+        saved.remove("harvestCorners");
+        BuildJob old = BuildJob.load(saved, BuiltInRegistries.BLOCK.asLookup(), access);
+        HarvestJobs.nameOld(List.of(old));
+        site.check(old.harvestName().equals("Harvest 1") && old.harvests() && !old.finished(), "An old one is called " + old.harvestName());
+        long from = site.level.getGameTime();
+        site.steps(when(() -> site.level.getGameTime() > from + 80), then(() -> {
+            site.check(site.is(Direction.UP, Blocks.AMETHYST_CLUSTER) && !job.hasCrew(), "It works while it is paused");
+            HarvestJobs.control(site.player, List.of(job.id()), BlueprintPayloads.JobControl.RESUME);
+            site.check(HarvestJobs.rename(site.player, job.id(), "") && job.harvestName().equals("Harvest 1"), "Without a name it is called " + job.harvestName());
+        }), when(() -> job.resting() && job.harvested() == 1), then(() -> whole(site, job)));
+    }
+
+    /** The menu of another player may ask for anything. */
+    @GameTest(template = "test_empty")
+    public static void onlyTheOwnerChangesAHarvest(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob job = site.start();
+        ServerPlayer other = FakePlayerFactory.get(site.level, new GameProfile(UUID.randomUUID(), "Neighbour"));
+        other.moveTo(site.player.position());
+        other.getInventory().items.set(other.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+        for (ResearchNode node : List.of(ResearchNode.MINING, ResearchNode.KEEP_BLOCKS, ResearchNode.HARVEST)) {
+            ResearchLedger.get(site.level.getServer()).finish(other.getUUID(), node);
+        }
+        int[] area = job.harvestAreas().getFirst().clone();
+        for (ServerPlayer player : List.of(other, site.player)) {
+            if (player == site.player) {
+                // The owner needs the controller too.
+                player.getInventory().clearContent();
+            }
+            HarvestJobs.rename(player, job.id(), "Mine now");
+            HarvestJobs.move(player, job.id(), site.bud, site.bud);
+            HarvestJobs.crew(player, job.id(), 2);
+            for (int action : new int[] {BlueprintPayloads.JobControl.PAUSE, BlueprintPayloads.JobControl.REMOVE}) {
+                HarvestJobs.control(player, List.of(job.id()), action);
+            }
+            site.check(job.harvestName().equals("Harvest 1") && java.util.Arrays.equals(area, job.harvestAreas().getFirst()) && job.harvestCrew() == 0 && !job.paused() && !job.finished()
+                    && site.jobs().contains(job), player.getGameProfile().getName() + " changed it");
+        }
+        site.player.getInventory().items.set(site.player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
+        JobManager.stop(site.player, job);
+        helper.succeed();
+    }
+
+    /** From corner to corner: any two corners, over the edge of a chunk, not too large, and not where nothing grows. */
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void anAreaFromCornerToCorner(GameTestHelper helper) {
+        Site site = new Site(helper);
+        site.grow(Direction.UP, Blocks.AMETHYST_CLUSTER);
+        corners(site, site.bud.above(4), site.bud.above(6), DigMode.KEEP);
+        site.check(site.jobs().isEmpty(), "It started where nothing grows");
+        corners(site, site.bud, site.bud.offset(HarvestJobs.MAX_SPAN, 0, 0), DigMode.KEEP);
+        corners(site, site.bud.offset(-20, -20, -20), site.bud.offset(20, 20, 20), DigMode.KEEP);
+        site.check(site.jobs().isEmpty(), "It started over too large an area");
+        // The budding block is six from the edge of its chunk.
+        corners(site, site.bud.offset(2, 3, 2), site.bud.offset(-9, -1, -9), DigMode.KEEP);
+        site.check(site.jobs().size() == 1, "It did not start");
+        BuildJob job = site.jobs().getFirst();
+        int[] area = job.harvestAreas().getFirst();
+        site.check(area[0] == site.bud.getX() - 9 && area[4] == site.bud.getY() + 3 && job.harvestCorners(), "It has another area");
+        site.check(!HarvestJobs.move(site.player, job.id(), site.bud.above(4), site.bud.above(6)) && java.util.Arrays.equals(area, job.harvestAreas().getFirst()), "It moved to where nothing grows");
+        // A click beside it is a harvest of its own.
+        BlockPos beside = site.bud.offset(4, 0, 0);
+        site.level.setBlockAndUpdate(beside, Blocks.BUDDING_AMETHYST.defaultBlockState());
+        site.start(beside, beside);
+        site.check(site.jobs().size() == 2 && job.harvestAreas().size() == 1, "The corners were changed by a click beside them");
+        site.steps(when(() -> job.resting() && job.harvested() == 1), then(() -> whole(site, job)));
+    }
+
+    /** Delete all while the wrights are out: they go home, and what they took is there. */
+    @GameTest(template = "test_empty", timeoutTicks = 800)
+    public static void deletedWhileTheWrightsWorkNothingIsLost(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BlockPos second = site.bud.offset(-4, 0, 0);
+        site.level.setBlockAndUpdate(second, Blocks.BUDDING_AMETHYST.defaultBlockState());
+        corners(site, site.bud, site.bud, DigMode.KEEP);
+        corners(site, second, second, DigMode.KEEP);
+        for (Direction side : Direction.values()) {
+            site.grow(side, Blocks.AMETHYST_CLUSTER);
+        }
+        List<BuildJob> both = site.jobs();
+        long[] at = {0};
+        site.steps(when(() -> both.stream().anyMatch(job -> job.harvested() > 0) && both.stream().anyMatch(BuildJob::hasCrew)), then(() -> {
+            HarvestJobs.control(site.player, both.stream().map(BuildJob::id).toList(), BlueprintPayloads.JobControl.REMOVE);
+            site.check(site.jobs().isEmpty(), "One goes on");
+            at[0] = site.level.getGameTime();
+        }), when(() -> site.level.getGameTime() > at[0] + 60), then(() -> {
+            long stand = java.util.Arrays.stream(Direction.values()).filter(side -> site.is(side, Blocks.AMETHYST_CLUSTER)).count();
+            site.check(site.shards() == 4 * (6 - stand) && site.nothingOnTheGround(), site.shards() + " shards, " + stand + " crystals stand");
+            site.check(site.port.swarm().units().stream().allMatch(unit -> site.library.jobsFor(site.player.getUUID()).stream().noneMatch(job -> job.crewUnits().contains(unit.id()))), "A wright is still counted as out");
+        }));
+    }
+
+    /** What a hundred harvests cost: the server each tick, the list it sends each second, and how large that is. */
+    @GameTest(template = "test_empty")
+    public static void aHundredHarvestsCostLittle(GameTestHelper helper) {
+        Site site = new Site(helper);
+        for (int i = 0; i < 100; i++) {
+            BlockPos pos = site.bud.offset(i % 5 * 2 - 4, 4 + i / 25 * 3, i / 5 % 5 * 2 - 4);
+            site.level.setBlockAndUpdate(pos, Blocks.BUDDING_AMETHYST.defaultBlockState());
+            BuildJob job = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), pos.offset(-1, -1, -1), site.blank(), 0);
+            job.setMining(true);
+            job.setDigMode(DigMode.KEEP);
+            job.setBlueprintName(MineLaunch.TITLE_HARVEST);
+            job.setHarvestName("Harvest " + (i + 1));
+            job.harvestAreas().add(new int[] {pos.getX(), pos.getY(), pos.getZ(), pos.getX(), pos.getY(), pos.getZ()});
+            job.setHarvestBox(pos.offset(-1, -1, -1), 3, 3, 3);
+            job.rest(0);
+            site.library.addJob(job);
+        }
+        List<BuildJob> jobs = site.jobs().stream().filter(BuildJob::harvests).toList();
+        site.check(jobs.size() >= 100, jobs.size() + " harvests");
+        double[] micros = new double[3];
+        WrightsGameTestsMeasure.online(site.player, true);
+        try {
+            for (int round = -200; round < 400; round++) {
+                long start = System.nanoTime();
+                jobs.forEach(job -> JobManager.tickPaste(site.level.getServer(), site.library, job));
+                long ticked = System.nanoTime();
+                com.wrights.network.BlueprintNetwork.syncJobs(site.player, true);
+                long sent = System.nanoTime();
+                com.wrights.network.BlueprintNetwork.syncJobs(site.player, false);
+                long same = System.nanoTime();
+                if (round >= 0) {
+                    micros[0] += (ticked - start) / 400_000.0;
+                    micros[1] += (sent - ticked) / 400_000.0;
+                    micros[2] += (same - sent) / 400_000.0;
+                }
+            }
+        } finally {
+            WrightsGameTestsMeasure.online(site.player, false);
+        }
+        var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), site.level.registryAccess());
+        com.wrights.network.RoutinePayloads.HarvestZones.STREAM_CODEC.encode(buffer, HarvestJobs.zones(jobs));
+        int zones = buffer.writerIndex();
+        site.check(com.wrights.network.RoutinePayloads.HarvestZones.STREAM_CODEC.decode(buffer).equals(HarvestJobs.zones(jobs)), "The list came out as something else");
+        WrightsMod.LOGGER.info("QA: 100 harvests: a tick {} us, the list to the player {} us when sent and {} us when nothing changed, their areas {} bytes", micros[0], micros[1], micros[2], zones);
+        List.copyOf(site.library.jobsFor(site.player.getUUID())).forEach(site.library::removeJob);
+        site.check(micros[0] < 5_000 && micros[1] < 20_000, "It takes " + micros[0] + " us a tick and " + micros[1] + " us a list");
+        helper.succeed();
     }
 }

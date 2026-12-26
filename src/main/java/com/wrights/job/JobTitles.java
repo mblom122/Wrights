@@ -134,7 +134,7 @@ public final class JobTitles {
 
     /** Title on the Jobs page and in the history: {@code Shape - Ring}, {@code Swap - Wall}, {@code Blueprint - Dock}. */
     public static String jobCardTitle(BuildJob job, SchematicLibrary library) {
-        return shown(savedTitle(job, library));
+        return job != null && job.harvests() && !job.harvestName().isEmpty() ? job.harvestName() : shown(savedTitle(job, library));
     }
 
     /** The name of a job with the words of the menu. Jobs are saved, and told apart, by the names the tools had before. */

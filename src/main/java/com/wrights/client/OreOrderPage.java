@@ -195,7 +195,7 @@ final class OreOrderPage implements MenuPage {
 
     @Override
     public void parts(MenuParts parts) {
-        RoutineTabs.add(parts, RoutineTabs.ORE_ORDERS, frame);
+        RoutineTabs.add(parts, RoutineTabs.ORE_ORDERS, frame, true);
         OrePayloads.MapView view = view();
         if (view == null) {
             boolean none = OreMapPage.heard() != null && OreMapPage.heard().port().isEmpty();
@@ -297,6 +297,7 @@ final class OreOrderPage implements MenuPage {
         OrePayloads.Order order = order();
         Component lock = world.lock() != null ? world.lock() : !changed && !current() ? Component.translatable("menu.wrights.storage_asking") : wants.isEmpty() ? text("empty") : order != null && same(order) && !order.waits() ? text("same") : null;
         // What it waits for may be put right, or it has stopped: then the same order can be sent again.
-        return new Action(text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> send(view.port().get(), wanted()));
+        boolean paused = order != null && order.text().getContents() instanceof TranslatableContents text && text.getKey().equals("menu.wrights.routine_paused");
+        return new Action(paused && same(order) ? Component.translatable("menu.wrights.jobs_go_on") : text(order == null ? "start" : same(order) && order.waits() ? "again" : "change"), lock, () -> send(view.port().get(), wanted()));
     }
 }

@@ -133,9 +133,10 @@ final class MainMenu {
             case "jobs" -> JobsPage.live();
             case "storage" -> StorageTool.lockedKey() == null ? StoragePage.live(null) : null;
             case "ore_map" -> OreMapPage.locked() == null ? OreMapPage.live(null) : null;
-            case "ore_orders" -> OreOrderPage.locked() == null ? OreOrderPage.live() : null;
+            case "ore_orders" -> OreOrderPage.locked() == null ? OreOrdersPage.live() : null;
             case "routines" -> RoutinesPage.live();
-            case "harvest" -> RoutineTabs.harvest();
+            case "harvest" -> HarvestListPage.live();
+            case "harvest_tool" -> RoutineTabs.harvestTool();
             case "settings" -> settings();
             case "research" -> new ResearchPage(ResearchPage::found);
             case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries);

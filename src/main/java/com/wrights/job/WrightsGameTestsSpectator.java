@@ -414,7 +414,7 @@ public final class WrightsGameTestsSpectator {
                 ItemStack port = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());
                 Swarm.write(port, crew());
                 WrightsGameTestsCarryFollow.wear(player, port);
-                guest.send(new BlueprintPayloads.HarvestArea(bud, bud.above(), DigMode.VOID, 0));
+                guest.send(new BlueprintPayloads.HarvestArea(bud, bud.above(), DigMode.VOID, 0, false));
                 int jobs = library.jobsFor(player.getUUID()).size();
                 helper.assertTrue(jobs == (mode == GameType.SURVIVAL ? 1 : 0), mode + " started " + jobs + " jobs");
             } finally {

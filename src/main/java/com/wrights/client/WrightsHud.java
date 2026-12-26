@@ -185,7 +185,7 @@ public final class WrightsHud {
                     case MineTool.SCAN -> "hud.wrights.mine_scan_note";
                     case MineTool.LOOK -> "hud.wrights.mine_look_ore_note";
                     case MineTool.MINE_ORES -> OreMap.count() > 0 ? "hud.wrights.mine_ores_scroll" : "hud.wrights.mine_ores_scan";
-                    case MineTool.HARVEST -> "hud.wrights.mine_harvest_scroll";
+                    case MineTool.HARVEST -> HarvestZone.active() ? "hud.wrights.mine_harvest_side" : "hud.wrights.mine_harvest_scroll";
                     case MineTool.TUNNEL -> "hud.wrights.mine_dig_scroll";
                     case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> "hud.wrights.mine_stairs_scroll";
                     default -> "hud.wrights.mine_quarry_scroll";
@@ -751,11 +751,8 @@ public final class WrightsHud {
             return Component.translatable("hud.wrights.mine_look_ore_status");
         }
         if (MineTool.style() == MineTool.HARVEST) {
-            int side = WrightsClientConfig.harvestReach() * 2 + 1;
-            if (side == 1) {
-                return Component.translatable("hud.wrights.mine_harvest_one");
-            }
-            return Component.translatable("hud.wrights.mine_harvest_status", side, side, side);
+            return HarvestZone.active() ? HarvestZone.status(Minecraft.getInstance().level)
+                    : Component.translatable("hud.wrights.mine_harvest_area", Component.translatable("hud.wrights.mine_harvest"), ToolViews.around(WrightsClientConfig.harvestReach()));
         }
         if (MineTool.dig()) {
             return Component.translatable(

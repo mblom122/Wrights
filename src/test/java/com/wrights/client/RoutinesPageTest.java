@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import com.wrights.TestConfigs;
 import com.wrights.TestLang;
 import com.wrights.crew.JobType;
-import com.wrights.network.BlueprintPayloads.JobControl;
 import com.wrights.network.CrewPayloads;
 import com.wrights.network.OrePayloads;
 import com.wrights.network.StoragePayloads;
@@ -33,8 +32,7 @@ class RoutinesPageTest {
     private String storageLock;
     private String harvestLock;
     private String orderLock;
-    private Component lock;
-    private final RoutinesPage page = new RoutinesPage(this::tree, new JobList(sent::add, () -> 100_000L), () -> lock, sent::add, went::add);
+    private final RoutinesPage page = new RoutinesPage(this::tree, sent::add, went::add);
 
     @BeforeEach
     void fresh() {
@@ -94,19 +92,11 @@ class RoutinesPageTest {
     }
 
     @Test
-    void pauseIsBigEnough() {
-        harvests(3);
-        MenuChecks.big(parts().all(), "on/", "harvest/");
-    }
-
-    @Test
     void threeCardsAndManyHarvestsFit() {
         offered = List.of("storage", "harvest", "ore_orders");
         MenuChecks.page(parts().all());
         harvests(12);
         MenuChecks.page(parts().all());
-        List<String> rows = parts().all().stream().map(MenuParts.Part::id).filter(id -> id.startsWith("harvest/")).toList();
-        assertTrue(rows.size() >= 2, "Two harvests show: " + rows);
         part(parts(), "open/ore_orders").click().run();
         assertEquals(List.of("ore_orders"), went);
     }
@@ -148,27 +138,6 @@ class RoutinesPageTest {
     }
 
     @Test
-    void theHarvestsThatGoOnAreListedAndCanBePaused() {
-        harvests(2);
-        part(parts(), "on/" + id(1)).click().run();
-        assertEquals(List.of(new JobControl(id(1), JobControl.PAUSE)), sent);
-        assertTrue(has("harvest/" + id(2)));
-        lock = Component.literal("no controller");
-        assertTrue(part(parts(), "on/" + id(1)).locked());
-        assertFalse(part(parts(), "harvest/" + id(1)).locked(), "Looking needs no controller");
-    }
-
-    /** Pausing the one that is under the pointer now would be the wrong one when the list has just moved. */
-    @Test
-    void aClickRightAfterTheListMovedDoesNothing() {
-        harvests(2);
-        parts();
-        WrightsClientState.jobs = List.of(WrightsClientState.jobs.get(1));
-        part(parts(), "on/" + id(2)).click().run();
-        assertEquals(List.of(), sent);
-    }
-
-    @Test
     void storageIsAskedForWhileThePageIsOpenAndNotWhenLocked() {
         page.tick();
         assertEquals(List.of(new StoragePayloads.PageAsk(Optional.empty(), true, 0)), sent);
@@ -193,7 +162,7 @@ class RoutinesPageTest {
     @Test
     void everyTextIsThere() {
         for (String key : List.of("routine_storage_about", "routine_harvest_about", "routine_no_chests", "routine_no_harvest", "routine_two", "routine_chest", "routine_chests", "routine_carrying_none",
-                "routine_carrying_one", "routine_carrying", "routine_nobody", "routine_place", "routine_places", "routine_ready", "routine_open", "routine_who", "routine_harvests", "routine_nets",
+                "routine_carrying_one", "routine_carrying", "routine_nobody", "routine_place", "routine_places", "routine_ready", "routine_open", "routine_who", "routine_nets",
                 "routines_tab_all", "front_routines", "routine_ore_orders_about", "routine_no_order")) {
             assertTrue(TestLang.has("menu.wrights." + key), key);
         }

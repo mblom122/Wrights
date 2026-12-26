@@ -1,10 +1,7 @@
 package com.wrights.client;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -13,7 +10,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsClientConfig;
@@ -25,38 +21,30 @@ import com.wrights.network.StoragePayloads;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
-/** The work that goes on by itself: a card for each kind with what it does now, and the harvests one by one. */
+/** The work that goes on by itself: a card for each kind with what it does now. */
 final class RoutinesPage implements MenuPage {
     private static final int CARD_Y = 36;
     private static final int CARD_H = 45;
     private static final int CARD_STEP = 47;
-    private static final Area LIST = new Area(24, 189, 432, 34);
-    private static final int ROW = 22;
 
     private final Supplier<List<HoldMenu.Entry>> tree;
-    private final JobList jobs;
-    private final Supplier<Component> lock;
     private final Consumer<CustomPacketPayload> send;
     private final Consumer<String> open;
     @Nullable
     private MenuFrame frame;
-    private int scroll;
     private int wait;
 
     /**
-     * @param lock why no job can be changed now, or null
      * @param open opens another page of the menu by its name
      */
-    RoutinesPage(Supplier<List<HoldMenu.Entry>> tree, JobList jobs, Supplier<Component> lock, Consumer<CustomPacketPayload> send, Consumer<String> open) {
+    RoutinesPage(Supplier<List<HoldMenu.Entry>> tree, Consumer<CustomPacketPayload> send, Consumer<String> open) {
         this.tree = tree;
-        this.jobs = jobs;
-        this.lock = lock;
         this.send = send;
         this.open = open;
     }
 
     static RoutinesPage live() {
-        return new RoutinesPage(RoutinesPage::tree, new JobList(PacketDistributor::sendToServer, net.minecraft.Util::getMillis), PlanActions::carries, PacketDistributor::sendToServer, MainMenu::open);
+        return new RoutinesPage(RoutinesPage::tree, PacketDistributor::sendToServer, MainMenu::open);
     }
 
     /** The Shift menu, and Ore orders. That one is no tool to aim with, so the Shift menu has not got it. */
@@ -178,9 +166,6 @@ final class RoutinesPage implements MenuPage {
         for (int i = 0; i < routines.size(); i++) {
             card(parts, routines.get(i), CARD_Y + i * CARD_STEP);
         }
-        if (open("harvest")) {
-            harvests(parts);
-        }
     }
 
     private void card(MenuParts parts, HoldMenu.Entry entry, int y) {
@@ -205,53 +190,5 @@ final class RoutinesPage implements MenuPage {
                 frame.open(CrewPage.live(CrewPage.View.JOBS).on(CrewPage.View.JOBS, storage ? JobType.HAUL : id.equals("ore_orders") ? JobType.ORES : JobType.HARVEST));
             }
         }).lock(entry.locked() ? state : null);
-    }
-
-    private void harvests(MenuParts parts) {
-        List<HarvestList.On> on = HarvestList.on();
-        Map<UUID, Integer> places = new HashMap<>();
-        for (int i = 0; i < on.size(); i++) {
-            places.put(on.get(i).id(), i);
-        }
-        jobs.shown(places);
-        if (on.isEmpty()) {
-            return;
-        }
-        parts.text(new Area(LIST.x(), LIST.y() - 11, 200, 9), Component.translatable("menu.wrights.routine_harvests"), 0.9F, HoloStyle.LIGHT_CYAN);
-        int content = on.size() * ROW - 2;
-        scroll = Mth.clamp(scroll, 0, Math.max(0, content - LIST.h()));
-        parts.scroll(LIST, content, scroll, ROW, value -> scroll = value);
-        for (int i = 0; i < on.size(); i++) {
-            int y = LIST.y() + i * ROW - scroll;
-            if (y + ROW > LIST.y() && y < LIST.y() + LIST.h()) {
-                row(parts, on.get(i), y);
-            }
-        }
-        parts.clip(null);
-    }
-
-    private void row(MenuParts parts, HarvestList.On on, int y) {
-        UUID id = on.id();
-        Component count = Component.translatable("menu.wrights.harvest_count", WrightsUi.count(on.ready()), WrightsUi.count(on.taken()));
-        parts.add("harvest/" + id, new Area(LIST.x(), y, LIST.w() - 8, ROW - 2), (draw, at, hover) -> {
-            draw.button(at.x(), at.y(), at.w(), at.h(), false, hover);
-            draw.text(draw.cut(on.name(), 110, 0.9F), at.x() + 7, at.y() + 6, 110, 0.9F, HoloStyle.TEXT);
-            draw.text(on.state(), at.x() + 126, at.y() + 6, 214, 0.9F, on.wrong() ? JobText.WAITS : HoloStyle.MUTED);
-        }).click(steady(id, () -> {
-            if (frame != null) {
-                frame.open(JobsPage.live().page(id));
-            }
-        })).tip(Component.literal(on.name()).append("\n").append(on.state()).append("\n").append(count));
-        parts.button("on/" + id, new Area(LIST.x() + 346, y, 72, 20), Component.translatable(on.paused() ? "menu.wrights.jobs_go_on" : "menu.wrights.pause"), false,
-                steady(id, () -> jobs.pause(id))).lock(lock.get()).onTop();
-    }
-
-    /** A click does nothing right after the row has moved: it was meant for another one. */
-    private Runnable steady(UUID id, Runnable click) {
-        return () -> {
-            if (jobs.steady(id)) {
-                click.run();
-            }
-        };
     }
 }

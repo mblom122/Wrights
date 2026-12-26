@@ -168,6 +168,7 @@ public final class MineTool {
         digCooldown = 0;
         bindAim = false;
         SENT.clear();
+        HarvestZone.clear();
     }
 
     /** Pick a mode, as the Shift menu or a click in the quick settings does. */
@@ -189,7 +190,13 @@ public final class MineTool {
             case MINE_ORES -> WrightsClientConfig.setOreTunnel(step > 0);
             case TUNNEL -> WrightsClientConfig.setDigAhead(WrightsClientConfig.digAhead() + step);
             case STAIRS_DOWN, STAIRS_UP -> WrightsClientConfig.setStairsSteps(WrightsClientConfig.stairsSteps() + step);
-            case HARVEST -> WrightsClientConfig.setHarvestReach(WrightsClientConfig.harvestReach() + step);
+            case HARVEST -> {
+                if (HarvestZone.active()) {
+                    HarvestZone.scroll(step);
+                } else {
+                    WrightsClientConfig.setHarvestReach(WrightsClientConfig.harvestReach() + step);
+                }
+            }
             case SCAN, LOOK -> {
             }
             default -> WrightsClientConfig.setMineDepth(WrightsClientConfig.mineDepth() + step);
@@ -287,7 +294,7 @@ public final class MineTool {
         int[] box = switch (style()) {
             case TUNNEL -> digBox(player);
             case QUARRY -> quarryBox(player);
-            case HARVEST -> harvestBox(player);
+            case HARVEST -> HarvestZone.active() ? HarvestZone.preview() : harvestBox(player);
             default -> null;
         };
         if (box != null) {
@@ -421,6 +428,10 @@ public final class MineTool {
     }
 
     private static void clickHarvest(Player player) {
+        if (HarvestZone.active()) {
+            HarvestZone.click(player);
+            return;
+        }
         int[] box = harvestBox(player);
         if (box == null) {
             player.displayClientMessage(Component.translatable("message.wrights.mine_look"), true);
@@ -430,7 +441,8 @@ public final class MineTool {
                 new BlockPos(box[0], box[1], box[2]),
                 new BlockPos(box[3], box[4], box[5]),
                 WrightsClientConfig.digMode(),
-                WrightsClientConfig.droneCountFor(false)));
+                WrightsClientConfig.droneCountFor(false),
+                false));
     }
 
     private static void clickQuarry(Player player) {
@@ -449,6 +461,7 @@ public final class MineTool {
 
     /** Runs every client tick while the controller is held. */
     public static void tick() {
+        HarvestZone.tick();
         Minecraft minecraft = Minecraft.getInstance();
         if (!active() || !dig() || minecraft.player == null || minecraft.level == null
                 || !ControllerItem.isHeld(minecraft.player) || !WrightsConfig.allowMining()

@@ -1,6 +1,5 @@
 package com.wrights.client;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,24 +19,16 @@ import com.wrights.network.BlueprintPayloads.JobLine;
 
 /** The player's jobs and what can be done with them. Everything goes by the job's id, never by its place in a list. */
 final class JobList {
-    /** How long a button keeps asking "are you sure". */
-    static final long ASK_MILLIS = 4000;
-    /** A card that slid in under the mouse takes no click for this long. */
-    static final long MOVED_MILLIS = 500;
+    static final long ASK_MILLIS = RowClicks.ASK_MILLIS;
+    static final long MOVED_MILLIS = RowClicks.MOVED_MILLIS;
     private static final UUID ALL = Util.NIL_UUID;
 
     private final Consumer<CustomPacketPayload> send;
-    private final LongSupplier clock;
-    @Nullable
-    private UUID asked;
-    private long askedAt;
-    private Map<UUID, Integer> places = Map.of();
-    private final Map<UUID, Long> moved = new HashMap<>();
-    private boolean seen;
+    private final RowClicks clicks;
 
     JobList(Consumer<CustomPacketPayload> send, LongSupplier clock) {
         this.send = send;
-        this.clock = clock;
+        clicks = new RowClicks(clock);
     }
 
     @Nullable
@@ -45,9 +36,15 @@ final class JobList {
         return WrightsClientState.jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(null);
     }
 
+    /** A harvest with nothing to take: nothing runs, and nothing waits for the player either. It also counts while they have paused it. */
+    static boolean idle(JobLine job) {
+        return !job.finished() && !job.saving() && !job.undoing() && job.waitKind() == BuildJob.WAIT_GROW
+                && (job.hold() == BuildJob.HOLD_NONE || job.hold() == BuildJob.HOLD_MANUAL) && JobText.reason(job) == null;
+    }
+
     /** It stands still until something else happens. One the player paused is not waiting: it goes on at a click. */
     static boolean waits(JobLine job) {
-        if (job.finished() || job.saving() || job.undoing()) {
+        if (job.finished() || job.saving() || job.undoing() || idle(job)) {
             return false;
         }
         boolean held = job.hold() != BuildJob.HOLD_NONE && job.hold() != BuildJob.HOLD_MANUAL;
@@ -62,11 +59,16 @@ final class JobList {
 
     /** The newest first. */
     List<JobLine> running() {
-        return WrightsClientState.jobs.stream().filter(job -> !job.finished() && !waits(job)).toList().reversed();
+        return WrightsClientState.jobs.stream().filter(job -> !job.finished() && !waits(job) && !idle(job)).toList().reversed();
     }
 
     List<JobLine> waiting() {
         return WrightsClientState.jobs.stream().filter(JobList::waits).toList().reversed();
+    }
+
+    /** Harvests that watch and have nothing to take. */
+    List<JobLine> routines() {
+        return WrightsClientState.jobs.stream().filter(JobList::idle).toList();
     }
 
     List<JobLine> finished() {
@@ -77,38 +79,22 @@ final class JobList {
 
     /** Called each time the jobs are listed, with a number for the place of each. */
     void shown(Map<UUID, Integer> next) {
-        long now = clock.getAsLong();
-        next.forEach((id, place) -> {
-            if (seen && !place.equals(places.get(id))) {
-                moved.put(id, now);
-            }
-        });
-        moved.keySet().retainAll(next.keySet());
-        places = next;
-        seen = true;
+        clicks.shown(next);
     }
 
     boolean steady(UUID id) {
-        Long at = moved.get(id);
-        return at == null || clock.getAsLong() - at > MOVED_MILLIS;
+        return clicks.steady(id);
     }
 
     // ------------------------------------------------------------------ what can be done
 
     private boolean sure(UUID id) {
-        long now = clock.getAsLong();
-        if (id.equals(asked) && now - askedAt <= ASK_MILLIS) {
-            asked = null;
-            return true;
-        }
-        asked = id;
-        askedAt = now;
-        return false;
+        return clicks.sure(id);
     }
 
     /** It asked whether to stop this one and waits for the second click. */
     boolean stopping(UUID id) {
-        return id.equals(asked) && clock.getAsLong() - askedAt <= ASK_MILLIS;
+        return clicks.asking(id);
     }
 
     boolean removingAll() {

@@ -29,6 +29,12 @@ final class HarvestSpots {
         refreshAt = Integer.MIN_VALUE;
     }
 
+    /** It starts afresh, also with the crystals that were left alone. */
+    void startOver() {
+        forget();
+        left.clear();
+    }
+
     void leave(BlockPos pos, int now) {
         if (left.isEmpty()) {
             leftUntil = now + HarvestJobs.SKIP_TICKS;
@@ -38,7 +44,8 @@ final class HarvestSpots {
 
     /** Finds the places again. Returns how many blocks there are that crystals grow on. */
     int refresh(ServerLevel level, List<int[]> areas, int now) {
-        refreshAt = now + HarvestJobs.REFRESH_TICKS;
+        // Not all harvests in the same tick.
+        refreshAt = now + HarvestJobs.REFRESH_TICKS + (areas.isEmpty() ? 0 : Math.floorMod(java.util.Arrays.hashCode(areas.getFirst()), 100));
         spots.clear();
         LongOpenHashSet growing = new LongOpenHashSet();
         for (int[] area : areas) {

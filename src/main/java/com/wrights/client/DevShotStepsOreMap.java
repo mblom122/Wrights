@@ -65,7 +65,7 @@ final class DevShotStepsOreMap {
                 page(steps, "ore_dig_" + tool + "_" + scale, scale, () -> DevShotSteps.menuPage(new ToolPage("dig", tool, HoldMenuTree::build, MainMenu::open)));
             }
             page(steps, "ore_routines_" + scale, scale, () -> DevShotSteps.menuPage(RoutinesPage.live()));
-            page(steps, "ore_orders_" + scale, scale, () -> DevShotSteps.menuPage(OreOrderPage.live()));
+            page(steps, "ore_orders_" + scale, scale, () -> DevShotSteps.menuPage(OreOrdersPage.live()));
         }
         for (int scale : new int[] {1, 2, 3, 4}) {
             steps.put("order_page_" + scale, new Step((player, pos) -> {

@@ -69,6 +69,7 @@ public final class SchematicLibrary extends SavedData {
             library.jobs.put(job.id(), job);
             library.jobsByPlayer.computeIfAbsent(job.owner(), id -> new ArrayList<>()).add(job.id());
         }
+        com.wrights.job.HarvestJobs.nameOld(library.jobs.values());
         library.historyClock = tag.getInt("historyClock");
         if (tag.contains("shelf", Tag.TAG_COMPOUND)) {
             library.shelf.load(tag.getCompound("shelf"));

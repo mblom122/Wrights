@@ -50,7 +50,7 @@ final class JobText {
         if (job.undoing() && !job.paused() && (job.waitKind() == BuildJob.WAIT_ADVENTURE || BuildJob.storageWait(job.waitKind()) != null)) {
             return why(job);
         }
-        if (JobList.waits(job)) {
+        if (JobList.waits(job) || !job.paused() && JobList.idle(job)) {
             return why(job);
         }
         Component wait = WrightsClientState.jobWait(job);
@@ -124,9 +124,7 @@ final class JobText {
         if (job.finished()) {
             return job.stopped() ? MenuParts.BAD : job.undone() || job.undoing() ? HoloStyle.MUTED : MenuParts.GOOD;
         }
-        // Nothing is wrong when no crystal is ready.
-        boolean grows = !job.paused() && job.waitKind() == BuildJob.WAIT_GROW && job.hold() == BuildJob.HOLD_NONE;
-        return job.paused() || JobList.waits(job) && !grows ? WAITS : HoloStyle.LIGHT_CYAN;
+        return job.paused() || JobList.waits(job) ? WAITS : HoloStyle.LIGHT_CYAN;
     }
 
     static int percent(JobLine job) {

@@ -130,6 +130,9 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.IntValue HARVEST_REACH = BUILDER
             .comment("Harvest crystals: blocks to each side of the block you aim at. 0 picks that block alone. Max 16.")
             .defineInRange("harvestReach", 0, 0, 16);
+    public static final ModConfigSpec.BooleanValue HARVEST_CORNERS = BUILDER
+            .comment("Harvest crystals: pick the area with two corners instead of around the block you aim at.")
+            .define("harvestCorners", false);
     public static final ModConfigSpec.BooleanValue ORE_TUNNEL = BUILDER
             .comment("Find ores also digs a tunnel you can walk from where you stand to each vein. Off mines only the ore.")
             .define("oreTunnel", false);
@@ -1030,6 +1033,17 @@ public final class WrightsClientConfig {
     public static void setHarvestReach(int blocks) {
         HARVEST_REACH.set(clamp(blocks, 0, 16));
         save();
+    }
+
+    public static boolean harvestCorners() {
+        return HARVEST_CORNERS.get();
+    }
+
+    public static void setHarvestCorners(boolean corners) {
+        if (HARVEST_CORNERS.get() != corners) {
+            HARVEST_CORNERS.set(corners);
+            save();
+        }
     }
 
     public static int mineWidth() {

@@ -196,6 +196,14 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
 
     /** Minus, a bar that shows how much of the range is used, the value, and plus. */
     void stepper(String labelKey, int min, int max, IntSupplier value, IntConsumer set) {
+        stepper(labelKey, min, max, value, set, 22, now -> Component.literal(Integer.toString(now)));
+    }
+
+    /**
+     * @param room  how wide what it says can be
+     * @param shown what it says for a number
+     */
+    void stepper(String labelKey, int min, int max, IntSupplier value, IntConsumer set, int room, java.util.function.IntFunction<Component> shown) {
         Row row = labelled(labelKey);
         QuickButton minus = new QuickButton(Component.literal("-"), Look.PLAIN,
                 () -> set.accept(value.getAsInt() - WrightsUi.nudgeStep()));
@@ -216,13 +224,13 @@ abstract class QuickEditScreen extends WrightsScaledScreen {
             int lit = QuickEditLayout.barSegments(now, min, max, BAR_PARTS);
             float barX = control.x() + ROW + 5;
             int bars = QuickEditLayout.bars(min, max, BAR_PARTS);
-            float part = (control.w() - ROW * 2 - 36) / (float) BAR_PARTS;
+            float part = (control.w() - ROW * 2 - 14 - room) / (float) BAR_PARTS;
             for (int i = 0; i < bars; i++) {
                 draw.rect(barX + i * part, control.y() + 4, part - 1, 8, i < lit ? HoloStyle.CYAN : HoloStyle.BAR_OFF);
             }
-            Component text = Component.literal(Integer.toString(now));
+            Component text = shown.apply(now);
             float right = control.x() + control.w() - ROW - 5;
-            draw.text(text, right - Math.min(22, draw.font.width(text)), control.y() + 4, 22, 1F, HoloStyle.TEXT);
+            draw.text(text, right - Math.min(room, draw.font.width(text)), control.y() + 4, room, 1F, HoloStyle.TEXT);
         };
         rows.add(row);
     }

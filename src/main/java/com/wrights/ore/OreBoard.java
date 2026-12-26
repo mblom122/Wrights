@@ -36,6 +36,7 @@ import com.wrights.drone.WrightModules;
 import com.wrights.item.ControllerItem;
 import com.wrights.logistics.HaulPlanner;
 import com.wrights.network.OrePayloads;
+import com.wrights.network.RoutinePayloads;
 import com.wrights.item.FreeWork;
 import com.wrights.util.Messages;
 
@@ -132,6 +133,58 @@ public final class OreBoard {
         book.put(player.getServer(), order);
         book.step(player, order);
         return true;
+    }
+
+    /** Tells the player how all their orders are, those of the nearest ports first. */
+    public static RoutinePayloads.OrdersView orders(ServerPlayer player) {
+        OreOrders book = OreOrders.get(player.getServer());
+        List<WrightLedger.Placed> ports = ports(player);
+        Map<GlobalPos, String> names = new java.util.LinkedHashMap<>();
+        for (WrightLedger.Placed port : ports) {
+            GlobalPos at = at(port);
+            if (at != null) {
+                names.put(at, port.name() == null ? "" : port.name().substring(0, Math.min(64, port.name().length())));
+            }
+        }
+        List<GlobalPos> places = List.copyOf(names.keySet());
+        List<RoutinePayloads.OrderLine> lines = book.of(player.getUUID()).stream().map(order -> new RoutinePayloads.OrderLine(order.port(), names.getOrDefault(order.port(), ""),
+                names.containsKey(order.port()), order.paused(), order(order)))
+                .sorted(Comparator.comparingInt(line -> line.there() ? places.indexOf(line.port()) : Integer.MAX_VALUE)).toList();
+        Optional<GlobalPos> free = places.stream().filter(port -> book.at(port) == null || !book.at(port).owner().equals(player.getUUID())).findFirst();
+        RoutinePayloads.OrdersView view = new RoutinePayloads.OrdersView(lines, places.size(), free);
+        PacketDistributor.sendToPlayer(player, view);
+        return view;
+    }
+
+    /** Pauses, resumes or ends the player's own orders. Works from anywhere, also when the port is far away or gone. */
+    public static void control(ServerPlayer player, RoutinePayloads.OrdersControl payload) {
+        if (!ControllerItem.isCarried(player)) {
+            Messages.actionBar(player, "message.wrights.need_controller_carried");
+            return;
+        }
+        if (payload.action() == RoutinePayloads.OrdersControl.RESUME && WrightsConfig.refuse(player, WrightsConfig.allowScan())) {
+            return;
+        }
+        OreOrders book = OreOrders.get(player.getServer());
+        List<OreOrder> mine = new java.util.LinkedHashSet<>(payload.ports()).stream().map(book::at)
+                .filter(order -> order != null && order.owner().equals(player.getUUID())).toList();
+        com.wrights.network.BlueprintNetwork.syncOnce(player, () -> mine.forEach(order -> control(player, book, order, payload.action())));
+        orders(player);
+    }
+
+    private static void control(ServerPlayer player, OreOrders book, OreOrder order, int action) {
+        switch (action) {
+            case RoutinePayloads.OrdersControl.PAUSE -> book.pause(player.getServer(), order, true);
+            case RoutinePayloads.OrdersControl.RESUME -> {
+                if (order.paused()) {
+                    book.pause(player.getServer(), order, false);
+                    book.step(player, order);
+                }
+            }
+            case RoutinePayloads.OrdersControl.END -> book.end(player.getServer(), order.port());
+            default -> {
+            }
+        }
     }
 
     private static int radius(ServerPlayer player) {

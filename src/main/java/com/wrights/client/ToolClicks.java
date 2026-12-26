@@ -27,6 +27,8 @@ final class ToolClicks {
         ANCHOR,
         /** The place a blueprint or a copy is held at. */
         PIN,
+        /** The last corner of the area for a harvest. */
+        CORNER,
         /** One step of the Copy tool. */
         COPY;
 
@@ -37,7 +39,7 @@ final class ToolClicks {
 
     /** What a right-click does. */
     enum Use {
-        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, LOOK, PICK_BLUEPRINT;
+        BUILD, START, STOP, HOLD_SPOT, SET_SPOT, SWAP, MIRROR, PLACE, DIG, SCAN, MINE, HARVEST, CORNER_ONE, CORNER_TWO, SAVE_AREA, LOOK, PICK_BLUEPRINT;
 
         String key() {
             return "hud.wrights.use_" + name().toLowerCase(Locale.ROOT);
@@ -50,16 +52,17 @@ final class ToolClicks {
      * @param spot     whether a shape is held at a spot
      * @param anchored whether shapes are built from the anchor
      * @param pinned   whether the blueprint in hand is held at a place
+     * @param corner   whether an area for a harvest has a corner, or is for one that goes on
      * @param copy     whether the Copy tool has a step to take back
      */
-    record Now(boolean picking, boolean beam, boolean spot, boolean anchored, boolean pinned, boolean copy) {
+    record Now(boolean picking, boolean beam, boolean spot, boolean anchored, boolean pinned, boolean corner, boolean copy) {
     }
 
     private ToolClicks() {
     }
 
     static Back back(Now now) {
-        return now.picking ? Back.PICK : now.beam ? Back.BEAM : now.spot ? Back.SPOT : now.anchored ? Back.ANCHOR : now.pinned ? Back.PIN : now.copy ? Back.COPY : Back.NONE;
+        return now.picking ? Back.PICK : now.beam ? Back.BEAM : now.spot ? Back.SPOT : now.anchored ? Back.ANCHOR : now.pinned ? Back.PIN : now.corner ? Back.CORNER : now.copy ? Back.COPY : Back.NONE;
     }
 
     /**
@@ -88,6 +91,9 @@ final class ToolClicks {
         if (path.equals("wrights/info")) {
             return "stock";
         }
+        if (path.equals("routines/harvest")) {
+            return "harvest_tool";
+        }
         String[] ids = path.split("/");
         return switch (ids[0]) {
             case "build", "wrights", "routines" -> ids.length > 1 ? ids[1] : null;
@@ -105,7 +111,7 @@ final class ToolClicks {
         boolean shapes = WrightsClientState.shapeToolActive() || WrightsClientState.exchangeToolActive();
         return back(new Now(ControllerAim.choosing(), beam(), shapes && WrightsClientState.shapeLookSnapActive(),
                 shapes && WrightsConfig.allowShapeAnchor() && WrightsClientConfig.SHAPE_USE_ANCHOR.get(),
-                WrightsClientState.pinned(), WrightsClientState.copyGoesBack()));
+                WrightsClientState.pinned(), MineTool.active() && HarvestZone.goesBack(), WrightsClientState.copyGoesBack()));
     }
 
     /** Whether Link mode has a Beam Link picked. */
@@ -132,6 +138,7 @@ final class ToolClicks {
                 minecraft.player.displayClientMessage(Component.translatable("message.wrights.shape_look_mode"), true);
             }
             case PIN -> WrightsClientState.follow = true;
+            case CORNER -> HarvestZone.back();
             case COPY -> WrightsClientState.copyBack();
             case NONE -> {
             }
@@ -162,7 +169,11 @@ final class ToolClicks {
                 case MineTool.SCAN -> Use.SCAN;
                 case MineTool.LOOK -> Use.LOOK;
                 case MineTool.MINE_ORES -> OreMap.count() > 0 ? Use.MINE : null;
-                case MineTool.HARVEST -> Use.HARVEST;
+                case MineTool.HARVEST -> !HarvestZone.active() ? Use.HARVEST : switch (HarvestZone.step()) {
+                    case 1 -> Use.CORNER_ONE;
+                    case 2 -> Use.CORNER_TWO;
+                    default -> HarvestZone.editing() == null ? Use.HARVEST : Use.SAVE_AREA;
+                };
                 default -> Use.DIG;
             };
         }

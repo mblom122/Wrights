@@ -763,4 +763,51 @@ public final class WrightsGameTestsOrders {
             });
         });
     }
+
+    private static com.wrights.network.RoutinePayloads.OrdersView control(Camp camp, ServerPlayer player, int action) {
+        OreBoard.control(player, new com.wrights.network.RoutinePayloads.OrdersControl(List.of(camp.at), action));
+        return OreBoard.orders(player);
+    }
+
+    /** Paused from the list the order starts nothing and its wrights leave. Resumed it gets the same number, and not one more. */
+    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    public static void anOrderIsPausedAndGoesOn(GameTestHelper helper) {
+        Camp camp = camp(helper, 190, 2);
+        vein(camp);
+        survey(camp, 2);
+        long[] left = {0};
+        helper.startSequence()
+                .thenWaitUntil(() -> camp.check(awake(camp) && camp.count(camp.middle, IRON) == VEIN, "Not on the map"))
+                .thenExecute(() -> {
+                    camp.check(OreBoard.orders(camp.player).orders().isEmpty() && OreBoard.orders(camp.player).free().filter(camp.at::equals).isPresent(), "The list is not empty");
+                    start(camp, 5);
+                })
+                .thenWaitUntil(() -> camp.check(jobs(camp).stream().anyMatch(BuildJob::hasCrew), "Nobody digs"))
+                .thenExecute(() -> {
+                    ServerPlayer other = net.neoforged.neoforge.common.util.FakePlayerFactory.get(camp.level, new GameProfile(UUID.randomUUID(), "Neighbour"));
+                    other.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
+                    camp.check(control(camp, other, com.wrights.network.RoutinePayloads.OrdersControl.END).orders().isEmpty() && order(camp) != null && !order(camp).paused(), "Another player changed it");
+                    var view = control(camp, camp.player, com.wrights.network.RoutinePayloads.OrdersControl.PAUSE);
+                    camp.check(view.orders().size() == 1 && view.orders().getFirst().paused() && view.orders().getFirst().there() && view.free().isEmpty(), "The list says something else");
+                    camp.check(jobs(camp).stream().allMatch(BuildJob::paused), "Its jobs go on");
+                    var book = OreOrders.get(camp.level.getServer());
+                    book.restore(book.save(new CompoundTag(), camp.level.registryAccess()), camp.at);
+                    camp.check(order(camp).paused(), "The pause was not saved");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> left[0] = left(camp))
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    camp.check(left(camp) == left[0], "It digs while it is paused");
+                    control(camp, camp.player, com.wrights.network.RoutinePayloads.OrdersControl.RESUME);
+                    camp.check(!order(camp).paused(), "It is still paused");
+                })
+                .thenWaitUntil(() -> says(camp, State.DONE))
+                .thenExecute(() -> {
+                    camp.check(stock(camp, camp.at.pos()) == 5 && left(camp) == VEIN - 5, "Stock " + stock(camp, camp.at.pos()) + ", left " + left(camp));
+                    camp.check(control(camp, camp.player, com.wrights.network.RoutinePayloads.OrdersControl.END).orders().isEmpty() && order(camp) == null, "It does not end");
+                    over(camp);
+                })
+                .thenSucceed();
+    }
 }

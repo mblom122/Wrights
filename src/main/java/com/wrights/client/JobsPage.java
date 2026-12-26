@@ -25,6 +25,8 @@ final class JobsPage implements MenuPage {
     private static final int ROW_H = 38;
     private static final int ROW_STEP = 41;
     private static final int COLUMN_W = 210;
+    private static final int QUIET_H = 26;
+    private static final int QUIET_STEP = 28;
 
     private static int scroll;
 
@@ -70,8 +72,9 @@ final class JobsPage implements MenuPage {
     public void parts(MenuParts parts) {
         List<JobLine> running = jobs.running();
         List<JobLine> waiting = jobs.waiting();
+        List<JobLine> routines = jobs.routines();
         List<JobLine> finished = jobs.finished();
-        jobs.shown(places(running, waiting, finished));
+        jobs.shown(places(running, waiting, routines, finished));
 
         Component credits = JobText.credits();
         CrewCount count = CrewCount.now();
@@ -81,12 +84,14 @@ final class JobsPage implements MenuPage {
         }
 
         int top = running.isEmpty() ? 26 : running.size() * STEP;
-        int rows = Math.max(1, Math.max(waiting.size(), finished.size()));
-        int content = top + 20 + rows * ROW_STEP - (ROW_STEP - ROW_H);
+        // The routines stand under what waits.
+        int under = 18 + Math.max(1, waiting.size()) * ROW_STEP;
+        int left = routines.isEmpty() ? under - (ROW_STEP - ROW_H) : under + 18 + routines.size() * QUIET_STEP - (QUIET_STEP - QUIET_H);
+        int content = top + 2 + Math.max(left, 18 + Math.max(1, finished.size()) * ROW_STEP - (ROW_STEP - ROW_H));
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - VIEW.h()));
         parts.scroll(VIEW, content, scroll, STEP / 2, value -> scroll = value);
         if (running.isEmpty()) {
-            parts.centered(new Area(VIEW.x(), VIEW.y() + 8 - scroll, VIEW.w(), 10), Component.translatable(waiting.isEmpty() ? "menu.wrights.front_idle" : "menu.wrights.jobs_none_runs"), 1F, HoloStyle.MUTED);
+            parts.centered(new Area(VIEW.x(), VIEW.y() + 8 - scroll, VIEW.w(), 10), Component.translatable(waiting.isEmpty() && routines.isEmpty() ? "menu.wrights.front_idle" : "menu.wrights.jobs_none_runs"), 1F, HoloStyle.MUTED);
         }
         for (int i = 0; i < running.size(); i++) {
             int y = VIEW.y() + i * STEP - scroll;
@@ -103,13 +108,22 @@ final class JobsPage implements MenuPage {
                     .lock(lock.get()).tip(Component.translatable("menu.wrights.jobs_clear_tip"));
         }
         rows(parts, waiting, VIEW.x(), y + 18, "menu.wrights.jobs_none_wait");
+        if (!routines.isEmpty()) {
+            heading(parts, VIEW.x(), y + under, "hud.wrights.main_routines", routines.size());
+            for (int i = 0; i < routines.size(); i++) {
+                int at = y + under + 18 + i * QUIET_STEP;
+                if (shows(at, QUIET_H)) {
+                    quiet(parts, routines.get(i), at);
+                }
+            }
+        }
         rows(parts, finished, right, y + 18, "menu.wrights.jobs_finished_empty");
         parts.clip(null);
-        buttons(parts, running.size() + waiting.size());
+        buttons(parts, running.size() + waiting.size() + routines.size());
     }
 
     /** Where each job stands. How many wait does not move what is finished beside it. */
-    private static Map<UUID, Integer> places(List<JobLine> running, List<JobLine> waiting, List<JobLine> finished) {
+    private static Map<UUID, Integer> places(List<JobLine> running, List<JobLine> waiting, List<JobLine> routines, List<JobLine> finished) {
         Map<UUID, Integer> places = new HashMap<>();
         for (int i = 0; i < running.size(); i++) {
             places.put(running.get(i).id(), i);
@@ -118,6 +132,9 @@ final class JobsPage implements MenuPage {
             for (int i = 0; i < column.size(); i++) {
                 places.put(column.get(i).id(), 1000 + running.size() * 1000 + i);
             }
+        }
+        for (int i = 0; i < routines.size(); i++) {
+            places.put(routines.get(i).id(), 1001 + running.size() * 1000 + Math.max(1, waiting.size()) + i);
         }
         return places;
     }
@@ -206,6 +223,11 @@ final class JobsPage implements MenuPage {
                 Component note = JobText.note(job);
                 Component state = note == null ? JobText.state(job) : Component.translatable("message.wrights.two_notes", JobText.state(job), note);
                 var lines = draw.font.split(state, (int) (room / 0.75F));
+                if (lines.size() > 2 && note != null && JobText.reason(job) != null) {
+                    // Both do not fit. Why it waits comes first, and the rest stands in the tip.
+                    state = JobText.state(job);
+                    lines = draw.font.split(state, (int) (room / 0.75F));
+                }
                 // Why it waits can take two lines.
                 boolean two = lines.size() > 1 && (note != null || JobText.reason(job) != null);
                 draw.text(draw.cut(job.name(), room, 0.95F), at.x() + 7, at.y() + (two ? 3 : 5), room, two ? 0.85F : 0.95F, HoloStyle.TEXT);
@@ -230,6 +252,20 @@ final class JobsPage implements MenuPage {
                 stop(parts, id, button);
             }
         }
+    }
+
+    /** A harvest that watches. A click opens its own page. */
+    private void quiet(MenuParts parts, JobLine job, int y) {
+        UUID id = job.id();
+        parts.add("routine/" + id, new Area(VIEW.x(), y, COLUMN_W, QUIET_H), (draw, at, hover) -> {
+            draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.INNER_EDGE);
+            draw.text(draw.cut(job.name(), at.w() - 14, 0.9F), at.x() + 7, at.y() + 4, at.w() - 14, 0.9F, HoloStyle.TEXT);
+            draw.text(JobText.state(job), at.x() + 7, at.y() + 15, at.w() - 14, 0.8F, job.paused() ? JobText.WAITS : HoloStyle.MUTED);
+        }).click(steady(id, () -> {
+            if (frame != null) {
+                frame.open(HarvestPage.live(id));
+            }
+        })).tip(JobText.tip(job));
     }
 
     private void buttons(MenuParts parts, int live) {

@@ -61,6 +61,7 @@ class HelpLineClicksTest {
         for (ToolClicks.Use use : ToolClicks.Use.values()) {
             TAKES.put(use.key(), switch (use) {
                 case DIG, SCAN, MINE, HARVEST, LOOK -> "MineTool.click";
+                case CORNER_ONE, CORNER_TWO, SAVE_AREA -> "HarvestZone.click";
                 case MIRROR, PLACE, PICK_BLUEPRINT -> "WrightsInput.useMirrorClick";
                 case SWAP -> "WrightsInput.useExchangeClick";
                 case HOLD_SPOT -> "WrightsInput.useShapeClick";

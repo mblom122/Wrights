@@ -39,9 +39,10 @@ final class DevShotStepsHarvest {
     }
 
     static void add(Map<String, Step> steps) {
+        lists(steps);
         Runnable nothing = () -> {
         };
-        steps.put("harvest_page", new Step(DevShotStepsHarvest::build, () -> DevShotSteps.menuPage(RoutineTabs.harvest()), nothing));
+        steps.put("harvest_page", new Step(DevShotStepsHarvest::build, () -> DevShotSteps.menuPage(RoutineTabs.harvestTool()), nothing));
         steps.put("harvest_shift", new Step(DevShotStepsHarvest::build, () -> {
             aim(3);
             Minecraft.getInstance().setScreen(new MineTweakScreen());
@@ -58,6 +59,80 @@ final class DevShotStepsHarvest {
                 () -> DevShots.burst(16, 5, shot -> DevShots.server((player, pos) -> note(player, shot)))));
         steps.put("harvest_waits", new Step((player, pos) -> {
         }, () -> DevShotSteps.menuPage("jobs"), nothing));
+    }
+
+    /** The lists, the page of one harvest and the area in the world, at GUI scale 3 and 4. */
+    static void lists(Map<String, Step> steps) {
+        for (int scale : new int[] {3, 4}) {
+            list(steps, "hv_list_" + scale, scale, () -> DevShotSteps.menuPage(HarvestListPage.live()));
+            list(steps, "hv_page_" + scale, scale, () -> DevShotSteps.menuPage(HarvestPage.live(HarvestList.jobs().getFirst().id())));
+            list(steps, "hv_jobs_" + scale, scale, () -> DevShotSteps.menuPage("jobs"));
+            list(steps, "hv_overview_" + scale, scale, () -> DevShotSteps.menuPage(RoutinesPage.live()));
+            list(steps, "hv_front_" + scale, scale, () -> Minecraft.getInstance().setScreen(MainMenu.front()));
+            list(steps, "hv_tool_" + scale, scale, () -> {
+                aim(1);
+                DevShotSteps.menuPage(RoutineTabs.harvestTool());
+            });
+            list(steps, "hv_quick_" + scale, scale, () -> {
+                aim(1);
+                Minecraft.getInstance().setScreen(new MineTweakScreen());
+            });
+            list(steps, "hv_quick_corners_" + scale, scale, () -> {
+                aim(1);
+                WrightsClientConfig.setHarvestCorners(true);
+                Minecraft.getInstance().setScreen(new MineTweakScreen());
+            });
+            list(steps, "hv_zone_" + scale, scale, () -> {
+                aim(1);
+                WrightsClientConfig.setHarvestCorners(true);
+                HarvestZone.show(wall.offset(-3, -1, 0), wall.offset(3, 2, 1));
+            });
+            list(steps, "hv_change_" + scale, scale, () -> {
+                aim(1);
+                HarvestZone.edit(HarvestList.jobs().getFirst().id());
+                HarvestZone.show(wall.offset(-1, 0, 0), wall.offset(3, 2, 1));
+            });
+            steps.put("hv_show_" + scale, new Step(DevShotStepsHarvest::several, () -> scale(scale), () -> {
+                aim(0);
+                RoutineWorld.live().show(HarvestList.jobs().stream().map(HarvestListPage::shown).toList());
+                DevShots.burst(4, 10);
+            }));
+        }
+    }
+
+    private static void scale(int scale) {
+        Minecraft.getInstance().options.guiScale().set(scale);
+        Minecraft.getInstance().resizeDisplay();
+        WrightsClientConfig.setHarvestCorners(false);
+    }
+
+    private static void list(Map<String, Step> steps, String name, int scale, Runnable open) {
+        steps.put(name, new Step(DevShotStepsHarvest::several, () -> scale(scale), open));
+    }
+
+    /** One that watches, one that is paused, one from corner to corner with a name, and one that waits because nobody has the module. */
+    private static void several(ServerPlayer player, BlockPos pos) {
+        var library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
+        java.util.List.copyOf(library.jobsFor(player.getUUID())).forEach(library::removeJob);
+        build(player, pos);
+        ServerLevel level = player.serverLevel();
+        for (BlockPos cell : BlockPos.betweenClosed(wall.offset(-3, -1, 1), wall.offset(3, 2, 1))) {
+            if (level.getBlockState(cell).is(HarvestJobs.CLUSTERS)) {
+                level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
+            }
+        }
+        BlockPos[][] areas = {{wall.offset(-3, -1, 0), wall.offset(-2, 1, 1)}, {wall.offset(0, 0, 0), wall.offset(0, 0, 0)}, {wall.offset(1, -1, 0), wall.offset(3, 2, 2)}};
+        for (BlockPos[] area : areas) {
+            HarvestJobs.start(player, new BlueprintPayloads.HarvestArea(area[0], area[1], DigMode.KEEP, 0, true));
+        }
+        var ids = library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished()).map(com.wrights.job.BuildJob::id).toList();
+        if (ids.size() == 3) {
+            HarvestJobs.rename(player, ids.get(0), "Small geode");
+            HarvestJobs.control(player, java.util.List.of(ids.get(1)), BlueprintPayloads.JobControl.PAUSE);
+            HarvestJobs.dig(player, ids.get(2), DigMode.SILK);
+            level.setBlockAndUpdate(wall.offset(2, 0, 1), Blocks.AMETHYST_CLUSTER.defaultBlockState().setValue(AmethystClusterBlock.FACING, Direction.SOUTH));
+        }
+        WrightsMod.LOGGER.info("QA: {} harvests", ids.size());
     }
 
     private static void aim(int reach) {
@@ -105,7 +180,7 @@ final class DevShotStepsHarvest {
         for (int x = -3; x <= 3; x++) {
             for (int y = -1; y <= 2; y++) {
                 if ((x + y & 1) == 0) {
-                    HarvestJobs.start(player, new BlueprintPayloads.HarvestArea(wall.offset(x, y, 0), wall.offset(x, y, 0), DigMode.KEEP, 0));
+                    HarvestJobs.start(player, new BlueprintPayloads.HarvestArea(wall.offset(x, y, 0), wall.offset(x, y, 0), DigMode.KEEP, 0, false));
                 }
             }
         }

@@ -127,7 +127,7 @@ final class ToolPage implements MenuPage {
             return;
         }
         if (group.equals("routines")) {
-            RoutineTabs.add(parts, RoutineTabs.HARVEST, frame);
+            RoutineTabs.add(parts, RoutineTabs.HARVEST, frame, true);
             parts.wrapped(new Area(24, 36, 432, 20), view.about(), 0.9F, HoloStyle.LIGHT_CYAN);
             dig(parts, view);
             return;

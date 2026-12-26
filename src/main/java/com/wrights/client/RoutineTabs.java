@@ -32,19 +32,32 @@ enum RoutineTabs {
         return switch (this) {
             case ALL -> RoutinesPage.live();
             case STORAGE -> StoragePage.live(null);
-            case HARVEST -> harvest();
-            case ORE_ORDERS -> OreOrderPage.live();
+            case HARVEST -> HarvestListPage.live();
+            case ORE_ORDERS -> OreOrdersPage.live();
         };
     }
 
-    static ToolPage harvest() {
+    /** Why no tool can be used now, or null. */
+    @Nullable
+    static Component toolLock() {
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getInstance();
+        return game == null || com.wrights.item.ControllerItem.isHeld(game.player) ? null : Component.translatable("menu.wrights.controller_needed");
+    }
+
+    /** The settings new harvests start with. */
+    static ToolPage harvestTool() {
         return new ToolPage("routines", "harvest", HoldMenuTree::build, MainMenu::open);
     }
 
     static void add(MenuParts parts, RoutineTabs now, @Nullable MenuFrame frame) {
+        add(parts, now, frame, false);
+    }
+
+    /** @param inside the page lies behind the list of that tab, so a click on the tab goes to the list */
+    static void add(MenuParts parts, RoutineTabs now, @Nullable MenuFrame frame, boolean inside) {
         for (RoutineTabs tab : values()) {
             parts.button("tab/" + tab.name().toLowerCase(Locale.ROOT), new Area(LEFT + tab.ordinal() * (WIDE + 2), 13, WIDE, 16), tab.label(), tab == now, () -> {
-                if (frame != null && tab != now) {
+                if (frame != null && (inside || tab != now)) {
                     frame.swap(tab.page());
                 }
             }).lock(tab == STORAGE ? StorageTool.lockedWhy() : tab == HARVEST ? RoutinesPage.harvestLock() : tab == ORE_ORDERS ? OreOrderPage.locked() : null);

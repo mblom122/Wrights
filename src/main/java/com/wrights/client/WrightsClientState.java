@@ -885,6 +885,9 @@ public final class WrightsClientState {
     static void resetSession(Minecraft minecraft) {
         Research.resetClient();
         MineTool.stop();
+        HarvestList.reset();
+        OreOrdersPage.reset();
+        ZoneGlow.clear();
         CarryTool.forget();
         OreMap.clear();
         OreChips.reset();
@@ -3424,7 +3427,7 @@ public final class WrightsClientState {
         return lowY >= floor && highY <= ceil;
     }
 
-    private static Direction lookedFace(AABB box) {
+    static Direction lookedFace(AABB box) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return null;
@@ -3479,7 +3482,7 @@ public final class WrightsClientState {
         return face;
     }
 
-    private static AABB selection(BlockPos first, BlockPos second) {
+    static AABB selection(BlockPos first, BlockPos second) {
         return new AABB(
                 Math.min(first.getX(), second.getX()),
                 Math.min(first.getY(), second.getY()),
@@ -3511,7 +3514,7 @@ public final class WrightsClientState {
         cornerB = null;
     }
 
-    private static BlockPos aimCorner(BlockPos origin) {
+    static BlockPos aimCorner(BlockPos origin) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null) {
             return BlockPos.ZERO;

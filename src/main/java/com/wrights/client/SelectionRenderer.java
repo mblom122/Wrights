@@ -19,6 +19,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -113,6 +114,7 @@ public final class SelectionRenderer {
         drawMarkedWrights(pose, buffers, camera, minecraft);
         // Highlighted jobs stay visible without the controller (same as marked ports / wrights).
         drawMarkedJobs(pose, buffers, camera, minecraft);
+        ZoneGlow.draw(pose, buffers, camera, minecraft);
         drawPortChestHighlight(pose, buffers, camera, minecraft);
         drawMirrorAnchorGlow(pose, buffers, camera, minecraft);
         drawMineMarks(pose, buffers, camera, minecraft);
@@ -647,7 +649,8 @@ public final class SelectionRenderer {
         }
         int[] whole = com.wrights.blueprint.MineBoxes.bounds(boxes);
         // A harvest only takes the crystals in its area, so the limit on digging does not count.
-        boolean fits = MineTool.style() == MineTool.HARVEST || (MineTool.stairs()
+        boolean corners = HarvestZone.active();
+        boolean fits = corners ? com.wrights.job.HarvestJobs.fits(whole) : MineTool.style() == MineTool.HARVEST || (MineTool.stairs()
                 ? MineTool.previewCells(player) <= WrightsConfig.maxMineBlocks()
                 : com.wrights.blueprint.MineBoxes.fits(whole, WrightsConfig.MAX_MINE_AXIS, WrightsConfig.maxMineBlocks()));
         // Tunnel is dim until it is switched on; a dig that is over the server cap pulses faster.
@@ -658,10 +661,22 @@ public final class SelectionRenderer {
         // Stairs draw one box per step, so the staircase shape shows.
         for (int[] box : boxes) {
             AABB bounds = new AABB(box[0], box[1], box[2], box[3] + 1.0D, box[4] + 1.0D, box[5] + 1.0D).inflate(0.015D);
-            drawBox(pose, lines, bounds, camera, resting ? RESTING_LINE : 0.86F, resting ? RESTING_LINE : 0.45F, resting ? RESTING_LINE : 0.38F, alpha);
+            if (corners && fits) {
+                drawBox(pose, lines, bounds, camera, 0.35F, 1.0F, 0.55F, Math.max(alpha, 0.7F));
+            } else {
+                drawBox(pose, lines, bounds, camera, resting ? RESTING_LINE : 0.86F, resting ? RESTING_LINE : 0.45F, resting ? RESTING_LINE : 0.38F, alpha);
+            }
         }
         buffers.endBatch(RenderType.lines());
+        if (corners && HarvestZone.box() != null) {
+            java.util.List<Component> words = HarvestZone.words(player.level(), whole);
+            ZoneGlow.name(pose, buffers, camera, Minecraft.getInstance(), new AABB(whole[0], whole[1], whole[2], whole[3] + 1, whole[4] + 1, whole[5] + 1),
+                    words.get(0).copy().append("\n").append(words.get(1)), fits && HarvestZone.growing(player.level(), whole) > 0 ? 0xFFFFFFFF : 0xFFFF8A7A);
+            buffers.endBatch();
+        }
     }
+
+    private static final double HARVEST_SIGHT = 128;
 
     /** What the player's harvests look after already, while the tool for it is in hand. */
     private static void drawHarvests(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, LocalPlayer player) {
@@ -669,9 +684,12 @@ public final class SelectionRenderer {
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         for (BlueprintPayloads.JobLine job : WrightsClientState.jobs) {
             if (JobText.harvests(job) && job.dimension().equals(here)) {
-                AABB box = new AABB(job.origin().getX(), job.origin().getY(), job.origin().getZ(),
-                        job.origin().getX() + job.sizeX(), job.origin().getY() + job.sizeY(), job.origin().getZ() + job.sizeZ());
-                drawBox(pose, lines, box, camera, 0.35F, 0.9F, 0.95F, 0.6F);
+                boolean changing = job.id().equals(HarvestZone.editing());
+                for (AABB box : HarvestList.boxes(job)) {
+                    if (box.distanceToSqr(camera) < HARVEST_SIGHT * HARVEST_SIGHT) {
+                        drawBox(pose, lines, box, camera, changing ? 1.0F : 0.35F, changing ? 0.86F : 0.9F, changing ? 0.25F : 0.95F, 0.6F);
+                    }
+                }
             }
         }
         buffers.endBatch(RenderType.lines());
@@ -1575,7 +1593,7 @@ public final class SelectionRenderer {
                 Math.max(first.getZ(), second.getZ()) + 1.0D);
     }
 
-    private static void drawBox(PoseStack pose, VertexConsumer lines, AABB box, Vec3 camera, float red, float green, float blue, float alpha) {
+    static void drawBox(PoseStack pose, VertexConsumer lines, AABB box, Vec3 camera, float red, float green, float blue, float alpha) {
         double x0 = box.minX;
         double y0 = box.minY;
         double z0 = box.minZ;

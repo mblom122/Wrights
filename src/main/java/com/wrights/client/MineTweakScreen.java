@@ -53,7 +53,17 @@ public class MineTweakScreen extends QuickEditScreen {
                 ores();
             }
             case MineTool.LOOK -> info(ToolViews.lookReach(), null, null);
-            case MineTool.HARVEST -> stepper("menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach);
+            case MineTool.HARVEST -> {
+                boolean corners = WrightsClientConfig.harvestCorners();
+                choice("menu.wrights.harvest_pick", "menu.wrights.harvest_pick_tip",
+                        new Option("menu.wrights.harvest_pick_block", !corners, () -> WrightsClientConfig.setHarvestCorners(false)),
+                        new Option("hud.wrights.mode_corners", corners, () -> WrightsClientConfig.setHarvestCorners(true)));
+                if (corners) {
+                    info(Component.translatable("menu.wrights.harvest_corners_how"), null, null);
+                } else {
+                    stepper("menu.wrights.harvest_reach", 0, 16, WrightsClientConfig::harvestReach, WrightsClientConfig::setHarvestReach, 74, ToolViews::around);
+                }
+            }
             case MineTool.MINE_ORES -> {
                 ores();
                 boolean tunnel = WrightsClientConfig.oreTunnel();
@@ -130,11 +140,8 @@ public class MineTweakScreen extends QuickEditScreen {
                     WrightsClientConfig.digWidth(), WrightsClientConfig.digHeight(), WrightsClientConfig.digAhead());
             case MineTool.STAIRS_DOWN, MineTool.STAIRS_UP -> Component.translatable("screen.wrights.quick_edit_size",
                     WrightsClientConfig.stairsWidth(), WrightsClientConfig.stairsHeight());
-            case MineTool.HARVEST -> {
-                int side = WrightsClientConfig.harvestReach() * 2 + 1;
-                yield Component.translatable("menu.wrights.size", side, side, side);
-            }
-            case MineTool.SCAN, MineTool.MINE_ORES, MineTool.LOOK -> null;
+            // A harvest says it under Area.
+            case MineTool.HARVEST, MineTool.SCAN, MineTool.MINE_ORES, MineTool.LOOK -> null;
             default -> Component.translatable("menu.wrights.size",
                     WrightsClientConfig.mineWidth(), WrightsClientConfig.mineHeight(), WrightsClientConfig.mineDepth());
         };

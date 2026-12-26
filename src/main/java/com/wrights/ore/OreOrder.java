@@ -38,6 +38,8 @@ public final class OreOrder {
     private final UUID owner;
     private final DigMode mode;
     private final Map<String, Integer> wants;
+    /** The player has paused it. */
+    boolean paused;
     /** The jobs it started that are not over, and the kind each digs. */
     final Map<UUID, String> jobs = new LinkedHashMap<>();
 
@@ -99,6 +101,10 @@ public final class OreOrder {
         return wants.keySet().removeIf(kind -> !OreKinds.exists(kind));
     }
 
+    public boolean paused() {
+        return paused;
+    }
+
     public State state() {
         return state;
     }
@@ -117,7 +123,7 @@ public final class OreOrder {
 
     /** What it does now, or what it waits for, in words. */
     public Component text() {
-        return why != null ? why : state.text(switch (state) {
+        return paused ? Component.translatable("menu.wrights.routine_paused") : why != null ? why : state.text(switch (state) {
             case NO_ORE, NO_GAIN, NO_DIG, MAY_NOT -> OreKind.name(about);
             case NO_POWER -> com.wrights.energy.PortEnergy.fe(power);
             default -> "";
@@ -165,6 +171,7 @@ public final class OreOrder {
         tag.put("port", GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, port).getOrThrow());
         tag.putUUID("owner", owner);
         tag.putString("mode", mode.id());
+        tag.putBoolean("paused", paused);
         ListTag kinds = new ListTag();
         wants.forEach((kind, count) -> {
             CompoundTag each = new CompoundTag();
@@ -200,6 +207,7 @@ public final class OreOrder {
             return null;
         }
         OreOrder order = new OreOrder(port, tag.getUUID("owner"), mode == null ? DigMode.KEEP : mode, wants);
+        order.paused = tag.getBoolean("paused");
         for (Tag each : tag.getList("jobs", Tag.TAG_COMPOUND)) {
             CompoundTag job = (CompoundTag) each;
             if (job.hasUUID("job")) {

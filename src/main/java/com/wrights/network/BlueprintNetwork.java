@@ -86,7 +86,8 @@ public final class BlueprintNetwork {
         // 27: The label of a Beam Link is sent how many links its network has.
         // 28: The choice of which storage a port uses is sent both ways, with the reason a job waits for that storage.
         // 29: The map of a player's ports, and the switch that lets a port work with others.
-        PayloadRegistrar registrar = event.registrar("29");
+        // 30: A harvest has a name, an area from corner to corner and changes while it goes on. Lists of harvests and ore orders.
+        PayloadRegistrar registrar = event.registrar("30");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -119,6 +120,20 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.MirrorMine.TYPE, BlueprintPayloads.MirrorMine.STREAM_CODEC, BlueprintNetwork::mirrorMine);
         change(registrar, BlueprintPayloads.MineArea.TYPE, BlueprintPayloads.MineArea.STREAM_CODEC, BlueprintNetwork::mineArea);
         change(registrar, BlueprintPayloads.HarvestArea.TYPE, BlueprintPayloads.HarvestArea.STREAM_CODEC, BlueprintNetwork::harvestArea);
+        change(registrar, RoutinePayloads.HarvestName.TYPE, RoutinePayloads.HarvestName.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.job.HarvestJobs.rename((ServerPlayer) context.player(), payload.job(), payload.name())));
+        change(registrar, RoutinePayloads.HarvestMove.TYPE, RoutinePayloads.HarvestMove.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.job.HarvestJobs.move((ServerPlayer) context.player(), payload.job(), payload.one(), payload.other())));
+        change(registrar, RoutinePayloads.HarvestDig.TYPE, RoutinePayloads.HarvestDig.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.job.HarvestJobs.dig((ServerPlayer) context.player(), payload.job(), payload.mode())));
+        change(registrar, RoutinePayloads.HarvestCrew.TYPE, RoutinePayloads.HarvestCrew.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.job.HarvestJobs.crew((ServerPlayer) context.player(), payload.job(), payload.wrights())));
+        change(registrar, RoutinePayloads.JobsControl.TYPE, RoutinePayloads.JobsControl.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.job.HarvestJobs.control((ServerPlayer) context.player(), payload.jobs(), payload.action())));
+        registrar.playToServer(RoutinePayloads.OrdersAsk.TYPE, RoutinePayloads.OrdersAsk.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.orders((ServerPlayer) context.player())));
+        change(registrar, RoutinePayloads.OrdersControl.TYPE, RoutinePayloads.OrdersControl.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.ore.OreBoard.control((ServerPlayer) context.player(), payload)));
         change(registrar, BlueprintPayloads.MineStairs.TYPE, BlueprintPayloads.MineStairs.STREAM_CODEC, BlueprintNetwork::mineStairs);
         change(registrar, BlueprintPayloads.ScanOres.TYPE, BlueprintPayloads.ScanOres.STREAM_CODEC, BlueprintNetwork::scanOres);
         change(registrar, OrePayloads.Pick.TYPE, OrePayloads.Pick.STREAM_CODEC, BlueprintNetwork::orePick);
@@ -219,6 +234,8 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.CaptureFinished.TYPE, BlueprintPayloads.CaptureFinished.STREAM_CODEC, BlueprintNetwork::clientFinished);
         registrar.playToClient(BlueprintPayloads.JobHologram.TYPE, BlueprintPayloads.JobHologram.STREAM_CODEC, BlueprintNetwork::clientJobHologram);
         registrar.playToClient(BlueprintPayloads.JobGhostDrop.TYPE, BlueprintPayloads.JobGhostDrop.STREAM_CODEC, BlueprintNetwork::clientJobGhostDrop);
+        registrar.playToClient(RoutinePayloads.HarvestZones.TYPE, RoutinePayloads.HarvestZones.STREAM_CODEC, BlueprintNetwork::clientHarvestZones);
+        registrar.playToClient(RoutinePayloads.OrdersView.TYPE, RoutinePayloads.OrdersView.STREAM_CODEC, BlueprintNetwork::clientOrders);
         registrar.playToClient(OrePayloads.MapView.TYPE, OrePayloads.MapView.STREAM_CODEC, BlueprintNetwork::clientOreMap);
         registrar.playToClient(OrePayloads.Sight.TYPE, OrePayloads.Sight.STREAM_CODEC, BlueprintNetwork::clientOreSight);
         registrar.playToClient(BlueprintPayloads.OreMarks.TYPE, BlueprintPayloads.OreMarks.STREAM_CODEC, BlueprintNetwork::clientOreMarks);
@@ -1088,6 +1105,20 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> com.wrights.client.OreMap.sight(payload));
     }
 
+    private static void clientHarvestZones(RoutinePayloads.HarvestZones payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.HarvestList.accept(payload));
+    }
+
+    private static void clientOrders(RoutinePayloads.OrdersView payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.OreOrdersPage.hear(payload));
+    }
+
     private static void clientOreMap(OrePayloads.MapView payload, IPayloadContext context) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;
@@ -1352,7 +1383,49 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> com.wrights.client.BlueprintSlipScreens.applyItems(payload.lines()));
     }
 
+    /** What a player's game was told last about their jobs. */
+    private static final class Told {
+        @org.jetbrains.annotations.Nullable
+        private BlueprintPayloads.JobSync jobs;
+        @org.jetbrains.annotations.Nullable
+        private CrewPayloads.JobCrews crews;
+        @org.jetbrains.annotations.Nullable
+        private RoutinePayloads.HarvestZones zones;
+        private int tick;
+    }
+
+    /** Gone with the player: one who joins again or comes back from the dead is a new one, and is told everything. */
+    private static final java.util.Map<ServerPlayer, Told> TOLD = new java.util.WeakHashMap<>();
+    /** While this is set the list of that player is asked for and not sent. */
+    @org.jetbrains.annotations.Nullable
+    private static ServerPlayer holding;
+    /** The list is sent this often also when it is the same. */
+    private static final int REPEAT_TICKS = 100;
+
+    /** Does something with many of the player's jobs, and sends the new list once instead of for each. */
+    public static void syncOnce(ServerPlayer player, Runnable work) {
+        if (holding == player) {
+            work.run();
+            return;
+        }
+        holding = player;
+        try {
+            work.run();
+        } finally {
+            holding = null;
+            syncJobs(player);
+        }
+    }
+
     public static void syncJobs(ServerPlayer player) {
+        syncJobs(player, true);
+    }
+
+    /** @param always false for the list that goes out by itself: it is left out when it says what the last one said */
+    public static void syncJobs(ServerPlayer player, boolean always) {
+        if (player == holding) {
+            return;
+        }
         com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
         com.wrights.job.CrewRoster.bindCrewIds(player, library);
         java.util.List<BuildJob> jobs = new java.util.ArrayList<>(library.jobsFor(player.getUUID()));
@@ -1405,12 +1478,30 @@ public final class BlueprintNetwork {
                     job.harvests() ? job.harvested() : job.placed(),
                     job.operations()));
         }
-        PacketDistributor.sendToPlayer(player, new CrewPayloads.JobCrews(jobs.stream().filter(job -> !job.finished())
+        CrewPayloads.JobCrews crews = new CrewPayloads.JobCrews(jobs.stream().filter(job -> !job.finished())
                 .map(job -> new CrewPayloads.JobCrewLine(job.id(), com.wrights.job.CrewRoster.typeOf(library, job), job.crewChoice(), com.wrights.job.CrewRoster.waitingText(player, library, job),
-                        com.wrights.job.CrewRoster.note(player, library, job))).toList()));
-        PacketDistributor.sendToPlayer(player, new BlueprintPayloads.JobSync(lines));
+                        com.wrights.job.CrewRoster.note(player, library, job))).toList());
+        BlueprintPayloads.JobSync list = new BlueprintPayloads.JobSync(lines);
+        Told told = TOLD.computeIfAbsent(player, each -> new Told());
+        RoutinePayloads.HarvestZones zones = com.wrights.job.HarvestJobs.zones(jobs);
+        if (told.zones == null ? !zones.zones().isEmpty() : !zones.equals(told.zones)) {
+            // Before the jobs, so that none is listed without its place.
+            PacketDistributor.sendToPlayer(player, zones);
+            told.zones = zones;
+        }
+        int now = player.getServer().getTickCount();
+        boolean same = !always && now - told.tick < REPEAT_TICKS && list.equals(told.jobs) && crews.equals(told.crews);
+        if (!same) {
+            told.jobs = list;
+            told.crews = crews;
+            told.tick = now;
+            PacketDistributor.sendToPlayer(player, crews);
+            PacketDistributor.sendToPlayer(player, list);
+        }
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.WrightSpots(com.wrights.job.WrightFlights.wrightSpots(player)));
-        syncHistory(player, library.eventLog().events(player.getUUID()));
+        if (!same) {
+            syncHistory(player, library.eventLog().events(player.getUUID()));
+        }
     }
 
     /** Per-wright status for Manage: wait reason, strip, position, and current target block. */

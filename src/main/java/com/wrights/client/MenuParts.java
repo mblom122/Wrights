@@ -398,16 +398,17 @@ final class MenuParts {
         boolean open = number.id().equals(typing);
         MutableComponent label = Component.translatable(number.labelKey());
         Component tip = number.tipKey() == null ? null : Component.translatable(number.tipKey());
-        text(new Area(x, y, w - 42, 9), label, 0.9F, HoloStyle.LIGHT_CYAN).tip(tip);
-        add(number.id() + "/value", new Area(x + w - 38, y - 2, 38, 11), (draw, at, hover) -> {
-            String shown = open ? text + "_" : WrightsUi.count(number.value().getAsInt());
-            if (open || hover) {
-                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, open ? HoloStyle.CYAN : HoloStyle.EDGE);
-            }
-            Component value = Component.literal(shown);
-            float wide = Math.min(at.w() - 6, draw.font.width(value));
-            draw.text(value, at.x() + at.w() - 3 - wide, at.y() + 2, wide, 1F, HoloStyle.TEXT);
-        }).click(() -> type(number)).tip(Component.translatable("menu.wrights.type_number"));
+        int wide = number.shown() == null ? 38 : Math.min(100, w / 2);
+        text(new Area(x, y, w - wide - 4, 9), label, 0.9F, HoloStyle.LIGHT_CYAN).tip(tip);
+        if (number.shown() != null) {
+            Component value = number.shown().apply(number.value().getAsInt());
+            add(number.id() + "/value", new Area(x + w - wide, y - 2, wide, 11), (draw, at, hover) -> {
+                float room = Math.min(at.w() - 3, draw.font.width(value));
+                draw.text(value, at.x() + at.w() - 3 - room, at.y() + 2, room, 1F, HoloStyle.TEXT);
+            }).tip(tip);
+        } else {
+            typed(number, new Area(x + w - 38, y - 2, 38, 11), open);
+        }
         int line = y + 11;
         button(number.id() + "/less", new Area(x, line, STEP, STEP), Component.literal("-"), false,
                 () -> number.put(number.value().getAsInt() - WrightsUi.nudgeStep())).tip(tip);
@@ -420,6 +421,19 @@ final class MenuParts {
         }).drag((mouseX, mouseY, start) -> number.put(valueAt(bar, mouseX, number.min(), number.max()))).tip(tip);
         button(number.id() + "/more", new Area(x + w - STEP, line, STEP, STEP), Component.literal("+"), false,
                 () -> number.put(number.value().getAsInt() + WrightsUi.nudgeStep())).tip(tip);
+    }
+
+    /** The number itself. A click starts typing. */
+    private void typed(MenuNumber number, Area place, boolean open) {
+        add(number.id() + "/value", place, (draw, at, hover) -> {
+            String shown = open ? text + "_" : WrightsUi.count(number.value().getAsInt());
+            if (open || hover) {
+                draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, open ? HoloStyle.CYAN : HoloStyle.EDGE);
+            }
+            Component value = Component.literal(shown);
+            float wide = Math.min(at.w() - 6, draw.font.width(value));
+            draw.text(value, at.x() + at.w() - 3 - wide, at.y() + 2, wide, 1F, HoloStyle.TEXT);
+        }).click(() -> type(number)).tip(Component.translatable("menu.wrights.type_number"));
     }
 
     /** A number alone in a row, to type or to step with minus and plus beside it. It is 94 wide and 20 high. */

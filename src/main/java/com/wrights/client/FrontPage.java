@@ -30,10 +30,15 @@ final class FrontPage implements MenuPage {
      * @param running how many jobs run
      * @param job    the first job that runs, or null
      * @param waiting how many jobs wait
+     * @param routines how many harvests only watch
      */
-    record Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting) {
+    record Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting, int routines) {
+        Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job, int waiting) {
+            this(held, crew, energy, tier, running, job, waiting, 0);
+        }
+
         Status(boolean held, CrewCount crew, int energy, int tier, int running, @Nullable Job job) {
-            this(held, crew, energy, tier, running, job, 0);
+            this(held, crew, energy, tier, running, job, 0, 0);
         }
     }
 
@@ -75,11 +80,12 @@ final class FrontPage implements MenuPage {
                 .map(line -> new Job(Component.literal(line.name()), WrightsClientState.percent(line), WrightsClientState.timeLeft(line))).orElse(null);
         int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
         return new Status(ControllerItem.isHeld(player), CrewCount.of(near), near.energyPercent(), tier, running, job,
-                (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving()).count());
+                (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving() && !JobList.idle(line)).count(),
+                (int) WrightsClientState.jobs.stream().filter(JobList::idle).count());
     }
 
     private static boolean runs(BlueprintPayloads.JobLine job) {
-        return !job.finished() && !job.saving() && !job.queued();
+        return !job.finished() && !job.saving() && !job.queued() && !JobList.idle(job);
     }
 
     @Override
@@ -150,6 +156,10 @@ final class FrontPage implements MenuPage {
                     1F, 72, false, i + 1, () -> open.accept(entry.id())).lock(entry.locked() && !entry.id().equals("routines") ? Component.translatable(entry.lockedKey()) : null);
             if (parts.over(part)) {
                 over = entry.id();
+            }
+            if (entry.id().equals("routines") && now.routines() > 0) {
+                parts.centered(new Area(PLATFORM_X[i + 1] - 36, 172, 72, 9), now.routines() == 1 ? Component.translatable("menu.wrights.front_routine_on")
+                        : Component.translatable("menu.wrights.front_routines_on", now.routines()), 0.8F, HoloStyle.MUTED);
             }
         }
         parts.centered(LINE, line(now, over), 0.9F, over == null && !now.held() ? 0xFFFFA62B : HoloStyle.LIGHT_CYAN);
