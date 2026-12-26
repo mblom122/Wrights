@@ -293,7 +293,8 @@ public final class WrightsGameTestsHomes {
         UUID owner = UUID.randomUUID();
         BlockPos one = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockPos two = one.east(32);
-        level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, true);
+        // Another test may stand there. Its chunk is not let go under it.
+        boolean mine = level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, true);
         level.getChunk(two);
         List<WrightportBlockEntity> ports = new ArrayList<>();
         for (BlockPos at : List.of(one, two)) {
@@ -308,7 +309,9 @@ public final class WrightsGameTestsHomes {
         ports.getLast().setSwarm(Swarm.EMPTY);
         helper.assertTrue(!saved(level, one).contains(atlas.id()) && saved(level, two).contains(atlas.id()), "The disk has it in " + (saved(level, one).contains(atlas.id()) ? "the old port" : "no port"));
         level.removeBlock(two, false);
-        level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, false);
+        if (mine) {
+            level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, false);
+        }
         helper.succeed();
     }
 
