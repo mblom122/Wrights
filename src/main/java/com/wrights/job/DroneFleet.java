@@ -62,9 +62,13 @@ public final class DroneFleet {
         if (stillFlyingHome(job, 0)) {
             return null;
         }
-        BlockPos home = job.hands().isEmpty() ? null : job.hands().get(0).homePort;
-        if (!WrightHomes.canLaunch(level, home)) {
+        BuildJob.Hand lead = job.hands().isEmpty() ? null : job.hands().get(0);
+        BlockPos door = lead == null ? null : CrewHomes.door(level, lead);
+        if (!WrightHomes.canLaunch(level, door)) {
             return null;
+        }
+        if (lead != null) {
+            CrewHomes.leave(level, player, job, lead);
         }
         Vec3 site = Vec3.atCenterOf(workPos).add(0.0D, 1.15D, 0.0D);
         DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
@@ -72,7 +76,10 @@ public final class DroneFleet {
         bindUnit(job, drone, 0);
         job.setDroneId(drone.getUUID());
         level.addFreshEntity(drone);
-        depart(drone, player, site, 0, 1, home);
+        depart(drone, player, site, 0, 1, door, lead == null ? null : lead.homePort);
+        if (lead != null) {
+            lead.leaves = null;
+        }
         job.setLastDronePos(drone.blockPosition());
         paint(drone, job);
         return drone;
@@ -110,9 +117,11 @@ public final class DroneFleet {
         }
         // Never adopt a leftover flyer on the site — that looks like a snap. Always leave from home.
         discardUnownedJobFlyers(level, job, workPos);
-        if (stillFlyingHome(job, job.hands().indexOf(hand)) || !WrightHomes.canLaunch(level, hand.homePort)) {
+        BlockPos door = CrewHomes.door(level, hand);
+        if (stillFlyingHome(job, job.hands().indexOf(hand)) || !WrightHomes.canLaunch(level, door)) {
             return null;
         }
+        CrewHomes.leave(level, player, job, hand);
         Vec3 site = Vec3.atCenterOf(workPos).add(0.0D, 1.15D, 0.0D);
         DroneEntity drone = new DroneEntity(ModEntities.DRONE.get(), level);
         drone.setJobId(job.id());
@@ -120,7 +129,8 @@ public final class DroneFleet {
         hand.entityId = drone.getUUID();
         carryStrand(job, hand, drone);
         level.addFreshEntity(drone);
-        depart(drone, player, site, hand.lane, hand.lanes, hand.homePort);
+        depart(drone, player, site, hand.lane, hand.lanes, door, hand.homePort);
+        hand.leaves = null;
         hand.lastPos = drone.blockPosition();
         return drone;
     }
@@ -160,7 +170,8 @@ public final class DroneFleet {
             return away;
         }
         SchematicLibrary library = SchematicLibrary.get(level.getServer());
-        Swarm docked = level.getBlockEntity(pos) instanceof WrightportBlockEntity port ? port.swarm() : null;
+        WrightportBlockEntity dock = level.getBlockEntity(pos) instanceof WrightportBlockEntity port ? port : null;
+        Swarm docked = dock == null ? null : dock.swarm();
         boolean dirty = false;
         for (BuildJob job : library.jobs()) {
             if (job.finished() || !level.dimension().equals(job.dimension())) {
@@ -178,6 +189,7 @@ public final class DroneFleet {
                 }
                 away.add(units.get(i));
                 hand.stranded = true;
+                hand.alone = dock == null ? hand.alone : !dock.joins();
                 if (docked != null) {
                     for (Swarm.Unit unit : docked.units()) {
                         if (unit.id().equals(units.get(i))) {
@@ -200,6 +212,48 @@ public final class DroneFleet {
     }
 
     /**
+     * When the ports of a job no longer hang together, as when one between them is broken or switched off, only the wrights that no
+     * longer reach it go home. The others go on, and the job says why it lost some. When none reaches it, all of it waits.
+     */
+    static void cutOff(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level == null || job.hands().size() < 2 || job.crewUnits().size() != job.hands().size()) {
+            return;
+        }
+        List<Integer> cut = new ArrayList<>();
+        for (int i = 0; i < job.hands().size(); i++) {
+            BuildJob.Hand hand = job.hands().get(i);
+            if (hand.homePort != null && !hand.sheltering && !hand.stranded && !CrewRoster.coversJob(player, job, hand.homePort)) {
+                cut.add(i);
+            }
+        }
+        if (cut.isEmpty() || cut.size() == job.hands().size()) {
+            return;
+        }
+        BlockPos port = job.hands().get(cut.getFirst()).homePort;
+        for (int index : cut.reversed()) {
+            recallHand(level, player, job.hands().get(index));
+            retire(level.getServer(), library, job, index);
+        }
+        job.cutOff = cut.size();
+        job.cutOffPort = port;
+        if (job.crewFixed()) {
+            // The player said how many, so others take their places when they can.
+            job.setQueued(true);
+        } else {
+            job.setCrewQuota(CrewRoster.assignedCount(job));
+        }
+        job.refreshCrewSource();
+        net.minecraft.network.chat.Component why = CrewRoster.cutOff(player, job);
+        if (why != null) {
+            com.wrights.util.Messages.actionBar(player, why);
+            JobAnnouncements.noteHistory(player, library, job, JobEventLog.OUT_OF_RANGE, why.getString());
+        }
+        library.setDirty();
+        com.wrights.network.BlueprintNetwork.syncJobs(player);
+    }
+
+    /**
      * A wright whose dock is gone should not hover there. Fly it to another port that
      * covers the build and has a free slot. Otherwise put it in digital storage, or drop it.
      */
@@ -209,6 +263,7 @@ public final class DroneFleet {
         }
         List<UUID> units = job.crewUnits();
         Map<BlockPos, Integer> reserved = new HashMap<>();
+        BlockPos[] box = JobManager.jobBox(job);
         boolean dirty = false;
         int flying = 0;
         for (int i = Math.min(job.hands().size(), units.size()) - 1; i >= 0; i--) {
@@ -239,6 +294,17 @@ public final class DroneFleet {
             if (!gone) {
                 continue;
             }
+            WrightHomes.FreeWright lives = home == null ? null : com.wrights.drone.PortMoves.find(level, job.owner(), id);
+            if (lives != null) {
+                // It is safe in another port already.
+                if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone) {
+                    drone.forgetStrand();
+                    drone.discard();
+                }
+                noteDocked(level.getServer(), id, lives.homePort());
+                dirty = true;
+                continue;
+            }
             Swarm.Unit carried = home == null ? WrightportPlaces.unit(player, id) : null;
             if (home == null && !hand.stranded && carried == null) {
                 // Taken out, or its personal port was put away with the wright in it. It is there, so there is none to recover.
@@ -257,8 +323,7 @@ public final class DroneFleet {
                 }
             }
             WrightportPlaces.removeUnit(player, id);
-            int tier = WrightTier.clamp(hand.rotor);
-            BlockPos next = WrightHomes.openPort(level, job.min(), job.owner(), reserved);
+            BlockPos next = WrightHomes.openPort(level, box[0], box[1], hand.alone ? null : home, job.owner(), reserved);
             DroneEntity drone = null;
             if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity found && found.isAlive()) {
                 drone = found;
@@ -382,8 +447,10 @@ public final class DroneFleet {
     /**
      * Every launch leaves from home: personal → behind the player, placed → wrightport lip.
      * Never appear on the job first. TELEPORT mode is the only path that starts at the work.
+     *
+     * @param door the port it leaves from, which is another one than {@code homePort} when it has just moved
      */
-    private static void depart(DroneEntity drone, ServerPlayer player, Vec3 work, int lane, int lanes, BlockPos homePort) {
+    private static void depart(DroneEntity drone, ServerPlayer player, Vec3 work, int lane, int lanes, BlockPos door, BlockPos homePort) {
         drone.setHomePort(homePort);
         float yaw = player == null ? 0.0F : player.getYRot();
         if (!WrightsConfig.flyToJob()) {
@@ -393,8 +460,8 @@ public final class DroneFleet {
         }
         boolean playerHere = player != null && player.level() == drone.level();
         if (homePort != null) {
-            if (drone.level() instanceof ServerLevel server && server.isLoaded(homePort)) {
-                drone.departFromBlock(homePort, work, lane, lanes);
+            if (drone.level() instanceof ServerLevel server && server.isLoaded(door)) {
+                drone.departFromBlock(door, homePort, work, lane, lanes);
                 return;
             }
             if (playerHere) {
@@ -426,8 +493,12 @@ public final class DroneFleet {
     /** A wright whose port ran dry goes out again when the port can pay for this many blocks, or for all that are left. */
     private static final int CHARGE_BLOCKS = 8;
 
-    /** Its port cannot pay for the next block. Only this wright goes home, and the others take over what it had left. */
+    /** Its port cannot pay for the next block, and no other it could move to. Only this wright goes home, and the others take over what it had left. */
     static void charge(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, BuildJob.Hand hand) {
+        if (CrewHomes.refuel(level, player, job, hand)) {
+            com.wrights.network.BlueprintNetwork.syncJobs(player);
+            return;
+        }
         hand.charging = Math.max(1, hand.charging);
         letGo(hand);
         if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone) {
@@ -491,9 +562,10 @@ public final class DroneFleet {
         if (before == 0 && hand.entityId != null) {
             return false;
         }
+        CrewHomes.relieve(level, player, job);
         // Something stands above its port. It stays there as one without power does, and the others take over what it had left.
         boolean only = hand.blocked;
-        hand.blocked = hand.entityId == null && !WrightHomes.canLaunch(level, hand.homePort);
+        hand.blocked = hand.entityId == null && !WrightHomes.canLaunch(level, CrewHomes.door(level, hand));
         int cost = 0;
         if (!CellPlacement.freePlace(player)) {
             int base = job.digMode() == null ? com.wrights.WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job))
@@ -788,8 +860,9 @@ public final class DroneFleet {
         if (owed.idle() || owed.items.isEmpty()) {
             return false;
         }
+        CrewHomes homes = new CrewHomes(player, level, job);
         for (WrightHomes.FreeWright free : CrewRoster.atHome(player, library, job)) {
-            if (owed.allows(player, level, job, free.homePort())) {
+            if (owed.allows(player, level, job, free.homePort()) || homes.helps(free.unit(), free.homePort())) {
                 return false;
             }
         }
@@ -1068,6 +1141,7 @@ public final class DroneFleet {
             }
             drone.continueTo(next.id());
             next.hands().get(i).entityId = drone.getUUID();
+            CrewHomes.turn(level, player, next, next.hands().get(i), drone);
         }
         flyHome(player, flyers, homes);
         next.setPaused(false);

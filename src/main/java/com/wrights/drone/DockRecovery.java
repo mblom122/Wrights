@@ -60,7 +60,7 @@ public final class DockRecovery {
             notice(player, level, null, where, Where.DOCK);
             return where;
         }
-        BlockPos other = WrightHomes.openPort(level, where, owner, null);
+        BlockPos other = WrightHomes.openPort(level, where, where, where, owner, null);
         if (other != null && !other.equals(where) && redock(level, owner, other, unit)) {
             notice(player, level, null, other, Where.DOCK);
             return other;

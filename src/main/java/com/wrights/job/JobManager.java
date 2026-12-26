@@ -962,6 +962,7 @@ public final class JobManager {
             return false;
         }
         int cost = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
+        CrewHomes.relieve(level, player, job);
         if (cost <= 0 || com.wrights.energy.PortEnergy.canFund(level, player, job, cost)) {
             return false;
         }
@@ -2146,6 +2147,7 @@ public final class JobManager {
 
     /** Block crews keep working from the wrightport. Personal crews wait on the player. */
     static boolean inReach(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        DroneFleet.cutOff(player, library, job);
         boolean personal = !job.hasCrew();
         boolean block = false;
         boolean blockOk = true;

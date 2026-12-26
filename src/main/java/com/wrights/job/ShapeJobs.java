@@ -550,8 +550,10 @@ public final class ShapeJobs {
         job.setCrewLimit(requested);
         ServerLevel level = player.getServer().getLevel(job.dimension());
         List<WrightHomes.FreeWright> free = CrewRoster.freeUnits(player, library, job, Integer.MAX_VALUE);
+        CrewHomes homes = new CrewHomes(player, level, job);
         List<WrightHomes.FreeWright> units = CrewRoster.pick(player, library, job, List.of(), free.stream()
-                .filter(unit -> level != null && JobSupply.portReady(level, player, job, unit.homePort()) && homeCanPay(player, level, job, unit.homePort())).toList(), requested);
+                .filter(unit -> level != null && (JobSupply.portReady(level, player, job, unit.homePort()) && homeCanPay(player, level, job, unit.homePort())
+                        || homes.helps(unit.unit(), unit.homePort()))).toList(), requested);
         // Nobody can pay: a forced start still sends wrights, and the job stalls until stock arrives.
         if (units.isEmpty()) {
             units = CrewRoster.pick(player, library, job, List.of(), free, requested);
@@ -2453,9 +2455,13 @@ public final class ShapeJobs {
                 return true;
             }
         }
+        CrewHomes homes = new CrewHomes(player, level, job);
         for (WrightHomes.FreeWright free : CrewRoster.atHome(player, library, job)) {
             if (!CrewRoster.coversJob(player, job, free.homePort())) {
                 continue;
+            }
+            if (homes.helps(free.unit(), free.homePort())) {
+                return true;
             }
             BuildJob.Hand hand = new BuildJob.Hand();
             hand.homePort = free.homePort();

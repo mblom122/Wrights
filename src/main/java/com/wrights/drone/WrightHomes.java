@@ -269,66 +269,15 @@ public final class WrightHomes {
         return new Reach(near, personal, personalFree, ports, portWrights, portFree);
     }
 
-    public static int coveringPortCount(ServerLevel level, BlockPos site, UUID owner) {
-        if (level == null || site == null) {
-            return 0;
-        }
-        int count = 0;
-        int centerX = SectionPos.blockToSectionCoord(site.getX());
-        int centerZ = SectionPos.blockToSectionCoord(site.getZ());
-        for (int chunkX = centerX - PORT_CHUNKS; chunkX <= centerX + PORT_CHUNKS; chunkX++) {
-            for (int chunkZ = centerZ - PORT_CHUNKS; chunkZ <= centerZ + PORT_CHUNKS; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
-                }
-                for (BlockEntity entity : level.getChunk(chunkX, chunkZ).getBlockEntities().values()) {
-                    if (entity instanceof WrightportBlockEntity port && ownedBy(port, owner)
-                            && portCovers(level.dimension(), entity.getBlockPos(), level.dimension(), site)) {
-                        count++;
-                    }
-                }
-            }
-        }
-        return count;
-    }
-
-    /**
-     * The wrightport nearest the build. Looks a few chunks past the port's reach so one
-     * sitting just outside still gets pointed out.
-     */
+    /** The player's loaded wrightport nearest the build, however far away it is, or null. With {@code inRangeOnly} only one that covers it by itself. */
     @Nullable
     public static BlockPos closestPort(ServerLevel level, BlockPos site, UUID owner, boolean inRangeOnly) {
-        if (level == null || site == null) {
+        if (level == null || site == null || owner == null) {
             return null;
         }
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
-        Vec3 from = Vec3.atCenterOf(site);
-        int centerX = SectionPos.blockToSectionCoord(site.getX());
-        int centerZ = SectionPos.blockToSectionCoord(site.getZ());
-        int reach = inRangeOnly ? PORT_CHUNKS : PORT_CHUNKS + 6;
-        for (int chunkX = centerX - reach; chunkX <= centerX + reach; chunkX++) {
-            for (int chunkZ = centerZ - reach; chunkZ <= centerZ + reach; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
-                }
-                for (BlockEntity entity : level.getChunk(chunkX, chunkZ).getBlockEntities().values()) {
-                    if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, owner)) {
-                        continue;
-                    }
-                    BlockPos pos = entity.getBlockPos();
-                    if (inRangeOnly && !portCovers(level.dimension(), pos, level.dimension(), site)) {
-                        continue;
-                    }
-                    double distance = from.distanceToSqr(Vec3.atCenterOf(pos));
-                    if (distance < bestDistance) {
-                        bestDistance = distance;
-                        best = pos.immutable();
-                    }
-                }
-            }
-        }
-        return best;
+        return PortMoves.loaded(level, owner).stream().map(WrightportBlockEntity::getBlockPos)
+                .filter(pos -> !inRangeOnly || portCovers(level.dimension(), pos, level.dimension(), site))
+                .min(java.util.Comparator.comparingDouble(pos -> pos.distSqr(site))).map(BlockPos::immutable).orElse(null);
     }
 
     /**
@@ -353,45 +302,31 @@ public final class WrightHomes {
     }
 
     /**
-     * Nearest owned wrightport that covers {@code site} and still has a free slot.
-     * {@code reserved} counts slots already promised to other wrights this pass.
+     * Where a wright goes whose own port is gone: a loaded port of the same player with a free place, that covers the work or
+     * worked together with the lost one. Those that cover it come first, then those it can leave again with power, then the nearest.
+     *
+     * @param lost     where its port stood, or null when that port worked alone
+     * @param reserved places already promised to other wrights this pass
      */
     @Nullable
-    public static BlockPos openPort(ServerLevel level, BlockPos site, @Nullable UUID owner, @Nullable Map<BlockPos, Integer> reserved) {
-        if (level == null || site == null || owner == null) {
+    public static BlockPos openPort(ServerLevel level, BlockPos min, BlockPos max, @Nullable BlockPos lost, @Nullable UUID owner, @Nullable Map<BlockPos, Integer> reserved) {
+        if (level == null || min == null || owner == null) {
             return null;
         }
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
-        Vec3 from = Vec3.atCenterOf(site);
-        int centerX = SectionPos.blockToSectionCoord(site.getX());
-        int centerZ = SectionPos.blockToSectionCoord(site.getZ());
-        for (int chunkX = centerX - PORT_CHUNKS; chunkX <= centerX + PORT_CHUNKS; chunkX++) {
-            for (int chunkZ = centerZ - PORT_CHUNKS; chunkZ <= centerZ + PORT_CHUNKS; chunkZ++) {
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
-                }
-                for (BlockEntity entity : level.getChunk(chunkX, chunkZ).getBlockEntities().values()) {
-                    if (!(entity instanceof WrightportBlockEntity port) || !ownedBy(port, owner)) {
-                        continue;
-                    }
-                    BlockPos pos = entity.getBlockPos();
-                    if (!portCovers(level.dimension(), pos, level.dimension(), site)) {
-                        continue;
-                    }
-                    int held = reserved == null ? 0 : reserved.getOrDefault(pos, 0);
-                    if (port.swarm().units().size() + held >= port.swarm().slots()) {
-                        continue;
-                    }
-                    double distance = from.distanceToSqr(Vec3.atCenterOf(pos));
-                    if (distance < bestDistance) {
-                        bestDistance = distance;
-                        best = pos.immutable();
-                    }
-                }
-            }
+        PortNetworks networks = WrightLedger.get(level.getServer()).networks(owner, level.dimension());
+        java.util.Set<BlockPos> with = new java.util.HashSet<>();
+        if (lost != null) {
+            with.addAll(networks.network(lost));
+            networks.around(lost).forEach(pos -> with.addAll(networks.network(pos)));
         }
-        return best;
+        Predicate<WrightportBlockEntity> covers = port -> portCoversArea(level.dimension(), port.getBlockPos(), level.dimension(), min, max);
+        return PortMoves.loaded(level, owner).stream()
+                .filter(port -> port.swarm().room() > (reserved == null ? 0 : reserved.getOrDefault(port.getBlockPos(), 0)))
+                .filter(port -> with.contains(port.getBlockPos()) || covers.test(port))
+                .min(java.util.Comparator.comparing((WrightportBlockEntity port) -> !covers.test(port))
+                        .thenComparing(port -> port.energyStored() <= 0 || !canLaunch(level, port.getBlockPos()))
+                        .thenComparingDouble(port -> PortMoves.away(port.getBlockPos(), min, max)))
+                .map(port -> port.getBlockPos().immutable()).orElse(null);
     }
 
     /**
@@ -473,19 +408,18 @@ public final class WrightHomes {
     }
 
     @Nullable
-    public static FreeWright locate(ServerLevel level, ServerPlayer player, UUID id, BlockPos site) {
+    public static FreeWright locate(ServerLevel level, ServerPlayer player, UUID id, BlockPos[] area) {
         if (id == null || player == null) {
             return null;
         }
-        for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (unit.id().equals(id)) {
-                return new FreeWright(unit, null);
-            }
+        Swarm.Unit worn = Wrightports.swarm(player).unit(id);
+        if (worn != null) {
+            return new FreeWright(worn, null);
         }
-        if (level != null && site != null) {
-            List<FreeWright> found = freeFor(player, level, site, false, id::equals, 1);
-            if (!found.isEmpty() && !found.get(0).personal()) {
-                return found.get(0);
+        if (level != null) {
+            FreeWright found = PortMoves.find(level, player.getUUID(), id);
+            if (found != null && found.unit().parts().complete() && PortMoves.covers(level, player.getUUID(), found.homePort(), area[0], area[1])) {
+                return found;
             }
         }
         return level == player.level() ? findNearby(player, id) : null;
@@ -723,15 +657,36 @@ public final class WrightHomes {
         return null;
     }
 
+    /** That wright of the player's, worn or in any placed port that is loaded, in every dimension. */
     @Nullable
     public static Swarm.Unit findUnit(ServerPlayer player, UUID unitId) {
-        FreeWright found = findNearby(player, unitId);
+        FreeWright found = find(player, unitId);
         return found == null ? null : found.unit();
     }
 
+    /** The placed port that wright lives in, in the player's dimension. Null when the player wears it, and when it is nowhere to be found. */
     @Nullable
     public static BlockPos homeOf(ServerPlayer player, UUID unitId) {
-        FreeWright found = findNearby(player, unitId);
+        FreeWright found = Wrightports.swarm(player).unit(unitId) != null ? null : PortMoves.find(player.serverLevel(), player.getUUID(), unitId);
         return found == null ? null : found.homePort();
+    }
+
+    @Nullable
+    private static FreeWright find(ServerPlayer player, UUID unitId) {
+        Swarm.Unit worn = unitId == null ? null : Wrightports.swarm(player).unit(unitId);
+        if (worn != null || unitId == null) {
+            return worn == null ? null : new FreeWright(worn, null);
+        }
+        FreeWright here = PortMoves.find(player.serverLevel(), player.getUUID(), unitId);
+        if (here != null) {
+            return here;
+        }
+        for (ServerLevel level : player.server.getAllLevels()) {
+            FreeWright there = level == player.serverLevel() ? null : PortMoves.find(level, player.getUUID(), unitId);
+            if (there != null) {
+                return there;
+            }
+        }
+        return null;
     }
 }

@@ -63,6 +63,10 @@ public final class WrightsGameTestsDryPort {
         final FakePlayer player;
         final Work work;
         final List<WrightportBlockEntity> ports = new ArrayList<>();
+        /** The wright each port had when it was put there, or null. */
+        final List<Swarm.Unit> had = new ArrayList<>();
+        /** The ports work together, so that wrights move between them. */
+        boolean together;
         final Map<UUID, Set<UUID>> flights = new HashMap<>();
         BuildJob job;
         int doneAt = -1;
@@ -103,11 +107,17 @@ public final class WrightsGameTestsDryPort {
 
         /** @param blocks how many blocks its port can pay for */
         void port(int tier, int blocks) {
+            port(WrightItem.tierStack(tier), blocks);
+        }
+
+        void port(ItemStack wright, int blocks) {
             BlockPos at = corner.offset(1 + ports.size() * 4 + (ports.isEmpty() ? 0 : 2), 0, 8);
             level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
             var port = (WrightportBlockEntity) level.getBlockEntity(at);
             port.assignOwner(player.getUUID(), "Boss");
-            port.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(tier), null));
+            port.setJoins(together);
+            port.setSwarm(wright.isEmpty() ? Swarm.EMPTY : Swarm.EMPTY.addWright(wright, null));
+            had.add(port.swarm().units().stream().findFirst().orElse(null));
             port.setSupplyChest(box());
             ports.add(port);
             load(ports.size() - 1, blocks);
@@ -118,12 +128,12 @@ public final class WrightsGameTestsDryPort {
         }
 
         int price(int port) {
-            var parts = ports.get(port).swarm().units().getFirst().parts();
+            var parts = (had.get(port) == null ? had.stream().filter(java.util.Objects::nonNull).findFirst().orElseThrow() : had.get(port)).parts();
             return WrightTier.energyCost(work == Work.DIG ? WrightsConfig.digEnergy(DigMode.KEEP, 1) : WrightsConfig.placementEnergy(), parts.rotor(), parts.fabricator(), parts.core());
         }
 
         UUID wright(int port) {
-            return ports.get(port).swarm().units().getFirst().id();
+            return had.get(port) == null ? null : had.get(port).id();
         }
 
         void start(int crew) {

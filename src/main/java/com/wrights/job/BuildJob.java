@@ -503,6 +503,14 @@ public final class BuildJob {
         return crewSourcePort == null ? BlockPos.ZERO : crewSourcePort;
     }
 
+    /** How many wrights went home because their port no longer reaches it, and that port. Not saved. */
+    int cutOff;
+    BlockPos cutOffPort;
+
+    /** What it still lacks, as it was a moment ago, for {@link CrewHomes}. Not saved. */
+    DroneFleet.Owed owedLately;
+    long owedUntil;
+
     public void refreshCrewSource() {
         if (hands.isEmpty()) {
             return;
@@ -2407,8 +2415,15 @@ public final class BuildJob {
         public BlockPos lastPos;
         /** Null = personal wrightport (player back). Set = placed wrightport block. */
         public BlockPos homePort;
+        /** The port it leaves from, when it has moved to another one and has not set out yet. Not saved. */
+        BlockPos leaves;
+        /** When it looks for a better port again while it waits at home, and when it last moved on the way. Not saved. */
+        long lookAt;
+        long movedAt;
         /** The dock this wright left is gone. Recover it on the way home. */
         public boolean stranded;
+        /** That dock did not work with others. Not saved. */
+        boolean alone;
         /** Flying to another wrightport because the old dock is gone. Not dropped from the crew yet. */
         public boolean sheltering;
         /** Name to keep when this wright has to leave a dock that is gone. */

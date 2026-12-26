@@ -93,7 +93,7 @@ public final class WrightsGameTestsServer {
     }
 
     @GameTest(template = "test_empty")
-    public static void ownedPortLookupStaysLocal(GameTestHelper helper) {
+    public static void ownedPortLookupLoadsNothing(GameTestHelper helper) {
         var pos = helper.absolutePos(new BlockPos(1, 1, 1));
         var owner = player(helper, "Owner", pos);
         var visitor = player(helper, "Visitor", pos);
@@ -106,12 +106,13 @@ public final class WrightsGameTestsServer {
         helper.assertTrue(pos.equals(WrightHomes.homeOf(owner, id)) && WrightHomes.freeNear(owner, id::equals, 1).size() == 1,
                 "Nearby owner could not find the wright");
         owner.setPos(pos.getX(), pos.getY() + 9, pos.getZ());
-        helper.assertTrue(WrightHomes.findUnit(owner, id) == null, "Changed vertical range");
+        helper.assertTrue(WrightHomes.freeNear(owner, id::equals, 1).isEmpty(), "Changed vertical range");
         owner.setPos(pos.getX() + 4096, pos.getY(), pos.getZ() + 4096);
         var chunks = helper.getLevel().getChunkSource();
         int before = chunks.getLoadedChunksCount();
-        helper.assertTrue(WrightHomes.findUnit(owner, id) == null && !WrightHomes.hasAny(owner),
-                "Port found outside the search radius");
+        helper.assertTrue(!WrightHomes.hasAny(owner), "Port found outside the search radius");
+        helper.assertTrue(WrightHomes.findUnit(owner, id) != null && pos.equals(WrightHomes.homeOf(owner, id)) && WrightHomes.findUnit(owner, UUID.randomUUID()) == null,
+                "The owner's wright is not found from far away, or one that is not there is");
         helper.assertTrue(chunks.getLoadedChunksCount() == before, "Empty-area lookup loaded chunks");
         helper.succeed();
     }

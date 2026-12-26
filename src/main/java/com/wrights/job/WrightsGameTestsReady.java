@@ -62,7 +62,7 @@ public final class WrightsGameTestsReady {
     /** The server's own answer: a job with this wright pays for one block, and gets the energy back. */
     private static boolean pays(GameTestHelper helper, ServerPlayer player, UUID wright) {
         BuildJob job = BuildJob.paste(player.getUUID(), player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(SITE), UUID.randomUUID(), 1);
-        WrightHomes.FreeWright found = WrightHomes.locate(helper.getLevel(), player, wright, helper.absolutePos(SITE));
+        WrightHomes.FreeWright found = WrightHomes.locate(helper.getLevel(), player, wright, new BlockPos[] {helper.absolutePos(SITE), helper.absolutePos(SITE)});
         job.setCrewUnits(List.of(wright));
         job.setCrew(List.of(found.unit().rotor()), 1, 1, 1);
         BuildJob.Hand hand = job.hands().getFirst();

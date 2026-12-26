@@ -67,7 +67,7 @@ final class CrewWhy {
     static Why of(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
         if (level != null && !JobManager.instant(player) && blocked(level, job)) {
-            return new Why(Stop.BLOCKED, Component.translatable(Stop.BLOCKED.key()), job.hands().getFirst().homePort);
+            return new Why(Stop.BLOCKED, Component.translatable(Stop.BLOCKED.key()), CrewHomes.door(level, job.hands().getFirst()));
         }
         if (level == null || JobManager.instant(player) || job.undoing() || job.resting() || !CrewRoster.usesDrones(job) || CrewRoster.holdsWrights(job)) {
             return null;
@@ -97,8 +97,9 @@ final class CrewWhy {
         Stop best = null;
         List<UUID> who = new ArrayList<>();
         DroneFleet.Owed[] owed = new DroneFleet.Owed[1];
+        CrewHomes homes = new CrewHomes(player, level, job);
         for (UUID wright : may) {
-            Stop stop = stop(player, library, level, job, wright, places.get(wright), owed);
+            Stop stop = stop(player, library, level, job, wright, places.get(wright), owed, homes);
             if (stop == null) {
                 return null;
             }
@@ -115,7 +116,7 @@ final class CrewWhy {
 
     /** It has wrights, and all of them are at home in ports with something above them. */
     static boolean blocked(ServerLevel level, BuildJob job) {
-        return !job.finished() && !job.hands().isEmpty() && job.hands().stream().allMatch(hand -> hand.entityId == null && !WrightHomes.canLaunch(level, hand.homePort));
+        return !job.finished() && !job.hands().isEmpty() && job.hands().stream().allMatch(hand -> hand.entityId == null && !WrightHomes.canLaunch(level, CrewHomes.door(level, hand)));
     }
 
     private static Why say(String key) {
@@ -171,7 +172,7 @@ final class CrewWhy {
 
     /** What keeps this wright from the job now, or null when it can go. */
     @Nullable
-    private static Stop stop(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job, UUID wright, @Nullable Place place, DroneFleet.Owed[] owed) {
+    private static Stop stop(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job, UUID wright, @Nullable Place place, DroneFleet.Owed[] owed, CrewHomes homes) {
         if (place == null) {
             return Stop.MISSING;
         }
@@ -194,7 +195,7 @@ final class CrewWhy {
             return Stop.WEAK;
         }
         Stop home = CrewRoster.homeStop(player, level, job, place.port);
-        if (home != null) {
+        if (home != null && !(home == Stop.STORAGE && homes.helps(place.unit, place.port))) {
             return home;
         }
         if (CrewRoster.carries(player, wright)) {
@@ -212,13 +213,13 @@ final class CrewWhy {
         if (!WrightHomes.canLaunch(level, place.port)) {
             return Stop.BLOCKED;
         }
-        if (!CrewRoster.hasPower(player, job, place.unit, place.port)) {
+        if (!CrewRoster.hasPower(player, job, place.unit, place.port, homes)) {
             return Stop.POWER;
         }
         if (owed[0] == null) {
             owed[0] = CrewRoster.owedFor(library, level, job);
         }
-        return CrewRoster.canPay(player, level, job, place.port, owed[0]) ? null : Stop.ITEMS;
+        return CrewRoster.canPay(player, level, job, place.port, owed[0]) || homes.helps(place.unit, place.port) ? null : Stop.ITEMS;
     }
 
     /** All the player's wrights that can be seen now: worn, in placed ports that are loaded, and in ports they carry. */

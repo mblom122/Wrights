@@ -81,6 +81,9 @@ public final class CrewRoster {
                     current.add(unit);
                 } else if (WrightHomes.dockGone(jobLevel, player, home, unit) && taken.add(unit)) {
                     current.add(unit);
+                } else if (moved(jobLevel, player, job, hand, unit) && taken.add(unit)) {
+                    current.add(unit);
+                    dirty = true;
                 }
             }
             int had = assignedCount(job);
@@ -124,9 +127,9 @@ public final class CrewRoster {
                     if (job.hands().get(i).sheltering) {
                         continue;
                     }
-                    WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, current.get(i), job.min());
+                    WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, current.get(i), JobManager.jobBox(job));
                     if (found != null) {
-                        job.hands().get(i).homePort = found.homePort();
+                        lives(job.hands().get(i), found.homePort());
                         if (!unitIsOut(player, job, current.get(i))) {
                             // Docked: parts changed in the hangar count from its next trip.
                             job.hands().get(i).fit(found.unit().parts());
@@ -138,6 +141,16 @@ public final class CrewRoster {
         if (dirty) {
             library.setDirty();
         }
+    }
+
+    /** Whether it lives in another port that reaches the job than the one the job was saved with, as after a crash. The job then gets to know. */
+    private static boolean moved(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, UUID unit) {
+        WrightHomes.FreeWright found = level == null || hand == null || hand.homePort == null ? null : com.wrights.drone.PortMoves.find(level, player.getUUID(), unit);
+        if (found == null || !coversJob(player, job, found.homePort())) {
+            return false;
+        }
+        hand.homePort = found.homePort();
+        return true;
     }
 
     static int assignedCount(BuildJob job) {
@@ -625,10 +638,13 @@ public final class CrewRoster {
     /**
      * One rule for whether a wright from {@code home} may take a queued job, whether it starts from its
      * home or flies straight on from a finished job: the home reaches the build, its supply is ready, it can
-     * pay for what is still owed, and a job that had personal wrights refills only from the player.
+     * pay for what is still owed, and a job that had personal wrights refills only from the player. When only what is in
+     * its port keeps it, it may go if it can move to a port that has more.
      */
-    static boolean canJoin(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home, Owed owed) {
-        return level != null && homeStop(player, level, job, home) == null && canPay(player, level, job, home, owed);
+    static boolean canJoin(ServerPlayer player, ServerLevel level, BuildJob job, WrightHomes.FreeWright wright, Owed owed, CrewHomes homes) {
+        CrewWhy.Stop stop = level == null ? CrewWhy.Stop.PORT_WORLD : homeStop(player, level, job, wright.homePort());
+        return stop == null && canPay(player, level, job, wright.homePort(), owed)
+                || (stop == null || stop == CrewWhy.Stop.STORAGE) && homes.helps(wright.unit(), wright.homePort());
     }
 
     /** What keeps every wright from {@code home} off a queued job, or null. {@link CrewWhy} tells the player about it. */
@@ -716,18 +732,19 @@ public final class CrewRoster {
             // A wright already flying home with nothing to do turns around instead of docking first.
             java.util.Map<UUID, DroneEntity> flying = new java.util.HashMap<>();
             List<WrightHomes.FreeWright> can = new ArrayList<>();
+            CrewHomes homes = new CrewHomes(player, level, job);
             if (!JobManager.instant(player)) {
                 for (DroneEntity drone : WrightFlights.returningIn(level, player.getUUID())) {
                     Swarm.Unit unit = WrightHomes.findUnit(player, drone.unitId());
-                    if (unit != null && !ids.contains(unit.id()) && !onAnotherJob(player, library, job.id(), unit.id()) && canJoin(player, level, job, drone.homePort(), owed)
-                            && hasPower(player, job, unit, drone.homePort())) {
+                    if (unit != null && !ids.contains(unit.id()) && !onAnotherJob(player, library, job.id(), unit.id()) && canJoin(player, level, job, new WrightHomes.FreeWright(unit, drone.homePort()), owed, homes)
+                            && hasPower(player, job, unit, drone.homePort(), homes)) {
                         flying.put(unit.id(), drone);
                         can.add(new WrightHomes.FreeWright(unit, drone.homePort()));
                     }
                 }
             }
             for (WrightHomes.FreeWright free : freeUnits(player, library, job, Integer.MAX_VALUE)) {
-                if (!ids.contains(free.unit().id()) && !flying.containsKey(free.unit().id()) && canJoin(player, level, job, free.homePort(), owed)) {
+                if (!ids.contains(free.unit().id()) && !flying.containsKey(free.unit().id()) && canJoin(player, level, job, free, owed, homes)) {
                     can.add(free);
                 }
             }
@@ -774,6 +791,7 @@ public final class CrewRoster {
                 }
                 drone.continueTo(job.id());
                 job.hands().get(index).entityId = drone.getUUID();
+                CrewHomes.turn(level, player, job, job.hands().get(index), drone);
             }
             if (job.queued() && !job.hasCrew()) {
                 job.setPaused(false);
@@ -804,12 +822,15 @@ public final class CrewRoster {
     }
 
     static List<WrightHomes.FreeWright> freeUnits(ServerPlayer player, SchematicLibrary library, BuildJob job, int limit) {
-        Predicate<WrightHomes.FreeWright> power = powered(player, job);
+        Predicate<WrightHomes.FreeWright> power = powered(player, job, new CrewHomes(player, player.getServer().getLevel(job.dimension()), job));
         return atHome(player, library, job, choiceFor(player, library, job)).stream().filter(power).limit(limit).toList();
     }
 
-    /** Whether a wright has power for a block of this job and can leave its port. One that has not is as little free as one with a job. Taking back costs nothing. */
-    private static Predicate<WrightHomes.FreeWright> powered(ServerPlayer player, BuildJob job) {
+    /**
+     * Whether a wright has power for a block of this job, where it lives or in a port it can move to, and can leave its port. One that
+     * has not is as little free as one with a job. Taking back costs nothing.
+     */
+    private static Predicate<WrightHomes.FreeWright> powered(ServerPlayer player, BuildJob job, CrewHomes homes) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
         if (level == null || JobManager.instant(player)) {
             return unit -> true;
@@ -818,22 +839,21 @@ public final class CrewRoster {
             return wright -> WrightHomes.canLaunch(level, wright.homePort());
         }
         com.wrights.energy.WrightPower.Check check = new com.wrights.energy.WrightPower.Check(player);
-        int base = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
         return wright -> {
             if (!WrightHomes.canLaunch(level, wright.homePort())) {
                 return false;
             }
-            int price = !job.mining() || job.digMode() == null ? base
-                    : WrightsConfig.digEnergy(job.digMode(), com.wrights.dig.DigGear.level(com.wrights.drone.WrightModules.of(wright.unit()), job.digMode()));
+            int price = homes.price(wright.unit());
             if (wright.homePort() == null) {
                 return !check.lacks(null, wright.unit(), price);
             }
-            return level.isLoaded(wright.homePort()) && level.getBlockEntity(wright.homePort()) instanceof WrightportBlockEntity port && !check.lacks(port, wright.unit(), price);
+            return level.isLoaded(wright.homePort()) && level.getBlockEntity(wright.homePort()) instanceof WrightportBlockEntity port
+                    && (!check.lacks(port, wright.unit(), price) || homes.helps(wright.unit(), wright.homePort()));
         };
     }
 
-    static boolean hasPower(ServerPlayer player, BuildJob job, Swarm.Unit unit, BlockPos home) {
-        return powered(player, job).test(new WrightHomes.FreeWright(unit, home));
+    static boolean hasPower(ServerPlayer player, BuildJob job, Swarm.Unit unit, BlockPos home, CrewHomes homes) {
+        return powered(player, job, homes).test(new WrightHomes.FreeWright(unit, home));
     }
 
     /** Those without a job, with power or not, for what has nothing to do with power. */
@@ -931,9 +951,10 @@ public final class CrewRoster {
         ServerLevel level = player.getServer().getLevel(next.dimension());
         List<UUID> on = next.crewUnits();
         List<WrightHomes.FreeWright> can = new ArrayList<>();
+        CrewHomes ports = new CrewHomes(player, level, next);
         for (int i = 0; i < units.size(); i++) {
             Swarm.Unit unit = WrightHomes.findUnit(player, units.get(i));
-            if (unit != null && !on.contains(unit.id()) && canJoin(player, level, next, homes.get(i), owed) && hasPower(player, next, unit, homes.get(i))) {
+            if (unit != null && !on.contains(unit.id()) && canJoin(player, level, next, new WrightHomes.FreeWright(unit, homes.get(i)), owed, ports) && hasPower(player, next, unit, homes.get(i), ports)) {
                 can.add(new WrightHomes.FreeWright(unit, homes.get(i)));
             }
         }
@@ -975,7 +996,8 @@ public final class CrewRoster {
             return;
         }
         Owed owed = owedFor(library, level, job);
-        for (WrightHomes.FreeWright join : pick(player, library, job, ids, free.stream().filter(unit -> canJoin(player, level, job, unit.homePort(), owed)).toList(), job.crewLimit())) {
+        CrewHomes homes = new CrewHomes(player, level, job);
+        for (WrightHomes.FreeWright join : pick(player, library, job, ids, free.stream().filter(unit -> canJoin(player, level, job, unit, owed, homes)).toList(), job.crewLimit())) {
             DroneFleet.releaseHomeWaiter(player, library, join.unit().id(), job.id());
             ids.add(join.unit().id());
         }
@@ -997,7 +1019,8 @@ public final class CrewRoster {
         ServerLevel level = player.getServer().getLevel(job.dimension());
         List<UUID> dry = job.crewUnits();
         Owed owed = owedFor(library, level, job);
-        if (freeUnits(player, library, job, Integer.MAX_VALUE).stream().noneMatch(unit -> !dry.contains(unit.unit().id()) && canJoin(player, level, job, unit.homePort(), owed))) {
+        CrewHomes homes = new CrewHomes(player, level, job);
+        if (freeUnits(player, library, job, Integer.MAX_VALUE).stream().noneMatch(unit -> !dry.contains(unit.unit().id()) && canJoin(player, level, job, unit, owed, homes))) {
             return false;
         }
         int quota = Math.max(1, Math.max(job.crewQuota(), dry.size()));
@@ -1007,6 +1030,23 @@ public final class CrewRoster {
         job.clearHold();
         library.setDirty();
         return true;
+    }
+
+    /** That some of its wrights went home because their port no longer reaches it. Null when none did, and when the port does again. */
+    @org.jetbrains.annotations.Nullable
+    static Component cutOff(ServerPlayer player, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (job.cutOff > 0 && (level == null || !level.isLoaded(job.cutOffPort) || !com.wrights.block.WrightportBlock.isPort(level, job.cutOffPort) || coversJob(player, job, job.cutOffPort))) {
+            job.cutOff = 0;
+        }
+        if (job.cutOff == 0) {
+            return null;
+        }
+        String name = portLabel(player, level, job.cutOffPort);
+        BlockPos at = job.cutOffPort;
+        Component port = name.isBlank() ? Component.translatable("message.wrights.cut_off_port", at.getX(), at.getY(), at.getZ())
+                : Component.translatable("message.wrights.cut_off_port_named", name, at.getX(), at.getY(), at.getZ());
+        return job.cutOff == 1 ? Component.translatable("message.wrights.cut_off_one", port) : Component.translatable("message.wrights.cut_off", job.cutOff, port);
     }
 
     /** How many of its wrights are charging, or cannot leave their port, while the others work. Else null. */
@@ -1045,6 +1085,10 @@ public final class CrewRoster {
         Component gear = gear(player, library, job, may);
         Component hard = hard(library, job, may);
         Component charging = charging(job) != null ? charging(job) : noRoom(job);
+        Component cut = cutOff(player, job);
+        if (cut != null) {
+            return charging == null ? cut : Component.translatable("message.wrights.two_notes", cut, charging);
+        }
         if (charging != null) {
             Component other = hard != null ? hard : gear;
             return other == null ? charging : Component.translatable("message.wrights.two_notes", charging, other);
@@ -1292,7 +1336,7 @@ public final class CrewRoster {
             }
         }
         // Those with power go on with it. When none has, it keeps its own and waits with them.
-        Predicate<WrightHomes.FreeWright> power = powered(player, job);
+        Predicate<WrightHomes.FreeWright> power = powered(player, job, new CrewHomes(player, level, job));
         if (java.util.stream.Stream.concat(personal.stream(), blocks.stream()).anyMatch(power)) {
             personal.removeIf(power.negate());
             blocks.removeIf(power.negate());
@@ -1356,7 +1400,7 @@ public final class CrewRoster {
         }
         BlockPos[] box = JobManager.jobBox(job);
         boolean playerNear = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
-        int ports = level == null ? 0 : WrightHomes.coveringPortCount(level, job.min(), player.getUUID());
+        int ports = level == null ? 0 : WrightHomes.reach(player, level, box[0], box[1], playerNear, id -> true).ports();
         if (fromBlock && origin != null && level != null && !level.isLoaded(origin)) {
             Messages.actionBar(player, "message.wrights.paused_chunk");
         } else if (fromBlock && origin != null && !coversJob(player, job, origin) && !playerNear) {
@@ -1388,6 +1432,15 @@ public final class CrewRoster {
         return WrightHomes.countUnits(player, unit -> true);
     }
 
+    /** What was found out about the port it had does not hold for another. */
+    private static void lives(BuildJob.Hand hand, BlockPos home) {
+        if (!java.util.Objects.equals(hand.homePort, home)) {
+            hand.homePort = home;
+            hand.leaves = null;
+            hand.lookAt = 0;
+        }
+    }
+
     private static void fitCrew(ServerPlayer player, SchematicLibrary library, BuildJob job, List<UUID> ids) {
         List<Integer> rotors = new ArrayList<>();
         List<Swarm.Unit> fitted = new ArrayList<>();
@@ -1397,7 +1450,7 @@ public final class CrewRoster {
         ServerLevel jobLevel = player.getServer().getLevel(job.dimension());
         for (UUID unitId : ids) {
             DroneFleet.releaseHomeWaiter(player, library, unitId, job.id());
-            WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, unitId, job.min());
+            WrightHomes.FreeWright found = WrightHomes.locate(jobLevel, player, unitId, JobManager.jobBox(job));
             if (found == null || !found.unit().parts().complete()) {
                 continue;
             }
@@ -1514,7 +1567,7 @@ public final class CrewRoster {
         }
         job.setCrewUnits(kept);
         for (int i = 0; i < job.hands().size() && i < homes.size(); i++) {
-            job.hands().get(i).homePort = homes.get(i);
+            lives(job.hands().get(i), homes.get(i));
             if (i < fitted.size()) {
                 job.hands().get(i).fit(fitted.get(i));
             }
@@ -1834,9 +1887,11 @@ public final class CrewRoster {
         // Those from a port without storage are left out before counting how many go, so that they take nobody's place.
         List<WrightHomes.FreeWright> free = freeUnits(player, library, job, Integer.MAX_VALUE);
         java.util.Map<BlockPos, Boolean> ready = new java.util.HashMap<>();
+        CrewHomes homes = new CrewHomes(player, level, job);
         List<WrightHomes.FreeWright> units = pick(player, library, job, List.of(), free.stream()
                 .filter(unit -> level == null || unit.homePort() == null
-                        || ready.computeIfAbsent(unit.homePort(), home -> JobSupply.portReady(level, player, job, home)))
+                        || ready.computeIfAbsent(unit.homePort(), home -> JobSupply.portReady(level, player, job, home))
+                        || homes.helps(unit.unit(), unit.homePort()))
                 .toList(), requested);
         if (units.isEmpty()) {
             Component weak = free.isEmpty() ? null : hard(library, job, free.stream().map(WrightHomes.FreeWright::unit).toList());
