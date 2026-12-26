@@ -172,12 +172,10 @@ public final class WrightsGameTestsHarvest {
             }
         }
 
-        /** Nothing a harvest can lose: crystals, shards and our own things. A test beside this one may drop something else here. */
+        /** No crystal and no shard lies here. A test beside this one may let something else fall past, also a wright. */
         boolean nothingOnTheGround() {
-            List<ItemStack> lost = level.getEntitiesOfClass(ItemEntity.class, new AABB(bud).inflate(8)).stream().map(ItemEntity::getItem).filter(stack -> {
-                var name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-                return name.getPath().contains("amethyst") || name.getNamespace().equals(com.wrights.WrightsMod.MOD_ID);
-            }).toList();
+            List<ItemStack> lost = level.getEntitiesOfClass(ItemEntity.class, new AABB(bud).inflate(8)).stream().map(ItemEntity::getItem)
+                    .filter(stack -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().contains("amethyst")).toList();
             check(lost.isEmpty(), "On the ground: " + lost);
             return true;
         }
@@ -668,6 +666,7 @@ public final class WrightsGameTestsHarvest {
         }), when(() -> site.level.getGameTime() > at[0] + 60), then(() -> {
             long stand = java.util.Arrays.stream(Direction.values()).filter(side -> site.is(side, Blocks.AMETHYST_CLUSTER)).count();
             site.check(site.shards() == 4 * (6 - stand) && site.nothingOnTheGround(), site.shards() + " shards, " + stand + " crystals stand");
+            site.check(site.port.swarm().units().size() == 2, site.port.swarm().units().size() + " of 2 wrights are in the port");
             site.check(site.port.swarm().units().stream().allMatch(unit -> site.library.jobsFor(site.player.getUUID()).stream().noneMatch(job -> job.crewUnits().contains(unit.id()))), "A wright is still counted as out");
         }));
     }
