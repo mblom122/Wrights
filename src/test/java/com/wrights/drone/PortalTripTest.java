@@ -56,6 +56,52 @@ class PortalTripTest {
         }
     }
 
+    /** The old way took ten ticks at the port and the flight after that. Nobody may wait longer than that for its first block. */
+    @Test
+    void theShortestWayIsNoSlowerThanTheOldOne() {
+        for (int turn = 0; turn <= 2; turn++) {
+            var trip = new PortalTrip();
+            trip.leave(PORT, FAR, turn, true);
+            trip.takes(10);
+            int ticks = 0;
+            while (trip.leaving()) {
+                switch (trip.tick()) {
+                    case MOVE -> trip.moved();
+                    case EMERGE -> trip.emerge();
+                    default -> {
+                    }
+                }
+                ticks++;
+            }
+            assertEquals(10 + turn, ticks);
+        }
+        assertEquals(0, PortalTrip.flight(-1.0D, 1));
+        assertEquals(16, PortalTrip.flight(8.0D, 1));
+        assertEquals(200, PortalTrip.flight(100_000.0D, 1));
+    }
+
+    @Test
+    void itComesOutWhereItsWorkIsNow() {
+        Vec3 next = FAR.add(3, 0, 0);
+        var trip = new PortalTrip();
+        trip.leave(PORT, FAR, 0, true);
+        trip.aim(next);
+        assertEquals(next, trip.far());
+        while (trip.leaving()) {
+            switch (trip.tick()) {
+                case MOVE -> {
+                    trip.moved();
+                    // It is there by now.
+                    trip.aim(FAR);
+                }
+                case EMERGE -> trip.emerge();
+                default -> {
+                }
+            }
+        }
+        assertEquals(next, trip.far());
+    }
+
     @Test
     void homeTakesAsLongAsTheFlight() {
         var trip = new PortalTrip();
@@ -69,7 +115,7 @@ class PortalTripTest {
     void aBlockedPortIsLeftWithoutAPortal() {
         var trip = new PortalTrip();
         trip.leave(PORT, FAR, 0, false);
-            trip.takes(40);
+        trip.takes(40);
         assertEquals(List.of(Stage.AWAY, Stage.ARRIVE), go(trip, new int[1]));
     }
 

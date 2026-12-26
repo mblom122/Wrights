@@ -54,6 +54,7 @@ public final class HoverWork {
         }
         Vec3 hover = hoverAbove(stand, hand == null ? 0 : hand.lane);
         if (drone.launching()) {
+            drone.headFor(hover);
             if (hand != null) {
                 hand.lastPos = drone.blockPosition();
             }

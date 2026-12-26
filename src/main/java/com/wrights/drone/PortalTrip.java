@@ -26,17 +26,17 @@ public final class PortalTrip {
 
     /** Ticks a wright waits in the port, so that the roof is open before it comes. */
     static final int WAIT = 1;
-    public static final int RISE = 7;
+    public static final int RISE = 6;
     public static final int ARRIVE = 7;
     public static final int ENTER = 7;
     public static final int DOWN = 11;
     /** The least it is out of sight. The portal behind it closes in that time. */
-    static final int AWAY = 4;
+    static final int AWAY = 3;
     /** So long before it comes into sight it is put where it is going. */
     static final int MOVE = 2;
     /** Wrights from one port go through its portal one after another, so many ticks apart, and the last never waits longer than that. */
     private static final int GAP = 1;
-    private static final int LONGEST_WAIT = 3;
+    private static final int LONGEST_WAIT = 2;
     /** No flight counts as longer. */
     private static final int LONGEST = 200;
 
@@ -137,11 +137,14 @@ public final class PortalTrip {
         return far;
     }
 
-    /** Ticks a flight that long takes for a rotor of that tier. */
+    /** Ticks a flight that long takes for a rotor of that tier: fast at first, and slower over the last eight blocks. */
     public static int flight(double blocks, int rotor) {
-        double close = Math.min(blocks, 8.0D);
         double step = WrightTier.flyClose(rotor);
-        return (int) Math.min(LONGEST, Math.ceil(close / step + (blocks - close) / (step * 2.1D)));
+        int ticks = 0;
+        for (double left = blocks; left > 0.0D && ticks < LONGEST; ticks++) {
+            left -= left > 8.0D ? step * 2.1D : step;
+        }
+        return ticks;
     }
 
     /** How long a wright has to wait for its turn at the portal of that port. It takes that turn. */
@@ -171,6 +174,13 @@ public final class PortalTrip {
         this.away = AWAY;
         this.spent = free ? wait + RISE : 0;
         set(free ? Stage.WAIT : Stage.AWAY, free ? wait : away);
+    }
+
+    /** Its work is somewhere else by now. It comes out there, when it has not been put at the other end yet. */
+    public void aim(Vec3 far) {
+        if (out() && atPort) {
+            this.far = far;
+        }
     }
 
     /** Told when it starts: ticks until it can work. It takes longer only when the portals need more. */

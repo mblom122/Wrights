@@ -319,6 +319,13 @@ public class DroneEntity extends Entity {
         syncStage();
     }
 
+    /** Tells a wright that is still {@link #launching} where its work is now, so that it does not come out where others have finished. */
+    public void headFor(Vec3 work) {
+        if (this.trip.out() && this.level() instanceof ServerLevel server && server.isPositionEntityTicking(BlockPos.containing(work))) {
+            this.trip.aim(work);
+        }
+    }
+
     private void placeAt(Vec3 at, float yaw) {
         this.moveTo(at.x, at.y, at.z, yaw, 0.0F);
         this.setOldPosAndRot();
@@ -373,6 +380,8 @@ public class DroneEntity extends Entity {
     }
 
     private static final int LAUNCH_TICKS = 10;
+    /** Blocks of the way it does not have to fly: it would start in front of the port, and stop before the middle of the block. */
+    private static final double LEAD = 1.25D;
 
     /** On its way out. Its work waits until it is there. In a chunk that is loaded but sleeps nothing counts down, so there it leaves at once, or its job would wait for ever. */
     public boolean launching() {
@@ -937,7 +946,7 @@ public class DroneEntity extends Entity {
         if (!this.timed) {
             // Not earlier: it gets its parts after it was sent.
             this.timed = true;
-            this.trip.takes(LAUNCH_TICKS + PortalTrip.flight(this.position().distanceTo(far), rotor()));
+            this.trip.takes(LAUNCH_TICKS + PortalTrip.flight(WrightHomes.lip(this.blockPosition()).distanceTo(far) - LEAD, rotor()));
         }
         switch (this.trip.tick()) {
             case RISES -> WrightSounds.port(level, this.blockPosition(), ModSounds.WRIGHTPORT_LAUNCH.get());

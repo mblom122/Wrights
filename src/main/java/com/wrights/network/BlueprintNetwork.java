@@ -82,7 +82,8 @@ public final class BlueprintNetwork {
         // 23: The window of a Crystal Grower no longer has a number for the Wrightport beside it.
         // 24: A chest with work waiting is sent with the reason nobody comes.
         // 25: A copy is saved with a name, and a job is sent with the blocks and operations it has used.
-        PayloadRegistrar registrar = event.registrar("25");
+        // 26: A wright shows where it is on its way through a portal, and a survey can say that its port is blocked.
+        PayloadRegistrar registrar = event.registrar("26");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);
