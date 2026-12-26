@@ -72,6 +72,10 @@ final class MainMenu {
 
     /** From a page of the menu, so Back comes back here. */
     static void open(String page) {
+        if (page.equals("link_now")) {
+            LinkPage.link();
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         MenuPage next = minecraft.screen instanceof MenuFrame ? page(page) : null;
         if (next != null) {

@@ -52,6 +52,9 @@ final class FrontPage implements MenuPage {
     private static final Area LINE = new Area(160, 184, 296, 10);
     private static final List<String> ORDER = List.of("build", "dig", "routines");
     private static final String[] BUTTONS = {"blueprints", "research", "hangar", "learn", "settings"};
+    /** As wide as their names need, so that Link has room after them. */
+    private static final int[] WIDE = {84, 77, 64, 73, 77};
+    private static final Area LINK = new Area(414, 226, 42, 24);
     private static final String[] ICONS = {"copy", "sphere", "tower", "path", "cube"};
 
     private final Supplier<Status> status;
@@ -166,12 +169,16 @@ final class FrontPage implements MenuPage {
 
         HoldMenu.Entry copy = entries.stream().filter(entry -> entry.id().equals("build")).flatMap(entry -> entry.children().stream())
                 .filter(entry -> entry.id().equals("copy")).findFirst().orElse(null);
+        parts.button("link", LINK, Component.translatable("menu.wrights.wrights_tab_link"), false, () -> open.accept("link_now"))
+                .tip(Component.translatable("menu.wrights.front_link_tip")).lock(now.held() ? null : Component.translatable("menu.wrights.controller_needed"));
+        int left = 24;
         for (int i = 0; i < BUTTONS.length; i++) {
+            Area at = new Area(left, 226, WIDE[i], 24);
+            left += WIDE[i] + 3;
             String id = BUTTONS[i];
             if (id.equals("blueprints") && copy == null) {
                 continue;
             }
-            Area at = new Area(24 + i * 87, 226, 84, 24);
             String icon = ICONS[i];
             boolean locked = id.equals("blueprints") && copy.locked();
             int news = id.equals("learn") ? lessons.getAsInt() : 0;

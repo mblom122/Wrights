@@ -16,6 +16,7 @@
 
 ### Changes
 
+- **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.
 - **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.
 - **The right wrights go on with a paused job.** When its own wrights are busy or gone, the ones you chose go first, and then the best ones. Before, it could be any wright.
 - **You can have 200 jobs at once, up from 50.** It is one limit for everything: builds, shapes, copies, digging, ore jobs and harvests.

@@ -58,7 +58,7 @@ final class LinkPage implements MenuPage {
     }
 
     /** The menu closes; what is clicked next is linked. */
-    private static void link() {
+    static void link() {
         if (WrightsConfig.allowLink()) {
             WrightsClientState.enterLink();
             WrightsClientState.mainPicker = true;

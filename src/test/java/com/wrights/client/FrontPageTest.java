@@ -52,10 +52,19 @@ class FrontPageTest {
 
     @Test
     void everyButtonOpensItsPage() {
-        for (String id : List.of("wrights", "jobs", "build", "dig", "routines", "blueprints", "research", "hangar", "learn", "settings", "job")) {
+        for (String id : List.of("wrights", "jobs", "build", "dig", "routines", "blueprints", "research", "hangar", "learn", "settings", "link", "job")) {
             part(parts(), id).click().run();
         }
-        assertEquals(List.of("wrights", "jobs", "build", "dig", "routines", "blueprints", "research", "hangar", "learn", "settings", "jobs"), went);
+        assertEquals(List.of("wrights", "jobs", "build", "dig", "routines", "blueprints", "research", "hangar", "learn", "settings", "link_now", "jobs"), went);
+    }
+
+    /** Link aims in the world, so it needs the controller in the hand. */
+    @Test
+    void linkWaitsForTheController() {
+        assertFalse(part(parts(), "link").locked());
+        status = new Status(false, new CrewCount(1, 0, 0, 0), 50, 1, 0, null);
+        assertTrue(part(parts(), "link").locked());
+        assertEquals("menu.wrights.controller_needed", key(part(parts(), "link").tip()));
     }
 
     @Test
