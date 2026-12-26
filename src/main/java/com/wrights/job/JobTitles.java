@@ -1,6 +1,5 @@
 package com.wrights.job;
 
-import java.util.Map;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;

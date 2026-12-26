@@ -345,14 +345,6 @@ public final class BlueprintNetwork {
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.HistorySync(lines));
     }
 
-    public static void syncHistory(ServerPlayer player) {
-        if (player == null || player.getServer() == null) {
-            return;
-        }
-        com.wrights.schematic.SchematicLibrary library = com.wrights.schematic.SchematicLibrary.get(player.getServer());
-        syncHistory(player, library.eventLog().events(player.getUUID()));
-    }
-
     private static void clientHistory(BlueprintPayloads.HistorySync payload, IPayloadContext context) {
         context.enqueueWork(() -> com.wrights.client.WrightsClientState.applyHistory(payload));
     }

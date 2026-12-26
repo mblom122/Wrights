@@ -28,7 +28,6 @@ import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestFilter.Rule;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestSort;
-import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.StorageBoards;
 import com.wrights.logistics.StorageEdits;

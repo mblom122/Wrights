@@ -56,19 +56,6 @@ public class MaterialsScreen extends WrightsScaledScreen {
                 parent);
     }
 
-    public static void request(UUID id, int clipX, int clipY, int clipZ, boolean placeFluids, Screen parent) {
-        request(
-                id,
-                clipX,
-                clipY,
-                clipZ,
-                placeFluids,
-                WrightsClientConfig.PLACE_NBT_BLOCKS.get(),
-                WrightsClientState.placeSettingsChosen(),
-                WrightsClientState.placeAllChosen(),
-                parent);
-    }
-
     public static void request(
             UUID id,
             int clipX,

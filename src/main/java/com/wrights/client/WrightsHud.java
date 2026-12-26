@@ -857,10 +857,6 @@ public final class WrightsHud {
         return Component.translatable("hud.wrights.build_modes_crew", count, cap);
     }
 
-    private static int footerHeight(Minecraft minecraft, Component text, int width) {
-        return 8 + Math.max(1, minecraft.font.split(text, width).size()) * 10;
-    }
-
     private static void drawFooter(GuiGraphics graphics, Minecraft minecraft, Component text, int x, int y, int width, int color) {
         List<FormattedCharSequence> lines = minecraft.font.split(text, width);
         for (int i = 0; i < lines.size(); i++) {

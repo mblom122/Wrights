@@ -109,10 +109,6 @@ public final class OreOrder {
         return state;
     }
 
-    public String about() {
-        return about;
-    }
-
     public int power() {
         return power;
     }

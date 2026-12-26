@@ -14,10 +14,6 @@ final class AddWrights {
 
     /** @param order the player can have wrights made, @param creative there is no end to them */
     record Stock(int bag, int storage, boolean order, boolean creative) {
-        boolean any() {
-            return creative || order || bag + storage > 0;
-        }
-
         boolean enough(int count, boolean ordered) {
             return creative || count <= bag + storage || order && ordered;
         }

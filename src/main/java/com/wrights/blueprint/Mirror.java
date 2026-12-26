@@ -38,10 +38,6 @@ public final class Mirror {
     }
 
     /** Original build plus the reflected ones. Axis bits replace the copy count when any are set. */
-    public static int copyCount(int copies) {
-        return copyCount(copies, 0);
-    }
-
     public static int copyCount(int copies, int axes) {
         int mask = axes & 7;
         if (mask != 0) {
@@ -50,25 +46,6 @@ public final class Mirror {
             return (mask & AXIS_X) != 0 && (mask & AXIS_Z) != 0 ? count * 2 : count;
         }
         return clampCopies(copies);
-    }
-
-    /** Planes to draw. An empty axis mask keeps the face that was clicked. */
-    public static List<Direction> planes(Direction face, int axes) {
-        int mask = axes & 7;
-        if (mask == 0 || face == null) {
-            return face == null ? List.of() : List.of(face);
-        }
-        List<Direction> planes = new ArrayList<>();
-        if ((mask & AXIS_X) != 0) {
-            planes.add(axisFace(face, Direction.Axis.X));
-        }
-        if ((mask & AXIS_Y) != 0) {
-            planes.add(axisFace(face, Direction.Axis.Y));
-        }
-        if ((mask & AXIS_Z) != 0) {
-            planes.add(axisFace(face, Direction.Axis.Z));
-        }
-        return planes;
     }
 
     public record Placed(Schematic schematic, BlockPos origin) {
@@ -499,14 +476,6 @@ public final class Mirror {
     /** East and south swap, and west and north. A quarter turn then an east-west flip is that reflection. */
     private static BlockState diagonal(BlockState state) {
         return state.rotate(Rotation.CLOCKWISE_90).mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK);
-    }
-
-    /** Keep the clicked side when it is this axis. Otherwise the copy sits on the positive side. */
-    private static Direction axisFace(Direction face, Direction.Axis axis) {
-        if (face != null && face.getAxis() == axis) {
-            return face;
-        }
-        return Direction.get(Direction.AxisDirection.POSITIVE, axis);
     }
 
     /** Reflect through the middle of the anchor block, so a block two steps away lands two steps the other way. */

@@ -64,10 +64,6 @@ final class OreOrderPage implements MenuPage {
         mode = DigMode.KEEP;
     }
 
-    static OreOrderPage live() {
-        return new OreOrderPage(new OreMapPage.Live(), null);
-    }
-
     /** Why there are no orders yet, or null. */
     @Nullable
     static Component locked() {

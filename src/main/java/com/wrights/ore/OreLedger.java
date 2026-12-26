@@ -105,10 +105,6 @@ public final class OreLedger extends SavedData {
         return holders.containsKey(place);
     }
 
-    boolean empty() {
-        return holders.isEmpty();
-    }
-
     /** The ores in that chunk have changed. It is read again when it can be, also after the world was closed. */
     void stale(OrePlace place) {
         if (known(place) && stale.add(place)) {

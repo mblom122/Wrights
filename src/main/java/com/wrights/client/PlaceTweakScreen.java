@@ -1,7 +1,5 @@
 package com.wrights.client;
 
-import java.util.List;
-
 import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;

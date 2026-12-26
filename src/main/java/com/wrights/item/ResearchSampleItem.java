@@ -19,10 +19,6 @@ public class ResearchSampleItem extends Item {
         this.age = age;
     }
 
-    public int age() {
-        return age;
-    }
-
     /** The age of these samples, or 0 for anything else. */
     public static int ageOf(ItemStack stack) {
         return stack.getItem() instanceof ResearchSampleItem sample ? sample.age : 0;

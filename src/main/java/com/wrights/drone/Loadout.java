@@ -96,7 +96,7 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
         };
     }
 
-    /** This loadout with {@code slot} at {@code tier}; check {@link #allows} first, or the chassis is raised to fit. */
+    /** This loadout with {@code slot} at {@code tier}. The chassis is raised to fit. */
     public Loadout with(PartSlot slot, int tier) {
         return switch (slot) {
             // A new rotor tier replaces the rotors that are on; into an empty slot goes one.
@@ -152,14 +152,6 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
         return tier(slot) == tier && (slot != PartSlot.ROTOR || rotors >= ROTORS);
     }
 
-    /** Whether {@code slot} may take a part of {@code tier}: parts up to the chassis, a chassis down to the parts. */
-    public boolean allows(PartSlot slot, int tier) {
-        if (tier < WrightTier.SCOUT || tier > WrightTier.APEX) {
-            return false;
-        }
-        return slot == PartSlot.CHASSIS ? tier >= topPart() : tier <= chassis;
-    }
-
     /** Whether {@code slot} holds a part. The chassis always does. */
     public boolean has(PartSlot slot) {
         return tier(slot) >= WrightTier.SCOUT;
@@ -170,19 +162,9 @@ public record Loadout(int rotor, int fabricator, int core, int chassis, int roto
         return rotors >= ROTORS && fabricator >= WrightTier.SCOUT && core >= WrightTier.SCOUT;
     }
 
-    /** Highest tier among rotor, fabricator and core. */
-    public int topPart() {
-        return Math.max(rotor, Math.max(fabricator, core));
-    }
-
     /** Highest tier fitted in any slot (the chassis, which is never below its parts). */
     public int topTier() {
         return chassis;
-    }
-
-    /** Percent of the configured block cost this wright pays. */
-    public int energyPercent() {
-        return WrightTier.energyPercent(rotor, fabricator, core);
     }
 
     /** All Scout, as a new wright comes. */

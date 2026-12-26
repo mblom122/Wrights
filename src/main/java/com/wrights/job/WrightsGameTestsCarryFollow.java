@@ -44,7 +44,6 @@ import com.wrights.WrightsMod;
 import com.wrights.drone.AssemblyTransfers;
 import com.wrights.drone.CraftDeliveries;
 import com.wrights.drone.HangarOps;
-import com.wrights.drone.Loadout;
 import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightActions;

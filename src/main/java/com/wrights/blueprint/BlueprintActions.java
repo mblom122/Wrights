@@ -161,10 +161,6 @@ public final class BlueprintActions {
         return names;
     }
 
-    public static void requestLibrary(ServerPlayer player) {
-        requestLibrary(player, false);
-    }
-
     public static void requestLibrary(ServerPlayer player, boolean global) {
         if (global && !WrightsConfig.allowGlobal()) {
             global = false;
@@ -1307,10 +1303,6 @@ public final class BlueprintActions {
 
     public static void launch(ServerPlayer player, java.util.UUID id, BlockPos anchorPoint, int sizeX, int sizeY, int sizeZ, int pivotX, int pivotY, int pivotZ, int drones) {
         launch(player, id, anchorPoint, sizeX, sizeY, sizeZ, pivotX, pivotY, pivotZ, drones, true, false, false, false, false, ShapeSupply.DEFAULT_ORDER, false);
-    }
-
-    public static void launch(ServerPlayer player, java.util.UUID id, BlockPos anchorPoint, int sizeX, int sizeY, int sizeZ, int pivotX, int pivotY, int pivotZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt) {
-        launch(player, id, anchorPoint, sizeX, sizeY, sizeZ, pivotX, pivotY, pivotZ, drones, placeFluids, voidBlocks, voidFluids, voidNbt, false, ShapeSupply.DEFAULT_ORDER, false);
     }
 
     public static void launch(ServerPlayer player, java.util.UUID id, BlockPos anchorPoint, int sizeX, int sizeY, int sizeZ, int pivotX, int pivotY, int pivotZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean force, String supplyOrder, boolean queue) {

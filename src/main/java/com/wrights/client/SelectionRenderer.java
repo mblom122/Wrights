@@ -372,30 +372,6 @@ public final class SelectionRenderer {
         return x + (y + z * box.sizeY()) * box.sizeX();
     }
 
-    /** Shared with the shape menu so opening B does not rebuild a million-block list. */
-    static void ensureShapeCache(
-            Shapes.Kind kind,
-            int size,
-            int height,
-            int thickness,
-            boolean hollow,
-            int plane,
-            int yaw) {
-        ensureShapeLocal(kind, size, height, thickness, hollow, plane, yaw);
-    }
-
-    static List<BlockPos> shapeCacheCells() {
-        return shapeLocal;
-    }
-
-    static BlockPos shapeCacheMin() {
-        return shapeLocalMin;
-    }
-
-    static BlockPos shapeCacheMax() {
-        return shapeLocalMax;
-    }
-
     /** Rebuild local shape cells only when kind/size/etc change — not when the look target moves. */
     private static void ensureShapeLocal(
             Shapes.Kind kind,

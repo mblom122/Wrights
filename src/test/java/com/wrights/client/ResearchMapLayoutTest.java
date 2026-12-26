@@ -181,7 +181,7 @@ class ResearchMapLayoutTest {
         return (int) projects.stream().filter(project -> project.branch() == branch).count();
     }
 
-    /** What Micke asked for: Controller has few projects and had as much room as slices with many. */
+    /** Controller has few projects and had as much room as slices with many. */
     @Test
     void aSliceIsAsLargeAsItsPartOfTheProjects() {
         assertEquals(java.util.Set.of(Branch.values()), java.util.Set.copyOf(ResearchMapLayout.AROUND));

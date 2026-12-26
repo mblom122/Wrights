@@ -11,7 +11,6 @@ import org.joml.Vector3f;
 
 import com.wrights.drone.AssemblyPlan;
 import com.wrights.drone.PartSlot;
-import com.wrights.drone.UpgradePlan;
 
 /**
  * Who does what, and when, while the Advanced Assembler builds a wright or takes one up a tier: the way of each of the four

@@ -262,7 +262,7 @@ public final class WrightsGameTestsMachines {
         helper.succeed();
     }
 
-    // ------------------------------------------------------------------ Micke's smelter
+    // ------------------------------------------------------------------ the smelter
 
     /**
      * Raw iron and coal lie in a Storage chest, a furnace is a machine that is fed raw iron, and a Storage chest

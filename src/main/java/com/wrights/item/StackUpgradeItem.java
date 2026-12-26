@@ -24,10 +24,6 @@ public class StackUpgradeItem extends Item {
         this.tier = tier;
     }
 
-    public int tier() {
-        return tier;
-    }
-
     /** How many stacks each slot of a chest holds with this upgrade in it. */
     public int stacks() {
         return StackUpgrades.stacks(tier);

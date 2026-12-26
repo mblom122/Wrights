@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.schematic.Schematic;

@@ -3,7 +3,6 @@ package com.wrights.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;

@@ -14,9 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -72,31 +70,6 @@ public final class ShapeJobs {
             String supplyOrder,
             boolean deferSupplies) {
         return startShapeBuild(player, min, max, center, kind, size, height, thickness, axis, yaw, pivot, hollow, voidBlocks, materials, fillMode, orderBatch, seed, supplyOrder, deferSupplies, false, "", false);
-    }
-
-    public static boolean startShapeBuild(
-            ServerPlayer player,
-            BlockPos min,
-            BlockPos max,
-            BlockPos center,
-            int kind,
-            int size,
-            int height,
-            int thickness,
-            int axis,
-            int yaw,
-            int pivot,
-            boolean hollow,
-            boolean voidBlocks,
-            String materials,
-            int fillMode,
-            int orderBatch,
-            long seed,
-            String supplyOrder,
-            boolean deferSupplies,
-            boolean exchange,
-            String exchangeFrom) {
-        return startShapeBuild(player, min, max, center, kind, size, height, thickness, axis, yaw, pivot, hollow, voidBlocks, materials, fillMode, orderBatch, seed, supplyOrder, deferSupplies, exchange, exchangeFrom, false, 0, false, true);
     }
 
     public static boolean startShapeBuild(
@@ -694,10 +667,6 @@ public final class ShapeJobs {
      * Exchange streams without a stored blueprint — build an ephemeral ghost of every
      * matching cell so queued swaps stay visible until each cell is placed.
      */
-    private static void attachExchangeHologram(ServerPlayer player, SchematicLibrary library, ServerLevel level, BuildJob job) {
-        attachExchangeHologram(player, library, level, job, null);
-    }
-
     private static void attachExchangeHologram(
             ServerPlayer player,
             SchematicLibrary library,
@@ -2192,27 +2161,6 @@ public final class ShapeJobs {
             }
         }
         return count;
-    }
-
-    /**
-     * True when another busy hand exclusively owns this cell.
-     * Co-owners of the same share range (last thin slice) may both place there.
-     */
-    private static boolean ownedByBusyPeer(BuildJob job, BuildJob.Hand hand, int lx, int ly, int lz) {
-        for (BuildJob.Hand other : job.hands()) {
-            if (other == hand || other.idle || other.sheltering) {
-                continue;
-            }
-            if (hand.shareFrom >= 0
-                    && hand.shareFrom == other.shareFrom
-                    && hand.shareTo == other.shareTo) {
-                continue;
-            }
-            if (ownsShapeCell(job, other, lx, ly, lz)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private enum ShapeCell {

@@ -3,18 +3,13 @@ package com.wrights.blueprint;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Random;
 import java.util.Set;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.item.ControllerItem;
 import com.wrights.logistics.ItemAccess;
@@ -127,53 +122,6 @@ public final class ShapeSupply {
             case DIGITAL -> "menu.wrights.shape_src_digital_short";
             default -> "menu.wrights.shape_src_main_short";
         };
-    }
-
-    /** Block states that Shape mode may place, following the priority list. */
-    public static List<BlockState> palette(Player player, List<Integer> order, boolean randomizeHotbar) {
-        List<BlockState> out = new ArrayList<>();
-        if (player == null) {
-            return out;
-        }
-        List<Integer> sources = order == null || order.isEmpty() ? parse(DEFAULT_ORDER) : order;
-        if (randomizeHotbar && sources.contains(ACTION_BAR)) {
-            collectHotbar(player, out);
-            if (!out.isEmpty()) {
-                return out;
-            }
-        }
-        for (int source : sources) {
-            collect(player, source, out, 1);
-            if (!out.isEmpty()) {
-                return out;
-            }
-        }
-        return out;
-    }
-
-    public static BlockState pick(Player player, List<Integer> order, boolean randomizeHotbar, Random random) {
-        List<BlockState> palette = palette(player, order, randomizeHotbar);
-        if (palette.isEmpty()) {
-            return null;
-        }
-        if (palette.size() == 1 || random == null) {
-            return palette.get(0);
-        }
-        return palette.get(random.nextInt(palette.size()));
-    }
-
-    public static boolean canAfford(ServerPlayer player, Item item, int count, List<Integer> order) {
-        if (player == null || item == null || count <= 0) {
-            return count <= 0;
-        }
-        if (com.wrights.item.FreeWork.of(player)) {
-            return true;
-        }
-        return available(player, item, order) >= count;
-    }
-
-    public static long available(ServerPlayer player, Item item, List<Integer> order) {
-        return available(player, item, order, null);
     }
 
     /** True when any player-hand / inventory source appears before the bound chest in {@code order}. */
@@ -350,36 +298,6 @@ public final class ShapeSupply {
     }
 
 
-    private static void collect(Player player, int source, List<BlockState> out, int limit) {
-        Inventory inv = player.getInventory();
-        switch (clamp(source)) {
-            case MAIN_HAND -> addBlock(inv.getSelected(), out, limit);
-            case OFFHAND -> addBlock(inv.offhand.get(0), out, limit);
-            case ACTION_BAR -> collectHotbar(player, out);
-            case INVENTORY -> {
-                for (int slot = 9; slot < inv.items.size() && out.size() < limit; slot++) {
-                    addBlock(inv.items.get(slot), out, limit);
-                }
-            }
-            case BOUND_CHEST, DIGITAL -> {
-                // These supply matching items for a chosen block; they do not invent a block type.
-            }
-            default -> {
-            }
-        }
-    }
-
-    /** Other hotbar slots only — selected belongs to {@link #MAIN_HAND}. */
-    private static void collectHotbar(Player player, List<BlockState> out) {
-        Inventory inv = player.getInventory();
-        for (int slot = 0; slot < 9; slot++) {
-            if (slot == inv.selected) {
-                continue;
-            }
-            addBlock(inv.getItem(slot), out, Integer.MAX_VALUE);
-        }
-    }
-
     private static long countSlot(Inventory inv, int slot, Item item) {
         if (slot < 0 || slot >= inv.getContainerSize() || item == null) {
             return 0L;
@@ -389,35 +307,5 @@ public final class ShapeSupply {
             return 0L;
         }
         return stack.getCount();
-    }
-
-    private static void addBlock(ItemStack stack, List<BlockState> out, int limit) {
-        if (out.size() >= limit || stack == null || stack.isEmpty()) {
-            return;
-        }
-        if (!(stack.getItem() instanceof BlockItem block) || stack.getItem() instanceof ControllerItem) {
-            return;
-        }
-        BlockState state = block.getBlock().defaultBlockState();
-        if (state.isAir()) {
-            return;
-        }
-        for (BlockState existing : out) {
-            if (existing.getBlock() == state.getBlock()) {
-                return;
-            }
-        }
-        out.add(state);
-    }
-
-    public static String debugOrder(List<Integer> order) {
-        StringBuilder out = new StringBuilder();
-        for (int id : order) {
-            if (out.length() > 0) {
-                out.append('>');
-            }
-            out.append(labelKey(id).replace("menu.wrights.shape_src_", "").toUpperCase(Locale.ROOT));
-        }
-        return out.toString();
     }
 }

@@ -2,7 +2,6 @@ package com.wrights.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;

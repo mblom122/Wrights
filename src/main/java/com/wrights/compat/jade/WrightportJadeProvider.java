@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import com.wrights.WrightsMod;
 import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
-import com.wrights.drone.Swarm;
 
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;

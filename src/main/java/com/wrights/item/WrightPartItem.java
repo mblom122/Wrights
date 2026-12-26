@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -82,11 +81,6 @@ public class WrightPartItem extends Item {
             }
         }
         return lines;
-    }
-
-    /** First stat line — kept for callers that only need one. */
-    public static MutableComponent stat(PartSlot slot, int tier) {
-        return stats(slot, tier).get(0).copy();
     }
 
     /** Reach copy is per fabricator tier so Scout…Apex do not share one string. */

@@ -39,7 +39,6 @@ import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.dig.DigCracks;
 import com.wrights.dig.DigMode;
-import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.schematic.Schematic;

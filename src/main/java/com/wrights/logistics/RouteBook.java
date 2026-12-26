@@ -272,9 +272,4 @@ public final class RouteBook {
         }
         return null;
     }
-
-    /** Every route there is, for tests and for looking after them. */
-    public List<HaulRoute> all() {
-        return routes.values().stream().flatMap(own -> own.values().stream()).toList();
-    }
 }

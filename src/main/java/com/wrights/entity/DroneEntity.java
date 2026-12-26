@@ -754,10 +754,6 @@ public class DroneEntity extends Entity {
         }
     }
 
-    public void clearWorkStatus() {
-        setWorkStatus(ItemStack.EMPTY, ItemStack.EMPTY, WAIT_NONE);
-    }
-
     /** Rotor tier; sets flight speed and which rotors are drawn. */
     public int rotor() {
         return com.wrights.drone.WrightTier.clamp(this.entityData.get(ROTOR));

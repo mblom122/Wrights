@@ -95,10 +95,6 @@ public final class BlueprintPayloads {
             buf.writeBoolean(favorite);
         }
 
-        public FolderLine withFavorite(boolean favorite) {
-            return new FolderLine(id, name, parent, order, favorite);
-        }
-
         public static FolderLine read(RegistryFriendlyByteBuf buf) {
             return new FolderLine(buf.readUUID(), buf.readUtf(48), buf.readUUID(), buf.readVarInt(), buf.readBoolean());
         }
@@ -2318,10 +2314,6 @@ public final class BlueprintPayloads {
      * (vanilla action bar sits behind that window).
      */
     public record Notice(Component text, boolean center, int color) implements CustomPacketPayload {
-        public Notice(Component text) {
-            this(text, false, 0);
-        }
-
         public Notice(Component text, boolean center) {
             this(text, center, 0);
         }
@@ -2591,10 +2583,6 @@ public final class BlueprintPayloads {
         public static final int MAX = 2048;
         public static final Type<OreMarks> TYPE = payloadType("ore_marks");
         public static final StreamCodec<RegistryFriendlyByteBuf, OreMarks> STREAM_CODEC = StreamCodec.of((buf, value) -> value.write(buf), OreMarks::read);
-
-        public static OreMarks none() {
-            return new OreMarks("", BlockPos.ZERO, 0, new long[0], List.of(), new int[0]);
-        }
 
         /** The kind of ore of that cell, or empty when it is unknown. */
         public String kind(int cell) {

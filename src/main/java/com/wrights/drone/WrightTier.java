@@ -50,18 +50,6 @@ public final class WrightTier {
         };
     }
 
-    /** Accent tint of a part at this tier. */
-    public static int modelColor(int tier) {
-        return switch (clamp(tier)) {
-            case SCOUT -> 0xFFFFA040;
-            case RANGER -> 0xFF5CE07A;
-            case VECTOR -> 0xFF4FC8FF;
-            case TEMPEST -> 0xFFA67CFF;
-            case APEX -> 0xFFFF4F6A;
-            default -> 0xFF8E98A4;
-        };
-    }
-
     public static String nameKey(int tier) {
         return "tier.wrights." + clamp(tier);
     }

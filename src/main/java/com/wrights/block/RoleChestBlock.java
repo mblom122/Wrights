@@ -70,10 +70,6 @@ public class RoleChestBlock extends BaseEntityBlock {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
     }
 
-    public ChestRole role() {
-        return role;
-    }
-
     /** The role built into the block of this state, or null for every other block. */
     @Nullable
     public static ChestRole fixedRole(BlockState state) {

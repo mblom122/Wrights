@@ -46,16 +46,6 @@ public record UpgradeCheck(@Nullable AssemblyTransfers.Send refusal, int target,
         return stacks(missing);
     }
 
-    /** The parts the network will be asked to make. */
-    public List<ItemStack> orderedParts() {
-        return stacks(ordered);
-    }
-
-    /** The parts the assembler makes itself first. */
-    public List<ItemStack> madeParts() {
-        return stacks(made);
-    }
-
     private List<ItemStack> stacks(List<Integer> counts) {
         List<ItemStack> out = new ArrayList<>();
         for (PartSlot part : PartSlot.UPGRADE_ORDER) {

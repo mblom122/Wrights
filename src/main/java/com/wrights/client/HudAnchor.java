@@ -36,21 +36,6 @@ public final class HudAnchor {
         return hotbarLeft(screen) + HOTBAR_WIDTH;
     }
 
-    /** Top edge of the vanilla hotbar strip ({@code screenHeight - 22}). */
-    public static int hotbarTop(int screen) {
-        return screen - 22;
-    }
-
-    /** Y so {@code size} sits above hotbar + health / hunger / XP. */
-    public static int aboveHotbarY(int screen, int size) {
-        return Mth.clamp(screen - HOTBAR_CLEARANCE - size, 2, Math.max(2, screen - size - 2));
-    }
-
-    /** Horizontal center over the hotbar. */
-    public static int aboveHotbarX(int screen, int size) {
-        return Mth.clamp(hotbarLeft(screen) + (HOTBAR_WIDTH - size) / 2, 2, Math.max(2, screen - size - 2));
-    }
-
     /**
      * How high the bars at the bottom have to count for the game's short message to stand clear of a panel. The game centres
      * the message 9 over the bars, and never lower than 68 from the bottom.

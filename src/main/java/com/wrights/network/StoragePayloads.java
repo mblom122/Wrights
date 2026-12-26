@@ -155,10 +155,6 @@ public final class StoragePayloads {
             return tag.restRules() != null || tag.restLines() != null || tag.fuel() != null || !tag.label().equals(com.wrights.logistics.ChestLabel.DEFAULT);
         }
 
-        static void write(FriendlyByteBuf buf, TagView value) {
-            write(buf, value, MAX_WIRE_RULES);
-        }
-
         static void write(FriendlyByteBuf buf, TagView value, int rules) {
             buf.writeBlockPos(value.pos);
             buf.writeOptional(value.other, (out, at) -> out.writeBlockPos(at));

@@ -370,11 +370,6 @@ public class AdvancedAssemblerMenu extends AbstractContainerMenu {
         return stock.getStackInSlot(slot).getCount() + data.get(DATA_HELD + slot);
     }
 
-    /** Whether the network can make that part. */
-    public boolean craftable(PartSlot part, int tier) {
-        return craftable(AdvancedAssemblerBlockEntity.slot(part, tier));
-    }
-
     private boolean craftable(int fetched) {
         return fetched >= 0 && (data.get(DATA_CRAFTABLE + fetched / BITS) >> fetched % BITS & 1) != 0;
     }

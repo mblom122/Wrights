@@ -213,10 +213,6 @@ public final class JobManager {
         }
     }
 
-    public static java.util.Optional<BuildJob> jobFor(ServerPlayer player) {
-        return SchematicLibrary.get(player.getServer()).jobFor(player.getUUID());
-    }
-
     public static boolean cancel(ServerPlayer player, boolean tellPlayer) {
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         List<BuildJob> jobs = new ArrayList<>(library.jobsFor(player.getUUID()));
@@ -706,79 +702,6 @@ public final class JobManager {
                 && level.getBlockState(head).getCollisionShape(level, head).isEmpty();
     }
 
-    public static void startCopy(ServerPlayer player, ItemStack stack, ControllerData data) {
-        data = data.ensureId();
-        cancel(player, false);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        if (!jobSlotOpen(player, library)) {
-            return;
-        }
-        UUID previous = data.schematicId().orElse(null);
-        if (previous != null && !library.isInUse(previous)) {
-            library.removeSchematic(previous);
-        }
-        data = data.withoutSchematic();
-        ControllerData.write(stack, data);
-
-        GlobalPos cornerA = data.cornerA().orElseThrow();
-        GlobalPos cornerB = data.cornerB().orElseThrow();
-        BlockPos min = new BlockPos(
-                Math.min(cornerA.pos().getX(), cornerB.pos().getX()),
-                Math.min(cornerA.pos().getY(), cornerB.pos().getY()),
-                Math.min(cornerA.pos().getZ(), cornerB.pos().getZ()));
-        BlockPos max = new BlockPos(
-                Math.max(cornerA.pos().getX(), cornerB.pos().getX()),
-                Math.max(cornerA.pos().getY(), cornerB.pos().getY()),
-                Math.max(cornerA.pos().getZ(), cornerB.pos().getZ()));
-        BuildJob job = BuildJob.copy(player.getUUID(), data.controllerId().orElseThrow(), cornerA.dimension(), min, max);
-        library.addJob(job);
-        BlueprintNetwork.showBoxHologram(player, job, java.util.List.of(), false);
-        BlueprintNetwork.syncJobs(player);
-        Messages.actionBar(player, "message.wrights.copy_started");
-        JobAnnouncements.noteHistory(
-                player,
-                library,
-                job,
-                JobEventLog.LAUNCHED,
-                Component.translatable("history.wrights.copy_started", Math.max(1, job.total())).getString());
-    }
-
-    public static void startPaste(ServerPlayer player, ItemStack stack, ControllerData data, GlobalPos origin) {
-        data = data.ensureId().withoutAim();
-        ControllerData.write(stack, data);
-        SchematicLibrary library = SchematicLibrary.get(player.getServer());
-        Schematic schematic = library.schematic(data.schematicId().orElseThrow()).orElse(null);
-        if (schematic == null || schematic.blockCount() == 0) {
-            Messages.actionBar(player, "message.wrights.need_copy");
-            return;
-        }
-        if (!instant(player) && !CrewRoster.crewReady(player, origin.dimension(), origin.pos())) {
-            return;
-        }
-        cancel(player, false);
-        if (!jobSlotOpen(player, library)) {
-            return;
-        }
-        BuildJob job = BuildJob.paste(
-                player.getUUID(),
-                data.controllerId().orElseThrow(),
-                origin.dimension(),
-                origin.pos(),
-                schematic.id(),
-                schematic.blockCount());
-        job.setAnchor(origin.pos().offset(schematic.anchorX(), schematic.anchorY(), schematic.anchorZ()));
-        job.setBlueprintName(JobTitles.blueprintJobTitle(schematic.name()));
-        if (!instant(player) && !CrewRoster.assignCrew(player, job, schematic)) {
-            return;
-        }
-        library.addJob(job);
-        ServerLevel level = player.getServer().getLevel(origin.dimension());
-        if (level != null && player.level() == level && !instant(player) && !job.hasCrew()) {
-            DroneFleet.ensureDrone(level, player, job, origin.pos());
-        }
-        launched(player, job);
-    }
-
     public static boolean startBlueprintSave(ServerPlayer player, String name, UUID replaceId, ResourceKey<Level> dimension, BlockPos cornerA, BlockPos cornerB, boolean copyFluids, boolean copyNbtBlocks, boolean copyNbtSettings, boolean copyNbtAll, byte[] turns) {
         return startCopy(player, name, replaceId, dimension, cornerA, cornerB, copyFluids, copyNbtBlocks, copyNbtSettings, copyNbtAll, turns, null);
     }
@@ -856,10 +779,6 @@ public final class JobManager {
 
     public static boolean startBlueprintBuild(ServerPlayer player, UUID schematicId, BlockPos origin, int sizeX, int sizeY, int sizeZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt) {
         return startBlueprintBuild(player, schematicId, origin, sizeX, sizeY, sizeZ, drones, placeFluids, voidBlocks, voidFluids, voidNbt, true, false);
-    }
-
-    public static boolean startBlueprintBuild(ServerPlayer player, UUID schematicId, BlockPos origin, int sizeX, int sizeY, int sizeZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean supplyPlayerFirst) {
-        return startBlueprintBuild(player, schematicId, origin, sizeX, sizeY, sizeZ, drones, placeFluids, voidBlocks, voidFluids, voidNbt, supplyPlayerFirst, false);
     }
 
     public static boolean startBlueprintBuild(ServerPlayer player, UUID schematicId, BlockPos origin, int sizeX, int sizeY, int sizeZ, int drones, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean supplyPlayerFirst, boolean queue) {

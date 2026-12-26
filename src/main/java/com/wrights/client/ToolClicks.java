@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
-import com.wrights.blueprint.Shapes;
 
 /**
  * One rule for the clicks of all tools: a right-click does the next thing, a left-click lets go of the last one, and

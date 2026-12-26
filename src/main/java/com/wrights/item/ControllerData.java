@@ -59,38 +59,8 @@ public record ControllerData(
         stack.set(ModDataComponents.CONTROLLER.get(), data);
     }
 
-    public ControllerData ensureId() {
-        if (controllerId.isPresent()) {
-            return this;
-        }
-        return new ControllerData(Optional.of(UUID.randomUUID()), cornerA, cornerB, schematicId, sizeX, sizeY, sizeZ, blockCount, armedOrigin);
-    }
-
-    public ControllerData withCornerA(GlobalPos pos) {
-        return new ControllerData(controllerId, Optional.of(pos), Optional.empty(), schematicId, sizeX, sizeY, sizeZ, blockCount, Optional.empty());
-    }
-
-    public ControllerData withCornerB(GlobalPos pos) {
-        return new ControllerData(controllerId, cornerA, Optional.of(pos), schematicId, sizeX, sizeY, sizeZ, blockCount, Optional.empty());
-    }
-
     public ControllerData withSchematic(UUID id, int sx, int sy, int sz, int blocks) {
         return new ControllerData(controllerId, cornerA, cornerB, Optional.of(id), sx, sy, sz, blocks, Optional.empty());
-    }
-
-    public ControllerData withoutSchematic() {
-        return new ControllerData(controllerId, cornerA, cornerB, Optional.empty(), 0, 0, 0, 0, Optional.empty());
-    }
-
-    public ControllerData withAim(GlobalPos origin) {
-        return new ControllerData(controllerId, cornerA, cornerB, schematicId, sizeX, sizeY, sizeZ, blockCount, Optional.of(origin));
-    }
-
-    public ControllerData withoutAim() {
-        if (armedOrigin.isEmpty()) {
-            return this;
-        }
-        return new ControllerData(controllerId, cornerA, cornerB, schematicId, sizeX, sizeY, sizeZ, blockCount, Optional.empty());
     }
 
     public ControllerData withoutSelection() {

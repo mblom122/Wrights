@@ -256,10 +256,6 @@ public final class Schematic {
         return new Schematic(id, name, sizeX, sizeY, sizeZ, entries, sourceMin, sourceMax, sourceDimension, anchorX, anchorY, anchorZ, ephemeral).withPaste(placeFluids, voidBlocks, voidFluids, voidNbt);
     }
 
-    public Schematic withLayout(int sizeY, List<Entry> entries, int anchorY) {
-        return withLayout(com.wrights.blueprint.LayerAxis.Y, sizeY, entries, anchorY);
-    }
-
     public Schematic withLayout(int axis, int size, List<Entry> entries, int anchor) {
         int sx = sizeX;
         int sy = sizeY;

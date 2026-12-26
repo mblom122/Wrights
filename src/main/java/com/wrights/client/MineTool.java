@@ -303,11 +303,6 @@ public final class MineTool {
         return stairs() ? stairsColumns(player) : List.of();
     }
 
-    /** One box around the whole preview, for the size line on the HUD. Null when there is nothing to dig. */
-    public static int[] previewBox(Player player) {
-        return MineBoxes.bounds(previewBoxes(player));
-    }
-
     /** Blocks the preview holds at most (every cell of every box), for the cap check. */
     public static long previewCells(Player player) {
         long cells = 0L;

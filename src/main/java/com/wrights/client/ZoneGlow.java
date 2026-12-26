@@ -51,11 +51,6 @@ final class ZoneGlow {
         ZONES.clear();
     }
 
-    static boolean shows(Object id) {
-        Zone zone = ZONES.get(id);
-        return zone != null && now() < zone.until();
-    }
-
     private static long now() {
         return net.minecraft.Util.getMillis();
     }

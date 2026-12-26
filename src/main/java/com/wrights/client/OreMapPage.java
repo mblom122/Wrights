@@ -123,12 +123,6 @@ final class OreMapPage implements MenuPage {
         return game == null || Research.has(game.player, ResearchNode.SURVEY) ? null : Research.needs(ResearchNode.SURVEY);
     }
 
-    /** The map as it was last sent, when it is about that port. */
-    @Nullable
-    static OrePayloads.MapView of(GlobalPos port) {
-        return heard != null && heard.port().equals(Optional.of(port)) ? heard : null;
-    }
-
     /** The map as it was last sent, of any port, or null. */
     @Nullable
     static OrePayloads.MapView heard() {

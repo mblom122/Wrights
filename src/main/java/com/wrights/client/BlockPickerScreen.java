@@ -101,11 +101,6 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         net.minecraft.client.Minecraft.getInstance().setScreen(new BlockPickerScreen(parent, id, x, y, z));
     }
 
-    /** Shape materials picker: collect several blocks, then confirm. */
-    public static void openBlocks(Screen parent, Consumer<List<BlockState>> onDone) {
-        openBlocks(parent, List.of(), onDone);
-    }
-
     /** Shape materials picker, prefilled with the blocks already chosen so reopening does not start over. */
     public static void openBlocks(Screen parent, List<BlockState> initial, Consumer<List<BlockState>> onDone) {
         if (onDone == null) {
@@ -716,22 +711,6 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     /** True while this screen is the shape materials multi-picker. */
     public boolean acceptsMaterials() {
         return multi && blocksOnly;
-    }
-
-    public int trayPixelX() {
-        return trayX;
-    }
-
-    public int trayPixelY() {
-        return trayY + 12;
-    }
-
-    public int trayPixelW() {
-        return COLS * CELL;
-    }
-
-    public int trayPixelH() {
-        return trayRows() * CELL;
     }
 
     @Override

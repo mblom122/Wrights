@@ -98,10 +98,6 @@ public final class WrightHomes {
             return offset(high, slot, count, 0.45D);
         }
 
-        public Vec3 doorSlot(int slot, int count) {
-            return offset(door, slot, count, 0.35D);
-        }
-
         private Vec3 offset(Vec3 center, int slot, int count, double radius) {
             int n = Math.max(1, count);
             if (n <= 1 || radius <= 1.0E-6D) {
@@ -121,11 +117,6 @@ public final class WrightHomes {
     /** Just outside / above the worn pack door. */
     public static Vec3 doorApproach(ServerPlayer player) {
         return WornPack.of(player).door();
-    }
-
-    /** High point on the personal door line for manage-add / far home snaps. */
-    public static Vec3 highApproach(ServerPlayer player, double lift) {
-        return WornPack.of(player, lift).high();
     }
 
     /**

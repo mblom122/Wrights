@@ -963,14 +963,6 @@ public final class WrightsClientState {
         notice = centerTip = Component.empty();
     }
 
-    public static void releaseSelection() {
-        cornerA = null;
-        cornerB = null;
-        boxDragging = false;
-        moveGrabbed = false;
-        clearCapturePreview();
-    }
-
     public static void showCapturePreview(List<Ghost> ghosts, boolean concealed) {
         captureGhosts = ghosts == null ? List.of() : ghosts;
         captureConcealed = concealed;
@@ -1198,15 +1190,6 @@ public final class WrightsClientState {
     public static void enterJobs() {
         leaveCapture();
         mode = Mode.JOBS;
-        clearBuildAims();
-        clearPortChestAim();
-        updateFlags();
-        rememberMode();
-    }
-
-    public static void enterManage() {
-        leaveCapture();
-        mode = Mode.MANAGE;
         clearBuildAims();
         clearPortChestAim();
         updateFlags();
@@ -1562,16 +1545,6 @@ public final class WrightsClientState {
         PacketDistributor.sendToServer(new BlueprintPayloads.LibraryRequest(global));
     }
 
-    public static void setOpenLocal(UUID id, boolean open) {
-        Set<UUID> next = new HashSet<>(openFolders);
-        if (open) {
-            next.add(id);
-        } else {
-            next.remove(id);
-        }
-        openFolders = Set.copyOf(next);
-    }
-
     public static void toggleFavoriteLocal(UUID id) {
         List<BlueprintPayloads.Summary> next = new ArrayList<>(library.size());
         for (BlueprintPayloads.Summary summary : library) {
@@ -1821,10 +1794,6 @@ public final class WrightsClientState {
             }
         }
         return inside > 0 ? inside : blockCount;
-    }
-
-    public static void showJobDone(net.minecraft.network.chat.Component name, net.minecraft.network.chat.Component detail, int seconds) {
-        showJobDone(net.minecraft.network.chat.Component.empty(), name, detail, seconds);
     }
 
     public static void showJobDone(
@@ -2817,16 +2786,6 @@ public final class WrightsClientState {
         return value ? "1" : "0";
     }
 
-    public static void stepAnchor() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (anchor == null || minecraft.player == null) {
-            return;
-        }
-        follow = false;
-        net.minecraft.core.Direction facing = minecraft.player.getDirection();
-        anchor = anchor.offset(facing.getStepX() * Math.max(1, viewX), 0, facing.getStepZ() * Math.max(1, viewZ));
-    }
-
     public static void tickFollow() {
         if (buildCooldown > 0) {
             buildCooldown--;
@@ -3738,10 +3697,6 @@ public final class WrightsClientState {
         /** Negative → HUD hides the elapsed-time line. */
         public final int seconds;
         public int ticks = 100;
-
-        public JobNotice(net.minecraft.network.chat.Component name, net.minecraft.network.chat.Component detail, int seconds) {
-            this(net.minecraft.network.chat.Component.empty(), name, detail, seconds);
-        }
 
         public JobNotice(
                 net.minecraft.network.chat.Component header,

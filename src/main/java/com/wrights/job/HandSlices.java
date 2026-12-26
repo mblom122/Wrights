@@ -4,9 +4,6 @@ import com.wrights.job.WorkPicker.Falling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import com.wrights.drone.CrewSplit;
 import com.wrights.schematic.Schematic;
 import com.wrights.schematic.SchematicLibrary;
@@ -162,33 +159,6 @@ public final class HandSlices {
         }
     }
 
-    /** A wright with nothing to place until another wright finishes the block under it goes home. */
-    private static void parkWaiters(ServerLevel level, ServerPlayer player, BuildJob job, boolean someoneWorking) {
-        if (!someoneWorking || job.hands().size() < 2) {
-            return;
-        }
-        boolean othersBusy = false;
-        int going = 0;
-        for (BuildJob.Hand hand : job.hands()) {
-            if (hand.waitingOnOthers && hand.entityId != null) {
-                going++;
-            } else if (!hand.idle && !hand.waitingOnOthers) {
-                othersBusy = true;
-            }
-        }
-        if (!othersBusy || going == 0) {
-            return;
-        }
-        int slot = 0;
-        for (BuildJob.Hand hand : job.hands()) {
-            if (!hand.waitingOnOthers || hand.entityId == null) {
-                continue;
-            }
-            DroneFleet.recall(level, player, hand.entityId, slot++, going, hand.homePort);
-            hand.entityId = null;
-        }
-    }
-
     static void shareUndo(BuildJob job) {
         if (job.hands().size() < 2) {
             return;
@@ -291,32 +261,7 @@ public final class HandSlices {
         return !job.outsideClip(entry) && !CellPlacement.skippedContent(job, entry) && !job.isSettled(entry.x(), entry.y(), entry.z());
     }
 
-    /** Blocks still left to place or skip in this wright's slices. */
-    private static int countOpen(ServerLevel level, Schematic schematic, BuildJob job, BuildJob.Hand hand) {
-        int count = 0;
-        for (BuildJob.Slice slice : hand.slices) {
-            count += countOpen(level, schematic, job, slice);
-        }
-        if (!hand.slices.isEmpty()) {
-            return count;
-        }
-        int total = schematic.blockCount();
-        int from = Math.max(0, Math.min(total, hand.cursor));
-        int examined = 0;
-        for (int offset = 0; offset < total && examined < JobManager.CREW_SCAN_CAP; offset++) {
-            int i = (from + offset) % total;
-            examined++;
-            Schematic.Entry entry = schematic.entry(i);
-            if (!WorkPicker.ownsEntry(job, hand, entry)) {
-                continue;
-            }
-            if (isOpenCell(level, schematic, job, entry)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
+    /** Blocks still left to place or skip in that slice. */
     private static int countOpen(ServerLevel level, Schematic schematic, BuildJob job, BuildJob.Slice slice) {
         int count = 0;
         int total = schematic.blockCount();

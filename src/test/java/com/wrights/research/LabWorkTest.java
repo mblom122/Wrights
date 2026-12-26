@@ -165,7 +165,7 @@ class LabWorkTest {
         }
     }
 
-    /** Micke's own example: 1 % left, and ten labs that each have one sample. */
+    /** 1 % left, and ten labs that each have one sample. */
     @Test
     void tenLabsWithOneSampleEachUseOnlyTheOneThatIsNeeded() {
         World world = on(ResearchNode.MINING).labs(10, 1);

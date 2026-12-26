@@ -15,7 +15,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
@@ -1306,10 +1305,6 @@ public final class BuildJob {
         this.waitKind = waitKind;
     }
 
-    public BlockPos holdPort() {
-        return holdPort;
-    }
-
     public void noteHold(int reason, BlockPos port) {
         this.hold = reason;
         this.holdPort = port == null ? null : port.immutable();
@@ -1394,14 +1389,6 @@ public final class BuildJob {
     private boolean supplyPlayerFirst = true;
     private String supplyOrder = com.wrights.blueprint.ShapeSupply.DEFAULT_ORDER;
 
-    public boolean supplyPlayerFirst() {
-        return supplyPlayerFirst;
-    }
-
-    public void setSupplyPlayerFirst(boolean supplyPlayerFirst) {
-        this.supplyPlayerFirst = supplyPlayerFirst;
-    }
-
     public String supplyOrder() {
         return supplyOrder == null || supplyOrder.isBlank() ? com.wrights.blueprint.ShapeSupply.DEFAULT_ORDER : supplyOrder;
     }
@@ -1446,23 +1433,6 @@ public final class BuildJob {
     private int shapeOrderBatch = 1;
     private long shapeSeed;
     private int shapeOrderIndex;
-
-    public void setShapeStream(
-            int kind,
-            int size,
-            int height,
-            int thickness,
-            int axis,
-            int yaw,
-            int pivot,
-            boolean hollow,
-            BlockPos center,
-            String materials,
-            int fillMode,
-            int orderBatch,
-            long seed) {
-        setShapeStream(kind, size, height, thickness, axis, yaw, pivot, hollow, center, materials, fillMode, orderBatch, seed, false, "", false);
-    }
 
     public void setShapeStream(
             int kind,
@@ -1591,20 +1561,12 @@ public final class BuildJob {
         return shapeSeed;
     }
 
-    public int shapeOrderIndex() {
-        return shapeOrderIndex;
-    }
-
     public void shapeOrderAdvance() {
         shapeOrderIndex++;
     }
 
     public void recordPlaced(short x, short y, short z, BlockState state, boolean paid) {
         recordPlaced(x, y, z, state, paid, Refund.NO_EXTRAS, null, null);
-    }
-
-    public void recordPlaced(short x, short y, short z, BlockState state, boolean paid, int[] extras) {
-        recordPlaced(x, y, z, state, paid, extras, null, null);
     }
 
     /**
@@ -1646,10 +1608,6 @@ public final class BuildJob {
     public boolean isSettled(short x, short y, short z) {
         return settledGhosts.contains(
                 BlockPos.asLong(Short.toUnsignedInt(x), Short.toUnsignedInt(y), Short.toUnsignedInt(z)));
-    }
-
-    public void collectSettledGhosts(Set<Long> into) {
-        into.addAll(settledGhosts);
     }
 
     /** Ensure every refund cell is marked settled (covers older saves that only stored refunds). */
@@ -2530,10 +2488,6 @@ public final class BuildJob {
 
         public Refund(short x, short y, short z, BlockState state, boolean paid) {
             this(x, y, z, state, paid, NO_EXTRAS, null, null);
-        }
-
-        public Refund(short x, short y, short z, BlockState state, boolean paid, int[] extras) {
-            this(x, y, z, state, paid, extras, null, null);
         }
 
         public Refund {

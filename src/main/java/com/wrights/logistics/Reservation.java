@@ -19,17 +19,6 @@ public final class Reservation {
     private Reservation() {
     }
 
-    /** Items of this kind in the chest that a wright is on its way to pick up. */
-    public static int taken(Collection<HaulTrip> trips, GlobalPos source, Item item) {
-        int total = 0;
-        for (HaulTrip trip : trips) {
-            if (trip.phase() == HaulTrip.Phase.TO_SOURCE && trip.item() == item && trip.source().equals(source)) {
-                total += trip.count();
-            }
-        }
-        return total;
-    }
-
     /** Items of this kind that are on their way into the chest. */
     public static int incoming(Collection<HaulTrip> trips, GlobalPos target, Item item) {
         int total = 0;

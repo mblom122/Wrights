@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -17,7 +16,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.blueprint.BlueprintTransforms;
-import com.wrights.blueprint.BoxEdits;
 import com.wrights.network.BlueprintPayloads;
 
 public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
@@ -417,35 +415,6 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         return super.mouseScrolledScaled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private Component note() {
-        if (WrightsClientState.concealed) {
-            return Component.translatable("screen.wrights.preview_hidden");
-        }
-        if (WrightsClientState.sampled) {
-            return Component.translatable("screen.wrights.sampled");
-        }
-        int inside = 0;
-        for (WrightsClientState.Ghost ghost : WrightsClientState.ghosts) {
-            if (ghost.x() < WrightsClientState.viewX && ghost.y() < WrightsClientState.viewY && ghost.z() < WrightsClientState.viewZ) {
-                inside++;
-            }
-        }
-        boolean larger = WrightsClientState.viewX > WrightsClientState.fullX
-                || WrightsClientState.viewY > WrightsClientState.fullY
-                || WrightsClientState.viewZ > WrightsClientState.fullZ;
-        boolean smaller = WrightsClientState.viewX < WrightsClientState.fullX
-                || WrightsClientState.viewY < WrightsClientState.fullY
-                || WrightsClientState.viewZ < WrightsClientState.fullZ;
-        if (larger) {
-            return Component.translatable("screen.wrights.extra_empty");
-        }
-        if (smaller) {
-            return Component.translatable("screen.wrights.in_view", WrightsUi.count(inside), WrightsUi.count(WrightsClientState.blockCount));
-        }
-        long box = BoxEdits.volume(WrightsClientState.fullX, WrightsClientState.fullY, WrightsClientState.fullZ);
-        return Component.translatable("menu.wrights.blocks", WrightsUi.count(box), WrightsUi.count(WrightsClientState.blockCount));
-    }
-
     private void move(int dx, int dy, int dz) {
         BlockPos anchor = WrightsClientState.anchor == null ? BlockPos.ZERO : WrightsClientState.anchor;
         int step = WrightsUi.nudgeStep();
@@ -525,10 +494,6 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     /** Keep the menu choices and return to the world — place with right-click. */
     private void confirm() {
         onClose();
-    }
-
-    public void selectCell(int x, int y, int z) {
-        column.selectCell(x, y, z);
     }
 
     private void saveBlueprint() {

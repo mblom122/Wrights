@@ -8,15 +8,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.network.PacketDistributor;
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
@@ -36,19 +30,6 @@ import com.wrights.util.Messages;
 /** Who is on which job: crew slots, quotas, moving units between jobs, resuming parked crews and explaining crew gaps. */
 public final class CrewRoster {
     private CrewRoster() {
-    }
-
-    public static int droneSlots(ServerPlayer player, BuildJob job) {
-        if (!usesDrones(job)) {
-            return 0;
-        }
-        if (!job.crewUnits().isEmpty()) {
-            return job.crewUnits().size();
-        }
-        if (job.hasCrew()) {
-            return job.hands().size();
-        }
-        return JobManager.instant(player) ? 0 : 1;
     }
 
     public static void bindCrewIds(ServerPlayer player, SchematicLibrary library) {
@@ -1798,23 +1779,6 @@ public final class CrewRoster {
         };
     }
 
-    /** A wright exists that can reach this site, ignoring jobs a paste is about to replace. */
-    static boolean crewReady(ServerPlayer player, ResourceKey<net.minecraft.world.level.Level> dimension, BlockPos site) {
-        ServerLevel level = player.getServer().getLevel(dimension);
-        WrightHomes.Reach reach = WrightHomes.reach(player, level, site, id -> true);
-        int owned = (reach.playerNear() ? reach.personal() : 0) + reach.portWrights();
-        if (owned > 0 || FarWrights.any(player, level, site, site)) {
-            return true;
-        }
-        if (reach.ports() > 0 && reach.personal() == 0) {
-            tellEmptyPort(player, level, site, false);
-        } else {
-            Messages.actionBar(player, "message.wrights.none_in_range");
-        }
-        glowClosestPort(player, level, site);
-        return false;
-    }
-
     static CrewGap crewGap(ServerPlayer player, BuildJob job) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
@@ -1926,10 +1890,6 @@ public final class CrewRoster {
         }
         PacketDistributor.sendToPlayer(player, new com.wrights.network.BlueprintPayloads.PortGlow(
                 level.dimension().location().toString(), near, false, BlockPos.ZERO));
-    }
-
-    static boolean assignCrew(ServerPlayer player, BuildJob job, Schematic schematic) {
-        return assignCrew(player, job, schematic, 0);
     }
 
     static boolean assignCrew(ServerPlayer player, BuildJob job, Schematic schematic, int requested) {

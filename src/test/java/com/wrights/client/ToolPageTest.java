@@ -2,7 +2,6 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import net.minecraft.network.chat.contents.TranslatableContents;
 

@@ -215,7 +215,7 @@ class HoldMenuTest {
         assertEquals(1, menu.parents().get(0).selected());
     }
 
-    /** Micke: hold Shift and scroll straight through what you were on. */
+    /** Hold Shift and scroll straight through what you were on. */
     @Test
     void opensAtTheLevelOfTheToolInUse() {
         tree = List.of(entry("build", true, null,

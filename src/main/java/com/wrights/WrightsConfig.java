@@ -695,19 +695,9 @@ public final class WrightsConfig {
         return maxWrightsPerJob(job.exchangeJob() || job.placeTool());
     }
 
-    /**
-     * Longest straight run one Netherite operation covers: the occupied cell and one step each way.
-     * Corners of the 3×3×3 are outside the sphere, so a line is 3, not 7.
-     */
-    public static final int PLACE_REACH = 1;
-
     /** Cells along a straight line one hover can cover at this fabricator tier. Basic is 1; every other tier is 3. */
     public static int placeAoeLine(int fabricator) {
         return WrightTier.clamp(fabricator) <= WrightTier.BASIC ? 1 : 3;
-    }
-
-    public static int placeAoeLine() {
-        return placeAoeLine(WrightTier.APEX);
     }
 
     /**
@@ -735,10 +725,6 @@ public final class WrightsConfig {
      * full AOE waves from {@code wrights}, prefer closest-first and skip the extra math.
      * {@code shareBlocks} is this wright's slice when known (else pass the full job size).
      */
-    public static boolean optimizePlaceRoute(int blocks, int sizeX, int sizeY, int sizeZ, int wrights, int shareBlocks) {
-        return optimizePlaceRoute(blocks, sizeX, sizeY, sizeZ, wrights, shareBlocks, WrightTier.APEX);
-    }
-
     public static boolean optimizePlaceRoute(int blocks, int sizeX, int sizeY, int sizeZ, int wrights, int shareBlocks, int fabricator) {
         if (blocks <= 0) {
             return false;
@@ -755,10 +741,6 @@ public final class WrightsConfig {
      * How many wrights can usefully work this job in parallel. Sized by fabricator hover stations.
      * At Apex a 1×9 beam is three stations (3+3+3). Basic covers only the cell it occupies.
      */
-    public static int usefulCrewFor(int blocks, int sizeX, int sizeY, int sizeZ) {
-        return usefulCrewFor(blocks, sizeX, sizeY, sizeZ, WrightTier.APEX);
-    }
-
     public static int usefulCrewFor(int blocks, int sizeX, int sizeY, int sizeZ, int fabricator) {
         if (blocks <= 0) {
             return 0;
@@ -1588,11 +1570,6 @@ public final class WrightsConfig {
     /** Forge Energy for one scan pulse. Nothing when energy is switched off. */
     public static int scanEnergy() {
         return read(ENERGY, true) ? Math.max(0, read(ENERGY_SCAN, 20_000)) : 0;
-    }
-
-    /** Building has a blueprint list, place, mirror, shape, or exchange page to show. */
-    public static boolean showBuilding() {
-        return allowBlueprints() || allowMirror() || allowShape() || allowExchange() || allowPlaceTool();
     }
 
     /** Highest copy count the server still allows. */

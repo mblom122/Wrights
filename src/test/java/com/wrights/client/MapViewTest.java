@@ -128,7 +128,7 @@ class MapViewTest {
         assertEquals(300, view.toMapX(240), 0.51);
     }
 
-    /** What Micke saw: names jumped. At any zoom, wherever the map is, a name is at the same place under its platform. */
+    /** Names must not jump. At any zoom, wherever the map is, a name is at the same place under its platform. */
     @Test
     void namesStayUnderTheirPlatformsAtEveryZoomAndPlace() {
         var map = ResearchMapLayout.build(List.of(ResearchNode.values()));

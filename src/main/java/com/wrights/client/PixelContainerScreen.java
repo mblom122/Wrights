@@ -16,11 +16,6 @@ public abstract class PixelContainerScreen<T extends AbstractContainerMenu> exte
         super(menu, inventory, title);
     }
 
-    /** Text for the help line along the bottom, for what is under the mouse; null for the screen's default. */
-    protected Component helpAt(int mouseX, int mouseY) {
-        return null;
-    }
-
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (WrightsGuiScale.active()) {

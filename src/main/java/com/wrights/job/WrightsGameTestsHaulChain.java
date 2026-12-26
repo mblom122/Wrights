@@ -108,7 +108,7 @@ public final class WrightsGameTestsHaulChain {
     }
 
     /**
-     * Micke's case: a Request chest wants 64, a chest holds 64, three wrights carry 8 each. Eight loads, and no
+     * A Request chest wants 64, a chest holds 64, three wrights carry 8 each. Eight loads, and no
      * wright goes back into the port between two of its loads.
      */
     @GameTest(template = "test_empty", timeoutTicks = 2400)

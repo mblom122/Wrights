@@ -77,10 +77,6 @@ public final class CarryTool {
         aimedAt = Long.MIN_VALUE;
     }
 
-    static int turns() {
-        return turns;
-    }
-
     /** Looked up once a tick. Null when no block is in sight. */
     @Nullable
     static Aim aim() {

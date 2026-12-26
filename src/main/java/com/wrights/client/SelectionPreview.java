@@ -33,10 +33,6 @@ public final class SelectionPreview {
     private SelectionPreview() {
     }
 
-    public static Shot capture(BlockGetter level, BlockPos first, BlockPos second, boolean fluids) {
-        return capture(level, first, second, fluids, false);
-    }
-
     public static Shot capture(BlockGetter level, BlockPos first, BlockPos second, boolean fluids, boolean nbtBlocks) {
         if (level == null || first == null || second == null) {
             return Shot.empty();

@@ -297,9 +297,6 @@ public final class WrightsClientConfig {
             .defineInRange("shapeYaw", 0, 0, 3);
     public static final ModConfigSpec.BooleanValue SHAPE_HOLLOW = BUILDER
             .define("shapeHollow", false);
-    public static final ModConfigSpec.BooleanValue SHAPE_RANDOMIZE = BUILDER
-            .comment("Legacy. Prefer shapeFillMode.")
-            .define("shapeRandomize", false);
     public static final ModConfigSpec.IntValue SHAPE_FILL_MODE = BUILDER
             .comment("0 random (weights), 1 priority (left-to-right until stock runs out), 2 order (alternate in batches).")
             .defineInRange("shapeFillMode", 0, 0, 2);
@@ -361,9 +358,6 @@ public final class WrightsClientConfig {
     public static final ModConfigSpec.BooleanValue SHAPE_EQUAL_SIDES = BUILDER
             .comment("When true, Shape Square and Box use one Size for every edge. When false, Width / Depth / Height stay separate.")
             .define("shapeEqualSides", true);
-    public static final ModConfigSpec.ConfigValue<String> MENU_FOLDS = BUILDER
-            .comment("Menu groups the player has opened, as a comma-separated list of ids. Groups not listed stay folded away.")
-            .define("menuFolds", "options.building");
     public static final ModConfigSpec.BooleanValue MAP_MOVED = BUILDER
             .comment("Whether you have moved the research map. The hint about it shows until then.")
             .define("mapMoved", false);
@@ -468,11 +462,6 @@ public final class WrightsClientConfig {
         save();
     }
 
-    public static void setCornerMarkers(boolean enabled) {
-        CORNER_MARKERS.set(enabled);
-        save();
-    }
-
     public static void setInstantJobs(boolean enabled) {
         INSTANT_JOBS.set(enabled);
         save();
@@ -505,22 +494,12 @@ public final class WrightsClientConfig {
         return clamp(DRONE_COUNT.get(), 1, cap);
     }
 
-    public static void setBuildMenu(boolean enabled) {
-        BUILD_MENU.set(enabled);
-        save();
-    }
-
     public static int jobDoneMinSeconds() {
         return clamp(JOB_DONE_MIN_SECONDS.get(), 0, 120);
     }
 
     public static void setJobDoneMinSeconds(int seconds) {
         JOB_DONE_MIN_SECONDS.set(clamp(seconds, 0, 120));
-        save();
-    }
-
-    public static void setKeyHints(boolean enabled) {
-        KEY_HINTS.set(enabled);
         save();
     }
 
@@ -612,11 +591,6 @@ public final class WrightsClientConfig {
         save();
     }
 
-    public static void setSupplyPlayerFirst(boolean enabled) {
-        SUPPLY_PLAYER_FIRST.set(enabled);
-        save();
-    }
-
     public static void setHudSpot(boolean hint, int spot) {
         (hint ? HUD_HINT : HUD_TOAST).set(clamp(spot, 0, 5));
         save();
@@ -639,14 +613,6 @@ public final class WrightsClientConfig {
         HUD_MODE_Y.set(clamp(y, 0, 1000));
     }
 
-    public static int deployTarget(int freeDrones, int blocks) {
-        return deployTarget(freeDrones, blocks, 1, 1, 1, false);
-    }
-
-    public static int deployTarget(int freeDrones, int blocks, boolean exchangeOrPlace) {
-        return deployTarget(freeDrones, blocks, 1, 1, 1, exchangeOrPlace);
-    }
-
     public static int deployTarget(int freeDrones, int blocks, int sizeX, int sizeY, int sizeZ, boolean exchangeOrPlace) {
         if (freeDrones <= 0 || blocks <= 0) {
             return 0;
@@ -658,50 +624,6 @@ public final class WrightsClientConfig {
 
     public static void save() {
         SPEC.save();
-    }
-
-    /** Whether the menu group {@code id} is open. Groups start folded away unless listed in the default. */
-    public static boolean foldOpen(String id) {
-        String open = MENU_FOLDS.get();
-        if (open == null || open.isEmpty()) {
-            return false;
-        }
-        for (String part : open.split(",")) {
-            if (part.equals(id)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Opens or closes the menu group {@code id} and remembers it. */
-    public static void toggleFold(String id) {
-        if (id == null || id.isEmpty() || id.indexOf(',') >= 0) {
-            return;
-        }
-        String open = MENU_FOLDS.get();
-        StringBuilder kept = new StringBuilder();
-        boolean was = false;
-        if (open != null && !open.isEmpty()) {
-            for (String part : open.split(",")) {
-                if (part.equals(id)) {
-                    was = true;
-                } else if (!part.isEmpty()) {
-                    if (kept.length() > 0) {
-                        kept.append(',');
-                    }
-                    kept.append(part);
-                }
-            }
-        }
-        if (!was) {
-            if (kept.length() > 0) {
-                kept.append(',');
-            }
-            kept.append(id);
-        }
-        MENU_FOLDS.set(kept.toString());
-        save();
     }
 
     public static boolean mapMoved() {
@@ -839,10 +761,6 @@ public final class WrightsClientConfig {
         save();
     }
 
-    public static void setLastMode(int mode, int style, String buildId) {
-        setLastMode(mode, style, LAST_BUILD_TOOL.get(), buildId);
-    }
-
     public static void setLastMode(int mode, int style, int buildTool, String buildId) {
         LAST_MODE.set(clamp(mode, 0, 8));
         LAST_STYLE.set(clamp(style, 0, 2));
@@ -895,18 +813,6 @@ public final class WrightsClientConfig {
         return placeBridgeStyle();
     }
 
-    /** Place Look Floor / Wall / Beam / Circle — Left/Right yaw around the look pin. */
-    public static boolean placeFormYawRotatable() {
-        if (placeStyle() != 0) {
-            return false;
-        }
-        com.wrights.blueprint.Shapes.ExchangeForm form = exchangeForm();
-        return form == com.wrights.blueprint.Shapes.ExchangeForm.FLOOR
-                || form == com.wrights.blueprint.Shapes.ExchangeForm.WALL
-                || form == com.wrights.blueprint.Shapes.ExchangeForm.BEAM
-                || form == com.wrights.blueprint.Shapes.ExchangeForm.CIRCLE;
-    }
-
     /** Active form is Circle (shared by Exchange and Place Look). */
     public static boolean circleForm() {
         return exchangeForm() == com.wrights.blueprint.Shapes.ExchangeForm.CIRCLE;
@@ -949,11 +855,6 @@ public final class WrightsClientConfig {
     @Deprecated
     public static void setPlaceCircleWall(boolean wall, net.minecraft.world.entity.player.Player player) {
         setCircleWall(wall, player);
-    }
-
-    /** Nudge shape yaw by quarter-turns (positive = left / CCW). */
-    public static void nudgeShapeYaw(int delta) {
-        setShapeYaw(SHAPE_YAW.get() + delta);
     }
 
     public static int placeBridgeOffset() {
@@ -1131,10 +1032,6 @@ public final class WrightsClientConfig {
         return digMode() == com.wrights.dig.DigMode.VOID;
     }
 
-    public static void setMineVoid(boolean voiding) {
-        setDigMode(voiding ? com.wrights.dig.DigMode.VOID : com.wrights.dig.DigMode.KEEP);
-    }
-
     /** The way of digging the player picked last, as far as it is open to them. */
     public static com.wrights.dig.DigMode digMode() {
         int picked = DIG_MODE.get();
@@ -1283,14 +1180,6 @@ public final class WrightsClientConfig {
         }
     }
 
-    public static void cycleMirrorPattern() {
-        int next = MIRROR_PATTERN.get() + 1;
-        if (next > 32) {
-            next = 1;
-        }
-        setMirrorPattern(next);
-    }
-
     public static void clearMirror() {
         MIRROR_SET.set(false);
         save();
@@ -1375,11 +1264,6 @@ public final class WrightsClientConfig {
 
     public static void setShapeHollow(boolean hollow) {
         SHAPE_HOLLOW.set(hollow);
-        save();
-    }
-
-    public static void setShapeRandomize(boolean randomize) {
-        SHAPE_RANDOMIZE.set(randomize);
         save();
     }
 
@@ -1534,10 +1418,6 @@ public final class WrightsClientConfig {
         save();
     }
 
-    public static void shapeMaterialAdd(net.minecraft.world.item.Item item) {
-        setShapeMaterials(com.wrights.blueprint.ShapeMaterials.add(shapeMaterials(), item));
-    }
-
     public static void shapeMaterialRemove(int index) {
         java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> entries = shapeMaterials();
         if (entries.size() <= 1) {
@@ -1554,21 +1434,9 @@ public final class WrightsClientConfig {
         setShapeMaterials(com.wrights.blueprint.ShapeMaterials.move(shapeMaterials(), index, delta));
     }
 
-    public static java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> exchangeFrom() {
-        return com.wrights.blueprint.ShapeMaterials.parse(EXCHANGE_FROM.get());
-    }
-
     public static void setExchangeFrom(java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> entries) {
         EXCHANGE_FROM.set(com.wrights.blueprint.ShapeMaterials.encode(entries == null ? java.util.List.of() : entries));
         save();
-    }
-
-    public static void exchangeFromRemove(int index) {
-        java.util.List<com.wrights.blueprint.ShapeMaterials.Entry> entries = exchangeFrom();
-        if (index < 0 || index >= entries.size()) {
-            return;
-        }
-        setExchangeFrom(com.wrights.blueprint.ShapeMaterials.remove(entries, index));
     }
 
     public static boolean exchangeSilk() {

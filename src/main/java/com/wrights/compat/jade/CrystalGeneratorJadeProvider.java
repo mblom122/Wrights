@@ -1,12 +1,9 @@
 package com.wrights.compat.jade;
 
-import java.util.Locale;
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 
-import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
 import com.wrights.power.CrystalGeneratorBlock;
 

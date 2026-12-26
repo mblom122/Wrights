@@ -360,7 +360,7 @@ public final class WrightsGameTestsCrystal {
         helper.succeed();
     }
 
-    /** Micke's question, in the world: one sample missing and ten labs with one each. */
+    /** In the world: one sample missing and ten labs with one each. */
     @GameTest(template = "test_empty")
     public static void tenLabsWasteNothing(GameTestHelper helper) {
         var owner = new Visitor(helper, false).getUUID();

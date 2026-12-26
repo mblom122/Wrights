@@ -20,7 +20,6 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.ModuleSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
-import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightportPlaces;
 
 /** The wrights the player can choose between: those in the ports nearby, and chosen ones that are elsewhere. */
@@ -29,10 +28,6 @@ final class CrewWrights {
     record Member(UUID id, Component name, @Nullable Loadout parts) {
         boolean here() {
             return parts != null;
-        }
-
-        int tier() {
-            return parts == null ? 0 : WrightTier.clamp(parts.rotor());
         }
     }
 

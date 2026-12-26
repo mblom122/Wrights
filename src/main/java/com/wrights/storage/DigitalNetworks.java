@@ -244,11 +244,6 @@ public final class DigitalNetworks {
         return level != null && access != null && access.crafting(level, link.pos(), item);
     }
 
-    /** Clears the "a craft failure was already told to the player" flag for this action. */
-    public static void beginCraftFeedback() {
-        CRAFT_FAILURE.set(false);
-    }
-
     /** Action-bar a craft failure and remember it so a generic "you need the item" line does not replace it. */
     public static void explainCraftFailure(ServerPlayer player, String key, Object... args) {
         explainCraftFailure(player, Component.translatable(key, args));
@@ -264,10 +259,6 @@ public final class DigitalNetworks {
     /** The failure was already shown. Keep that line on the action bar. */
     public static void keepCraftFailure() {
         CRAFT_FAILURE.set(true);
-    }
-
-    public static boolean craftFailureExplained() {
-        return Boolean.TRUE.equals(CRAFT_FAILURE.get());
     }
 
     public static void tickCrafts(MinecraftServer server) {

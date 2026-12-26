@@ -28,14 +28,6 @@ public final class Requirements {
     private Requirements() {
     }
 
-    public static List<Cost> of(Schematic schematic, int clipX, int clipY, int clipZ) {
-        return of(schematic, clipX, clipY, clipZ, true, true, true, false);
-    }
-
-    public static List<Cost> of(Schematic schematic, int clipX, int clipY, int clipZ, boolean placeFluids) {
-        return of(schematic, clipX, clipY, clipZ, placeFluids, true, true, false);
-    }
-
     /**
      * @param placeNbt include chests / machines / framed blocks (off skips those cells)
      * @param placeSettings include camo / facade / copycat skins and other settings extras

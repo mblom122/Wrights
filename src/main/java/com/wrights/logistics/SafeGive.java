@@ -62,21 +62,6 @@ public final class SafeGive {
         return rest;
     }
 
-    /** How many of this item, with these components, the player's bag has room for now. Changes nothing. */
-    public static int room(ServerPlayer player, ItemStack like) {
-        Inventory bag = player.getInventory();
-        int limit = Math.min(like.getMaxStackSize(), bag.getMaxStackSize());
-        long room = 0;
-        for (ItemStack there : bag.items) {
-            if (there.isEmpty()) {
-                room += limit;
-            } else if (limit > 1 && ItemStack.isSameItemSameComponents(there, like)) {
-                room += Math.max(0, limit - there.getCount());
-            }
-        }
-        return (int) Math.min(Integer.MAX_VALUE, room);
-    }
-
     private static long count(Inventory bag, ItemStack like) {
         long count = 0;
         for (ItemStack there : bag.items) {

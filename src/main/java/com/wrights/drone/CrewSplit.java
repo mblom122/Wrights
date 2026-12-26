@@ -69,8 +69,4 @@ public final class CrewSplit {
         int span = Math.max(1, (sizeZ + lanes - 1) / lanes);
         return Math.min(lanes - 1, Math.max(0, z) / span);
     }
-
-    public static boolean splitOnX(int lanes, int sizeX, int sizeZ) {
-        return lanes > 1 && sizeX >= sizeZ && sizeX > 1;
-    }
 }

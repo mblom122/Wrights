@@ -6,7 +6,6 @@ import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
@@ -298,10 +297,6 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    public void selectCell(int x, int y, int z) {
-        column.selectCell(x, y, z);
     }
 
     @Override

@@ -27,7 +27,6 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightportPlaces;
 import com.wrights.item.ModItems;
-import com.wrights.item.WrightItem;
 import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;

@@ -167,7 +167,7 @@ class ResearchMapRulesTest {
         assertTrue(lab(first, 3, null).start().age() == 3);
     }
 
-    /** Micke's words. Nobody finds a project, they finish it. */
+    /** Nobody finds a project, they finish it. */
     @Test
     void finishedResearchIsCalledComplete() throws Exception {
         try (var in = new java.io.InputStreamReader(getClass().getResourceAsStream("/assets/wrights/lang/en_us.json"), java.nio.charset.StandardCharsets.UTF_8)) {

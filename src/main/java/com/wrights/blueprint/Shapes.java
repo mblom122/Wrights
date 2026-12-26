@@ -76,10 +76,6 @@ public final class Shapes {
         CIRCLE,
         STAIRS;
 
-        public Kind kind() {
-            return kind(false);
-        }
-
         /** {@code equalSides} only affects Floor/Wall plates. */
         public Kind kind(boolean equalSides) {
             return switch (this) {
@@ -121,11 +117,6 @@ public final class Shapes {
         public String langKey() {
             return "menu.wrights.exchange_form_" + name().toLowerCase();
         }
-    }
-
-    /** Resolve Exchange's configured form to a Kind (plates default to Width×Height). */
-    public static Kind exchangeKind(int formId) {
-        return ExchangeForm.byId(formId).kind(false);
     }
 
     /**
@@ -172,15 +163,6 @@ public final class Shapes {
         public int sizeZ() {
             return max.getZ() - min.getZ() + 1;
         }
-    }
-
-    /** World positions for one shape centered on {@code center}. */
-    public static List<BlockPos> blocks(Kind kind, BlockPos center, int size, int height, boolean hollow, int axis) {
-        return blocks(kind, center, size, height, 1, hollow, axis, 0, Integer.MAX_VALUE);
-    }
-
-    public static List<BlockPos> blocks(Kind kind, BlockPos center, int size, int height, int thickness, boolean hollow, int axis) {
-        return blocks(kind, center, size, height, thickness, hollow, axis, 0, Integer.MAX_VALUE);
     }
 
     /**
@@ -494,7 +476,6 @@ public final class Shapes {
      * or {@link #PIVOT_CENTER} for the middle of the whole box. Faces match {@link Direction#get3DDataValue()}.
      */
     public static final int PIVOT_CENTER = 54;
-    public static final int PIVOT_COUNT = 55;
 
     public static int clampPivot(int pivot) {
         return Mth.clamp(pivot, 0, PIVOT_CENTER);
@@ -1013,61 +994,6 @@ public final class Shapes {
             case PLANE_YZ -> center.offset(0, a, b);
             default -> center.offset(a, 0, b);
         };
-    }
-
-    /**
-     * Anchor so a player at {@code feet} ends standing on the center of the shape’s top face
-     * after the build (feet on the block above that top cell).
-     */
-    public static BlockPos anchorStandingOnTop(
-            Kind kind,
-            BlockPos feet,
-            int size,
-            int height,
-            int thickness,
-            boolean hollow,
-            int axis,
-            int rotation,
-            int pivot) {
-        if (feet == null) {
-            return BlockPos.ZERO;
-        }
-        // Same pin-orbit as placement: yaw swings the box around the anchor, then we solve for
-        // the anchor that puts the finished top-center under the player's feet.
-        Bounds local = bounds(kind, BlockPos.ZERO, size, height, thickness, hollow, axis, 0);
-        BlockPos pinLocal = pivotBlock(local.min(), local.max(), pivot);
-        int yaw = clampYaw(rotation);
-        int outMinX = Integer.MAX_VALUE;
-        int outMinY = Integer.MAX_VALUE;
-        int outMinZ = Integer.MAX_VALUE;
-        int outMaxX = Integer.MIN_VALUE;
-        int outMaxY = Integer.MIN_VALUE;
-        int outMaxZ = Integer.MIN_VALUE;
-        int[] xs = {local.min().getX(), local.max().getX()};
-        int[] ys = {local.min().getY(), local.max().getY()};
-        int[] zs = {local.min().getZ(), local.max().getZ()};
-        for (int x : xs) {
-            for (int y : ys) {
-                for (int z : zs) {
-                    long turned = yawAroundY(x - pinLocal.getX(), z - pinLocal.getZ(), yaw);
-                    int rx = turnedX(turned);
-                    int ry = y - pinLocal.getY();
-                    int rz = turnedZ(turned);
-                    outMinX = Math.min(outMinX, rx);
-                    outMinY = Math.min(outMinY, ry);
-                    outMinZ = Math.min(outMinZ, rz);
-                    outMaxX = Math.max(outMaxX, rx);
-                    outMaxY = Math.max(outMaxY, ry);
-                    outMaxZ = Math.max(outMaxZ, rz);
-                }
-            }
-        }
-        int topCenterX = (outMinX + outMaxX) >> 1;
-        int topCenterZ = (outMinZ + outMaxZ) >> 1;
-        return new BlockPos(
-                feet.getX() - topCenterX,
-                feet.getY() - 1 - outMaxY,
-                feet.getZ() - topCenterZ);
     }
 
     /**

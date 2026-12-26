@@ -84,9 +84,4 @@ record RecipeShelf(List<Row> rows, List<Cell> cells, int height) {
     Cell at(double x, double y) {
         return cells.stream().filter(cell -> cell.has(x, y)).findFirst().orElse(null);
     }
-
-    /** The recipe of the first tile, or 0. */
-    int first() {
-        return cells.isEmpty() ? 0 : cells.getFirst().recipe();
-    }
 }

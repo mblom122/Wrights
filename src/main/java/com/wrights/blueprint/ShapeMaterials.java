@@ -13,7 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.util.BlockFilters;
@@ -114,20 +113,6 @@ public final class ShapeMaterials {
         return out.toString();
     }
 
-    public static List<Entry> add(List<Entry> current, Item item) {
-        List<Entry> next = new ArrayList<>(current == null ? List.of() : current);
-        if (!(item instanceof BlockItem blockItem) || !BlockFilters.canShapeMaterial(blockItem.getBlock().defaultBlockState())) {
-            return next;
-        }
-        for (int i = 0; i < next.size(); i++) {
-            if (next.get(i).item() == item) {
-                return next;
-            }
-        }
-        next.add(new Entry(item, 1));
-        return next;
-    }
-
     public static List<Entry> remove(List<Entry> current, int index) {
         List<Entry> next = new ArrayList<>(current == null ? List.of() : current);
         if (index < 0 || index >= next.size() || next.size() <= 1) {
@@ -176,10 +161,6 @@ public final class ShapeMaterials {
             case ORDER -> assignOrder(usable, count, orderBatch);
             case RANDOM -> assignRandom(usable, count, random);
         };
-    }
-
-    public static List<BlockState> assign(List<Entry> entries, int count, FillMode mode, int orderBatch, Random random, boolean creative, ToLongFunction<Item> stock) {
-        return assign(entries, count, mode, orderBatch, random, creative, stock, true);
     }
 
     private static List<Entry> usable(List<Entry> entries) {
@@ -322,9 +303,5 @@ public final class ShapeMaterials {
             }
         }
         return out;
-    }
-
-    public static Item itemOf(Block block) {
-        return block == null ? null : block.asItem();
     }
 }
