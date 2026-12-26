@@ -49,6 +49,19 @@ class CrewChoiceTest {
         assertEquals(List.of(B, C), order(choice(Mode.ONLY, Set.of(A), Set.of(A))), "Nobody is left to wait for");
     }
 
+    /** One that is set to other work does not go, and "only these" does not become everyone when all of these are. */
+    @Test
+    void thoseSetToOtherWorkAreLeftOut() {
+        assertEquals(List.of(B, C), order(CrewChoice.EVERYONE.without(Set.of(A))));
+        assertEquals(List.of(B, A), order(choice(Mode.FIRST, Set.of(B, C), Set.of()).without(Set.of(C))));
+        assertEquals(List.of(A, B), order(choice(Mode.FIRST, Set.of(C), Set.of()).without(Set.of(C))));
+        assertEquals(List.of(B), order(choice(Mode.ONLY, Set.of(A, B), Set.of()).without(Set.of(A))));
+        assertEquals(List.of(), order(choice(Mode.ONLY, Set.of(A), Set.of()).without(Set.of(A))));
+        assertEquals(Mode.ONLY, choice(Mode.ONLY, Set.of(A), Set.of()).without(Set.of(A)).works());
+        CrewChoice same = choice(Mode.ONLY, Set.of(A), Set.of());
+        assertSame(same, same.without(Set.of()));
+    }
+
     @Test
     void onlyTheseWithNobodyChosenIsEveryone() {
         assertEquals(List.of(A, B, C), order(choice(Mode.ONLY, Set.of(), Set.of())));

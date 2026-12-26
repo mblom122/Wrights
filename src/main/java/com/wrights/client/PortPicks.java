@@ -29,6 +29,8 @@ abstract class PortPicks {
     protected boolean bag;
     /** The window where the storage of the port is picked. */
     protected boolean storing;
+    /** The window where the player picks which work the wright takes. */
+    protected boolean working;
     protected boolean naming;
     protected List<Wright> drawn = List.of();
     /** Until when to wait for the shown wright to turn up on the other side, at the assembler or at home. */
@@ -45,12 +47,13 @@ abstract class PortPicks {
 
     /** Whether the places for items show. */
     boolean slotsShown() {
-        return bag && !adding.isOpen() && !picking.isOpen() && !storing;
+        return bag && !adding.isOpen() && !picking.isOpen() && !storing && !working;
     }
 
     void showBag(boolean open) {
         bag = open;
         storing = false;
+        working = false;
         card = null;
         picking.close();
     }
@@ -63,6 +66,15 @@ abstract class PortPicks {
             continue;
         }
         storing = open;
+    }
+
+    /** Opens the window where the work of the wright is picked, or shuts it. */
+    protected void work() {
+        boolean open = !working;
+        while (back()) {
+            continue;
+        }
+        working = open;
     }
 
     void naming(boolean now) {
@@ -86,6 +98,8 @@ abstract class PortPicks {
             picking.close();
         } else if (storing) {
             storing = false;
+        } else if (working) {
+            working = false;
         } else if (bag) {
             does.run(Tool.BAG);
             bag = false;
@@ -106,6 +120,7 @@ abstract class PortPicks {
         if (!does.putHeld()) {
             picking.close();
             storing = false;
+            working = false;
             adding.open();
         }
     }
@@ -126,6 +141,7 @@ abstract class PortPicks {
         }
         marked.removeIf(id -> drawn.stream().noneMatch(one -> one.id().equals(id) && !one.status().out()));
         picking.follow(wright);
+        working &= wright != null;
         return wright;
     }
 

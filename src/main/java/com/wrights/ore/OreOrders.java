@@ -399,7 +399,7 @@ public final class OreOrders extends SavedData {
     private void mine(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind, List<ChunkPos> chunks) {
         CrewChoice crew = crew(owner, port);
         if (crew == null) {
-            order.say(State.BUSY);
+            order.say(crew(port, CrewBook.get(owner.getServer()).choice(owner.getUUID(), JobType.ORES)) == null ? State.BUSY : State.OTHER_WORK);
             return;
         }
         long had = order.stock(kind);
@@ -452,10 +452,14 @@ public final class OreOrders extends SavedData {
     /** The wrights of that port that may mine ores. What they dig then comes to its own chest. Null when there is none. */
     @Nullable
     private static CrewChoice crew(ServerPlayer owner, WrightportBlockEntity port) {
-        CrewChoice wish = CrewBook.get(owner.getServer()).choice(owner.getUUID(), JobType.ORES);
+        return crew(port, CrewBook.get(owner.getServer()).going(owner.getUUID(), JobType.ORES, null));
+    }
+
+    @Nullable
+    private static CrewChoice crew(WrightportBlockEntity port, CrewChoice wish) {
         Set<UUID> crew = new LinkedHashSet<>();
         for (Swarm.Unit unit : port.swarm().units()) {
-            if (unit.parts().complete() && !wish.never().contains(unit.id()) && (wish.works() != CrewChoice.Mode.ONLY || wish.chosen().contains(unit.id()))) {
+            if (unit.parts().complete() && wish.allows(unit.id())) {
                 crew.add(unit.id());
             }
         }
@@ -490,6 +494,7 @@ public final class OreOrders extends SavedData {
             case NOT_LOADED -> order.say(State.LAND_AWAY);
             case NO_WRIGHT -> order.say(State.BUSY);
             case BLOCKED -> order.say(State.BLOCKED);
+            case OTHER_WORK -> order.say(State.OTHER_WORK);
             default -> order.say(State.SURVEYING);
         }
     }

@@ -37,6 +37,7 @@ import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
 import com.wrights.item.WrightModuleItem;
+import com.wrights.job.CrewRoster;
 import com.wrights.job.WrightFlights;
 import com.wrights.logistics.HaulPlanner;
 import com.wrights.logistics.Reservation;
@@ -55,7 +56,7 @@ import com.wrights.research.ResearchNode;
 public final class SurveyFleet {
     /** What a survey is doing, or what it waits for. */
     public enum State {
-        NONE, FLYING, NO_MODULE, NO_WRIGHT, NO_POWER, NOT_LOADED, BLOCKED;
+        NONE, FLYING, NO_MODULE, NO_WRIGHT, NO_POWER, NOT_LOADED, BLOCKED, OTHER_WORK;
 
         public Component text() {
             return Component.translatable("message.wrights.survey_" + name().toLowerCase(java.util.Locale.ROOT));
@@ -202,7 +203,12 @@ public final class SurveyFleet {
         if (!WrightHomes.canLaunch(level, at.pos())) {
             return State.BLOCKED;
         }
-        return pays(port, 1, free) ? State.NO_WRIGHT : State.NO_POWER;
+        if (!pays(port, 1, free)) {
+            return State.NO_POWER;
+        }
+        // They are free, and would go if they were not set to other work.
+        List<Swarm.Unit> idle = idle(server, port, job);
+        return allowed(server, job, idle).isEmpty() && !wish(server, job).order(idle, Swarm.Unit::id).isEmpty() ? State.OTHER_WORK : State.NO_WRIGHT;
     }
 
     // ------------------------------------------------------------------ each tick
@@ -240,7 +246,7 @@ public final class SurveyFleet {
         // One wright leaves at a time.
         ChunkPos chunk = job.left().isEmpty() || level.getGameTime() % LAUNCH_TICKS != 0 ? null : next(level, job);
         if (chunk != null && pays(port, job.flights().size() + 1, free)) {
-            Swarm.Unit unit = idle(server, port, job);
+            Swarm.Unit unit = allowed(server, job, idle(server, port, job)).stream().findFirst().orElse(null);
             if (unit != null) {
                 launch(level, job, job.fly(unit.id(), chunk), unit);
                 sync(server, job.owner());
@@ -298,7 +304,8 @@ public final class SurveyFleet {
         job.done(flight);
         book.setDirty();
         ChunkPos next = next(level, job);
-        if (next != null && pays(port, job.flights().size() + 1, free) && allowed(server, job, List.of(unit)).contains(unit)) {
+        if (next != null && pays(port, job.flights().size() + 1, free) && allowed(server, job, List.of(unit)).contains(unit)
+                && !CrewRoster.wanted(server.getPlayerList().getPlayer(job.owner()), unit.id(), job.port().pos())) {
             // Straight on to the next chunk, without going home between them.
             job.fly(unit.id(), next).entity = flight.entity;
         } else {
@@ -365,24 +372,25 @@ public final class SurveyFleet {
     }
 
     private static List<Swarm.Unit> allowed(MinecraftServer server, SurveyJob job, List<Swarm.Unit> units) {
-        CrewChoice choice = job.choice() != null ? job.choice() : CrewBook.get(server).choice(job.owner(), JobType.SURVEY);
-        return choice.order(units, Swarm.Unit::id);
+        return CrewBook.get(server).going(job.owner(), JobType.SURVEY, job.choice()).order(units, Swarm.Unit::id);
     }
 
-    /** The wright to send: whole, with the module, at home with nothing to do, and one that may go. The fastest of them. */
-    @Nullable
-    private static Swarm.Unit idle(MinecraftServer server, WrightportBlockEntity port, SurveyJob job) {
+    /** Who the player wants on it, whatever work they are set to. */
+    private static CrewChoice wish(MinecraftServer server, SurveyJob job) {
+        return job.choice() != null ? job.choice() : CrewBook.get(server).choice(job.owner(), JobType.SURVEY);
+    }
+
+    /** Those that could go: whole, with the module, and at home with nothing to do. The fastest first. */
+    private static List<Swarm.Unit> idle(MinecraftServer server, WrightportBlockEntity port, SurveyJob job) {
         if (!WrightHomes.canLaunch(port.getLevel(), port.getBlockPos())) {
-            return null;
+            return List.of();
         }
         ServerPlayer owner = server.getPlayerList().getPlayer(job.owner());
-        List<Swarm.Unit> units = port.swarm().units().stream()
+        return port.swarm().units().stream()
                 .filter(unit -> able(unit) && unit.parts().complete() && !out(server, unit.id()) && !WrightFlights.isReturning(unit.id())
                         && !Reservation.flying(StorageLedger.get(server).trips(), unit.id()) && !HaulPlanner.onJob(server, job.owner(), unit.id())
                         && (owner == null || !ManageLock.blocks(owner, unit.id())))
                 .sorted(Comparator.comparingInt((Swarm.Unit unit) -> unit.parts().rotor()).reversed()).toList();
-        List<Swarm.Unit> going = allowed(server, job, units);
-        return going.isEmpty() ? null : going.getFirst();
     }
 
     @Nullable

@@ -110,6 +110,9 @@ public final class CarryActions {
         }
         UUID unit = freeWright(player);
         if (unit == null) {
+            if (freeWright(player, false) != null) {
+                return Result.no("carry_other_work");
+            }
             boolean busy = Wrightports.swarm(player).units().stream().anyMatch(CarryActions::able);
             return Result.no(busy || !WrightsConfig.research() ? "carry_no_wright" : "carry_no_module");
         }
@@ -267,8 +270,16 @@ public final class CarryActions {
     /** A wright of the worn port that can carry and has nothing to do, or null. */
     @Nullable
     static UUID freeWright(ServerPlayer player) {
+        return freeWright(player, true);
+    }
+
+    /** @param set whether one that is set to other work is left out */
+    @Nullable
+    private static UUID freeWright(ServerPlayer player, boolean set) {
+        var book = com.wrights.crew.CrewBook.get(player.getServer());
         for (Swarm.Unit unit : Wrightports.swarm(player).units()) {
-            if (able(unit) && !com.wrights.ore.SurveyFleet.out(player.getServer(), unit.id()) && CrewRoster.idle(player, unit.id())) {
+            if (able(unit) && !com.wrights.ore.SurveyFleet.out(player.getServer(), unit.id()) && CrewRoster.idle(player, unit.id())
+                    && (!set || book.takes(player.getUUID(), unit.id(), com.wrights.crew.JobType.HAUL))) {
                 return unit.id();
             }
         }

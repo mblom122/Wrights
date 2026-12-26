@@ -42,7 +42,7 @@ class CrewPageTest {
     void fresh() {
         TestConfigs.fresh();
         JobListTest.jobs();
-        CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of(), java.util.Set.of()));
+        CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of(), java.util.Set.of(), Map.of()));
         lock = null;
         page = new CrewPage(sent::add, () -> lock);
         wrights(3);
@@ -56,7 +56,7 @@ class CrewPageTest {
         CrewWrights.ports = PORTS;
         CrewWrights.modules = MODULES;
         CrewWrights.have = HAVE;
-        CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of(), java.util.Set.of()));
+        CrewState.accept(new CrewPayloads.CrewSync(Map.of(), Map.of(), java.util.Set.of(), Map.of()));
         page.on(CrewPage.View.WRIGHTS, JobType.BUILD);
     }
 

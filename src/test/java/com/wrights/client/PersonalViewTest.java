@@ -71,6 +71,12 @@ class PersonalViewTest {
         }
 
         @Override
+        public void work(UUID wright, java.util.Set<com.wrights.crew.JobType> kinds) {
+            CrewState.work(wright, kinds);
+            did.add("work " + kinds.size());
+        }
+
+        @Override
         public void away() {
             did.add("away");
         }
@@ -317,6 +323,39 @@ class PersonalViewTest {
         assertTrue(part("send").locked());
         click("research");
         assertTrue(did.getFirst().startsWith("research "));
+    }
+
+    /** Any work until a kind is ticked, and again when the last tick is taken away. */
+    @Test
+    void theWorkOfAWrightIsPicked() {
+        CrewState.accept(new com.wrights.network.CrewPayloads.CrewSync(java.util.Map.of(), java.util.Map.of(), java.util.Set.of(), java.util.Map.of()));
+        wrights = ready(5);
+        UUID id = wrights.getFirst().id();
+        click("work");
+        fits();
+        assertFalse(view.slotsShown());
+        for (var kind : com.wrights.crew.JobType.SHOWN) {
+            assertNotNull(part("work_" + kind.id()), kind.id());
+        }
+        click("work_quarry");
+        click("work_haul");
+        fits();
+        assertEquals(java.util.Set.of(com.wrights.crew.JobType.QUARRY, com.wrights.crew.JobType.HAUL), CrewState.works(id));
+        assertFalse(CrewState.takes(id, com.wrights.crew.JobType.BUILD));
+        assertFalse(CrewState.going(com.wrights.crew.JobType.BUILD).allows(id));
+        click("work_haul");
+        click("work_quarry");
+        assertTrue(CrewState.works(id).isEmpty());
+        click("work_quarry");
+        click("work_any");
+        assertEquals("work 0", did.getLast());
+        assertTrue(view.back());
+        assertNull(part("work_any"));
+        click("work");
+        view.showBag(true);
+        assertNull(part("work_any"), "It lies over the bag");
+        view.showBag(false);
+        fits();
     }
 
     @Test

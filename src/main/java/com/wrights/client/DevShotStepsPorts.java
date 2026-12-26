@@ -49,6 +49,11 @@ final class DevShotStepsPorts {
             ranger.setup().accept(player, pos);
             DevShotAssembler.place(player, pos.offset(3, 0, 0), 3, false, 6000L, net.minecraft.core.Direction.NORTH);
         }, ranger.open(), () -> press("send")));
+        placed(steps, "port_work", rangers, node -> true, "work", "work_any", "work_quarry", "work_haul");
+        placed(steps, "port_work_set", rangers, node -> true, "work", "work_any", "work_quarry", "work_haul", "work_shut");
+        placed(steps, "port_work_one", rangers, node -> true, "work", "work_any", "work_copy", "work_shut");
+        personal(steps, "personal_work", many(4), 6, false, node -> true, "work", "work_any", "work_quarry", "work_haul");
+        personal(steps, "personal_work_set", many(4), 6, false, node -> true, "work", "work_any", "work_quarry", "work_haul", "close");
         personal(steps, "personal_1", many(1), 4, false, node -> node != ResearchNode.BAY_UPGRADE_1);
         personal(steps, "personal_2", many(2), 5, false, node -> node != ResearchNode.BAY_UPGRADE_2);
         personal(steps, "personal_4", many(4), 5, false, node -> node != ResearchNode.BAY_UPGRADE_2);

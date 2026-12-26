@@ -50,6 +50,8 @@ public final class CrewBook extends SavedData {
         private final Map<UUID, String> names = new LinkedHashMap<>();
         /** Those that never move to another port. */
         private final Set<UUID> stays = new java.util.LinkedHashSet<>();
+        /** The kinds of job a wright takes, by their ids, for those that do not take all of them. Never empty. A newer version may have more kinds. */
+        private final Map<UUID, Set<String>> works = new LinkedHashMap<>();
     }
 
     private record Answer(JobType type, CrewChoice choice, long until) {
@@ -87,6 +89,14 @@ public final class CrewBook extends SavedData {
             for (Tag wright : entry.getList("stays", Tag.TAG_INT_ARRAY)) {
                 page.stays.add(net.minecraft.nbt.NbtUtils.loadUUID(wright));
             }
+            for (Tag wright : entry.getList("works", Tag.TAG_COMPOUND)) {
+                CompoundTag one = (CompoundTag) wright;
+                Set<String> kinds = new java.util.LinkedHashSet<>();
+                one.getList("kinds", Tag.TAG_STRING).forEach(kind -> kinds.add(kind.getAsString()));
+                if (one.hasUUID("id") && !kinds.isEmpty()) {
+                    page.works.put(one.getUUID("id"), kinds);
+                }
+            }
             WrightNames.remember(page.names);
         }
         return book;
@@ -114,6 +124,18 @@ public final class CrewBook extends SavedData {
                 ListTag stays = new ListTag();
                 page.stays.forEach(wright -> stays.add(net.minecraft.nbt.NbtUtils.createUUID(wright)));
                 entry.put("stays", stays);
+            }
+            if (!page.works.isEmpty()) {
+                ListTag works = new ListTag();
+                page.works.forEach((wright, kinds) -> {
+                    CompoundTag one = new CompoundTag();
+                    one.putUUID("id", wright);
+                    ListTag list = new ListTag();
+                    kinds.forEach(kind -> list.add(net.minecraft.nbt.StringTag.valueOf(kind)));
+                    one.put("kinds", list);
+                    works.add(one);
+                });
+                entry.put("works", works);
             }
             players.add(entry);
         });
@@ -180,6 +202,67 @@ public final class CrewBook extends SavedData {
         }
     }
 
+    /** The kinds of job that wright takes. Empty when it takes any. */
+    public Set<JobType> works(UUID player, UUID wright) {
+        Page page = pages.get(player);
+        return page == null ? Set.of() : known(page.works.getOrDefault(wright, Set.of()));
+    }
+
+    private static Set<JobType> known(Set<String> kinds) {
+        return kinds.stream().map(JobType::byId).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /** Whether that wright takes that kind of job. */
+    public boolean takes(UUID player, UUID wright, JobType type) {
+        Page page = pages.get(player);
+        Set<String> kinds = page == null ? null : page.works.get(wright);
+        return kinds == null || kinds.contains(type.id());
+    }
+
+    /** The player says which kinds of job that wright takes. None of them, or all, is any. */
+    public void work(UUID player, UUID wright, Set<JobType> kinds) {
+        Map<UUID, Set<String>> works = page(player).works;
+        if (kinds.isEmpty() || kinds.size() == JobType.values().length) {
+            if (works.remove(wright) != null) {
+                setDirty();
+            }
+            return;
+        }
+        Set<String> ids = new java.util.LinkedHashSet<>();
+        JobType.SHOWN.stream().filter(kinds::contains).forEach(kind -> ids.add(kind.id()));
+        if (!ids.equals(works.put(wright, ids))) {
+            setDirty();
+        }
+    }
+
+    /** This player's wrights that are set to other work than that. */
+    public Set<UUID> setToOther(UUID player, JobType type) {
+        Page page = pages.get(player);
+        if (page == null || page.works.isEmpty()) {
+            return Set.of();
+        }
+        Set<UUID> others = new HashSet<>();
+        page.works.forEach((wright, kinds) -> {
+            if (!kinds.contains(type.id())) {
+                others.add(wright);
+            }
+        });
+        return others;
+    }
+
+    /**
+     * Who may go on that kind of job: those the player lets do it, without the ones that are set to other work.
+     *
+     * @param picked who the player picked for this one job, or null when its kind decides. The ones picked by name go, whatever they are set to.
+     */
+    public CrewChoice going(UUID player, JobType type, @Nullable CrewChoice picked) {
+        Set<UUID> others = setToOther(player, type);
+        if (picked == null || others.isEmpty()) {
+            return (picked == null ? choice(player, type) : picked).without(others);
+        }
+        return picked.without(others.stream().filter(wright -> !picked.first(wright)).collect(java.util.stream.Collectors.toSet()));
+    }
+
     /** Gives a short name to each of these that has none. True when anything is new. */
     boolean nameAll(UUID player, List<Swarm.Unit> wrights) {
         Page page = page(player);
@@ -217,7 +300,8 @@ public final class CrewBook extends SavedData {
 
     public static void sync(ServerPlayer player) {
         Page page = get(player.getServer()).page(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new CrewPayloads.CrewSync(Map.copyOf(page.choices), Map.copyOf(page.names), Set.copyOf(page.stays)));
+        PacketDistributor.sendToPlayer(player, new CrewPayloads.CrewSync(Map.copyOf(page.choices), Map.copyOf(page.names), Set.copyOf(page.stays),
+                page.works.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, each -> known(each.getValue())))));
     }
 
     /** Names the wrights near this player and tells their game when there are new ones. */

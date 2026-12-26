@@ -216,13 +216,15 @@ final class CrewPage implements MenuPage {
     private void box(MenuParts parts, String id, Area area, UUID wright, JobType type, @Nullable Component name) {
         CrewChoice choice = CrewState.choice(type);
         CrewChoice.Part part = choice.part(wright);
-        Component says = Component.translatable(CrewPicker.partKey(part) + "_short");
+        boolean takes = CrewState.takes(wright, type);
+        Component says = Component.translatable(takes ? CrewPicker.partKey(part) + "_short" : "menu.wrights.crew_part_other_short");
         parts.add(id, area, (draw, at, hover) -> {
             draw.button(at.x(), at.y(), at.w(), at.h(), part == CrewChoice.Part.FIRST || part == CrewChoice.Part.ONLY, hover);
             CrewPicker.mark(draw, part, at.x() + 4, at.y() + at.h() / 2F - 4);
             int left = part == CrewChoice.Part.HELP ? 4 : 14;
-            draw.text(name == null ? says : name, at.x() + left, at.y() + at.h() / 2F - 3.5F, at.w() - left - 3, 0.85F, part == CrewChoice.Part.HELP && name == null || part == CrewChoice.Part.NEVER ? HoloStyle.MUTED : HoloStyle.TEXT);
-        }).click(() -> set(type, choice.withPart(wright, part.next()))).tip(CrewWrights.name(type).copy().append("\n").append(Component.translatable(CrewPicker.partKey(part)))).lock(lock.get());
+            draw.text(name == null ? says : name, at.x() + left, at.y() + at.h() / 2F - 3.5F, at.w() - left - 3, 0.85F, part == CrewChoice.Part.HELP && name == null || part == CrewChoice.Part.NEVER || !takes ? HoloStyle.MUTED : HoloStyle.TEXT);
+        }).click(() -> set(type, choice.withPart(wright, part.next()))).tip(CrewWrights.name(type).copy().append("\n").append(Component.translatable(CrewPicker.partKey(part)))
+                .append(takes ? Component.empty() : Component.literal("\n").append(Component.translatable("menu.wrights.crew_part_other")))).lock(lock.get());
     }
 
     // ------------------------------------------------------------------ the wrights

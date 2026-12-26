@@ -18,9 +18,7 @@ import net.minecraft.world.item.Item;
 
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
-import com.wrights.crew.CrewBook;
 import com.wrights.crew.CrewChoice;
-import com.wrights.crew.JobType;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 
@@ -181,6 +179,7 @@ public final class StorageWaits {
         boolean allowed = false;
         boolean leaves = false;
         boolean power = false;
+        List<WrightportBlockEntity> ports = new ArrayList<>();
         List<WrightportBlockEntity> able = new ArrayList<>();
         List<List<GlobalPos>> awake = new ArrayList<>();
         int most = waiting(ledger, chest, entry);
@@ -191,7 +190,8 @@ public final class StorageWaits {
                     continue;
                 }
                 loaded = true;
-                CrewChoice choice = port.owner() == null ? CrewChoice.EVERYONE : CrewBook.get(server).choice(port.owner(), JobType.HAUL);
+                ports.add(port);
+                CrewChoice choice = HaulPlanner.going(server, port);
                 int carry = 0;
                 for (Swarm.Unit unit : port.swarm().units()) {
                     if (unit.parts().complete()) {
@@ -241,6 +241,9 @@ public final class StorageWaits {
         boolean askable = power && entry.reachable() && stuck == null;
         boolean idle = !askable || able.stream().anyMatch(port -> !HaulPlanner.idleWrights(server, ledger, there, port).isEmpty());
         WaitReason reason = WaitReason.pick(true, true, wrights, allowed, power, entry.reachable(), stuck == null, chest.role() == ChestRole.REQUEST, idle, waited);
+        if ((reason == WaitReason.NOT_ALLOWED || reason == WaitReason.BUSY) && ports.stream().anyMatch(port -> HaulPlanner.freeAreSetToOther(server, ledger, there, port))) {
+            reason = WaitReason.OTHER_WORK;
+        }
         if (reason != null && reason.namesItem()) {
             return new Wait(stuck.reason(), stuck.item());
         }

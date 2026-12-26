@@ -48,6 +48,9 @@ public record CrewChoice(Mode mode, Set<UUID> chosen, Set<UUID> never, boolean a
 
     public static final CrewChoice EVERYONE = new CrewChoice(Mode.EVERYONE, Set.of(), Set.of(), false);
 
+    /** Stands for a chosen one when none of those that were chosen can go, so that "only these" does not turn into everyone. */
+    private static final UUID NOBODY = new UUID(0L, 0L);
+
     public CrewChoice {
         mode = mode == null ? Mode.EVERYONE : mode;
         chosen = held(chosen);
@@ -69,7 +72,7 @@ public record CrewChoice(Mode mode, Set<UUID> chosen, Set<UUID> never, boolean a
     }
 
     public boolean allows(UUID wright) {
-        return !never.contains(wright) && (works() != Mode.ONLY || chosen.contains(wright));
+        return !NOBODY.equals(wright) && !never.contains(wright) && (works() != Mode.ONLY || chosen.contains(wright));
     }
 
     public boolean first(UUID wright) {
@@ -90,6 +93,21 @@ public record CrewChoice(Mode mode, Set<UUID> chosen, Set<UUID> never, boolean a
             }
         }
         return order;
+    }
+
+    /** The same without these, who are set to other work. When they are all that were to go alone, nobody goes. Not to be saved or sent. */
+    public CrewChoice without(Set<UUID> others) {
+        if (others.isEmpty()) {
+            return this;
+        }
+        Set<UUID> in = new LinkedHashSet<>(chosen);
+        Set<UUID> out = new LinkedHashSet<>(never);
+        in.removeAll(others);
+        out.addAll(others);
+        if (works() == Mode.ONLY && out.containsAll(in)) {
+            in.add(NOBODY);
+        }
+        return new CrewChoice(mode, in, out, ask);
     }
 
     public CrewChoice withMode(Mode mode) {

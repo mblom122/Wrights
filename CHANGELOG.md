@@ -46,6 +46,7 @@
   - Wrights you pick yourself go first. Then the highest tier that is free goes, and then the nearest.
   - A wright also moves when its own port has no power or is broken, and goes on with the job.
   - Turn on **Stays here** on a wright in the hangar or on the map, and it never moves. Wrights that mine for a standing order do not move for that either, so the ore ends up in the port that ordered it.
+  - A free wright of one port can go on a job of another, also when its own port has an ore order or a survey. One that is out on a survey or carries between chests is not taken from it: it ends that chunk or load first, and then goes to the job that waits.
   - If a port between two others is broken or switched off, only the wrights that no longer reach the job go home. The job says why.
   - If the game crashes while wrights move, each one is in one port when the world opens again. The world's `data` folder has a small file for this, `wrights_moves.txt`.
 - **Ports that connect share their storage.** A port set to Everything uses the chests of every port it works with: to fetch blocks, to store what is dug and to carry between Dump, Supply, Request and Storage chests.
@@ -56,8 +57,11 @@
   - When the only chest that has an item, or room for it, is not loaded, the waiting chest or job says so.
   - Between chests that are too far apart to fly, a wright goes through a portal.
   - If a port is not loaded, a haul from it ends after `haulTripSeconds`, and what the wright carried waits at the port.
-  - Network version 31: the server and every player need this version.
+  - Network version 32: the server and every player need this version.
 - Two wrights no longer plan for the same empty slot in a chest with different items.
+- **Pick which work a wright takes.** Click a wright in the hangar of a Wrightport or a Personal Wrightport and press **Work**. Tick the kinds you want, such as Quarry and Tunnel. It is never sent on any other work by itself. Wrights take any work until you pick, also in worlds you already have.
+  - Put it on a job by hand and it goes all the same. If you change its work while it is on a job, it ends that job first.
+  - If only wrights that are set to other work are free, the job waits and says so. Ore orders, surveys and chests do the same.
 - **Parts are changed only in an assembler.** The hangar, a right-click with a part and the crafting grid no longer put parts in a wright or take them out, and no longer build one. The Basic Assembler builds a Scout and upgrades up to Vector, and the Advanced Assembler does every tier.
   - Wrights with mixed parts from older worlds keep their parts and still fly. They can be made whole in an assembler, which takes only the parts they lack and gives the old ones back. After that they can be upgraded.
   - A hangar still takes finished wrights from your inventory, a bound chest or a linked network. If you want more than there are, your Advanced Assembler can build the rest as Scouts, and they fly to that hangar.
@@ -107,7 +111,7 @@
   - Pick the area with Two corners too: right-click one corner, then the other, and once more to start. Ctrl + scroll moves the side you look at. "Blocks to each side" is now "Area" and shows the real size.
   - A harvest that has nothing to take is no longer a waiting job. Jobs shows it in a group of its own, Routines, with "Watching - no crystals ready". When something is wrong, such as a full chest, it is still under Waiting with the reason.
   - Ore orders have the same list: all your ports with an order, to show, pause and delete.
-  - Harvests in worlds you already have get the names Harvest 1, Harvest 2 and so on. Network version 30: the server and every player need this version.
+  - Harvests in worlds you already have get the names Harvest 1, Harvest 2 and so on. Network version 32: the server and every player need this version.
   - Certus crystals from AE2 count too. Packs can add crystals to the block tag `wrights:crystal_clusters`, and what they grow on to `wrights:crystal_buds`.
 - **There are four ways to dig.** The Dig page shows them as cards, with the time, the energy and who digs. Void clears the place at once and gives nothing. Keep blocks digs block by block and brings you what drops. Fortune gets more from ores, and Silk Touch keeps blocks whole.
   - **Keep the Blocks** is a new project in the Scout age. Fortune I and Silk Touch follow in the Ranger age, Fortune II in the Vector age, and Fortune III and Own Pickaxe in the Apex age. Until Keep the Blocks is done, digging gives no blocks. The next age still opens when three quarters of an age's projects are done, so new projects raise the goal a little. An age you have reached is kept.
@@ -168,7 +172,7 @@
 - **Copy goes straight on to paste.** When the box is set, with Two corners, Box or Move, it is copied and the copy hangs where you look. Right-click places it, and it stays in hand for the next one.
   - Left-click goes one step back: from paste to the box, then corner 2, then corner 1.
   - Middle-click opens a small page where you name the copy and save it as a blueprint. It works wherever you aim, also at air, and the line above the hotbar names the key you have bound. Until the copy is saved it is not in your Blueprints list, and it is gone when you leave the world.
-  - Network version 30: the server and every player need this version.
+  - Network version 32: the server and every player need this version.
   - A double-click on corner 2 never places anything. The copy has to be there for a moment first.
   - When nothing can be copied, a line says why, and corner 1 stays.
   - The page with name, turning and what to copy no longer opens by itself. Ctrl+Shift+right-click opens it while the box is there.
@@ -197,7 +201,7 @@
 - **New block: Beam Link.** Power without cables. A small link that sits on any face of a block. A Send link (arms in, cyan line round its foot) takes the power of the block it sits on and beams it to the Receive links (arms out, amber line) you join it to; each of those puts it into its own block. Sneak and right-click with empty hands to change Send to Receive. Right-click one link and then the other to join them, and again to part them, with empty hands or with the controller in Link mode, where a left-click lets go of the one you picked. Join a Send link to as many links as you like; each beam reaches 32 blocks and carries 10,000 FE per tick. A beam always joins two linked blocks: a thin line while no power goes through, and a wide, pulsing beam with small blocks of light running along it while it does. While a Send link sends, small blocks of light run up its arms and into its crystal, and become the beam. The beam goes through the middle of the blocks between them and turns squarely when the links are not in line. The arms fold in against the blue crystal on a Send link and out on a Receive link. Research Beam Links in the Tempest age. It is crafted from a Resonance Crystal, Obsidian Plating, 2 Gold Plating and a Lift Coil. All numbers are server settings.
   - **Beam Links make networks.** Send links can be joined to other Send links, to reach further or to let generators help each other. All links that are joined share their power evenly between the Receive links that have room. There is no limit of 16 Receive links any more, and rings are safe.
   - **Beam Links II and III.** Each beam carries 100,000 FE per tick over 64 blocks with Beam Links II, and 500,000 with the new project Beam Links III in the Apex age. The limit is for each beam, not for all beams of a link together. Settings that still had the old numbers (4,000 and 16,000) move to the new ones once; numbers you chose stay. The setting `beamLinkMostLinks` is gone.
-  - Links in worlds you already have keep their joins. Network version 30: the server and every player need this version.
+  - Links in worlds you already have keep their joins. Network version 32: the server and every player need this version.
 - **Crystal Generator: three fuels and three levels of Resonance Overdrive.** It now also burns Resonance Crystals, which give five times what amethyst does. FE per tick from amethyst and from a Resonance Crystal: 2,000 and 10,000 without research, 5,000 and 25,000 with Resonance Overdrive I, 20,000 and 100,000 with II, 100,000 and 500,000 with III. A shard burns 30 seconds, an Amethyst Block and a Resonance Crystal 2 minutes, at every level. See [ENERGY.md](ENERGY.md).
   - **Resonance Overdrive I and III are new projects.** The project you may already have is now Resonance Overdrive II. You keep it, and get Resonance Overdrive I too, so you can make Resonance Cables. Level III also needs an **Overdrive Core** fitted to the generator with a right-click. It is made in the Advanced Assembler from an Apex Power Core, 4 Resonance Crystals and a Nether Star.
   - **Each fuel has its own look, and stands still.** A cluster of amethyst shards, a small Amethyst Block on one corner, or a Resonance Crystal. Only the ring turns. A white wave rises through the fuel while it burns, and a pulse of light runs up the arms.

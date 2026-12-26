@@ -104,6 +104,22 @@ public final class WrightsGameTestsWaits {
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 1600)
+    public static void wrightsThatAreSetToOtherWorkAreToldOf(GameTestHelper helper) {
+        var owner = WrightsGameTestsStorage.player(helper, "Digger");
+        var port = WrightsGameTestsStorage.port(helper, owner);
+        port.energyStorage().loadAmount(1000);
+        crew(port);
+        var book = com.wrights.crew.CrewBook.get(helper.getLevel().getServer());
+        var wright = port.swarm().units().getFirst().id();
+        book.work(owner.getUUID(), wright, java.util.Set.of(com.wrights.crew.JobType.QUARRY));
+        var dump = tagged(helper, owner, DUMP, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, 5));
+        var store = tagged(helper, owner, STORE, ChestRole.STORAGE, null);
+        watch(helper, DUMP, STORE);
+        told(helper, DUMP, WaitReason.OTHER_WORK, () -> book.work(owner.getUUID(), wright, java.util.Set.of(com.wrights.crew.JobType.QUARRY, com.wrights.crew.JobType.HAUL)),
+                () -> store.countItem(Items.COBBLESTONE) == 5 && dump.isEmpty());
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1600)
     public static void aPortWithABlockAboveItIsToldOf(GameTestHelper helper) {
         var owner = WrightsGameTestsStorage.player(helper, "Roof");
         var port = WrightsGameTestsStorage.port(helper, owner);

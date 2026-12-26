@@ -109,7 +109,7 @@ final class DigCards {
     }
 
     private static Team team(JobType type) {
-        CrewChoice choice = CrewState.choice(type);
+        CrewChoice choice = CrewState.going(type);
         boolean only = choice.works() == CrewChoice.Mode.ONLY;
         Minecraft game = Minecraft.getInstance();
         if (game == null || game.player == null) {

@@ -96,6 +96,12 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
         PacketDistributor.sendToServer(new com.wrights.network.CrewPayloads.Stay(wright, stays));
     }
 
+    @Override
+    public void work(UUID wright, java.util.Set<com.wrights.crew.JobType> kinds) {
+        CrewState.work(wright, kinds);
+        PacketDistributor.sendToServer(new com.wrights.network.CrewPayloads.Work(wright, kinds));
+    }
+
     /** The wright with that id that is at home in this port, or null. */
     @Nullable
     private Swarm.Unit unit(UUID wright) {

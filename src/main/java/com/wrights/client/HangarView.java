@@ -49,6 +49,7 @@ final class HangarView extends PortPicks {
     private static final int MODULES_Y = 75;
     /** Beside the fabricator's plate. */
     private static final Area STAYS = new Area(24, 168, 86, 16);
+    private static final Area WORK = new Area(24, 144, 90, 16);
     private static final Area HELP = new Area(24, 244, 310, 9);
     static final Area MESSAGE = new Area(20, 242, 318, 18);
     private static final int BAYS_Y = 204;
@@ -136,6 +137,10 @@ final class HangarView extends PortPicks {
         default void stay(UUID wright, boolean stays) {
         }
 
+        /** Says which kinds of job that wright takes. None is any. */
+        default void work(UUID wright, java.util.Set<com.wrights.crew.JobType> kinds) {
+        }
+
         /** Puts the wright on the cursor into the port. False when there is none. */
         boolean putHeld();
 
@@ -210,6 +215,10 @@ final class HangarView extends PortPicks {
             parts.panel(BAG, HoloStyle.CYAN);
             PortStoreView.parts(parts, BAG, port.store(), port.mine(), does::store);
             parts.button("store_shut", new Area(BAG.x() + BAG.w() - 26, BAG.y() + 5, 20, 20), Component.literal("x"), false, this::back);
+        } else if (working && wright != null) {
+            parts.panel(BAG, HoloStyle.CYAN);
+            WorkPick.parts(parts, BAG, wright, does::work);
+            parts.button("work_shut", new Area(BAG.x() + BAG.w() - 26, BAG.y() + 5, 20, 20), Component.literal("x"), false, this::back);
         } else if (bag) {
             parts.panel(BAG, HoloStyle.CYAN);
             parts.text(new Area(BAG.x() + 10, BAG.y() + 8, 200, 10), text("bag"), 1.25F, HoloStyle.TEXT);
@@ -305,6 +314,7 @@ final class HangarView extends PortPicks {
         if (wright != null) {
             boolean stays = CrewState.stays(wright.id());
             parts.toggle("stays", STAYS, text("stays"), stays, () -> does.stay(wright.id(), !stays)).tip(text("stays_tip"));
+            WorkPick.button(parts, WORK, wright, this::work);
         }
         tool(parts, 244, 127, TOOL, "area", port.area(), () -> does.run(Tool.AREA), REACH).tip(text("area_tip"));
         tool(parts, 268, 127, TOOL, "link", false, () -> does.run(Tool.LINK), (draw, at) -> draw.item(new ItemStack(Items.CHEST), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14))

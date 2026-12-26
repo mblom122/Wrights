@@ -43,16 +43,16 @@ public final class WrightsGameTestsCrew {
     }
 
     /** A port with four wrights, and rows of stone to dig beside it. */
-    private static final class Site {
+    static final class Site {
         private static final int LONG = 40;
         private static int sites;
-        private final GameTestHelper helper;
-        private final ServerLevel level;
-        private final ServerPlayer player;
-        private final BlockPos first;
-        private final WrightportBlockEntity port;
-        private final SchematicLibrary library;
-        private final CrewBook book;
+        final GameTestHelper helper;
+        final ServerLevel level;
+        final ServerPlayer player;
+        final BlockPos first;
+        final WrightportBlockEntity port;
+        final SchematicLibrary library;
+        final CrewBook book;
 
         Site(GameTestHelper helper) {
             this.helper = helper;

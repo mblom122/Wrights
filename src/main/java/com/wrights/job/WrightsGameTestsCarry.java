@@ -351,6 +351,11 @@ public final class WrightsGameTestsCarry {
             refused(helper, "need_controller", up(helper, player, AT));
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, controller);
             refused(helper, "carry_too_far", CarryActions.pickUp(player, helper.absolutePos(AT).above(200)));
+            var book = com.wrights.crew.CrewBook.get(player.getServer());
+            var worn = Wrightports.swarm(player).units();
+            worn.forEach(unit -> book.work(player.getUUID(), unit.id(), java.util.Set.of(com.wrights.crew.JobType.QUARRY)));
+            refused(helper, "carry_other_work", up(helper, player, AT));
+            worn.forEach(unit -> book.work(player.getUUID(), unit.id(), java.util.Set.of()));
             Wrightports.replaceWorn(player, Swarm.EMPTY);
             refused(helper, "carry_no_wright", up(helper, player, AT));
         });

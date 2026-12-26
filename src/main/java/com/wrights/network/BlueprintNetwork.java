@@ -88,7 +88,8 @@ public final class BlueprintNetwork {
         // 29: The map of a player's ports, and the switch that lets a port work with others.
         // 30: A harvest has a name, an area from corner to corner and changes while it goes on. Lists of harvests and ore orders.
         // 31: The Storage page is told how many ports share their chests, and a chest can wait for one that is not loaded.
-        PayloadRegistrar registrar = event.registrar("31");
+        // 32: Which kinds of job a wright takes.
+        PayloadRegistrar registrar = event.registrar("32");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -162,6 +163,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(LearnPayloads.LessonSync.TYPE, LearnPayloads.LessonSync.STREAM_CODEC, BlueprintNetwork::clientLessons);
         change(registrar, CrewPayloads.SetCrew.TYPE, CrewPayloads.SetCrew.STREAM_CODEC, BlueprintNetwork::setCrew);
         change(registrar, CrewPayloads.Stay.TYPE, CrewPayloads.Stay.STREAM_CODEC, BlueprintNetwork::stay);
+        change(registrar, CrewPayloads.Work.TYPE, CrewPayloads.Work.STREAM_CODEC, BlueprintNetwork::work);
         change(registrar, CrewPayloads.NextCrew.TYPE, CrewPayloads.NextCrew.STREAM_CODEC, BlueprintNetwork::nextCrew);
         change(registrar, CrewPayloads.SetJobCrew.TYPE, CrewPayloads.SetJobCrew.STREAM_CODEC, BlueprintNetwork::setJobCrew);
         registrar.playToClient(CrewPayloads.CrewSync.TYPE, CrewPayloads.CrewSync.STREAM_CODEC, BlueprintNetwork::clientCrews);
@@ -685,6 +687,15 @@ public final class BlueprintNetwork {
                 com.wrights.crew.CrewBook.get(player.getServer()).stay(player.getUUID(), payload.wright(), payload.stays());
             }
             com.wrights.crew.CrewBook.sync(player);
+        });
+    }
+
+    private static void work(CrewPayloads.Work payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            com.wrights.job.CrewRoster.setWork(player, payload.wright(), payload.kinds());
+            com.wrights.crew.CrewBook.sync(player);
+            syncJobs(player);
         });
     }
 

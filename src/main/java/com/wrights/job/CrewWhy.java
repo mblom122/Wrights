@@ -59,6 +59,8 @@ final class CrewWhy {
     record Why(@Nullable Stop stop, Component text, @Nullable BlockPos port) {
     }
 
+    private static final String OTHER_WORK = "message.wrights.crew_other_work";
+
     private CrewWhy() {
     }
 
@@ -69,10 +71,15 @@ final class CrewWhy {
         if (level != null && !JobManager.instant(player) && blocked(level, job)) {
             return new Why(Stop.BLOCKED, Component.translatable(Stop.BLOCKED.key()), CrewHomes.door(level, job.hands().getFirst()));
         }
-        if (level == null || JobManager.instant(player) || job.undoing() || job.resting() || !CrewRoster.usesDrones(job) || CrewRoster.holdsWrights(job)) {
+        if (level == null || JobManager.instant(player) || job.resting() || !CrewRoster.usesDrones(job) || CrewRoster.holdsWrights(job)) {
             return null;
         }
-        CrewChoice choice = CrewRoster.choiceFor(player, library, job);
+        CrewChoice wish = CrewRoster.wishFor(player, library, job);
+        if (job.undoing()) {
+            return CrewRoster.freeAreSetToOther(player, library, job, wish) ? say(OTHER_WORK) : null;
+        }
+        java.util.Set<UUID> others = CrewRoster.setToOther(player, library, job, wish);
+        CrewChoice choice = wish.without(others);
         boolean only = choice.works() == CrewChoice.Mode.ONLY;
         boolean queued = job.queued() && !job.paused();
         if (queued && CrewRoster.atWorkingCap(player, library, job)) {
@@ -87,6 +94,9 @@ final class CrewWhy {
         Component better = CrewRoster.needsBetter(library, job);
         if (may.isEmpty() && places.isEmpty() && queued && better != null) {
             return new Why(Stop.WEAK, better, null);
+        }
+        if (may.isEmpty() && others.stream().anyMatch(places::containsKey) || CrewRoster.freeAreSetToOther(player, library, job, wish)) {
+            return say(OTHER_WORK);
         }
         if (may.isEmpty()) {
             return !places.isEmpty() ? say("message.wrights.crew_none_may") : queued ? say("menu.wrights.why_no_wrights") : null;
@@ -201,7 +211,7 @@ final class CrewWhy {
         if (CrewRoster.carries(player, wright)) {
             return Stop.CARRYING;
         }
-        if (CrewRoster.onAnotherJob(player, library, job.id(), wright)) {
+        if (CrewRoster.onAnotherJob(player, library, job.id(), wright) || CrewRoster.atOtherWork(player, wright)) {
             return Stop.BUSY;
         }
         if (WrightFlights.isReturning(wright)) {

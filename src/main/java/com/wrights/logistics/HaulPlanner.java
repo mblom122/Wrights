@@ -154,7 +154,7 @@ public final class HaulPlanner {
             return false;
         }
         // A job that waits for wrights does not hold hauling back: it may wait for ever, for supplies or for a
-        // player who is away. The job takes the wright it wants, and that ends the wright's haul at once.
+        // player who is away. A wright that such a job wants ends the load it carries and then goes to the job.
         List<Free> free = new ArrayList<>();
         Reservation.Book book = new Reservation.Book(ledger.trips());
         for (GlobalPos at : team) {
@@ -163,7 +163,7 @@ public final class HaulPlanner {
                     || !(level.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port)) {
                 continue;
             }
-            com.wrights.crew.CrewChoice choice = choice(server, port);
+            com.wrights.crew.CrewChoice choice = going(server, port);
             for (Swarm.Unit wright : idleWrights(server, book, level, port)) {
                 free.add(new Free(port, wright.id(), choice.first(wright.id()), WrightsConfig.haulCarry(wright.fabricator())));
             }
@@ -201,7 +201,8 @@ public final class HaulPlanner {
         if (!WrightsConfig.chestSorting() || !wright.parts().complete() || onJob(server, port.owner(), wright.id())
                 || owner != null && ManageLock.blocks(owner, wright.id())
                 // A wright its owner has kept out of carrying on the crew page since it left carries no more.
-                || port.owner() != null && !com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL).allows(wright.id())) {
+                || port.owner() != null && !com.wrights.crew.CrewBook.get(server).going(port.owner(), com.wrights.crew.JobType.HAUL, null).allows(wright.id())
+                || com.wrights.job.CrewRoster.wanted(owner, wright.id(), port.getBlockPos())) {
             return null;
         }
         // The port is the one that paid for the last haul: a wright works for the port it lives in.
@@ -221,9 +222,10 @@ public final class HaulPlanner {
         return idle.isEmpty() ? null : idle.getFirst();
     }
 
-    private static com.wrights.crew.CrewChoice choice(MinecraftServer server, WrightportBlockEntity port) {
+    /** Who of that port may carry: without the ones its owner keeps out of it and the ones that are set to other work. */
+    static com.wrights.crew.CrewChoice going(MinecraftServer server, WrightportBlockEntity port) {
         return port.owner() == null ? com.wrights.crew.CrewChoice.EVERYONE
-                : com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL);
+                : com.wrights.crew.CrewBook.get(server).going(port.owner(), com.wrights.crew.JobType.HAUL, null);
     }
 
     /** Every idle wright of the port that may carry, in the order they are sent: see {@link #idleWright}. */
@@ -231,10 +233,20 @@ public final class HaulPlanner {
         return idleWrights(server, new Reservation.Book(ledger.trips()), level, port);
     }
 
+    /** Whether wrights of the port are free and may carry, but are all set to other work. */
+    static boolean freeAreSetToOther(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {
+        Reservation.Book book = new Reservation.Book(ledger.trips());
+        return port.owner() != null && idleWrights(server, book, level, port).isEmpty()
+                && !idleWrights(server, book, level, port, com.wrights.crew.CrewBook.get(server).choice(port.owner(), com.wrights.crew.JobType.HAUL)).isEmpty();
+    }
+
     private static List<Swarm.Unit> idleWrights(MinecraftServer server, Reservation.Book book, ServerLevel level, WrightportBlockEntity port) {
+        return idleWrights(server, book, level, port, going(server, port));
+    }
+
+    private static List<Swarm.Unit> idleWrights(MinecraftServer server, Reservation.Book book, ServerLevel level, WrightportBlockEntity port, com.wrights.crew.CrewChoice choice) {
         List<Swarm.Unit> idle = new ArrayList<>();
         ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
-        com.wrights.crew.CrewChoice choice = choice(server, port);
         for (Swarm.Unit unit : port.swarm().units()) {
             if (!unit.parts().complete() || book.flying(unit.id()) || WrightFlights.isReturning(unit.id()) || !choice.allows(unit.id()) || SurveyFleet.out(server, unit.id())
                     || onJob(server, port.owner(), unit.id()) || owner != null && ManageLock.blocks(owner, unit.id())) {

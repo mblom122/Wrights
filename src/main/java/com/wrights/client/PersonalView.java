@@ -42,6 +42,8 @@ final class PersonalView extends PortPicks {
     private static final Area STATE = new Area(236, 20, 106, 10);
     /** Under the picture of the wright, where its state goes when its modules take that place. */
     private static final Area UNDER = new Area(16, 62, 84, 10);
+    /** The corner in front at the right is free of platforms too. */
+    private static final Area WORK = new Area(378, 223, 90, 18);
     private static final Area SIDE = new Area(352, 14, 108, 56);
     private static final int FOOT_Y = 247;
     private static final long GLIDE = 200;
@@ -103,7 +105,7 @@ final class PersonalView extends PortPicks {
     /** What lies over the platforms, or null. */
     @Nullable
     private Area cover() {
-        return adding.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag ? BAG : null;
+        return adding.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag || working ? BAG : null;
     }
 
     private boolean covered(double x, double y) {
@@ -181,6 +183,10 @@ final class PersonalView extends PortPicks {
                 adding.parts(over, cover.x(), cover.y(), port.stock(), port.room());
             } else if (picking.isOpen()) {
                 picking.parts(over, cover.x(), cover.y(), wright, does);
+            } else if (working) {
+                over.panel(BAG, HoloStyle.CYAN);
+                WorkPick.parts(over, BAG, wright, does::work);
+                over.button("close", new Area(BAG.x() + BAG.w() - 26, BAG.y() + 5, 20, 20), Component.literal("x"), false, this::back);
             } else {
                 over.panel(BAG, HoloStyle.CYAN);
                 over.text(new Area(BAG.x() + 10, BAG.y() + 8, 200, 10), text("bag"), 1.25F, HoloStyle.TEXT);
@@ -440,6 +446,9 @@ final class PersonalView extends PortPicks {
             boolean all = !atHome().isEmpty() && marked.containsAll(atHome());
             HangarView.tool(parts, 328, FOOT_Y, "mark_all", all, () -> markAll(!all), HangarView.TICK).tip(text("mark_all_tip"))
                     .lock(atHome().isEmpty() ? text("mark_none") : null);
+            if (wright != null) {
+                WorkPick.button(parts, WORK, wright, this::work);
+            }
         }
         ResearchNode node = HangarView.opens(port.bays());
         if (node == null || cover() != null) {

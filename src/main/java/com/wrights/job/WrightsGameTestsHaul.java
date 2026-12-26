@@ -320,6 +320,29 @@ public final class WrightsGameTestsHaul {
         });
     }
 
+    /** A job waits until it has set down its load. The player may still take it by hand. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void noJobTakesAWrightThatCarries(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Patient");
+        var port = crewedPort(helper, owner, 1);
+        var library = SchematicLibrary.get(level.getServer());
+        var unit = port.swarm().units().getFirst().id();
+        helper.assertTrue(!CrewRoster.claimedByOther(owner, library, null, unit) && CrewRoster.freeWrightCount(owner) == 1, "It is not free at home");
+        var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, 4));
+        var store = tagged(helper, owner, SECOND, ChestRole.STORAGE, null);
+        boolean[] out = new boolean[1];
+        helper.onEachTick(() -> {
+            if (!trips(level, port).isEmpty()) {
+                out[0] = true;
+                helper.assertTrue(CrewRoster.claimedByOther(owner, library, null, unit) && CrewRoster.freeWrightCount(owner) == 0, "A job may take a wright that carries");
+            }
+        });
+        helper.succeedWhen(() -> helper.assertTrue(out[0] && dump.isEmpty() && store.countItem(Items.COBBLESTONE) == 4 && !CrewRoster.claimedByOther(owner, library, null, unit),
+                "It is not home and free again: went " + out[0] + ", dump " + dump.countItem(Items.COBBLESTONE) + ", store " + store.countItem(Items.COBBLESTONE)
+                        + ", trips " + trips(level, port).size() + ", returning " + WrightFlights.isReturning(unit) + ", energy " + port.energyStored()));
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void aJobThatTakesTheWrightEndsItsHaulCleanly(GameTestHelper helper) {
         var level = helper.getLevel();

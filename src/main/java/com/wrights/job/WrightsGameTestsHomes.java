@@ -175,6 +175,42 @@ public final class WrightsGameTestsHomes {
         });
     }
 
+    /** The port it lives in has an ore order that waits. The wright has nothing to do there, so a job by another port gets it. */
+    @GameTest(template = "test_empty", batch = "homes8", timeoutTicks = 6000)
+    public static void anIdleWrightOfAPortWithAnOreOrderIsBorrowed(GameTestHelper helper) {
+        Map<Yard, Integer> asked = new HashMap<>();
+        run(helper, yards(helper, 9, 1), 2500, 1, (yard, i) -> {
+            yard.port(atlas(), FULL);
+            yard.port(ItemStack.EMPTY, FULL);
+            var server = yard.level.getServer();
+            for (var node : List.of(com.wrights.research.ResearchNode.SURVEY, com.wrights.research.ResearchNode.STANDING_ORDER)) {
+                com.wrights.research.ResearchLedger.get(server).finish(yard.player.getUUID(), node);
+            }
+            var at = net.minecraft.core.GlobalPos.of(yard.level.dimension(), yard.ports.get(FAR).getBlockPos());
+            CompoundTag want = new CompoundTag();
+            want.putString("kind", "c:ores/coal");
+            want.putInt("count", 50);
+            var wants = new net.minecraft.nbt.ListTag();
+            wants.add(want);
+            CompoundTag order = new CompoundTag();
+            order.put("port", net.minecraft.core.GlobalPos.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, at).getOrThrow());
+            order.putUUID("owner", yard.player.getUUID());
+            order.put("wants", wants);
+            var orders = new net.minecraft.nbt.ListTag();
+            orders.add(order);
+            CompoundTag saved = new CompoundTag();
+            saved.put("orders", orders);
+            com.wrights.ore.OreOrders.get(server).restore(saved, at);
+        }, (yard, now) -> {
+            var book = com.wrights.ore.OreOrders.get(yard.level.getServer());
+            var order = book.at(net.minecraft.core.GlobalPos.of(yard.level.dimension(), yard.ports.get(FAR).getBlockPos()));
+            if (order != null && now % 20 == 0 && !yard.job.finished()) {
+                book.step(yard.player, order);
+                asked.merge(yard, 1, Integer::sum);
+            }
+        }, true, (yard, i) -> !asked.containsKey(yard) ? "there was no order" : ended(yard, NEAR));
+    }
+
     /** Its own port is empty from the start, or runs out on the way. It gets another home and goes on without going back first. */
     @GameTest(template = "test_empty", batch = "homes3", timeoutTicks = 6000)
     public static void itMovesWhenItsHomeHasNoPower(GameTestHelper helper) {

@@ -62,6 +62,40 @@ public final class CrewPayloads {
         }
     }
 
+    private static void writeKinds(RegistryFriendlyByteBuf buf, Set<JobType> kinds) {
+        buf.writeVarInt(kinds.size());
+        kinds.forEach(kind -> buf.writeUtf(kind.id(), 32));
+    }
+
+    private static Set<JobType> readKinds(RegistryFriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        if (count < 0 || count > JobType.values().length) {
+            throw new io.netty.handler.codec.DecoderException("Too many kinds of job: " + count);
+        }
+        Set<JobType> kinds = java.util.EnumSet.noneOf(JobType.class);
+        for (int i = 0; i < count; i++) {
+            JobType kind = JobType.byId(buf.readUtf(32));
+            if (kind != null) {
+                kinds.add(kind);
+            }
+        }
+        return Set.copyOf(kinds);
+    }
+
+    /** Which kinds of job that wright takes. None is any. */
+    public record Work(UUID wright, Set<JobType> kinds) implements CustomPacketPayload {
+        public static final Type<Work> TYPE = CrewPayloads.type("wright_work");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Work> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeUUID(value.wright);
+            writeKinds(buf, value.kinds);
+        }, buf -> new Work(buf.readUUID(), readKinds(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Who does the job the player starts right after this. */
     public record NextCrew(JobType job, CrewChoice choice) implements CustomPacketPayload {
         public static final Type<NextCrew> TYPE = CrewPayloads.type("next_crew");
@@ -102,8 +136,12 @@ public final class CrewPayloads {
         return buf.readBoolean() ? CrewChoice.read(buf) : null;
     }
 
-    /** All of a player's choices, what their wrights are called, and which of them never move to another port. */
-    public record CrewSync(Map<JobType, CrewChoice> choices, Map<UUID, String> names, Set<UUID> stays) implements CustomPacketPayload {
+    /**
+     * All of a player's choices, what their wrights are called, and which of them never move to another port.
+     *
+     * @param works the kinds of job a wright takes, for those that do not take any
+     */
+    public record CrewSync(Map<JobType, CrewChoice> choices, Map<UUID, String> names, Set<UUID> stays, Map<UUID, Set<JobType>> works) implements CustomPacketPayload {
         public static final Type<CrewSync> TYPE = CrewPayloads.type("crew_sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, CrewSync> STREAM_CODEC = StreamCodec.of((buf, value) -> {
             buf.writeVarInt(value.choices.size());
@@ -117,6 +155,11 @@ public final class CrewPayloads {
                 buf.writeUtf(name, 64);
             });
             buf.writeCollection(value.stays, (out, wright) -> out.writeUUID(wright));
+            buf.writeVarInt(value.works.size());
+            value.works.forEach((wright, kinds) -> {
+                buf.writeUUID(wright);
+                writeKinds(buf, kinds);
+            });
         }, buf -> {
             Map<JobType, CrewChoice> choices = new HashMap<>();
             for (int i = buf.readVarInt(); i > 0; i--) {
@@ -126,7 +169,12 @@ public final class CrewPayloads {
             for (int i = buf.readVarInt(); i > 0; i--) {
                 names.put(buf.readUUID(), buf.readUtf(64));
             }
-            return new CrewSync(choices, names, Set.copyOf(buf.readList(in -> in.readUUID())));
+            Set<UUID> stays = Set.copyOf(buf.readList(in -> in.readUUID()));
+            Map<UUID, Set<JobType>> works = new HashMap<>();
+            for (int i = buf.readVarInt(); i > 0; i--) {
+                works.put(buf.readUUID(), readKinds(buf));
+            }
+            return new CrewSync(choices, names, stays, works);
         });
 
         @Override

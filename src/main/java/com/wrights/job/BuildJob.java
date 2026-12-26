@@ -1015,6 +1015,11 @@ public final class BuildJob {
         this.crewChoice = choice;
     }
 
+    /** The wrights that go on this job whatever work they are set to: those the player put on it by hand, and those that were on it when they were set to other work. */
+    public java.util.Set<UUID> picked() {
+        return picked;
+    }
+
     public void setMineVoid(boolean mineVoid) {
         this.mineVoid = mineVoid;
     }
@@ -1269,6 +1274,7 @@ public final class BuildJob {
     HardBlocks hardBlocks;
     @org.jetbrains.annotations.Nullable
     private com.wrights.crew.CrewChoice crewChoice;
+    private final java.util.Set<UUID> picked = new java.util.LinkedHashSet<>();
     /** Waiting for wrights. It only accepts homes that can reach the build. */
     private boolean queued;
     /** Survival queue: place blocks as items arrive, and keep the queued ghost until the job ends. */
@@ -1780,6 +1786,9 @@ public final class BuildJob {
         pasteProbe = 0;
         if (harvests()) {
             harvested += placed;
+        } else {
+            // Do again is a new job.
+            picked.clear();
         }
         placed = 0;
         settledGhosts.clear();
@@ -2041,6 +2050,11 @@ public final class BuildJob {
         }
         if (crewChoice != null) {
             tag.put("crewChoice", crewChoice.save());
+        }
+        if (!picked.isEmpty()) {
+            ListTag by = new ListTag();
+            picked.forEach(wright -> by.add(NbtUtils.createUUID(wright)));
+            tag.put("picked", by);
         }
         tag.putBoolean("awaitDrones", awaitDrones);
         tag.putInt("crewQuota", crewQuota);
@@ -2305,6 +2319,7 @@ public final class BuildJob {
             job.crewQuota = Math.max(1, job.crewQuota);
         }
         job.crewChoice = tag.contains("crewChoice") ? com.wrights.crew.CrewChoice.load(tag.getCompound("crewChoice")) : null;
+        tag.getList("picked", net.minecraft.nbt.Tag.TAG_INT_ARRAY).forEach(wright -> job.picked.add(NbtUtils.loadUUID(wright)));
         if (tag.contains("crewSource")) {
             job.crewSource = tag.getInt("crewSource");
         }

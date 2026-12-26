@@ -32,7 +32,9 @@ public enum WaitReason {
     /** The port is in charge of the chest, but its player has set it to use other storage or none. */
     NOT_USED("not_used", true),
     /** The only chest that holds or takes the item is in a chunk that is not loaded. Names the item. */
-    NOT_LOADED("not_loaded", true);
+    NOT_LOADED("not_loaded", true),
+    /** The wrights that are free are set to other work than carrying. */
+    OTHER_WORK("other_work", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;

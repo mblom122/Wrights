@@ -26,7 +26,7 @@ public final class OreOrder {
 
     /** What the port does for its order, or what it waits for. */
     public enum State {
-        MINING, SURVEYING, DONE, FULL, NET_FULL, NET_OFF, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT, ADVENTURE, BLOCKED;
+        MINING, SURVEYING, DONE, FULL, NET_FULL, NET_OFF, NO_POWER, BUSY, NO_CHEST, NO_ORE, NOT_LOADED, LAND_AWAY, PORT_AWAY, NO_MODULE, PAUSED, NO_RESEARCH, NO_LENS, NO_GAIN, NO_DIG, MAY_NOT, ADVENTURE, BLOCKED, OTHER_WORK;
 
         /** @param what the kind or the number it is about, or nothing */
         public Component text(Object what) {

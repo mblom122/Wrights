@@ -309,7 +309,7 @@ public final class CrewRoster {
             BlueprintNetwork.syncJobs(player);
             return;
         }
-        if (add && claimedByOther(player, library, job.id(), unitId)) {
+        if (add && (WrightFlights.isReturning(unitId) || onAnotherJob(player, library, job.id(), unitId))) {
             Messages.actionBar(player, "message.wrights.drones_busy");
             BlueprintNetwork.syncJobs(player);
             return;
@@ -329,8 +329,10 @@ public final class CrewRoster {
             if (!ids.contains(unitId)) {
                 ids.add(unitId);
             }
+            job.picked().add(unitId);
         } else {
             ids.remove(unitId);
+            job.picked().remove(unitId);
         }
         if (ids.equals(job.crewUnits()) && (ids.isEmpty() || job.hands().size() == ids.size())) {
             BlueprintNetwork.syncJobs(player);
@@ -405,6 +407,7 @@ public final class CrewRoster {
         if (source != null) {
             List<UUID> ids = new ArrayList<>(source.crewUnits());
             ids.remove(unitId);
+            source.picked().remove(unitId);
             placeCrew(player, library, source, ids);
         }
         if (target != null) {
@@ -412,6 +415,7 @@ public final class CrewRoster {
             if (!ids.contains(unitId)) {
                 ids.add(unitId);
             }
+            target.picked().add(unitId);
             placeCrew(player, library, target, ids);
         }
         library.setDirty();
@@ -530,10 +534,35 @@ public final class CrewRoster {
     }
 
     static boolean claimedByOther(ServerPlayer player, SchematicLibrary library, UUID jobId, UUID unitId) {
-        if (WrightFlights.isReturning(unitId)) {
-            return true;
+        return WrightFlights.isReturning(unitId) || atOtherWork(player, unitId) || onAnotherJob(player, library, jobId, unitId);
+    }
+
+    /** Whether it is out looking for ore or carrying between chests. No job takes it from that, but the player may by hand. */
+    static boolean atOtherWork(ServerPlayer player, UUID unitId) {
+        return com.wrights.ore.SurveyFleet.out(player.getServer(), unitId)
+                || com.wrights.logistics.Reservation.flying(com.wrights.logistics.StorageLedger.get(player.getServer()).trips(), unitId);
+    }
+
+    /**
+     * Whether a job without wrights waits for that one, which has just done a part of a survey or a load between chests. Then it goes
+     * home instead of on to the next, so that a long survey does not keep it from a job.
+     */
+    public static boolean wanted(@org.jetbrains.annotations.Nullable ServerPlayer player, UUID unitId, BlockPos home) {
+        if (player == null || player.getServer() == null || JobManager.instant(player)) {
+            return false;
         }
-        return onAnotherJob(player, library, jobId, unitId);
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        for (BuildJob job : library.jobsFor(player.getUUID())) {
+            if (!usesDrones(job) || !job.queued() || job.paused() || job.resting() || job.undoing() || holdsWrights(job) || job.crewQuota() <= 0) {
+                continue;
+            }
+            ServerLevel level = player.getServer().getLevel(job.dimension());
+            if (level != null && !HardWait.rests(level, job) && !atWorkingCap(player, library, job) && !JobManager.areaBlocksStart(library, job)
+                    && !handOver(player, library, job, List.of(unitId), List.of(home), owedFor(library, level, job), job.crewQuota()).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** At home with nothing to do and nobody working on it. */
@@ -825,8 +854,12 @@ public final class CrewRoster {
     }
 
     static List<WrightHomes.FreeWright> freeUnits(ServerPlayer player, SchematicLibrary library, BuildJob job, int limit) {
+        return freeUnits(player, library, job, choiceFor(player, library, job), limit);
+    }
+
+    private static List<WrightHomes.FreeWright> freeUnits(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice choice, int limit) {
         Predicate<WrightHomes.FreeWright> power = powered(player, job, new CrewHomes(player, player.getServer().getLevel(job.dimension()), job));
-        return atHome(player, library, job, choiceFor(player, library, job)).stream().filter(power).limit(limit).toList();
+        return atHome(player, library, job, choice).stream().filter(power).limit(limit).toList();
     }
 
     /**
@@ -1181,8 +1214,55 @@ public final class CrewRoster {
         return com.wrights.crew.JobType.of(job, job.schematicId() == null ? null : library.schematic(job.schematicId()).orElse(null));
     }
 
-    /** Who the player wants on it: what they chose for this job, or else for its kind. Taking back what it did is for everyone. */
+    /** Who goes on it: those the player wants, without the wrights that are set to other work. */
     static com.wrights.crew.CrewChoice choiceFor(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        com.wrights.crew.CrewChoice wish = wishFor(player, library, job);
+        return wish.without(setToOther(player, library, job, wish));
+    }
+
+    /** Those the player wants on it, but that are set to other work. One picked by name for this very job goes on it all the same. */
+    static Set<UUID> setToOther(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice wish) {
+        Set<UUID> others = com.wrights.crew.CrewBook.get(player.getServer()).setToOther(player.getUUID(), typeOf(library, job));
+        if (others.isEmpty()) {
+            return others;
+        }
+        // A standing order picks from its own port by itself.
+        boolean byHand = job.crewChoice() != null && !com.wrights.ore.OreOrders.fills(player.getServer(), job.id());
+        return others.stream().filter(wright -> wish.allows(wright) && !job.picked().contains(wright) && !(byHand && job.crewChoice().first(wright)))
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** Whether nobody who is free may go, and somebody could if it was not set to other work. */
+    static boolean freeAreSetToOther(ServerPlayer player, SchematicLibrary library, BuildJob job, com.wrights.crew.CrewChoice wish) {
+        Set<UUID> others = setToOther(player, library, job, wish);
+        return !others.isEmpty() && freeUnits(player, library, job, wish.without(others), 1).isEmpty()
+                && freeUnits(player, library, job, wish, Integer.MAX_VALUE).stream().anyMatch(free -> others.contains(free.unit().id()) && tooWeak(library, job, free.unit()) == null);
+    }
+
+    /** The player says which kinds of job that wright takes. A job it is on already it does to the end. */
+    public static void setWork(ServerPlayer player, UUID wright, Set<com.wrights.crew.JobType> kinds) {
+        if (!kinds.isEmpty() && !owns(player, wright)) {
+            return;
+        }
+        com.wrights.crew.CrewBook book = com.wrights.crew.CrewBook.get(player.getServer());
+        book.work(player.getUUID(), wright, kinds);
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        for (BuildJob job : library.jobsFor(player.getUUID())) {
+            // A harvest never ends, so there it is the round it is on.
+            if (usesDrones(job) && !job.harvests() && job.crewUnits().contains(wright) && !book.takes(player.getUUID(), wright, typeOf(library, job)) && job.picked().add(wright)) {
+                library.setDirty();
+            }
+        }
+    }
+
+    /** Whether it lives in one of the player's ports: placed, worn or carried along. */
+    private static boolean owns(ServerPlayer player, UUID wright) {
+        return WrightHomes.findUnit(player, wright) != null || com.wrights.drone.WrightportPlaces.list(player).stream()
+                .anyMatch(spot -> Swarm.from(com.wrights.drone.WrightportPlaces.stack(player, spot.kind(), spot.index())).contains(wright));
+    }
+
+    /** Who the player wants on it: what they chose for this job, or else for its kind. Taking back what it did is for everyone. */
+    static com.wrights.crew.CrewChoice wishFor(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (job.undoing()) {
             return com.wrights.crew.CrewChoice.EVERYONE;
         }
@@ -1233,6 +1313,7 @@ public final class CrewRoster {
             return;
         }
         job.setCrewChoice(choice);
+        job.picked().clear();
         library.setDirty();
         if (!job.undoing() && !job.awaitingDrones() && holdsWrights(job)) {
             changeOver(player, library, job, choiceFor(player, library, job));
@@ -1249,7 +1330,8 @@ public final class CrewRoster {
         int room = crewRoom(job.schematicId() == null ? null : library.schematic(job.schematicId()).orElse(null), job);
         // Others may help better than those who had to go before.
         int quota = Math.max(job.crewFixed() ? job.crewQuota() : job.crewLimit() > 0 ? Math.min(job.crewLimit(), room) : room, job.crewUnits().size());
-        List<UUID> stay = new ArrayList<>(now.order(job.crewUnits(), wright -> wright));
+        // One that was set to other work since it came does this job to the end.
+        List<UUID> stay = new ArrayList<>(wishFor(player, library, job).order(job.crewUnits(), wright -> wright));
         // A chosen one that is free takes the place of one that only helps.
         long waiting = freeUnits(player, library, job, Integer.MAX_VALUE).stream().map(unit -> unit.unit().id()).filter(wright -> now.first(wright) && !stay.contains(wright)).count();
         while (waiting > quota - stay.size() && !stay.isEmpty() && !now.first(stay.get(stay.size() - 1))) {
@@ -1391,6 +1473,9 @@ public final class CrewRoster {
     }
 
     static void explainResume(ServerPlayer player, BuildJob job) {
+        if (tellSetToOther(player, job, false)) {
+            return;
+        }
         ServerLevel level = player.getServer().getLevel(job.dimension());
         boolean fromBlock = false;
         BlockPos origin = null;
@@ -1680,6 +1765,16 @@ public final class CrewRoster {
         NO_GEAR
     }
 
+    /** Tells the player when it is what their wrights are set to that keeps them all. @param back it is about taking back what the job did */
+    private static boolean tellSetToOther(ServerPlayer player, BuildJob job, boolean back) {
+        SchematicLibrary library = SchematicLibrary.get(player.getServer());
+        if (!freeAreSetToOther(player, library, job, back ? com.wrights.crew.CrewChoice.EVERYONE : wishFor(player, library, job))) {
+            return false;
+        }
+        Messages.actionBar(player, "message.wrights.crew_other_work");
+        return true;
+    }
+
     static void tellNoCrew(ServerPlayer player, BuildJob job, boolean paused) {
         Component waiting = waitingText(player, SchematicLibrary.get(player.getServer()), job);
         if (waiting != null) {
@@ -1924,10 +2019,13 @@ public final class CrewRoster {
             return false;
         }
         int wanted = Math.min(Math.max(1, job.crewQuota()), Math.min(job.refundCount(), WrightsConfig.maxWrightsPerJob(job)));
-        // Whoever is home can take back what others did.
-        List<WrightHomes.FreeWright> units = atHome(player, library, job, com.wrights.crew.CrewChoice.EVERYONE).stream().limit(wanted).toList();
+        // Whoever is home can take back what others did, but not one that is set to other work.
+        com.wrights.crew.CrewChoice all = com.wrights.crew.CrewChoice.EVERYONE;
+        List<WrightHomes.FreeWright> units = atHome(player, library, job, all.without(setToOther(player, library, job, all))).stream().limit(wanted).toList();
         if (units.isEmpty()) {
-            tellNoCrew(player, job, false);
+            if (!tellSetToOther(player, job, true)) {
+                tellNoCrew(player, job, false);
+            }
             return false;
         }
         startCrew(player, library, job, units, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ());
