@@ -79,6 +79,9 @@ public final class BuildJob {
     private UUID droneId;
     private final List<Hand> hands = new ArrayList<>();
     private final List<UUID> crewUnits = new ArrayList<>();
+    /** They count up each time who works on any job, or where any job is, may have changed. The library then looks again. */
+    private static int crewChanges;
+    private static int placeChanges;
     /** Snapshot for Jobs UI after hands clear: 0 unknown, 1 you, 2 port, 3 both. */
     private int crewSource;
     private BlockPos crewSourcePort;
@@ -434,8 +437,17 @@ public final class BuildJob {
         return droneId;
     }
 
+    public static int crewChanges() {
+        return crewChanges;
+    }
+
+    public static int placeChanges() {
+        return placeChanges;
+    }
+
     public void setDroneId(UUID droneId) {
         this.droneId = droneId;
+        crewChanges++;
     }
 
     public boolean hasCrew() {
@@ -470,6 +482,8 @@ public final class BuildJob {
     }
 
     public void setCrewUnits(List<UUID> ids) {
+        crewChanges++;
+        waitOwed = null;
         crewUnits.clear();
         if (ids != null) {
             crewUnits.addAll(ids);
@@ -477,6 +491,7 @@ public final class BuildJob {
     }
 
     public void setCrew(List<Integer> rotors, int sizeX, int sizeY, int sizeZ) {
+        crewChanges++;
         hands.clear();
         crewUnits.clear();
         awaitDrones = false;
@@ -510,6 +525,10 @@ public final class BuildJob {
     /** What it still lacks, as it was a moment ago, for {@link CrewHomes}. Not saved. */
     DroneFleet.Owed owedLately;
     long owedUntil;
+    /** The same for a job without wrights, see {@link DroneFleet#owedLately}. Gone when it gets or loses any. */
+    DroneFleet.Owed waitOwed;
+    Schematic waitOwedOf;
+    long waitOwedUntil;
 
     public void refreshCrewSource() {
         if (hands.isEmpty()) {
@@ -589,6 +608,8 @@ public final class BuildJob {
     }
 
     public void clearAssigned() {
+        crewChanges++;
+        waitOwed = null;
         refreshCrewSource();
         hands.clear();
         crewUnits.clear();
@@ -626,6 +647,7 @@ public final class BuildJob {
         }
         hands.clear();
         hands.addAll(next);
+        crewChanges++;
         awaitDrones = false;
         refreshCrewSource();
         return dropped;
@@ -837,6 +859,7 @@ public final class BuildJob {
 
     /** The box around all a harvest looks after. Only while it rests: the crystals on its list are counted from the corner. */
     void setHarvestBox(BlockPos min, int sizeX, int sizeY, int sizeZ) {
+        placeChanges++;
         this.min = min;
         setClip(sizeX, sizeY, sizeZ);
     }
@@ -852,7 +875,7 @@ public final class BuildJob {
     /** Everything is taken: no crew, and nothing to do before that server tick. */
     void rest(int look) {
         clearAssigned();
-        droneId = null;
+        setDroneId(null);
         harvestLook = look;
         waitKind = WAIT_GROW;
         // Like any job without wrights. Pause and resume then need none either.
@@ -1109,6 +1132,7 @@ public final class BuildJob {
     }
 
     public void setClip(int clipX, int clipY, int clipZ) {
+        placeChanges++;
         this.clipX = Math.max(1, clipX);
         this.clipY = Math.max(1, clipY);
         this.clipZ = Math.max(1, clipZ);
@@ -1136,6 +1160,16 @@ public final class BuildJob {
 
     public BlockPos anchor() {
         return anchor != null ? anchor : min;
+    }
+
+    /** The corner of its box across from {@link #min()}. */
+    public BlockPos boxMax() {
+        return kind == Kind.COPY || kind == Kind.SHAPE ? max : min.offset(boxSizeX() - 1, boxSizeY() - 1, boxSizeZ() - 1);
+    }
+
+    /** True when it has wrights of its own, at work or docked and waiting. */
+    public boolean holdsWrights() {
+        return !crewUnits.isEmpty() || !hands.isEmpty() || droneId != null;
     }
 
     public int boxSizeX() {
@@ -1679,6 +1713,7 @@ public final class BuildJob {
         }
         undoing = true;
         finished = false;
+        crewChanges++;
         stopped = false;
         undone = false;
         clearWaiting();
@@ -1709,6 +1744,7 @@ public final class BuildJob {
         refreshCrewSource();
         releaseArchivedCrew();
         finished = true;
+        crewChanges++;
         this.stopped = stopped;
         if (stopped) {
             undone = false;
@@ -1726,6 +1762,8 @@ public final class BuildJob {
 
     public void restart() {
         finished = false;
+        crewChanges++;
+        waitOwed = null;
         stopped = false;
         undone = false;
         undoing = false;

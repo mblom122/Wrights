@@ -713,10 +713,11 @@ public final class DroneFleet {
      * Runs for paste and Shape/Exchange so one stalled job does not sit on docked crew forever.
      */
     static void lendStocked(MinecraftServer server, SchematicLibrary library) {
-        if (server.getTickCount() % 20 != 0) {
-            return;
-        }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            // Not all players in the same tick.
+            if (Math.floorMod(server.getTickCount() + player.getUUID().hashCode(), 20) != 0) {
+                continue;
+            }
             for (BuildJob job : new ArrayList<>(library.jobsFor(player.getUUID()))) {
                 if (job.finished() || job.paused() || job.undoing() || !job.hasCrew()) {
                     continue;
@@ -769,8 +770,7 @@ public final class DroneFleet {
             if (job.crewUnits().size() >= Math.min(room, cap)) {
                 continue;
             }
-            Owed owed = owed(level, schematic, job);
-            if (!owed.allows(player, level, job, hand.homePort)) {
+            if (!owedLately(level, schematic, job).allows(player, level, job, hand.homePort)) {
                 continue;
             }
             boolean waiting = job.queued() || !job.hasCrew();
@@ -861,17 +861,17 @@ public final class DroneFleet {
         if (schematic == null) {
             return false;
         }
-        Owed owed = owed(level, schematic, job);
+        Owed owed = owedLately(level, schematic, job);
         if (owed.idle() || owed.items.isEmpty()) {
             return false;
         }
         CrewHomes homes = new CrewHomes(player, level, job);
         for (WrightHomes.FreeWright free : CrewRoster.atHome(player, library, job)) {
-            if (owed.allows(player, level, job, free.homePort()) || homes.helps(free.unit(), free.homePort())) {
+            if (owed.allowed(player, level, job, free.homePort()) || homes.helps(free.unit(), free.homePort())) {
                 return false;
             }
         }
-        return !owed.allows(player, level, job, null);
+        return !owed.allowed(player, level, job, null);
     }
 
     /** Takes a wright that went home to wait for items off that job, so a new job can have it. */
@@ -926,6 +926,31 @@ public final class DroneFleet {
             target.setCrewQuota(target.crewUnits().size());
         }
         library.setDirty();
+    }
+
+    /** How long a job without wrights uses one answer to what it still lacks, in ticks, and the most for one with many blocks. */
+    private static final int OWED_TICKS = 20;
+    private static final int OWED_MOST_TICKS = 100;
+    /** With this many blocks for each tick it waits. */
+    private static final int OWED_BLOCKS = 32;
+
+    /**
+     * What a job still lacks. A job that waits for wrights or materials asks this every tick, for days, and going through all its
+     * blocks takes time. So without wrights one answer is used for a while. With wrights it is always looked up.
+     */
+    static Owed owedLately(ServerLevel level, Schematic schematic, BuildJob job) {
+        if (job.holdsWrights()) {
+            return owed(level, schematic, job);
+        }
+        long now = level.getGameTime();
+        if (job.waitOwed == null || job.waitOwedOf != schematic || now >= job.waitOwedUntil || job.waitOwedUntil > now + OWED_MOST_TICKS) {
+            int ticks = Math.clamp(schematic.blockCount() / OWED_BLOCKS, OWED_TICKS, OWED_MOST_TICKS);
+            job.waitOwed = owed(level, schematic, job);
+            job.waitOwedOf = schematic;
+            // They do not all look in the same tick, also when they all began in one.
+            job.waitOwedUntil = now + ticks - Math.floorMod(job.id().hashCode() + now, ticks / 2);
+        }
+        return job.waitOwed;
     }
 
     /** What is still unplaced, and whether any of it needs no item. */
@@ -985,6 +1010,23 @@ public final class DroneFleet {
         boolean open;
         boolean pending;
         final List<Item> items = new ArrayList<>();
+        /** What {@link #allows} said about each home in this look. */
+        private final java.util.Map<BlockPos, Boolean> asked = new java.util.HashMap<>();
+
+        /** All the wrights of one port take from the same chests, so one look asks once for each port. */
+        void look() {
+            asked.clear();
+        }
+
+        /** Like {@link #allows}, as it was when this look first asked. */
+        boolean allowed(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home) {
+            Boolean known = asked.get(home);
+            if (known == null) {
+                known = allows(player, level, job, home);
+                asked.put(home, known);
+            }
+            return known;
+        }
 
         boolean idle() {
             return !open && !pending && items.isEmpty();

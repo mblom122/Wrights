@@ -153,6 +153,9 @@ final class CrewHomes {
             job.owedLately = CrewRoster.owedFor(SchematicLibrary.get(level.getServer()), level, job);
             job.owedUntil = now + LOOK_TICKS;
         }
+        if (job.owedLately != null) {
+            job.owedLately.look();
+        }
         return job.owedLately;
     }
 

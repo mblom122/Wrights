@@ -90,6 +90,11 @@ public final class JobManager {
     static final int CREW_SCAN_CAP = 512;
     /** Shared across all hands for one crew tick — skips of already-done cells, not world scans. */
     private static final int CREW_SKIP_BUDGET = 256;
+    /** How often a player's list of jobs is looked at, and sent when it says something else than before. */
+    private static final int LIST_TICKS = 10;
+    /** So many waiting jobs of one player are looked at in a tick, as an average, and the longest a queue goes without a look. */
+    private static final int QUEUE_LOOKS = 25;
+    private static final int QUEUE_MOST_TICKS = 20;
 
     private JobManager() {
     }
@@ -111,8 +116,15 @@ public final class JobManager {
             library.collectActiveJobs(player.getUUID(), jobs);
             HarvestJobs.giveHeld(player, library);
         }
+        java.util.Map<java.util.UUID, Integer> waiting = new java.util.HashMap<>();
         for (BuildJob job : jobs) {
-            if (job.finished() || library.job(job.id()).isEmpty()) {
+            if (waits(job)) {
+                waiting.merge(job.owner(), 1, Integer::sum);
+            }
+        }
+        for (BuildJob job : jobs) {
+            if (job.finished() || library.job(job.id()).isEmpty()
+                    || waits(job) && !queueLooks(server.getTickCount(), job.owner(), waiting.getOrDefault(job.owner(), 0))) {
                 continue;
             }
             try {
@@ -136,19 +148,33 @@ public final class JobManager {
             }
         }
         DroneFleet.lendStocked(server, library);
-        if (server.getTickCount() % 10 == 0) {
-            java.util.Set<java.util.UUID> owners = new java.util.HashSet<>();
-            // Include jobs completed this tick so their final update still arrives.
-            for (BuildJob job : jobs) {
+        java.util.Set<java.util.UUID> owners = new java.util.HashSet<>();
+        // Include jobs completed this tick so their final update still arrives. Not every player's list goes out in the same tick.
+        for (BuildJob job : jobs) {
+            if (Math.floorMod(server.getTickCount() + job.owner().hashCode(), LIST_TICKS) == 0) {
                 owners.add(job.owner());
             }
-            for (java.util.UUID owner : owners) {
-                net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(owner);
-                if (player != null) {
-                    com.wrights.network.BlueprintNetwork.syncJobs(player, false);
-                }
+        }
+        for (java.util.UUID owner : owners) {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(owner);
+            if (player != null) {
+                com.wrights.network.BlueprintNetwork.syncJobs(player, false);
             }
         }
+    }
+
+    /** It stands in the queue and nobody is on it. */
+    private static boolean waits(BuildJob job) {
+        return job.queued() && !job.paused() && !job.undoing() && !job.holdsWrights();
+    }
+
+    /**
+     * Whether a player's queue looks for wrights and materials in this tick. A short one does every tick, and one with many jobs less
+     * often, so that it costs the server about the same. All of it looks in one tick, so the first in the queue still goes first.
+     */
+    static boolean queueLooks(int tick, java.util.UUID owner, int waiting) {
+        int every = Math.clamp(Math.ceilDiv(waiting, QUEUE_LOOKS), 1, QUEUE_MOST_TICKS);
+        return Math.floorMod(tick + owner.hashCode(), every) == 0;
     }
 
     /**
@@ -1190,15 +1216,11 @@ public final class JobManager {
             return false;
         }
         BlockPos min = candidate.min();
-        BlockPos max = candidate.kind() == BuildJob.Kind.SHAPE || candidate.kind() == BuildJob.Kind.COPY
-                ? candidate.max()
-                : candidate.min().offset(
-                        Math.max(0, candidate.boxSizeX() - 1),
-                        Math.max(0, candidate.boxSizeY() - 1),
-                        Math.max(0, candidate.boxSizeZ() - 1));
+        BlockPos max = candidate.boxMax();
+        List<BuildJob> near = library.jobsNear(candidate.dimension(), min, max);
         boolean seenSelf = false;
-        for (BuildJob job : library.jobsFor(candidate.owner())) {
-            if (job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
+        for (BuildJob job : near) {
+            if (!job.owner().equals(candidate.owner()) || job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
                 continue;
             }
             if (job.id().equals(candidate.id()) || (ignore != null && ignore.equals(job.id()))) {
@@ -1221,7 +1243,7 @@ public final class JobManager {
                 return true;
             }
         }
-        for (BuildJob job : library.jobs()) {
+        for (BuildJob job : near) {
             if (job.finished() || job.undoing() || !job.dimension().equals(candidate.dimension())) {
                 continue;
             }
@@ -1242,12 +1264,7 @@ public final class JobManager {
 
     private static boolean boxesOverlap(BlockPos min, BlockPos max, BuildJob job) {
         BlockPos otherMin = job.min();
-        BlockPos otherMax;
-        if (job.kind() == BuildJob.Kind.SHAPE || job.kind() == BuildJob.Kind.COPY) {
-            otherMax = job.max();
-        } else {
-            otherMax = job.min().offset(Math.max(0, job.boxSizeX() - 1), Math.max(0, job.boxSizeY() - 1), Math.max(0, job.boxSizeZ() - 1));
-        }
+        BlockPos otherMax = job.boxMax();
         return min.getX() <= otherMax.getX() && max.getX() >= otherMin.getX()
                 && min.getY() <= otherMax.getY() && max.getY() >= otherMin.getY()
                 && min.getZ() <= otherMax.getZ() && max.getZ() >= otherMin.getZ();

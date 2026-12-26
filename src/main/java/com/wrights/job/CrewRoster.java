@@ -159,7 +159,7 @@ public final class CrewRoster {
 
     /** True when this job has wrights of its own, at work or docked and waiting. */
     static boolean holdsWrights(BuildJob job) {
-        return assignedCount(job) > 0 || job.droneId() != null;
+        return job.holdsWrights();
     }
 
     /**
@@ -170,17 +170,8 @@ public final class CrewRoster {
         if (JobManager.instant(player) || holdsWrights(job)) {
             return false;
         }
-        int cap = WrightsConfig.maxWorkingJobs();
-        int working = 0;
-        for (BuildJob other : library.jobsFor(player.getUUID())) {
-            if (other == job || other.id().equals(job.id()) || !usesDrones(other) || !holdsWrights(other)) {
-                continue;
-            }
-            if (++working >= cap) {
-                return true;
-            }
-        }
-        return false;
+        // It holds none itself, so it is not among those that are counted.
+        return library.workingJobCount(player.getUUID()) >= WrightsConfig.maxWorkingJobs();
     }
 
     /** Like {@link #atWorkingCap}, and tells the player why the job got no wrights. True when refused. */
@@ -555,16 +546,12 @@ public final class CrewRoster {
         if (carries(player, unitId)) {
             return true;
         }
-        for (BuildJob other : library.jobsFor(player.getUUID())) {
-            if ((jobId != null && other.id().equals(jobId)) || !usesDrones(other) || other.awaitingDrones()) {
-                continue;
-            }
-            if (!other.crewUnits().contains(unitId)) {
-                continue;
-            }
+        for (BuildJob other : library.jobsWith(player.getUUID(), unitId)) {
             // On a job means busy, docked or flying. Queue builds waits for a free wright
             // instead of pulling one off the job that already has it.
-            return true;
+            if ((jobId == null || !other.id().equals(jobId)) && usesDrones(other) && !other.awaitingDrones()) {
+                return true;
+            }
         }
         return false;
     }
@@ -664,7 +651,17 @@ public final class CrewRoster {
 
     /** Whether a wright from {@code home} has something to go on with. */
     static boolean canPay(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home, Owed owed) {
-        return (owed == null || owed.allows(player, level, job, home)) && ShapeJobs.homeCanPay(player, level, job, home);
+        return (owed == null || owed.allowed(player, level, job, home)) && ShapeJobs.homeCanPay(player, level, job, home);
+    }
+
+    /** {@link DroneFleet#owedLately} for a job that may have no schematic, with the chests looked at anew. */
+    static Owed owedLately(SchematicLibrary library, ServerLevel level, BuildJob job) {
+        Schematic schematic = level == null || job.schematicId() == null ? null : library.schematic(job.schematicId()).orElse(null);
+        Owed owed = schematic == null ? null : DroneFleet.owedLately(level, schematic, job);
+        if (owed != null) {
+            owed.look();
+        }
+        return owed;
     }
 
     /** What a queued job still owes, or null for a shape stream that has no schematic. */
@@ -720,7 +717,13 @@ public final class CrewRoster {
         if (need > 0 && level != null && job.schematicId() != null) {
             Schematic schematic = library.schematic(job.schematicId()).orElse(null);
             if (schematic != null) {
-                owed = DroneFleet.owed(level, schematic, job);
+                owed = DroneFleet.owedLately(level, schematic, job);
+                if (owed.idle() && ids.isEmpty()) {
+                    // It is only over when that is still so.
+                    job.waitOwed = null;
+                    owed = DroneFleet.owedLately(level, schematic, job);
+                }
+                owed.look();
                 if (owed.idle() && ids.isEmpty()) {
                     JobManager.finishPaste(player.getServer(), library, player, job);
                     return;

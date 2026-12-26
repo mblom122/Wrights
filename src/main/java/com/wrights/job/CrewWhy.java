@@ -217,7 +217,7 @@ final class CrewWhy {
             return Stop.POWER;
         }
         if (owed[0] == null) {
-            owed[0] = CrewRoster.owedFor(library, level, job);
+            owed[0] = CrewRoster.owedLately(library, level, job);
         }
         return CrewRoster.canPay(player, level, job, place.port, owed[0]) || homes.helps(place.unit, place.port) ? null : Stop.ITEMS;
     }

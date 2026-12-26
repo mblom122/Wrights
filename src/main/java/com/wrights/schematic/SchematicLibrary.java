@@ -42,6 +42,10 @@ public final class SchematicLibrary extends SavedData {
     // Save in submission order so loading can reconstruct each player's queue.
     private final Map<UUID, BuildJob> jobs = new LinkedHashMap<>();
     private final Map<UUID, List<UUID>> jobsByPlayer = new HashMap<>();
+    // Worked out from the jobs, and again after any of them changed in a way that counts for it.
+    private final Map<UUID, List<BuildJob>> listed = new HashMap<>();
+    private final Map<UUID, JobCrews> crews = new HashMap<>();
+    private final JobPlaces places = new JobPlaces();
     private final Map<UUID, GlobalPos> supplies = new HashMap<>();
     private final Map<UUID, DigitalLink> digitalLinks = new HashMap<>();
     private final com.wrights.job.JobEventLog eventLog = new com.wrights.job.JobEventLog();
@@ -343,24 +347,50 @@ public final class SchematicLibrary extends SavedData {
         }
     }
 
+    /** All the player's jobs in the order they were made. The list stays as it is when jobs come and go. */
     public List<BuildJob> jobsFor(UUID playerId) {
+        List<BuildJob> known = listed.get(playerId);
+        if (known != null) {
+            return known;
+        }
         List<UUID> ids = jobsByPlayer.get(playerId);
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        List<BuildJob> found = new ArrayList<>();
-        ids.removeIf(id -> {
-            BuildJob job = jobs.get(id);
-            if (job == null) {
-                return true;
-            }
-            found.add(job);
-            return false;
-        });
-        if (ids.isEmpty()) {
-            jobsByPlayer.remove(playerId);
-        }
+        List<BuildJob> found = ids.stream().map(jobs::get).filter(java.util.Objects::nonNull).toList();
+        listed.put(playerId, found);
         return found;
+    }
+
+    /** The player's jobs that have that wright on their crew. */
+    public List<BuildJob> jobsWith(UUID playerId, UUID wright) {
+        return crews(playerId).with(wright);
+    }
+
+    /** How many of the player's jobs hold wrights, at work or docked and waiting. */
+    public int workingJobCount(UUID playerId) {
+        return crews(playerId).working();
+    }
+
+    private JobCrews crews(UUID playerId) {
+        JobCrews known = crews.get(playerId);
+        if (known == null || known.changes() != BuildJob.crewChanges()) {
+            known = JobCrews.of(jobsFor(playerId));
+            crews.put(playerId, known);
+        }
+        return known;
+    }
+
+    /** The jobs whose box may touch that area, in the order they were made. Some of them may not touch it. */
+    public List<BuildJob> jobsNear(ResourceKey<Level> dimension, BlockPos min, BlockPos max) {
+        return places.near(jobs.values(), dimension, min, max);
+    }
+
+    /** A job came or went. */
+    private void relist(UUID playerId) {
+        listed.remove(playerId);
+        crews.remove(playerId);
+        places.forget();
     }
 
     public Collection<BuildJob> jobs() {
@@ -388,6 +418,7 @@ public final class SchematicLibrary extends SavedData {
         if (!ids.contains(job.id())) {
             ids.add(job.id());
         }
+        relist(job.owner());
         setDirty();
     }
 
@@ -449,6 +480,7 @@ public final class SchematicLibrary extends SavedData {
                 jobsByPlayer.remove(job.owner());
             }
         }
+        relist(job.owner());
         setDirty();
     }
 }
