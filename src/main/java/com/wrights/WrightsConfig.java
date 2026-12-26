@@ -39,10 +39,13 @@ public final class WrightsConfig {
 
     public static final ModConfigSpec.IntValue MAX_JOBS = BUILDER
             .comment(
-                    "Most unfinished jobs one player may have at once (working + queued).",
+                    "Most unfinished jobs one player may have at once (working + queued). It is one limit for all kinds:",
+                    "builds, shapes, copies, digging, ore jobs, and harvests that go on all the time.",
                     "New jobs are refused while at this cap. Max 500.",
-                    "Quarries that wait for a better wright are not counted. There can be as many of them.")
-            .defineInRange("maxJobs", 50, 1, 500);
+                    "Quarries that wait for a better wright are not counted. There can be as many of them.",
+                    "Jobs that only wait cost the server little. The number that work at once, maxWorkingJobs, counts for much more.",
+                    "The default was 50 before. A file that has 50 in it from then keeps it until you change it.")
+            .defineInRange("maxJobs", 200, 1, 500);
 
     public static final ModConfigSpec.IntValue MAX_WORKING_JOBS = BUILDER
             .comment(
@@ -1170,7 +1173,7 @@ public final class WrightsConfig {
     }
 
     public static int maxJobs() {
-        return read(MAX_JOBS, 50);
+        return read(MAX_JOBS, 200);
     }
 
     public static int maxJobHistory() {

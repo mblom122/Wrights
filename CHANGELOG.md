@@ -14,6 +14,10 @@
 
 ### Changes
 
+- **You can have 200 jobs at once, up from 50.** It is one limit for everything: builds, shapes, copies, digging, ore jobs and harvests.
+  - **Worlds and servers from before keep 50** until you change `maxJobs` in `config/wrights-server.toml`, or in the world's own `serverconfig` folder.
+  - Many jobs now cost a server far less time. Waiting jobs no longer slow each other down, and wrights find the next block to dig faster.
+  - With more than 25 waiting jobs it can take up to a second before the next one starts. The first in the queue still goes first.
 - **Pick which storage a Wrightport uses.** A new button beside the wright in the Wright Hangar opens four options: Everything, Only the bound chest, Only digital storage and None. It holds for all the port does: digging, harvests, builds, undo, ore orders, modules and carrying between chests.
   - **A port with a bound chest now uses only that chest**, also in worlds from before. What does not fit no longer goes to digital storage or your inventory, and its wrights no longer carry between its other chests. Pick Everything to get that back. A port without a bound chest uses everything, as before.
   - What you pick stays when you bind another chest or let one go.
@@ -378,6 +382,7 @@
 
 ### Fixes
 
+- **A build far away that lacks blocks no longer slows the server down.** When its chunks were not loaded, a wright was called to it and sent back again every tick. Now it waits for the blocks like any other build.
 - **Every letter can be typed in the text fields of the blueprint screens.** Before, with JEI installed and the mouse over an item in its list, some letters did something in JEI instead, such as A for a bookmark or R for recipes.
 - **A Dump chest you fill twice is emptied to the last item.** Before, wrights could stop with a few items left when you had taken the same items out of AE2 or Refined Storage in between. They thought the network was sending them back, and let the chest rest for a minute or more. Closing the chest now ends that rest.
 - **"Ready" means that a wright can go now.** Before, wrights in a port without power were counted as ready too. Now the pages say for example "3 ready, 1 at work, 1 without power", and the wright itself says "No power".

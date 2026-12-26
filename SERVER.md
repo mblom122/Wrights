@@ -21,7 +21,7 @@ The numbers below are starting points for a staging trial. Measure tick times, m
 | Key | Default | Suggested first trial |
 | --- | ---: | ---: |
 | `maxWorkingJobs` per player | 16 | 2 |
-| `maxJobs` including queued work per player | 50 | 8 |
+| `maxJobs` including queued work per player | 200 | 50 |
 | `maxWrightsPerJob` | 10 | 4 |
 | `maxJobHistory` per player | 32 | 12 |
 | `blocksPerTick` per wright | 16 | 4 |
@@ -32,6 +32,8 @@ The numbers below are starting points for a staging trial. Measure tick times, m
 | `ghostBudget` for client rendering | 4096 | 2048 |
 
 - The work limits apply to each player, job or wright as indicated. Several players can still create considerable load. Swap and Place can use twice the normal crew limit. Lowering `maxJobHistory` can remove older undo entries as new jobs finish.
+- `maxJobs` is one limit for builds, shapes, copies, digging, ore jobs and standing harvests. Jobs that wait cost little: a player with more than 25 of them has the whole queue looked at a little less often, and at least once a second. What costs time is wrights at work, so lower `maxWorkingJobs` and `maxWrightsPerJob` first on a busy server.
+- The default of `maxJobs` was 50 in older versions. A config file written then still says 50 and keeps that limit. Change it to 200 in the active `wrights-server.toml` with the server stopped. Existing jobs are kept if you set it lower than a player already has. They only can't start new ones.
 - `maxJobs` does not count quarries that wait for a wright that can dig what is left of them. A player can have as many of those on top, and past that a quarry ends without waiting.
 - `maxBlocks` limits volume, including empty space. With `creditPool = 0`, lowering it also reduces the job credit pool. Check saved designs against the new limits before changing an established server.
 - Keep `requireChunksLoaded = true` to wait for missing chunks. Turning it off can skip positions. Nearby port searches only inspect loaded chunks. A remote port visit can load the registered destination.
