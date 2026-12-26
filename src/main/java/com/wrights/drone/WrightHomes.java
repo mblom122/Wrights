@@ -258,7 +258,11 @@ public final class WrightHomes {
         if (level != null && site != null && player != null) {
             for (WrightportBlockEntity port : PortMoves.reaching(level, player.getUUID(), min, max == null ? min : max)) {
                 ports++;
+                boolean own = portCoversArea(level.dimension(), port.getBlockPos(), level.dimension(), min, max == null ? min : max);
                 for (Swarm.Unit unit : port.swarm().units()) {
+                    if (!own && kept(level, player.getUUID(), unit.id())) {
+                        continue;
+                    }
                     portWrights++;
                     if (unit.parts().complete() && free.test(unit.id())) {
                         portFree++;
@@ -355,8 +359,9 @@ public final class WrightHomes {
         }
         BlockPos high = max == null ? site : max;
         for (WrightportBlockEntity port : PortMoves.reaching(level, player.getUUID(), site, high)) {
+            boolean own = portCoversArea(level.dimension(), port.getBlockPos(), level.dimension(), site, high);
             for (Swarm.Unit unit : port.swarm().units()) {
-                if (unit.parts().complete() && free.test(unit.id())) {
+                if (unit.parts().complete() && free.test(unit.id()) && (own || !kept(level, player.getUUID(), unit.id()))) {
                     blocks.add(new FreeWright(unit, port.getBlockPos().immutable()));
                 }
             }
@@ -373,6 +378,16 @@ public final class WrightHomes {
             return new ArrayList<>(ordered.subList(0, limit));
         }
         return ordered;
+    }
+
+    /** Whether the player has set that wright to stay at its port. It then works only where that port itself reaches, and no other port may borrow it. */
+    private static boolean kept(ServerLevel level, UUID owner, UUID unit) {
+        return com.wrights.crew.CrewBook.get(level.getServer()).stays(owner, unit);
+    }
+
+    /** Whether that wright stays at a placed port that does not reach the area by itself. */
+    public static boolean keptFrom(ServerLevel level, UUID owner, @Nullable BlockPos port, UUID unit, BlockPos min, BlockPos max) {
+        return port != null && kept(level, owner, unit) && !portCoversArea(level.dimension(), port, level.dimension(), min, max);
     }
 
     /** True when that wright is still stored in the home it left from. An unloaded port chunk counts as still there. */

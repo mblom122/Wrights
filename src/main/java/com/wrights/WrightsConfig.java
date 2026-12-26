@@ -630,6 +630,19 @@ public final class WrightsConfig {
                     "at once, and what it had reserved is free again.")
             .defineInRange("haulTripSeconds", 120, 10, 3_600);
 
+    public static final ModConfigSpec.BooleanValue WAKE_PORTS = BUILDER
+            .comment(
+                    "A job that finds no free wright may call one from a connected wrightport in a chunk that is not loaded, and",
+                    "wrights may fill a Storage Chest there when it has the highest priority. Only that one chunk is loaded, for a short",
+                    "time, and nothing in it runs. Only while the owner is in the game. Off: only what is loaded is used.")
+            .define("wakePorts", true);
+    public static final ModConfigSpec.IntValue WAKE_PORTS_PLAYER = BUILDER
+            .comment("Most chunks that are kept loaded that way at once for one player. The others wait in line.")
+            .defineInRange("wakePortsPlayer", 2, 1, 16);
+    public static final ModConfigSpec.IntValue WAKE_PORTS_TOTAL = BUILDER
+            .comment("Most chunks that are kept loaded that way at once for all players together.")
+            .defineInRange("wakePortsTotal", 8, 1, 64);
+
     static {
         BUILDER.pop();
     }
@@ -1404,6 +1417,18 @@ public final class WrightsConfig {
     /** Forge Energy for a haul of {@code items} items. */
     public static int haulEnergy(int items) {
         return read(HAUL_ENERGY_TRIP, 50) + read(HAUL_ENERGY_ITEM, 1) * Math.max(0, items);
+    }
+
+    public static boolean wakePorts() {
+        return read(WAKE_PORTS, true);
+    }
+
+    public static int wakePortsPlayer() {
+        return read(WAKE_PORTS_PLAYER, 2);
+    }
+
+    public static int wakePortsTotal() {
+        return read(WAKE_PORTS_TOTAL, 8);
     }
 
     public static int haulTripsPerTick() {

@@ -26,6 +26,9 @@ The numbers below are starting points for a staging trial. Measure tick times, m
 | `maxJobHistory` per player | 32 | 12 |
 | `blocksPerTick` per wright | 16 | 4 |
 | `copyPositionsPerTick` per copy | 1024 | 256 |
+| `wakePorts` | true | true |
+| `wakePortsPlayer` chunks at once per player | 2 | 1 |
+| `wakePortsTotal` chunks at once for all players | 8 | 4 |
 | `maxAxis` | 512 | 128 |
 | `maxBlocks` selection volume | 134217728 | 262144 |
 | `maxPreviewBlocks` | 48000 | 8192 |
@@ -37,6 +40,7 @@ The numbers below are starting points for a staging trial. Measure tick times, m
 - `maxJobs` does not count quarries that wait for a wright that can dig what is left of them. A player can have as many of those on top, and past that a quarry ends without waiting.
 - `maxBlocks` limits volume, including empty space. With `creditPool = 0`, lowering it also reduces the job credit pool. Check saved designs against the new limits before changing an established server.
 - Keep `requireChunksLoaded = true` to wait for missing chunks. Turning it off can skip positions. Nearby port searches only inspect loaded chunks. A remote port visit can load the registered destination.
+- `wakePorts` lets a job call a wright from a connected wrightport in a chunk that is not loaded, and lets wrights fill a Storage Chest there. Only that one chunk is loaded, and nothing in it ticks. A port is let go in the tick its wright leaves, and a chest ten seconds after it was last used, or after 30 seconds when others wait. No more than `wakePortsPlayer` for each player and `wakePortsTotal` in all are held at once. All of a player's are let go when they log out. With `wakePorts = false` only loaded ports and chests are used. Measured in a flat test world: eight chunks at once were there after 0.2 seconds and took about 6 ms of server time together, less than 1 ms in any one tick. Minecraft also reads the eight chunks round each of them in part. A thousand places waiting in line cost 0.4 ms a tick.
 - `maxPreviewBlocks = 0` keeps the bounds and omits block data in server previews. Individual server previews have a ceiling of 90,000 cells. Lowering `ghostBudget` reduces client drawing work.
 - Review `copySettings` and `copyAll` with the actual machine mods. Full copies in Creative can include contents. Some machines store resources in custom tags. Disable both options if operators want every machine placed empty.
 - For world isolation set `globalLibrary = false` in the existing `[features]` section. This leaves the world library available when blueprints are enabled.

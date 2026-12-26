@@ -249,6 +249,7 @@ public final class HaulPlanner {
         ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
         for (Swarm.Unit unit : port.swarm().units()) {
             if (!unit.parts().complete() || book.flying(unit.id()) || WrightFlights.isReturning(unit.id()) || !choice.allows(unit.id()) || SurveyFleet.out(server, unit.id())
+                    || com.wrights.job.FarWrights.travels(server, unit.id())
                     || onJob(server, port.owner(), unit.id()) || owner != null && ManageLock.blocks(owner, unit.id())) {
                 continue;
             }

@@ -449,7 +449,7 @@ public final class HarvestJobs {
 
     /** Where digging sends its finds. What there is no room for stays with the job, which then waits. */
     static void store(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BuildJob.Hand hand, List<ItemStack> stacks) {
-        boolean bag = JobSupply.mayUseBag(level, hand);
+        boolean bag = JobSupply.mayUseBag(level, job, hand);
         for (ItemStack left : JobSupply.storeReturns(level, player, job, hand, stacks)) {
             if (!bag) {
                 job.hold(hand.homePort, left);

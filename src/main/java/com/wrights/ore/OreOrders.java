@@ -34,11 +34,14 @@ import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
 import com.wrights.dig.DigMode;
 import com.wrights.dig.DigGear;
+import com.wrights.drone.PortMoves;
+import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
 import com.wrights.drone.WrightModules;
 import com.wrights.drone.Swarm;
 import com.wrights.item.FreeWork;
 import com.wrights.job.BuildJob;
+import com.wrights.job.FarWrights;
 import com.wrights.job.HarvestJobs;
 import com.wrights.job.JobManager;
 import com.wrights.job.JobSupply;
@@ -50,8 +53,8 @@ import com.wrights.schematic.SchematicLibrary;
 
 /**
  * The standing orders, one for each port at most, kept with the world. Under its number a port sends out a survey or
- * mines what is on the map, a job at a time and only with its own wrights, so that all of it ends up in its own stock.
- * It works while the port's chunk is loaded and, like every job, while its owner is in the game.
+ * mines what is on the map, a job at a time and with any wright of the ports it works with. All of it ends up in its own stock,
+ * and each port pays for its own wrights. It works while the port's chunk is loaded and, like every job, while its owner is in the game.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class OreOrders extends SavedData {
@@ -64,6 +67,8 @@ public final class OreOrders extends SavedData {
     private static final int SETTLE_TICKS = 60;
     /** How many jobs in a row may dig nothing. */
     private static final int TRIES = 3;
+    /** For how many blocks a port must have power before a wright moves to it from one without. */
+    private static final int MOVE_BLOCKS = 8;
 
     private final Map<GlobalPos, OreOrder> orders = new LinkedHashMap<>();
 
@@ -81,9 +86,23 @@ public final class OreOrders extends SavedData {
         return get(server).orders.values().stream().anyMatch(order -> order.jobs.containsKey(job));
     }
 
-    /** Whether that job fills the chest of one port, also while it is being started. Its wrights then belong to that port. */
+    /** Whether that job is for an order, also while it is being started. */
     public static boolean fills(MinecraftServer server, UUID job) {
-        return OreDig.ordered || started(server, job);
+        return port(server, job) != null;
+    }
+
+    /** The port whose stock that job is for, also while it is being started. Null when no order started it. */
+    @Nullable
+    public static GlobalPos port(MinecraftServer server, UUID job) {
+        if (OreDig.ordered != null) {
+            return OreDig.ordered;
+        }
+        for (OreOrder order : get(server).orders.values()) {
+            if (order.jobs.containsKey(job)) {
+                return order.port();
+            }
+        }
+        return null;
     }
 
     /** A new order for that port instead of the one it has. The jobs of kinds that are still wanted go on. */
@@ -139,9 +158,11 @@ public final class OreOrders extends SavedData {
 
     /** Ends the order of that port, with what it started. */
     void end(MinecraftServer server, GlobalPos port) {
-        OreOrder order = orders.remove(port);
+        OreOrder order = orders.get(port);
         if (order != null) {
+            // While it is still there, what its jobs hold goes to its own port.
             List.copyOf(order.jobs.keySet()).forEach(job -> stop(server, order, job));
+            orders.remove(port, order);
             OreDig.stop(port);
             setDirty();
         }
@@ -268,6 +289,15 @@ public final class OreOrders extends SavedData {
                 jobs.add(job);
             }
         }
+        List<Digger> crew = jobs.isEmpty() ? List.of() : crew(owner, port);
+        if (!crew.isEmpty()) {
+            // Wrights come and go in the network while a job waits.
+            CrewChoice now = only(crew);
+            jobs.stream().filter(job -> job.crewUnits().isEmpty() && !now.equals(job.crewChoice())).forEach(job -> {
+                job.setCrewChoice(now);
+                library.setDirty();
+            });
+        }
         if (jobs.isEmpty()) {
             return false;
         }
@@ -276,7 +306,7 @@ public final class OreOrders extends SavedData {
         } else if (jobs.stream().allMatch(BuildJob::paused)) {
             order.say(State.PAUSED);
         } else {
-            int power = needs(owner, port, order);
+            int power = needs(owner, crew, order);
             BuildJob first = jobs.stream().filter(job -> !job.paused()).findFirst().orElseThrow();
             switch (first.waitKind()) {
                 case BuildJob.WAIT_ENERGY -> order.say(State.NO_POWER, "", power);
@@ -287,7 +317,7 @@ public final class OreOrders extends SavedData {
                 default -> {
                     if (BuildJob.storageWait(first.waitKind()) != null) {
                         order.sayStorage(first.waitKind());
-                    } else if (port.energyStorage().canPay(power)) {
+                    } else if (powered(owner, port, crew, order)) {
                         order.sayJob(com.wrights.job.CrewRoster.waitingText(owner, library, first));
                     } else {
                         order.say(State.NO_POWER, "", power);
@@ -298,12 +328,20 @@ public final class OreOrders extends SavedData {
         return true;
     }
 
-    /** What one block costs the wright of that port that digs the cheapest, or 0 when it is free or nobody may go. */
-    private static int needs(ServerPlayer owner, WrightportBlockEntity port, OreOrder order) {
-        CrewChoice crew = FreeWork.of(owner) ? null : crew(owner, port);
-        return crew == null ? 0 : port.swarm().units().stream().filter(unit -> crew.chosen().contains(unit.id()))
-                .mapToInt(unit -> WrightTier.energyCost(WrightsConfig.digEnergy(order.mode(), DigGear.level(WrightModules.of(unit), order.mode())),
-                        unit.parts().rotor(), unit.parts().fabricator(), unit.parts().core())).min().orElse(0);
+    /** What one block costs the wright that digs the cheapest, or 0 when it is free or nobody may go. */
+    private static int needs(ServerPlayer owner, List<Digger> crew, OreOrder order) {
+        return FreeWork.of(owner) ? 0 : crew.stream().mapToInt(digger -> digger.cost(order.mode())).min().orElse(0);
+    }
+
+    /** Whether one of them can go with the power that its port has, or that of another port it can move to. */
+    private static boolean powered(ServerPlayer owner, WrightportBlockEntity port, List<Digger> crew, OreOrder order) {
+        if (crew.isEmpty() || FreeWork.of(owner) || crew.stream().anyMatch(digger -> digger.port.energyStorage().canPay(digger.cost(order.mode())))) {
+            return true;
+        }
+        CrewBook book = CrewBook.get(owner.getServer());
+        List<WrightportBlockEntity> open = PortMoves.awake((ServerLevel) port.getLevel(), owner.getUUID(), port.getBlockPos()).stream().filter(other -> other.swarm().room() > 0).toList();
+        return crew.stream().anyMatch(digger -> !book.stays(owner.getUUID(), digger.unit.id())
+                && open.stream().anyMatch(other -> other.energyStorage().canPay(digger.cost(order.mode()) * MOVE_BLOCKS)));
     }
 
     private void next(ServerPlayer owner, ServerLevel level, WrightportBlockEntity port, OreOrder order, Set<String> lacking) {
@@ -312,9 +350,9 @@ public final class OreOrders extends SavedData {
             order.sayStorage(OreStock.refusal(owner, level, port.getBlockPos(), lacking.iterator().next(), order.mode()));
             return;
         }
-        int power = needs(owner, port, order);
-        if (!port.energyStorage().canPay(power)) {
-            order.say(State.NO_POWER, "", power);
+        List<Digger> crew = crew(owner, port);
+        if (!powered(owner, port, crew, order)) {
+            order.say(State.NO_POWER, "", needs(owner, crew, order));
             return;
         }
         order.rests.values().removeIf(until -> server.getTickCount() >= until);
@@ -333,9 +371,12 @@ public final class OreOrders extends SavedData {
         }
         Collections.rotate(kinds, -order.turn);
         for (String kind : kinds) {
-            List<ChunkPos> chunks = order.rests.containsKey(kind) ? List.of() : OreBoard.chunks(owner, order.port(), List.of(kind));
+            List<ChunkPos> chunks = order.rests.containsKey(kind) ? List.of() : OreBoard.chunks(owner, order.port(), List.of(kind), SurveyFleet.reach(owner, order.port()));
+            if (!crew.isEmpty()) {
+                chunks = chunks.stream().filter(chunk -> crew.stream().anyMatch(digger -> digger.reaches(owner, chunk))).toList();
+            }
             if (!chunks.isEmpty()) {
-                mine(owner, port, order, kind, chunks);
+                mine(owner, port, order, kind, chunks, crew);
                 return;
             }
         }
@@ -396,19 +437,25 @@ public final class OreOrders extends SavedData {
         return null;
     }
 
-    private void mine(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind, List<ChunkPos> chunks) {
-        CrewChoice crew = crew(owner, port);
-        if (crew == null) {
-            order.say(crew(port, CrewBook.get(owner.getServer()).choice(owner.getUUID(), JobType.ORES)) == null ? State.BUSY : State.OTHER_WORK);
+    private void mine(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind, List<ChunkPos> chunks, List<Digger> crew) {
+        if (crew.isEmpty()) {
+            CrewChoice going = CrewBook.get(owner.getServer()).going(owner.getUUID(), JobType.ORES, null);
+            var far = FarWrights.forPort(owner, (ServerLevel) port.getLevel(), "order", port.getBlockPos(), unit -> going.allows(unit.id()),
+                    unit -> new Digger(port, unit).cost(order.mode()) * MOVE_BLOCKS);
+            if (far != null) {
+                order.sayJob(far);
+                return;
+            }
+            order.say(crew(owner, port, CrewBook.get(owner.getServer()).choice(owner.getUUID(), JobType.ORES)).isEmpty() ? State.BUSY : State.OTHER_WORK);
             return;
         }
         long had = order.stock(kind);
         long missing = Math.max(1, order.wants().get(kind) - had);
         // Some ores give several for each block. The stock is counted again before the next job, so a few too few is fine.
-        int most = OreStock.blocks(owner.serverLevel(), kind, order.mode(), best(port, crew, order), missing);
+        int most = OreStock.blocks(owner.serverLevel(), kind, order.mode(), best(crew, order), missing);
         order.dug.remove(kind);
         order.gained.remove(kind);
-        var wish = new OreDig.Wish(List.of(kind), order.mode(), 0, most, crew, true);
+        var wish = new OreDig.Wish(List.of(kind), order.mode(), 0, most, only(crew), true);
         boolean started = OreDig.start(owner, order.port(), wish, chunks, job -> {
             order.jobs.put(job, kind);
             order.barred.remove(kind);
@@ -443,35 +490,54 @@ public final class OreOrders extends SavedData {
         }
     }
 
+    /** A wright that may dig for an order, and the port that it lives in and that pays for it. */
+    private record Digger(WrightportBlockEntity port, Swarm.Unit unit) {
+        int cost(DigMode mode) {
+            return WrightTier.energyCost(WrightsConfig.digEnergy(mode, DigGear.level(WrightModules.of(unit), mode)), unit.parts().rotor(), unit.parts().fabricator(), unit.parts().core());
+        }
+
+        /** One that stays at its port does not go where only other ports reach. */
+        boolean reaches(ServerPlayer owner, ChunkPos chunk) {
+            BlockPos at = chunk.getWorldPosition();
+            return !WrightHomes.keptFrom((ServerLevel) port.getLevel(), owner.getUUID(), port.getBlockPos(), unit.id(), at, at);
+        }
+    }
+
     /** How well the best of that crew digs that way. */
-    private static int best(WrightportBlockEntity port, CrewChoice crew, OreOrder order) {
-        return port.swarm().units().stream().filter(unit -> crew.chosen().contains(unit.id()))
-                .mapToInt(unit -> DigGear.level(WrightModules.of(unit), order.mode())).max().orElse(0);
+    private static int best(List<Digger> crew, OreOrder order) {
+        return crew.stream().mapToInt(digger -> DigGear.level(WrightModules.of(digger.unit), order.mode())).max().orElse(0);
     }
 
-    /** The wrights of that port that may mine ores. What they dig then comes to its own chest. Null when there is none. */
-    @Nullable
-    private static CrewChoice crew(ServerPlayer owner, WrightportBlockEntity port) {
-        return crew(port, CrewBook.get(owner.getServer()).going(owner.getUUID(), JobType.ORES, null));
+    /** The wrights that may mine ores for that port: its own, and those that the ports it works with can lend. */
+    private static List<Digger> crew(ServerPlayer owner, WrightportBlockEntity port) {
+        return crew(owner, port, CrewBook.get(owner.getServer()).going(owner.getUUID(), JobType.ORES, null));
     }
 
-    @Nullable
-    private static CrewChoice crew(WrightportBlockEntity port, CrewChoice wish) {
-        Set<UUID> crew = new LinkedHashSet<>();
-        for (Swarm.Unit unit : port.swarm().units()) {
-            if (unit.parts().complete() && wish.allows(unit.id())) {
-                crew.add(unit.id());
+    private static List<Digger> crew(ServerPlayer owner, WrightportBlockEntity port, CrewChoice wish) {
+        CrewBook book = CrewBook.get(owner.getServer());
+        List<Digger> crew = new ArrayList<>();
+        for (WrightportBlockEntity each : PortMoves.awake((ServerLevel) port.getLevel(), owner.getUUID(), port.getBlockPos())) {
+            for (Swarm.Unit unit : each.swarm().units()) {
+                if (unit.parts().complete() && wish.allows(unit.id()) && (each == port || !book.stays(owner.getUUID(), unit.id()))) {
+                    crew.add(new Digger(each, unit));
+                }
             }
         }
-        return crew.isEmpty() ? null : new CrewChoice(CrewChoice.Mode.ONLY, crew, Set.of(), false);
+        return crew;
+    }
+
+    private static CrewChoice only(List<Digger> crew) {
+        Set<UUID> chosen = new LinkedHashSet<>();
+        crew.forEach(digger -> chosen.add(digger.unit.id()));
+        return new CrewChoice(CrewChoice.Mode.ONLY, chosen, Set.of(), false);
     }
 
     /** Nothing on the map can be mined now, so somebody looks for more. */
     private static void look(ServerPlayer owner, WrightportBlockEntity port, OreOrder order, String kind) {
         MinecraftServer server = owner.getServer();
-        if (SurveyBook.get(server).at(order.port()) == null) {
+        if (SurveyFleet.at(server, order.port()) == null) {
             var map = OreLedger.get(server).map(owner.getUUID());
-            boolean all = SurveyFleet.area(owner, port.getBlockPos()).stream().allMatch(chunk -> map.containsKey(OrePlace.of(order.port().dimension(), chunk.toLong())));
+            boolean all = SurveyFleet.reach(owner, order.port()).stream().allMatch(chunk -> map.containsKey(OrePlace.of(order.port().dimension(), chunk.toLong())));
             if (all) {
                 if (order.state != State.NOT_LOADED && order.state != State.BUSY || order.rests.isEmpty()) {
                     order.say(State.NO_ORE, kind, 0);

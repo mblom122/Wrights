@@ -1923,7 +1923,7 @@ public final class JobManager {
             return true;
         }
         // What it gives back goes to the storage of the wright's port, and stays where it is until there is room.
-        if (refund.paid() && !JobSupply.mayUseBag(level, hand) && !DropRoom.takes(level, player, job, hand.homePort, paid(refund), false)) {
+        if (refund.paid() && !JobSupply.mayUseBag(level, job, hand) && !DropRoom.takes(level, player, job, hand.homePort, paid(refund), false)) {
             job.restoreRefund(refund);
             return false;
         }

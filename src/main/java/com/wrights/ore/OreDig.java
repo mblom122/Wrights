@@ -69,8 +69,9 @@ public final class OreDig {
         }
     }
 
-    /** A job of a standing order is being started now. */
-    static boolean ordered;
+    /** The port with the standing order that a job is being started for now, or null. */
+    @Nullable
+    static GlobalPos ordered;
 
     private static final class Request {
         private final ServerPlayer player;
@@ -104,6 +105,7 @@ public final class OreDig {
 
     public static void reset() {
         REQUESTS.clear();
+        ordered = null;
     }
 
     /** Whether the wrights of that port are being sent out now. */
@@ -131,7 +133,7 @@ public final class OreDig {
         MinecraftServer server = event.getServer();
         for (var entry : List.copyOf(REQUESTS.entrySet())) {
             Request request = entry.getValue();
-            Outcome outcome = request.player.hasDisconnected() || request.player.getServer() != server ? new Outcome(request.jobs, request.blocks, request.away, false, false) : step(request);
+            Outcome outcome = request.player.hasDisconnected() || request.player.getServer() != server ? new Outcome(request.jobs, request.blocks, request.away, false, false) : step(entry.getKey(), request);
             if (outcome != null) {
                 REQUESTS.remove(entry.getKey(), request);
                 request.done.accept(outcome);
@@ -141,7 +143,7 @@ public final class OreDig {
 
     /** What came of it when it is over, or null while there is more to do. */
     @Nullable
-    private static Outcome step(Request request) {
+    private static Outcome step(GlobalPos port, Request request) {
         if (request.reading == null) {
             ChunkPos chunk = request.blocks < request.wish.most ? request.left.poll() : null;
             if (chunk == null) {
@@ -181,11 +183,11 @@ public final class OreDig {
             }
             IntSupplier launch = () -> MineLaunch.chunk(request.player, request.level, ores, request.wish.mode, request.wish.drones, request.wish.most - request.blocks);
             int taken;
-            ordered = request.wish.quiet;
+            ordered = request.wish.quiet ? port : null;
             try {
-                taken = ordered ? Messages.quietly(launch) : launch.getAsInt();
+                taken = request.wish.quiet ? Messages.quietly(launch) : launch.getAsInt();
             } finally {
-                ordered = false;
+                ordered = null;
             }
             if (taken < 0) {
                 return new Outcome(request.jobs, request.blocks, request.away, true, false);

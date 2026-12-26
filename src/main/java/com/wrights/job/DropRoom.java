@@ -100,7 +100,7 @@ public final class DropRoom {
      * @return {@link BuildJob#WAIT_NONE} when there is room
      */
     static int wait(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BlockPos port, List<ItemStack> drops, boolean bag) {
-        PortStorage storage = port == null ? null : PortStorage.of(level, port);
+        PortStorage storage = port == null ? null : PortStorage.of(level, JobSupply.store(level, job, port));
         if (storage != null && storage.gone()) {
             // What it held goes to the player.
             storage = null;
@@ -114,7 +114,11 @@ public final class DropRoom {
         }
         List<ItemStack> need = new ArrayList<>();
         drops.stream().filter(drop -> !drop.isEmpty()).forEach(drop -> need.add(drop.copy()));
-        JobSupply.pourIntoChests(level, player, job, port == null ? null : BuildJob.Hand.of(port), need);
+        BuildJob.Hand hand = port == null ? null : BuildJob.Hand.of(port);
+        if (JobSupply.waitsForChest(level, player, job, hand, need)) {
+            return BuildJob.WAIT_CHUNK;
+        }
+        JobSupply.pourIntoChests(level, player, job, hand, need);
         need.removeIf(ItemStack::isEmpty);
         if (need.isEmpty()) {
             return BuildJob.WAIT_NONE;
@@ -204,6 +208,11 @@ public final class DropRoom {
         return true;
     }
 
+    /** Whether what a wright of that port digs has nowhere to go. All that dig for a standing order fill the same storage, so moving does not help them. */
+    static boolean full(ServerLevel level, BuildJob job, @Nullable BlockPos port) {
+        return !job.portWaits.isEmpty() && (job.portWaits.containsKey(port) || port != null && OreOrders.port(level.getServer(), job.id()) != null);
+    }
+
     /** A wright of the job whose port has room. */
     private static boolean anyFree(BuildJob job) {
         return job.hands().stream().anyMatch(hand -> !job.portWaits.containsKey(hand.homePort));
@@ -284,10 +293,10 @@ public final class DropRoom {
         int wait;
         if (!job.harvestHeld().isEmpty()) {
             DigitalLink link = ItemSource.linkOf(player);
-            if (JobSupply.chestAway(level, loose)) {
+            if (JobSupply.chestAway(level, job, loose)) {
                 wait = BuildJob.WAIT_CHUNK;
-            } else if (loose != null && loose.homePort != null && !PortStorage.of(level, loose.homePort).gone()) {
-                PortStorage storage = PortStorage.of(level, loose.homePort);
+            } else if (loose != null && loose.homePort != null && !PortStorage.of(level, JobSupply.store(level, job, loose.homePort)).gone()) {
+                PortStorage storage = PortStorage.of(level, JobSupply.store(level, job, loose.homePort));
                 wait = kind(storage.refusal(storage.link(player), job.harvestHeld()));
             } else {
                 wait = JobSupply.networkOff(level, player) ? BuildJob.WAIT_NET_OFF : link != null && link.bound() ? BuildJob.WAIT_NET_FULL : BuildJob.WAIT_FULL;

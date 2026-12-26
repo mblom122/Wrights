@@ -45,6 +45,8 @@ public final class HaulTrip {
     private final long started;
     /** The flying wright. Not saved: after a restart the wright leaves the port again. */
     private UUID entityId;
+    /** When it is back from a chest in a chunk where nothing runs, or 0. Not saved: after a restart it goes there again. */
+    long farUntil;
 
     public HaulTrip(UUID id, GlobalPos port, UUID unit, GlobalPos source, GlobalPos target, Item item, int count, long started) {
         this.id = id;
@@ -79,6 +81,7 @@ public final class HaulTrip {
     }
 
     void retarget(GlobalPos next) {
+        this.farUntil = 0;
         this.target = next;
     }
 

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** What is worked out about a survey without a world: its area, the way a wright flies, and what is saved. */
 class SurveyTest {
     private static final ChunkPos HOME = new ChunkPos(-3, 7);
+    private static final BlockPos PORT = HOME.getBlockAt(8, 70, 8);
 
     @Test
     void theAreaGrowsWithTheResearch() {
@@ -75,8 +76,8 @@ class SurveyTest {
     void aChunkIsTakenOnceAndGoesBackToItsPlace() {
         SurveyJob job = job(1);
         List<ChunkPos> all = List.copyOf(job.left());
-        var first = job.fly(new UUID(9, 1), all.get(0));
-        var second = job.fly(new UUID(9, 2), all.get(1));
+        var first = job.fly(new UUID(9, 1), all.get(0), PORT);
+        var second = job.fly(new UUID(9, 2), all.get(1), PORT);
         assertEquals(all.subList(2, 9), job.left());
         assertTrue(job.flies(new UUID(9, 1)) && !job.flies(new UUID(9, 3)));
         job.back(second);
@@ -84,7 +85,7 @@ class SurveyTest {
         job.back(first);
         assertEquals(all, job.left());
         assertTrue(job.flights().isEmpty());
-        var done = job.fly(new UUID(9, 1), all.get(4));
+        var done = job.fly(new UUID(9, 1), all.get(4), PORT);
         job.done(done);
         assertEquals(8, job.left().size());
         assertFalse(job.left().contains(all.get(4)));
@@ -92,14 +93,32 @@ class SurveyTest {
         assertFalse(job.over());
     }
 
+    /** Each port pays for its own wrights, so those that are out are counted for each. */
+    @Test
+    void wrightsOfTwoPortsAreCountedApart() {
+        SurveyJob job = job(1);
+        List<ChunkPos> all = List.copyOf(job.left());
+        BlockPos other = PORT.offset(96, 0, 0);
+        job.fly(new UUID(9, 1), all.get(0), PORT);
+        var lent = job.fly(new UUID(9, 2), all.get(1), other);
+        job.fly(new UUID(9, 3), all.get(2), other);
+        assertEquals(1, job.from(PORT));
+        assertEquals(2, job.from(other));
+        job.done(lent);
+        assertEquals(1, job.from(other));
+        assertTrue(job.drop(all.get(5)::equals));
+        assertFalse(job.drop(all.get(5)::equals));
+        assertEquals(5, job.left().size());
+    }
+
     /** A flight is not saved: its chunk is one of those left, so it is flown and paid for from the start. */
     @Test
     void whatWasInTheAirIsLeftAfterLoading() {
         SurveyJob job = job(1);
         List<ChunkPos> all = List.copyOf(job.left());
-        job.done(job.fly(new UUID(9, 1), all.get(0)));
-        job.fly(new UUID(9, 1), all.get(1));
-        job.fly(new UUID(9, 2), all.get(3));
+        job.done(job.fly(new UUID(9, 1), all.get(0), PORT));
+        job.fly(new UUID(9, 1), all.get(1), PORT);
+        job.fly(new UUID(9, 2), all.get(3), PORT);
         SurveyBook book = new SurveyBook();
         book.add(job);
         SurveyJob again = SurveyBook.load(book.save(new CompoundTag(), null), null).at(job.port());

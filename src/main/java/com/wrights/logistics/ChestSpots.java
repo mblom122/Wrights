@@ -10,6 +10,8 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 
+import com.wrights.drone.PortWake;
+
 /**
  * A double chest is one chest with two blocks. Its tag is kept on one of them, always the same one,
  * so both halves answer with the same tag.
@@ -78,10 +80,11 @@ public final class ChestSpots {
 
     /** True when the chest, and the other half of a double chest, can be read without loading a chunk. */
     public static boolean loaded(ServerLevel level, BlockPos pos) {
-        if (!level.isLoaded(pos)) {
+        // Not isLoaded: that is also true while a chunk is on its way, and to look in it then would stop the server until it is there.
+        if (!PortWake.here(level, pos)) {
             return false;
         }
         BlockPos partner = partner(level, pos);
-        return partner == null || level.isLoaded(partner);
+        return partner == null || PortWake.here(level, partner);
     }
 }

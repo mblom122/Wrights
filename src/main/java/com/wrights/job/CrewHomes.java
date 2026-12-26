@@ -24,7 +24,6 @@ import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.FreeWork;
-import com.wrights.ore.OreOrders;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -81,8 +80,8 @@ final class CrewHomes {
         this.job = job;
         this.owner = player.getUUID();
         this.box = JobManager.jobBox(job);
-        // Taking back goes to where the blocks came from, and a standing order counts on the wrights of its own port.
-        this.moves = level != null && !job.undoing() && !JobManager.instant(player) && !OreOrders.fills(level.getServer(), job.id());
+        // Taking back goes to where the blocks came from.
+        this.moves = level != null && !job.undoing() && !JobManager.instant(player);
         this.base = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
     }
 
@@ -97,6 +96,15 @@ final class CrewHomes {
             }
             return to;
         }).equals(from);
+    }
+
+    /** The port that a wright moves to whose own port sleeps, or null when no port that is awake can take it and send it out. */
+    @Nullable
+    BlockPos landing(Swarm.Unit unit, BlockPos from) {
+        Net net = moves ? net(from) : null;
+        int cost = cost(unit);
+        return net == null ? null : net.options.stream().filter(option -> PortMoves.runs(level, option.pos) && option.room > promised.getOrDefault(option.pos, 0) && pays(cost, option.port, BLOCKS)
+                && WrightHomes.canLaunch(level, option.pos) && serves(option.pos)).findFirst().map(Option::pos).orElse(null);
     }
 
     /** @param here whether the port it lives in can send it */
@@ -128,7 +136,7 @@ final class CrewHomes {
     @Nullable
     private Net net(BlockPos from) {
         List<BlockPos> with = PortMoves.with(level, owner, from);
-        return with.size() < 2 ? null : nets.computeIfAbsent(with.getFirst(), first -> new Net(with.stream().map(pos -> PortMoves.port(level, owner, pos)).filter(Objects::nonNull)
+        return with.size() < 2 ? null : nets.computeIfAbsent(with.getFirst(), first -> new Net(with.stream().filter(pos -> PortMoves.sends(level, pos)).map(pos -> PortMoves.port(level, owner, pos)).filter(Objects::nonNull)
                 .map(port -> new Option(port, port.getBlockPos().immutable(), WrightHomes.portCoversArea(level.dimension(), port.getBlockPos(), level.dimension(), box[0], box[1]),
                         PortMoves.away(port.getBlockPos(), box[0], box[1]), port.swarm().room()))
                 .sorted(Comparator.comparing((Option option) -> !option.covers).thenComparingDouble(Option::away)).toList()));
@@ -142,7 +150,7 @@ final class CrewHomes {
 
     /** Whether that port has something its wrights can go on with, and room for what they bring. */
     private boolean serves(BlockPos pos) {
-        return serves.computeIfAbsent(pos, port -> JobSupply.portReady(level, player, job, port) && !job.portWaits.containsKey(port) && CrewRoster.canPay(player, level, job, port, owed()));
+        return serves.computeIfAbsent(pos, port -> JobSupply.portReady(level, player, job, port) && !DropRoom.full(level, job, port) && CrewRoster.canPay(player, level, job, port, owed()));
     }
 
     /** What the job still lacks. Going through all of it takes time, so one answer is used for a while. */

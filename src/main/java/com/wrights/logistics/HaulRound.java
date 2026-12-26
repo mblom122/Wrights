@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.PortWake;
 
 /**
  * One look at what there is to carry in a net. What has been found out about a chest or an item is kept for the rest of
@@ -61,6 +62,9 @@ final class HaulRound {
     private final Map<Item, Long> read = new HashMap<>();
     @Nullable
     private List<MachineFeed.Source> sources;
+    /** Storage chests in chunks where nothing runs that may be woken, the highest priority first. */
+    @Nullable
+    private List<ChestTag> asleep;
 
     HaulRound(StorageLedger ledger, ServerLevel level, StorageNet net) {
         this(ledger, level, net, ledger.trips());
@@ -337,7 +341,34 @@ final class HaulRound {
         if (network != null && (best == null || HaulRules.<Place>targetOrder(Place::rank, place -> place.chest().priority(), place -> 0.0D).compare(network, best) < 0)) {
             best = network;
         }
+        Place far = best != null && best.rank() == HaulRules.TARGET_REQUEST ? null : asleep(item, skip, best, refusedToo);
+        best = far == null ? best : far;
         return best == null ? null : new HaulPlanner.Target(best.chest(), best.room());
+    }
+
+    /** A storage chest in a chunk where nothing runs, when it comes before the best of the others. The nearest to the port of those with the highest priority. */
+    @Nullable
+    private Place asleep(Item item, Set<GlobalPos> skip, @Nullable Place best, boolean refusedToo) {
+        if (asleep == null) {
+            java.util.UUID owner = home == null || !level.isLoaded(home.pos()) || !(level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port) ? null : port.owner();
+            asleep = !PortWake.may(level.getServer(), owner) ? List.of() : net.chests().stream().filter(chest -> NetStock.wakes(chest) && chest.pos().dimension().equals(level.dimension())
+                    && !level.isPositionEntityTicking(chest.pos().pos()) && PortWake.may(level, owner, chest.pos().pos()))
+                    .sorted(Comparator.comparingInt(ChestTag::priority).reversed().thenComparingDouble(chest -> chest.pos().pos().distSqr(home.pos()))).toList();
+        }
+        for (ChestTag chest : asleep) {
+            if (best != null && chest.priority() <= best.chest().priority()) {
+                return null;
+            }
+            StorageIndex.Entry held = StorageIndex.of(chest.pos());
+            ChestFilter.Match match = chest.filter().match(new ItemStack(item));
+            boolean refusing = HaulPlanner.refusing(level, chest.pos());
+            // What a chest holds that nobody has looked at is not known, so only a little is sent.
+            long room = held.slots() == 0 ? item.getDefaultMaxStackSize() - book.incoming(chest.pos(), item) : book.room(chest.pos(), held, item);
+            if (match.taken() && room > 0 && !skip.contains(chest.pos()) && (refusedToo || !refusing)) {
+                return new Place(chest, HaulRules.targetRank(ChestRole.STORAGE, match, held.count(item) > 0, 0), (int) Math.min(Integer.MAX_VALUE, room), refusing);
+            }
+        }
+        return null;
     }
 
     @Nullable

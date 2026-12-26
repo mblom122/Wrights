@@ -39,7 +39,7 @@ import com.wrights.schematic.SchematicLibrary;
 final class CrewWhy {
     /** What keeps one wright from a job. The first are those that end by themselves, and then those that are easiest to put right. */
     enum Stop {
-        BUSY, RETURNING, CARRYING, BLOCKED, POWER, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
+        BUSY, RETURNING, CARRYING, BLOCKED, POWER, ITEMS, HANGAR_OPEN, STORAGE, GEAR, PART, WEAK, PLAYER_FAR, WORN, PACKED, OWN_ONLY, STAYS, PORT_FAR, PLAYER_WORLD, PORT_WORLD, MISSING;
 
         /** It comes back by itself. */
         boolean passes() {
@@ -208,6 +208,9 @@ final class CrewWhy {
         if (home != null && !(home == Stop.STORAGE && homes.helps(place.unit, place.port))) {
             return home;
         }
+        if (CrewRoster.staysAway(player, level, job, place.port, wright)) {
+            return Stop.STAYS;
+        }
         if (CrewRoster.carries(player, wright)) {
             return Stop.CARRYING;
         }
@@ -244,7 +247,7 @@ final class CrewWhy {
                 ResourceLocation at = ResourceLocation.tryParse(id);
                 return at == null ? null : player.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, at));
             });
-            if (level != null && level.isLoaded(placed.pos()) && level.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity port && player.getUUID().equals(port.owner())) {
+            if (level != null && com.wrights.drone.PortMoves.sends(level, placed.pos()) && level.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity port && player.getUUID().equals(port.owner())) {
                 for (Swarm.Unit unit : port.swarm().units()) {
                     places.putIfAbsent(unit.id(), new Place(unit, level, placed.pos(), null));
                 }

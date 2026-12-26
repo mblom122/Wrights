@@ -92,8 +92,9 @@ public final class OreBoard {
                 tiles.add(new OrePayloads.Tile(chunk.x - home.x, chunk.z - home.z, ores.seen(kind -> OreSight.names(level, kind))));
             }
         }
-        SurveyJob job = SurveyBook.get(server).at(port);
+        SurveyJob job = SurveyFleet.at(server, port);
         List<OrePayloads.Air> air = job == null ? List.of() : SurveyFleet.inAir(job).stream()
+                .filter(each -> each.chunk().getChessboardDistance(home) <= WrightHomes.PORT_CHUNKS)
                 .map(each -> new OrePayloads.Air(each.chunk().x - home.x, each.chunk().z - home.z, each.progress())).toList();
         String name = placed.get(shown).name();
         return new OrePayloads.MapView(ports, Optional.of(port), name == null ? "" : name.substring(0, Math.min(64, name.length())), radius(player),
@@ -290,7 +291,7 @@ public final class OreBoard {
             Messages.actionBar(player, "message.wrights.ore_map_no_pick");
             return false;
         }
-        List<ChunkPos> chunks = chunks(player, payload.port(), picks);
+        List<ChunkPos> chunks = chunks(player, payload.port(), picks, SurveyFleet.area(player, payload.port().pos()));
         if (chunks.isEmpty()) {
             Messages.actionBar(player, "message.wrights.ore_map_none");
             return false;
@@ -313,11 +314,11 @@ public final class OreBoard {
         }
     }
 
-    /** The chunks on the player's map round that port that have one of those kinds, the nearest first. */
-    static List<ChunkPos> chunks(ServerPlayer player, GlobalPos port, List<String> kinds) {
+    /** The chunks of that area that have one of those kinds on the player's map, in the same order. */
+    static List<ChunkPos> chunks(ServerPlayer player, GlobalPos port, List<String> kinds, List<ChunkPos> area) {
         UUID id = player.getUUID();
         Map<OrePlace, OreChunk> map = OreLedger.get(player.getServer()).map(id);
-        return SurveyFleet.area(player, port.pos()).stream().filter(chunk -> {
+        return area.stream().filter(chunk -> {
             OreChunk ores = map.get(OrePlace.of(port.dimension(), chunk.toLong()));
             return ores != null && kinds.stream().anyMatch(ores.counts()::containsKey);
         }).toList();

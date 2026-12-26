@@ -39,6 +39,7 @@ public final class ServerLifecycle {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         WrightsConfig.saveMoved();
+        com.wrights.drone.PortWake.stop(event.getServer());
         if (WrightsConfig.HELP_CLOSING.get()) {
             CleanClose.start(event.getServer());
         }
@@ -57,6 +58,7 @@ public final class ServerLifecycle {
         if (event.getEntity() instanceof ServerPlayer player) {
             ManageLock.clear(player);
             DockRecovery.clear(player.getUUID());
+            com.wrights.drone.PortWake.leave(player.server, player.getUUID());
             DigitalNetworks.disconnect(player.getUUID());
             com.wrights.drone.ModuleStore.forget(player.getUUID());
         }
@@ -77,6 +79,8 @@ public final class ServerLifecycle {
         com.wrights.ore.OreDig.reset();
         com.wrights.ore.OreStock.reset();
         com.wrights.job.DropRoom.reset();
+        com.wrights.job.FarWrights.reset();
+        com.wrights.drone.PortWake.reset();
         PortGenerators.reset();
         WrightFlights.reset();
         CraftDeliveries.reset();

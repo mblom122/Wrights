@@ -167,10 +167,17 @@ public final class JobSupply {
         return storage.missing(storage.link(player)) == PortStorage.Problem.OK;
     }
 
+    /** The port whose storage takes what a wright of that port digs for that job: its own, or the one that has the standing order. */
+    static BlockPos store(ServerLevel level, BuildJob job, @javax.annotation.Nullable BlockPos homePort) {
+        GlobalPos order = homePort == null ? null : com.wrights.ore.OreOrders.port(level.getServer(), job.id());
+        return order == null ? homePort : order.pos();
+    }
+
     /** The same for one job. Digging that gives nothing needs no storage where the player has said that there is none. */
     static boolean portReady(ServerLevel level, ServerPlayer player, BuildJob job, BlockPos homePort) {
-        return portSupplyReady(level, player, homePort)
-                || job.mining() && job.mineVoid() && !job.undoing() && PortStorage.of(level, homePort).choice() != PortStorage.Choice.ALL;
+        BlockPos store = store(level, job, homePort);
+        return portSupplyReady(level, player, store)
+                || job.mining() && job.mineVoid() && !job.undoing() && PortStorage.of(level, store).choice() != PortStorage.Choice.ALL;
     }
 
     /** What to tell the player when wrights of that port cannot start or go on, or null when its storage is there. */
@@ -223,7 +230,7 @@ public final class JobSupply {
     /** The chests that take what this wright brings. The bound chest is one of them when it has a tag. */
     private static PortStorage.Stores storesOf(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand) {
         if (hand != null && hand.homePort != null) {
-            return PortStorage.of(level, hand.homePort).stores();
+            return PortStorage.of(level, store(level, job, hand.homePort)).stores();
         }
         ItemAccess chest = supply(level, player, job);
         ChestTag tag = chest == null ? null : StorageNets.tagAt(supplyLevel(level, player, job), job.supplyPos());
@@ -237,8 +244,8 @@ public final class JobSupply {
     }
 
     /** Whether what finds no room may go to the player. Else the job keeps it until the port's own storage takes it. */
-    static boolean mayUseBag(ServerLevel level, BuildJob.Hand hand) {
-        return hand == null || hand.homePort == null || PortStorage.of(level, hand.homePort).bag();
+    static boolean mayUseBag(ServerLevel level, BuildJob job, BuildJob.Hand hand) {
+        return hand == null || hand.homePort == null || PortStorage.of(level, store(level, job, hand.homePort)).bag();
     }
 
     /**
@@ -251,7 +258,7 @@ public final class JobSupply {
             BuildJob job,
             BuildJob.Hand hand,
             List<ItemStack> stacks) {
-        boolean bag = mayUseBag(level, hand);
+        boolean bag = mayUseBag(level, job, hand);
         for (ItemStack left : storeReturns(level, player, job, hand, stacks)) {
             if (bag) {
                 giveOrDrop(player, left);
@@ -279,6 +286,11 @@ public final class JobSupply {
         }
     }
 
+    /** Whether it has to wait for a chest that comes first and sleeps. */
+    static boolean waitsForChest(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> stacks) {
+        return NetStock.waits(player.server, player.getUUID(), storesOf(level, player, job, hand).net(), stacks);
+    }
+
     /** Takes off {@code need} what the chests have room for that {@link #storeReturns} fills. Nothing is put in them. */
     static void pourIntoChests(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> need) {
         PortStorage.Stores stores = storesOf(level, player, job, hand);
@@ -294,7 +306,7 @@ public final class JobSupply {
         if (stacks == null || stacks.isEmpty()) {
             return rest;
         }
-        DigitalLink link = hand != null && hand.homePort != null ? PortStorage.of(level, hand.homePort).link(player) : ItemSource.linkOf(player);
+        DigitalLink link = hand != null && hand.homePort != null ? PortStorage.of(level, store(level, job, hand.homePort)).link(player) : ItemSource.linkOf(player);
         PortStorage.Stores stores = storesOf(level, player, job, hand);
         ItemAccess chest = stores.plain();
         for (ItemStack stack : stacks) {
@@ -321,20 +333,18 @@ public final class JobSupply {
     }
 
     /** Whether the port of that wright, or its chest, is in a place that is not loaded. Nothing can be put there now. */
-    static boolean chestAway(ServerLevel level, @javax.annotation.Nullable BuildJob.Hand hand) {
+    static boolean chestAway(ServerLevel level, BuildJob job, @javax.annotation.Nullable BuildJob.Hand hand) {
         if (hand == null || hand.homePort == null) {
             return false;
         }
-        if (!level.isLoaded(hand.homePort)) {
-            return true;
-        }
-        return PortStorage.of(level, hand.homePort).chestAway();
+        BlockPos store = store(level, job, hand.homePort);
+        return !level.isLoaded(store) || PortStorage.of(level, store).chestAway();
     }
 
     /** What a block that is taken back gives to whoever paid for it. */
     static void giveBack(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, Item item) {
         ItemStack stack = new ItemStack(item);
-        if (!mayUseBag(level, hand)) {
+        if (!mayUseBag(level, job, hand)) {
             giveReturns(level, player, job, hand, List.of(stack));
             return;
         }

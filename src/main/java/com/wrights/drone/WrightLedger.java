@@ -112,6 +112,12 @@ public final class WrightLedger extends SavedData {
         return get(dimension.location().toString(), pos) != null;
     }
 
+    /** How many wrights live in that port, also when its chunk is not loaded. */
+    public int units(ResourceKey<Level> dimension, BlockPos pos) {
+        Port port = get(dimension.location().toString(), pos);
+        return port == null ? 0 : port.units;
+    }
+
     /** Whose port stands there, also when its chunk is not loaded. Null when there is none, or it is nobody's. */
     @javax.annotation.Nullable
     public UUID owner(ResourceKey<Level> dimension, BlockPos pos) {

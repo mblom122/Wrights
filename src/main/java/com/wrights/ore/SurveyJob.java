@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -17,7 +18,7 @@ import net.minecraft.world.level.ChunkPos;
 import com.wrights.crew.CrewChoice;
 
 /**
- * The chunks round a port that its wrights still have to look over. Those in the air are not saved: their chunks count as
+ * The chunks round a port, and round those it works with, that their wrights still have to look over. Those in the air are not saved: their chunks count as
  * left, so after a restart they are flown from the start, and a chunk is only paid for when it is in the map.
  */
 public final class SurveyJob {
@@ -25,6 +26,8 @@ public final class SurveyJob {
     static final class Flight {
         final UUID unit;
         final ChunkPos chunk;
+        /** The port it left from. That port pays, and the wright flies back to it. */
+        final BlockPos home;
         @Nullable
         UUID entity;
         /** Ticks of the sweep flown, or -1 while it is on its way there. */
@@ -35,8 +38,9 @@ public final class SurveyJob {
         @Nullable
         OreSurvey.Reading reading;
 
-        private Flight(UUID unit, ChunkPos chunk) {
+        private Flight(UUID unit, ChunkPos chunk, BlockPos home) {
             this.unit = unit;
+            this.home = home;
             this.chunk = chunk;
         }
 
@@ -53,6 +57,8 @@ public final class SurveyJob {
     private final List<ChunkPos> left;
     private final List<Flight> flights = new ArrayList<>();
     private int count;
+    /** The ports of the player as they were when the chunks were last looked through, or -1. */
+    int ports = -1;
 
     SurveyJob(GlobalPos port, UUID owner, @Nullable CrewChoice choice, Collection<ChunkPos> chunks) {
         this.port = port;
@@ -102,9 +108,9 @@ public final class SurveyJob {
     }
 
     /** That wright takes that chunk. */
-    Flight fly(UUID unit, ChunkPos chunk) {
+    Flight fly(UUID unit, ChunkPos chunk, BlockPos home) {
         left.remove(chunk);
-        Flight flight = new Flight(unit, chunk);
+        Flight flight = new Flight(unit, chunk, home.immutable());
         flights.add(flight);
         return flight;
     }
@@ -114,7 +120,18 @@ public final class SurveyJob {
         if (flights.remove(flight)) {
             left.add(flight.chunk);
             sort();
+            ports = -1;
         }
+    }
+
+    /** Leaves out the chunks that need not be looked over any more. */
+    boolean drop(java.util.function.Predicate<ChunkPos> done) {
+        return left.removeIf(done);
+    }
+
+    /** How many wrights of that port are out. */
+    int from(BlockPos home) {
+        return (int) flights.stream().filter(flight -> flight.home.equals(home)).count();
     }
 
     void done(Flight flight) {

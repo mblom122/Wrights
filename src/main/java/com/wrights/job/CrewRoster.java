@@ -537,10 +537,11 @@ public final class CrewRoster {
         return WrightFlights.isReturning(unitId) || atOtherWork(player, unitId) || onAnotherJob(player, library, jobId, unitId);
     }
 
-    /** Whether it is out looking for ore or carrying between chests. No job takes it from that, but the player may by hand. */
+    /** Whether it is out looking for ore, carrying between chests or on its way from a far port. No job takes it from that, but the player may by hand. */
     static boolean atOtherWork(ServerPlayer player, UUID unitId) {
         return com.wrights.ore.SurveyFleet.out(player.getServer(), unitId)
-                || com.wrights.logistics.Reservation.flying(com.wrights.logistics.StorageLedger.get(player.getServer()).trips(), unitId);
+                || com.wrights.logistics.Reservation.flying(com.wrights.logistics.StorageLedger.get(player.getServer()).trips(), unitId)
+                || FarWrights.travels(player.getServer(), unitId);
     }
 
     /**
@@ -659,8 +660,17 @@ public final class CrewRoster {
      */
     static boolean canJoin(ServerPlayer player, ServerLevel level, BuildJob job, WrightHomes.FreeWright wright, Owed owed, CrewHomes homes) {
         CrewWhy.Stop stop = level == null ? CrewWhy.Stop.PORT_WORLD : homeStop(player, level, job, wright.homePort());
+        if (stop == null && staysAway(player, level, job, wright.homePort(), wright.unit().id())) {
+            return false;
+        }
         return stop == null && canPay(player, level, job, wright.homePort(), owed)
                 || (stop == null || stop == CrewWhy.Stop.STORAGE) && homes.helps(wright.unit(), wright.homePort());
+    }
+
+    /** Whether it is set to stay at its port, and the work is where only other ports reach. */
+    static boolean staysAway(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home, UUID wright) {
+        BlockPos[] box = JobManager.jobBox(job);
+        return WrightHomes.keptFrom(level, player.getUUID(), home, wright, box[0], box[1]);
     }
 
     /** What keeps every wright from {@code home} off a queued job, or null. {@link CrewWhy} tells the player about it. */
@@ -675,7 +685,7 @@ public final class CrewRoster {
         if (!coversJob(player, job, home)) {
             return home == null ? CrewWhy.Stop.PLAYER_FAR : CrewWhy.Stop.PORT_FAR;
         }
-        return JobSupply.portReady(level, player, job, home) && !job.portWaits.containsKey(home) ? null : CrewWhy.Stop.STORAGE;
+        return JobSupply.portReady(level, player, job, home) && !DropRoom.full(level, job, home) ? null : CrewWhy.Stop.STORAGE;
     }
 
     /** Whether a wright from {@code home} has something to go on with. */
@@ -807,6 +817,7 @@ public final class CrewRoster {
                 }
                 library.setDirty();
             }
+            FarWrights.forJob(player, library, job, level);
             return;
         }
         boolean launched = job.hasCrew()
@@ -1226,7 +1237,7 @@ public final class CrewRoster {
         if (others.isEmpty()) {
             return others;
         }
-        // A standing order picks from its own port by itself.
+        // A standing order picks from its own network by itself.
         boolean byHand = job.crewChoice() != null && !com.wrights.ore.OreOrders.fills(player.getServer(), job.id());
         return others.stream().filter(wright -> wish.allows(wright) && !job.picked().contains(wright) && !(byHand && job.crewChoice().first(wright)))
                 .collect(java.util.stream.Collectors.toSet());
@@ -1271,15 +1282,18 @@ public final class CrewRoster {
 
     /**
      * Gives a new job what the player just answered about who goes. True when it has to wait in the queue, also when they
-     * do not use the queue, because only some may go and none of them can now, or because those at home are without power.
+     * do not use the queue, because only some may go and none of them can now, because those at home are without power, or
+     * because somebody has to come from a port that sleeps.
      */
     static boolean settleChoice(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         com.wrights.crew.CrewChoice answer = com.wrights.crew.CrewBook.get(player.getServer()).takeAnswer(player, typeOf(library, job));
         if (answer != null) {
             job.setCrewChoice(answer);
         }
+        BlockPos[] box = JobManager.jobBox(job);
         return !JobManager.instant(player) && freeUnits(player, library, job, 1).isEmpty()
-                && (choiceFor(player, library, job).works() == com.wrights.crew.CrewChoice.Mode.ONLY || !atHome(player, library, job).isEmpty());
+                && (choiceFor(player, library, job).works() == com.wrights.crew.CrewChoice.Mode.ONLY || !atHome(player, library, job).isEmpty()
+                        || FarWrights.any(player, player.getServer().getLevel(job.dimension()), box[0], box[1]));
     }
 
     /** Why nobody comes, and what the player can do. Null when someone is on it or can go now, and when the job itself says what it lacks. */
@@ -1287,6 +1301,10 @@ public final class CrewRoster {
     public static Component waitingText(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (job.waitKind() == BuildJob.WAIT_ADVENTURE) {
             return null;
+        }
+        Component far = job.queued() && !job.paused() && !job.hasCrew() ? FarWrights.says(player, job.id()) : null;
+        if (far != null) {
+            return far;
         }
         CrewWhy.Why why = CrewWhy.of(player, library, job);
         if (why == null && job.waitKind() == BuildJob.WAIT_ITEMS && !job.hands().isEmpty()) {
@@ -1785,7 +1803,7 @@ public final class CrewRoster {
         ServerLevel level = player.getServer().getLevel(dimension);
         WrightHomes.Reach reach = WrightHomes.reach(player, level, site, id -> true);
         int owned = (reach.playerNear() ? reach.personal() : 0) + reach.portWrights();
-        if (owned > 0) {
+        if (owned > 0 || FarWrights.any(player, level, site, site)) {
             return true;
         }
         if (reach.ports() > 0 && reach.personal() == 0) {
@@ -1852,6 +1870,9 @@ public final class CrewRoster {
                 homes.add(unit.homePort());
             }
             return supplyBlocker(homes, home -> JobSupply.portReady(level, player, job, home));
+        }
+        if (FarWrights.any(player, level, box[0], box[1])) {
+            return null;
         }
         boolean wearing = !Wrightports.worn(player).isEmpty();
         if (!wearing && player.getInventory().hasAnyMatching(stack -> stack.getItem() instanceof com.wrights.item.PersonalWrightportItem)) {

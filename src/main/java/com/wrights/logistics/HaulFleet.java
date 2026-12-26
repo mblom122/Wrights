@@ -20,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.PortWake;
+import com.wrights.drone.PortalTrip;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
@@ -116,6 +118,9 @@ public final class HaulFleet {
             return;
         }
         GlobalPos chest = trip.phase() == HaulTrip.Phase.TO_TARGET ? trip.target() : trip.source();
+        if (trip.phase() == HaulTrip.Phase.TO_TARGET && !trip.cargo().isEmpty() && !level.isPositionEntityTicking(chest.pos()) && asleep(ledger, level, port, trip, drone)) {
+            return;
+        }
         if (!ChestSpots.loaded(level, chest.pos())) {
             // Never into a chunk that is not loaded: the chest counts as gone.
             arrived(server, ledger, level, port, trip, drone);
@@ -133,6 +138,34 @@ public final class HaulFleet {
             return;
         }
         arrived(server, ledger, level, port, trip, drone);
+    }
+
+    /**
+     * A chest in a chunk where nothing runs. The wright cannot fly there, so it waits where it is for as long as the way there and
+     * back takes. Then the chunk is woken for a moment and the chest is filled.
+     *
+     * @return whether it still waits
+     */
+    private static boolean asleep(StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip, DroneEntity drone) {
+        BlockPos chest = trip.target().pos();
+        ChestTag tag = ledger.tag(trip.target());
+        if (tag == null || !NetStock.wakes(tag) || !PortWake.may(level, port.owner(), chest)) {
+            return false;
+        }
+        long now = level.getGameTime();
+        if (trip.farUntil == 0) {
+            trip.farUntil = now + 2L * PortalTrip.flight(Math.sqrt(drone.distanceToSqr(Vec3.atCenterOf(chest))), drone.rotor());
+        }
+        if (now < trip.farUntil) {
+            return true;
+        }
+        PortWake.Answer answer = PortWake.ask(level, port.owner(), chest);
+        boolean waits = answer == PortWake.Answer.LOADING || answer == PortWake.Answer.IN_LINE;
+        if (waits && PortWake.waited(level, chest) > NetStock.WAIT_TICKS) {
+            PortWake.giveUp(level, chest);
+            return false;
+        }
+        return waits;
     }
 
     /** Whether the way to there is too long to fly, or goes through chunks where nothing moves. */
@@ -172,7 +205,9 @@ public final class HaulFleet {
         trip.entityId(drone.getUUID());
         level.addFreshEntity(drone);
         GlobalPos first = trip.phase() == HaulTrip.Phase.TO_TARGET ? trip.target() : trip.source();
-        drone.departFromBlock(trip.port().pos(), Vec3.atCenterOf(first.pos()).add(0.0D, HOVER, 0.0D), 0, 1);
+        // Where nothing runs it would be lost, so then it waits over its port.
+        BlockPos to = level.isPositionEntityTicking(first.pos()) ? first.pos() : trip.port().pos().above(2);
+        drone.departFromBlock(trip.port().pos(), Vec3.atCenterOf(to).add(0.0D, HOVER, 0.0D), 0, 1);
         show(trip, drone);
     }
 

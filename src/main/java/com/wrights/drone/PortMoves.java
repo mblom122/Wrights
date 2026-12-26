@@ -57,6 +57,24 @@ public final class PortMoves {
         return network(level, owner, port);
     }
 
+    /** The ports that port works with whose wrights can be sent out now, itself first and then the nearest. */
+    public static List<WrightportBlockEntity> awake(ServerLevel level, UUID owner, BlockPos port) {
+        return network(level, owner, port).stream().sorted(Comparator.comparingDouble(port::distSqr)).filter(pos -> runs(level, pos)).map(pos -> port(level, owner, pos)).filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * Whether things run in the chunk of that place, or will as soon as the chunks beside it are there. Not at the edge of what is
+     * loaded, and not in a chunk that was only woken for a moment.
+     */
+    public static boolean runs(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().chunkMap.getDistanceManager().inEntityTickingRange(net.minecraft.world.level.ChunkPos.asLong(pos));
+    }
+
+    /** Whether a wright can leave from there for a job: its chunk is loaded, and not only because it was woken for a moment. At the edge of what is loaded it flies instead of taking the portal. */
+    public static boolean sends(ServerLevel level, BlockPos pos) {
+        return PortWake.here(level, pos) && (!PortWake.woken(level, pos) || runs(level, pos));
+    }
+
     /** Whether that port, or one it works with, covers any part of the area. Also counts ports in chunks that are not loaded. */
     public static boolean covers(ServerLevel level, UUID owner, BlockPos port, BlockPos min, BlockPos max) {
         return WrightHomes.portCoversArea(level.dimension(), port, level.dimension(), min, max) || covers(level, network(level, owner, port), min, max);
@@ -70,10 +88,16 @@ public final class PortMoves {
         return WrightLedger.get(level.getServer()).networks(owner, level.dimension()).network(port);
     }
 
-    /** The loaded ports of the player's whose wrights may work in that area, the nearest first. */
+    /** The ports of the player's whose wrights may work in that area and can leave now, the nearest first. */
     static List<WrightportBlockEntity> reaching(ServerLevel level, UUID owner, BlockPos min, BlockPos max) {
         return WrightLedger.get(level.getServer()).networks(owner, level.dimension()).networks().stream().filter(network -> covers(level, network, min, max))
-                .flatMap(List::stream).sorted(Comparator.comparingDouble(pos -> away(pos, min, max))).map(pos -> port(level, owner, pos)).filter(Objects::nonNull).toList();
+                .flatMap(List::stream).filter(pos -> sends(level, pos)).sorted(Comparator.comparingDouble(pos -> away(pos, min, max))).map(pos -> port(level, owner, pos)).filter(Objects::nonNull).toList();
+    }
+
+    /** The ports of the player's whose wrights may work in that area, but that are in chunks that are not loaded. The nearest first. */
+    public static List<BlockPos> asleep(ServerLevel level, UUID owner, BlockPos min, BlockPos max) {
+        return WrightLedger.get(level.getServer()).networks(owner, level.dimension()).networks().stream().filter(network -> covers(level, network, min, max))
+                .flatMap(List::stream).filter(pos -> !sends(level, pos)).sorted(Comparator.comparingDouble(pos -> away(pos, min, max))).toList();
     }
 
     /** The square of how far that port is from the nearest part of the area. */

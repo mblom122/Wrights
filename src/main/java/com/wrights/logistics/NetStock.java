@@ -14,12 +14,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
 import com.wrights.WrightsConfig;
+import com.wrights.drone.PortWake;
 
 /**
  * A storage net as a job sees it: what a build may take, and where what a wright digs up is put.
  * Both happen at once, without a flight, and both open the real chests, never the index.
  */
 public final class NetStock {
+    /** So long something waits for a chest that is being woken. Then it goes to the next one. */
+    static final int WAIT_TICKS = 200;
+
     private NetStock() {
     }
 
@@ -108,12 +112,68 @@ public final class NetStock {
     /** Whether a storage chest that takes this is in a chunk that is not loaded, and had room for it or has not been looked at. */
     static boolean awayWithRoom(MinecraftServer server, StorageNet net, ItemStack stack) {
         for (ChestTag chest : net.withRole(ChestRole.STORAGE)) {
-            StorageIndex.Entry seen = StorageIndex.of(chest.pos());
-            if (WrightsConfig.chestSorting() && away(server, chest) && chest.filter().matches(stack) && (seen.slots() == 0 || seen.room(stack.getItem()) > 0L)) {
+            if (WrightsConfig.chestSorting() && away(server, chest) && chest.filter().matches(stack) && mayHold(chest, stack)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The chunk of a storage chest can be woken by itself. Not for a double chest that lies in two chunks. */
+    static boolean wakes(ChestTag chest) {
+        return chest.role() == ChestRole.STORAGE && (chest.other() == null || new net.minecraft.world.level.ChunkPos(chest.other()).equals(new net.minecraft.world.level.ChunkPos(chest.pos().pos())));
+    }
+
+    /**
+     * Whether what is brought has to wait for a storage chest in a chunk that is not loaded. Such a chest is asked for when it is
+     * to be filled before every other one that takes the item and has room. It is not waited for long: then the next one is used.
+     */
+    public static boolean waits(MinecraftServer server, @Nullable java.util.UUID owner, StorageNet net, List<ItemStack> stacks) {
+        if (!WrightsConfig.chestSorting() || !PortWake.may(server, owner)) {
+            return false;
+        }
+        StorageLedger ledger = StorageLedger.get(server);
+        List<ChestTag> asleep = new ArrayList<>();
+        List<ChestTag> awake = new ArrayList<>();
+        for (ChestTag chest : net.withRole(ChestRole.STORAGE)) {
+            ServerLevel level = server.getLevel(chest.pos().dimension());
+            if (level == null || stacks.stream().noneMatch(chest.filter()::matches)) {
+                continue;
+            }
+            if (PortWake.here(level, chest.pos().pos())) {
+                awake.add(chest);
+                if (PortWake.use(level, chest.pos().pos()) && !StorageIndex.of(chest.pos()).reachable()) {
+                    // Just woken. If it is full it is not woken again for nothing.
+                    StorageIndex.look(server, ledger, chest.pos());
+                }
+            } else if (wakes(chest) && PortWake.may(level, owner, chest.pos().pos())) {
+                asleep.add(chest);
+            }
+        }
+        for (ItemStack stack : asleep.isEmpty() ? List.<ItemStack>of() : stacks) {
+            int most = awake.stream().filter(chest -> chest.filter().matches(stack) && !StorageIndex.full(server, ledger, chest.pos(), stack))
+                    .mapToInt(ChestTag::priority).max().orElse(Integer.MIN_VALUE);
+            ChestTag first = stack.isEmpty() ? null : asleep.stream().filter(chest -> (chest.priority() > most || most == Integer.MIN_VALUE) && chest.filter().matches(stack) && mayHold(chest, stack))
+                    .min(Comparator.comparingInt(ChestTag::priority).reversed().thenComparingDouble(chest -> away(net, chest))).orElse(null);
+            if (first == null) {
+                continue;
+            }
+            ServerLevel level = server.getLevel(first.pos().dimension());
+            PortWake.Answer answer = PortWake.ask(level, owner, first.pos().pos());
+            if (answer == PortWake.Answer.LOADING || answer == PortWake.Answer.IN_LINE) {
+                if (PortWake.waited(level, first.pos().pos()) <= WAIT_TICKS) {
+                    return true;
+                }
+                PortWake.giveUp(level, first.pos().pos());
+            }
+        }
+        return false;
+    }
+
+    /** It had room when it was last looked at, or nobody has looked yet. */
+    static boolean mayHold(ChestTag chest, ItemStack stack) {
+        StorageIndex.Entry seen = StorageIndex.of(chest.pos());
+        return seen.slots() == 0 || seen.room(stack.getItem()) > 0L;
     }
 
     private static boolean stands(ChestTag chest, @Nullable GlobalPos pos) {
