@@ -1299,10 +1299,13 @@ public final class WrightsGameTestsDig {
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void blocksThatWereGoneAreTold(GameTestHelper helper) {
         var site = wall(helper);
+        boolean[] taken = {false};
         site.run(() -> {
             var left = standing(site);
-            if (!site.job.finished() && left.size() == 1) {
-                site.level.setBlockAndUpdate(left.getFirst(), Blocks.AIR.defaultBlockState());
+            // Not the very last one: the last two can break in the same tick.
+            if (!site.job.finished() && !taken[0] && left.size() < 10) {
+                taken[0] = true;
+                site.level.setBlockAndUpdate(left.getLast(), Blocks.AIR.defaultBlockState());
             } else if (site.job.finished()) {
                 site.check(site.job.placed() == 29 && site.got(Items.COBBLESTONE) == 29, "Mined " + site.job.placed() + ", got " + site.got(Items.COBBLESTONE));
                 String told = JobManager.minedDetail(site.job).toString();

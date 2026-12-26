@@ -277,7 +277,8 @@ public final class WrightsGameTestsPortal {
                 level.setBlockAndUpdate(port.above(), Blocks.AIR.defaultBlockState());
                 level.setBlockAndUpdate(port.above(2), (stages[at[0]] == null ? Blocks.STONE : Blocks.AIR).defaultBlockState());
                 flyer[0] = new DroneEntity(com.wrights.entity.ModEntities.DRONE.get(), level);
-                flyer[0].setPos(port.getX() + 2.5D, port.getY() + 1.0D, port.getZ() + 0.5D);
+                // On the side that lies in the same chunk: the one beside it can be asleep, and there it hangs still.
+                flyer[0].setPos(port.getX() + ((port.getX() & 15) < 13 ? 2.5D : -1.5D), port.getY() + 1.0D, port.getZ() + 0.5D);
                 level.addFreshEntity(flyer[0]);
                 flyer[0].flyHome(player, 0, 1, port);
                 return;

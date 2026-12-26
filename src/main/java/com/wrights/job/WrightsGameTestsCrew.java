@@ -85,6 +85,12 @@ public final class WrightsGameTestsCrew {
             book.choose(player.getUUID(), type, new CrewChoice(mode, Set.of(chosen), Set.of(), false));
         }
 
+        /** What stands over the two ports, where the wrights go out. */
+        String above() {
+            BlockPos at = first.south(8);
+            return "over the ports: " + level.getBlockState(at.above(2)) + " and " + level.getBlockState(at.west(4).above(2)) + ", at " + at + " in " + level.getBlockState(at.west(4));
+        }
+
         /** Another port of the same player, ready with a chest and two wrights. */
         WrightportBlockEntity second() {
             BlockPos at = first.south(8).west(4);
@@ -550,7 +556,7 @@ public final class WrightsGameTestsCrew {
     public static void theBestJoinsWhenItHasPower(GameTestHelper helper) {
         Site site = apexAndVector(helper, 0);
         BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 0, DigMode.KEEP, true);
-        site.check(names(site, job).equals(List.of("Vector")), "First: " + names(site, job));
+        site.check(names(site, job).equals(List.of("Vector")), "First: " + names(site, job) + ", " + site.above());
         site.check(CrewRoster.handOver(site.player, site.library, job, List.of(site.wright(0)), List.of(site.port.getBlockPos()), null, 4).isEmpty(), "It flies on from another job without power");
         int[] ticks = new int[1];
         helper.succeedWhen(() -> {
