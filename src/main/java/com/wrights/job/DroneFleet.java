@@ -862,7 +862,7 @@ public final class DroneFleet {
             return false;
         }
         Owed owed = owedLately(level, schematic, job);
-        if (owed.idle() || owed.items.isEmpty()) {
+        if (owed.items.isEmpty() && (owed.open || owed.pending || owed.far.isEmpty())) {
             return false;
         }
         CrewHomes homes = new CrewHomes(player, level, job);
@@ -967,7 +967,12 @@ public final class DroneFleet {
                 continue;
             }
             if (!level.isLoaded(job.min().offset(entry.x(), entry.y(), entry.z()))) {
-                owed.open = true;
+                Item block = job.mining() || entry.secondary() ? null : BlockFilters.payment(entry.state());
+                if (block == null) {
+                    owed.open = true;
+                } else if (owed.far.size() < 64 && !owed.far.contains(block)) {
+                    owed.far.add(block);
+                }
                 continue;
             }
             Falling hold = WorkPicker.falling(level, schematic, job, entry);
@@ -1010,6 +1015,8 @@ public final class DroneFleet {
         boolean open;
         boolean pending;
         final List<Item> items = new ArrayList<>();
+        /** For places in chunks that are not loaded. Without any of these a wright would come, find that out and leave again, every tick. */
+        final List<Item> far = new ArrayList<>();
         /** What {@link #allows} said about each home in this look. */
         private final java.util.Map<BlockPos, Boolean> asked = new java.util.HashMap<>();
 
@@ -1029,7 +1036,7 @@ public final class DroneFleet {
         }
 
         boolean idle() {
-            return !open && !pending && items.isEmpty();
+            return !open && !pending && items.isEmpty() && far.isEmpty();
         }
 
         boolean allows(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home) {
@@ -1048,7 +1055,15 @@ public final class DroneFleet {
                 // Still owes materials — do not relaunch just because some unpaid/open cells remain.
                 return false;
             }
-            return open || pending;
+            if (open || pending) {
+                return true;
+            }
+            for (Item item : far) {
+                if (JobSupply.hasItem(player, level, job, hand, item)) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

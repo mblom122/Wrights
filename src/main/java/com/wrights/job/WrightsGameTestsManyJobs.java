@@ -265,4 +265,24 @@ public final class WrightsGameTestsManyJobs {
             }
         });
     }
+
+    /** Nobody can see what stands in chunks that are not loaded, but the blocks for them are known to be missing. */
+    @GameTest(template = "test_empty")
+    public static void aBuildInUnloadedChunksWaitsForItsBlocks(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BlockPos away = site.first.east(4000);
+        helper.assertTrue(!site.level.isLoaded(away), "The chunk is loaded");
+        Schematic plan = site.library().schematic(site.job.schematicId()).orElseThrow();
+        BuildJob far = BuildJob.paste(site.player.getUUID(), site.player.getUUID(), site.level.dimension(), away, plan.id(), 2);
+        DroneFleet.Owed owed = DroneFleet.owed(site.level, plan, far);
+        BlockPos home = site.port.getBlockPos();
+        helper.assertTrue(!owed.idle() && !owed.allows(site.player, site.level, far, home), "A wright would leave without any stone");
+        site.barrel.setItem(0, new ItemStack(Items.STONE, 1));
+        helper.assertTrue(owed.allows(site.player, site.level, far, home), "With stone it does not leave");
+        far.setMining(true);
+        site.barrel.setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(DroneFleet.owed(site.level, plan, far).allows(site.player, site.level, far, home), "Digging needs no stone");
+        site.library().removeJob(site.job);
+        helper.succeed();
+    }
 }
