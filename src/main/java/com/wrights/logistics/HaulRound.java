@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +24,8 @@ import net.minecraft.world.item.Items;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.PortWake;
+import com.wrights.crew.CrewChoice;
+import com.wrights.drone.WrightLedger;
 
 /**
  * One look at what there is to carry in a net. What has been found out about a chest or an item is kept for the rest of
@@ -65,6 +68,12 @@ final class HaulRound {
     /** Storage chests in chunks where nothing runs that may be woken, the highest priority first. */
     @Nullable
     private List<ChestTag> asleep;
+    @Nullable
+    private Set<GlobalPos> reach;
+    @Nullable
+    private List<HaulRoute> routes;
+    /** What {@link HaulRoutes} has found out about routes that go in a circle, by item. */
+    final Map<Item, Map<UUID, String>> circles = new HashMap<>();
 
     HaulRound(StorageLedger ledger, ServerLevel level, StorageNet net) {
         this(ledger, level, net, ledger.trips());
@@ -115,14 +124,54 @@ final class HaulRound {
         return found;
     }
 
-    /** The next haul for a wright that carries {@code carry} items. Null when there is nothing to do. */
+    /** Whether the chest is one of the net's, wherever it stands and whether it can be reached or not. */
+    boolean in(ChestTag chest) {
+        if (reach == null) {
+            reach = new HashSet<>();
+            net.chests().forEach(each -> reach.add(each.pos()));
+        }
+        return reach.contains(chest.pos());
+    }
+
+    /** The routes of the port's owner whose ends are both in this net, in the order they are tried. Paused ones too. */
+    List<HaulRoute> routes() {
+        if (routes == null) {
+            UUID owner = home == null ? null : WrightLedger.get(level.getServer()).owner(home.dimension(), home.pos());
+            routes = ledger.routes().routes(owner).stream().filter(route -> end(route.to(), owner) && (route.from() == null || end(route.from(), owner))).toList();
+        }
+        return routes;
+    }
+
+    private boolean end(GlobalPos pos, UUID owner) {
+        ChestTag chest = ledger.tag(pos);
+        return chest != null && chest.ownedBy(owner) && in(chest);
+    }
+
+    /** Who there is to send. */
+    interface Crew {
+        /** How much the first of them who may go carries, or 0 when nobody may. {@code route} is null for what goes on by itself. */
+        int carry(CrewChoice who, @Nullable HaulRoute route);
+    }
+
+    private RouteBook.Rule rule(HaulKind kind) {
+        return ledger.routes().rule(level.getServer(), home, kind);
+    }
+
+    /** The next haul for a wright that carries {@code carry} items, whoever it is. Null when there is nothing to do. */
     @Nullable
     HaulPlanner.Move next(int carry) {
+        return next((who, route) -> carry);
+    }
+
+    /** The next haul for one of the crew. Null when there is nothing to do that one of them may do. */
+    @Nullable
+    HaulPlanner.Move next(Crew crew) {
+        int carry = crew.carry(CrewChoice.EVERYONE, null);
         // What waits at the port because no chest took it goes first of all, and while a kind waits there no
         // other haul of that kind starts: it cannot pile up.
         for (Item item : waiting) {
             int there = ledger.heldCount(home, item) - book.taken(home, item);
-            HaulPlanner.Target target = there <= 0 ? null : target(item, Set.of(), null, home, false);
+            HaulPlanner.Target target = there <= 0 || carry <= 0 ? null : target(item, Set.of(), null, home, false);
             if (target != null) {
                 UUID owner = level.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port ? port.owner() : null;
                 return new HaulPlanner.Move(HeldCargo.tag(home, owner), target.chest(), item, Math.min(Math.min(there, target.room()), carry));
@@ -131,12 +180,29 @@ final class HaulRound {
         if (!waiting.isEmpty() && HeldCargo.full(ledger, home)) {
             return null;
         }
-        HaulPlanner.Move move = request();
-        move = move != null ? move : dump();
+        HaulPlanner.Move move = turn(HaulKind.REQUEST, crew, most -> request());
+        // The player's own routes, from the top.
+        move = move != null ? move : HaulRoutes.next(this, crew);
+        move = move != null ? move : turn(HaulKind.DUMP, crew, most -> dump(crew));
         // Then the machines: what they have made is carried out before more is put in.
-        move = move != null ? move : MachineFeed.fetch(this, carry);
-        move = move != null ? move : MachineFeed.feed(this);
-        return move == null ? null : new HaulPlanner.Move(move.source(), move.target(), move.item(), Math.min(move.count(), carry));
+        return move != null ? move : turn(HaulKind.MACHINE, crew, most -> {
+            HaulPlanner.Move made = MachineFeed.fetch(this, most);
+            return made != null ? made : MachineFeed.feed(this);
+        });
+    }
+
+    /** One kind of what goes on by itself, unless the player has paused it or nobody they let do it is free. */
+    @Nullable
+    private HaulPlanner.Move turn(HaulKind kind, Crew crew, java.util.function.IntFunction<HaulPlanner.Move> look) {
+        RouteBook.Rule rule = rule(kind);
+        int carry = rule.paused() ? 0 : crew.carry(rule.who(), null);
+        HaulPlanner.Move move = carry <= 0 ? null : look.apply(carry);
+        if (move == null) {
+            return null;
+        }
+        // Set already when a Dump chest is emptied into a Request chest, which those who fill Request chests do.
+        CrewChoice who = move.who().equals(CrewChoice.EVERYONE) ? rule.who() : move.who();
+        return new HaulPlanner.Move(move.source(), move.target(), move.item(), Math.min(move.count(), who == rule.who() ? carry : crew.carry(who, null)), null, who);
     }
 
     /** A request that is short comes first, and may also be filled from storage and supply. */
@@ -179,7 +245,7 @@ final class HaulRound {
     }
 
     @Nullable
-    private HaulPlanner.Move dump() {
+    private HaulPlanner.Move dump(Crew crew) {
         for (ChestTag dump : usable(ChestRole.DUMP)) {
             for (Item item : StorageIndex.of(dump.pos()).counts().keySet()) {
                 int there = there(dump, item);
@@ -188,7 +254,10 @@ final class HaulRound {
                 }
                 HaulPlanner.Target target = target(item, Set.of(dump.pos()), dump.pos(), dump.pos(), false);
                 if (target != null) {
-                    return new HaulPlanner.Move(dump, target.chest(), item, Math.min(there, target.room()));
+                    CrewChoice who = target.chest().role() == ChestRole.REQUEST ? rule(HaulKind.REQUEST).who() : CrewChoice.EVERYONE;
+                    if (crew.carry(who, null) > 0) {
+                        return new HaulPlanner.Move(dump, target.chest(), item, Math.min(there, target.room()), null, who);
+                    }
                 }
             }
         }
@@ -221,6 +290,14 @@ final class HaulRound {
     /** Where a request's item is fetched from: a dump first, then storage, then supply. Then by priority, and the nearest. */
     @Nullable
     ChestTag source(ChestTag request, Item item) {
+        return holding().getOrDefault(item, List.of()).stream().filter(chest -> !chest.pos().equals(request.pos()) && there(chest, item) > 0)
+                .min(HaulRules.<ChestTag>order(chest -> HaulRules.sourceRank(chest.role(), true), ChestTag::priority)
+                        .thenComparingDouble(chest -> chest.pos().pos().distSqr(request.pos().pos())))
+                .orElse(null);
+    }
+
+    /** The dump, storage and supply chests, by what lies in them. */
+    Map<Item, List<ChestTag>> holding() {
         if (holding == null) {
             holding = new HashMap<>();
             for (ChestTag chest : usable()) {
@@ -229,10 +306,7 @@ final class HaulRound {
                 }
             }
         }
-        return holding.getOrDefault(item, List.of()).stream().filter(chest -> !chest.pos().equals(request.pos()) && there(chest, item) > 0)
-                .min(HaulRules.<ChestTag>order(chest -> HaulRules.sourceRank(chest.role(), true), ChestTag::priority)
-                        .thenComparingDouble(chest -> chest.pos().pos().distSqr(request.pos().pos())))
-                .orElse(null);
+        return holding;
     }
 
     /** True when the digital network of this net takes the item and already holds what lies in this chest. */
@@ -270,8 +344,12 @@ final class HaulRound {
     private List<Shelf> open() {
         if (open == null) {
             open = new ArrayList<>();
+            boolean fill = !rule(HaulKind.REQUEST).paused();
             for (ChestTag chest : usable()) {
                 Shelf shelf = new Shelf(chest, StorageIndex.of(chest.pos()));
+                if (chest.role() == ChestRole.REQUEST && !fill) {
+                    continue;
+                }
                 if (chest.role() == ChestRole.REQUEST) {
                     chest.filter().wanted().keySet().forEach(id -> asking.computeIfAbsent(BuiltInRegistries.ITEM.get(id), kind -> new ArrayList<>()).add(shelf));
                 } else if (chest.role() == ChestRole.STORAGE && shelf.held().emptySlots() > 0) {

@@ -210,6 +210,7 @@ public final class StorageIndex {
             if (ledger.tag(moved) == null) {
                 ledger.put(chest.at(moved, null));
                 ledger.portless(moved, portless);
+                ledger.routes().chestMoved(pos, moved);
                 StorageNets.halfGone(server, ledger, pos, moved);
                 return look(server, ledger, moved);
             }
@@ -236,6 +237,7 @@ public final class StorageIndex {
         ENTRIES.remove(chest.pos());
         boolean portless = ledger.portless().contains(chest.pos());
         ledger.remove(chest.pos());
+        ledger.routes().chestMoved(chest.pos(), moved);
         if (ledger.tag(moved) != null) {
             // Two tagged chests became one. The tag on the kept half stays.
             return null;

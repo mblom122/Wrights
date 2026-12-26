@@ -770,7 +770,7 @@ public final class WrightsClientState {
         if (shapeAim) {
             return 2;
         }
-        if (bindSupply || bindPort != null) {
+        if (bindSupply || portChestAim()) {
             return 3;
         }
         if (exchangeAim) {
@@ -834,12 +834,13 @@ public final class WrightsClientState {
     /** Leave wrightport Bind Chest aim (tool switch, cancel, or finished bind). */
     public static void clearPortChestAim() {
         bindPort = null;
+        RouteAim.stop();
     }
 
     /** Restore Mirror / Shape / Exchange / Bind inventory after Build mode comes back. */
     public static void applyLastBuildTool() {
         // Port-chest bind is exclusive — do not restore Place/Shape over it after Bind Chest.
-        if (bindPort != null) {
+        if (portChestAim()) {
             return;
         }
         clearBuildAims();
@@ -887,6 +888,7 @@ public final class WrightsClientState {
         MineTool.stop();
         HarvestList.reset();
         OreOrdersPage.reset();
+        LogisticsPage.reset();
         ZoneGlow.clear();
         CarryTool.forget();
         OreMap.clear();
@@ -1100,7 +1102,7 @@ public final class WrightsClientState {
         if (mode == Mode.CAPTURE) {
             return ResearchNode.BLUEPRINTS;
         }
-        if (mode != Mode.BUILD || bindSupply || bindPort != null || placeAim) {
+        if (mode != Mode.BUILD || bindSupply || portChestAim() || placeAim) {
             return null;
         }
         return mirrorAim ? ResearchNode.MIRROR
@@ -1387,7 +1389,7 @@ public final class WrightsClientState {
     /** Whether a left-click goes one step back with the Copy tool. */
     /** Whether the blueprint or the copy in hand is held at a place, and does not follow the aim. */
     static boolean pinned() {
-        return mode == Mode.BUILD && buildId != null && !follow && anchor != null && !bindSupply && bindPort == null && !placeAim && !shapeAim && !exchangeAim
+        return mode == Mode.BUILD && buildId != null && !follow && anchor != null && !bindSupply && !portChestAim() && !placeAim && !shapeAim && !exchangeAim
                 && !(mirrorAim && WrightsClientConfig.mirrorBlocks());
     }
 
@@ -2004,6 +2006,20 @@ public final class WrightsClientState {
      * (right-click a chest inside the boundary; left-click to cancel).
      */
     public static boolean beginPortChest(BlockPos port) {
+        if (port == null) {
+            bindPort = null;
+            return false;
+        }
+        return aimAtChest(() -> bindPort = port.immutable(), Component.translatable("hud.wrights.port_chest"));
+    }
+
+    /**
+     * The controller picks a chest in the world with the next right-click, whatever tool it has.
+     *
+     * @param armed says what the chest is for
+     * @param line  what the player is to do
+     */
+    static boolean aimAtChest(Runnable armed, Component line) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return false;
@@ -2012,25 +2028,25 @@ public final class WrightsClientState {
             minecraft.player.displayClientMessage(Component.translatable("message.wrights.need_controller"), true);
             return false;
         }
-        if (port == null) {
-            bindPort = null;
-            return false;
-        }
         leaveCapture();
         clearBuildAims();
         clearShapeLookSnap();
         mode = Mode.BUILD;
-        bindPort = port.immutable();
+        armed.run();
         // Drop any armed blueprint follow so Place/Shape clicks cannot run under a Bind HUD.
         follow = false;
         styleHudTicks = STYLE_HUD_TICKS;
         styleAnnounce = true;
         updateFlags();
-        minecraft.player.displayClientMessage(Component.translatable("hud.wrights.port_chest"), true);
+        minecraft.player.displayClientMessage(line, true);
         return true;
     }
 
     public static void finishPortChest(BlockPos chest) {
+        if (RouteAim.active() && chest != null) {
+            RouteAim.click(chest);
+            return;
+        }
         if (bindPort == null || chest == null) {
             clearPortChestAim();
             return;
@@ -2040,9 +2056,9 @@ public final class WrightsClientState {
         WrightsInput.swallowUse = true;
     }
 
-    /** True while aiming a wrightport supply chest (controller Bind tool for that port). */
+    /** True while aiming a wrightport supply chest (controller Bind tool for that port), or a chest that a route goes from or to. */
     public static boolean portChestAim() {
-        return bindPort != null;
+        return bindPort != null || RouteAim.active();
     }
 
     public static void finishSupplyBind(BlockPos pos) {
@@ -2861,7 +2877,7 @@ public final class WrightsClientState {
 
     /** Use template is in hand: Build with no other tool aimed. */
     static boolean blueprintToolActive() {
-        return mode == Mode.BUILD && !bindSupply && bindPort == null
+        return mode == Mode.BUILD && !bindSupply && !portChestAim()
                 && !mirrorAim && !shapeAim && !exchangeAim && !placeAim;
     }
 

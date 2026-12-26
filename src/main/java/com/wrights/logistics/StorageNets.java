@@ -235,6 +235,10 @@ public final class StorageNets {
         data.putInt("priority", tag.priority());
         data.putString("name", tag.name());
         data.putUUID("owner", tag.owner());
+        if (StorageLedger.get(server).routes().uses(tag.pos())) {
+            // The player's own routes that end here follow the chest to where it is put down.
+            ChestTag.writePos(data, "route", tag.pos());
+        }
         // How the name is shown on the chest's front. Only what differs from the plain label is written, so data from before
         // there were labels reads as it always did and the version stays the same.
         tag.label().save(data);
@@ -288,6 +292,10 @@ public final class StorageNets {
                 role, ChestFilter.load(data.getCompound("filter")), data.getInt("priority"), data.getString("name"), false, ChestLabel.load(data),
                 data.contains("rest_rules") ? ChestFilter.load(data.getCompound("rest_rules")) : null,
                 data.contains("rest_lines") ? ChestFilter.load(data.getCompound("rest_lines")) : null));
+        GlobalPos before = ChestTag.readPos(data, "route");
+        if (before != null && ledger.tag(before) == null) {
+            ledger.routes().chestMoved(owner, before, spot);
+        }
         StorageIndex.look(server, ledger, spot);
         sync(server, owner);
         return true;
@@ -405,6 +413,7 @@ public final class StorageNets {
         GlobalPos at = GlobalPos.of(level.dimension(), port.immutable());
         ledger.setBinding(at, null);
         ledger.setStorage(at, null);
+        ledger.routes().portGone(at);
         for (ChestTag chest : ledger.net(NetKey.placed(at)).chests()) {
             if (chest.bound()) {
                 handOver(server, ledger, chest, at);

@@ -70,7 +70,7 @@ final class RoutineList {
         }
         clicks.shown(places);
         if (rows.isEmpty()) {
-            parts.wrapped(new Area(view.x() + 60, view.y() + 50, view.w() - 120, 40), none, 1F, HoloStyle.MUTED);
+            parts.wrapped(new Area(view.x() + 60, view.y() + Math.min(50, (view.h() - 40) / 2), view.w() - 120, 40), none, 1F, HoloStyle.MUTED);
             return;
         }
         int content = rows.size() * STEP - (STEP - ROW_H);

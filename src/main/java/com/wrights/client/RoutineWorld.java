@@ -23,6 +23,12 @@ interface RoutineWorld {
     @Nullable
     Component lock();
 
+    /** Why nothing can be aimed at in the world now, or null: that needs the Controller in the hand. */
+    @Nullable
+    default Component hand() {
+        return null;
+    }
+
     boolean here(String dimension);
 
     /** How far that place is and which way, or null when it is not in this world. */
@@ -43,6 +49,12 @@ interface RoutineWorld {
             @Nullable
             public Component lock() {
                 return PlanActions.carries();
+            }
+
+            @Override
+            @Nullable
+            public Component hand() {
+                return PlanActions.holds();
             }
 
             @Override

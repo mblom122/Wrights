@@ -300,7 +300,7 @@ public final class StorageBoards {
         return nets.subList(0, Math.min(StorageBoard.MAX_NETS, nets.size()));
     }
 
-    private static ResourceLocation block(MinecraftServer server, GlobalPos pos) {
+    static ResourceLocation block(MinecraftServer server, GlobalPos pos) {
         ServerLevel level = server.getLevel(pos.dimension());
         return level == null || !level.isLoaded(pos.pos()) ? UNKNOWN_BLOCK : BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos.pos()).getBlock());
     }
@@ -316,7 +316,7 @@ public final class StorageBoards {
      * The player's own tag at {@code pos}, or why they may not change it. A chest that stands where they may not use
      * blocks, as under spawn protection, is not changed either.
      */
-    private static Result mine(ServerPlayer player, GlobalPos pos) {
+    static Result mine(ServerPlayer player, GlobalPos pos) {
         Result found = owned(player, pos);
         ServerLevel level = found.ok() ? player.server.getLevel(pos.dimension()) : null;
         return level != null && level.isLoaded(pos.pos()) && !level.mayInteract(player, pos.pos()) ? Result.of(Outcome.NO_ACCESS) : found;

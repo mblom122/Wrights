@@ -19,8 +19,10 @@ import net.minecraft.world.item.Item;
 
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.crew.CrewChoice;
 import com.wrights.drone.ManageLock;
 import com.wrights.drone.Swarm;
+import com.wrights.drone.WrightLedger;
 import com.wrights.job.BuildJob;
 import com.wrights.job.WrightFlights;
 import com.wrights.ore.SurveyFleet;
@@ -36,12 +38,23 @@ import com.wrights.schematic.SchematicLibrary;
  * <p>
  * A machine comes last: what it has made is carried to storage, then it is fed from dump and storage chests.
  * <p>
+ * After the request chests come the routes the player wrote themselves, from the top: see {@link HaulRoutes}. Each kind
+ * of what goes on by itself can be paused, and has its own choice of who carries: see {@link RouteBook}.
+ * <p>
  * The owner's digital storage network, when they switched it on, counts as one more storage chest that takes
  * what its filter lets in, and a request is filled from it after every chest.
  */
 public final class HaulPlanner {
-    /** One haul worth doing. */
-    public record Move(ChestTag source, ChestTag target, Item item, int count) {
+    /**
+     * One haul worth doing.
+     *
+     * @param route the player's own route it is for, or null for what goes on by itself
+     * @param who   who may fly it, of those that carry at all
+     */
+    public record Move(ChestTag source, ChestTag target, Item item, int count, @Nullable UUID route, CrewChoice who) {
+        public Move(ChestTag source, ChestTag target, Item item, int count) {
+            this(source, target, item, count, null, CrewChoice.EVERYONE);
+        }
     }
 
     /** A chest that would take an item, and about how many. */
@@ -142,6 +155,11 @@ public final class HaulPlanner {
 
     /** A wright that is free to carry, and the port it lives in. */
     private record Free(WrightportBlockEntity port, UUID wright, boolean first, int carry) {
+        /** Whether this one may do what those are let do. One that stays in its port does a route only when an end of it is there. */
+        boolean may(MinecraftServer server, CrewChoice who, @Nullable HaulRoute route) {
+            return who.allows(wright) && (route == null || HaulRoutes.lets(server, StorageLedger.get(server), route, port, wright));
+        }
+
         double distance(GlobalPos source) {
             return port.getBlockPos().distSqr(source.pos());
         }
@@ -163,7 +181,7 @@ public final class HaulPlanner {
                     || !(level.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port)) {
                 continue;
             }
-            com.wrights.crew.CrewChoice choice = going(server, port);
+            CrewChoice choice = going(server, port);
             for (Swarm.Unit wright : idleWrights(server, book, level, port)) {
                 free.add(new Free(port, wright.id(), choice.first(wright.id()), WrightsConfig.haulCarry(wright.fabricator())));
             }
@@ -174,16 +192,19 @@ public final class HaulPlanner {
         java.util.Comparator<Free> order = java.util.Comparator.<Free, Boolean>comparing(one -> !one.first()).thenComparing(java.util.Comparator.comparingInt(Free::carry).reversed());
         // Every port here sees the same chests, so any of them can be asked for.
         GlobalPos home = GlobalPos.of(level.dimension(), free.getFirst().port().getBlockPos());
-        Move move = new HaulRound(ledger, level, PortStorage.hauls(server, ledger, home)).next(free.stream().min(order).get().carry());
+        Move move = new HaulRound(ledger, level, PortStorage.hauls(server, ledger, home)).next((who, route) -> free.stream().filter(one -> one.may(server, who, route))
+                .min(java.util.Comparator.<Free, Boolean>comparing(one -> !who.first(one.wright())).thenComparing(order)).map(Free::carry).orElse(0));
         if (move == null) {
             return false;
         }
-        free.sort(order.thenComparingDouble(one -> one.distance(move.source().pos())));
+        HaulRoute route = move.route() == null ? null : ledger.routes().route(WrightLedger.get(server).owner(home.dimension(), home.pos()), move.route());
+        free.removeIf(one -> !one.may(server, move.who(), route));
+        free.sort(java.util.Comparator.<Free, Boolean>comparing(one -> !move.who().first(one.wright())).thenComparing(order).thenComparingDouble(one -> one.distance(move.source().pos())));
         for (Free one : free) {
             int count = Math.min(move.count(), one.carry());
             if (one.port().energyStorage().canPay(WrightsConfig.haulEnergy(count))) {
                 ledger.addTrip(new HaulTrip(UUID.randomUUID(), GlobalPos.of(level.dimension(), one.port().getBlockPos()), one.wright(), move.source().pos(),
-                        move.target().pos(), move.item(), count, level.getGameTime()));
+                        move.target().pos(), move.item(), count, level.getGameTime(), move.route()));
                 return true;
             }
         }
@@ -206,8 +227,9 @@ public final class HaulPlanner {
             return null;
         }
         // The port is the one that paid for the last haul: a wright works for the port it lives in.
-        Move move = next(server, ledger, level, PortStorage.hauls(server, ledger, GlobalPos.of(level.dimension(), port.getBlockPos())),
-                WrightsConfig.haulCarry(wright.fabricator()));
+        Free one = new Free(port, wright.id(), false, WrightsConfig.haulCarry(wright.fabricator()));
+        Move move = new HaulRound(ledger, level, PortStorage.hauls(server, ledger, GlobalPos.of(level.dimension(), port.getBlockPos())))
+                .next((who, route) -> one.may(server, who, route) ? one.carry() : 0);
         return move == null || !port.energyStorage().canPay(WrightsConfig.haulEnergy(move.count())) ? null : move;
     }
 
@@ -223,8 +245,8 @@ public final class HaulPlanner {
     }
 
     /** Who of that port may carry: without the ones its owner keeps out of it and the ones that are set to other work. */
-    static com.wrights.crew.CrewChoice going(MinecraftServer server, WrightportBlockEntity port) {
-        return port.owner() == null ? com.wrights.crew.CrewChoice.EVERYONE
+    static CrewChoice going(MinecraftServer server, WrightportBlockEntity port) {
+        return port.owner() == null ? CrewChoice.EVERYONE
                 : com.wrights.crew.CrewBook.get(server).going(port.owner(), com.wrights.crew.JobType.HAUL, null);
     }
 
@@ -244,7 +266,7 @@ public final class HaulPlanner {
         return idleWrights(server, book, level, port, going(server, port));
     }
 
-    private static List<Swarm.Unit> idleWrights(MinecraftServer server, Reservation.Book book, ServerLevel level, WrightportBlockEntity port, com.wrights.crew.CrewChoice choice) {
+    private static List<Swarm.Unit> idleWrights(MinecraftServer server, Reservation.Book book, ServerLevel level, WrightportBlockEntity port, CrewChoice choice) {
         List<Swarm.Unit> idle = new ArrayList<>();
         ServerPlayer owner = port.owner() == null ? null : server.getPlayerList().getPlayer(port.owner());
         for (Swarm.Unit unit : port.swarm().units()) {

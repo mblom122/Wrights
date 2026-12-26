@@ -88,6 +88,16 @@ public final class Reservation {
             return incoming.getOrDefault(target, Map.of()).getOrDefault(item, 0);
         }
 
+        /** All that wrights are on their way to take from there, by kind. */
+        Map<Item, Integer> taken(GlobalPos source) {
+            return taken.getOrDefault(source, Map.of());
+        }
+
+        /** All that is on its way there, by kind. */
+        Map<Item, Integer> incoming(GlobalPos target) {
+            return incoming.getOrDefault(target, Map.of());
+        }
+
         boolean flying(UUID unit) {
             return flying.contains(unit);
         }

@@ -174,6 +174,36 @@ public final class MachineFeed {
         return null;
     }
 
+    /**
+     * How a machine takes an item that one of the player's own routes brings.
+     *
+     * @param takes whether its rules let the item in at all
+     * @param held  how many lie where it would be put
+     * @param room  how many more it takes now, with what is on its way counted
+     */
+    record Room(boolean takes, int held, int room) {
+        static final Room NONE = new Room(false, 0, 0);
+    }
+
+    static Room room(HaulRound round, ChestTag machine, Item item) {
+        MachineAccess.Sides sides = !machine.feeds() || round.ledger.stopped(machine.pos()) ? null : MachineAccess.at(round.level, machine.pos().pos());
+        if (sides == null) {
+            return Room.NONE;
+        }
+        ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
+        boolean burnt = fuel(machine, item);
+        ItemAccess side = burnt ? burns(stack) ? sides.fuel() : null : feed(machine, stack) && MachineAccess.makes(round.level, sides, stack) ? sides.input() : null;
+        if (side == null) {
+            return Room.NONE;
+        }
+        int held = (int) Math.min(Integer.MAX_VALUE, side.count(item));
+        if (!burnt && sides.cooks() != null && round.book.incoming(machine.pos()).keySet().stream().anyMatch(other -> other != item && !fuel(machine, other))) {
+            // A furnace works on one kind at a time, and another is on its way.
+            return new Room(true, held, 0);
+        }
+        return new Room(true, held, Math.max(0, Math.min(stack.getCount() - held, MachineAccess.takes(side, stack)) - round.book.incoming(machine.pos(), item)));
+    }
+
     /** Something the machine is fed, when what waits in it is down to half a stack or less. */
     @Nullable
     private static HaulPlanner.Move input(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, MachineAccess.Sides sides) {
@@ -291,13 +321,13 @@ public final class MachineFeed {
      * Takes what the trip was sent for out of the machine's output. Never from where things are put in, and never
      * anything the machine is fed or burns.
      */
-    static void take(ServerLevel level, ChestTag machine, HaulTrip trip) {
+    static void take(ServerLevel level, ChestTag machine, HaulTrip trip, int most) {
         MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
         if (sides == null) {
             return;
         }
         ItemAccess output = sides.output();
-        int want = trip.count();
+        int want = most;
         for (int slot = 0; slot < output.slots() && want > 0; slot++) {
             while (want > 0 && output.stack(slot).is(trip.item()) && made(level, machine, sides, output.stack(slot))) {
                 ItemStack taken = output.extract(slot, want);
@@ -314,8 +344,10 @@ public final class MachineFeed {
     /**
      * Puts what the trip carries into the machine: fuel into the fuel slot, what it is fed into the input, as far
      * as each takes it and never more than a stack of a kind. The rest stays cargo.
+     *
+     * @param most how many may lie there afterwards, for a route that keeps a number there
      */
-    static void put(ServerLevel level, ChestTag machine, HaulTrip trip) {
+    static void put(ServerLevel level, ChestTag machine, HaulTrip trip, int most) {
         MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
         StorageLedger ledger = StorageLedger.get(level.getServer());
         if (sides == null || ledger.stopped(machine.pos())) {
@@ -328,7 +360,7 @@ public final class MachineFeed {
             if (side == null) {
                 continue;
             }
-            int room = (int) Math.max(0L, stack.getMaxStackSize() - side.count(stack.getItem()));
+            int room = (int) Math.max(0L, Math.min(most, stack.getMaxStackSize()) - side.count(stack.getItem()));
             int part = Math.min(Math.min(room, stack.getCount()), MachineAccess.takes(side, stack));
             if (part > 0) {
                 // One item goes in alone and is counted: a block that says it took it and keeps nothing costs that one item, never a load.

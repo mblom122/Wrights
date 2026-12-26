@@ -64,6 +64,8 @@ public final class StorageLedger extends SavedData {
     private final Map<GlobalPos, List<ItemStack>> held = new LinkedHashMap<>();
     /** Held items this version cannot read, as they were saved: of a mod that is not there now. Written back as they are. */
     private final Map<GlobalPos, List<CompoundTag>> heldUnread = new LinkedHashMap<>();
+    /** What the player said about carrying, and their own routes. */
+    private final RouteBook routes = new RouteBook(this::setDirty);
     /** Goes up on every change, so a list made earlier can tell it is old. */
     private int version;
 
@@ -163,6 +165,7 @@ public final class StorageLedger extends SavedData {
                 }
             }
         }
+        ledger.routes.load(tag.getCompound("logistics"));
         return ledger;
     }
 
@@ -264,7 +267,13 @@ public final class StorageLedger extends SavedData {
             bound.add(entry);
         });
         tag.put("bindings", bound);
+        tag.put("logistics", routes.save());
         return tag;
+    }
+
+    /** What the player has paused, who carries, and their own routes. */
+    public RouteBook routes() {
+        return routes;
     }
 
     /** What waits at this port because no chest took it. A copy: change it with {@link #hold} and {@link #takeHeld}. */

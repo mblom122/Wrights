@@ -43,12 +43,19 @@ public final class HaulTrip {
     /** Chests this trip has already tried to deliver to. */
     private final Set<GlobalPos> tried = new HashSet<>();
     private final long started;
+    /** The player's own route it is for, or null for what goes on by itself. */
+    private final UUID route;
     /** The flying wright. Not saved: after a restart the wright leaves the port again. */
     private UUID entityId;
     /** When it is back from a chest in a chunk where nothing runs, or 0. Not saved: after a restart it goes there again. */
     long farUntil;
 
     public HaulTrip(UUID id, GlobalPos port, UUID unit, GlobalPos source, GlobalPos target, Item item, int count, long started) {
+        this(id, port, unit, source, target, item, count, started, null);
+    }
+
+    public HaulTrip(UUID id, GlobalPos port, UUID unit, GlobalPos source, GlobalPos target, Item item, int count, long started, UUID route) {
+        this.route = route;
         this.id = id;
         this.port = port;
         this.unit = unit;
@@ -123,6 +130,11 @@ public final class HaulTrip {
         return started;
     }
 
+    /** The player's own route it is for, or null. */
+    public UUID route() {
+        return route;
+    }
+
     public UUID entityId() {
         return entityId;
     }
@@ -156,6 +168,9 @@ public final class HaulTrip {
         tag.putInt("count", count);
         tag.putString("phase", phase.name());
         tag.putLong("started", started);
+        if (route != null) {
+            tag.putUUID("route", route);
+        }
         ListTag stacks = new ListTag();
         for (ItemStack stack : cargo) {
             if (!stack.isEmpty()) {
@@ -187,7 +202,7 @@ public final class HaulTrip {
             return null;
         }
         HaulTrip trip = new HaulTrip(tag.getUUID("id"), port, tag.getUUID("unit"), source, target,
-                BuiltInRegistries.ITEM.get(itemId), tag.getInt("count"), tag.getLong("started"));
+                BuiltInRegistries.ITEM.get(itemId), tag.getInt("count"), tag.getLong("started"), tag.hasUUID("route") ? tag.getUUID("route") : null);
         try {
             trip.phase = Phase.valueOf(tag.getString("phase"));
         } catch (IllegalArgumentException unknown) {

@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiPredicate;
 
 import javax.annotation.Nullable;
 
@@ -101,6 +103,17 @@ public final class StorageWaits {
             forget(pos);
             return;
         }
+        HaulKind kind = HaulKind.of(chest.role());
+        if (kind != null && ledger.routes().paused(server, chest.port(), kind)) {
+            // Told at once: the player did it, and may wonder why nothing moves.
+            SINCE.remove(pos);
+            WAITS.put(pos, new Wait(WaitReason.PAUSED, null));
+            return;
+        }
+        if (chest.role() == ChestRole.MACHINE) {
+            forget(pos);
+            return;
+        }
         long now = level.getGameTime();
         long waited = now - SINCE.computeIfAbsent(pos, at -> now);
         Wait wait = waited < WaitReason.SHORT_WAIT ? null : why(server, ledger, level, chest, entry, waited);
@@ -111,11 +124,12 @@ public final class StorageWaits {
         }
     }
 
-    /** A Dump chest that holds something, or a Request chest that is short of something. */
+    /** A Dump chest that holds something, a Request chest that is short of something, or a machine that is fed. */
     private static boolean work(StorageLedger ledger, ChestTag chest, StorageIndex.Entry entry) {
         return switch (chest.role()) {
             case DUMP -> !entry.counts().isEmpty();
             case REQUEST -> !shortOf(ledger, chest, entry).isEmpty();
+            case MACHINE -> chest.feeds() || !entry.counts().isEmpty();
             default -> false;
         };
     }
@@ -155,6 +169,78 @@ public final class StorageWaits {
         return false;
     }
 
+    /**
+     * Who there is to carry for some ports.
+     *
+     * @param loaded  one of the ports is loaded: when none is, nothing can be said
+     * @param wrights whole wrights in them, out or in
+     * @param allowed the player lets at least one of them do it
+     * @param leaves  one that may can get out of its port
+     * @param power   and its port can pay for the load
+     * @param able    the ports all that is true for
+     * @param awake   the teams they are in
+     */
+    record Crew(boolean loaded, int wrights, boolean allowed, boolean leaves, boolean power, List<WrightportBlockEntity> ports, List<WrightportBlockEntity> able,
+            List<List<GlobalPos>> awake, BiPredicate<WrightportBlockEntity, UUID> who) {
+        /** Whether one that may do it is free now. */
+        boolean idle(MinecraftServer server, StorageLedger ledger, ServerLevel level) {
+            return able.stream().anyMatch(port -> HaulPlanner.idleWrights(server, ledger, level, port).stream().anyMatch(wright -> who.test(port, wright.id())));
+        }
+
+        /** Whether there are free ones, but they are all set to other work. */
+        boolean otherWork(MinecraftServer server, StorageLedger ledger, ServerLevel level) {
+            return ports.stream().anyMatch(port -> HaulPlanner.freeAreSetToOther(server, ledger, level, port));
+        }
+    }
+
+    /**
+     * @param who  who may do it, of those that carry at all
+     * @param most the size of the load that waits: a port that can nearly pay for it sends nobody either
+     */
+    static Crew crew(MinecraftServer server, ServerLevel level, List<List<GlobalPos>> teams, BiPredicate<WrightportBlockEntity, UUID> who, int most) {
+        boolean loaded = false;
+        int wrights = 0;
+        boolean allowed = false;
+        boolean leaves = false;
+        List<WrightportBlockEntity> ports = new ArrayList<>();
+        List<WrightportBlockEntity> able = new ArrayList<>();
+        List<List<GlobalPos>> awake = new ArrayList<>();
+        for (List<GlobalPos> team : teams) {
+            boolean sends = false;
+            for (GlobalPos at : team) {
+                if (!level.isLoaded(at.pos()) || !(level.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port)) {
+                    continue;
+                }
+                loaded = true;
+                ports.add(port);
+                CrewChoice choice = HaulPlanner.going(server, port);
+                int carry = 0;
+                for (Swarm.Unit unit : port.swarm().units()) {
+                    if (unit.parts().complete()) {
+                        wrights++;
+                        carry = choice.allows(unit.id()) && who.test(port, unit.id()) ? Math.max(carry, WrightsConfig.haulCarry(unit.fabricator())) : carry;
+                    }
+                }
+                if (carry <= 0) {
+                    continue;
+                }
+                allowed = true;
+                if (!WrightHomes.canLaunch(level, at.pos())) {
+                    continue;
+                }
+                leaves = true;
+                if (port.energyStorage().canPay(WrightsConfig.haulEnergy(Math.min(carry, most)))) {
+                    sends = true;
+                    able.add(port);
+                }
+            }
+            if (sends) {
+                awake.add(team);
+            }
+        }
+        return new Crew(loaded, wrights, allowed, leaves, !able.isEmpty(), ports, able, awake, who);
+    }
+
     @Nullable
     private static Wait why(MinecraftServer server, StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry, long waited) {
         GlobalPos home = chest.port();
@@ -174,61 +260,20 @@ public final class StorageWaits {
         if (teams.isEmpty()) {
             return new Wait(WaitReason.NOT_USED, null);
         }
-        boolean loaded = false;
-        int wrights = 0;
-        boolean allowed = false;
-        boolean leaves = false;
-        boolean power = false;
-        List<WrightportBlockEntity> ports = new ArrayList<>();
-        List<WrightportBlockEntity> able = new ArrayList<>();
-        List<List<GlobalPos>> awake = new ArrayList<>();
-        int most = waiting(ledger, chest, entry);
-        for (List<GlobalPos> team : teams) {
-            boolean sends = false;
-            for (GlobalPos at : team) {
-                if (!there.isLoaded(at.pos()) || !(there.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port)) {
-                    continue;
-                }
-                loaded = true;
-                ports.add(port);
-                CrewChoice choice = HaulPlanner.going(server, port);
-                int carry = 0;
-                for (Swarm.Unit unit : port.swarm().units()) {
-                    if (unit.parts().complete()) {
-                        wrights++;
-                        carry = choice.allows(unit.id()) ? Math.max(carry, WrightsConfig.haulCarry(unit.fabricator())) : carry;
-                    }
-                }
-                if (carry <= 0) {
-                    continue;
-                }
-                allowed = true;
-                if (!WrightHomes.canLaunch(there, at.pos())) {
-                    continue;
-                }
-                leaves = true;
-                // Power for the load that waits, not for one item: a port that can nearly pay sends nobody either.
-                if (port.energyStorage().canPay(WrightsConfig.haulEnergy(Math.min(carry, most)))) {
-                    power = true;
-                    sends = true;
-                    able.add(port);
-                }
-            }
-            if (sends) {
-                awake.add(team);
-            }
-        }
-        if (!loaded) {
+        HaulKind kind = HaulKind.of(chest.role());
+        CrewChoice who = kind == null ? CrewChoice.EVERYONE : ledger.routes().rule(server, home, kind).who();
+        Crew crew = crew(server, there, teams, (port, wright) -> who.allows(wright), waiting(ledger, chest, entry));
+        if (!crew.loaded()) {
             // The ports are in chunks that are not loaded: nothing can be said of it.
             return null;
         }
-        if (allowed && !leaves) {
+        if (crew.allowed() && !crew.leaves()) {
             return new Wait(WaitReason.PORT_BLOCKED, null);
         }
         // Asked only when the simpler causes are ruled out: it reads the net.
         Wait stuck = null;
-        if (power && entry.reachable()) {
-            for (List<GlobalPos> team : awake) {
+        if (crew.power() && entry.reachable()) {
+            for (List<GlobalPos> team : crew.awake()) {
                 stuck = stuck(ledger, there, chest, entry, PortStorage.hauls(server, ledger, team.getFirst()));
                 if (stuck == null) {
                     break;
@@ -238,10 +283,10 @@ public final class StorageWaits {
         if (stuck != null && stuck.reason().namesTime()) {
             return stuck;
         }
-        boolean askable = power && entry.reachable() && stuck == null;
-        boolean idle = !askable || able.stream().anyMatch(port -> !HaulPlanner.idleWrights(server, ledger, there, port).isEmpty());
-        WaitReason reason = WaitReason.pick(true, true, wrights, allowed, power, entry.reachable(), stuck == null, chest.role() == ChestRole.REQUEST, idle, waited);
-        if ((reason == WaitReason.NOT_ALLOWED || reason == WaitReason.BUSY) && ports.stream().anyMatch(port -> HaulPlanner.freeAreSetToOther(server, ledger, there, port))) {
+        boolean askable = crew.power() && entry.reachable() && stuck == null;
+        boolean idle = !askable || crew.idle(server, ledger, there);
+        WaitReason reason = WaitReason.pick(true, true, crew.wrights(), crew.allowed(), crew.power(), entry.reachable(), stuck == null, chest.role() == ChestRole.REQUEST, idle, waited);
+        if ((reason == WaitReason.NOT_ALLOWED || reason == WaitReason.BUSY) && crew.otherWork(server, ledger, there)) {
             reason = WaitReason.OTHER_WORK;
         }
         if (reason != null && reason.namesItem()) {

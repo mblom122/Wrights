@@ -91,7 +91,8 @@ public final class BlueprintNetwork {
         // 32: Which kinds of job a wright takes.
         // 34: The menu can open the screen of a port the player carries.
         // 35: Storage has a page of its own: chests are sent with their label, counted for the front page, and the digital storage's items come in pages.
-        PayloadRegistrar registrar = event.registrar("35");
+        // 36: Routes between chests, what goes on by itself paused and who does it, and a chest that waits because of that.
+        PayloadRegistrar registrar = event.registrar("36");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -240,6 +241,19 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.JobHologram.TYPE, BlueprintPayloads.JobHologram.STREAM_CODEC, BlueprintNetwork::clientJobHologram);
         registrar.playToClient(BlueprintPayloads.JobGhostDrop.TYPE, BlueprintPayloads.JobGhostDrop.STREAM_CODEC, BlueprintNetwork::clientJobGhostDrop);
         registrar.playToClient(RoutinePayloads.HarvestZones.TYPE, RoutinePayloads.HarvestZones.STREAM_CODEC, BlueprintNetwork::clientHarvestZones);
+        registrar.playToServer(LogisticsPayloads.Ask.TYPE, LogisticsPayloads.Ask.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.LogisticsBoard.ask((ServerPlayer) context.player(), payload.port())));
+        change(registrar, LogisticsPayloads.KindSet.TYPE, LogisticsPayloads.KindSet.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            com.wrights.logistics.LogisticsBoard.kind((ServerPlayer) context.player(), payload);
+            com.wrights.logistics.LogisticsBoard.ask((ServerPlayer) context.player(), java.util.Optional.of(payload.port()));
+        }));
+        change(registrar, LogisticsPayloads.RouteSet.TYPE, LogisticsPayloads.RouteSet.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> {
+            com.wrights.logistics.LogisticsBoard.save((ServerPlayer) context.player(), payload.route());
+            com.wrights.logistics.LogisticsBoard.ask((ServerPlayer) context.player(), java.util.Optional.of(payload.route().home()));
+        }));
+        change(registrar, LogisticsPayloads.RoutesControl.TYPE, LogisticsPayloads.RoutesControl.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.wrights.logistics.LogisticsBoard.control((ServerPlayer) context.player(), payload)));
+        registrar.playToClient(LogisticsPayloads.View.TYPE, LogisticsPayloads.View.STREAM_CODEC, BlueprintNetwork::clientLogistics);
         registrar.playToClient(RoutinePayloads.OrdersView.TYPE, RoutinePayloads.OrdersView.STREAM_CODEC, BlueprintNetwork::clientOrders);
         registrar.playToClient(OrePayloads.MapView.TYPE, OrePayloads.MapView.STREAM_CODEC, BlueprintNetwork::clientOreMap);
         registrar.playToClient(OrePayloads.Sight.TYPE, OrePayloads.Sight.STREAM_CODEC, BlueprintNetwork::clientOreSight);
@@ -1132,6 +1146,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.HarvestList.accept(payload));
+    }
+
+    private static void clientLogistics(LogisticsPayloads.View payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.LogisticsPage.hear(payload));
     }
 
     private static void clientOrders(RoutinePayloads.OrdersView payload, IPayloadContext context) {

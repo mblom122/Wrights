@@ -1,0 +1,564 @@
+package com.wrights.logistics;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+import javax.annotation.Nullable;
+
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import com.wrights.block.WrightportBlockEntity;
+import com.wrights.crew.CrewBook;
+
+/**
+ * Finds out what there is to carry for the player's own routes, and when there is nothing, why.
+ * <p>
+ * A route is one more demand beside those of the chests' roles, and never stronger than they are: a chest takes only
+ * what its own rules let in, a Request chest keeps the number it asks for and is filled to it and not past it, and a
+ * machine gives only what it has made. Routes are tried from the top. One that would carry an item in a circle with
+ * those above it, or with the emptying of Dump chests, does not carry that item.
+ */
+public final class HaulRoutes {
+    /** How a route is doing. In the order the player is told of them, when different items are kept by different things. */
+    public enum State {
+        PAUSED(Tone.QUIET),
+        RUNNING(Tone.GOOD),
+        /** There is something to carry, and its turn comes. */
+        READY(Tone.QUIET),
+        FROM_GONE(Tone.PROBLEM),
+        TO_GONE(Tone.PROBLEM),
+        /** The ends are not in the storage of one and the same port. */
+        APART(Tone.PROBLEM),
+        /** No port that uses its network's storage reaches an end. */
+        NOT_USED(Tone.PROBLEM),
+        FROM_AWAY(Tone.PROBLEM),
+        TO_AWAY(Tone.PROBLEM),
+        FROM_BLOCKED(Tone.PROBLEM),
+        TO_BLOCKED(Tone.PROBLEM),
+        /** The chest took nothing a short while ago. Tells in how many minutes it is tried again. */
+        RESTS(Tone.PROBLEM),
+        /** Names the item, and the route above it. */
+        CIRCLE(Tone.PROBLEM),
+        /** The same, with the emptying of Dump chests. */
+        CIRCLE_DUMP(Tone.PROBLEM),
+        FULL(Tone.PROBLEM),
+        REFUSES(Tone.PROBLEM),
+        /** Some of the item waits at the port because no chest took it. */
+        WAITS(Tone.PROBLEM),
+        NOTHING(Tone.PROBLEM),
+        NOT_HALF(Tone.QUIET),
+        LEFT(Tone.QUIET),
+        ENOUGH(Tone.QUIET),
+        NO_WRIGHTS(Tone.PROBLEM),
+        NOT_ALLOWED(Tone.PROBLEM),
+        OTHER_WORK(Tone.PROBLEM),
+        NO_POWER(Tone.PROBLEM),
+        PORT_BLOCKED(Tone.PROBLEM),
+        BUSY(Tone.QUIET);
+
+        private final Tone tone;
+
+        State(Tone tone) {
+            this.tone = tone;
+        }
+
+        public Tone tone() {
+            return tone;
+        }
+
+        public String key() {
+            return "menu.wrights.route_state_" + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public enum Tone {
+        QUIET, GOOD, PROBLEM;
+
+        public static Tone at(int index) {
+            return index >= 0 && index < values().length ? values()[index] : QUIET;
+        }
+    }
+
+    /**
+     * What there is to do for a route.
+     *
+     * @param move   the next haul, or null
+     * @param item   the item the state is about, or null
+     * @param other  the route it would go in a circle with
+     * @param number wrights, items or minutes
+     */
+    public record Look(@Nullable HaulPlanner.Move move, State state, @Nullable Item item, String other, int number) {
+        static Look of(State state) {
+            return new Look(null, state, null, "", 0);
+        }
+
+        static Look of(State state, @Nullable Item item) {
+            return new Look(null, state, item, "", 0);
+        }
+
+        static Look of(State state, int number) {
+            return new Look(null, state, null, "", number);
+        }
+
+        /** The one of the two to tell of. */
+        Look or(@Nullable Look other) {
+            return other == null || state.ordinal() <= other.state.ordinal() ? this : other;
+        }
+    }
+
+    private HaulRoutes() {
+    }
+
+    /** Whether that wright may carry for the route. One that is set to stay in its port does so only when an end of it belongs there. */
+    static boolean lets(MinecraftServer server, StorageLedger ledger, HaulRoute route, WrightportBlockEntity port, UUID wright) {
+        if (port.owner() == null || port.getLevel() == null || !CrewBook.get(server).stays(port.owner(), wright)) {
+            return true;
+        }
+        GlobalPos at = GlobalPos.of(port.getLevel().dimension(), port.getBlockPos());
+        return belongs(ledger, route.to(), at) || belongs(ledger, route.from(), at);
+    }
+
+    private static boolean belongs(StorageLedger ledger, @Nullable GlobalPos chest, GlobalPos port) {
+        ChestTag tag = ledger.tag(chest);
+        return tag != null && (port.equals(tag.port()) || ledger.binding(port) != null && tag.standsAt(ledger.binding(port)));
+    }
+
+    /** How many wrights are on their way for the route: to fetch, or with something to bring. */
+    public static int running(StorageLedger ledger, UUID route) {
+        int running = 0;
+        for (HaulTrip trip : ledger.trips()) {
+            running += route.equals(trip.route()) && (trip.phase() == HaulTrip.Phase.TO_SOURCE || !trip.cargo().isEmpty()) ? 1 : 0;
+        }
+        return running;
+    }
+
+    /** The next haul for the player's own routes, the first of them that has something to carry and somebody to do it. */
+    @Nullable
+    static HaulPlanner.Move next(HaulRound round, HaulRound.Crew crew) {
+        for (HaulRoute route : round.routes()) {
+            if (route.paused() || route.most() > 0 && running(round.ledger, route.id()) >= route.most()) {
+                continue;
+            }
+            int carry = crew.carry(route.who(), route);
+            HaulPlanner.Move move = carry <= 0 ? null : look(round, route, carry).move();
+            if (move != null) {
+                return move;
+            }
+        }
+        return null;
+    }
+
+    /** What there is to do for the route in that net, for a wright that carries so many. The route must be one of the round's. */
+    static Look look(HaulRound round, HaulRoute route, int carry) {
+        ChestTag to = round.ledger.tag(route.to());
+        if (to == null) {
+            return Look.of(State.TO_GONE);
+        }
+        ChestTag from = route.from() == null ? null : round.ledger.tag(route.from());
+        if (from == null && route.from() != null) {
+            return Look.of(State.FROM_GONE);
+        }
+        if (from != null && !HaulPlanner.usable(round.level, from)) {
+            return Look.of(ChestSpots.loaded(round.level, from.pos().pos()) ? State.FROM_BLOCKED : State.FROM_AWAY);
+        }
+        if (!HaulPlanner.usable(round.level, to)) {
+            return Look.of(ChestSpots.loaded(round.level, to.pos().pos()) ? State.TO_BLOCKED : State.TO_AWAY);
+        }
+        if (HaulPlanner.refusing(round.level, to.pos())) {
+            return Look.of(State.RESTS, minutes(HaulPlanner.refusedLeft(round.level, to.pos())));
+        }
+        Look told = null;
+        for (Item item : kinds(round, route, from, to)) {
+            for (ChestTag source : from != null ? List.of(from) : storages(round, to, item)) {
+                Look look = part(round, route, source, to, item, carry, true);
+                if (look.move() != null) {
+                    return look;
+                }
+                told = look.or(told);
+            }
+        }
+        return told != null && told.state() != State.NOTHING ? told : lacking(round, route, to);
+    }
+
+    private static int minutes(long ticks) {
+        return (int) Math.max(1L, (ticks + 1199L) / 1200L);
+    }
+
+    /** Nothing it could carry lies where it is to come from. That is as it should be when there is enough where it goes. */
+    private static Look lacking(HaulRound round, HaulRoute route, ChestTag to) {
+        Item named = null;
+        boolean enough = route.much() == HaulRoute.Much.KEEP && !route.everything();
+        for (ChestFilter.Rule rule : route.what()) {
+            boolean lacks = route.much() != HaulRoute.Much.KEEP || route.count() - lies(round, to, line(rule)) - incoming(round, to, line(rule)) > 0;
+            enough &= !lacks;
+            named = named == null && lacks && !rule.tag() ? BuiltInRegistries.ITEM.get(rule.id()) : named;
+        }
+        return enough ? Look.of(State.ENOUGH) : Look.of(State.NOTHING, named);
+    }
+
+    /** The kinds that lie where the route comes from and that it carries. */
+    private static Set<Item> kinds(HaulRound round, HaulRoute route, @Nullable ChestTag from, ChestTag to) {
+        Set<Item> kinds = new LinkedHashSet<>();
+        if (from != null) {
+            for (Item item : from.role() == ChestRole.MACHINE ? made(round, from).keySet() : StorageIndex.of(from.pos()).counts().keySet()) {
+                if (route.carries(item)) {
+                    kinds.add(item);
+                }
+            }
+            return kinds;
+        }
+        if (!route.everything() && route.what().stream().noneMatch(ChestFilter.Rule::tag)) {
+            // Asked for by name, in the order the player wrote them. The chests are asked for each.
+            for (ChestFilter.Rule rule : route.what()) {
+                Item item = BuiltInRegistries.ITEM.get(rule.id());
+                if (item != Items.AIR) {
+                    kinds.add(item);
+                }
+            }
+            return kinds;
+        }
+        for (Item item : round.holding().keySet()) {
+            if (route.carries(item)) {
+                kinds.add(item);
+            }
+        }
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null) {
+            for (Item item : spot.kinds()) {
+                if (route.carries(item)) {
+                    kinds.add(item);
+                }
+            }
+        }
+        return kinds;
+    }
+
+    /** The Storage chests that hold the item, the highest priority first, then the nearest to where it goes. The digital storage comes last. */
+    private static List<ChestTag> storages(HaulRound round, ChestTag to, Item item) {
+        List<ChestTag> found = new ArrayList<>();
+        for (ChestTag chest : round.holding().getOrDefault(item, List.of())) {
+            if (chest.role() == ChestRole.STORAGE && !chest.pos().equals(to.pos()) && round.there(chest, item) > 0) {
+                found.add(chest);
+            }
+        }
+        found.sort(Comparator.comparingInt(ChestTag::priority).reversed().thenComparingDouble(chest -> chest.pos().pos().distSqr(to.pos().pos())));
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null && spot.count(item) > 0) {
+            found.add(spot.tag());
+        }
+        return found;
+    }
+
+    private static Map<Item, Integer> made(HaulRound round, ChestTag machine) {
+        MachineAccess.Sides sides = MachineAccess.at(round.level, machine.pos().pos());
+        return sides == null ? Map.of() : MachineFeed.made(round.level, machine, sides);
+    }
+
+    /**
+     * How many of an item a wright takes from that chest for the route, or why none.
+     *
+     * @param first true when a wright is to be sent, and false for one that is already there: it does not ask whether the flight is worth it
+     */
+    static Look part(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item, int carry, boolean first) {
+        if (round.waiting().contains(item)) {
+            return Look.of(State.WAITS, item);
+        }
+        Predicate<Item> line = line(route, item);
+        long need = Long.MAX_VALUE;
+        if (route.much() == HaulRoute.Much.KEEP) {
+            need = route.count() - lies(round, to, line) - incoming(round, to, line);
+            if (need <= 0) {
+                return Look.of(State.ENOUGH, item);
+            }
+        }
+        // What the chest it goes to takes, by its own rules.
+        long room;
+        StorageIndex.Entry held = StorageIndex.of(to.pos());
+        switch (to.role()) {
+            case MACHINE -> {
+                MachineFeed.Room machine = MachineFeed.room(round, to, item);
+                if (!machine.takes()) {
+                    return Look.of(State.REFUSES, item);
+                }
+                room = machine.room();
+                // Topped up by the load and not by the piece, as when it is fed by its own rules.
+                int worth = Math.min(carry, Math.max(1, Math.min(route.much() == HaulRoute.Much.KEEP ? route.count() : Integer.MAX_VALUE, item.getDefaultMaxStackSize()) / 2));
+                if (first && Math.min(room, need) < worth) {
+                    return Look.of(State.ENOUGH, item);
+                }
+            }
+            case REQUEST -> {
+                int wanted = to.filter().wanted(BuiltInRegistries.ITEM.getKey(item));
+                if (wanted <= 0) {
+                    return Look.of(State.REFUSES, item);
+                }
+                long shortOf = wanted - held.count(item) - round.book.incoming(to.pos(), item);
+                if (shortOf <= 0) {
+                    return Look.of(State.ENOUGH, item);
+                }
+                room = Math.min(shortOf, round.book.room(to.pos(), held, item));
+            }
+            default -> {
+                if (!takes(to, item)) {
+                    return Look.of(State.REFUSES, item);
+                }
+                room = round.book.room(to.pos(), held, item);
+            }
+        }
+        if (room <= 0) {
+            return Look.of(State.FULL, item);
+        }
+        // What may be taken from where it lies.
+        long there = there(round, from, item);
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null && from.pos().equals(spot.pos())) {
+            long now = round.level.getGameTime();
+            if (HaulPlanner.refusing(round.level, spot.pos()) || DigitalSeen.resting(to.pos(), spot.pos(), now)) {
+                return Look.of(State.RESTS, minutes(Math.max(HaulPlanner.refusedLeft(round.level, spot.pos()), DigitalSeen.restLeft(to.pos(), spot.pos(), now))));
+            }
+            if (there > 0 && DigitalSeen.sees(spot, to)) {
+                // It counts what lies in that chest already.
+                return Look.of(State.ENOUGH, item);
+            }
+        } else if (from.role() == ChestRole.REQUEST) {
+            // It keeps what it asks for.
+            there -= from.filter().wanted(BuiltInRegistries.ITEM.getKey(item));
+        } else if (from.role() == ChestRole.MACHINE && first && there > 0
+                && !MachineFeed.worth(from.pos(), item, made(round, from).getOrDefault(item, 0), carry, round.level.getGameTime())) {
+            return Look.of(State.NOTHING, item);
+        }
+        if (there <= 0) {
+            return Look.of(State.NOTHING, item);
+        }
+        if (route.much() == HaulRoute.Much.LEAVE) {
+            there = Math.min(there, total(round, route, from, to, item, line) - route.count());
+            if (there <= 0) {
+                return new Look(null, State.LEFT, item, "", route.count());
+            }
+        } else if (route.much() == HaulRoute.Much.HALF) {
+            there = Math.min(there, over(round, from, item, (int) Math.min(Integer.MAX_VALUE, there)));
+            if (there <= 0) {
+                return Look.of(State.NOT_HALF);
+            }
+        }
+        String circle = circle(round, route, item);
+        if (circle != null) {
+            return new Look(null, circle.isEmpty() ? State.CIRCLE_DUMP : State.CIRCLE, item, circle, 0);
+        }
+        int count = (int) Math.min(Math.min(there, need), Math.min(room, carry));
+        return new Look(new HaulPlanner.Move(from, to, item, count, route.id(), route.who()), State.READY, item, "", count);
+    }
+
+    /** Whether a Dump, Storage or Supply chest lets the item in when a route brings it. */
+    static boolean takes(ChestTag to, Item item) {
+        return to.role() == ChestRole.DUMP || (to.role() == ChestRole.STORAGE || to.role() == ChestRole.SUPPLY) && to.filter().matches(new ItemStack(item));
+    }
+
+    /** How many of the item lie there that no wright is on its way for. Of a machine, what it has made; of the digital storage, what it does not read in a chest. */
+    private static long there(HaulRound round, ChestTag from, Item item) {
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null && from.pos().equals(spot.pos())) {
+            long there = spot.count(item) - round.book.taken(spot.pos(), item);
+            return there <= 0 ? 0 : there - round.read(item);
+        }
+        return from.role() == ChestRole.MACHINE ? made(round, from).getOrDefault(item, 0) - round.book.taken(from.pos(), item) : round.there(from, item);
+    }
+
+    /** All the route could take of one of its lines, for what is to be left behind. From any Storage it is all of them together. */
+    private static long total(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item, Predicate<Item> line) {
+        Set<Item> kinds = new HashSet<>();
+        if (route.from() != null) {
+            kinds.addAll(from.role() == ChestRole.MACHINE ? made(round, from).keySet() : StorageIndex.of(from.pos()).counts().keySet());
+        } else {
+            kinds.addAll(round.holding().keySet());
+            if (round.digital() != null) {
+                kinds.addAll(round.digital().kinds());
+            }
+        }
+        long total = 0L;
+        for (Item kind : kinds) {
+            if (line.test(kind)) {
+                for (ChestTag source : route.from() != null ? List.of(from) : storages(round, to, kind)) {
+                    total += Math.max(0L, there(round, source, kind));
+                }
+            }
+        }
+        return total;
+    }
+
+    /**
+     * How many of the item to take so that no more than half the slots of the chest are in use, or 0 when no more than half are.
+     * A machine is over half full when what it has made fills more than half a stack.
+     */
+    private static long over(HaulRound round, ChestTag from, Item item, int there) {
+        if (from.role() == ChestRole.MACHINE) {
+            return there * 2L > item.getDefaultMaxStackSize() ? there : 0L;
+        }
+        StorageIndex.Entry held = StorageIndex.of(from.pos());
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null && from.pos().equals(spot.pos()) || held.slots() <= 0) {
+            // The digital storage has no slots to go by.
+            return 0L;
+        }
+        long over = held.slots() - held.emptySlots() - held.slots() / 2;
+        for (Map.Entry<Item, Integer> taken : round.book.taken(from.pos()).entrySet()) {
+            // Slots that wrights on their way there will empty.
+            int count = held.count(taken.getKey());
+            over -= slots(held, taken.getKey(), count) - slots(held, taken.getKey(), Math.max(0, count - taken.getValue()));
+        }
+        long used = slots(held, item, there);
+        return over <= 0 ? 0L : used <= over ? there : there - (used - over) * each(held, item);
+    }
+
+    private static long each(StorageIndex.Entry held, Item item) {
+        return (long) item.getDefaultMaxStackSize() * Math.max(1, held.stacks());
+    }
+
+    private static long slots(StorageIndex.Entry held, Item item, long count) {
+        return (count + each(held, item) - 1L) / each(held, item);
+    }
+
+    // ------------------------------------------------------------------ the lines of a route
+
+    /** The kinds that are counted together with this one: those of the same line, and the kind alone when the route carries everything. */
+    static Predicate<Item> line(HaulRoute route, Item item) {
+        for (ChestFilter.Rule rule : route.what()) {
+            Predicate<Item> line = line(rule);
+            if (line.test(item)) {
+                return line;
+            }
+        }
+        return kind -> kind == item;
+    }
+
+    private static Predicate<Item> line(ChestFilter.Rule rule) {
+        return kind -> HaulRoute.names(rule, kind);
+    }
+
+    private static long lies(HaulRound round, ChestTag to, Predicate<Item> line) {
+        long lies = 0L;
+        if (to.role() == ChestRole.MACHINE) {
+            MachineAccess.Sides sides = MachineAccess.at(round.level, to.pos().pos());
+            return sides == null ? 0L : count(sides.input(), line) + (sides.fuel() == null ? 0L : count(sides.fuel(), line));
+        }
+        for (Map.Entry<Item, Integer> held : StorageIndex.of(to.pos()).counts().entrySet()) {
+            lies += line.test(held.getKey()) ? held.getValue() : 0;
+        }
+        return lies;
+    }
+
+    /** How many of a line lie in a chest or on a side of a machine now. */
+    static long count(ItemAccess access, Predicate<Item> line) {
+        long count = 0L;
+        for (int slot = 0; slot < access.slots(); slot++) {
+            ItemStack stack = access.stack(slot);
+            count += !stack.isEmpty() && line.test(stack.getItem()) ? stack.getCount() : 0;
+        }
+        return count;
+    }
+
+    private static long incoming(HaulRound round, ChestTag to, Predicate<Item> line) {
+        long incoming = 0L;
+        for (Map.Entry<Item, Integer> coming : round.book.incoming(to.pos()).entrySet()) {
+            incoming += line.test(coming.getKey()) ? coming.getValue() : 0;
+        }
+        return incoming;
+    }
+
+    // ------------------------------------------------------------------ circles
+
+    /**
+     * The name of the route above this one that it would carry the item in a circle with, or an empty name when that is
+     * the emptying of Dump chests. Null when it goes in none. What a chest is told to keep does not count: two chests
+     * that both want the same items would else be carried between for ever.
+     */
+    @Nullable
+    private static String circle(HaulRound round, HaulRoute route, Item item) {
+        return round.circles.computeIfAbsent(item, kind -> circles(round, kind)).get(route.id());
+    }
+
+    private static Map<UUID, String> circles(HaulRound round, Item item) {
+        Map<UUID, String> blocked = new HashMap<>();
+        Set<GlobalPos> storages = new HashSet<>();
+        Set<GlobalPos> sorted = new HashSet<>();
+        for (ChestTag chest : round.net.chests()) {
+            if (chest.role() == ChestRole.STORAGE) {
+                storages.add(chest.pos());
+                if (chest.filter().matches(new ItemStack(item))) {
+                    sorted.add(chest.pos());
+                }
+            }
+        }
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null) {
+            storages.add(spot.pos());
+            if (spot.member().filter().matches(new ItemStack(item))) {
+                sorted.add(spot.pos());
+            }
+        }
+        List<HaulRoute> above = new ArrayList<>();
+        for (HaulRoute route : round.routes()) {
+            ChestTag to = round.ledger.tag(route.to());
+            ChestTag from = round.ledger.tag(route.from());
+            // A Request chest gives only what is over its number and takes only up to it, and a machine never gives what it is fed.
+            if (route.paused() || !route.carries(item) || to == null || !takes(to, item)
+                    || from != null && (from.role() == ChestRole.REQUEST || from.role() == ChestRole.MACHINE)) {
+                continue;
+            }
+            String by = back(round, route, above, storages, sorted);
+            if (by == null) {
+                above.add(route);
+            } else {
+                blocked.put(route.id(), by);
+            }
+        }
+        return blocked;
+    }
+
+    /** Whether what the route brings could come back to where it came from: the name of the first way it goes on by, or null. */
+    @Nullable
+    private static String back(HaulRound round, HaulRoute route, List<HaulRoute> above, Set<GlobalPos> storages, Set<GlobalPos> sorted) {
+        Map<GlobalPos, String> seen = new HashMap<>();
+        Deque<GlobalPos> open = new ArrayDeque<>();
+        seen.put(route.to(), "");
+        open.add(route.to());
+        while (!open.isEmpty()) {
+            GlobalPos at = open.poll();
+            boolean start = at.equals(route.to());
+            if (!start && (at.equals(route.from()) || route.from() == null && storages.contains(at))) {
+                return seen.get(at);
+            }
+            ChestTag chest = round.ledger.tag(at);
+            if (chest != null && chest.role() == ChestRole.DUMP) {
+                for (GlobalPos next : sorted) {
+                    if (seen.putIfAbsent(next, start ? "" : seen.get(at)) == null) {
+                        open.add(next);
+                    }
+                }
+            }
+            for (HaulRoute other : above) {
+                if ((at.equals(other.from()) || other.from() == null && storages.contains(at) && !at.equals(other.to()))
+                        && seen.putIfAbsent(other.to(), start || seen.get(at).isEmpty() ? other.name() : seen.get(at)) == null) {
+                    open.add(other.to());
+                }
+            }
+        }
+        return null;
+    }
+}

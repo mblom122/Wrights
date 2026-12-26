@@ -36,7 +36,9 @@ public enum WaitReason {
     /** The wrights that are free are set to other work than carrying. */
     OTHER_WORK("other_work", true),
     /** A machine that did not hold what it was given. Wrights leave it alone until it is tagged again. */
-    STOPPED("stopped", true);
+    STOPPED("stopped", true),
+    /** The player has paused this kind of carrying on the Logistics page. */
+    PAUSED("paused", false);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;

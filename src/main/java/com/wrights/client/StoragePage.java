@@ -254,6 +254,13 @@ final class StoragePage implements MenuPage {
         return heard;
     }
 
+    /** How many of each item lie in the chests of that net, as far as the server has sent it, the most first. */
+    static java.util.Map<ResourceLocation, Long> totals() {
+        java.util.Map<ResourceLocation, Long> totals = new java.util.LinkedHashMap<>();
+        PAGES.values().forEach(page -> page.forEach(total -> totals.merge(total.item(), total.count(), Long::sum)));
+        return totals;
+    }
+
     static void forget() {
         heard = null;
         PAGES.clear();

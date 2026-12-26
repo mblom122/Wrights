@@ -24,6 +24,7 @@ import com.wrights.drone.PortWake;
 import com.wrights.drone.PortalTrip;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightLedger;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
@@ -235,8 +236,14 @@ public final class HaulFleet {
                 return;
             }
             case TO_TARGET -> {
+                int had = trip.carried();
                 deliver(server, ledger, level, trip, trip.target(), true);
                 trip.tried().add(trip.target());
+                if (trip.carried() < had) {
+                    ChestTag from = ledger.tag(trip.source());
+                    ChestTag to = ledger.tag(trip.target());
+                    ledger.routes().count(server, trip, HaulKind.of(from == null ? ChestRole.STORAGE : from.role(), to == null ? ChestRole.STORAGE : to.role()));
+                }
             }
             case BACK -> {
                 deliver(server, ledger, level, trip, trip.source(), false);
@@ -272,7 +279,7 @@ public final class HaulFleet {
         chained++;
         ledger.removeTrip(trip.id());
         HaulTrip next = new HaulTrip(UUID.randomUUID(), trip.port(), trip.unit(), move.source().pos(), move.target().pos(), move.item(), move.count(),
-                level.getGameTime());
+                level.getGameTime(), move.route());
         next.entityId(drone.getUUID());
         ledger.addTrip(next);
         drone.setHaulTrip(next.id());
@@ -281,6 +288,11 @@ public final class HaulFleet {
 
     /** Takes the items out of the source chest and pays for the haul. False when there is nothing to carry. */
     private static boolean pickUp(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
+        // What the player has said since it left holds here: nothing is taken for what is paused or taken away.
+        int most = trip.route() == null ? trip.count() : routeTakes(server, ledger, level, port, trip);
+        if (most <= 0) {
+            return false;
+        }
         ChestTag source = ledger.tag(trip.source());
         ChestTag target = ledger.tag(trip.target());
         if (source != null && !PortStorage.mayUse(server, ledger, trip.port(), source) || target != null && !PortStorage.mayUse(server, ledger, trip.port(), target)) {
@@ -290,25 +302,29 @@ public final class HaulFleet {
         if (HeldCargo.from(trip)) {
             return pickUpHeld(server, ledger, level, port, trip, target);
         }
+        HaulKind kind = HaulKind.of(source == null ? ChestRole.STORAGE : source.role(), target == null ? ChestRole.STORAGE : target.role());
+        if (trip.route() == null && ledger.routes().paused(server, trip.port(), kind)) {
+            return false;
+        }
         if (source == null) {
-            return pickUpDigital(ledger, level, port, trip, target);
+            return pickUpDigital(ledger, level, port, trip, target, most);
         }
         ItemAccess access = source == null || !ChestSpots.loaded(level, trip.source().pos()) ? null : ItemAccess.at(level, trip.source().pos());
         // The digital network takes what a storage chest would.
         boolean known = target != null || DigitalStore.at(server, ledger, level, trip.port(), trip.target()) != null;
         // The tags may have changed since the haul was planned. An untagged chest is never opened.
-        if (access == null || !known || !HaulRules.carries(source.role(), target != null ? target.role() : ChestRole.STORAGE)) {
+        if (access == null || !known || trip.route() == null && !HaulRules.carries(source.role(), target != null ? target.role() : ChestRole.STORAGE)) {
             return false;
         }
         boolean machine = source.role() == ChestRole.MACHINE;
         if (machine) {
             // What a machine has made cannot be put back into it, so the port is asked before anything is taken.
-            if (!port.energyStorage().canPay(WrightsConfig.haulEnergy(trip.count()))) {
+            if (!port.energyStorage().canPay(WrightsConfig.haulEnergy(most))) {
                 return false;
             }
-            MachineFeed.take(level, source, trip);
+            MachineFeed.take(level, source, trip, most);
         }
-        int want = machine ? 0 : trip.count();
+        int want = machine ? 0 : most;
         for (int slot = 0; slot < access.slots() && want > 0; slot++) {
             // A slot gives a stack at a time, and one of the mod's own chests may hold more than one in a slot.
             while (want > 0 && access.stack(slot).is(trip.item())) {
@@ -334,6 +350,34 @@ public final class HaulFleet {
         return !trip.cargo().isEmpty();
     }
 
+    /** The route the haul is for, as it is now. Null when it is for none, or the player has deleted it. */
+    @Nullable
+    private static HaulRoute route(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
+        return trip.route() == null ? null
+                : ledger.routes().route(WrightLedger.get(level.getServer()).owner(trip.port().dimension(), trip.port().pos()), trip.route());
+    }
+
+    /** How many a wright that has come to fetch for a route may take now, with both chests looked at again. 0 when the route is paused, changed or gone. */
+    private static int routeTakes(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
+        HaulRoute route = route(ledger, level, trip);
+        if (route == null || route.paused() || !route.to().equals(trip.target()) || route.from() != null && !route.from().equals(trip.source()) || !route.carries(trip.item())) {
+            return 0;
+        }
+        StorageIndex.look(server, ledger, trip.source());
+        StorageIndex.look(server, ledger, trip.target());
+        HaulRound round = new HaulRound(ledger, level, PortStorage.hauls(server, ledger, trip.port()), ledger.trips().stream().filter(other -> other != trip).toList());
+        ChestTag to = ledger.tag(trip.target());
+        DigitalStore.Spot digital = round.digital();
+        ChestTag from = ledger.tag(trip.source());
+        from = from == null && digital != null && digital.pos().equals(trip.source()) ? digital.tag() : from;
+        if (from == null || to == null || !round.routes().contains(route) || !ChestSpots.loaded(level, trip.target().pos())
+                || route.from() == null && from.role() != ChestRole.STORAGE) {
+            return 0;
+        }
+        HaulPlanner.Move move = HaulRoutes.part(round, route, from, to, trip.item(), trip.count(), false).move();
+        return move == null ? 0 : move.count();
+    }
+
     /** Takes what waits at the port itself, to carry it to a chest that takes it now. False when it is gone or the port cannot pay. */
     private static boolean pickUpHeld(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip,
             @Nullable ChestTag target) {
@@ -351,10 +395,10 @@ public final class HaulFleet {
         return true;
     }
 
-    /** Takes the items out of the digital network, for a request chest. False when it gave nothing or is not there. */
-    private static boolean pickUpDigital(StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip, @Nullable ChestTag target) {
+    /** Takes the items out of the digital network, for a request chest or a route. False when it gave nothing or is not there. */
+    private static boolean pickUpDigital(StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip, @Nullable ChestTag target, int most) {
         DigitalStore.Spot digital = DigitalStore.at(level.getServer(), ledger, level, trip.port(), trip.source());
-        if (digital == null || target == null || target.role() != ChestRole.REQUEST) {
+        if (digital == null || target == null || target.role() != ChestRole.REQUEST && trip.route() == null) {
             return false;
         }
         // A network that reaches into tagged chests may give what lies in one of them: in the request chest itself,
@@ -373,7 +417,7 @@ public final class HaulFleet {
         for (ItemAccess access : read) {
             before += access.count(trip.item());
         }
-        digital.take(trip.item(), trip.count()).forEach(trip::load);
+        digital.take(trip.item(), most).forEach(trip::load);
         long after = 0L;
         for (ItemAccess access : read) {
             after += access.count(trip.item());
@@ -468,25 +512,30 @@ public final class HaulFleet {
             StorageIndex.look(server, ledger, pos);
             return;
         }
+        // A route that keeps a number there brings no more than is lacking, whatever has been put in since it was planned.
+        HaulRoute route = asTarget ? route(ledger, level, trip) : null;
+        route = route != null && route.to().equals(pos) && route.carries(trip.item()) ? route : null;
+        boolean keeps = route != null && route.much() == HaulRoute.Much.KEEP;
         if (chest.role() == ChestRole.MACHINE) {
             // Into its own sides only, and nothing is ever returned to a machine: what it made does not go back in.
             int had = trip.carried();
             if (asTarget) {
-                MachineFeed.put(level, chest, trip);
+                MachineFeed.put(level, chest, trip, keeps ? route.count() : Integer.MAX_VALUE);
                 StorageIndex.look(server, ledger, pos);
-                if (trip.carried() == had) {
+                if (trip.carried() == had && !keeps) {
                     HaulPlanner.refused(pos, level.getGameTime());
                 }
             }
             return;
         }
         int before = trip.carried();
+        boolean asked = false;
         for (Iterator<ItemStack> cargo = trip.cargo().iterator(); cargo.hasNext();) {
             ItemStack stack = cargo.next();
             int allowed = Integer.MAX_VALUE;
             if (asTarget) {
                 // A request chest takes what its lines ask for; a storage chest what its filter lets in.
-                if (chest.role() == ChestRole.STORAGE && !chest.filter().matches(stack)) {
+                if ((chest.role() == ChestRole.STORAGE || chest.role() == ChestRole.SUPPLY) && !chest.filter().matches(stack)) {
                     continue;
                 }
                 allowed = switch (chest.role()) {
@@ -494,16 +543,22 @@ public final class HaulFleet {
                     case REQUEST -> (int) Math.max(0L, chest.filter().wanted(
                             net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())) - access.count(stack.getItem()));
                     case STORAGE -> Integer.MAX_VALUE;
-                    case DUMP, SUPPLY, MACHINE -> 0;
+                    // Only a route brings anything here, and only while the player has it.
+                    case DUMP, SUPPLY -> route != null ? Integer.MAX_VALUE : 0;
+                    case MACHINE -> 0;
                 };
+                if (keeps) {
+                    allowed = (int) Math.clamp(route.count() - HaulRoutes.count(access, HaulRoutes.line(route, trip.item())), 0L, allowed);
+                }
             }
+            asked |= allowed > 0;
             if (insert(access, stack, allowed)) {
                 cargo.remove();
             }
         }
         access.changed();
         StorageIndex.look(server, ledger, pos);
-        if (asTarget && trip.carried() == before) {
+        if (asTarget && trip.carried() == before && (asked || trip.route() == null)) {
             // It took nothing though the plan said it would. Left alone for a while, so no wright keeps trying.
             HaulPlanner.refused(pos, level.getGameTime());
         }
@@ -526,6 +581,10 @@ public final class HaulFleet {
 
     /** Picks where a wright that still carries items flies next. False when no chest is left to try. */
     private static boolean redirect(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
+        if (trip.route() != null && back(ledger, level, trip)) {
+            // What the player wanted there and nowhere else goes back to where it lay.
+            return true;
+        }
         Set<GlobalPos> skip = new HashSet<>(trip.tried());
         skip.add(trip.source());
         HaulPlanner.Target next = HaulPlanner.target(ledger, level, PortStorage.hauls(level.getServer(), ledger, trip.port()), trip.item(), skip, trip.source());
@@ -534,6 +593,11 @@ public final class HaulFleet {
             trip.phase(HaulTrip.Phase.TO_TARGET);
             return true;
         }
+        return back(ledger, level, trip);
+    }
+
+    /** Sends it back to the chest the items came from. False when that one is gone or has been tried. */
+    private static boolean back(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
         ChestTag from = ledger.tag(trip.source());
         // Never back to a machine: what it made does not go in again.
         if (!trip.tried().contains(trip.source()) && (from != null && from.role() != ChestRole.MACHINE
@@ -560,6 +624,9 @@ public final class HaulFleet {
             if (!skip.contains(trip.target())) {
                 deliver(server, ledger, level, trip, trip.target(), true);
                 skip.add(trip.target());
+            }
+            if (trip.route() != null && !trip.cargo().isEmpty() && trip.tried().add(trip.source())) {
+                deliver(server, ledger, level, trip, trip.source(), false);
             }
             StorageNet net = PortStorage.hauls(server, ledger, trip.port());
             for (int tries = 0; tries < 16 && !trip.cargo().isEmpty(); tries++) {

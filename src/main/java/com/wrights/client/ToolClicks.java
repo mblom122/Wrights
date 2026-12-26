@@ -123,6 +123,11 @@ final class ToolClicks {
         Minecraft minecraft = Minecraft.getInstance();
         switch (back) {
             case PICK -> {
+                if (RouteAim.active()) {
+                    // The page it was asked from comes back with what is written on it.
+                    RouteAim.back();
+                    return;
+                }
                 WrightsClientState.stopChoosing();
                 minecraft.player.displayClientMessage(Component.translatable("message.wrights.port_chest_cancel"), true);
             }

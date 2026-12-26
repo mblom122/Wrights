@@ -106,6 +106,9 @@ public final class WrightsHud {
         if (WrightsClientState.bindPort != null) {
             line = Component.translatable("hud.wrights.port_chest");
             sub = ToolClicks.left();
+        } else if (RouteAim.active()) {
+            line = RouteAim.line();
+            sub = ToolClicks.left();
         } else if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE) {
             boolean box = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.BOX;
             boolean move = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.MOVE;
@@ -811,6 +814,9 @@ public final class WrightsHud {
 
     /** What the controller does now, with the names of the menu. */
     private static Component taskLine() {
+        if (RouteAim.active()) {
+            return Component.translatable("hud.wrights.task_route");
+        }
         if (WrightsClientState.portChestAim() || WrightsClientState.bindSupply && WrightsClientState.mode == WrightsClientState.Mode.BUILD) {
             return Component.translatable("hud.wrights.tool_bind");
         }

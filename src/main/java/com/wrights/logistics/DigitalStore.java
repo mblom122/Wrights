@@ -77,6 +77,11 @@ public final class DigitalStore {
             return stock(level, link).getOrDefault(item, 0L);
         }
 
+        /** The kinds the network holds, as last read. */
+        public java.util.Set<Item> kinds() {
+            return stock(level, link).keySet();
+        }
+
         /** Whether a device of the network stands next to this block and reaches into it. Only read from the world. */
         public boolean reaches(BlockPos chest) {
             return DigitalNetworks.reaches(level, link, chest);
