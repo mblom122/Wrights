@@ -203,7 +203,7 @@ public final class WrightsGameTestsGrower {
         });
     }
 
-    /** The tests run with Mekanism and AE2. Neither makes power. */
+    /** The tests run with AE2, which makes no power. */
     @GameTest(template = "test_empty")
     public static void thePriceFollowsTheModsOnTheServer(GameTestHelper helper) {
         var standard = WrightsConfig.crystalGrowerPowerMods();

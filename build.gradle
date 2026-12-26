@@ -168,8 +168,8 @@ dependencies {
     // published jar. A hand-built instance still needs the Jade jar next to Wrights; see modpack/INSTANCE.txt.
     compileOnly "maven.modrinth:jade:${jade_version}"
 
-    // AE2, Mekanism, and Framed Blocks are in the dev client so interaction can be tested. compileOnly
-    // keeps them out of the published jar. GuideME is required by AE2. Refined Storage is opt-in for local runs.
+    // AE2 is in the dev client so interaction can be tested. compileOnly keeps it out of the published jar.
+    // GuideME is required by AE2. Refined Storage is opt-in for local runs. Framed Blocks is only compiled against.
     compileOnly "maven.modrinth:ae2:${ae2_version}"
     compileOnly "maven.modrinth:framedblocks:${framedblocks_version}"
     compileOnly "maven.modrinth:refined-storage:${rs_version}"
@@ -179,8 +179,6 @@ dependencies {
         localRuntime "maven.modrinth:jade:${jade_version}"
         localRuntime "maven.modrinth:ae2:${ae2_version}"
         localRuntime "maven.modrinth:guideme:${guideme_version}"
-        localRuntime "maven.modrinth:mekanism:${mekanism_version}"
-        localRuntime "maven.modrinth:framedblocks:${framedblocks_version}"
         if (withStorage) {
             localRuntime "maven.modrinth:refined-storage:${rs_version}"
         }
