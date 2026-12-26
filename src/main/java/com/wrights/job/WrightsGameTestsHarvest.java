@@ -172,8 +172,14 @@ public final class WrightsGameTestsHarvest {
             }
         }
 
+        /** Nothing a harvest can lose: crystals, shards and our own things. A test beside this one may drop something else here. */
         boolean nothingOnTheGround() {
-            return level.getEntitiesOfClass(ItemEntity.class, new AABB(bud).inflate(8)).isEmpty();
+            List<ItemStack> lost = level.getEntitiesOfClass(ItemEntity.class, new AABB(bud).inflate(8)).stream().map(ItemEntity::getItem).filter(stack -> {
+                var name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+                return name.getPath().contains("amethyst") || name.getNamespace().equals(com.wrights.WrightsMod.MOD_ID);
+            }).toList();
+            check(lost.isEmpty(), "On the ground: " + lost);
+            return true;
         }
 
         void check(boolean ok, String otherwise) {
