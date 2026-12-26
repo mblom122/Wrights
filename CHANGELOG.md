@@ -14,6 +14,7 @@
 
 ### Changes
 
+- **Wrights' own chests join a Wrightport by themselves.** Storage, Dump, Supply and Request chests that stood there before the port join it when it is placed, and in worlds from before when the port loads. An ordinary chest still has to be tagged again.
 - **Wrights leave a placed Wrightport through a portal.** A wright rises out of the port, goes up into a portal above it, and comes out of another one where it works. It comes home the same way.
   - The block above the port must be free. Grass, torches and other things you can walk through are fine. With a solid block there the wrights stay in the port, and the port and the waiting job say "Needs a free block above the port". Wrights from your other ports take the work, and it goes on by itself when the block is gone.
   - **In worlds you already have, a port right under a ceiling sends no wrights until the block above it is free.** Wrights that are out still come home to it, and nothing is lost.

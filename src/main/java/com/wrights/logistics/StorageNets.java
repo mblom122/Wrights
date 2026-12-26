@@ -300,7 +300,9 @@ public final class StorageNets {
     static ChestTag rehome(MinecraftServer server, StorageLedger ledger, ServerLevel level, ChestTag chest) {
         GlobalPos port = chest.port();
         if (port == null) {
-            return chest;
+            // One of the mod's own chests is there for wrights. An ordinary chest from before the port was, waits to be tagged again.
+            BlockPos near = !chest.bound() && fixedRole(level, chest.pos().pos()) ? WrightHomes.closestPort(level, chest.pos().pos(), chest.owner(), true) : null;
+            return near == null ? chest : join(server, ledger, chest, GlobalPos.of(level.dimension(), near.immutable()));
         }
         if (chest.bound()) {
             // The chest a port was bound to follows that port. With the port gone it follows another one bound to it.
@@ -322,24 +324,36 @@ public final class StorageNets {
         return moved;
     }
 
+    private static ChestTag join(MinecraftServer server, StorageLedger ledger, ChestTag chest, GlobalPos port) {
+        ChestTag moved = chest.withPort(port);
+        ledger.put(moved);
+        ledger.portless(moved.pos(), false);
+        joined(server, moved);
+        return moved;
+    }
+
     /**
-     * A port stands here now. The owner's chests that lost their port, and that this one covers, join a port again:
-     * the nearest, when more than one has come.
+     * A port stands here now. The owner's chests that lost their port, and the mod's own chests that never had one, join
+     * a port when this one covers them: the nearest, when more than one has come. A chest that is not loaded joins when
+     * the index looks at it.
      */
     private static void takeIn(MinecraftServer server, StorageLedger ledger, ServerLevel level, GlobalPos at, WrightportBlockEntity port) {
-        if (ledger.portless().isEmpty() || port.owner() == null) {
+        if (port.owner() == null) {
             return;
         }
-        for (GlobalPos pos : List.copyOf(ledger.portless())) {
+        Set<GlobalPos> waiting = new java.util.LinkedHashSet<>(ledger.portless());
+        for (ChestTag chest : ledger.ownedBy(port.owner())) {
+            if (chest.port() == null && !chest.bound() && chest.pos().dimension().equals(level.dimension()) && fixedRole(level, chest.pos().pos())) {
+                waiting.add(chest.pos());
+            }
+        }
+        for (GlobalPos pos : waiting) {
             ChestTag chest = ledger.tag(pos);
             if (chest == null || chest.port() != null) {
                 ledger.portless(pos, false);
             } else if (chest.owner().equals(port.owner()) && WrightHomes.portCovers(level.dimension(), at.pos(), pos.dimension(), pos.pos())) {
                 BlockPos nearest = WrightHomes.closestPort(level, pos.pos(), chest.owner(), true);
-                ChestTag moved = chest.withPort(nearest == null ? at : GlobalPos.of(level.dimension(), nearest));
-                ledger.put(moved);
-                ledger.portless(pos, false);
-                joined(server, moved);
+                join(server, ledger, chest, nearest == null ? at : GlobalPos.of(level.dimension(), nearest));
             }
         }
     }
