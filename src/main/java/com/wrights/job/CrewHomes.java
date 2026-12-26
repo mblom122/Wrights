@@ -208,6 +208,24 @@ final class CrewHomes {
         }
     }
 
+    /** Those whose port has no room for what they bring move to one that has, at home or out. Where there is none they wait. */
+    static void toRoom(ServerLevel level, ServerPlayer player, BuildJob job) {
+        CrewHomes homes = new CrewHomes(player, level, job);
+        for (int i = 0; i < Math.min(job.hands().size(), job.crewUnits().size()); i++) {
+            BuildJob.Hand hand = job.hands().get(i);
+            WrightportBlockEntity port = job.portWaits.containsKey(hand.homePort) ? free(level, player, job, i) : null;
+            Swarm.Unit unit = port == null ? null : port.swarm().unit(job.crewUnits().get(i));
+            DroneEntity out = hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone && drone.isAlive() ? drone : null;
+            if (unit == null || out == null && (hand.entityId != null || !WrightHomes.canLaunch(level, door(level, hand)))) {
+                continue;
+            }
+            if (homes.shift(hand, unit, false, out)) {
+                hand.noRoom = false;
+                hand.movedAt = out == null ? hand.movedAt : level.getGameTime();
+            }
+        }
+    }
+
     /** One at home is about to leave. */
     static void leave(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand) {
         int index = job.hands().indexOf(hand);

@@ -519,13 +519,18 @@ public final class DroneFleet {
     }
 
     /**
-     * The port of this wright has no room for what it digs. Its wrights go home, and the others take over what they had left.
+     * The port of this wright has no room for what it digs. Its wrights move to a port that works with it and has room, and go on.
+     * Where there is none they go home, and the others take over what they had left.
      *
      * @return true when nobody is left to go on, and the whole job waits
      */
     static boolean full(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, @org.jetbrains.annotations.Nullable BuildJob.Hand hand) {
-        for (BuildJob.Hand each : job.hands()) {
-            each.noRoom |= hand != null && java.util.Objects.equals(each.homePort, hand.homePort);
+        if (hand != null) {
+            BlockPos shut = hand.homePort;
+            CrewHomes.toRoom(level, player, job);
+            for (BuildJob.Hand each : job.hands()) {
+                each.noRoom |= java.util.Objects.equals(each.homePort, shut);
+            }
         }
         if (hand == null || allCharging(job)) {
             stall(level, player, library, job, job.waitKind());

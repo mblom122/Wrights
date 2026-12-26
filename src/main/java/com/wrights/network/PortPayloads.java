@@ -32,7 +32,7 @@ public final class PortPayloads {
             ServerPlayer player = (ServerPlayer) context.player();
             context.enqueueWork(() -> PlacedPortManage.join(player, payload.dimension(), payload.pos(), payload.joins()));
         });
-        registrar.playToServer(Open.TYPE, Open.STREAM_CODEC, (payload, context) -> {
+        BlueprintNetwork.change(registrar, Open.TYPE, Open.STREAM_CODEC, (payload, context) -> {
             ServerPlayer player = (ServerPlayer) context.player();
             context.enqueueWork(() -> PlacedPortManage.open(player, payload.pos()));
         });

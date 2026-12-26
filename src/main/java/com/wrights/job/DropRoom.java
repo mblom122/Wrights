@@ -184,6 +184,9 @@ public final class DropRoom {
 
     /** Whether a job that waits for room still has to. {@link #unload} has looked for room in this tick. */
     static boolean waits(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (!job.portWaits.isEmpty() && level.getServer().getTickCount() % AGAIN_TICKS == 0) {
+            CrewHomes.toRoom(level, player, job);
+        }
         if (job.portWaits.isEmpty() || anyFree(job)) {
             return false;
         }
