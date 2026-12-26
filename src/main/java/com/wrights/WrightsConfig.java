@@ -1074,12 +1074,33 @@ public final class WrightsConfig {
 
     /** The most a lab uses in a tick when it can do projects up to that age. 0 when it never needs power. */
     public static int researchMostPerTick(int highestAge) {
-        int most = 0;
-        for (int age = 1; age <= highestAge; age++) {
-            most = Math.max(most, researchPerTick(age));
+        if (highestAge < 1 || !read(ENERGY, true) || !research()) {
+            return 0;
         }
-        return most;
+        List<? extends Integer> list;
+        try {
+            list = RESEARCH_FE_PER_TICK.get();
+        } catch (IllegalStateException exception) {
+            list = RESEARCH_FE_PER_TICK.getDefault();
+        }
+        LabNeed need = labNeed;
+        if (need == null || need.from != list) {
+            // Every lab asks for this many times a tick, so it is worked out once for each list the setting has had.
+            int[] most = new int[RESEARCH_FE_PER_TICK.getDefault().size() + 1];
+            for (int age = 1; age < most.length; age++) {
+                most[age] = Math.max(most[age - 1], researchPerTick(age));
+            }
+            need = new LabNeed(list, most);
+            labNeed = need;
+        }
+        return need.most[Math.min(highestAge, need.most.length - 1)];
     }
+
+    /** The most a lab uses in a tick up to each age, and the setting it was worked out from. */
+    private record LabNeed(List<? extends Integer> from, int[] most) {
+    }
+
+    private static volatile LabNeed labNeed;
 
     /** Never less than one tick needs, or it could not work at all. */
     public static int labCapacity() {

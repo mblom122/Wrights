@@ -48,7 +48,7 @@ public abstract class MachinePower implements IEnergyStorage {
 
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
-        if (!canReceive() || block.getLevel() == null) {
+        if (block.getLevel() == null || !canReceive()) {
             return 0;
         }
         long now = block.getLevel().getGameTime();
@@ -57,7 +57,9 @@ public abstract class MachinePower implements IEnergyStorage {
         if (!simulate && in > 0) {
             tick = now;
             taken = before + in;
-            set(stored + in);
+            // Never over what it can store: that was looked at above.
+            stored += in;
+            unsaved = true;
         }
         return in;
     }
