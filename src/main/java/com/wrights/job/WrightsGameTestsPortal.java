@@ -258,10 +258,10 @@ public final class WrightsGameTestsPortal {
     }
 
     /** The same on its way home, and with a block that was put over its port in the meantime. It is home each time, and never kept out. */
-    // The ticks go much faster here than land is loaded, and it first waits for that.
-    @GameTest(template = "test_empty", timeoutTicks = 24000)
+    @GameTest(template = "test_empty", timeoutTicks = 6000)
     public static void homeAfterARestartAndUnderABlock(GameTestHelper helper) {
         var level = helper.getLevel();
+        WrightsGameTestsAway.keepAwake(helper);
         var player = WrightsGameTestsAssembler.login(helper);
         BlockPos port = WrightsGameTestsAssembler.port(helper, player).getBlockPos();
         Stage[] stages = {Stage.ENTER, Stage.AWAY, Stage.DOWN, null};

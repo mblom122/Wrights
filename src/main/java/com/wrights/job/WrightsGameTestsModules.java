@@ -226,7 +226,7 @@ public final class WrightsGameTestsModules {
                 when + ": " + wrights.stream().map(ItemStack::getComponentsPatch).toList() + ", loose modules " + off);
     }
 
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void modulesSurviveTripsAndABrokenPort(GameTestHelper helper) {
         WrightsGameTestsAway.whenDropsAreSeen(helper, () -> modulesSurviveTripsAndABrokenPortNow(helper));
     }

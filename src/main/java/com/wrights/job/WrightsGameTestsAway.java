@@ -93,9 +93,20 @@ public final class WrightsGameTestsAway {
         return stack.is(ModItems.WRIGHT.get()) ? stack.getCount() : Swarm.from(stack).units().size() * stack.getCount();
     }
 
+    /**
+     * Keeps the land just round the test area loaded. The area itself is three blocks wide, and what stands beside it can be in the
+     * next chunk, which otherwise only wakes when another test happens to lie there. Not let go again, as other tests may stand there.
+     */
+    static void keepAwake(GameTestHelper helper) {
+        var low = new net.minecraft.world.level.ChunkPos(helper.absolutePos(new BlockPos(-2, 1, -2)));
+        var high = new net.minecraft.world.level.ChunkPos(helper.absolutePos(new BlockPos(6, 1, 6)));
+        net.minecraft.world.level.ChunkPos.rangeClosed(low, high).forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
+    }
+
     /** Starts when a thing that is dropped here can be found again. In a chunk that is not all up yet it is there, but no search finds it. */
     static void whenDropsAreSeen(GameTestHelper helper, Runnable test) {
         var level = helper.getLevel();
+        keepAwake(helper);
         helper.startSequence().thenWaitUntil(() -> {
             for (BlockPos corner : List.of(new BlockPos(-2, 1, -2), new BlockPos(6, 1, -2), new BlockPos(-2, 1, 6), new BlockPos(6, 1, 6), new BlockPos(1, 1, 1))) {
                 var at = helper.absolutePos(corner).getCenter();
@@ -215,7 +226,7 @@ public final class WrightsGameTestsAway {
     }
 
     /** Taken out while it was at home between two trips, and then the port is broken: the job has no claim on it any more. */
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void aTakenWrightDoesNotComeBackWhenThePortBreaks(GameTestHelper helper) {
         whenDropsAreSeen(helper, () -> aTakenWrightDoesNotComeBackWhenThePortBreaksNow(helper));
     }
@@ -244,7 +255,7 @@ public final class WrightsGameTestsAway {
     }
 
     /** The port is broken while the wright is out: the port item leaves it behind, and it comes back once. */
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void aBrokenPortGivesTheWrightBackOnce(GameTestHelper helper) {
         whenDropsAreSeen(helper, () -> aBrokenPortGivesTheWrightBackOnceNow(helper));
     }
@@ -274,7 +285,7 @@ public final class WrightsGameTestsAway {
     }
 
     /** The personal port is put in a chest or dropped while its wright is out. The port still holds it, so it is not given out again. */
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void aStowedPersonalPortKeepsItsWright(GameTestHelper helper) {
         whenDropsAreSeen(helper, () -> aStowedPersonalPortKeepsItsWrightNow(helper));
     }
@@ -318,7 +329,7 @@ public final class WrightsGameTestsAway {
     }
 
     /** The personal port is moved from its slot to the bag while its wright is out: it lands in another port, once, with its name. */
-    @GameTest(template = "test_empty")
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void aPersonalPortInTheBagGivesTheWrightOnce(GameTestHelper helper) {
         whenDropsAreSeen(helper, () -> aPersonalPortInTheBagGivesTheWrightOnceNow(helper));
     }
