@@ -364,7 +364,8 @@ public final class WrightsGameTestsPortal {
         BlockPos above = camp.at.pos().above(2);
         camp.level.setBlockAndUpdate(above, Blocks.STONE.defaultBlockState());
         SurveyFleet.start(camp.player, camp.port);
-        helper.startSequence().thenIdle(100).thenExecute(() -> {
+        // The land around loads when the computer has time for it, and until then the survey says that instead.
+        helper.startSequence().thenIdle(100).thenWaitUntil(() -> camp.check(camp.state() != SurveyFleet.State.NOT_LOADED, "The land is not loaded")).thenExecute(() -> {
             camp.check(camp.mapped() == 0 && (camp.job() == null || camp.state() == SurveyFleet.State.BLOCKED), "It says " + camp.state());
             camp.level.setBlockAndUpdate(above, Blocks.AIR.defaultBlockState());
             if (camp.job() == null) {
