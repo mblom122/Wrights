@@ -319,6 +319,13 @@ public class DroneEntity extends Entity {
         syncStage();
     }
 
+    /** Goes through a portal where it is and out of another one at {@code work}, which is too far away to fly to. */
+    public void hop(Vec3 work) {
+        this.trip.hop(this.blockPosition(), work, PortalTrip.flight(this.position().distanceTo(work), rotor()));
+        this.timed = true;
+        syncStage();
+    }
+
     /** Tells a wright that is still {@link #launching} where its work is now, so that it does not come out where others have finished. */
     public void headFor(Vec3 work) {
         if (this.trip.out() && this.level() instanceof ServerLevel server && server.isPositionEntityTicking(BlockPos.containing(work))) {

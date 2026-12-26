@@ -56,6 +56,30 @@ class PortalTripTest {
         }
     }
 
+    @Test
+    void betweenTwoPlacesOfWorkItGoesInWhereItIsAndComesOutAtTheOther() {
+        var trip = new PortalTrip();
+        trip.hop(new BlockPos(500, 70, 0), FAR, 90);
+        assertTrue(trip.leaving());
+        int[] ticks = {0};
+        assertEquals(List.of(Stage.ENTER, Stage.AWAY, Stage.ARRIVE), go(trip, ticks));
+        assertEquals(90 + PortalTrip.ARRIVE, ticks[0], 1);
+        assertFalse(trip.on());
+        // Called home on its way: it goes the whole way back to its port, also after a save.
+        for (int gone : new int[] {0, 3, PortalTrip.ENTER + 5}) {
+            var called = new PortalTrip();
+            called.hop(new BlockPos(500, 70, 0), FAR, 90);
+            for (int i = 0; i < gone; i++) {
+                called.tick();
+            }
+            var loaded = new PortalTrip();
+            loaded.load(called.save());
+            loaded.goHome(PORT, FAR, 0);
+            List<Stage> home = go(loaded, new int[1]);
+            assertEquals(List.of(Stage.AWAY, Stage.DOWN), home.subList(home.size() - 2, home.size()), "After " + gone);
+        }
+    }
+
     /** The old way took ten ticks at the port and the flight after that. Nobody may wait longer than that for its first block. */
     @Test
     void theShortestWayIsNoSlowerThanTheOldOne() {

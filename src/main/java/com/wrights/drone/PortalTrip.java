@@ -105,6 +105,8 @@ public final class PortalTrip {
     private boolean home;
     /** It is at the port and not at the place of work. */
     private boolean atPort;
+    /** It goes from one place of work to another: the end it starts at counts as the port, but is none. */
+    private boolean hops;
     @Nullable
     private BlockPos port;
     @Nullable
@@ -170,10 +172,27 @@ public final class PortalTrip {
         this.far = far;
         this.home = false;
         this.atPort = true;
+        this.hops = false;
         int wait = WAIT + turn;
         this.away = AWAY;
         this.spent = free ? wait + RISE : 0;
         set(free ? Stage.WAIT : Stage.AWAY, free ? wait : away);
+    }
+
+    /**
+     * Goes from one place of work to another that is too far away to fly to.
+     *
+     * @param from  the block it is in now
+     * @param usual ticks the way may take. It takes longer only when the portals need more.
+     */
+    public void hop(BlockPos from, Vec3 far, int usual) {
+        this.port = from.immutable();
+        this.far = far;
+        this.home = false;
+        this.atPort = true;
+        this.hops = true;
+        this.away = Math.max(AWAY, usual - ENTER);
+        set(Stage.ENTER, ENTER);
     }
 
     /** Its work is somewhere else by now. It comes out there, when it has not been put at the other end yet. */
@@ -198,6 +217,11 @@ public final class PortalTrip {
      * @param usual ticks the way may take. It takes longer only when the portals need more.
      */
     public void goHome(BlockPos port, Vec3 at, int usual) {
+        if (hops) {
+            // It was at a place of work all the time.
+            atPort = false;
+            hops = false;
+        }
         boolean there = on() && atPort && port.equals(this.port);
         boolean hidden = stage.hidden();
         boolean inside = stage == Stage.WAIT;
@@ -284,6 +308,7 @@ public final class PortalTrip {
 
     public void moved() {
         atPort = home;
+        hops = false;
         left = Math.max(left, MOVE);
     }
 
@@ -300,6 +325,7 @@ public final class PortalTrip {
         stage = Stage.NONE;
         left = 0;
         atPort = false;
+        hops = false;
     }
 
     private void set(Stage stage, int ticks) {
@@ -318,6 +344,9 @@ public final class PortalTrip {
         tag.putInt("Away", away);
         tag.putBoolean("Home", home);
         tag.putBoolean("AtPort", atPort);
+        if (hops) {
+            tag.putBoolean("Hops", true);
+        }
         tag.put("Port", NbtUtils.writeBlockPos(port));
         if (far != null) {
             tag.putDouble("X", far.x);
@@ -340,5 +369,6 @@ public final class PortalTrip {
         left = Math.clamp(tag.getInt("Left"), 0, LONGEST);
         away = Math.clamp(tag.getInt("Away"), AWAY, LONGEST);
         atPort = on() && tag.getBoolean("AtPort");
+        hops = atPort && tag.getBoolean("Hops");
     }
 }
