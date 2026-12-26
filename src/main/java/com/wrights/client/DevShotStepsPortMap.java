@@ -41,6 +41,8 @@ final class DevShotStepsPortMap {
         }, () -> {
             Minecraft game = Minecraft.getInstance();
             for (int x = 0; x < 2; x++) {
+                // The button is let go between the two.
+                WrightsInput.swallowUse = false;
                 BlockPos chest = DevShots.spot(game.player).offset(x, 0, 0);
                 game.gameMode.useItemOn(game.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(chest), net.minecraft.core.Direction.NORTH, chest, false));
                 com.wrights.WrightsMod.LOGGER.info("QA: link {} of 2: linked {}, mode {}", x + 1, chest.equals(WrightsClientState.supplyPos), WrightsClientState.mode);
@@ -63,7 +65,15 @@ final class DevShotStepsPortMap {
 
     /** The list with the port of that name chosen, or the one the player wears for null, and with {@code open} its whole screen from there. */
     private static void opens(Map<String, Step> steps, String step, String name, boolean open) {
-        steps.put(step, new Step(DevShotStepsPortMap::ports, () -> DevShotSteps.menuPage("hangar"), () -> {
+        steps.put(step, new Step((player, pos) -> {
+            ports(player, pos);
+            if ("Iron mine".equals(name)) {
+                // It has to stand there, as a port that is gone leaves the list when it is chosen.
+                BlockPos mine = pos.offset(20 * 16, 0, 0);
+                DevShotSteps.hangar(player, mine);
+                name(player, mine, name);
+            }
+        }, () -> DevShotSteps.menuPage("hangar"), () -> {
             if (Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof HangarPage page) {
                 if (name != null) {
                     WrightsClientState.placedPorts.stream().filter(port -> name.equals(port.name())).findFirst().ifPresent(page::choose);
