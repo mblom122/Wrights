@@ -148,6 +148,15 @@ public final class StorageLedger extends SavedData {
         return ledger;
     }
 
+    /** Saved after the chunks that wrights have changed, so that a crash leaves the two together. */
+    @Override
+    public void save(java.io.File file, HolderLookup.Provider registries) {
+        com.wrights.job.JobSaves.write(this, file, tag -> {
+            save(tag, registries);
+            return rest -> { };
+        });
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag chests = new ListTag();

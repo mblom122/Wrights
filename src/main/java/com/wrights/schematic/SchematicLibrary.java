@@ -113,16 +113,40 @@ public final class SchematicLibrary extends SavedData {
         return library;
     }
 
+    /** Saved after the chunks that wrights have changed, so that a crash leaves the two together. */
+    @Override
+    public void save(java.io.File file, HolderLookup.Provider registries) {
+        com.wrights.job.JobSaves.write(this, file, tag -> saveMost(tag, registries));
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        saveMost(tag, registries).accept(tag);
+        return tag;
+    }
+
+    /**
+     * Saves all but what there is one of for each block: the blueprints and the blocks that jobs have done. With many jobs
+     * that takes seconds.
+     *
+     * @return puts the rest into the tag or a copy of it, as it is now. Any thread may do that later.
+     */
+    private java.util.function.Consumer<CompoundTag> saveMost(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag schematics = new ListTag();
+        List<Schematic> plain = new ArrayList<>();
         for (Schematic schematic : this.schematics.values()) {
-            schematics.add(schematic.save());
+            if (schematic.plain()) {
+                plain.add(schematic);
+            } else {
+                schematics.add(schematic.save());
+            }
         }
         tag.put("schematics", schematics);
         ListTag jobs = new ListTag();
+        List<List<BuildJob.Refund>> refunds = new ArrayList<>();
         for (BuildJob job : this.jobs.values()) {
-            jobs.add(job.save(registries));
+            jobs.add(job.saveWithoutRefunds(registries));
+            refunds.add(List.copyOf(job.refunds()));
         }
         tag.put("jobs", jobs);
         tag.putInt("historyClock", historyClock);
@@ -149,7 +173,14 @@ public final class SchematicLibrary extends SavedData {
         tag.put("digitalLinks", digitalLinks);
         tag.put("eventLog", eventLog.save());
         tag.put("heldBack", heldBack.save(registries));
-        return tag;
+        return saved -> {
+            ListTag savedSchematics = saved.getList("schematics", Tag.TAG_COMPOUND);
+            plain.forEach(schematic -> savedSchematics.add(schematic.save()));
+            ListTag savedJobs = saved.getList("jobs", Tag.TAG_COMPOUND);
+            for (int i = 0; i < refunds.size(); i++) {
+                savedJobs.getCompound(i).put("refunds", BuildJob.saveRefunds(refunds.get(i)));
+            }
+        };
     }
 
     public com.wrights.job.JobEventLog eventLog() {

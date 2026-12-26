@@ -4,6 +4,8 @@
 
 ### Dedicated servers and multiplayer
 
+- After a server crash, a job no longer says that it is finished while blocks are missing. The parts of the world that your wrights have changed are now saved together with the job. Before, Minecraft could leave them out of a save when it had saved them less than ten seconds ago.
+- Saving the world no longer makes the server stand still when there are many or large jobs and blueprints. Most of that work is now done beside the game.
 - Closing a world right after a far trip no longer hangs at "Saving worlds". Minecraft itself can wait forever there for a chunk that is not finished, also without mods. Turn it off with `helpClosing` in the server config.
 - Nearby Wrightport searches stay in loaded chunks. The port list updates when a chunk loads or a port changes. Nearby ports share the same crew status check each tick.
 - Building jobs wait for their owner to reconnect. Returning drones keep their owner when a port is full, replaced or missing. Ports in another dimension at the same coordinates remain separate.

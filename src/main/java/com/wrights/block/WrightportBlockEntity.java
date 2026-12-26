@@ -57,7 +57,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     private boolean traffic;
     /** Corner lamps. Red until the server has looked at the crew. */
     private int lamp = WrightportLamp.RED;
-    private final PortEnergy.Buffer energy = new PortEnergy.Buffer(this::setChanged);
+    private final PortEnergy.Buffer energy = new PortEnergy.Buffer(this::setChanged, this::jobChanged);
     /** Gauge the client last heard about. Server-only, not saved. */
     private int syncedBars = -1;
     private int toldEnergy;
@@ -78,7 +78,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
         items.addListener(ignored -> {
             if (!loading) {
-                setChanged();
+                jobChanged();
             }
         });
         modules.addListener(ignored -> {
@@ -88,6 +88,12 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
             }
         });
         energy.setUpgrades(0);
+    }
+
+    /** Wrights came, went or were paid for: this has to be saved together with the jobs. */
+    private void jobChanged() {
+        setChanged();
+        com.wrights.job.JobSaves.changed(this);
     }
 
     public Swarm swarm() {

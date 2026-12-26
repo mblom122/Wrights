@@ -84,12 +84,14 @@ public final class FluidClearing {
                     for (BlockPos source : pool) {
                         seen.add(source.asLong());
                         level.setBlock(source, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
+                        JobSaves.changed(level, source);
                         removed.add(source.immutable());
                         queue.add(new FluidWalk(source, 0, 0, 0));
                     }
                     continue;
                 }
                 level.setBlock(next, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
+                JobSaves.changed(level, next);
                 removed.add(next.immutable());
                 queue.add(new FluidWalk(next.immutable(), across, fallen, travel));
             }

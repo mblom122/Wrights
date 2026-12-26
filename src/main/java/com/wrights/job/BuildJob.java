@@ -1850,6 +1850,21 @@ public final class BuildJob {
     }
 
     public CompoundTag save(HolderLookup.Provider registries) {
+        CompoundTag tag = saveWithoutRefunds(registries);
+        tag.put("refunds", saveRefunds(refunds));
+        return tag;
+    }
+
+    /** One for each block that is done, so in a large job this is most of it. They never change, so any thread may do this with a copy of the list. */
+    public static ListTag saveRefunds(List<Refund> refunds) {
+        ListTag list = new ListTag();
+        for (Refund refund : refunds) {
+            list.add(refund.save());
+        }
+        return list;
+    }
+
+    public CompoundTag saveWithoutRefunds(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putUUID("id", id);
         tag.putUUID("owner", owner);
@@ -2078,11 +2093,6 @@ public final class BuildJob {
         tag.putInt("historyOrder", historyOrder);
         tag.putInt("undoTotal", undoTotal);
         tag.putInt("returned", returned);
-        ListTag refundList = new ListTag();
-        for (Refund refund : refunds) {
-            refundList.add(refund.save());
-        }
-        tag.put("refunds", refundList);
         if (!settledGhosts.isEmpty()) {
             long[] packed = new long[settledGhosts.size()];
             int i = 0;

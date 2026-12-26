@@ -3,6 +3,7 @@ package com.wrights.logistics;
 import java.util.List;
 
 import com.wrights.block.RoleChestBlockEntity;
+import com.wrights.job.JobSaves;
 import com.wrights.menu.ChestSlots;
 
 import net.minecraft.core.BlockPos;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,7 +38,7 @@ public abstract class ItemAccess {
         if (state.getBlock() instanceof ChestBlock chest) {
             // Both halves of a double chest, and nothing from a chest that cannot be opened.
             Container container = ChestBlock.getContainer(chest, state, level, pos, false);
-            return container == null ? null : new Slots(container);
+            return container == null ? null : new Slots(container, level, pos);
         }
         BlockEntity entity = level.getBlockEntity(pos);
         if (entity instanceof RoleChestBlockEntity own) {
@@ -187,9 +189,18 @@ public abstract class ItemAccess {
     /** A vanilla container, slot by slot. */
     private static final class Slots extends ItemAccess {
         private final Container container;
+        /** Where it is, or null for one that is not a block. */
+        private final Level level;
+        private final BlockPos pos;
 
         private Slots(Container container) {
+            this(container, container instanceof BlockEntity block ? block.getLevel() : null, container instanceof BlockEntity block ? block.getBlockPos() : null);
+        }
+
+        private Slots(Container container, Level level, BlockPos pos) {
             this.container = container;
+            this.level = level;
+            this.pos = pos;
         }
 
         @Override
@@ -274,6 +285,9 @@ public abstract class ItemAccess {
         @Override
         public void changed() {
             container.setChanged();
+            if (pos != null) {
+                JobSaves.changed(level, pos);
+            }
         }
     }
 
@@ -343,6 +357,7 @@ public abstract class ItemAccess {
         @Override
         public void changed() {
             chest.setChanged();
+            JobSaves.changed(chest);
         }
     }
 
@@ -414,7 +429,12 @@ public abstract class ItemAccess {
 
         @Override
         public ItemStack insert(ItemStack stack) {
-            return insertIntoFirst && !parts.isEmpty() ? parts.getFirst().insert(stack) : stack;
+            if (!insertIntoFirst || parts.isEmpty()) {
+                return stack;
+            }
+            ItemStack left = parts.getFirst().insert(stack);
+            parts.getFirst().changed();
+            return left;
         }
 
         @Override
@@ -541,6 +561,7 @@ public abstract class ItemAccess {
         public void changed() {
             if (owner != null) {
                 owner.setChanged();
+                JobSaves.changed(owner);
             }
         }
     }

@@ -231,6 +231,8 @@ public final class PortEnergy {
         /** Energy Upgrades fitted in the port: they set its size. */
         private int upgrades;
         private final Runnable changed;
+        /** Told when wrights are paid from it or give back, instead of {@link #changed}. */
+        private final Runnable paid;
 
         /** Sets the Energy Upgrades the port has; charge over the new size is lost. */
         public void setUpgrades(int upgrades) {
@@ -239,8 +241,13 @@ public final class PortEnergy {
         }
 
         public Buffer(Runnable changed) {
+            this(changed, () -> { });
+        }
+
+        public Buffer(Runnable changed, Runnable paid) {
             super(1_000_000, 10_000, 10_000, 0);
             this.changed = changed;
+            this.paid = paid;
             refresh();
         }
 
@@ -299,6 +306,7 @@ public final class PortEnergy {
                 return false;
             }
             this.energy -= cost;
+            paid.run();
             return true;
         }
 
@@ -308,6 +316,7 @@ public final class PortEnergy {
                 return;
             }
             this.energy += Math.min(amount, this.capacity - this.energy);
+            paid.run();
         }
 
         public int stored() {

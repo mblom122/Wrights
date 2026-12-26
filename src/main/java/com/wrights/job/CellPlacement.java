@@ -486,6 +486,7 @@ public final class CellPlacement {
      * during this paste are scrubbed so the sand stays until something updates it after the job.
      */
     private static void writePlaced(ServerLevel level, BlockPos pos, BlockState state, boolean suspendFall) {
+        JobSaves.changed(level, pos);
         if (!suspendFall) {
             level.setBlock(pos, state, Block.UPDATE_ALL);
             // A normal place can schedule fall ticks on already-hung sand beside it — drop those.
@@ -500,6 +501,7 @@ public final class CellPlacement {
      * sand/gravel left from the paste. Restored gravity blocks use the same hang path as place.
      */
     static void writeUndo(ServerLevel level, BuildJob job, BlockPos pos, BlockState putBack) {
+        JobSaves.changed(level, pos);
         boolean suspendFall = false;
         if (BlockFilters.falls(putBack)) {
             BlockPos below = pos.below();
@@ -714,6 +716,7 @@ public final class CellPlacement {
 
     private static void voidCell(ServerLevel level, BlockPos pos) {
         KeptBlocks.forget(level, pos);
+        JobSaves.changed(level, pos);
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
     }
 

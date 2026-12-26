@@ -349,6 +349,7 @@ public final class MirrorLaunch {
 
     /** @param creative nothing drops, and what comes back is only the block, to be shown */
     public static List<ItemStack> harvest(ServerPlayer player, ServerLevel level, BlockPos pos, ItemStack tool, boolean voiding, boolean creative) {
+        com.wrights.job.JobSaves.changed(level, pos);
         List<ItemStack> signs = takeSigns(player, level, pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), sign -> true, tool, voiding);
         if (voiding) {
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS);
@@ -388,6 +389,7 @@ public final class MirrorLaunch {
             if (!voiding && !com.wrights.util.EarlierMode.creative(player)) {
                 items.addAll(net.minecraft.world.level.block.Block.getDrops(state, level, sign, level.getBlockEntity(sign), player, tool == null ? ItemStack.EMPTY : tool));
             }
+            com.wrights.job.JobSaves.changed(level, sign);
             level.setBlock(sign, state.getFluidState().createLegacyBlock(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS);
         }
         return items;

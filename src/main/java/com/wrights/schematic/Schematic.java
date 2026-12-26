@@ -317,6 +317,16 @@ public final class Schematic {
         return positions;
     }
 
+    /** Nothing in it can change, so any thread may {@link #save} it. The data of a machine is shared with the game. */
+    boolean plain() {
+        for (Entry entry : entries) {
+            if (entry.nbt() != null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putUUID("id", id);
