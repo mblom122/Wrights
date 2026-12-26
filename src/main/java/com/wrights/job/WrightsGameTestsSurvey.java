@@ -61,6 +61,9 @@ public final class WrightsGameTestsSurvey {
 
     /** A port of its own far from every other test, in nine chunks that stay loaded. */
     static final class Camp {
+        /** Where the first camp stands. The others follow one by one, or the wrights of one test find the ore of another. */
+        private static ChunkPos start;
+        private static int camps;
         final GameTestHelper helper;
         final ServerLevel level;
         final UUID id;
@@ -79,7 +82,10 @@ public final class WrightsGameTestsSurvey {
             id = real == null ? UUID.randomUUID() : real.getUUID();
             level = helper.getLevel();
             BlockPos corner = helper.absolutePos(BlockPos.ZERO);
-            middle = new ChunkPos(new BlockPos(corner.getX(), 0, corner.getZ() + 6000 + number * 320));
+            if (start == null) {
+                start = new ChunkPos(new BlockPos(corner.getX(), 0, corner.getZ() + 6000));
+            }
+            middle = new ChunkPos(start.x, start.z + 20 * camps++);
             hold(true);
             BlockPos home = middle.getBlockAt(8, 100, 8);
             level.setBlockAndUpdate(home, ModBlocks.WRIGHTPORT.get().defaultBlockState());
