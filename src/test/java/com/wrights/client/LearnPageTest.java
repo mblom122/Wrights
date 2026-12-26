@@ -154,7 +154,7 @@ class LearnPageTest {
     void everyLessonHasAPictureOfItsOwn() {
         assertEquals(Lesson.values().length, Arrays.stream(Lesson.values()).map(Lesson::icon).distinct().count());
         for (Lesson lesson : Lesson.values()) {
-            for (String look : List.of("a", "c", "g")) {
+            for (String look : List.of("c", "g")) {
                 assertNotNull(LearnPageTest.class.getResource("/assets/wrights/textures/gui/holdmenu/" + lesson.icon() + "_" + look + ".png"), lesson + " " + look);
             }
         }

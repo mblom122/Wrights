@@ -58,7 +58,6 @@ class PlayerGuideTest {
     @Test
     void researchNamesAndDescriptions() {
         for (var node : ResearchNode.values()) {
-            text(node.group().nameKey());
             text(node.nameKey());
             text(node.textKey());
         }

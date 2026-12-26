@@ -157,10 +157,6 @@ public enum ResearchNode {
             }
             return Collections.unmodifiableList(list);
         }
-
-        public String nameKey() {
-            return "research.wrights.group." + name().toLowerCase(java.util.Locale.ROOT);
-        }
     }
 
     /** Whether a sample of that age is good enough: of this project's age or a later one. */

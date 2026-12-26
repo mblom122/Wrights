@@ -26,11 +26,6 @@ CYAN_D = (24, 96, 140, 255)
 WHITE = (236, 240, 244, 255)
 HAZARD = (232, 184, 48, 255)
 VOID = (0, 0, 0, 0)
-IRON = (168, 168, 176, 255)
-GOLD = (232, 196, 64, 255)
-DIAMOND = (88, 220, 232, 255)
-NETHER = (64, 52, 58, 255)
-NETHER_L = (110, 72, 82, 255)
 
 
 def new(w: int = 16, h: int = 16) -> Image.Image:
@@ -78,7 +73,7 @@ def panel_plate(img: Image.Image, x0=0, y0=0, x1=16, y1=16) -> None:
 
 LEGACY = ROOT / "art_backup" / "legacy_textures"
 # Everything else here was replaced by the 3D models from gen_wright_models.py and is only kept as reference art.
-STILL_USED = ("slot/", "item/wrightport_upgrade_")
+STILL_USED = "slot/"
 
 
 def save(img: Image.Image, rel: str) -> None:
@@ -203,27 +198,6 @@ def make_wright_item() -> None:
     px(img, 7, 4, STEEL_L)
     px(img, 8, 4, CYAN_L)
     save(img, "item/wright.png")
-
-
-def make_upgrade(name: str, accent, accent_l) -> None:
-    img = new()
-    fill(img, 3, 2, 13, 14, STEEL_D)
-    fill(img, 4, 3, 12, 13, STEEL)
-    # chip plate
-    fill(img, 5, 4, 11, 10, accent)
-    fill(img, 6, 5, 10, 9, accent_l)
-    # pins
-    for x in range(5, 11):
-        px(img, x, 11, STEEL_L)
-        px(img, x, 12, INK)
-    # arrow / boost mark
-    px(img, 7, 6, WHITE)
-    px(img, 8, 6, WHITE)
-    px(img, 7, 7, WHITE)
-    px(img, 6, 8, WHITE)
-    px(img, 9, 8, WHITE)
-    rivets(img, [(4, 3), (11, 3), (4, 12), (11, 12)])
-    save(img, f"item/wrightport_upgrade_{name}.png")
 
 
 def make_blueprint(filled: bool) -> None:
@@ -526,11 +500,6 @@ def main() -> None:
     make_personal_wrightport_entity()
     make_controller()
     make_wright_item()
-    make_upgrade("copper", COPPER, COPPER_L)
-    make_upgrade("iron", IRON, WHITE)
-    make_upgrade("gold", GOLD, AMBER_L)
-    make_upgrade("diamond", DIAMOND, CYAN_L)
-    make_upgrade("netherite", NETHER, NETHER_L)
     make_blueprint(False)
     make_blueprint(True)
     make_folder(False)

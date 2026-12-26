@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "wrights:item/wrightport_upgrade_gold"
-  }
-}
