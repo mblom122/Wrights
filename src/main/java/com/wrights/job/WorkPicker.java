@@ -457,7 +457,7 @@ public final class WorkPicker {
                         || schematic.indexAt(entry.x(), entry.y(), entry.z()) != i) {
                     continue;
                 }
-                double dist = nearCell(level, player, schematic, job, hand, origin, reachSqr, i, include, takeOwned, helper);
+                double dist = nearCell(level, player, schematic, job, hand, origin, reachSqr, i, include, takeOwned, helper, bestDist);
                 if (dist < bestDist) {
                     best = i;
                     bestDist = dist;
@@ -469,7 +469,7 @@ public final class WorkPicker {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     int i = schematic.indexAt(cx + dx, cy + dy, cz + dz);
-                    double dist = i < 0 ? Double.NaN : nearCell(level, player, schematic, job, hand, origin, reachSqr, i, include, takeOwned, helper);
+                    double dist = i < 0 ? Double.NaN : nearCell(level, player, schematic, job, hand, origin, reachSqr, i, include, takeOwned, helper, bestDist);
                     if (dist < bestDist || dist == bestDist && i < best) {
                         best = i;
                         bestDist = dist;
@@ -480,10 +480,16 @@ public final class WorkPicker {
         return best;
     }
 
-    /** How far away that cell is, squared, or not a number when the wright cannot take it now. */
+    /** How far away that cell is, squared, or not a number when the wright cannot take it now. One to dig that is farther than {@code nearest} is not looked at. */
     private static double nearCell(ServerLevel level, ServerPlayer player, Schematic schematic, BuildJob job, BuildJob.Hand hand, Vec3 origin, double reachSqr, int i,
-            Predicate<Schematic.Entry> include, boolean takeOwned, boolean helper) {
+            Predicate<Schematic.Entry> include, boolean takeOwned, boolean helper, double nearest) {
         Schematic.Entry entry = schematic.entry(i);
+        double dist = entryDistSqr(job, entry, origin);
+        // To look at a block that is dug, and at all that hangs on it, takes long, and its place alone may rule it out.
+        // One that is built is always looked at: that may put the block under it back on the list.
+        if (job.mining() && (dist > nearest || !inReach(job, hand, entry, origin, reachSqr, dist))) {
+            return Double.NaN;
+        }
         if (include != null && !include.test(entry)) {
             return Double.NaN;
         }
@@ -508,16 +514,12 @@ public final class WorkPicker {
                 return Double.NaN;
             }
         }
-        double dist = entryDistSqr(job, entry, origin);
-        BlockPos cell = job.min().offset(entry.x(), entry.y(), entry.z());
-        if (reachSqr <= JobManager.PLACE_NEAR_SQR) {
-            if (!ShapeJobs.inOperationReachFromHover(origin, cell, ShapeJobs.handFabricator(hand))) {
-                return Double.NaN;
-            }
-        } else if (dist > reachSqr) {
-            return Double.NaN;
-        }
-        return dist;
+        return inReach(job, hand, entry, origin, reachSqr, dist) ? dist : Double.NaN;
+    }
+
+    private static boolean inReach(BuildJob job, BuildJob.Hand hand, Schematic.Entry entry, Vec3 origin, double reachSqr, double dist) {
+        return reachSqr > JobManager.PLACE_NEAR_SQR ? dist <= reachSqr
+                : ShapeJobs.inOperationReachFromHover(origin, job.min().offset(entry.x(), entry.y(), entry.z()), ShapeJobs.handFabricator(hand));
     }
 
     /** Live drone / hand position, else the job's last known solo drone spot. */
