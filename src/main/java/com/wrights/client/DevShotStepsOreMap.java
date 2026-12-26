@@ -46,6 +46,19 @@ final class DevShotStepsOreMap {
         for (int scale = 1; scale <= 4; scale++) {
             map(steps, "map_deep_" + scale, 4, 5, 3, node -> true, false, scale);
         }
+        steps.put("map_ports", new Step((player, pos) -> {
+            setup(player, pos, 3, 2, 1, first, false);
+            // A second port that works with it, with ore where the first does not reach.
+            BlockPos other = pos.offset(5 * 16, 0, 0);
+            var level = player.serverLevel();
+            level.getChunk(other);
+            level.setBlockAndUpdate(other, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+            if (level.getBlockEntity(other) instanceof WrightportBlockEntity block) {
+                block.assignOwner(player.getUUID(), player.getGameProfile().getName());
+            }
+            ores(player, other, 1);
+        }, () -> DevShotSteps.menuPage(OreMapPage.live(port)), () -> {
+        }));
         steps.put("survey_world", new Step((player, spot) -> {
             // Land nobody has looked at, also when the world is used again.
             var level = player.serverLevel();
@@ -136,16 +149,22 @@ final class DevShotStepsOreMap {
             }
         }
         if (known >= 0) {
-            ChunkPos.rangeClosed(new ChunkPos(pos), known).forEach(chunk -> {
-                for (int i = 0; i < 5; i++) {
-                    Block ore = ORES[Math.floorMod(chunk.x * 3 + chunk.z * 5 + i * i, ORES.length)];
-                    for (int j = 0; j <= i * 2; j++) {
-                        level.setBlock(chunk.getBlockAt(2 + i * 3 - j % 2, level.getMinBuildHeight() + 2 + j / 2, (i * 7 + 3) % 15), ore.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
-                OreSurvey.survey(level, chunk, player.getUUID(), ready -> {
-                });
-            });
+            ores(player, pos, known);
         }
+    }
+
+    /** Puts ores in the chunks round that place, so far out, and has them surveyed. */
+    private static void ores(ServerPlayer player, BlockPos pos, int known) {
+        var level = player.serverLevel();
+        ChunkPos.rangeClosed(new ChunkPos(pos), known).forEach(chunk -> {
+            for (int i = 0; i < 5; i++) {
+                Block ore = ORES[Math.floorMod(chunk.x * 3 + chunk.z * 5 + i * i, ORES.length)];
+                for (int j = 0; j <= i * 2; j++) {
+                    level.setBlock(chunk.getBlockAt(2 + i * 3 - j % 2, level.getMinBuildHeight() + 2 + j / 2, (i * 7 + 3) % 15), ore.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            OreSurvey.survey(level, chunk, player.getUUID(), ready -> {
+            });
+        });
     }
 }

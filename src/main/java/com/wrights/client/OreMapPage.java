@@ -246,8 +246,8 @@ final class OreMapPage implements MenuPage {
                 ResearchNode opens = ring > view.radius() ? SurveyArea.opens(ring) : null;
                 boolean home = ring == 0;
                 MenuParts.Part part = parts.add("chunk/" + x + "/" + z, area, (draw, at, hover) -> tile(draw, at, tile, done, opens, home, picks, wanted, hover));
-                part.tip(opens != null ? Research.needs(opens) : done != null ? text("flying") : tile == null ? text("unknown") : tip(tile.ores(), wanted));
-                if (opens != null) {
+                part.tip(opens != null && tile == null ? Research.needs(opens) : done != null ? text("flying") : tile == null ? text("unknown") : tip(tile.ores(), wanted));
+                if (opens != null && tile == null) {
                     part.click(() -> world.research(opens));
                 }
             }
@@ -321,12 +321,9 @@ final class OreMapPage implements MenuPage {
     // ------------------------------------------------------------------ the kinds
 
     private void list(MenuParts parts, OrePayloads.MapView view) {
-        Map<String, Integer> blocks = new HashMap<>();
-        Map<String, Integer> veins = new HashMap<>();
-        for (OrePayloads.Tile tile : view.tiles()) {
-            tile.ores().counts().forEach((kind, count) -> blocks.merge(kind, count, Integer::sum));
-            tile.ores().veins().forEach((kind, count) -> veins.merge(kind, count, Integer::sum));
-        }
+        // Not the chunks to the left: what is counted here is what Mine selected takes.
+        Map<String, Integer> blocks = view.land().counts();
+        Map<String, Integer> veins = view.land().veins();
         Set<String> kinds = new LinkedHashSet<>(blocks.keySet());
         kinds.remove(OreChunk.UNKNOWN);
         kinds.addAll(OreChips.picks());
@@ -338,9 +335,14 @@ final class OreMapPage implements MenuPage {
         if (deep) {
             bag(parts);
         }
-        Area list = new Area(X, LIST_Y, W - 6, (deep ? BAG.y() - 3 : LIST_BOTTOM) - LIST_Y);
+        int top = LIST_Y;
+        if (view.land().ports() > 1) {
+            parts.text(new Area(X, LIST_Y, W, 9), text("all_ports", view.land().ports()), 0.85F, HoloStyle.LIGHT_CYAN);
+            top += 11;
+        }
+        Area list = new Area(X, top, W - 6, (deep ? BAG.y() - 3 : LIST_BOTTOM) - top);
         if (rows.isEmpty()) {
-            parts.wrapped(new Area(X, LIST_Y + 6, W, 30), text(view.tiles().isEmpty() ? "start" : "none_found"), 1F, HoloStyle.MUTED);
+            parts.wrapped(new Area(X, top + 6, W, 30), text(view.tiles().isEmpty() ? "start" : "none_found"), 1F, HoloStyle.MUTED);
             return;
         }
         int content = rows.size() * ROW - 1;
@@ -456,10 +458,8 @@ final class OreMapPage implements MenuPage {
 
     private void survey(MenuParts parts, OrePayloads.MapView view) {
         boolean on = view.state() != SurveyFleet.State.NONE;
-        int side = view.radius() * 2 + 1;
-        long done = view.tiles().stream().filter(tile -> Math.max(Math.abs(tile.x()), Math.abs(tile.z())) <= view.radius()).count();
         Component lock = view.radius() < 0 ? Research.needs(ResearchNode.SURVEY) : world.lock() != null ? world.lock()
-                : !on && done >= (long) side * side ? Component.translatable("message.wrights.survey_all_done") : null;
+                : !on && view.land().left() == 0 ? Component.translatable("message.wrights.survey_all_done") : null;
         parts.button("survey", SURVEY, text(on ? "survey_stop" : "survey"), on, () -> {
             OrePayloads.MapSurvey payload = new OrePayloads.MapSurvey(view.port(), !on);
             if (on) {
@@ -483,7 +483,7 @@ final class OreMapPage implements MenuPage {
         }
         Component lock = world.lock() != null ? world.lock() : OreChips.picks().isEmpty() ? Component.translatable("message.wrights.ore_map_no_pick")
                 : view.mining() ? text("sending") : view.plan().blocks() == 0 ? text("none_here") : null;
-        return new Action(text("mine"), lock, text("mine_tip"), () -> {
+        return new Action(text("mine"), lock, view.land().ports() > 1 ? text("mine_tip_all", view.land().ports()) : text("mine_tip"), () -> {
             world.start(JobType.ORES, new OrePayloads.MapMine(view.port().get(), WrightsClientConfig.digMode().ordinal(), WrightsClientConfig.droneCountFor(false)));
             ask();
         });

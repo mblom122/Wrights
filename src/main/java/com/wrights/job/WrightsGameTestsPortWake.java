@@ -69,14 +69,19 @@ public final class WrightsGameTestsPortWake {
     }
 
     /** A second port of the same player, six chunks to the east, so that the two only just work together. */
-    private static final class Second {
+    static final class Second {
         final Camp camp;
         final ChunkPos chunk;
         final BlockPos at;
 
         Second(Camp camp, int wrights) {
+            this(camp, wrights, 6);
+        }
+
+        /** @param away how many chunks to the east */
+        Second(Camp camp, int wrights, int away) {
             this.camp = camp;
-            chunk = new ChunkPos(camp.middle.x + 6, camp.middle.z);
+            chunk = new ChunkPos(camp.middle.x + away, camp.middle.z);
             at = chunk.getBlockAt(8, 100, 8);
             hold(true);
             camp.level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());

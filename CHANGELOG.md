@@ -71,6 +71,7 @@
   - Turn on **Stays here** on a wright in the hangar or on the map, and it never moves. It works only where its own port reaches, and other ports cannot borrow it.
   - A free wright of one port can go on a job of another, also when its own port has an ore order or a survey. One that is out on a survey or carries between chests is not taken from it: it ends that chunk or load first, and then goes to the job that waits.
   - **Ore orders and surveys use all connected ports too.** They cover the land round every one of them, and any free wright may go. The ore always goes to the port with the order, and each port pays for its own wrights.
+  - **Mine selected on the ore map digs around all connected ports too.** The list counts the ore of all of them, and says how many ports there are. A port that does not work with others keeps to its own land. Network version 38: the server and every player need this version.
   - **Ports far away can lend a wright.** When nobody near is free, a job, an order or a survey calls one from a connected port in a chunk that is not loaded. It moves to a port near the work and needs as long as the way takes. The job says that it is on its way, or why none can come.
   - A Storage Chest with a higher priority is filled first also when its chunk is not loaded. Wrights wait a moment for it, at most ten seconds, and then use the next chest.
   - Only the one chunk is loaded for that, for a short time and never more than two for each player. Servers can change it with `wakePorts`, `wakePortsPlayer` and `wakePortsTotal`.

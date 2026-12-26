@@ -86,7 +86,7 @@ class RoutinesPageTest {
 
     private static void order(OrePayloads.Order order) {
         GlobalPos port = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, new net.minecraft.core.BlockPos(1, 2, 3));
-        OreMapPage.hear(new OrePayloads.MapView(List.of(port), Optional.of(port), "", 1, com.wrights.ore.SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+        OreMapPage.hear(new OrePayloads.MapView(List.of(port), Optional.of(port), "", 1, com.wrights.ore.SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.ofNullable(order)));
     }
 
     @Test

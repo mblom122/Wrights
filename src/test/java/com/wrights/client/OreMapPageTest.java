@@ -114,9 +114,22 @@ class OreMapPageTest {
         return new OrePayloads.Tile(x, z, new OreChunk(5, counts, counts, counts, counts.keySet().stream().map(kind -> new OreChunk.Dot(3, 15, kind)).toList()));
     }
 
+    /** Of one port, with those tiles as all that is known of its land. */
+    private static OrePayloads.Land land(int radius, OrePayloads.Tile... tiles) {
+        Map<String, Integer> counts = new java.util.HashMap<>();
+        int left = Math.max(0, radius * 2 + 1) * Math.max(0, radius * 2 + 1);
+        for (OrePayloads.Tile tile : tiles) {
+            if (Math.max(Math.abs(tile.x()), Math.abs(tile.z())) <= radius) {
+                left--;
+                tile.ores().counts().forEach((kind, count) -> counts.merge(kind, count, Integer::sum));
+            }
+        }
+        return new OrePayloads.Land(1, left, counts, counts);
+    }
+
     private static OrePayloads.MapView view(int radius, State state, int blocks, OrePayloads.Tile... tiles) {
         return new OrePayloads.MapView(List.of(PORT, OTHER), Optional.of(PORT), "Home", radius, state, false, List.of(tiles),
-                state == State.FLYING ? List.of(new OrePayloads.Air(1, 0, 0.5F)) : List.of(), new OrePayloads.Plan(blocks, 2, blocks * 200L, blocks * 10L), Optional.empty());
+                state == State.FLYING ? List.of(new OrePayloads.Air(1, 0, 0.5F)) : List.of(), new OrePayloads.Plan(blocks, 2, blocks * 200L, blocks * 10L), land(radius, tiles), Optional.empty());
     }
 
     private void sight(int level, int most, List<String> known, String... picks) {
@@ -151,7 +164,7 @@ class OreMapPageTest {
     @Test
     void everythingFits() {
         MenuChecks.page(parts().all());
-        OreMapPage.hear(new OrePayloads.MapView(List.of(), Optional.empty(), "", 1, State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.empty()));
+        OreMapPage.hear(new OrePayloads.MapView(List.of(), Optional.empty(), "", 1, State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.empty()));
         MenuChecks.page(parts().all());
         List<String> many = new ArrayList<>(List.of(IRON, GOLD, QUARTZ));
         Map<String, Integer> counts = new java.util.HashMap<>(Map.of("", 77, IRON, 9_999_999));
@@ -183,7 +196,7 @@ class OreMapPageTest {
         assertTrue(part("chunk/0/0").tip().toString().contains("ore_map_rich"));
         sight(1, 1, List.of(IRON, GOLD));
         var order = new OrePayloads.Order(0, List.of(new OrePayloads.Want(IRON, 0, 5)), Component.empty(), false);
-        OreMapPage.hear(new OrePayloads.MapView(List.of(PORT), Optional.of(PORT), "Home", 1, State.NONE, false, tiles, List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.of(order)));
+        OreMapPage.hear(new OrePayloads.MapView(List.of(PORT), Optional.of(PORT), "Home", 1, State.NONE, false, tiles, List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.of(order)));
         assertTrue(part("chunk/0/0").tip().toString().contains("ore_map_rich"), "Iron is in the order of this port");
     }
 
@@ -233,6 +246,25 @@ class OreMapPageTest {
         lock = Component.literal("no controller");
         assertSame(lock, page.action().lock());
         assertTrue(part("survey").locked());
+    }
+
+    /** The other port's land is not among the chunks on the left, so the page says that it counts. */
+    @Test
+    void theListIsWhatAllThePortsHave() {
+        sight(1, 2, List.of(IRON, GOLD), GOLD);
+        var one = view(1, State.NONE, 0, tile(0, 0, Map.of(IRON, 12)), tile(3, 0, Map.of(IRON, 7)));
+        OreMapPage.hear(one);
+        assertFalse(parts().all().toString().contains("ore_map_all_ports"));
+        assertEquals("menu.wrights.ore_map_mine_tip", key(page.action().tip()));
+        assertTrue(part("ore/" + IRON).tip().toString().contains("12"), "Land that is not dug is counted: " + part("ore/" + IRON).tip());
+        assertFalse(part("chunk/3/0").tip().toString().contains("needs"), "What is on the map there is not told");
+        OreMapPage.hear(new OrePayloads.MapView(one.ports(), one.port(), one.name(), 1, State.NONE, false, one.tiles(), List.of(), new OrePayloads.Plan(40, 3, 100, 100),
+                new OrePayloads.Land(3, 5, Map.of(IRON, 12, GOLD, 40), Map.of(IRON, 1, GOLD, 3)), Optional.empty()));
+        MenuChecks.page(parts().all());
+        assertTrue(part("ore/" + GOLD).tip().toString().contains("40"));
+        assertEquals("menu.wrights.ore_map_mine_tip_all", key(page.action().tip()));
+        assertNull(page.action().lock());
+        assertFalse(part("survey").locked(), "Nobody has looked at all the land of the other ports");
     }
 
     @Test

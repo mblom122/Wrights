@@ -2,11 +2,11 @@ package com.wrights.ore;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
@@ -29,6 +29,7 @@ import com.wrights.dig.DigGear;
 import com.wrights.dig.DigMode;
 import com.wrights.dig.DigPlan;
 import com.wrights.dig.DigRules;
+import com.wrights.drone.PortMoves;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
@@ -79,7 +80,7 @@ public final class OreBoard {
         List<GlobalPos> ports = placed.stream().map(OreBoard::at).toList();
         int shown = Math.max(0, asked.map(ports::indexOf).orElse(0));
         if (ports.isEmpty()) {
-            return new OrePayloads.MapView(ports, Optional.empty(), "", radius(player), SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.empty());
+            return new OrePayloads.MapView(ports, Optional.empty(), "", radius(player), SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.empty());
         }
         GlobalPos port = ports.get(shown);
         ChunkPos home = new ChunkPos(port.pos());
@@ -92,13 +93,14 @@ public final class OreBoard {
                 tiles.add(new OrePayloads.Tile(chunk.x - home.x, chunk.z - home.z, ores.seen(kind -> OreSight.names(level, kind))));
             }
         }
+        OrePayloads.Land land = land(player, port, map, level);
         SurveyJob job = SurveyFleet.at(server, port);
         List<OrePayloads.Air> air = job == null ? List.of() : SurveyFleet.inAir(job).stream()
                 .filter(each -> each.chunk().getChessboardDistance(home) <= WrightHomes.PORT_CHUNKS)
                 .map(each -> new OrePayloads.Air(each.chunk().x - home.x, each.chunk().z - home.z, each.progress())).toList();
         String name = placed.get(shown).name();
         return new OrePayloads.MapView(ports, Optional.of(port), name == null ? "" : name.substring(0, Math.min(64, name.length())), radius(player),
-                SurveyFleet.state(server, port), OreDig.busy(port), tiles, air, plan(player, port, tiles, mode), Optional.ofNullable(OreOrders.get(server).at(port)).filter(order -> order.owner().equals(player.getUUID())).map(OreBoard::order));
+                SurveyFleet.state(server, port), OreDig.busy(port), tiles, air, plan(player, port, land, mode), land, Optional.ofNullable(OreOrders.get(server).at(port)).filter(order -> order.owner().equals(player.getUUID())).map(OreBoard::order));
     }
 
     private static OrePayloads.Order order(OreOrder order) {
@@ -192,19 +194,33 @@ public final class OreBoard {
         return SurveyArea.radius(node -> com.wrights.research.Research.has(player, node));
     }
 
-    /** What the picked ores on those tiles take with the wrights at home in the port. */
-    private static OrePayloads.Plan plan(ServerPlayer player, GlobalPos at, List<OrePayloads.Tile> tiles, DigMode wanted) {
-        Set<String> picks = new HashSet<>(OreSight.picked(player));
+    /** What the map knows of the land that {@link #mine(ServerPlayer, OrePayloads.MapMine)} takes from. */
+    private static OrePayloads.Land land(ServerPlayer player, GlobalPos port, Map<OrePlace, OreChunk> map, int level) {
+        Map<String, Integer> counts = new HashMap<>();
+        Map<String, Integer> veins = new HashMap<>();
+        int left = 0;
+        for (ChunkPos chunk : SurveyFleet.reach(player, port)) {
+            OreChunk ores = map.get(OrePlace.of(port.dimension(), chunk.toLong()));
+            if (ores == null) {
+                left++;
+            } else {
+                ores.counts().forEach((kind, count) -> counts.merge(kind, count, Integer::sum));
+                ores.veins().forEach((kind, count) -> veins.merge(kind, count, Integer::sum));
+            }
+        }
+        ServerLevel there = player.getServer().getLevel(port.dimension());
+        int ports = there == null ? 1 : Math.max(1, PortMoves.with(there, player.getUUID(), port.pos()).size());
+        OreChunk seen = new OreChunk(0, counts, veins, Map.of(), List.of()).seen(kind -> OreSight.names(level, kind));
+        return new OrePayloads.Land(ports, left, seen.counts(), seen.veins());
+    }
+
+    /** What the picked ores of that land take with the wrights at home in the port and in those it works with. */
+    private static OrePayloads.Plan plan(ServerPlayer player, GlobalPos at, OrePayloads.Land land, DigMode wanted) {
         int blocks = 0;
         int veins = 0;
-        int reach = radius(player);
-        for (OrePayloads.Tile tile : tiles) {
-            if (Math.max(Math.abs(tile.x()), Math.abs(tile.z())) <= reach) {
-                for (String kind : picks) {
-                    blocks += tile.ores().counts().getOrDefault(kind, 0);
-                    veins += tile.ores().veins().getOrDefault(kind, 0);
-                }
-            }
+        for (String kind : new HashSet<>(OreSight.picked(player))) {
+            blocks += land.counts().getOrDefault(kind, 0);
+            veins += land.veins().getOrDefault(kind, 0);
         }
         DigMode mode = DigRules.allowed(player, wanted);
         List<DigPlan.Digger> powered = diggers(player, at, mode, true);
@@ -214,19 +230,24 @@ public final class OreBoard {
         return new OrePayloads.Plan(blocks, veins, flat ? OrePayloads.Plan.NO_POWER : plan.energy(), plan.ticks() < 0 ? -1 : plan.ticks() + (long) veins * VEIN_TICKS / crew);
     }
 
-    /** @param powered only those the port has power for */
+    /** The wrights of the port, and those that the ports it works with can lend. @param powered only those their port has power for */
     private static List<DigPlan.Digger> diggers(ServerPlayer player, GlobalPos at, DigMode mode, boolean powered) {
         MinecraftServer server = player.getServer();
-        WrightportBlockEntity port = port(player, at);
-        if (port == null) {
+        WrightportBlockEntity shown = port(player, at);
+        if (shown == null) {
             return List.of();
         }
+        List<WrightportBlockEntity> ports = new ArrayList<>(PortMoves.awake((ServerLevel) shown.getLevel(), player.getUUID(), at.pos()));
+        if (!ports.contains(shown)) {
+            ports.add(shown);
+        }
+        var book = com.wrights.crew.CrewBook.get(server);
         boolean free = FreeWork.of(player);
         var power = new com.wrights.energy.WrightPower.Check(player);
-        return port.swarm().units().stream()
-                .filter(unit -> unit.parts().complete() && !SurveyFleet.out(server, unit.id()) && !HaulPlanner.onJob(server, player.getUUID(), unit.id())
+        return ports.stream().flatMap(port -> port.swarm().units().stream()
+                .filter(unit -> unit.parts().complete() && (port == shown || !book.stays(player.getUUID(), unit.id())) && !SurveyFleet.out(server, unit.id()) && !HaulPlanner.onJob(server, player.getUUID(), unit.id())
                         && !(powered && power.lacks(port, unit, WrightsConfig.digEnergy(mode, DigGear.level(WrightModules.of(unit), mode)))))
-                .map(unit -> digger(unit, free)).toList();
+                .map(unit -> digger(unit, free))).toList();
     }
 
     private static DigPlan.Digger digger(Swarm.Unit unit, boolean free) {
@@ -281,7 +302,7 @@ public final class OreBoard {
         }
     }
 
-    /** Sends the wrights to every chunk on the map that has the picked ores. False when it did not start. */
+    /** Sends the wrights to every chunk on the map that has the picked ores, round that port and those it works with. False when it did not start. */
     public static boolean mine(ServerPlayer player, OrePayloads.MapMine payload) {
         if (mine(player, payload.port()) == null) {
             return false;
@@ -291,7 +312,7 @@ public final class OreBoard {
             Messages.actionBar(player, "message.wrights.ore_map_no_pick");
             return false;
         }
-        List<ChunkPos> chunks = chunks(player, payload.port(), picks, SurveyFleet.area(player, payload.port().pos()));
+        List<ChunkPos> chunks = chunks(player, payload.port(), picks, SurveyFleet.reach(player, payload.port()));
         if (chunks.isEmpty()) {
             Messages.actionBar(player, "message.wrights.ore_map_none");
             return false;

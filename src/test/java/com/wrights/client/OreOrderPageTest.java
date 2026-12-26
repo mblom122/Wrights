@@ -105,7 +105,7 @@ class OreOrderPageTest {
     }
 
     private static void hear(List<GlobalPos> ports, GlobalPos at, @Nullable OrePayloads.Order order) {
-        OreMapPage.hear(new OrePayloads.MapView(ports, Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+        OreMapPage.hear(new OrePayloads.MapView(ports, Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.ofNullable(order)));
     }
 
     private static OrePayloads.Order order(String kind, int have, int want) {
@@ -234,7 +234,7 @@ class OreOrderPageTest {
 
     @Test
     void withoutAPortItSaysSo() {
-        OreMapPage.hear(new OrePayloads.MapView(List.of(), Optional.empty(), "", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.empty()));
+        OreMapPage.hear(new OrePayloads.MapView(List.of(), Optional.empty(), "", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.empty()));
         OreOrderPage page = new OreOrderPage(world, null);
         MenuChecks.page(ToolPageTest.parts(page).all());
         assertNull(page.action());
@@ -245,7 +245,7 @@ class OreOrderPageTest {
     void anotherPortHasItsOwnOrder() {
         GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().above(9));
         OreChips.accept(new OrePayloads.Sight(true, 2, 2, List.of(IRON, GOLD, COAL), List.of()));
-        java.util.function.BiConsumer<GlobalPos, OrePayloads.Order> says = (at, order) -> OreMapPage.hear(new OrePayloads.MapView(List.of(PORT, other), Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), Optional.ofNullable(order)));
+        java.util.function.BiConsumer<GlobalPos, OrePayloads.Order> says = (at, order) -> OreMapPage.hear(new OrePayloads.MapView(List.of(PORT, other), Optional.of(at), "Home", 2, SurveyFleet.State.NONE, false, List.of(), List.of(), new OrePayloads.Plan(0, 0, -1, -1), OrePayloads.Land.NONE, Optional.ofNullable(order)));
         OreOrderPage page = new OreOrderPage(world, null);
         page.tick();
         says.accept(PORT, order(IRON, 1, 64));

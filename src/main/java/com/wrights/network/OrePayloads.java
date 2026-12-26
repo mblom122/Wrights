@@ -78,6 +78,25 @@ public final class OrePayloads {
                 ByteBufCodecs.VAR_INT, Plan::blocks, ByteBufCodecs.VAR_INT, Plan::veins, ByteBufCodecs.VAR_LONG, Plan::energy, ByteBufCodecs.VAR_LONG, Plan::ticks, Plan::new);
     }
 
+    /**
+     * The land that Mine selected takes from: that of the port and of all it works with, each chunk once. Ores without a name
+     * for the player are one lump in it.
+     *
+     * @param ports how many ports
+     * @param left  how many of its chunks nobody has looked at
+     */
+    public record Land(int ports, int left, Map<String, Integer> counts, Map<String, Integer> veins) {
+        public static final Land NONE = new Land(0, 0, Map.of(), Map.of());
+        private static final StreamCodec<io.netty.buffer.ByteBuf, Map<String, Integer>> NUMBERS = ByteBufCodecs.map(java.util.HashMap::new, ByteBufCodecs.stringUtf8(NAME), ByteBufCodecs.VAR_INT);
+        static final StreamCodec<io.netty.buffer.ByteBuf, Land> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Land::ports, ByteBufCodecs.VAR_INT, Land::left, NUMBERS, Land::counts, NUMBERS, Land::veins, Land::new);
+
+        public Land {
+            counts = Map.copyOf(counts);
+            veins = Map.copyOf(veins);
+        }
+    }
+
     /** One kind of a standing order. @param have what is in stock, or -1 when nobody has looked yet @param want how many to keep there */
     public record Want(String kind, int have, int want) {
         static final StreamCodec<io.netty.buffer.ByteBuf, Want> STREAM_CODEC = StreamCodec.composite(
@@ -112,10 +131,11 @@ public final class OrePayloads {
      * @param radius how many chunks out the player can have surveyed, -1 for none
      * @param state  what its survey does, as in {@link SurveyFleet.State}
      * @param mining its wrights are being sent to mine now
+     * @param land   what there is to mine from here, also round the ports it works with
      * @param order  its standing order, or empty
      */
     public record MapView(List<GlobalPos> ports, Optional<GlobalPos> port, String name, int radius, SurveyFleet.State state, boolean mining, List<Tile> tiles,
-            List<Air> air, Plan plan, Optional<Order> order) implements CustomPacketPayload {
+            List<Air> air, Plan plan, Land land, Optional<Order> order) implements CustomPacketPayload {
         public static final Type<MapView> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "ore_map"));
         public static final StreamCodec<RegistryFriendlyByteBuf, MapView> STREAM_CODEC = StreamCodec.of(MapView::write, MapView::read);
         private static final StreamCodec<io.netty.buffer.ByteBuf, List<GlobalPos>> PORTS = GlobalPos.STREAM_CODEC.apply(ByteBufCodecs.list(256));
@@ -142,6 +162,7 @@ public final class OrePayloads {
             });
             AIR.encode(buf, view.air);
             Plan.STREAM_CODEC.encode(buf, view.plan);
+            Land.STREAM_CODEC.encode(buf, view.land);
             ByteBufCodecs.optional(Order.STREAM_CODEC).encode(buf, view.order);
         }
 
@@ -167,7 +188,7 @@ public final class OrePayloads {
                 });
                 return new Tile(x, z, new OreChunk(time, numbers.get(0), numbers.get(1), numbers.get(2), dots));
             });
-            return new MapView(ports, port, name, radius, state, mining, tiles, AIR.decode(buf), Plan.STREAM_CODEC.decode(buf),
+            return new MapView(ports, port, name, radius, state, mining, tiles, AIR.decode(buf), Plan.STREAM_CODEC.decode(buf), Land.STREAM_CODEC.decode(buf),
                     ByteBufCodecs.optional(Order.STREAM_CODEC).decode(buf));
         }
 
@@ -189,7 +210,7 @@ public final class OrePayloads {
         }
     }
 
-    /** Mines the ores the player picked, in the chunks on the map of that port. The server knows the picks. */
+    /** Mines the ores the player picked, in the land of that port and of those it works with. The server knows the picks. */
     public record MapMine(GlobalPos port, int mode, int drones) implements CustomPacketPayload {
         public static final Type<MapMine> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "ore_map_mine"));
         public static final StreamCodec<RegistryFriendlyByteBuf, MapMine> STREAM_CODEC = StreamCodec.composite(
