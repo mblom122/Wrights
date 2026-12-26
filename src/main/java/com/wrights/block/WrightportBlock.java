@@ -243,6 +243,7 @@ public class WrightportBlock extends BaseEntityBlock {
             WrightLedger.get(server.getServer()).forget(server.dimension(), pos);
             // What waited here because no chest took it falls with the port, as what lies in a broken chest does.
             com.wrights.logistics.HeldCargo.spill(server, pos);
+            com.wrights.logistics.StorageNets.portGone(server, pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

@@ -144,7 +144,7 @@ public final class OreStock {
 
     /** Whether the port's chests have an empty slot, or room beside what they hold of everything that kind drops. */
     static boolean chestRoom(ServerLevel level, BlockPos port, String kind, DigMode mode) {
-        ItemAccess chests = JobSupply.portStock(level, port);
+        ItemAccess chests = JobSupply.portStore(level, port);
         return chests != null && (chests.hasEmptySlot() || drops(level, kind, mode).stream().allMatch(item -> fits(chests, item)));
     }
 

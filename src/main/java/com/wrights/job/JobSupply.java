@@ -183,9 +183,20 @@ public final class JobSupply {
         return stock == chest ? supply(level, player, job) : stock;
     }
 
-    private static StorageNet netOf(ServerLevel level, ServerPlayer player, BuildJob.Hand hand) {
-        return hand != null && hand.homePort != null ? StorageNets.netOfPort(level, hand.homePort)
-                : StorageNets.netOfPlayer(player.server, player.getUUID());
+    /** The tagged chests that take what this wright brings. The bound chest is one of them when it has a tag. */
+    private static StorageNet storesOf(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand) {
+        if (hand != null && hand.homePort != null) {
+            return StorageNets.storesOfPort(level, hand.homePort);
+        }
+        ServerLevel stored = supplyLevel(level, player, job);
+        return StorageNets.storesOfPlayer(player.server, player.getUUID(),
+                supply(level, player, job) == null ? null : StorageNets.tagAt(stored, job.supplyPos()));
+    }
+
+    /** Where a placed port's wrights put things: its bound chest alone when it has one, else the chests of its net. */
+    public static ItemAccess portStore(ServerLevel level, BlockPos portPos) {
+        ItemAccess chest = portChest(level, portPos);
+        return chest != null ? chest : portStock(level, portPos);
     }
 
     /** The chest bound to this port, when it is still inside that port's chunk square. */
@@ -207,8 +218,8 @@ public final class JobSupply {
     }
 
     /**
-     * Deposit mine / exchange returns: sorted into the storage net by its chests' rules, then the bound
-     * chest when it has no tag of its own, then digital, else the player.
+     * Deposit mine / exchange returns: into the port's bound chest and no other, or without one sorted into the
+     * storage net by its chests' rules. Then digital, else the player.
      */
     public static void giveReturns(
             ServerLevel level,
@@ -241,7 +252,7 @@ public final class JobSupply {
 
     /** Takes off {@code need} what the chests have room for that {@link #storeReturns} fills. Nothing is put in them. */
     static void pourIntoChests(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, List<ItemStack> need) {
-        NetStock.pour(player.server, netOf(level, player, hand), need);
+        NetStock.pour(player.server, storesOf(level, player, job, hand), need);
         ItemAccess chest = hand != null && hand.homePort != null ? portChest(level, hand.homePort) : supply(level, player, job);
         if (chest != null && !(WrightsConfig.chestSorting() && boundChestTagged(level, player, job, hand))) {
             NetStock.pour(chest, stack -> true, need);
@@ -257,7 +268,7 @@ public final class JobSupply {
         DigitalLink link = ItemSource.linkOf(player);
         boolean placed = hand != null && hand.homePort != null;
         ItemAccess chest = placed ? portChest(level, hand.homePort) : supply(level, player, job);
-        StorageNet net = netOf(level, player, hand);
+        StorageNet net = storesOf(level, player, job, hand);
         // A bound chest with a tag is one of the net's chests: its tag says what it takes.
         if (chest != null && WrightsConfig.chestSorting() && boundChestTagged(level, player, job, hand)) {
             chest = null;

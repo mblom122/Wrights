@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -36,6 +38,11 @@ public final class StorageLedger extends SavedData {
     /** Ports and players whose old bound chest has been turned into a tag. Done once each. */
     private final Set<GlobalPos> adoptedPorts = new HashSet<>();
     private final Set<UUID> adoptedPlayers = new HashSet<>();
+    /**
+     * The chest each placed port is bound to, by port. A chest has one tag and the tag names one port, but any
+     * number of ports may be bound to the same chest, and it is in the net of each of them.
+     */
+    private final Map<GlobalPos, GlobalPos> bindings = new LinkedHashMap<>();
     private final Map<NetKey, StorageNet> nets = new HashMap<>();
     /** Hauls under way. Saved, because a trip owns the items its wright carries. */
     private final Map<UUID, HaulTrip> trips = new LinkedHashMap<>();
@@ -102,6 +109,14 @@ public final class StorageLedger extends SavedData {
             GlobalPos pos = ChestTag.readPos(left.getCompound(i), "pos");
             if (pos != null) {
                 ledger.portless.add(pos);
+            }
+        }
+        ListTag bindings = tag.getList("bindings", Tag.TAG_COMPOUND);
+        for (int i = 0; i < bindings.size(); i++) {
+            GlobalPos port = ChestTag.readPos(bindings.getCompound(i), "port");
+            GlobalPos chest = ChestTag.readPos(bindings.getCompound(i), "chest");
+            if (port != null && chest != null) {
+                ledger.bindings.put(port, chest);
             }
         }
         ListTag waiting = tag.getList("held", Tag.TAG_COMPOUND);
@@ -191,6 +206,14 @@ public final class StorageLedger extends SavedData {
             left.add(entry);
         }
         tag.put("portless", left);
+        ListTag bound = new ListTag();
+        bindings.forEach((port, chest) -> {
+            CompoundTag entry = new CompoundTag();
+            ChestTag.writePos(entry, "port", port);
+            ChestTag.writePos(entry, "chest", chest);
+            bound.add(entry);
+        });
+        tag.put("bindings", bound);
         return tag;
     }
 
@@ -286,6 +309,33 @@ public final class StorageLedger extends SavedData {
         return pos == null ? null : tags.get(pos);
     }
 
+    /** Notes which chest a placed port is bound to, by either half of a double chest. Null when it is bound to none. */
+    public void setBinding(GlobalPos port, @Nullable GlobalPos chest) {
+        GlobalPos old = chest == null ? bindings.remove(port) : bindings.put(port, chest);
+        if (!java.util.Objects.equals(old, chest)) {
+            changed();
+        }
+    }
+
+    /** The placed ports bound to the chest with this tag, by either half, in the order they were bound. */
+    public List<GlobalPos> portsBoundTo(ChestTag chest) {
+        List<GlobalPos> ports = new ArrayList<>();
+        bindings.forEach((port, at) -> {
+            if (chest.standsAt(at)) {
+                ports.add(port);
+            }
+        });
+        return ports;
+    }
+
+    /** Every net this chest is in: the one its tag names, and that of each port bound to it. */
+    public Set<NetKey> netsOf(ChestTag chest) {
+        Set<NetKey> keys = new java.util.LinkedHashSet<>();
+        keys.add(chest.net());
+        portsBoundTo(chest).forEach(port -> keys.add(NetKey.placed(port)));
+        return keys;
+    }
+
     /** Adds a tag, or replaces the one at the same place. */
     public void put(ChestTag chest) {
         tags.put(chest.pos(), chest);
@@ -361,8 +411,9 @@ public final class StorageLedger extends SavedData {
     public StorageNet net(NetKey key) {
         return nets.computeIfAbsent(key, wanted -> {
             List<ChestTag> chests = new ArrayList<>();
+            GlobalPos bound = wanted.isPlaced() ? bindings.get(wanted.port()) : null;
             for (ChestTag chest : tags.values()) {
-                if (chest.net().equals(wanted)) {
+                if (chest.net().equals(wanted) || bound != null && chest.standsAt(bound)) {
                     chests.add(chest);
                 }
             }
@@ -374,7 +425,7 @@ public final class StorageLedger extends SavedData {
     public Set<NetKey> netKeys() {
         Set<NetKey> keys = new java.util.LinkedHashSet<>();
         for (ChestTag chest : tags.values()) {
-            keys.add(chest.net());
+            keys.addAll(netsOf(chest));
         }
         return keys;
     }

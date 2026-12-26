@@ -299,9 +299,12 @@ public final class StorageNets {
      */
     static ChestTag rehome(MinecraftServer server, StorageLedger ledger, ServerLevel level, ChestTag chest) {
         GlobalPos port = chest.port();
-        // The chest a port was bound to follows that port, and is not ours to move.
-        if (port == null || chest.bound()) {
+        if (port == null) {
             return chest;
+        }
+        if (chest.bound()) {
+            // The chest a port was bound to follows that port. With the port gone it follows another one bound to it.
+            return letGo(server, chest) ? handOver(server, ledger, chest, port) : chest;
         }
         ServerLevel home = server.getLevel(port.dimension());
         if (home == null || !home.isLoaded(port.pos()) || home.getBlockEntity(port.pos()) instanceof WrightportBlockEntity) {
@@ -341,6 +344,69 @@ public final class StorageNets {
         }
     }
 
+    /** Whether the port that a bound chest's tag names is gone or bound to something else. A port that is not loaded is neither. */
+    private static boolean letGo(MinecraftServer server, ChestTag chest) {
+        ServerLevel level = server.getLevel(chest.port().dimension());
+        if (level == null || !level.isLoaded(chest.port().pos())) {
+            return false;
+        }
+        return !(level.getBlockEntity(chest.port().pos()) instanceof WrightportBlockEntity port) || port.supplyChest() == null
+                || !chest.standsAt(GlobalPos.of(level.dimension(), port.supplyChest()));
+    }
+
+    /**
+     * The tag of a bound chest goes to another port bound to the same chest, as {@code from} has let it go.
+     *
+     * @return the tag as it is now: the same one when no other port is bound to the chest
+     */
+    private static ChestTag handOver(MinecraftServer server, StorageLedger ledger, ChestTag chest, @Nullable GlobalPos from) {
+        for (GlobalPos port : ledger.portsBoundTo(chest)) {
+            ServerLevel level = server.getLevel(port.dimension());
+            if (port.equals(from) || level == null) {
+                continue;
+            }
+            UUID owner = chest.owner();
+            if (level.isLoaded(port.pos())) {
+                if (!(level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity next)) {
+                    continue;
+                }
+                owner = next.owner() == null ? ChestTag.NOBODY : next.owner();
+            }
+            // What the player has set on it stays. To another player's port it is a newly bound chest.
+            ChestTag moved = owner.equals(chest.owner()) ? chest.withPort(port)
+                    : new ChestTag(chest.pos(), chest.other(), owner, port, ChestRole.STORAGE, ChestFilter.any(), 0, "", true);
+            ledger.put(moved);
+            joined(server, moved);
+            return moved;
+        }
+        return chest;
+    }
+
+    /** A placed port was taken away. A chest it shared with other ports goes on as theirs. */
+    public static void portGone(ServerLevel level, BlockPos port) {
+        MinecraftServer server = level.getServer();
+        StorageLedger ledger = StorageLedger.get(server);
+        GlobalPos at = GlobalPos.of(level.dimension(), port.immutable());
+        ledger.setBinding(at, null);
+        for (ChestTag chest : ledger.net(NetKey.placed(at)).chests()) {
+            if (chest.bound()) {
+                handOver(server, ledger, chest, at);
+            }
+        }
+    }
+
+    /** Half of a double chest was broken. The ports bound to that half are bound to the half that is left. */
+    static void halfGone(MinecraftServer server, StorageLedger ledger, GlobalPos gone, GlobalPos left) {
+        ChestTag there = new ChestTag(gone, null, ChestTag.NOBODY, null, ChestRole.STORAGE, ChestFilter.any(), 0, "", false);
+        for (GlobalPos port : ledger.portsBoundTo(there)) {
+            ledger.setBinding(port, left);
+            ServerLevel level = server.getLevel(port.dimension());
+            if (level != null && level.isLoaded(port.pos()) && level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity entity) {
+                entity.setSupplyChest(left.pos());
+            }
+        }
+    }
+
     private static void joined(MinecraftServer server, ChestTag chest) {
         if (chest.port() != null) {
             HaulPlanner.wake(NetKey.placed(chest.port()));
@@ -372,6 +438,36 @@ public final class StorageNets {
         return StorageLedger.get(level.getServer()).net(NetKey.placed(GlobalPos.of(level.dimension(), port.immutable())));
     }
 
+    /**
+     * The chests that take what the wrights of a placed port bring. A port bound to a Storage chest puts everything
+     * in that chest, whichever port its tag names, and nothing in another chest, also when it is full. A port with
+     * no chest of its own uses its net.
+     */
+    public static StorageNet storesOfPort(ServerLevel level, BlockPos port) {
+        StorageNet net = netOfPort(level, port);
+        BlockPos chest = level.isLoaded(port) && level.getBlockEntity(port) instanceof WrightportBlockEntity entity ? entity.supplyChest() : null;
+        if (chest == null) {
+            return net;
+        }
+        ChestTag tag = tagAt(level, chest);
+        if (tag == null) {
+            // Without a tag it is filled as it is, and not through the net.
+            return level.isLoaded(chest) && ItemAccess.at(level, chest) == null && !ChestSpots.blocked(level, chest) ? net : new StorageNet(net.key(), List.of());
+        }
+        return tag.role() == ChestRole.STORAGE ? new StorageNet(net.key(), List.of(tag)) : net;
+    }
+
+    /** The player's personal net, with the chest their job is bound to when its tag names a port. */
+    public static StorageNet storesOfPlayer(MinecraftServer server, UUID player, @Nullable ChestTag bound) {
+        StorageNet net = netOfPlayer(server, player);
+        if (bound == null || net.chests().contains(bound)) {
+            return net;
+        }
+        List<ChestTag> chests = new ArrayList<>(net.chests());
+        chests.add(bound);
+        return new StorageNet(net.key(), chests);
+    }
+
     public static StorageNet netOfPlayer(MinecraftServer server, UUID player) {
         return StorageLedger.get(server).net(NetKey.personal(player));
     }
@@ -400,6 +496,8 @@ public final class StorageNets {
                     || !(level.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port)) {
                 continue;
             }
+            // Every time, not once: a world from before several ports could share a chest has no such note.
+            ledger.setBinding(at, port.supplyChest() == null ? null : GlobalPos.of(at.dimension(), port.supplyChest()));
             if (ledger.adoptPort(at) && port.supplyChest() != null) {
                 bind(ledger, level, port.supplyChest(), port.owner(), at);
             }
@@ -428,7 +526,8 @@ public final class StorageNets {
         StorageLedger ledger = StorageLedger.get(level.getServer());
         GlobalPos at = GlobalPos.of(level.dimension(), port.immutable());
         ledger.adoptPort(at);
-        unbind(ledger, NetKey.placed(at));
+        ledger.setBinding(at, chest == null ? null : GlobalPos.of(level.dimension(), chest.immutable()));
+        unbind(level.getServer(), ledger, NetKey.placed(at));
         if (chest != null) {
             bind(ledger, level, chest, owner, at);
         }
@@ -442,16 +541,17 @@ public final class StorageNets {
         }
         StorageLedger ledger = StorageLedger.get(server);
         ledger.adoptPlayer(player.getUUID());
-        unbind(ledger, NetKey.personal(player.getUUID()));
+        unbind(server, ledger, NetKey.personal(player.getUUID()));
         ServerLevel level = chest == null ? null : server.getLevel(chest.dimension());
         if (level != null) {
             bind(ledger, level, chest.pos(), player.getUUID(), null);
         }
     }
 
-    private static void unbind(StorageLedger ledger, NetKey net) {
+    private static void unbind(MinecraftServer server, StorageLedger ledger, NetKey net) {
         for (ChestTag tag : ledger.net(net).chests()) {
-            if (tag.bound()) {
+            // A chest that is here because the port shares it has its tag from another port.
+            if (tag.bound() && tag.net().equals(net) && handOver(server, ledger, tag, net.port()) == tag) {
                 ledger.remove(tag.pos());
             }
         }
@@ -462,7 +562,11 @@ public final class StorageNets {
         // The chest may be in a chunk that is not loaded. Then the tag is put where the binding points,
         // and the index moves it to the right half of a double chest when it first looks.
         GlobalPos spot = ChestSpots.normal(level, chest);
-        if (ledger.tag(spot) != null || ledger.tag(GlobalPos.of(level.dimension(), chest.immutable())) != null) {
+        ChestTag old = tagAt(level, chest);
+        if (old != null) {
+            if (port != null && old.bound() && old.port() != null && letGo(level.getServer(), old)) {
+                handOver(level.getServer(), ledger, old, old.port());
+            }
             return;
         }
         ledger.put(new ChestTag(spot, level.isLoaded(chest) ? ChestSpots.partnerOf(level, chest, spot.pos()) : null,

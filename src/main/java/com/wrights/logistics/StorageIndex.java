@@ -181,6 +181,7 @@ public final class StorageIndex {
             if (ledger.tag(moved) == null) {
                 ledger.put(chest.at(moved, null));
                 ledger.portless(moved, portless);
+                StorageNets.halfGone(server, ledger, pos, moved);
                 return look(server, ledger, moved);
             }
         }
@@ -193,8 +194,12 @@ public final class StorageIndex {
         BlockPos normal = ChestSpots.normal(chest.pos().pos(), partner);
         if (normal.equals(chest.pos().pos())) {
             if (!java.util.Objects.equals(partner, chest.other())) {
+                BlockPos before = chest.other();
                 chest = chest.at(chest.pos(), partner);
                 ledger.put(chest);
+                if (before != null && level.isLoaded(before) && ItemAccess.at(level, before) == null && !(level.getBlockState(before).getBlock() instanceof ChestBlock)) {
+                    StorageNets.halfGone(level.getServer(), ledger, GlobalPos.of(chest.pos().dimension(), before), chest.pos());
+                }
             }
             return chest;
         }

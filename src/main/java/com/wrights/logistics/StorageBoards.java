@@ -201,8 +201,8 @@ public final class StorageBoards {
     private static List<GlobalPos> nets(StorageLedger ledger, ServerPlayer player) {
         Set<GlobalPos> found = new LinkedHashSet<>();
         for (ChestTag chest : ledger.all()) {
-            if (chest.port() != null && chest.owner().equals(player.getUUID())) {
-                found.add(chest.port());
+            if (chest.owner().equals(player.getUUID())) {
+                ledger.netsOf(chest).stream().filter(NetKey::isPlaced).forEach(net -> found.add(net.port()));
             }
         }
         List<GlobalPos> nets = new ArrayList<>(found);

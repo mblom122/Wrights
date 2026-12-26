@@ -14,6 +14,10 @@
 
 ### Changes
 
+- **Several Wrightports can share one bound chest.** Every port bound to a chest now puts things in it and takes from it. Before, only the first one could put things there, and the jobs of the others said the chest was full while it was empty.
+  - When one of the ports is unbound or taken away, the others go on with the chest and its tag. Worlds where ports already share a chest work without binding them again.
+  - Both halves of a double chest count as the same chest. When one half is broken, the ports use the half that is left.
+  - What is dug up at a port with a bound chest goes in that chest and in no other chest, also when it is full. A port without a bound chest sorts it into its tagged chests, as before.
 - **Cables and Beam Links reach into the machines.** An Energy Cable no longer stops in the air at the edge of the block, and a Beam Link sits deeper in the machine it is on. The Coal Generator has outlets on both sides and the back, and the Crystal Generator on all four sides. The violet lid of the Crystal Generator is now a seat for a Beam Link.
   - The rings on the Energy Cable are white, like the machines.
   - A Wrightport takes no power through its top or its upper half, so the air over the hatch stays free. **Move cables that go to the upper half down one block.** A Beam Link there comes off as an item when a block beside it changes.

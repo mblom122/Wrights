@@ -70,8 +70,7 @@ public final class NetStock {
     }
 
     private static boolean stands(ChestTag chest, @Nullable GlobalPos pos) {
-        return pos != null && pos.dimension().equals(chest.pos().dimension())
-                && (pos.pos().equals(chest.pos().pos()) || pos.pos().equals(chest.other()));
+        return pos != null && chest.standsAt(pos);
     }
 
     /** The chest behind a tag, when its chunk is loaded and it can be opened. Never loads a chunk. */

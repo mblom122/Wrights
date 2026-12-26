@@ -116,6 +116,11 @@ public record ChestTag(GlobalPos pos, @Nullable BlockPos other, UUID owner, @Nul
         return port != null ? NetKey.placed(port) : NetKey.personal(owner);
     }
 
+    /** Whether the chest stands there, by either half of a double chest. */
+    public boolean standsAt(GlobalPos at) {
+        return at.dimension().equals(pos.dimension()) && (at.pos().equals(pos.pos()) || at.pos().equals(other));
+    }
+
     public boolean ownedBy(UUID player) {
         return owner.equals(NOBODY) || owner.equals(player);
     }
