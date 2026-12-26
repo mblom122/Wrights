@@ -3634,6 +3634,8 @@
   "message.wrights.crew_why_power_all": "Your wrights are without power. Charge their wrightports",
   "message.wrights.crew_why_power_chosen": "The chosen wrights are without power. Charge their wrightports",
   "message.wrights.crew_why_yours": "one of your wrights",
+  "message.wrights.shut_in_one": "%s of %s wrights can't leave. It needs a free block above its port",
+  "message.wrights.shut_in": "%s of %s wrights can't leave. They need a free block above their port",
   "message.wrights.charging_one": "%s of %s wrights is charging",
   "message.wrights.charging": "%s of %s wrights are charging",
   "message.wrights.crew_why_storage": "Bind a chest to %s's wrightport",

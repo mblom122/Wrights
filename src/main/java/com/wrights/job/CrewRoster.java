@@ -1008,11 +1008,18 @@ public final class CrewRoster {
         return true;
     }
 
-    /** How many of its wrights are charging while the others work, or null. */
+    /** How many of its wrights are charging, or cannot leave their port, while the others work. Else null. */
     private static Component charging(BuildJob job) {
-        int charging = DroneFleet.charging(job);
-        return charging == 0 || charging == job.hands().size() ? null
-                : Component.translatable(charging == 1 ? "message.wrights.charging_one" : "message.wrights.charging", charging, job.hands().size());
+        int all = job.hands().size();
+        int home = DroneFleet.charging(job);
+        if (home == 0 || home == all) {
+            return null;
+        }
+        int blocked = (int) job.hands().stream().filter(hand -> hand.charging > 0 && hand.blocked).count();
+        int charging = home - blocked;
+        Component shut = Component.translatable(blocked == 1 ? "message.wrights.shut_in_one" : "message.wrights.shut_in", blocked, all);
+        Component low = Component.translatable(charging == 1 ? "message.wrights.charging_one" : "message.wrights.charging", charging, all);
+        return blocked == 0 ? low : charging == 0 ? shut : Component.translatable("message.wrights.two_notes", low, shut);
     }
 
     /**
