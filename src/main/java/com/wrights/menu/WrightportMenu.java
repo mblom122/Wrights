@@ -192,6 +192,11 @@ public class WrightportMenu extends AbstractContainerMenu {
         return player.level().getBlockEntity(pos) instanceof WrightportBlockEntity port ? port : null;
     }
 
+    /** Tells about the chest and the storage at once, for when the player has just changed something. */
+    public void lookAgain() {
+        chestAsked = 0;
+    }
+
     @Override
     public void broadcastChanges() {
         access.execute((level, at) -> {

@@ -13,6 +13,7 @@ import com.wrights.WrightsMod;
 import com.wrights.logistics.PortStorage;
 import com.wrights.logistics.PortStorage.Choice;
 import com.wrights.logistics.PortStorage.Look;
+import com.wrights.logistics.PortStorage.Place;
 
 /** Which storage a placed port uses: what its screen shows, and what the player picks there. */
 public final class PortStorePayloads {
@@ -25,15 +26,16 @@ public final class PortStorePayloads {
         public static final StreamCodec<RegistryFriendlyByteBuf, Sync> STREAM_CODEC = StreamCodec.of((buf, value) -> {
             buf.writeVarInt(value.menu);
             buf.writeEnum(value.look.choice());
-            value.look.problems().forEach(buf::writeEnum);
+            value.look.places().forEach(buf::writeEnum);
+            buf.writeEnum(value.look.now());
         }, buf -> {
             int menu = buf.readVarInt();
             Choice choice = buf.readEnum(Choice.class);
-            PortStorage.Problem[] problems = new PortStorage.Problem[Choice.values().length];
+            PortStorage.Problem[] problems = new PortStorage.Problem[Place.values().length];
             for (int i = 0; i < problems.length; i++) {
                 problems[i] = buf.readEnum(PortStorage.Problem.class);
             }
-            return new Sync(menu, new Look(choice, java.util.List.of(problems)));
+            return new Sync(menu, new Look(choice, java.util.List.of(problems), buf.readEnum(PortStorage.Problem.class)));
         });
 
         /** Sends it when it is not what was sent last, and returns what the player knows now. */
@@ -50,12 +52,14 @@ public final class PortStorePayloads {
         }
     }
 
-    public record Pick(BlockPos port, Choice choice) implements CustomPacketPayload {
+    /** One tick at a time, so that two quick clicks both count. */
+    public record Pick(BlockPos port, Place place, boolean on) implements CustomPacketPayload {
         public static final Type<Pick> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "port_store_pick"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Pick> STREAM_CODEC = StreamCodec.of((buf, value) -> {
             buf.writeBlockPos(value.port);
-            buf.writeEnum(value.choice);
-        }, buf -> new Pick(buf.readBlockPos(), buf.readEnum(Choice.class)));
+            buf.writeEnum(value.place);
+            buf.writeBoolean(value.on);
+        }, buf -> new Pick(buf.readBlockPos(), buf.readEnum(Place.class), buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

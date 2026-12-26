@@ -37,6 +37,7 @@ import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.HaulTrip;
 import com.wrights.logistics.PortStorage;
 import com.wrights.logistics.PortStorage.Choice;
+import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
@@ -69,6 +70,7 @@ public final class WrightsGameTestsPortStorage {
         DigitalLink link = DigitalLink.NONE;
         BlockState on;
 
+        /** @param floor each is 12 blocks high, from -3 near the ground to 26 at the top of the world */
         Site(GameTestHelper helper, int floor, int count, @Nullable Kind network) {
             this.helper = helper;
             level = helper.getLevel();
@@ -134,6 +136,10 @@ public final class WrightsGameTestsPortStorage {
 
         void pick(int port, Choice choice) {
             check(StorageNets.pickStorage(player, at(port), choice) && ports.get(port).storage() == choice, "Not picked");
+        }
+
+        void tick(int port, Place place, boolean on, Choice then) {
+            check(StorageNets.tickStorage(player, at(port), place, on) && ports.get(port).storage() == then, place + " " + on + " gave " + ports.get(port).storage() + ", not " + then);
         }
 
         void tag(BlockPos chest, ChestRole role, int port) {
@@ -274,12 +280,47 @@ public final class WrightsGameTestsPortStorage {
             site.bind(0);
             site.check(port.storage() == choice, "Binding made " + choice + " into " + port.storage());
             site.unbind(0);
-            site.check(port.storage() == choice, "Letting go made " + choice + " into " + port.storage());
+            // The chest alone would be nothing at all without it.
+            site.check(port.storage() == (choice == Choice.CHEST ? Choice.ALL : choice), "Letting go made " + choice + " into " + port.storage());
+            site.check(StorageLedger.get(site.level.getServer()).storage(GlobalPos.of(site.level.dimension(), site.at(0))) == port.storage(), "The ledger says something else");
         }
         site.pick(0, Choice.CHEST);
         site.check(site.storage(0).missing(DigitalLink.NONE) == Problem.NO_CHEST && site.storage(0).chest() == null && site.storage(0).stock() == null, "Only the chest, and there is none");
         var stranger = WrightsGameTestsStorage.player(helper, "Stranger");
-        site.check(!StorageNets.pickStorage(stranger, site.at(0), Choice.NONE) && port.storage() == Choice.CHEST, "A stranger changed it");
+        site.check(!StorageNets.pickStorage(stranger, site.at(0), Choice.NONE) && !StorageNets.tickStorage(stranger, site.at(0), Place.CHEST, false)
+                && port.storage() == Choice.CHEST, "A stranger changed it");
+        helper.succeed();
+    }
+
+    /** What a port says that has none of what is ticked, and what each place says for itself. */
+    @GameTest(template = "test_empty")
+    public static void eachTickSaysWhatIsMissingAndLeavesTheOthersAsTheyAre(GameTestHelper helper) {
+        var site = new Site(helper, 23, 1, null);
+        for (Choice choice : Choice.values()) {
+            site.pick(0, choice);
+            Problem says = switch (choice) {
+                case NONE -> Problem.NOTHING;
+                case CHEST, CHEST_NETWORK, CHEST_DIGITAL, ALL -> Problem.NO_CHEST;
+                case NETWORK, NETWORK_DIGITAL -> Problem.NO_NET_CHEST;
+                case DIGITAL -> Problem.NO_NETWORK;
+            };
+            var look = PortStorage.look(site.player, site.at(0));
+            site.check(look.choice() == choice && look.now() == says, choice + " says " + look.now());
+            site.check(look.places().equals(List.of(Problem.NO_CHEST, Problem.NO_NET_CHEST, Problem.NO_NETWORK)), choice + " shows " + look.places());
+        }
+        site.bind(0);
+        site.check(PortStorage.look(site.player, site.at(0)).places().equals(List.of(Problem.OK, Problem.NO_NET_CHEST, Problem.NO_NETWORK)), "The bound chest counts as the storage network");
+        site.tag(site.beside, ChestRole.STORAGE, 0);
+        site.check(PortStorage.look(site.player, site.at(0)).places().equals(List.of(Problem.OK, Problem.OK, Problem.NO_NETWORK)), "The storage network is not seen");
+        site.pick(0, Choice.CHEST);
+        site.tick(0, Place.NETWORK, true, Choice.CHEST_NETWORK);
+        site.tick(0, Place.DIGITAL, true, Choice.ALL);
+        site.tick(0, Place.DIGITAL, true, Choice.ALL);
+        site.tick(0, Place.CHEST, false, Choice.NETWORK_DIGITAL);
+        site.tick(0, Place.NETWORK, false, Choice.DIGITAL);
+        site.tick(0, Place.DIGITAL, false, Choice.NONE);
+        site.check(site.ports.getFirst().pickedStorage() == Choice.NONE && site.storage(0).missing(DigitalLink.NONE) == Problem.NOTHING, "Nothing is not nothing");
+        site.tick(0, Place.CHEST, true, Choice.CHEST);
         helper.succeed();
     }
 
@@ -288,7 +329,9 @@ public final class WrightsGameTestsPortStorage {
         var site = new Site(helper, 1, 2, null);
         var registries = site.level.registryAccess();
         site.bind(0);
-        for (Choice choice : new Choice[] {null, Choice.ALL, Choice.CHEST, Choice.DIGITAL, Choice.NONE}) {
+        List<Choice> all = new ArrayList<>(List.of(Choice.values()));
+        all.addFirst(null);
+        for (Choice choice : all) {
             if (choice != null) {
                 site.pick(0, choice);
             }
@@ -305,7 +348,7 @@ public final class WrightsGameTestsPortStorage {
         helper.succeed();
     }
 
-    /** Fetching: only from what the port may use, and never from another storage when that is empty. */
+    /** Fetching: only from what the port may use, and never from another storage when that is empty. Then storing in the same place. */
     private static void fetches(GameTestHelper helper, int floor, @Nullable Kind kind) {
         if (missing(helper, kind)) {
             return;
@@ -325,16 +368,10 @@ public final class WrightsGameTestsPortStorage {
             var hand = BuildJob.Hand.of(site.at(0));
             for (Choice choice : Choice.values()) {
                 site.pick(0, choice);
-                int most = switch (choice) {
-                    case ALL -> 3 + (site.link.bound() ? 8 : 0);
-                    case CHEST -> 1;
-                    case DIGITAL -> site.link.bound() ? 8 : 0;
-                    case NONE -> 0;
-                };
+                int most = (choice.chest() ? 1 : 0) + (choice.network() ? 2 : 0) + (choice.digital() && site.link.bound() ? 8 : 0);
                 for (int amount = 1; amount <= 16; amount++) {
                     boolean has = JobSupply.hasAmount(site.player, site.level, job, hand, Items.GLASS, amount);
-                    // With everything it is no matter here whether the bag is counted.
-                    site.check(has == amount <= most || choice == Choice.ALL && amount > most, choice + " says " + has + " to " + amount + " of " + most);
+                    site.check(has == amount <= most, choice + " says " + has + " to " + amount + " of " + most);
                 }
                 int before = site.chest(0).countItem(Items.GLASS) + site.other().countItem(Items.GLASS) + site.player.getInventory().countItem(Items.GLASS);
                 try (var payment = new JobSupply.Payment()) {
@@ -344,23 +381,97 @@ public final class WrightsGameTestsPortStorage {
                 int after = site.chest(0).countItem(Items.GLASS) + site.other().countItem(Items.GLASS) + site.player.getInventory().countItem(Items.GLASS);
                 site.check(before == 7 && after == 7 && (!site.link.bound() || DigitalNetworks.count(site.level, site.link, Items.GLASS) == 8), choice + " did not give the glass back: " + after);
             }
+            stores(site, job, hand);
             site.end();
         });
     }
 
     @GameTest(template = "test_empty")
-    public static void wrightsFetchOnlyFromWhatIsPicked(GameTestHelper helper) {
+    public static void wrightsUseOnlyWhatIsTicked(GameTestHelper helper) {
         fetches(helper, 2, null);
     }
 
     @GameTest(template = "test_empty")
-    public static void wrightsFetchOnlyFromWhatIsPickedWithAe2(GameTestHelper helper) {
+    public static void wrightsUseOnlyWhatIsTickedWithAe2(GameTestHelper helper) {
         fetches(helper, 3, Kind.AE2);
     }
 
     @GameTest(template = "test_empty")
-    public static void wrightsFetchOnlyFromWhatIsPickedWithRefinedStorage(GameTestHelper helper) {
+    public static void wrightsUseOnlyWhatIsTickedWithRefinedStorage(GameTestHelper helper) {
         fetches(helper, 4, Kind.RS);
+    }
+
+    /** Storing: the bound chest has room for 2 and the other chest for 3, and only what is ticked gets any. The rest is not taken by anything. */
+    private static void stores(Site site, BuildJob job, BuildJob.Hand hand) {
+        for (Choice choice : Choice.values()) {
+            site.pick(0, choice);
+            site.fill(0, 2);
+            for (int slot = 0; slot < 27; slot++) {
+                site.other().setItem(slot, new ItemStack(slot == 5 ? Items.COBBLESTONE : Items.DIRT, slot == 5 ? 61 : 64));
+            }
+            com.wrights.logistics.StorageIndex.look(site.level.getServer(), StorageLedger.get(site.level.getServer()), GlobalPos.of(site.level.dimension(), site.chestAt(0)));
+            com.wrights.logistics.StorageIndex.look(site.level.getServer(), StorageLedger.get(site.level.getServer()), GlobalPos.of(site.level.dimension(), site.beside));
+            int left = JobSupply.storeReturns(site.level, site.player, job, hand, List.of(new ItemStack(Items.COBBLESTONE, 10))).stream().mapToInt(ItemStack::getCount).sum();
+            int chest = choice.chest() ? 2 : 0;
+            int other = choice.network() ? 3 : 0;
+            int network = choice.digital() && site.link.bound() ? 10 - chest - other : 0;
+            site.check(site.inside(0) == 62 + chest && site.beside() == 61 + other && left == 10 - chest - other - network && site.bag() == 0,
+                    choice + ": " + left + " left, " + site.where());
+            site.check(site.storage(0).bag() == (choice == Choice.ALL || choice == Choice.NETWORK_DIGITAL), choice + " and the bag");
+            Problem says = site.storage(0).refusal(site.storage(0).link(site.player), List.of(new ItemStack(Items.COBBLESTONE, 10)));
+            Problem want = choice == Choice.NONE ? Problem.NOTHING : choice.digital() && site.link.bound() ? Problem.NET_FULL : choice == Choice.DIGITAL ? Problem.NO_NETWORK
+                    : choice.network() ? Problem.FULL : Problem.CHEST_FULL;
+            site.check(says == want, choice + " says " + says + ", not " + want);
+            // Taken out to count it: AE2 counts anew only once a tick.
+            int back = DigitalNetworks.extractExact(site.player, site.level, site.link, new ItemStack(Items.COBBLESTONE), 64);
+            site.check(back == network, choice + ": the network got " + back + ", not " + network);
+        }
+    }
+
+    // ------------------------------------------------------------------ one link for all the ports of a player
+
+    /** Linked once, and both ports of the player have it. A stranger's port beside them does not, whoever asks. */
+    private static void oneLink(GameTestHelper helper, int floor, Kind kind) {
+        if (missing(helper, kind)) {
+            return;
+        }
+        var site = new Site(helper, floor, 3, kind);
+        var stranger = WrightsGameTestsStorage.player(helper, "Neighbour");
+        site.ports.get(2).assignOwner(stranger.getUUID(), "Neighbour");
+        helper.succeedWhen(() -> {
+            site.check(site.ready(), "Not ready");
+            if (DigitalNetworks.count(site.level, site.link, Items.GLASS) == 0) {
+                site.check(DigitalNetworks.insert(site.player, site.level, site.link, new ItemStack(Items.GLASS, 8)) == 8, "No room in the network");
+            }
+            var job = BuildJob.shape(site.player.getUUID(), UUID.randomUUID(), site.level.dimension(), site.corner, site.corner);
+            for (int port = 0; port < 2; port++) {
+                site.check(site.ports.get(port).pickedStorage() == null && site.storage(port).link(site.player).equals(site.link), "Port " + port + " has another link");
+                site.check(JobSupply.hasAmount(site.player, site.level, job, BuildJob.Hand.of(site.at(port)), Items.GLASS, 8), "Port " + port + " cannot fetch");
+                site.check(PortStorage.look(stranger, site.at(port)).problem(Place.DIGITAL) == Problem.OK, "A visitor is told of their own link");
+            }
+            site.check(!site.storage(2).link(stranger).bound() && !site.storage(2).link(site.player).bound() && !site.storage(0).link(stranger).bound(), "The link reaches another player's port");
+            site.check(PortStorage.look(site.player, site.at(2)).problem(Place.DIGITAL) == Problem.NO_NETWORK, "The neighbour's port shows the visitor's link");
+            for (ServerPlayer who : List.of(site.player, stranger)) {
+                site.check(!JobSupply.hasAmount(who, site.level, job, BuildJob.Hand.of(site.at(2)), Items.GLASS, 1), "The neighbour's port fetches from the network");
+            }
+            // Off for one port is not off for the other.
+            site.tick(0, Place.DIGITAL, false, Choice.CHEST_NETWORK);
+            site.check(!site.storage(0).link(site.player).bound() && site.storage(1).link(site.player).equals(site.link), "One tick changed both ports");
+            site.tick(0, Place.DIGITAL, true, Choice.ALL);
+            BlueprintSessions.get(site.player).setDigitalLink(DigitalLink.NONE);
+            SchematicLibrary.get(site.level.getServer()).setDigital(site.player.getUUID(), DigitalLink.NONE);
+            site.check(!site.storage(0).link(site.player).bound() && !site.storage(1).link(site.player).bound(), "A port keeps a link of its own");
+        });
+    }
+
+    @GameTest(template = "test_empty")
+    public static void allPortsOfAPlayerHaveTheOneLinkToAe2(GameTestHelper helper) {
+        oneLink(helper, 25, Kind.AE2);
+    }
+
+    @GameTest(template = "test_empty")
+    public static void allPortsOfAPlayerHaveTheOneLinkToRefinedStorage(GameTestHelper helper) {
+        oneLink(helper, 26, Kind.RS);
     }
 
     // ------------------------------------------------------------------ only the bound chest
@@ -530,7 +641,12 @@ public final class WrightsGameTestsPortStorage {
 
     @GameTest(template = "test_empty", timeoutTicks = 1600)
     public static void withNoStorageTheJobWaitsAndNothingIsDropped(GameTestHelper helper) {
-        waitsFor(helper, 14, Choice.NONE, BuildJob.WAIT_NO_STORAGE, "None");
+        waitsFor(helper, 14, Choice.NONE, BuildJob.WAIT_NO_STORAGE, "No storage is ticked");
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1600)
+    public static void withNoChestInTheStorageNetworkTheJobWaits(GameTestHelper helper) {
+        waitsFor(helper, 24, Choice.NETWORK, BuildJob.WAIT_NO_NET_CHEST, "no Storage or Supply Chest");
     }
 
     // ------------------------------------------------------------------ only the wrights of that port wait
@@ -577,7 +693,7 @@ public final class WrightsGameTestsPortStorage {
             int all = site.inside(0) + site.inside(1) + site.beside() + site.network() + site.bag() + site.held();
             site.check(all == site.dug() && site.ground() == 0, "There are " + all + " of " + site.where());
             if (turn[0] < 24 && helper.getTick() % 7 == 0) {
-                site.pick(turn[0] % 2, Choice.values()[turn[0] * 3 % 4]);
+                site.pick(turn[0] % 2, Choice.values()[turn[0] * 3 % 8]);
                 turn[0]++;
             } else if (turn[0] == 24) {
                 site.pick(0, Choice.CHEST);
@@ -640,6 +756,54 @@ public final class WrightsGameTestsPortStorage {
     @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void aLoadInTheAirGoesBackWhenOnlyDigitalStorageIsPicked(GameTestHelper helper) {
         carries(helper, 20, Choice.DIGITAL);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aLoadInTheAirGoesBackWhenTheStorageNetworkIsNotTicked(GameTestHelper helper) {
+        carries(helper, -1, Choice.CHEST_DIGITAL);
+    }
+
+    /** From the bound Dump chest to the network, and on the way the player takes digital storage away. The load goes back, and later it is carried after all. */
+    private static void carriesToNetwork(GameTestHelper helper, int floor, Kind kind) {
+        if (missing(helper, kind)) {
+            return;
+        }
+        var site = new Site(helper, floor, 1, kind);
+        site.bind(0);
+        site.tag(site.chestAt(0), ChestRole.DUMP, 0);
+        site.pick(0, Choice.CHEST_DIGITAL);
+        site.chest(0).setItem(0, new ItemStack(Items.COBBLESTONE, 40));
+        long[] changed = {-1};
+        helper.onEachTick(() -> {
+            if (!site.ready()) {
+                return;
+            }
+            if (!StorageLedger.get(site.level.getServer()).digital(GlobalPos.of(site.level.dimension(), site.at(0))).on()) {
+                WrightsGameTestsDigital.switchOn(helper, site.player, site.ports.getFirst());
+            }
+            int all = site.inside(0) + site.network() + site.air() + site.held();
+            site.check(all == 40 && site.bag() == 0 && site.ground() == 0 && site.beside() == 0, "There are " + all + " of 40: " + site.where());
+            if (changed[0] < 0 && site.air() > 0) {
+                changed[0] = helper.getTick();
+                site.tick(0, Place.DIGITAL, false, Choice.CHEST);
+            } else if (changed[0] >= 0 && helper.getTick() == changed[0] + 200) {
+                site.check(site.network() == 0 && site.air() == 0, "It was brought where it may not go: " + site.where());
+                site.tick(0, Place.DIGITAL, true, Choice.CHEST_DIGITAL);
+            } else if (changed[0] >= 0 && helper.getTick() > changed[0] + 200 && site.network() == 40) {
+                site.end();
+                helper.succeed();
+            }
+        });
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aLoadOnItsWayToAe2GoesBackWhenThatIsUnticked(GameTestHelper helper) {
+        carriesToNetwork(helper, -2, Kind.AE2);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aLoadOnItsWayToRefinedStorageGoesBackWhenThatIsUnticked(GameTestHelper helper) {
+        carriesToNetwork(helper, -3, Kind.RS);
     }
 
     /** What a job keeps for a port is saved with it. When the job is stopped it waits at the port, and comes to the chest once that is picked. */
@@ -708,7 +872,7 @@ public final class WrightsGameTestsPortStorage {
         WrightsGameTestsOrders.vein(camp);
         WrightsGameTestsOrders.survey(camp, 2);
         Choice[] picks = {Choice.DIGITAL, Choice.NONE};
-        String[] says = {"No digital storage is linked. Link one", "The wrightport's storage is set to None. Pick another one"};
+        String[] says = {"No digital storage is linked. Link one", "No storage is ticked for the wrightport. Tick some in its hangar"};
         var sequence = helper.startSequence()
                 .thenWaitUntil(() -> camp.check(WrightsGameTestsOrders.awake(camp) && camp.count(camp.middle, WrightsGameTestsOrders.IRON) == WrightsGameTestsOrders.VEIN, "Not ready"));
         for (int i = 0; i < picks.length; i++) {

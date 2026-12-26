@@ -128,13 +128,14 @@ public final class StorageBoards {
             if (link.bound()) {
                 // What the network holds is not counted here: it can be far more than a page should carry.
                 DigitalMember member = ledger.digital(port.get()).of(id);
-                digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(), DigitalStore.reachable(level, link)));
+                digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(), DigitalStore.reachable(level, link),
+                        ledger.storage(port.get()).digital()));
             }
         }
-        // A port that is set to use one storage alone shares nothing, whatever ports it works with.
-        int sharing = port.isEmpty() || ledger.storage(port.get()) != PortStorage.Choice.ALL ? 0
+        // A port without the storage network ticked shares nothing, whatever ports it works with.
+        int sharing = port.isEmpty() || !ledger.storage(port.get()).network() ? 0
                 : (int) SharedNets.with(server, port.get()).stream().map(at -> GlobalPos.of(port.get().dimension(), at))
-                        .filter(at -> !at.equals(port.get()) && ledger.storage(at) == PortStorage.Choice.ALL).count();
+                        .filter(at -> !at.equals(port.get()) && ledger.storage(at).network()).count();
         // Nothing waits at the port shown: what waits at another of the player's ports is told of, the nearest first,
         // so the page says it wherever it was opened from. Each port's is taken on its own.
         Optional<GlobalPos> heldPort = held.isEmpty() ? Optional.empty() : port;

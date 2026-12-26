@@ -9,9 +9,10 @@ import net.minecraft.world.item.Items;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.PortStorage.Choice;
 import com.wrights.logistics.PortStorage.Look;
+import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Problem;
 
-/** Where the player picks which storage a placed port uses. An option that cannot be used now can still be picked, and says what is missing. */
+/** Where the player ticks which storage a placed port uses. A place that cannot be used now can still be ticked, and says what is missing. */
 final class PortStoreView {
     private static final int ROW = 28;
 
@@ -19,7 +20,7 @@ final class PortStoreView {
     }
 
     interface Pick {
-        void pick(Choice choice);
+        void pick(Place place, boolean on);
     }
 
     private static Component text(String key) {
@@ -30,35 +31,45 @@ final class PortStoreView {
         return text(choice.id());
     }
 
-    /** What keeps the port from using that storage, or null when nothing does. */
+    /** What to say of that problem, or null when nothing is wrong. */
     @javax.annotation.Nullable
-    static Component problem(Look look, Choice choice) {
-        Problem problem = look.problem(choice);
-        return problem == Problem.OK || problem == Problem.NOTHING ? null : text("needs_" + problem.name().toLowerCase(Locale.ROOT));
+    static Component problem(Problem problem) {
+        return problem == Problem.OK ? null : text("needs_" + problem.name().toLowerCase(Locale.ROOT));
     }
 
-    /** Lists the four options in {@code area}. */
+    /** There is no such place yet, so its row is grey. Something that is there and does not work is amber. */
+    static boolean absent(Problem problem) {
+        return problem == Problem.NO_CHEST || problem == Problem.NO_NETWORK || problem == Problem.NO_NET_CHEST;
+    }
+
+    /** What the ticks together come to: the line under them. */
+    static Component sum(Look look) {
+        return text(look.choice() == Choice.NONE ? "sum_none" : look.now() != Problem.OK ? "sum_waits" : look.choice().bag() ? "sum_bag" : "sum_only");
+    }
+
+    /** Lists the three places in {@code area}, each with a box to tick. */
     static void parts(MenuParts parts, Area area, Look look, boolean mine, Pick pick) {
         parts.text(new Area(area.x() + 10, area.y() + 8, 260, 10), text("title"), 1.25F, HoloStyle.TEXT);
-        for (Choice choice : Choice.values()) {
-            Component problem = problem(look, choice);
-            boolean on = look.choice() == choice;
-            Area row = new Area(area.x() + 10, area.y() + 30 + choice.ordinal() * (ROW + 2), area.w() - 20, ROW);
-            Component about = problem != null ? problem : text(choice.id() + "_about");
-            parts.add("store_" + choice.id(), row, (draw, at, hover) -> {
-                draw.button(at.x(), at.y(), at.w(), at.h(), on, hover && mine);
-                draw.text(name(choice), at.x() + 10, at.y() + 5, at.w() - 34, 1F, HoloStyle.TEXT);
-                draw.text(about, at.x() + 10, at.y() + 16, at.w() - 34, 1F, problem != null ? HangarView.AMBER : HoloStyle.MUTED);
-                if (on) {
-                    draw.tick(at.x() + at.w() - 16, at.y() + at.h() / 2F - 3, HoloStyle.LIGHT_CYAN);
-                }
-            }).click(() -> pick.pick(choice)).tip(text(choice.id() + "_tip")).lock(mine ? null : Component.translatable("screen.wrights.port_not_yours"));
+        for (Place place : Place.values()) {
+            Problem problem = look.problem(place);
+            Component says = problem(problem);
+            boolean absent = absent(problem);
+            boolean on = look.choice().has(place);
+            Area row = new Area(area.x() + 10, area.y() + 28 + place.ordinal() * (ROW + 4), area.w() - 20, ROW);
+            Component about = says != null ? says : text(place.id() + "_about");
+            parts.add("store_" + place.id(), row, (draw, at, hover) -> {
+                draw.button(at.x(), at.y(), at.w(), at.h(), on && !absent, hover && mine);
+                HangarView.markBox(draw, new Area(at.x() + 8, at.y() + 9, 10, 10), on);
+                draw.text(text(place.id()), at.x() + 26, at.y() + 5, at.w() - 34, 1F, absent ? HoloStyle.MUTED : HoloStyle.TEXT);
+                draw.text(about, at.x() + 26, at.y() + 16, at.w() - 34, 1F, says != null && !absent && on ? HangarView.AMBER : HoloStyle.MUTED);
+            }).click(() -> pick.pick(place, !on)).tip(text(place.id() + "_tip")).lock(mine ? null : Component.translatable("screen.wrights.port_not_yours"));
         }
+        parts.wrapped(new Area(area.x() + 10, area.y() + 128, area.w() - 20, 20), sum(look), 1F, look.now() == Problem.OK ? HoloStyle.MUTED : HangarView.AMBER);
     }
 
     /** The button among the tools of the port. */
     static void tool(MenuParts parts, int x, int y, int wide, Look look, Runnable open) {
-        Component problem = problem(look, look.choice());
+        Component problem = problem(look.now());
         HangarView.tool(parts, x, y, wide, "store", false, open, (draw, at) -> {
             draw.item(new ItemStack(Items.BARREL), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14);
             if (problem != null) {
@@ -69,10 +80,10 @@ final class PortStoreView {
 
     /** The two lines in the corner of the port, when it does not use its chest. */
     static void line(MenuParts parts, Area area, Look look, Runnable open) {
-        Component problem = problem(look, look.choice());
-        HangarView.right(parts, new Area(area.x(), area.y() - 1, area.w(), 10), look.choice() == Choice.NONE ? text("none_line") : name(look.choice()), problem == null ? HoloStyle.LIGHT_CYAN : HangarView.AMBER)
-                .click(open).tip(text(look.choice().id() + "_tip"));
-        HangarView.right(parts, new Area(area.x(), area.y() + 9, area.w(), 10), problem == null ? text(look.choice().id() + "_short") : problem, problem == null ? HoloStyle.MUTED : HangarView.AMBER)
-                .click(open).tip(text(look.choice().id() + "_tip"));
+        Component problem = problem(look.now());
+        HangarView.right(parts, new Area(area.x(), area.y() - 1, area.w(), 10), name(look.choice()), problem == null ? HoloStyle.LIGHT_CYAN : HangarView.AMBER)
+                .click(open).tip(sum(look));
+        HangarView.right(parts, new Area(area.x(), area.y() + 9, area.w(), 10), problem == null ? text("unchosen") : problem, problem == null ? HoloStyle.MUTED : HangarView.AMBER)
+                .click(open).tip(sum(look));
     }
 }

@@ -1237,7 +1237,9 @@ public final class BuildJob {
     public static final int WAIT_NO_NETWORK = 16;
     /** The port is set to use no storage. */
     public static final int WAIT_NO_STORAGE = 17;
-    private static final int WAIT_LAST = WAIT_NO_STORAGE;
+    /** The port may use the storage network, and there is no chest in it. */
+    public static final int WAIT_NO_NET_CHEST = 18;
+    private static final int WAIT_LAST = WAIT_NO_NET_CHEST;
 
     /** What the texts for a job that waits for storage end with, or null when it waits for something else. */
     @org.jetbrains.annotations.Nullable
@@ -1253,6 +1255,7 @@ public final class BuildJob {
             case WAIT_CHEST_REFUSES -> "chest_refuses";
             case WAIT_NO_NETWORK -> "no_network";
             case WAIT_NO_STORAGE -> "no_storage";
+            case WAIT_NO_NET_CHEST -> "no_net_chest";
             default -> null;
         };
     }

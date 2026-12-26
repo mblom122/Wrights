@@ -269,6 +269,14 @@ public final class WrightsGameTestsSharedStorage {
         camp.bind(other, 6, 4);
         camp.check(camp.uses(other, 6, 4) && !camp.uses(one, 6, 4) && !camp.carries(one, 6, 4), "An ordinary bound chest is shared");
         camp.check(camp.uses(one, 6, 2), "A chest linked to a port that uses its bound chest has left the network");
+        // The storage network without the chosen chest: an ordinary one is left alone, one with a role is still storage for all.
+        camp.check(StorageNets.pickStorage(camp.owner, other.getBlockPos(), PortStorage.Choice.NETWORK), "Not picked");
+        camp.check(!camp.uses(other, 6, 4) && !camp.carries(other, 6, 4) && camp.storage(other).chest() == null, "It uses the chest that is not ticked");
+        camp.check(camp.uses(other, 6, 2) && camp.uses(other, 0, 2) && camp.carries(other, 0, 2), "It does not use the storage network");
+        camp.check(StorageNets.pickStorage(camp.owner, other.getBlockPos(), PortStorage.Choice.CHEST_NETWORK), "Not picked");
+        camp.check(camp.uses(other, 6, 4) && camp.carries(other, 6, 4) && camp.uses(other, 6, 2), "It does not use both");
+        camp.check(StorageNets.pickStorage(camp.owner, one.getBlockPos(), PortStorage.Choice.NETWORK), "Not picked");
+        camp.check(camp.uses(one, 0, 2) && camp.carries(one, 0, 2), "A bound chest with a role has left the storage network");
         helper.succeed();
     }
 
@@ -354,7 +362,7 @@ public final class WrightsGameTestsSharedStorage {
         WrightLedger.get(camp.server).remember(camp.owner.getUUID(), Level.NETHER, nether.pos(), 0, "", 1, true);
         camp.ledger().put(new ChestTag(chest, null, camp.owner.getUUID(), nether, ChestRole.STORAGE, ChestFilter.any(), 99, "", false));
         camp.check(!camp.storage(one).net().chests().contains(camp.ledger().tag(chest))
-                && SharedNets.of(camp.server, camp.ledger(), nether).chests().equals(List.of(camp.ledger().tag(chest))), "Ports of two worlds share chests");
+                && SharedNets.of(camp.server, camp.ledger(), nether, true).chests().equals(List.of(camp.ledger().tag(chest))), "Ports of two worlds share chests");
         WrightLedger.get(camp.server).forget(Level.NETHER, nether.pos());
         camp.ledger().remove(chest);
         camp.level.removeBlock(other.getBlockPos(), false);

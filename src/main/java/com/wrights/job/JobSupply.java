@@ -2,7 +2,6 @@ package com.wrights.job;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
@@ -81,11 +80,13 @@ public final class JobSupply {
         return false;
     }
 
-    /** Where a placed port takes from. Never an empty list: that one would stand for the player's own order. */
-    private static final Map<PortStorage.Choice, List<Integer>> PORT_ORDERS = Map.of(
-            PortStorage.Choice.ALL, List.of(ShapeSupply.BOUND_CHEST, ShapeSupply.DIGITAL),
-            PortStorage.Choice.CHEST, List.of(ShapeSupply.BOUND_CHEST),
-            PortStorage.Choice.DIGITAL, List.of(ShapeSupply.DIGITAL));
+    /** Where a placed port takes from: its chests, then digital storage. Null for nothing: an empty list would stand for the player's own order. */
+    @javax.annotation.Nullable
+    private static List<Integer> portOrder(PortStorage.Choice choice) {
+        boolean chests = choice.chest() || choice.network();
+        return chests ? choice.digital() ? List.of(ShapeSupply.BOUND_CHEST, ShapeSupply.DIGITAL) : List.of(ShapeSupply.BOUND_CHEST)
+                : choice.digital() ? List.of(ShapeSupply.DIGITAL) : null;
+    }
 
     /** A placement can still fail after paying for the block, its camo or the energy. */
     static final class Payment implements AutoCloseable {
@@ -102,7 +103,7 @@ public final class JobSupply {
         boolean take(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, Item block, List<Item> extras) {
             boolean personal = hand == null || hand.homePort == null;
             PortStorage storage = personal ? null : PortStorage.of(level, hand.homePort);
-            List<Integer> order = personal ? ShapeSupply.parse(job.supplyOrder()) : PORT_ORDERS.get(storage.choice());
+            List<Integer> order = personal ? ShapeSupply.parse(job.supplyOrder()) : portOrder(storage.choice());
             if (order == null) {
                 return block == null && extras.isEmpty();
             }
@@ -327,8 +328,7 @@ public final class JobSupply {
         if (!level.isLoaded(hand.homePort)) {
             return true;
         }
-        return level.getBlockEntity(hand.homePort) instanceof com.wrights.block.WrightportBlockEntity port
-                && port.supplyChest() != null && !level.isLoaded(port.supplyChest());
+        return PortStorage.of(level, hand.homePort).chestAway();
     }
 
     /** What a block that is taken back gives to whoever paid for it. */

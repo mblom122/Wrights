@@ -513,7 +513,7 @@ public final class JobManager {
         }
         port.setSupplyChest(chestPos);
         com.wrights.logistics.StorageNets.portChestBound(level, portPos, chestPos, port.owner());
-        Messages.actionBar(player, "message.wrights.port_chest_bound");
+        Messages.actionBar(player, port.storage().chest() ? "message.wrights.port_chest_bound" : "message.wrights.port_chest_bound_off");
     }
 
     private static void archive(SchematicLibrary library, BuildJob job, boolean stopped) {

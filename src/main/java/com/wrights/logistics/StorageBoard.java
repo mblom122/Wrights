@@ -94,8 +94,9 @@ public final class StorageBoard {
      * @param block     that block, or air when its chunk is not loaded
      * @param on        hauling uses it
      * @param reachable the wrights of the port can get to it and it answers
+     * @param ticked    the port may use digital storage at all. Without that it does not matter whether hauling uses it
      */
-    public record Digital(GlobalPos pos, ResourceLocation block, boolean on, int priority, boolean reachable) {
+    public record Digital(GlobalPos pos, ResourceLocation block, boolean on, int priority, boolean reachable, boolean ticked) {
     }
 
     /** One kind of item that no chest takes, and how many of it wait in dump chests. */

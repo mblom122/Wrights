@@ -16,7 +16,7 @@ import com.wrights.drone.Swarm;
 import com.wrights.hangar.HangarLayout;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.WrightportMenu;
-import com.wrights.logistics.PortStorage.Choice;
+import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Look;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.PortStorePayloads;
@@ -122,8 +122,8 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
     // ------------------------------------------------------------------ what is done
 
     @Override
-    public void store(Choice choice) {
-        PacketDistributor.sendToServer(new PortStorePayloads.Pick(menu.pos(), choice));
+    public void store(Place place, boolean on) {
+        PacketDistributor.sendToServer(new PortStorePayloads.Pick(menu.pos(), place, on));
     }
 
     @Override

@@ -444,8 +444,25 @@ class StoragePageTest {
     }
 
     private static StoragePayloads.PageView digitalView(boolean on, int priority, boolean reachable, List<StorageBoard.Row> rows) {
+        return digitalView(on, priority, reachable, true, rows);
+    }
+
+    private static StoragePayloads.PageView digitalView(boolean on, int priority, boolean reachable, boolean ticked, List<StorageBoard.Row> rows) {
         return new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), rows, 0, 4, List.of(), 0, 1, List.of(),
-                Optional.of(new StorageBoard.Digital(at(40), ResourceLocation.parse("ae2:wireless_access_point"), on, priority, reachable)));
+                Optional.of(new StorageBoard.Digital(at(40), ResourceLocation.parse("ae2:wireless_access_point"), on, priority, reachable, ticked)));
+    }
+
+    /** Whether the port may use digital storage at all is ticked in the hangar, and the switch here says so. */
+    @Test
+    void carryingToDigitalStorageIsLockedWhileThePortDoesNotUseIt() {
+        for (boolean on : new boolean[] {false, true}) {
+            StoragePage.hear(digitalView(on, -99, true, false, someRows()));
+            MenuChecks.page(parts().all());
+            assertTrue(part("digital/switch").locked(), "The switch can be clicked");
+            assertFalse(has("digital/higher"), "It has a priority");
+            StoragePage.hear(digitalView(on, -99, true, someRows()));
+            assertFalse(part("digital/switch").locked(), "The switch is locked");
+        }
     }
 
     /** The server leaves out what a machine takes bit by bit: with nothing else without a place, the page shows no red line at all. */

@@ -16,6 +16,7 @@ import com.google.gson.JsonParser;
 import com.wrights.job.BuildJob;
 import com.wrights.job.DropRoom;
 import com.wrights.logistics.PortStorage.Choice;
+import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Problem;
 
 class PortStorageTest {
@@ -35,6 +36,33 @@ class PortStorageTest {
         assertNull(Choice.byId(""));
     }
 
+    /** One of four was picked before there were ticks. */
+    @Test
+    void whatWasPickedBeforeBecomesTheSameTicks() {
+        assertEquals(Choice.ALL, Choice.byId("all"));
+        assertEquals(Choice.CHEST, Choice.byId("chest"));
+        assertEquals(Choice.DIGITAL, Choice.byId("digital"));
+        assertEquals(Choice.NONE, Choice.byId("none"));
+    }
+
+    @Test
+    void eachPlaceIsTickedOnItsOwn() {
+        for (Choice choice : Choice.values()) {
+            for (Place place : Place.values()) {
+                for (boolean on : new boolean[] {false, true}) {
+                    Choice next = choice.with(place, on);
+                    for (Place each : Place.values()) {
+                        assertEquals(each == place ? on : choice.has(each), next.has(each), choice + " with " + place + " " + on);
+                    }
+                }
+            }
+            assertEquals(choice.chest(), choice.has(Place.CHEST));
+            assertEquals(choice.network() && choice.digital(), choice.bag(), choice.name());
+        }
+        assertEquals(Choice.CHEST_DIGITAL, Choice.CHEST.with(Place.DIGITAL, true));
+        assertEquals(Choice.NONE, Choice.CHEST.with(Place.CHEST, false));
+    }
+
     @Test
     void everythingThatCanBeWrongIsToldEverywhere() {
         var texts = texts();
@@ -49,11 +77,14 @@ class PortStorageTest {
                 assertTrue(texts.has(key + id), key + id);
             }
             assertTrue(kind == BuildJob.WAIT_CHUNK || texts.has("menu.wrights.stalled_" + id), id);
-            assertTrue(problem == Problem.NOTHING || texts.has("screen.wrights.port_store_needs_" + problem.name().toLowerCase(Locale.ROOT)), problem.name());
+            assertTrue(texts.has("screen.wrights.port_store_needs_" + problem.name().toLowerCase(Locale.ROOT)), problem.name());
         }
         for (Choice choice : Choice.values()) {
+            assertTrue(texts.has("screen.wrights.port_store_" + choice.id()), choice.id());
+        }
+        for (Place place : Place.values()) {
             for (String end : new String[] {"", "_about", "_tip"}) {
-                assertTrue(texts.has("screen.wrights.port_store_" + choice.id() + end), choice.id() + end);
+                assertTrue(texts.has("screen.wrights.port_store_" + place.id() + end), place.id() + end);
             }
         }
     }

@@ -224,7 +224,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         return com.wrights.logistics.PortStorage.Choice.of(storage, supplyChest != null);
     }
 
-    /** What the player picked, which stays when a chest is bound or let go. Null when they picked nothing. */
+    /** What the player ticked, which stays when a chest is bound. Null when they have not touched the ticks. */
     @org.jetbrains.annotations.Nullable
     public com.wrights.logistics.PortStorage.Choice pickedStorage() {
         return storage;

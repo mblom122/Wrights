@@ -626,6 +626,7 @@ public final class StoragePayloads {
                 out.writeBoolean(digital.on());
                 out.writeVarInt(digital.priority());
                 out.writeBoolean(digital.reachable());
+                out.writeBoolean(digital.ticked());
             });
             buf.writeOptional(value.heldPort, (out, at) -> out.writeGlobalPos(at));
             buf.writeVarInt(value.heldMore);
@@ -674,7 +675,7 @@ public final class StoragePayloads {
                 noRoom.add(new StorageBoard.Stuck(readId(buf), buf.readVarLong()));
             }
             Optional<StorageBoard.Digital> digital = buf.readOptional(in -> new StorageBoard.Digital(in.readGlobalPos(), in.readResourceLocation(),
-                    in.readBoolean(), in.readVarInt(), in.readBoolean()));
+                    in.readBoolean(), in.readVarInt(), in.readBoolean(), in.readBoolean()));
             Optional<GlobalPos> heldPort = buf.readOptional(in -> in.readGlobalPos());
             int heldMore = buf.readVarInt();
             int sharing = buf.readVarInt();

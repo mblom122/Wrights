@@ -22,8 +22,8 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.PortUpgrades;
-import com.wrights.logistics.PortStorage.Choice;
 import com.wrights.logistics.PortStorage.Look;
+import com.wrights.logistics.PortStorage.Place;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -158,8 +158,8 @@ final class HangarView extends PortPicks {
 
         void run(Tool tool);
 
-        /** The port shall use that storage. */
-        default void store(Choice choice) {
+        /** The port shall use that place, or leave it alone. */
+        default void store(Place place, boolean on) {
         }
 
         /** Lists the wells of the open bag. */
@@ -265,7 +265,7 @@ final class HangarView extends PortPicks {
     private void top(MenuParts parts, Port port) {
         int low = port.energy() < 0.15F ? MenuParts.BAD : HoloStyle.LIGHT_CYAN;
         right(parts, ENERGY, text("energy", Math.round(port.energy() * 100)), low).tip(text("energy_tip"));
-        if (port.store() != null && (port.store().choice() == Choice.DIGITAL || port.store().choice() == Choice.NONE)) {
+        if (port.store() != null && !port.store().choice().chest()) {
             PortStoreView.line(parts, CHEST, port.store(), this::store);
             return;
         }

@@ -89,7 +89,7 @@ public final class BlueprintNetwork {
         // 30: A harvest has a name, an area from corner to corner and changes while it goes on. Lists of harvests and ore orders.
         // 31: The Storage page is told how many ports share their chests, and a chest can wait for one that is not loaded.
         // 32: Which kinds of job a wright takes.
-        PayloadRegistrar registrar = event.registrar("32");
+        PayloadRegistrar registrar = event.registrar("33");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -1024,8 +1024,10 @@ public final class BlueprintNetwork {
     private static void pickPortStore(PortStorePayloads.Pick payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
-            if (!com.wrights.logistics.StorageNets.pickStorage(player, payload.port(), payload.choice())) {
+            if (!com.wrights.logistics.StorageNets.tickStorage(player, payload.port(), payload.place(), payload.on())) {
                 com.wrights.util.Messages.actionBar(player, "message.wrights.port_chest_owner");
+            } else if (player.containerMenu instanceof com.wrights.menu.WrightportMenu menu) {
+                menu.lookAgain();
             }
         });
     }

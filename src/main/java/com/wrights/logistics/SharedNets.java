@@ -19,7 +19,7 @@ import com.wrights.drone.WrightLedger;
 
 /**
  * One storage for all the ports that work together: a chest linked to any of them may be used by the others.
- * What a port is told to use, {@link PortStorage.Choice}, still decides; only a port that uses everything uses this.
+ * What a port is told to use, {@link PortStorage.Choice}, still decides; only a port with the storage network ticked uses this.
  *
  * <p>An ordinary chest that is only bound to a port is that port's own: nobody told it to be storage for the others. One
  * of the mod's own chests, or a chest the player tagged, is shared also while a port is bound to it.
@@ -38,6 +38,8 @@ public final class SharedNets {
     /** The chests every port of a network shares, by the list of its ports: one list, the same for all of them. */
     private static final Map<List<BlockPos>, List<ChestTag>> SHARED = new java.util.IdentityHashMap<>();
     private static final Map<GlobalPos, StorageNet> NETS = new HashMap<>();
+    /** The same for ports that leave their own bound chest alone. */
+    private static final Map<GlobalPos, StorageNet> UNBOUND = new HashMap<>();
     /** Ports that plan their hauls as one, or null when it has not been asked for. */
     @Nullable
     private static List<List<GlobalPos>> teams;
@@ -54,6 +56,7 @@ public final class SharedNets {
     private static void clear() {
         SHARED.clear();
         NETS.clear();
+        UNBOUND.clear();
         teams = null;
     }
 
@@ -75,19 +78,32 @@ public final class SharedNets {
         return owner == null ? List.of() : ledger.networks(owner, port.dimension()).network(port.pos());
     }
 
-    /** Every chest a port that uses everything may use: those of its own net and those of the ports it works with. */
-    public static StorageNet of(MinecraftServer server, StorageLedger ledger, GlobalPos port) {
+    /**
+     * Every chest of a port's storage network: those of its own net and those of the ports it works with.
+     *
+     * @param bound with the chest bound to it. Without, that one is left out when being bound is all it is there for
+     */
+    public static StorageNet of(MinecraftServer server, StorageLedger ledger, GlobalPos port, boolean bound) {
         fresh(server, ledger);
-        StorageNet net = NETS.get(port);
+        Map<GlobalPos, StorageNet> nets = bound ? NETS : UNBOUND;
+        StorageNet net = nets.get(port);
         if (net == null) {
-            net = make(server, ledger, port);
-            NETS.put(port, net);
+            net = make(server, ledger, port, bound);
+            nets.put(port, net);
         }
         return net;
     }
 
-    private static StorageNet make(MinecraftServer server, StorageLedger ledger, GlobalPos port) {
-        StorageNet own = ledger.net(NetKey.placed(port));
+    /** An ordinary chest that is in the net of the port because it is bound to it, and not because the player gave it a role. */
+    static boolean onlyBound(ChestTag chest, @Nullable GlobalPos bound) {
+        return bound != null && chest.bound() && chest.standsAt(bound);
+    }
+
+    private static StorageNet make(MinecraftServer server, StorageLedger ledger, GlobalPos port, boolean withBound) {
+        StorageNet all = ledger.net(NetKey.placed(port));
+        GlobalPos bound = withBound ? null : ledger.binding(port);
+        StorageNet own = all.chests().stream().noneMatch(chest -> onlyBound(chest, bound)) ? all
+                : new StorageNet(all.key(), all.chests().stream().filter(chest -> !onlyBound(chest, bound)).toList());
         List<BlockPos> network = with(server, port);
         if (network.size() < 2) {
             return own;
@@ -95,30 +111,30 @@ public final class SharedNets {
         UUID owner = WrightLedger.get(server).owner(port.dimension(), port.pos());
         List<ChestTag> shared = SHARED.get(network);
         if (shared == null) {
-            List<ChestTag> all = new ArrayList<>();
+            List<ChestTag> found = new ArrayList<>();
             for (BlockPos pos : network) {
                 GlobalPos at = GlobalPos.of(port.dimension(), pos);
                 for (ChestTag chest : ledger.net(NetKey.placed(at)).chests()) {
                     if (at.equals(chest.port()) && shares(chest, owner, port, network)) {
-                        all.add(chest);
+                        found.add(chest);
                     }
                 }
             }
-            shared = List.copyOf(all);
+            shared = List.copyOf(found);
             SHARED.put(network, shared);
         }
-        List<ChestTag> all = new ArrayList<>();
+        List<ChestTag> chests = new ArrayList<>();
         for (ChestTag chest : own.chests()) {
             if (!shares(chest, owner, port, network)) {
-                all.add(chest);
+                chests.add(chest);
             }
         }
         // A port whose chests are all shared has the very same list as the others.
-        if (all.isEmpty()) {
+        if (chests.isEmpty()) {
             return new StorageNet(own.key(), shared);
         }
-        all.addAll(shared);
-        return new StorageNet(own.key(), all);
+        chests.addAll(shared);
+        return new StorageNet(own.key(), chests);
     }
 
     /** Whether the chest is linked to one of these ports, and is there for all of them. */
@@ -153,11 +169,11 @@ public final class SharedNets {
             Map<Team, List<GlobalPos>> found = new LinkedHashMap<>();
             for (GlobalPos port : all) {
                 PortStorage.Choice choice = ledger.storage(port);
-                StorageNet net = choice == PortStorage.Choice.ALL ? of(server, ledger, port) : null;
-                // A port that only uses its own chest has nothing to carry between, but for what waits at it.
+                DigitalMember digital = choice.digital() && ledger.digital(port).on() ? ledger.digital(port) : DigitalMember.OFF;
+                // A port with one place to use has nothing to carry between, but for what waits at it.
+                StorageNet net = choice.network() || choice.chest() && digital.on() ? PortStorage.hauls(server, ledger, port) : null;
                 if (net != null && !net.isEmpty()) {
-                    DigitalMember digital = ledger.digital(port);
-                    found.computeIfAbsent(new Team(new Same(net.chests()), digital.on() ? digital : DigitalMember.OFF), key -> new ArrayList<>()).add(port);
+                    found.computeIfAbsent(new Team(new Same(net.chests()), digital), key -> new ArrayList<>()).add(port);
                 }
             }
             teams = found.values().stream().map(List::copyOf).toList();
@@ -188,7 +204,7 @@ public final class SharedNets {
         }
         List<List<GlobalPos>> serving = new ArrayList<>();
         for (List<GlobalPos> team : all) {
-            if (near.contains(team.getFirst()) && has(server, ledger, team.getFirst(), chest)) {
+            if (near.contains(team.getFirst()) && has(server, ledger, team.getFirst(), chest) && PortStorage.mayUse(server, ledger, team.getFirst(), chest)) {
                 serving.add(team);
             }
         }

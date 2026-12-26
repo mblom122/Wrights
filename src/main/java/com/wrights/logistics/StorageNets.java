@@ -522,6 +522,13 @@ public final class StorageNets {
         GlobalPos at = GlobalPos.of(level.dimension(), port.immutable());
         ledger.adoptPort(at);
         ledger.setBinding(at, chest == null ? null : GlobalPos.of(level.dimension(), chest.immutable()));
+        if (chest == null && ledger.storage(at) == PortStorage.Choice.CHEST) {
+            // It would be left with nothing to use. It goes back to what a port without a chest uses.
+            if (level.getBlockEntity(port) instanceof WrightportBlockEntity entity) {
+                entity.setStorage(null);
+            }
+            ledger.setStorage(at, null);
+        }
         unbind(level.getServer(), ledger, NetKey.placed(at));
         if (chest != null) {
             bind(ledger, level, chest, owner, at);
@@ -545,6 +552,12 @@ public final class StorageNets {
         StorageLedger.get(level.getServer()).setStorage(spot, picked);
         HaulPlanner.wake(level.getServer(), spot);
         return true;
+    }
+
+    /** The player ticks one place on or off for a port, and the other places stay as they are. As {@link #pickStorage}. */
+    public static boolean tickStorage(ServerPlayer player, BlockPos at, PortStorage.Place place, boolean on) {
+        ServerLevel level = player.serverLevel();
+        return level.isLoaded(at) && level.getBlockEntity(at) instanceof WrightportBlockEntity port && pickStorage(player, at, port.storage().with(place, on));
     }
 
     /** The player's bound chest changed. */

@@ -18,6 +18,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.UpgradeCheck;
 import com.wrights.logistics.PortStorage.Choice;
 import com.wrights.logistics.PortStorage.Look;
+import com.wrights.logistics.PortStorage.Place;
 import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.research.ResearchNode;
 
@@ -89,8 +90,8 @@ class HangarViewTest {
         }
 
         @Override
-        public void store(Choice choice) {
-            did.add("store " + choice);
+        public void store(Place place, boolean on) {
+            did.add("store " + place + " " + on);
         }
     });
     private List<WrightModuleRow.Place> modules = List.of();
@@ -160,34 +161,32 @@ class HangarViewTest {
         assertEquals(List.of("LINK", "FIND"), did);
     }
 
-    /** Every option shows, says what is missing, and can be picked all the same. */
+    /** Every place shows, says what is missing, and can be ticked all the same. */
     @Test
-    void theStorageOfThePortIsPicked() {
+    void theStorageOfThePortIsTicked() {
         wrights = List.of(wright(1, RANGER, WrightStatus.READY));
         chest = PortChestLineTest.LONG;
         assertNotNull(part("store"));
         for (Choice choice : Choice.values()) {
             for (Problem problem : Problem.values()) {
-                store = new Look(choice, List.of(problem, problem, problem, Problem.NOTHING));
+                store = new Look(choice, List.of(problem, problem, problem), choice == Choice.NONE ? Problem.NOTHING : problem);
                 fits();
-                assertEquals(choice == Choice.ALL || choice == Choice.CHEST, part("chest") != null, "The chest's lines with " + choice);
+                assertEquals(choice.chest(), part("chest") != null, "The chest's lines with " + choice);
                 click("store");
                 fits();
-                for (Choice each : Choice.values()) {
-                    assertNotNull(part("store_" + each.id()), each.id());
-                    boolean fine = problem == Problem.OK || problem == Problem.NOTHING || each == Choice.NONE;
-                    assertEquals(fine, PortStoreView.problem(store, each) == null, each + " with " + problem);
+                assertEquals(problem == Problem.OK, PortStoreView.problem(problem) == null, problem.name());
+                for (Place each : Place.values()) {
+                    click("store_" + each.id());
+                    assertEquals("store " + each + " " + !choice.has(each), did.getLast());
                 }
-                click("store_" + choice.id());
-                assertEquals("store " + choice, did.getLast());
                 assertTrue(view.back());
-                assertNull(part("store_all"));
+                assertNull(part("store_digital"));
             }
         }
         // It does not lie over or under the bag.
         click("store");
         view.showBag(true);
-        assertNull(part("store_all"));
+        assertNull(part("store_digital"));
         view.showBag(false);
         store = null;
         assertNull(part("store"), "The port a player carries has no such choice");

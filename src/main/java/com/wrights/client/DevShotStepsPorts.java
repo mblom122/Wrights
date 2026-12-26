@@ -39,8 +39,10 @@ final class DevShotStepsPorts {
         stored(steps, "port_store_chest", rangers, true, "store");
         stored(steps, "port_store_gone", rangers, false, "store");
         stored(steps, "port_store_side", rangers, true);
-        stored(steps, "port_store_digital", rangers, true, "store", "store_digital", "store_shut");
-        stored(steps, "port_store_none", rangers, true, "store", "store_none");
+        stored(steps, "port_store_two", rangers, true, "store", "store_digital");
+        stored(steps, "port_store_digital", rangers, true, "store", "store_digital", "store_chest", "store_shut");
+        stored(steps, "port_store_none", rangers, true, "store", "store_chest");
+        stored(steps, "port_store_none_side", rangers, true, "store", "store_chest", "store_shut");
         placed(steps, "port_long", Swarm.EMPTY.addUnit(new Loadout(4, 4, 4, 4), "ABCDEFGHIJKLMNOPQRSTUVWX"), node -> true);
         placed(steps, "port_marked", rangers, node -> true, "mark_all");
         placed(steps, "port_name", rangers, node -> true, "bay_1", "name");

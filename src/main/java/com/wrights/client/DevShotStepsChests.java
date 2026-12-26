@@ -96,7 +96,7 @@ final class DevShotStepsChests {
         steps.put("chest_space", new Step(DevShotStepsChests::spaceScene, () -> {
         }, () -> DevShots.burst(SPACE_SHOTS, TAG_EVERY, DevShotStepsChests::spacing)));
         steps.put("chest_digital", new Step(DevShotStepsChests::digitalScene, DevShotStepsChests::openPort,
-                () -> DevShots.burst(6, TAG_EVERY * 2, DevShotStepsChests::digital)));
+                () -> DevShots.burst(8, TAG_EVERY * 2, DevShotStepsChests::digital)));
         steps.put("chest_held", new Step(DevShotStepsChests::pageScene, DevShotStepsChests::openPort,
                 () -> DevShots.burst(7, TAG_EVERY * 2, DevShotStepsChests::held)));
         steps.put("chest_unreadable", new Step(DevShotStepsChests::unreadableScene, () -> {
@@ -677,7 +677,7 @@ final class DevShotStepsChests {
         }
     }
 
-    /** The network's row on the Storage page: off, switched on, and with a higher priority. */
+    /** The network's row on the Storage page: off, switched on, with a higher priority, and when the port does not use it. */
     private static void digital(int shot) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         if (shot == 1) {
@@ -686,6 +686,11 @@ final class DevShotStepsChests {
             } else {
                 WrightsMod.LOGGER.error("QA digital: the port's screen is not open, but {}", minecraft.screen);
             }
+            return;
+        }
+        if (shot == 7) {
+            DevShots.server((player, pos) -> WrightsMod.LOGGER.info("QA digital: ticked off {}", com.wrights.logistics.StorageNets.tickStorage(player,
+                    base.offset(0, 0, 6), com.wrights.logistics.PortStorage.Place.DIGITAL, false)));
             return;
         }
         if (shot == 3 || shot == 5) {

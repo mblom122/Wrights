@@ -149,6 +149,7 @@ public final class DropRoom {
             case NOTHING -> BuildJob.WAIT_NO_STORAGE;
             case FULL -> BuildJob.WAIT_FULL;
             case AWAY -> BuildJob.WAIT_CHUNK;
+            case NO_NET_CHEST -> BuildJob.WAIT_NO_NET_CHEST;
         };
     }
 
