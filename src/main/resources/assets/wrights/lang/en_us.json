@@ -506,7 +506,7 @@
   "menu.wrights.mode_place": "Move mode menus",
   "menu.wrights.mode_place_hint": "Drag the Ctrl help and key hints, or snap them to a side. Default sits at the bottom, just left of the hotbar.",
   "screen.wrights.hud_place_title": "Message positions",
-  "screen.wrights.hud_place_hint": "Drag a message. The copper outline is selected. Bottom places the name of the tool above the hotbar and health / hunger bars.",
+  "screen.wrights.hud_place_hint": "Drag a message. The blue outline is selected. Bottom places the name of the tool above the hotbar and health / hunger bars.",
   "screen.wrights.hud_moving_hints": "Moving the mode title",
   "screen.wrights.mode_place_title": "Mode menu position",
   "screen.wrights.mode_place_moving": "Moving mode menus",

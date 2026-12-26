@@ -153,6 +153,8 @@ public final class LayerColumn {
     private int modelY;
     private int gridY;
     private int modelSize;
+    /** Width of the buttons, with the layer in the middle above them. */
+    private int wide;
     private int axis = LayerAxis.Y;
     private int layer;
     private int layerY;
@@ -182,7 +184,7 @@ public final class LayerColumn {
         this.view = view;
     }
 
-    public void place(Screen screen, Font font, int x, int y, int size, Add add, Consumer<GuiEventListener> focus) {
+    public void place(Screen screen, Font font, int x, int y, int size, int wide, Add add, Consumer<GuiEventListener> focus) {
         this.screen = screen;
         this.font = font;
         this.focus = focus;
@@ -190,6 +192,7 @@ public final class LayerColumn {
         this.modelY = y;
         this.gridY = y;
         this.modelSize = size;
+        this.wide = wide;
         boolean map = needsMap();
         this.layerY = y + size + 16;
         int stepY = layerY + 18;
@@ -200,15 +203,15 @@ public final class LayerColumn {
             this.layer = Mth.clamp(view.pivotY(), 0, Math.max(0, view.sizeY() - 1));
             started = true;
         }
-        int half = Math.max(40, (size - 4) / 2);
+        int half = (wide - 4) / 2;
         add.widget(new WrightsButton(x, layersY, half, 16, Component.translatable("screen.wrights.move_layer"), button -> showPrompt(true)));
         add.widget(new WrightsButton(x + half + 4, layersY, half, 16, Component.translatable("screen.wrights.duplicate_layer"), button -> editLayer(BlueprintPayloads.EditLayer.COPY, layer + 1)));
         add.widget(new WrightsButton(x, layersY + 18, half, 16, Component.translatable("screen.wrights.remove_layer"), button -> editLayer(BlueprintPayloads.EditLayer.REMOVE, layer)));
         add.widget(new WrightsButton(x + half + 4, layersY + 18, half, 16, Component.translatable("screen.wrights.add_layer"), button -> editLayer(BlueprintPayloads.EditLayer.INSERT, layer + 1)));
         promptY = selectionY + 40;
-        int boxW = Math.min(42, Math.max(28, size / 3));
-        int actionW = Math.max(24, (size - boxW - 8) / 2);
-        promptBox = new EditBox(font, x, promptY + 14, boxW, 16, Component.translatable("screen.wrights.layer_at"));
+        int boxW = Math.min(42, wide / 3);
+        int actionW = (wide - boxW - 8) / 2;
+        promptBox = new HoloBox(font, x, promptY + 14, boxW, 16, Component.translatable("screen.wrights.layer_at"));
         promptBox.setFilter(text -> text.matches("\\d{0,3}"));
         promptBox.setMaxLength(3);
         add.widget(promptBox);
@@ -218,20 +221,20 @@ public final class LayerColumn {
         add.widget(promptCancel);
         hidePrompt();
         int axisGap = 4;
-        int axisW = Math.max(16, (size - axisGap * 2) / 3);
+        int axisW = (wide - axisGap * 2) / 3;
         axisX = new WrightsButton(x, layerY, axisW, 16, Component.literal("X"), button -> chooseAxis(LayerAxis.X));
         axisY = new WrightsButton(x + axisW + axisGap, layerY, axisW, 16, Component.literal("Y"), button -> chooseAxis(LayerAxis.Y));
-        axisZ = new WrightsButton(x + (axisW + axisGap) * 2, layerY, size - (axisW + axisGap) * 2, 16, Component.literal("Z"), button -> chooseAxis(LayerAxis.Z));
+        axisZ = new WrightsButton(x + (axisW + axisGap) * 2, layerY, wide - (axisW + axisGap) * 2, 16, Component.literal("Z"), button -> chooseAxis(LayerAxis.Z));
         add.widget(axisX);
         add.widget(axisY);
         add.widget(axisZ);
         add.widget(new WrightsButton(x, stepY, 22, 16, Component.literal("-"), button -> changeLayer(-1)));
-        add.widget(new WrightsButton(x + size - 22, stepY, 22, 16, Component.literal("+"), button -> changeLayer(1)));
+        add.widget(new WrightsButton(x + wide - 22, stepY, 22, 16, Component.literal("+"), button -> changeLayer(1)));
         if (map) {
-            mapButton = new WrightsButton(x, stepY + 18, size, 16, Component.translatable("screen.wrights.open_map"), button -> openMap());
+            mapButton = new WrightsButton(x, stepY + 18, wide, 16, Component.translatable("screen.wrights.open_map"), button -> openMap());
             add.widget(mapButton);
         }
-        anchorButton = new WrightsButton(x, selectionY, size, 16, Component.translatable("screen.wrights.set_anchor"), button -> setSelectedAnchor());
+        anchorButton = new WrightsButton(x, selectionY, wide, 16, Component.translatable("screen.wrights.set_anchor"), button -> setSelectedAnchor());
         removeButton = new WrightsButton(x, selectionY + 18, half, 16, Component.translatable("screen.wrights.remove_block"), button -> removeSelected());
         changeButton = new WrightsButton(x + half + 4, selectionY + 18, half, 16, Component.translatable("screen.wrights.change_block"), button -> changeSelected());
         add.widget(anchorButton);
@@ -277,7 +280,7 @@ public final class LayerColumn {
     public void render(GuiGraphics graphics) {
         syncSelection();
         if (view.concealed()) {
-            graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), modelX + modelSize / 2, gridY + modelSize / 2, WrightsUi.MUTED);
+            graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), modelX + wide / 2, gridY + modelSize / 2, HoloStyle.MUTED);
         } else {
             layoutGrid();
             grid.render(graphics, view.ghosts(), view.sizeX(), view.sizeY(), view.sizeZ(), layer, axis, view.pivotX(), view.pivotY(), view.pivotZ(), selX, selY, selZ);
@@ -290,20 +293,16 @@ public final class LayerColumn {
         if (mapButton != null) {
             mapButton.setShown(StructureGrid.oversized(planeH(), planeV()));
         }
-        graphics.drawCenteredString(font, Component.translatable("screen.wrights.layer", LayerAxis.letter(axis), layer + 1, depth()), modelX + modelSize / 2, layerY - 12, WrightsUi.MUTED);
-        graphics.drawString(font, Component.translatable("screen.wrights.selection"), modelX, selectionY - 12, WrightsUi.TEXT, false);
-        String selected = Component.translatable("screen.wrights.hint_selected").getString();
-        String anchor = Component.translatable("screen.wrights.hint_anchor").getString();
-        int legendGap = 12;
-        int selectedW = font.width(selected);
-        int legendWidth = selectedW + legendGap + font.width(anchor);
-        int pairX = modelX + Math.max(2, (modelSize - legendWidth) / 2);
-        int legendY = gridY + 3;
-        graphics.drawString(font, selected, modelX + 2, legendY, WrightsUi.SELECT, true);
-        graphics.drawString(font, anchor, pairX + selectedW + legendGap, legendY, WrightsUi.BLUE, true);
-        graphics.drawString(font, Component.translatable("screen.wrights.layers"), modelX, layersY - 12, WrightsUi.TEXT, false);
+        graphics.drawCenteredString(font, Component.translatable("screen.wrights.layer", LayerAxis.letter(axis), layer + 1, depth()), modelX + wide / 2, layerY - 12, HoloStyle.MUTED);
+        graphics.drawString(font, Component.translatable("screen.wrights.selection"), modelX, selectionY - 12, HoloStyle.TEXT, false);
+        // On each side of the letter over the layer.
+        int side = wide / 2 - 6;
+        int legendY = gridY + 2;
+        WrightsUi.text(graphics, Component.translatable("screen.wrights.hint_selected"), modelX, legendY, side, WrightsUi.SELECT);
+        WrightsUi.textRight(graphics, font, Component.translatable("screen.wrights.hint_anchor"), modelX + wide, legendY, side, WrightsUi.BLUE);
+        graphics.drawString(font, Component.translatable("screen.wrights.layers"), modelX, layersY - 12, HoloStyle.TEXT, false);
         if (promptOpen) {
-            graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(movePrompt ? "screen.wrights.move_prompt" : "screen.wrights.add_prompt").getString(), modelSize), modelX, promptY + 2, WrightsUi.MUTED, false);
+            WrightsUi.text(graphics, Component.translatable(movePrompt ? "screen.wrights.move_prompt" : "screen.wrights.add_prompt"), modelX, promptY + 2, wide, HoloStyle.MUTED);
         }
     }
 
@@ -335,7 +334,7 @@ public final class LayerColumn {
     }
 
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        if (mouseX >= modelX && mouseX < modelX + modelSize && mouseY >= gridY && mouseY < gridY + modelSize) {
+        if (mouseX >= modelX && mouseX < modelX + wide && mouseY >= gridY && mouseY < gridY + modelSize) {
             changeLayer(scrollY > 0 ? 1 : -1);
             return true;
         }
@@ -392,7 +391,7 @@ public final class LayerColumn {
         grid.setAxis(axis);
         int focusH = LayerAxis.horizontal(axis, view.pivotX(), view.pivotY(), view.pivotZ());
         int focusV = LayerAxis.vertical(axis, view.pivotX(), view.pivotY(), view.pivotZ());
-        grid.layout(modelX + 12, gridY + 14, Math.max(32, modelSize - 28), planeH(), planeV(), focusH, focusV, StructureGrid.INLINE);
+        grid.layout(modelX + (wide - modelSize) / 2 + 14, gridY + 14, Math.max(32, modelSize - 28), planeH(), planeV(), focusH, focusV, StructureGrid.INLINE);
         if (inside(selX, selY, selZ) && LayerAxis.of(selX, selY, selZ, axis) == layer) {
             int selH = LayerAxis.horizontal(axis, selX, selY, selZ);
             int selV = LayerAxis.vertical(axis, selX, selY, selZ);

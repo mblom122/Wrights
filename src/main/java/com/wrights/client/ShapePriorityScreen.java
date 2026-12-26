@@ -26,8 +26,9 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(320, this.width);
-        panelH = WrightsUi.fitH(280, this.height);
+        fit(320, 280, 0F);
+        panelW = 320;
+        panelH = 280;
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         addRenderableWidget(new WrightsButton(
@@ -36,7 +37,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
                 panelW - 32,
                 20,
                 Component.translatable("screen.wrights.done"),
-                button -> onClose()));
+                button -> onClose()).setPrimary(true));
     }
 
     @Override
@@ -54,11 +55,11 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         hits.clear();
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         int y = panelY + 30;
         int inner = panelW - 32;
         for (var line : this.font.split(Component.translatable("menu.wrights.supply_priority_hint"), inner)) {
-            graphics.drawString(this.font, line, panelX + 16, y, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, line, panelX + 16, y, HoloStyle.MUTED, false);
             y += 10;
         }
         y += 6;
@@ -73,7 +74,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
             WrightsUi.choice(graphics, panelX + 16, y, inner, 18, false, hover);
             graphics.drawString(this.font,
                     (i + 1) + ". " + Component.translatable(ShapeSupply.labelKey(source)).getString(),
-                    panelX + 22, y + 5, WrightsUi.TEXT, false);
+                    panelX + 22, y + 5, HoloStyle.TEXT, false);
             int btn = 16;
             int right = panelX + 16 + inner - 4;
             right = drawMini(graphics, mouseX, mouseY, right - btn, y + 2, btn, "↑", "up", i, i > 0);
@@ -83,7 +84,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
         }
         List<Integer> missing = ShapeSupply.missing(order);
         if (!missing.isEmpty() && y + 12 < listBottom) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.shape_priority_add"), panelX + 16, y, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, Component.translatable("menu.wrights.shape_priority_add"), panelX + 16, y, HoloStyle.MUTED, false);
             y += 12;
             for (int source : missing) {
                 if (y + 16 > listBottom) {
@@ -93,7 +94,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
                 WrightsUi.choice(graphics, panelX + 16, y, inner, 16, false, hover);
                 graphics.drawString(this.font,
                         "+ " + Component.translatable(ShapeSupply.labelKey(source)).getString(),
-                        panelX + 22, y + 4, WrightsUi.COPPER, false);
+                        panelX + 22, y + 4, HoloStyle.CYAN, false);
                 hits.add(new Hit(panelX + 16, y, inner, 16, "add", source));
                 y += 18;
             }
@@ -126,9 +127,7 @@ public class ShapePriorityScreen extends WrightsScaledScreen {
 
     private int drawMini(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, int w, String text, String id, int value, boolean on) {
         boolean hover = on && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 14;
-        graphics.fill(x, y, x + w, y + 14, on ? (hover ? 0xFF3A5164 : 0xFF1C2A37) : 0xFF141A22);
-        WrightsUi.border(graphics, x, y, w, 14, on ? WrightsUi.COPPER_DIM : 0xFF2A343C);
-        graphics.drawCenteredString(this.font, text, x + w / 2, y + 3, on ? WrightsUi.TEXT : WrightsUi.MUTED);
+        WrightsUi.button(graphics, x, y, w, 14, Component.literal(text), false, hover, WrightsUi.Kind.NORMAL, on);
         if (on) {
             hits.add(new Hit(x, y, w, 14, id, value));
         }

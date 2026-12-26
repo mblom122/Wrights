@@ -153,15 +153,16 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     @Override
     protected void init() {
         // Wide enough for "Inventory (36)" on a tab.
-        panelW = WrightsUi.fitW(290, this.width);
-        panelH = WrightsUi.fitH(multi ? 300 : 248, this.height);
-        panelX = JeiPreview.left(this.width, panelW);
+        fit(290, multi ? 300 : 248, 0F);
+        panelW = 290;
+        panelH = multi ? 300 : 248;
+        panelX = besideJei(panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
         lookChoice = lookedAt();
         int searchW = panelW - 24 - (lookChoice != null ? CELL + 4 : 0);
         lookX = panelX + 12 + searchW + 4;
         lookY = panelY + 30;
-        search = new EditBox(this.font, panelX + 12, panelY + 31, searchW, 16, Component.translatable("menu.wrights.search"));
+        search = new HoloBox(this.font, panelX + 12, panelY + 31, searchW, 16, Component.translatable("menu.wrights.search"));
         search.setHint(Component.translatable("menu.wrights.search"));
         search.setMaxLength(48);
         search.setResponder(value -> {
@@ -169,7 +170,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             rebuild(true);
         });
         addRenderableWidget(search);
-        int tabY = panelY + 48;
+        int tabY = panelY + 50;
         int tabW = (panelW - 32) / 3;
         recentButton = new WrightsButton(panelX + 12, tabY, tabW, 16, Component.translatable("screen.wrights.picker_recent"), button -> setTab(Tab.RECENT));
         inventoryButton = new WrightsButton(panelX + 16 + tabW, tabY, tabW, 16, Component.translatable("screen.wrights.picker_inventory"), button -> setTab(Tab.INVENTORY));
@@ -179,7 +180,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         addRenderableWidget(allButton);
         listX = panelX + (panelW - COLS * CELL) / 2;
         trayX = listX;
-        listY = tabY + 22;
+        listY = tabY + 24;
         layoutLists();
         if (multi) {
             int gap = 4;
@@ -190,7 +191,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             clearButton = new WrightsButton(bx, panelY + panelH - 28, third, 16, Component.translatable("screen.wrights.picker_clear"), button -> clearSelected(), true);
             addRenderableWidget(clearButton);
             bx += third + gap;
-            addButton = new WrightsButton(bx, panelY + panelH - 28, panelX + panelW - 12 - bx, 16, Component.translatable("screen.wrights.picker_confirm"), button -> confirmSelected());
+            addButton = new WrightsButton(bx, panelY + panelH - 28, panelX + panelW - 12 - bx, 16, Component.translatable("screen.wrights.picker_confirm"), button -> confirmSelected()).setPrimary(true);
             addRenderableWidget(addButton);
             markAdd();
         } else {
@@ -212,7 +213,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             listH = Math.max(CELL + 4, trayY - listY - 8);
         } else {
             trayY = panelY + panelH - footer;
-            listH = panelH - 108;
+            listH = panelH - 112;
         }
     }
 
@@ -251,16 +252,18 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         layoutLists();
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         rebuild(false);
         int rows = Math.max(1, (listH - 4) / CELL);
         int maxScroll = Math.max(0, (shown.size() + COLS - 1) / COLS - rows);
         scroll = Mth.clamp(scroll, 0, maxScroll);
         Choice hovered = null;
+        WrightsUi.inset(graphics, listX - 4, listY - 4, COLS * CELL + 8, rows * CELL + 8);
+        WrightsUi.scrollBar(graphics, listX + COLS * CELL + 7, listY - 4, rows * CELL + 8, scroll, rows + maxScroll, rows);
         if (shown.isEmpty()) {
-            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.picker_empty"), panelX + panelW / 2, listY + 8, WrightsUi.MUTED);
+            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.picker_empty"), panelX + panelW / 2, listY + 8, HoloStyle.MUTED);
             if (tab == Tab.RECENT || tab == Tab.INVENTORY) {
-                graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.picker_empty_try_all"), panelX + panelW / 2, listY + 22, WrightsUi.MUTED);
+                graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.picker_empty_try_all"), panelX + panelW / 2, listY + 22, HoloStyle.MUTED);
             }
         } else {
             int start = scroll * COLS;
@@ -273,10 +276,10 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
                 boolean inTray = indexInSelected(choice) >= 0;
                 boolean over = mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL;
                 if (inTray) {
-                    graphics.fill(x, y, x + CELL, y + CELL, 0x4431A06A);
+                    graphics.fill(x, y, x + CELL, y + CELL, HoloStyle.ON_FILL);
                 }
                 if (over) {
-                    graphics.fill(x, y, x + CELL, y + CELL, 0x66F2D48A);
+                    WrightsUi.border(graphics, x, y, CELL, CELL, HoloStyle.CYAN);
                     hovered = choice;
                 }
                 drawChoice(graphics, choice, x, y);
@@ -287,18 +290,18 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
         }
         if (lookChoice != null) {
             boolean overLook = overLook(mouseX, mouseY);
-            WrightsUi.slot(graphics, lookX, lookY, overLook ? WrightsUi.COPPER : 0xFF4A5C6C);
+            WrightsUi.slot(graphics, lookX, lookY, overLook ? HoloStyle.CYAN : HoloStyle.EDGE);
             drawChoice(graphics, lookChoice, lookX, lookY);
             if (overLook && dragIndex < 0) {
-                graphics.renderTooltip(this.font, Component.translatable("screen.wrights.picker_look", lookChoice.name()), (int) mouseX, (int) mouseY);
+                tip(Component.translatable("screen.wrights.picker_look", lookChoice.name()));
                 hovered = null;
             }
         }
         if (hovered != null && dragIndex < 0) {
             if (hovered.fluid() != null) {
-                graphics.renderTooltip(this.font, hovered.name(), (int) mouseX, (int) mouseY);
+                tip(hovered.name());
             } else if (!hovered.icon().isEmpty()) {
-                graphics.renderTooltip(this.font, hovered.icon(), (int) mouseX, (int) mouseY);
+                tip(hovered.icon());
             }
         }
         if (dragIndex >= 0 && dragIndex < selected.size()) {
@@ -308,11 +311,10 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
     }
 
     private Choice renderTray(GuiGraphics graphics, int mouseX, int mouseY, Choice hovered) {
-        graphics.drawString(this.font, Component.translatable("screen.wrights.picker_selected"), trayX, trayY, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.picker_selected"), trayX, trayY, HoloStyle.MUTED, false);
         Component hint = Component.translatable("screen.wrights.picker_selected_hint");
         int hintRoom = COLS * CELL - this.font.width(Component.translatable("screen.wrights.picker_selected")) - 8;
-        String hintText = this.font.plainSubstrByWidth(hint.getString(), Math.max(8, hintRoom));
-        graphics.drawString(this.font, hintText, trayX + COLS * CELL - this.font.width(hintText), trayY, 0xFF5C6A74, false);
+        WrightsUi.textRight(graphics, this.font, hint, trayX + COLS * CELL, trayY, hintRoom, HoloStyle.MUTED);
         int gridY = trayY + 12;
         int slots = traySlots();
         for (int i = 0; i < slots; i++) {
@@ -322,7 +324,7 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
             int y = gridY + row * CELL;
             boolean drop = dragIndex >= 0 && dragHover == i;
             boolean over = mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL;
-            WrightsUi.slot(graphics, x, y, drop ? WrightsUi.COPPER : over ? 0xFF4A5C6C : 0xFF31404E);
+            WrightsUi.slot(graphics, x, y, drop ? HoloStyle.CYAN : over ? HoloStyle.EDGE : HoloStyle.INNER_EDGE);
             if (i < selected.size() && i != dragIndex) {
                 Choice choice = selected.get(i);
                 drawChoice(graphics, choice, x, y);
@@ -754,12 +756,12 @@ public class BlockPickerScreen extends WrightsScaledScreen implements JeiPreview
 
     @Override
     public int jeiScreenWidth() {
-        return this.width;
+        return windowWidth();
     }
 
     @Override
     public int jeiScreenHeight() {
-        return this.height;
+        return windowHeight();
     }
 
     private record Choice(ItemStack icon, BlockState fluid, int stateId) {

@@ -87,37 +87,21 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         int colW = stepW + 2 + boxW + 2 + stepW + axisRoom;
         int detailW = colW * 2 + pairGap;
         int leftW = Math.max(190, detailW);
-        int modelMin = 96;
         int toggles = (WrightsConfig.allowCopyFluids() ? 1 : 0) + 3;
-        // Name, side-by-side loc/size, volume, rotate, flip, reset, save.
-        int leftNeed = 28 + 16 + 8 + 12 + 54 + 14 + 12 + 16 + 12 + 16 + 20 + 16 + 24 + 18 + 8;
-        // Model + Copy options header + toggle rows.
-        int rightChrome = 28 + 8 + 14 + toggles * 18 + 8;
-        int modelHWant = Math.min(176, Math.max(modelMin, this.height - 8 - rightChrome));
-        int rightNeed = rightChrome + modelHWant;
-        panelH = Math.min(this.height - 8, Math.max(leftNeed, rightNeed));
-        modelH = Math.max(modelMin, Math.min(176, panelH - rightChrome));
-        while (pad + leftW + gap + modelH + 8 + pad > this.width - 8 && boxW > 28) {
-            boxW--;
-            colW = stepW + 2 + boxW + 2 + stepW + axisRoom;
-            detailW = colW * 2 + pairGap;
-            leftW = Math.max(detailW, Math.min(190, leftW));
-        }
-        int modelWWant = Math.max(modelMin, modelH);
-        if (pad + leftW + gap + modelWWant + 8 + pad > this.width - 8) {
-            modelWWant = Math.max(modelMin, this.width - 8 - pad * 2 - gap - leftW - 8);
-            leftW = Math.min(leftW, this.width - 8 - pad * 2 - gap - modelWWant - 8);
-        }
-        panelW = pad + leftW + gap + modelWWant + 8 + pad;
-        panelX = Math.max(8, (this.width - panelW) / 2);
-        panelY = Math.max(4, (this.height - panelH) / 2);
+        modelH = 176;
+        // The model, the heading under it and its switches. The left side is lower.
+        panelH = 28 + 8 + 14 + toggles * 18 + 8 + modelH;
+        panelW = pad + leftW + gap + modelH + 8 + pad;
+        fit(panelW, panelH, 0F);
+        panelX = (this.width - panelW) / 2;
+        panelY = (this.height - panelH) / 2;
 
         int left = panelX + pad;
         nameBox = box(left, panelY + 30, leftW, 16, 48, false);
         locationY = panelY + 52;
         sizeLeft = left + colW + pairGap;
-        locAxisX = left + colW - axisRoom;
-        sizeAxisX = sizeLeft + colW - axisRoom;
+        locAxisX = left + colW - axisRoom + 2;
+        sizeAxisX = sizeLeft + colW - axisRoom + 2;
         int row0 = locationY + 12;
         int row1 = locationY + 30;
         int row2 = locationY + 48;
@@ -161,7 +145,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         addRenderableWidget(resetButton);
         int saveY = resetY + 24;
         int saveW = (leftW - 8) / 3;
-        saveButton = new WrightsButton(left, saveY, saveW, 18, Component.translatable("screen.wrights.save"), button -> save(false));
+        saveButton = new WrightsButton(left, saveY, saveW, 18, Component.translatable("screen.wrights.save"), button -> save(false)).setPrimary(true);
         addRenderableWidget(saveButton);
         buildButton = new WrightsButton(left + saveW + 4, saveY, saveW, 18, Component.translatable("screen.wrights.send"), button -> build());
         addRenderableWidget(buildButton);
@@ -180,8 +164,6 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         allX = modelX;
         allY = settingsY + 18;
 
-        int contentBottom = Math.max(saveY + 18, allY + 12);
-        panelH = Math.min(this.height - 8, Math.max(panelH, contentBottom - panelY + 8));
         refresh();
     }
 
@@ -217,33 +199,33 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         Component title = Component.translatable(WrightsClientState.editingId == null ? "screen.wrights.adjust" : "screen.wrights.adjust_edit");
-        graphics.drawString(this.font, title, panelX + 14, panelY + 8, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, title);
         graphics.drawString(this.font, Component.translatable("screen.wrights.location"), panelX + 12, locationY, WrightsUi.BLUE, false);
         graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, WrightsUi.BLUE, false);
         graphics.drawString(this.font, Component.translatable("screen.wrights.rotate"), panelX + 12, rotateLabelY, WrightsUi.BLUE, false);
         graphics.drawString(this.font, Component.translatable("screen.wrights.flip"), panelX + 12, flipLabelY, WrightsUi.BLUE, false);
-        axis(graphics, locAxisX, locationY + 14, "X");
-        axis(graphics, locAxisX, locationY + 32, "Y");
-        axis(graphics, locAxisX, locationY + 50, "Z");
-        axis(graphics, sizeAxisX, locationY + 14, "X");
-        axis(graphics, sizeAxisX, locationY + 32, "Y");
-        axis(graphics, sizeAxisX, locationY + 50, "Z");
+        axis(graphics, locAxisX, locationY + 16, "X");
+        axis(graphics, locAxisX, locationY + 34, "Y");
+        axis(graphics, locAxisX, locationY + 52, "Z");
+        axis(graphics, sizeAxisX, locationY + 16, "X");
+        axis(graphics, sizeAxisX, locationY + 34, "Y");
+        axis(graphics, sizeAxisX, locationY + 52, "Z");
         helpTip = null;
         renderModel(graphics, mouseX, mouseY);
         int volW = Math.max(40, sizeLeft + (sizeAxisX - sizeLeft) + 8 - (panelX + 12));
         if (WrightsClientState.cornerA != null && WrightsClientState.cornerB != null) {
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(Component.translatable(
+            WrightsUi.text(graphics, Component.translatable(
                     "screen.wrights.volume",
                     BoxEdits.span(WrightsClientState.cornerA, WrightsClientState.cornerB, 0),
                     BoxEdits.span(WrightsClientState.cornerA, WrightsClientState.cornerB, 1),
                     BoxEdits.span(WrightsClientState.cornerA, WrightsClientState.cornerB, 2),
                     BoxEdits.volume(WrightsClientState.cornerA, WrightsClientState.cornerB),
-                    WrightsClientState.solidSelection()).getString(), volW), panelX + 12, volumeY, WrightsUi.MUTED, false);
+                    WrightsClientState.solidSelection()), panelX + 12, volumeY, volW, HoloStyle.MUTED);
         } else {
-            graphics.drawString(this.font, Component.translatable("hud.wrights.capture"), panelX + 12, volumeY, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, Component.translatable("hud.wrights.capture"), panelX + 12, volumeY, HoloStyle.MUTED, false);
         }
         if (helpTip != null) {
-            graphics.renderTooltip(this.font, helpTip, mouseX, mouseY);
+            tip(helpTip);
         }
     }
 
@@ -529,7 +511,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     }
 
     private EditBox box(int x, int y, int width, int height, int max, boolean numeric, boolean signed) {
-        EditBox box = new EditBox(this.font, x, y, width, height, Component.empty());
+        EditBox box = new HoloBox(this.font, x, y, width, height, Component.empty());
         box.setMaxLength(max);
         if (numeric) {
             box.setFilter(text -> text.matches(signed ? "-?\\d{0,7}" : "\\d{0,7}"));
@@ -553,7 +535,7 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     }
 
     private void axis(GuiGraphics graphics, int x, int y, String label) {
-        graphics.drawString(this.font, label, x, y, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, label, x, y, HoloStyle.MUTED, false);
     }
 
     private void renderModel(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -564,12 +546,12 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
         }
         if (!preview.ghosts().isEmpty()) {
             BlueprintModelView.render(graphics, modelX, modelY, modelW, modelH, preview.ghosts(), preview.sizeX(), preview.sizeY(), preview.sizeZ(), yaw, pitch);
-            graphics.drawCenteredString(this.font, Component.translatable("menu.wrights.spin"), modelX + modelW / 2, modelY + modelH - 10, WrightsUi.MUTED);
+            graphics.drawCenteredString(this.font, Component.translatable("menu.wrights.spin"), modelX + modelW / 2, modelY + modelH - 10, HoloStyle.MUTED);
             if (preview.sampled()) {
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(Component.translatable("screen.wrights.sampled").getString(), modelW), modelX, modelY + 2, WrightsUi.MUTED, false);
+                WrightsUi.text(graphics, Component.translatable("screen.wrights.sampled"), modelX + 2, modelY + 2, modelW - 4, HoloStyle.MUTED);
             }
         } else if (WrightsClientState.cornerA != null && WrightsClientState.cornerB != null) {
-            graphics.drawCenteredString(this.font, Component.translatable("message.wrights.copy_empty"), modelX + modelW / 2, modelY + modelH / 2, WrightsUi.MUTED);
+            graphics.drawCenteredString(this.font, Component.translatable("message.wrights.copy_empty"), modelX + modelW / 2, modelY + modelH / 2, HoloStyle.MUTED);
         }
         int optionsY = (WrightsConfig.allowCopyFluids() ? fluidY : nbtY) - 14;
         Component options = Component.translatable("screen.wrights.copy_options");
@@ -591,10 +573,10 @@ public class BlueprintAdjustScreen extends WrightsScaledScreen {
     }
 
     private void drawToggle(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, boolean on, String label, String hint, boolean enabled) {
-        String title = this.font.plainSubstrByWidth(Component.translatable(label).getString(), 160);
+        String title = Component.translatable(label).getString();
         boolean hover = WrightsUi.over(mouseX, mouseY, x, y, WrightsUi.TOGGLE_LABEL + this.font.width(title) + 2, 12);
         WrightsUi.toggle(graphics, x, y, on, hover && enabled, enabled);
-        int text = enabled ? WrightsUi.TEXT : WrightsUi.DISABLED;
+        int text = enabled ? HoloStyle.TEXT : HoloStyle.OFF_TEXT;
         if (WrightsUi.tipLabel(graphics, this.font, x + WrightsUi.TOGGLE_LABEL, y + 2, title, text, mouseX, mouseY, true)) {
             helpTip = Component.translatable(hint);
         }

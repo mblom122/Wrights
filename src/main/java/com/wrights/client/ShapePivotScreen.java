@@ -45,8 +45,9 @@ public class ShapePivotScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(420, this.width);
-        panelH = WrightsUi.fitH(380, this.height);
+        fit(420, 340, 0F);
+        panelW = 420;
+        panelH = 340;
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         addRenderableWidget(new WrightsButton(
@@ -55,7 +56,7 @@ public class ShapePivotScreen extends WrightsScaledScreen {
                 panelW - 32,
                 20,
                 Component.translatable("screen.wrights.done"),
-                button -> onClose()));
+                button -> onClose()).setPrimary(true));
     }
 
     @Override
@@ -73,15 +74,15 @@ public class ShapePivotScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         hits.clear();
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         int y = panelY + 30;
         int inner = panelW - 32;
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_pivot_hint"), inner)) {
-            graphics.drawString(this.font, line, panelX + 16, y, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, line, panelX + 16, y, HoloStyle.MUTED, false);
             y += 10;
         }
         y += 8;
-        graphics.drawString(this.font, Component.translatable("screen.wrights.shape_pivot_face"), panelX + 16, y, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.shape_pivot_face"), panelX + 16, y, HoloStyle.MUTED, false);
         y += 12;
         int gap = 4;
         int faceW = Math.max(48, (inner - gap * 5) / 6);
@@ -92,8 +93,7 @@ public class ShapePivotScreen extends WrightsScaledScreen {
             boolean on = face == f;
             boolean hover = mouseX >= bx && mouseX < bx + bw && mouseY >= y && mouseY < y + 18;
             WrightsUi.choice(graphics, bx, y, bw, 18, on, hover);
-            String label = this.font.plainSubstrByWidth(Component.translatable(FACE_KEYS[f]).getString(), Math.max(8, bw - 6));
-            graphics.drawCenteredString(this.font, label, bx + bw / 2, y + 5, on ? WrightsUi.TEXT : WrightsUi.MUTED);
+            new HoloDraw(graphics).centered(Component.translatable(FACE_KEYS[f]), bx + bw / 2F, y + 5, bw - 6, 1F, on ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
             hits.add(new Hit(bx, y, bw, 18, "face", f));
         }
         y += 28;
@@ -117,8 +117,8 @@ public class ShapePivotScreen extends WrightsScaledScreen {
             boolean on = pivot == id;
             boolean hover = mouseX >= cx - 10 && mouseX < cx + 10 && mouseY >= cy - 10 && mouseY < cy + 10;
             int r = on ? 7 : 5;
-            graphics.fill(cx - r, cy - r, cx + r, cy + r, on || hover ? WrightsUi.COPPER : 0xFF3D4E5E);
-            graphics.fill(cx - r + 1, cy - r + 1, cx + r - 1, cy + r - 1, on ? 0xFFE8C07A : hover ? 0xFF2A3A48 : 0xFF18222C);
+            graphics.fill(cx - r, cy - r, cx + r, cy + r, on || hover ? HoloStyle.CYAN : HoloStyle.EDGE);
+            graphics.fill(cx - r + 1, cy - r + 1, cx + r - 1, cy + r - 1, on ? HoloStyle.CYAN : hover ? HoloStyle.ON_FILL : HoloStyle.PANEL_BOTTOM);
             hits.add(new Hit(cx - 10, cy - 10, 20, 20, "slot", slot));
         }
 
@@ -126,23 +126,22 @@ public class ShapePivotScreen extends WrightsScaledScreen {
         boolean centerHover = mouseX >= panelX + 16 && mouseX < panelX + 16 + inner && mouseY >= centerY && mouseY < centerY + 20;
         WrightsUi.choice(graphics, panelX + 16, centerY, inner, 20, centerOn, centerHover);
         graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.shape_pivot_center"),
-                panelX + 16 + inner / 2, centerY + 6, centerOn ? WrightsUi.TEXT : WrightsUi.MUTED);
+                panelX + 16 + inner / 2, centerY + 6, centerOn ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
         hits.add(new Hit(panelX + 16, centerY, inner, 20, "center", 0));
         graphics.drawString(this.font, Component.translatable("screen.wrights.shape_pivot_current", pivotSummary(pivot)),
-                panelX + 16, selectedY, WrightsUi.MUTED, false);
+                panelX + 16, selectedY, HoloStyle.MUTED, false);
     }
 
     private void drawFaceWire(GuiGraphics graphics, int x, int y, int size, int faceIndex) {
-        graphics.fill(x, y, x + size, y + size, 0xFF101820);
-        WrightsUi.border(graphics, x, y, size, size, 0xFF31404E);
+        WrightsUi.inset(graphics, x, y, size, size);
         int step = size / 3;
         for (int i = 1; i < 3; i++) {
-            graphics.fill(x + i * step, y + 1, x + i * step + 1, y + size - 1, 0xFF243040);
-            graphics.fill(x + 1, y + i * step, x + size - 1, y + i * step + 1, 0xFF243040);
+            graphics.fill(x + i * step, y + 1, x + i * step + 1, y + size - 1, HoloStyle.INNER_EDGE);
+            graphics.fill(x + 1, y + i * step, x + size - 1, y + i * step + 1, HoloStyle.INNER_EDGE);
         }
         Direction dir = Direction.from3DDataValue(Mth.clamp(faceIndex, 0, 5));
         graphics.drawCenteredString(this.font, Component.translatable(FACE_KEYS[dir.get3DDataValue()]),
-                x + size / 2, y + size / 2 - 4, 0x553D4E5E);
+                x + size / 2, y + size / 2 + 12, HoloStyle.OFF_TEXT);
     }
 
     @Override

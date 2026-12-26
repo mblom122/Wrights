@@ -129,6 +129,21 @@ final class HoloDraw {
         box(x + 1, y + 1, w - 2, h - 2, cut, top, bottom);
     }
 
+    /** The same for a fill the world is seen through, which the edge must not colour. */
+    void outlined(float x, float y, float w, float h, float cut, int top, int bottom, int edge) {
+        box(x + 1, y + 1, w - 2, h - 2, cut, top, bottom);
+        float right = x + w;
+        float low = y + h;
+        rect(x + cut, y, w - cut * 2, 1, edge);
+        rect(x + cut, low - 1, w - cut * 2, 1, edge);
+        rect(x, y + cut, 1, h - cut * 2, edge);
+        rect(right - 1, y + cut, 1, h - cut * 2, edge);
+        quad(x + cut, y, x, y + cut, x + 1, y + 1 + cut, x + 1 + cut, y + 1, edge, edge, edge, edge);
+        quad(right - 1 - cut, y + 1, right - 1, y + 1 + cut, right, y + cut, right - cut, y, edge, edge, edge, edge);
+        quad(x, low - cut, x + cut, low, x + 1 + cut, low - 1, x + 1, low - 1 - cut, edge, edge, edge, edge);
+        quad(right - 1, low - 1 - cut, right - 1 - cut, low - 1, right - cut, low, right, low - cut, edge, edge, edge, edge);
+    }
+
     /** Soft light around a box. */
     void glow(float x, float y, float w, float h, float cut, int color) {
         for (int i = 3; i > 0; i--) {

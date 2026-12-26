@@ -33,6 +33,37 @@ class HudPlacesTest {
     }
 
     @Test
+    void messagesNeverStandOnTheHelp() {
+        for (int[] screen : SCREENS) {
+            int h = screen[1];
+            for (int size : new int[] {40, 60}) {
+                for (int[] help : new int[][] {{h - 100, h - 46}, {6, 60}}) {
+                    for (int y = 2; y <= h - size - 2; y += 3) {
+                        int at = HudAnchor.apart(y, size, h, help[0], help[1]);
+                        assertTrue(at + size <= help[0] || at >= help[1], size + " high at " + y + " on " + h);
+                        assertTrue(at >= 0 && at + size <= h, size + " high at " + y + " is off the screen of " + h);
+                    }
+                }
+            }
+        }
+        assertTrue(HudAnchor.apart(50, 60, 270, -1, -1) == 50, "Without help they stay");
+    }
+
+    @Test
+    void theKeyListLeavesTheMiddleFree() {
+        for (int[] screen : new int[][] {{480, 270}, {640, 360}, {960, 540}}) {
+            assertTrue(2 + 285 * HudAnchor.besideMiddle(screen[0], 285) <= screen[0] / 2F - 80, "On " + screen[0]);
+        }
+    }
+
+    @Test
+    void messagesAtTheSideLeaveTheMiddleFree() {
+        for (int[] screen : new int[][] {{480, 270}, {640, 360}, {960, 540}}) {
+            assertTrue(6 + HudAnchor.messageWidth(screen[0], 280) <= screen[0] / 2 - 76, "On " + screen[0]);
+        }
+    }
+
+    @Test
     void aLineOfHelpFitsTheScreen() {
         for (int[] screen : SCREENS) {
             assertTrue(HudAnchor.lineWidth(screen[0]) + 16 <= screen[0] - 4, "On " + screen[0]);

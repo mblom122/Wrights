@@ -74,15 +74,15 @@ public final class SchematicViews {
         if (width < 8 || height < 8 || shot == null || !shot.visible()) {
             return;
         }
-        graphics.fill(x, y, x + width, y + height, 0xFF101820);
-        WrightsUi.border(graphics, x, y, width, height, 0xFF31404E);
+        graphics.fill(x, y, x + width, y + height, HoloStyle.PANEL_SOLID);
+        WrightsUi.border(graphics, x, y, width, height, HoloStyle.INNER_EDGE);
         if (shot.ghosts().isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), x + width / 2, y + height / 2 - 4, WrightsUi.MUTED);
+            graphics.drawCenteredString(font, Component.translatable("screen.wrights.preview_hidden"), x + width / 2, y + height / 2 - 4, HoloStyle.MUTED);
             return;
         }
         render(graphics, x + 1, y + 1, width - 2, height - 2, shot);
         if (shot.sampled()) {
-            graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("screen.wrights.sampled").getString(), width - 4), x + 2, y + 2, WrightsUi.MUTED, false);
+            WrightsUi.text(graphics, Component.translatable("screen.wrights.sampled"), x + 2, y + 2, width - 4, HoloStyle.MUTED);
         }
     }
 

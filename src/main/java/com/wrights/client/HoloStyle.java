@@ -5,6 +5,12 @@ final class HoloStyle {
     static final int PANEL_TOP = 0xF2141622;
     static final int PANEL_BOTTOM = 0xF20A0C14;
     static final int PANEL_SOLID = 0xFF0A0C14;
+    /** Boxes in the world let a little of it through. */
+    static final int HUD_TOP = 0xD6141622;
+    static final int HUD_BOTTOM = 0xD60A0C14;
+    /** The frame of a tooltip. */
+    static final int TIP_FILL = 0xF40A0C14;
+    static final int TIP_EDGE_END = 0xFF10707C;
     static final int EDGE = 0xFF6D708A;
     static final int INNER_EDGE = 0xFF2B2D3F;
     static final int CYAN = 0xFF22E0F2;
@@ -17,6 +23,10 @@ final class HoloStyle {
     static final int BAR_OFF = 0xFF1C2733;
     static final int DARK_TEXT = 0xFF0A0C14;
     static final int KEY = 0xFFE8EDF2;
+    /** Text of what cannot be used now. */
+    static final int OFF_TEXT = 0xFF5B6278;
+    /** A line that says what to look out for. */
+    static final int NOTE = 0xFFFFC83D;
     static final int DIM_TOP = 0x73040810;
     static final int DIM_BOTTOM = 0xB0040810;
 

@@ -21,8 +21,6 @@ public class MaterialsScreen extends WrightsScaledScreen {
     private static final int ROW = 20;
     private static final int HEADER = 14;
     private static final int COUNT_W = 44;
-    private static final int GREEN = 0xFF6FCF97;
-    private static final int RED = 0xFFE07A7A;
 
     private final UUID id;
     private final Screen parent;
@@ -143,12 +141,13 @@ public class MaterialsScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(560, this.width);
-        panelH = WrightsUi.fitH(240, this.height);
+        fit(560, 260, 0F);
+        panelW = 560;
+        panelH = 260;
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
-        listY = panelY + 36;
-        listH = panelH - 78;
+        listY = panelY + 54;
+        listH = panelH - 96;
         int y = panelY + panelH - 28;
         if (shortage) {
             Component anyway = Component.translatable("menu.wrights.build_anyway");
@@ -199,18 +198,22 @@ public class MaterialsScreen extends WrightsScaledScreen {
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         Component title = Component.translatable(shortage ? "menu.wrights.need_title" : "menu.wrights.materials_title");
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, title);
         boolean creative = this.minecraft.player != null && com.wrights.item.FreeWork.of(this.minecraft.player) && !this.minecraft.player.isSpectator();
         boolean queue = WrightsClientConfig.QUEUE_JOBS.get();
         String hintKey = creative ? "menu.wrights.materials_creative" : shortage ? (queue ? "menu.wrights.need_hint_queue" : "menu.wrights.need_hint") : "menu.wrights.materials_hint";
         Component hint = Component.translatable(hintKey);
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(hint.getString(), panelW - 28), panelX + 14, panelY + WrightsUi.PLATE_H + 4, WrightsUi.MUTED, false);
+        int hintY = panelY + WrightsUi.PLATE_H + 4;
+        for (var line : this.font.split(hint, panelW - 28)) {
+            graphics.drawString(this.font, line, panelX + 14, hintY, HoloStyle.MUTED, false);
+            hintY += 10;
+        }
         if (!loaded) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.materials_loading"), panelX + 18, listY + 6, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, Component.translatable("menu.wrights.materials_loading"), panelX + 18, listY + 6, HoloStyle.MUTED, false);
             return;
         }
         if (lines.isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("menu.wrights.materials_empty"), panelX + 18, listY + 6, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, Component.translatable("menu.wrights.materials_empty"), panelX + 18, listY + 6, HoloStyle.MUTED, false);
             return;
         }
         int right = panelX + panelW - 18;
@@ -248,10 +251,10 @@ public class MaterialsScreen extends WrightsScaledScreen {
         drawColumn(graphics, Component.translatable("menu.wrights.column_total"), totalX, listY + 2, totalW, true);
         drawColumn(graphics, Component.translatable("menu.wrights.column_missing"), missingX, listY + 2, missingW, true);
         drawColumn(graphics, Component.translatable("menu.wrights.column_need"), needX, listY + 2, COUNT_W, true);
-        graphics.fill(panelX + 16, listY + HEADER - 2, right, listY + HEADER - 1, 0xFF31404E);
+        graphics.fill(panelX + 16, listY + HEADER - 2, right, listY + HEADER - 1, HoloStyle.INNER_EDGE);
         int rows = Math.max(1, (listH - HEADER) / ROW);
         int bodyY = listY + HEADER;
-        graphics.enableScissor(panelX + 12, bodyY, panelX + panelW - 12, listY + listH);
+        WrightsUi.clip(graphics, panelX + 12, bodyY, panelX + panelW - 12, listY + listH);
         ItemStack hovered = ItemStack.EMPTY;
         for (int i = scroll; i < lines.size() && i - scroll < rows; i++) {
             BlueprintPayloads.MaterialLine line = lines.get(i);
@@ -266,25 +269,25 @@ public class MaterialsScreen extends WrightsScaledScreen {
             long digital = digitalBound ? line.digital() : 0L;
             long total = line.player() + supply + digital;
             long missing = Math.max(0L, need - total);
-            WrightsUi.slot(graphics, iconX, y, 0xFF31404E);
+            WrightsUi.slot(graphics, iconX, y, HoloStyle.INNER_EDGE);
             graphics.renderItem(stack, iconX + 1, y + 1);
-            String name = this.font.plainSubstrByWidth(stack.getHoverName().getString(), nameW);
-            graphics.drawString(this.font, name, nameX, y + 5, WrightsUi.TEXT, false);
+            WrightsUi.text(graphics, stack.getHoverName(), nameX, y + 5, nameW, HoloStyle.TEXT);
             drawCount(graphics, Integer.toString(line.player()), playerX, y + 5, COUNT_W, stockColor(creative, line.player(), need));
             drawCount(graphics, supplyBound ? Integer.toString(line.supply()) : "-", inventoryX, y + 5, inventoryW,
-                    supplyBound ? stockColor(creative, line.supply(), need) : WrightsUi.MUTED);
+                    supplyBound ? stockColor(creative, line.supply(), need) : HoloStyle.MUTED);
             drawCount(graphics, digitalBound ? Integer.toString(line.digital()) : "-", digitalX, y + 5, digitalW,
-                    digitalBound ? stockColor(creative, line.digital(), need) : WrightsUi.MUTED);
+                    digitalBound ? stockColor(creative, line.digital(), need) : HoloStyle.MUTED);
             drawCount(graphics, Long.toString(total), totalX, y + 5, totalW, stockColor(creative, total, need));
             drawCount(graphics, Long.toString(missing), missingX, y + 5, missingW, missingColor(creative, missing));
-            drawCount(graphics, Integer.toString(need), needX, y + 5, COUNT_W, WrightsUi.TEXT);
+            drawCount(graphics, Integer.toString(need), needX, y + 5, COUNT_W, HoloStyle.TEXT);
             if (mouseX >= iconX && mouseX < right && mouseY >= y && mouseY < y + ROW) {
                 hovered = stack;
             }
         }
         graphics.disableScissor();
+        WrightsUi.scrollBar(graphics, panelX + panelW - 14, bodyY, rows * ROW, scroll, lines.size(), rows);
         if (!hovered.isEmpty()) {
-            graphics.renderTooltip(this.font, hovered, mouseX, mouseY);
+            tip(hovered);
         }
     }
 
@@ -292,20 +295,20 @@ public class MaterialsScreen extends WrightsScaledScreen {
         if (creative) {
             return WrightsUi.BLUE;
         }
-        return held >= need ? GREEN : RED;
+        return held >= need ? MenuParts.GOOD : MenuParts.BAD;
     }
 
     private int missingColor(boolean creative, long missing) {
         if (creative) {
             return WrightsUi.BLUE;
         }
-        return missing > 0L ? RED : GREEN;
+        return missing > 0L ? MenuParts.BAD : MenuParts.GOOD;
     }
 
     private void drawColumn(GuiGraphics graphics, Component label, int x, int y, int width, boolean count) {
         String text = label.getString();
         int drawX = count ? x + width - this.font.width(text) : x;
-        graphics.drawString(this.font, text, drawX, y, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, text, drawX, y, HoloStyle.MUTED, false);
     }
 
     private void drawCount(GuiGraphics graphics, String text, int x, int y, int width, int color) {

@@ -10,6 +10,8 @@ public class SupplyBindScreen extends WrightsScaledScreen {
     private static final int PAD = 12;
     private static final int ROW = 18;
     private static final int GAP = 4;
+    /** Down to the first button: the title and where the chest is. */
+    private static final int TOP = 44;
 
     private int panelX;
     private int panelY;
@@ -29,13 +31,14 @@ public class SupplyBindScreen extends WrightsScaledScreen {
         btnW = Math.max(btnW, this.font.width(Component.translatable("screen.wrights.supply_highlight")) + 16);
         btnW = Math.max(btnW, this.font.width(Component.translatable("screen.wrights.supply_clear")) + 16);
         btnW = Math.max(btnW, this.font.width(Component.translatable("screen.wrights.done")) + 16);
-        panelW = WrightsUi.fitW(PAD * 2 + btnW, this.width);
+        panelW = PAD * 2 + btnW;
         int actionRows = 1 + (bound ? (creative ? 3 : 2) : 0);
-        panelH = WrightsUi.fitH(PAD + 12 + 12 + GAP + actionRows * (ROW + GAP) + PAD, this.height);
+        panelH = TOP + actionRows * (ROW + GAP) + PAD - GAP;
+        fit(panelW, panelH, 0F);
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         int x = panelX + PAD;
-        int y = panelY + PAD + 12 + 12 + GAP;
+        int y = panelY + TOP;
         int w = panelW - PAD * 2;
         if (bound) {
             if (creative) {
@@ -68,17 +71,16 @@ public class SupplyBindScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         boolean bound = WrightsClientState.supplyBound && WrightsClientState.supplyPos != null;
-        String status;
+        Component status;
         if (bound) {
             BlockPos pos = WrightsClientState.supplyPos;
-            status = Component.translatable("screen.wrights.supply_at", pos.getX(), pos.getY(), pos.getZ()).getString();
+            status = Component.translatable("screen.wrights.supply_at", pos.getX(), pos.getY(), pos.getZ());
         } else {
-            status = Component.translatable("screen.wrights.supply_none").getString();
+            status = Component.translatable("screen.wrights.supply_none");
         }
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(status, panelW - PAD * 2),
-                panelX + PAD, panelY + PAD + 12, WrightsUi.MUTED, false);
+        WrightsUi.text(graphics, status, panelX + PAD, panelY + 30, panelW - PAD * 2, HoloStyle.LIGHT_CYAN);
     }
 
     @Override

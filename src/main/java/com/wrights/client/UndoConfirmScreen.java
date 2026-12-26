@@ -29,8 +29,9 @@ public class UndoConfirmScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(280, this.width);
-        panelH = WrightsUi.fitH(132, this.height);
+        fit(280, 132, 0F);
+        panelW = 280;
+        panelH = 132;
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         int half = (panelW - 40) / 2;
@@ -57,21 +58,21 @@ public class UndoConfirmScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         String key = drop == BlueprintPayloads.UndoPrompt.AT_CHEST
                 ? "screen.wrights.undo_chest"
                 : drop == BlueprintPayloads.UndoPrompt.CHEST_GONE
                         ? "screen.wrights.undo_missing"
                         : "screen.wrights.undo_inventory";
         int statusH = Math.max(40, panelH - 70);
-        WrightsUi.status(graphics, panelX + 16, panelY + 30, panelW - 32, statusH, WrightsUi.GOLD);
+        WrightsUi.status(graphics, panelX + 16, panelY + 30, panelW - 32, statusH, HoloStyle.NOTE);
         int y = panelY + 34;
         int wrap = panelW - 52;
         for (var line : this.font.split(Component.translatable(key, extra), wrap)) {
             if (y > panelY + 30 + statusH - 12) {
                 break;
             }
-            graphics.drawString(this.font, line, panelX + 26, y, WrightsUi.TEXT, false);
+            graphics.drawString(this.font, line, panelX + 26, y, HoloStyle.TEXT, false);
             y += 10;
         }
     }

@@ -45,6 +45,9 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
     private WrightsButton cancelButton;
     private Component helpTip;
     private boolean leaving;
+    /** The layer picture gets the height that is left over, up to the width of the buttons under it. */
+    private static final int MODEL_LEAST = 88;
+    private static final int LEFT_W = 128;
 
     public BlueprintEditScreen() {
         super(Component.translatable("screen.wrights.adjust_edit"));
@@ -55,29 +58,23 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         boolean map = !WrightsClientState.previewConcealed && (StructureGrid.oversized(WrightsClientState.editX, WrightsClientState.editZ)
                 || StructureGrid.oversized(WrightsClientState.editX, WrightsClientState.editY)
                 || StructureGrid.oversized(WrightsClientState.editZ, WrightsClientState.editY));
-        float density = Mth.clamp(this.height / 380.0F, 0.62F, 1.0F);
-        rowH = density < 0.85F ? 14 : 16;
-        btnH = density < 0.85F ? 14 : 16;
-        int section = density < 0.85F ? 10 : 12;
-        controlsW = density < 0.85F ? 210 : 240;
-        int gap = density < 0.85F ? 10 : 14;
+        rowH = 16;
+        btnH = 16;
+        int section = 12;
+        controlsW = 240;
+        int gap = 14;
         int pad = 12;
         int side = 12;
-        int openW = this.font.width(Component.translatable("screen.wrights.open_map")) + 12;
-        int modelCap = Math.max(72, Math.round(140 * density));
-        int modelSize = Math.min(modelCap, Math.max(map ? openW : 72, Math.round(88 * density)));
-        int leftW = modelSize;
-        if (pad + leftW + gap + controlsW + pad > this.width - 8) {
-            modelSize = Math.max(map ? openW : 72, this.width - 8 - pad * 2 - gap - controlsW);
-            leftW = modelSize;
-        }
-        panelW = pad + leftW + gap + controlsW + pad;
         int extraRows = (WrightsClientState.showStoredSettings() ? 1 : 0) + (WrightsClientState.showStoredAll() ? 1 : 0);
-        int pasteRows = 2 + extraRows;
-        int leftNeed = 36 + modelSize + 16 + 18 + 32 + (map ? 18 : 0) + 52 + 40 + 8;
-        int rightNeed = 36 + 32 + 36 + 48 + 12 + pasteRows * rowH + 14 + 16 + 18 + 12;
-        panelH = WrightsUi.fitH(Math.max(leftNeed, rightNeed), this.height);
-        panelX = JeiPreview.left(this.width, panelW);
+        // Down to the line that asks for a layer number.
+        int leftNeed = MODEL_LEAST + 230 + (map ? 18 : 0);
+        int rightNeed = 252 + extraRows * rowH;
+        fit(pad + LEFT_W + gap + controlsW + pad, Math.max(leftNeed, rightNeed), 0.6F);
+        int modelSize = Mth.clamp(this.height - 16 - leftNeed + MODEL_LEAST, MODEL_LEAST, LEFT_W);
+        int leftW = LEFT_W;
+        panelW = pad + leftW + gap + controlsW + pad;
+        panelH = WrightsUi.fitH(Math.max(leftNeed + modelSize - MODEL_LEAST, rightNeed), this.height);
+        panelX = besideJei(panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
         bodyTop = panelY + 30;
         bodyViewH = Math.max(40, panelH - 36);
@@ -86,7 +83,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         int modelX = panelX + pad;
         int modelY = origin;
         controlsX = modelX + leftW + gap;
-        column.place(this, this.font, modelX, modelY, modelSize, widget -> addRenderableWidget(widget), this::setFocused);
+        column.place(this, this.font, modelX, modelY, modelSize, leftW, widget -> addRenderableWidget(widget), this::setFocused);
 
         detailY = origin;
         rotateY = detailY + 28 + section;
@@ -127,13 +124,13 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         int backW = 68;
         int backX = controlsW - backW;
         int footBtn = Math.max(16, btnH + 2);
-        saveButton = new WrightsButton(controlsX + side, footY + rowH + 2, backX - side - 4, footBtn, Component.translatable("screen.wrights.save_changes"), button -> finish(true));
+        saveButton = new WrightsButton(controlsX + side, footY + rowH + 2, backX - side - 4, footBtn, Component.translatable("screen.wrights.save_changes"), button -> finish(true)).setPrimary(true);
         cancelButton = new WrightsButton(controlsX + backX, footY + rowH + 2, backW, footBtn, Component.translatable("screen.wrights.cancel"), button -> onClose());
         addRenderableWidget(materialsButton);
         addRenderableWidget(saveButton);
         addRenderableWidget(cancelButton);
 
-        int contentBottom = Math.max(column.belowSelection(), footY + rowH + 2 + footBtn + 8);
+        int contentBottom = Math.max(column.belowSelection() + 34, footY + rowH + 2 + footBtn + 8);
         contentH = contentBottom - (bodyTop - bodyScroll);
         bodyScroll = Mth.clamp(bodyScroll, 0, Math.max(0, contentH - bodyViewH));
         column.refresh();
@@ -204,7 +201,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
             saveButton.active = dirty;
             saveButton.setMessage(Component.translatable("screen.wrights.save_changes"));
         }
-        int contentBottom = Math.max(column.belowSelection(), footY + pitch + 2 + footBtn + 8);
+        int contentBottom = Math.max(column.belowSelection() + 34, footY + pitch + 2 + footBtn + 8);
         contentH = contentBottom - (bodyTop - bodyScroll);
         bodyScroll = Mth.clamp(bodyScroll, 0, Math.max(0, contentH - bodyViewH));
     }
@@ -218,7 +215,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.enableScissor(panelX + 1, bodyTop, panelX + panelW - 1, bodyTop + bodyViewH);
+        WrightsUi.clip(graphics, panelX + 1, bodyTop, panelX + panelW - 1, bodyTop + bodyViewH);
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -231,7 +228,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         graphics.drawString(this.font, Component.literal(WrightsClientState.editX + " × " + WrightsClientState.editY + " × " + WrightsClientState.editZ), sizeX, detailY + 12, WrightsUi.SIZE, false);
         graphics.drawString(this.font, Component.translatable("screen.wrights.anchor_section"), anchorX, detailY, WrightsUi.BLUE, false);
         String pivot = WrightsClientState.editPivotX + ", " + WrightsClientState.editPivotY + ", " + WrightsClientState.editPivotZ;
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(pivot, Math.max(40, controlsW - side - half)), anchorX, detailY + 12, WrightsUi.TEXT, false);
+        WrightsUi.text(graphics, Component.literal(pivot), anchorX, detailY + 12, controlsW - side - half, HoloStyle.TEXT);
         helpTip = null;
         int labelX = controlsX + 12;
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, rotateY - 12, "screen.wrights.rotate", "screen.wrights.rotate_hint");
@@ -241,16 +238,16 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         Component title = WrightsClientState.editName == null || WrightsClientState.editName.isEmpty()
                 ? Component.translatable("screen.wrights.adjust_edit")
                 : Component.literal(WrightsClientState.editName);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, title);
         WrightsUi.scrollBar(graphics, panelX + panelW - 5, bodyTop, bodyViewH, bodyScroll, contentH);
         if (helpTip != null) {
-            WrightsUi.tooltip(graphics, this.font, helpTip, mouseX, mouseY);
+            tip(helpTip);
         }
     }
 
     private void drawHeaderHelp(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String titleKey, String hintKey) {
         Component title = Component.translatable(titleKey);
-        if (WrightsUi.tipLabel(graphics, this.font, x, y, title.getString(), WrightsUi.TEXT, mouseX, mouseY, true)) {
+        if (WrightsUi.tipLabel(graphics, this.font, x, y, title.getString(), HoloStyle.TEXT, mouseX, mouseY, true)) {
             helpTip = Component.translatable(hintKey);
         }
     }
@@ -329,12 +326,12 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
 
     @Override
     public int jeiScreenWidth() {
-        return this.width;
+        return windowWidth();
     }
 
     @Override
     public int jeiScreenHeight() {
-        return this.height;
+        return windowHeight();
     }
 
     @Override

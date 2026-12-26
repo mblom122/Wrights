@@ -30,6 +30,15 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
     private final int anchorX;
     private final int anchorY;
     private final int anchorZ;
+    /** Room round the picture: for the letters, the title, and the sliders and buttons. */
+    private static final int SIDE = 18;
+    private static final int ABOVE = 42;
+    private static final int BELOW = 68;
+
+    private int panelX;
+    private int panelY;
+    private int panelW;
+    private int panelH;
     private int gridX;
     private int gridY;
     private int pixel;
@@ -70,23 +79,22 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
 
     @Override
     protected void init() {
-        int margin = 16;
-        int chrome = 78;
-        int room = this.width - margin * 2 - JeiPreview.JEI_LANE;
-        if (room >= 48) {
-            pixel = Math.max(48, Math.min(room, this.height - chrome));
-            gridX = Math.max(margin, (this.width - pixel - JeiPreview.JEI_LANE) / 2);
-        } else {
-            pixel = Math.max(48, Math.min(this.width - margin * 2, this.height - chrome));
-            gridX = Math.max(margin, (this.width - pixel) / 2);
-        }
+        fit(340, 330, 0F);
+        int beside = this.width - Math.round(JeiPreview.JEI_LANE * (this.width / (float) windowWidth()));
+        int room = beside - 8 - SIDE * 2;
+        pixel = Math.min(room >= 200 ? room : this.width - 16 - SIDE * 2, this.height - 16 - ABOVE - BELOW);
+        panelW = pixel + SIDE * 2;
+        panelH = pixel + ABOVE + BELOW;
+        panelX = besideJei(panelW);
+        panelY = WrightsUi.centerY(panelH, this.height);
+        gridX = panelX + SIDE;
         window = Math.max(1, pixel / 8);
-        gridY = 28;
+        gridY = panelY + ABOVE;
         int focusH = LayerAxis.horizontal(axis, chosen ? pendingX : anchorX, chosen ? pendingY : anchorY, chosen ? pendingZ : anchorZ);
         int focusV = LayerAxis.vertical(axis, chosen ? pendingX : anchorX, chosen ? pendingY : anchorY, chosen ? pendingZ : anchorZ);
         grid.setAxis(axis);
         grid.layout(gridX, gridY, pixel, planeH(), planeV(), focusH, focusV, window);
-        int sliderY = gridY + pixel + 8;
+        int sliderY = gridY + pixel + 18;
         int sliderW = Math.max(80, (pixel - 8) / 2);
         if (planeH() > grid.spanX()) {
             addRenderableWidget(new AxisSlider(gridX, sliderY, sliderW, planeH() - grid.spanX(), grid.fromX(), true));
@@ -94,24 +102,26 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
         if (planeV() > grid.spanZ()) {
             addRenderableWidget(new AxisSlider(gridX + pixel - sliderW, sliderY, sliderW, planeV() - grid.spanZ(), grid.fromZ(), false));
         }
-        int buttonsY = this.height - 28;
-        okButton = new WrightsButton(this.width / 2 - 104, buttonsY, 100, 18, Component.translatable("screen.wrights.map_ok"), button -> confirm());
+        int buttonsY = panelY + panelH - 28;
+        int middle = panelX + panelW / 2;
+        okButton = new WrightsButton(middle - 104, buttonsY, 100, 18, Component.translatable("screen.wrights.map_ok"), button -> confirm()).setPrimary(true);
         okButton.active = chosen;
         addRenderableWidget(okButton);
-        addRenderableWidget(new WrightsButton(this.width / 2 + 4, buttonsY, 100, 18, Component.translatable("screen.wrights.cancel"), button -> close()));
+        addRenderableWidget(new WrightsButton(middle + 4, buttonsY, 100, 18, Component.translatable("screen.wrights.cancel"), button -> close()));
     }
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0xE0060C14);
+        WrightsUi.scrim(graphics, this.width, this.height);
+        WrightsUi.panel(graphics, panelX, panelY, panelW, panelH);
     }
 
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        graphics.drawString(this.font, this.title, gridX, 10, WrightsUi.COPPER, false);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW - 90, this.title);
         Component layerLine = Component.translatable("screen.wrights.layer", LayerAxis.letter(axis), layer + 1, LayerAxis.of(sizeX, sizeY, sizeZ, axis));
-        graphics.drawString(this.font, layerLine, gridX + pixel - this.font.width(layerLine), 10, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, layerLine, panelX + panelW - 12 - this.font.width(layerLine), panelY + 9, HoloStyle.MUTED, false);
         List<WrightsClientState.Ghost> shown = ghosts.get();
         grid.render(graphics, shown == null ? List.of() : shown, sizeX, sizeY, sizeZ, layer, axis, anchorX, anchorY, anchorZ, pendingX, pendingY, pendingZ);
     }
@@ -150,32 +160,32 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
 
     @Override
     public int jeiLeft() {
-        return gridX;
+        return panelX;
     }
 
     @Override
     public int jeiTop() {
-        return gridY;
+        return panelY;
     }
 
     @Override
     public int jeiWidth() {
-        return pixel;
+        return panelW;
     }
 
     @Override
     public int jeiHeight() {
-        return pixel;
+        return panelH;
     }
 
     @Override
     public int jeiScreenWidth() {
-        return this.width;
+        return windowWidth();
     }
 
     @Override
     public int jeiScreenHeight() {
-        return this.height;
+        return windowHeight();
     }
 
     @Override
@@ -234,6 +244,17 @@ public class BlueprintMapScreen extends WrightsScaledScreen implements JeiPrevie
             this.max = Math.max(0, max);
             this.horizontal = horizontal;
             updateMessage();
+        }
+
+        @Override
+        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            HoloDraw draw = new HoloDraw(graphics);
+            draw.framed(getX(), getY(), this.width, this.height, 3, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, isHoveredOrFocused() ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
+            float knob = getX() + 2 + (float) this.value * (this.width - 10);
+            draw.rect(getX() + 2, getY() + 2, knob - getX() - 2, this.height - 4, HoloStyle.ON_FILL);
+            draw.rect(knob, getY() + 2, 6, this.height - 4, HoloStyle.CYAN);
+            graphics.flush();
+            draw.centered(getMessage(), getX() + this.width / 2F, getY() + 4.5F, this.width - 20, 1F, HoloStyle.TEXT);
         }
 
         @Override

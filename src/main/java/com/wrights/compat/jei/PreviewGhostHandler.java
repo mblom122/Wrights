@@ -68,7 +68,7 @@ public final class PreviewGhostHandler<T extends Screen & JeiPreview> implements
 
         @Override
         public Rect2i getArea() {
-            return new Rect2i(spot.pixelX(), spot.pixelY(), Math.max(1, spot.size()), Math.max(1, spot.size()));
+            return screen.jeiOnWindow(spot.pixelX(), spot.pixelY(), spot.size(), spot.size());
         }
 
         @Override

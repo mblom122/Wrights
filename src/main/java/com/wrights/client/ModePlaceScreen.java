@@ -16,6 +16,7 @@ public class ModePlaceScreen extends WrightsScaledScreen {
     private int boxY;
     private int boxW;
     private int boxH;
+    private float scale = 1F;
 
     private final net.minecraft.client.gui.screens.Screen from;
 
@@ -27,6 +28,7 @@ public class ModePlaceScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
+        fillWindow();
         int x = 8;
         int y = 8;
         x = addSpot(x, y, "screen.wrights.hud_top", HudAnchor.TOP);
@@ -35,7 +37,7 @@ public class ModePlaceScreen extends WrightsScaledScreen {
         x = addSpot(x, y, "screen.wrights.hud_right", HudAnchor.RIGHT);
         addSpot(x, y, "screen.wrights.hud_center", HudAnchor.CENTER);
         int doneW = this.font.width(Component.translatable("screen.wrights.hud_done")) + 16;
-        addRenderableWidget(new WrightsButton(this.width - doneW - 8, 8, doneW, 18, Component.translatable("screen.wrights.hud_done"), button -> onClose()));
+        addRenderableWidget(new WrightsButton(this.width - doneW - 8, 8, doneW, 18, Component.translatable("screen.wrights.hud_done"), button -> onClose()).setPrimary(true));
     }
 
     private int addSpot(int x, int y, String key, int spot) {
@@ -50,32 +52,36 @@ public class ModePlaceScreen extends WrightsScaledScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0x88060C14);
+        WrightsUi.scrim(graphics, this.width, this.height);
         int barW = Math.min(HudAnchor.HOTBAR_WIDTH, this.width - 16);
         int barX = (this.width - barW) / 2;
         int barY = this.height - 22;
-        graphics.fill(barX, barY, barX + barW, barY + 20, 0xCC101820);
-        WrightsUi.border(graphics, barX, barY, barW, 20, WrightsUi.STEEL);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, WrightsUi.MUTED);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, this.height - 68, WrightsUi.MUTED);
+        WrightsUi.hudPanel(graphics, barX, barY, barW, 20, HoloStyle.EDGE, 1F);
+        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, HoloStyle.MUTED);
+        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, this.height - 68, HoloStyle.MUTED);
     }
 
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
         place();
-        WrightsHud.drawSampleModeMenu(graphics, this.minecraft, boxX, boxY, boxW, boxH);
-        WrightsUi.border(graphics, boxX - 2, boxY - 2, boxW + 4, boxH + 4, WrightsUi.COPPER);
+        graphics.pose().pushPose();
+        graphics.pose().translate(boxX, boxY, 0F);
+        graphics.pose().scale(scale, scale, 1F);
+        WrightsHud.drawSampleModeMenu(graphics, this.minecraft, 0, 0, WrightsHud.sampleModeMenuWidth(this.minecraft), WrightsHud.sampleModeMenuHeight(this.minecraft));
+        graphics.pose().popPose();
+        WrightsUi.border(graphics, boxX - 2, boxY - 2, boxW + 4, boxH + 4, HoloStyle.CYAN);
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
-        graphics.drawString(this.font, Component.translatable("screen.wrights.mode_place_moving"), 8, 30, WrightsUi.TEXT, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.mode_place_hint"), 8, 42, WrightsUi.MUTED, false);
+        HudPlaceScreen.help(graphics, this.font, Component.translatable("screen.wrights.mode_place_moving"), Component.translatable("screen.wrights.mode_place_hint"));
     }
 
     private void place() {
-        boxW = WrightsHud.sampleModeMenuWidth(this.minecraft);
-        boxH = WrightsHud.sampleModeMenuHeight(this.minecraft);
+        // Lower than the window, so that it does not start under the buttons.
+        scale = Math.min(1F, (this.height - 86) / (float) WrightsHud.sampleModeMenuHeight(this.minecraft));
+        boxW = Math.round(WrightsHud.sampleModeMenuWidth(this.minecraft) * scale);
+        boxH = Math.round(WrightsHud.sampleModeMenuHeight(this.minecraft) * scale);
         boxX = HudAnchor.modeX(this.width, boxW);
         boxY = HudAnchor.modeY(this.height, boxH);
     }

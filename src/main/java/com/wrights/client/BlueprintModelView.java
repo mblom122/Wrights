@@ -119,7 +119,7 @@ public final class BlueprintModelView {
         float span = Math.max(sx, Math.max(sy, sz));
 
         graphics.flush();
-        graphics.enableScissor(x, y, x + width, y + height);
+        WrightsUi.clip(graphics, x, y, x + width, y + height);
         var pose = graphics.pose();
         pose.pushPose();
         pose.translate(x + width / 2.0D, y + height / 2.0D, 250.0D);

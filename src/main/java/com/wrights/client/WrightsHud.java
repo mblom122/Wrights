@@ -36,6 +36,8 @@ public final class WrightsHud {
     /** Top and bottom of the panel over the hotbar as it was last drawn, or -1. */
     private static int panelTop = -1;
     private static int panelBottom = -1;
+    private static int panelLeft;
+    private static int panelRight;
     private static int heightBefore = -1;
 
     /** The game writes its short messages where that panel is. While the panel shows, they go right above it. */
@@ -56,15 +58,31 @@ public final class WrightsHud {
         }
     }
 
+    private static final int[] NOTHING = {0, 0, 0, 0};
+    /** Left, top, right and bottom of the words in the middle of the screen, now and in the picture before. */
+    private static int[] middle = NOTHING;
+    private static int[] middleBefore = NOTHING;
+    /** The same for the messages about jobs and docks. */
+    private static int[] messages = NOTHING;
+
+    private static boolean meet(int[] box, int x, int y, int width, int height) {
+        return x < box[2] && x + width > box[0] && y < box[3] && y + height > box[1];
+    }
+
     @SubscribeEvent
     public static void onHud(RenderGuiEvent.Post event) {
+        // The help lines are listed after the messages, so the messages go by where they were in the picture before.
+        int[] before = {panelLeft, panelTop, panelRight, panelBottom};
         panelTop = -1;
         panelBottom = -1;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui) {
             return;
         }
-        drawJobNotices(event.getGuiGraphics(), minecraft);
+        middleBefore = middle;
+        middle = NOTHING;
+        messages = NOTHING;
+        drawJobNotices(event.getGuiGraphics(), minecraft, before);
         LessonCard.draw(event.getGuiGraphics(), minecraft);
         drawCenterTip(event.getGuiGraphics(), minecraft);
         if (minecraft.screen != null || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
@@ -280,13 +298,13 @@ public final class WrightsHud {
         int room = HudAnchor.lineWidth(graphics.guiWidth());
         if (!look.isEmpty()) {
             for (int i = 0; i < look.size(); i++) {
-                addHelp(minecraft, help, colors, look.get(i), i == 0 ? WrightsUi.TEXT : WrightsUi.MUTED, room);
+                addHelp(minecraft, help, colors, look.get(i), i == 0 ? HoloStyle.TEXT : HoloStyle.MUTED, room);
             }
         } else if (line != null) {
-            addHelp(minecraft, help, colors, line, WrightsUi.TEXT, room);
-            addHelp(minecraft, help, colors, sub, WrightsUi.MUTED, room);
+            addHelp(minecraft, help, colors, line, HoloStyle.TEXT, room);
+            addHelp(minecraft, help, colors, sub, HoloStyle.MUTED, room);
             // Hide the one-line Ctrl tip while the full Ctrl hold panel is open.
-            addHelp(minecraft, help, colors, showCtrlHelp(minecraft) ? null : note, 0xFFF0C14A, room);
+            addHelp(minecraft, help, colors, showCtrlHelp(minecraft) ? null : note, HoloStyle.NOTE, room);
             addHelp(minecraft, help, colors, offset, WrightsUi.TEAL, room);
         }
         int detailWidth = help.isEmpty() ? 0 : help.stream().mapToInt(minecraft.font::width).max().getAsInt() + 16;
@@ -306,16 +324,16 @@ public final class WrightsHud {
         int detailTop = helpAbove ? stackY : stackY + taskH + 4;
         panelTop = stackY;
         panelBottom = stackY + stackHeight;
-        graphics.fill(taskX, taskY, taskX + taskWidth, taskY + taskH, 0xC0101822);
-        graphics.fill(taskX, taskY, taskX + 2, taskY + taskH, WrightsUi.COPPER);
-        graphics.drawString(minecraft.font, task, taskX + 8, taskY + 3, WrightsUi.COPPER, false);
+        panelLeft = center - stackWidth / 2;
+        panelRight = panelLeft + stackWidth;
+        WrightsUi.hudPanel(graphics, taskX, taskY, taskWidth, taskH);
+        graphics.drawString(minecraft.font, task, taskX + 8, taskY + 3, HoloStyle.CYAN, false);
         if (line == null && look.isEmpty() && !showChange(minecraft) && !showCtrlHelp(minecraft) && !keyHintsShown()) {
             return;
         }
         if (!help.isEmpty()) {
             int x = center - detailWidth / 2;
-            graphics.fill(x, detailTop, x + detailWidth, detailTop + detailHeight, 0xC0101822);
-            graphics.fill(x, detailTop, x + 2, detailTop + detailHeight, WrightsUi.COPPER);
+            WrightsUi.hudPanel(graphics, x, detailTop, detailWidth, detailHeight, HoloStyle.EDGE, 1F);
             for (int i = 0; i < help.size(); i++) {
                 graphics.drawString(minecraft.font, help.get(i), x + 8, detailTop + 4 + i * 12, colors.get(i), false);
             }
@@ -455,24 +473,29 @@ public final class WrightsHud {
                 x = leftSide ? 2 : avoid[2] + 6;
                 y = bottom - Math.round(height * scale);
             } else {
-                y = Math.max(2, avoid[1] - 4 - height);
+                scale = HudAnchor.besideMiddle(graphics.guiWidth(), width);
+                x = leftSide ? 2 : graphics.guiWidth() - 2 - Math.round(width * scale);
+                y = Math.max(2, avoid[1] - 4 - Math.round(height * scale));
             }
+        }
+        if (meet(middleBefore, x, y, Math.round(width * scale), Math.round(height * scale))) {
+            // A small window: over the words in the middle.
+            y = Math.max(2, middleBefore[1] - 4 - Math.round(height * scale));
         }
         float fade = Math.min(1.0F, keyHintTicks / (float) KEY_HINT_FADE);
         var pose = graphics.pose();
         pose.pushPose();
         pose.translate(x, y, 0.0F);
         pose.scale(scale, scale, 1.0F);
-        graphics.fill(0, 0, width, height, faded(0xD0101822, fade));
-        graphics.fill(0, 0, 2, height, faded(WrightsUi.COPPER, fade));
-        graphics.drawString(minecraft.font, title, 10, 5, faded(WrightsUi.TEXT, fade), false);
+        WrightsUi.hudPanel(graphics, 0, 0, width, height, HoloStyle.EDGE, fade);
+        graphics.drawString(minecraft.font, title, 10, 5, faded(HoloStyle.TEXT, fade), false);
         int rowY = 18;
         for (Component[] row : rows) {
-            graphics.drawString(minecraft.font, row[0], 10, rowY, faded(0xFFF2C14E, fade), false);
-            graphics.drawString(minecraft.font, row[1], 20 + keyWidth, rowY, faded(WrightsUi.TEXT, fade), false);
+            graphics.drawString(minecraft.font, row[0], 10, rowY, faded(HoloStyle.NOTE, fade), false);
+            graphics.drawString(minecraft.font, row[1], 20 + keyWidth, rowY, faded(HoloStyle.TEXT, fade), false);
             rowY += 11;
         }
-        graphics.drawString(minecraft.font, off, 10, height - 11, faded(WrightsUi.MUTED, fade), false);
+        graphics.drawString(minecraft.font, off, 10, height - 11, faded(HoloStyle.MUTED, fade), false);
         pose.popPose();
     }
 
@@ -494,13 +517,12 @@ public final class WrightsHud {
     /** Green ON / red OFF label in the middle of the screen, for tools that keep working while you walk. */
     private static void drawStateBanner(GuiGraphics graphics, Minecraft minecraft, boolean on, String key) {
         Component label = Component.translatable(key);
-        int color = on ? 0xFF6FCF97 : 0xFFE07A7A;
+        int color = on ? MenuParts.GOOD : MenuParts.BAD;
         int width = minecraft.font.width(label) + 20;
         int height = 16;
         int x = (graphics.guiWidth() - width) / 2;
         int y = graphics.guiHeight() / 2 - 36;
-        graphics.fill(x, y, x + width, y + height, 0xC0101822);
-        graphics.fill(x, y, x + 2, y + height, color);
+        WrightsUi.hudPanel(graphics, x, y, width, height, color, 1F);
         graphics.drawCenteredString(minecraft.font, label, graphics.guiWidth() / 2, y + 4, color);
     }
 
@@ -514,7 +536,7 @@ public final class WrightsHud {
             return;
         }
         Component title = Component.translatable("hud.wrights.need_setup");
-        int color = 0xFFF0C14A;
+        int color = HoloStyle.NOTE;
         int width = minecraft.font.width(title) + 20;
         for (Component line : lines) {
             width = Math.max(width, minecraft.font.width(line) + 20);
@@ -522,13 +544,13 @@ public final class WrightsHud {
         int height = 10 + (1 + lines.size()) * 12;
         int x = (graphics.guiWidth() - width) / 2;
         int y = graphics.guiHeight() / 2 - 28;
-        graphics.fill(x, y, x + width, y + height, 0xC0101822);
-        graphics.fill(x, y, x + 2, y + height, color);
+        middle = new int[] {x, y, x + width, y + height};
+        WrightsUi.hudPanel(graphics, x, y, width, height, color, 1F);
         int textY = y + 6;
         graphics.drawCenteredString(minecraft.font, title, graphics.guiWidth() / 2, textY, color);
         textY += 12;
         for (Component line : lines) {
-            graphics.drawCenteredString(minecraft.font, line, graphics.guiWidth() / 2, textY, WrightsUi.TEXT);
+            graphics.drawCenteredString(minecraft.font, line, graphics.guiWidth() / 2, textY, HoloStyle.TEXT);
             textY += 12;
         }
     }
@@ -659,11 +681,11 @@ public final class WrightsHud {
         int x = at[0];
         int y = at[1];
         WrightsUi.hudPanel(graphics, x, y, width, height);
-        graphics.drawString(minecraft.font, title, x + 12, y + 8, WrightsUi.TEXT, false);
-        graphics.fill(x + 8, y + 21, x + width - 8, y + 35, 0xA0C47A3A);
-        graphics.drawString(minecraft.font, up, x + 14, y + 24, 0xFFFFFFFF, false);
-        graphics.drawString(minecraft.font, down, x + 14, y + 42, WrightsUi.MUTED, false);
-        graphics.drawString(minecraft.font, tip, x + 12, y + 62, 0xFFF0C14A, false);
+        graphics.drawString(minecraft.font, title, x + 12, y + 8, HoloStyle.TEXT, false);
+        WrightsUi.choice(graphics, x + 8, y + 20, width - 16, 16, true, false);
+        graphics.drawString(minecraft.font, up, x + 14, y + 24, HoloStyle.TEXT, false);
+        graphics.drawString(minecraft.font, down, x + 14, y + 42, HoloStyle.MUTED, false);
+        graphics.drawString(minecraft.font, tip, x + 12, y + 62, HoloStyle.NOTE, false);
     }
 
     /**
@@ -816,7 +838,7 @@ public final class WrightsHud {
         int x = at[0];
         int y = at[1];
         WrightsUi.hudPanel(graphics, x, y, width, height);
-        graphics.drawString(minecraft.font, text, x + 12, y + 7, 0xFFF2C14E, false);
+        graphics.drawString(minecraft.font, text, x + 12, y + 7, HoloStyle.NOTE, false);
     }
 
     /** Effective wrights a new job will ask for — always capped by server maxWrightsPerJob. */
@@ -1004,17 +1026,17 @@ public final class WrightsHud {
             Component locked) {
         int textX = x + 14 + depth * 16;
         if (depth > 0) {
-            graphics.fill(x + 16 + (depth - 1) * 16, y + 3, textX - 4, y + 5, WrightsUi.COPPER_DIM);
+            graphics.fill(x + 16 + (depth - 1) * 16, y + 3, textX - 4, y + 5, HoloStyle.EDGE);
         }
         if (on) {
-            graphics.fill(textX - 6, y - 3, x + width - 8, y + 11, 0xA0C47A3A);
+            WrightsUi.choice(graphics, textX - 6, y - 3, x + width - 2 - textX, 14, true, false);
         }
-        int color = on ? 0xFFFFFFFF : (enabled ? WrightsUi.MUTED : 0xFF5C6A74);
+        int color = on ? HoloStyle.TEXT : (enabled ? HoloStyle.MUTED : HoloStyle.OFF_TEXT);
         graphics.drawString(minecraft.font, label, textX, y, color, false);
         Component mark = on ? selected : locked;
         if (mark != null) {
             int markWidth = minecraft.font.width(mark);
-            graphics.drawString(minecraft.font, mark, x + width - markWidth - 14, y, on ? 0xFFFFFFFF : 0xFF5C6A74, false);
+            graphics.drawString(minecraft.font, mark, x + width - markWidth - 14, y, on ? HoloStyle.TEXT : HoloStyle.OFF_TEXT, false);
         }
     }
 
@@ -1054,6 +1076,15 @@ public final class WrightsHud {
         long left = WrightsClientState.centerTipUntil - now;
         int alpha = left > 400L ? 0xFF : Math.max(0, (int) (0xFF * left / 400L));
         int color = (alpha << 24) | 0xFFFFFF;
+        int width = minecraft.font.width(WrightsClientState.centerTip) + 12;
+        int x = (graphics.guiWidth() - width) / 2;
+        int y = graphics.guiHeight() / 2 - 17;
+        middle = new int[] {x, y, x + width, y + 18};
+        if (meet(messages, x, y, width, 18)) {
+            // No room for the messages beside it: a box of its own keeps it readable.
+            graphics.fill(x + 4, y + 1, x + width - 4, y + 17, (alpha << 24) | 0x080B14);
+            WrightsUi.hudPanel(graphics, x, y, width, 18, HoloStyle.EDGE, alpha / 255F);
+        }
         graphics.drawCenteredString(
                 minecraft.font,
                 WrightsClientState.centerTip,
@@ -1062,7 +1093,7 @@ public final class WrightsHud {
                 color);
     }
 
-    private static void drawJobNotices(GuiGraphics graphics, Minecraft minecraft) {
+    private static void drawJobNotices(GuiGraphics graphics, Minecraft minecraft, int[] help) {
         WrightsClientState.DockNotice dock = WrightsClientState.dockNotice;
         if (WrightsClientState.jobNotices.isEmpty() && dock == null) {
             return;
@@ -1087,7 +1118,7 @@ public final class WrightsHud {
             if (time != null) {
                 width = Math.max(width, minecraft.font.width(time) + 18);
             }
-            widths[i] = Math.min(280, width);
+            widths[i] = Math.min(widest(graphics, 280), width);
             heights[i] = noticeHeight(notice);
             maxWidth = Math.max(maxWidth, widths[i]);
         }
@@ -1098,7 +1129,7 @@ public final class WrightsHud {
             for (Component line : dockLines) {
                 dockWidth = Math.max(dockWidth, minecraft.font.width(line) + 18);
             }
-            dockWidth = Math.min(240, dockWidth);
+            dockWidth = Math.min(widest(graphics, 240), dockWidth);
             maxWidth = Math.max(maxWidth, dockWidth);
         }
         int cards = WrightsClientState.jobNotices.size() + (dockLines.isEmpty() ? 0 : 1);
@@ -1109,6 +1140,13 @@ public final class WrightsHud {
         total += Math.max(0, cards - 1) * 4;
         int stackX = HudAnchor.toastX(graphics.guiWidth(), maxWidth);
         int y = HudAnchor.toastY(graphics.guiHeight(), total);
+        if (meet(middleBefore, stackX, y, maxWidth, total)) {
+            y = HudAnchor.apart(y, total, graphics.guiHeight(), middleBefore[1], middleBefore[3]);
+        }
+        if (stackX < help[2] && stackX + maxWidth > help[0]) {
+            y = HudAnchor.apart(y, total, graphics.guiHeight(), help[1], help[3]);
+        }
+        messages = new int[] {stackX, y, stackX + maxWidth, y + total};
         int spot = HudAnchor.toastSpot();
         for (int i = 0; i < WrightsClientState.jobNotices.size(); i++) {
             WrightsClientState.JobNotice notice = WrightsClientState.jobNotices.get(i);
@@ -1126,16 +1164,24 @@ public final class WrightsHud {
             }
             int width = widths[i];
             int x = toastX(spot, stackX, maxWidth, width);
-            int alpha = notice.ticks > 20 ? 0xE0 : Math.max(0, 0xE0 * notice.ticks / 20);
-            paintToast(graphics, minecraft, x, y, width, heights[i], headerH, alpha, header, lines);
+            float fade = Math.clamp(notice.ticks / 20F, 0F, 1F);
+            paintToast(graphics, minecraft, x, y, width, heights[i], headerH, fade, header, lines);
             y += heights[i] + 4;
         }
         if (!dockLines.isEmpty()) {
             int x = toastX(spot, stackX, maxWidth, dockWidth);
-            int alpha = dock.ticks > 20 ? 0xE0 : Math.max(0, 0xE0 * dock.ticks / 20);
-            paintToast(graphics, minecraft, x, y, dockWidth, dockHeight, headerH, alpha,
+            float fade = Math.clamp(dock.ticks / 20F, 0F, 1F);
+            paintToast(graphics, minecraft, x, y, dockWidth, dockHeight, headerH, fade,
                     Component.translatable("hud.wrights.dock_gone"), dockLines);
         }
+    }
+
+    private static boolean atSide() {
+        return HudAnchor.toastSpot() == HudAnchor.LEFT || HudAnchor.toastSpot() == HudAnchor.RIGHT;
+    }
+
+    private static int widest(GuiGraphics graphics, int most) {
+        return atSide() ? HudAnchor.messageWidth(graphics.guiWidth(), most) : most;
     }
 
     private static List<Component> dockLines(WrightsClientState.DockNotice dock) {
@@ -1160,26 +1206,23 @@ public final class WrightsHud {
         return lines;
     }
 
-    private static void paintToast(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width, int height, int headerH, int alpha, Component header, List<Component> lines) {
-        int panel = (alpha << 24) | 0x101822;
-        int toolbar = (alpha << 24) | 0x1C2A36;
-        int copper = (alpha << 24) | (WrightsUi.COPPER & 0xFFFFFF);
-        int edge = (alpha << 24) | 0x31404E;
-        int border = (alpha << 24) | 0x3A4C5C;
-        int text = (alpha << 24) | (WrightsUi.TEXT & 0xFFFFFF);
-        int muted = (alpha << 24) | (WrightsUi.MUTED & 0xFFFFFF);
-        graphics.fill(x, y, x + width, y + height, panel);
-        WrightsUi.border(graphics, x, y, width, height, border);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + headerH, toolbar);
-        graphics.fill(x + 1, y + 1, x + 3, y + headerH, copper);
-        graphics.fill(x + 1, y + headerH - 1, x + width - 1, y + headerH, edge);
-        drawInfoBubble(graphics, x + 8, y + 5, alpha);
-        graphics.drawString(minecraft.font, header, x + 20, y + 5, text, false);
+    private static void paintToast(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width, int height, int headerH, float fade, Component header, List<Component> lines) {
+        toastFrame(graphics, x, y, width, height, headerH, fade);
+        drawInfoBubble(graphics, x + 8, y + 5, fade);
+        HoloDraw draw = new HoloDraw(graphics);
+        draw.fade = fade;
+        draw.text(header, x + 20, y + 5, width - 28, 1F, HoloStyle.TEXT);
         int lineY = y + headerH + 5;
         for (Component line : lines) {
-            graphics.drawString(minecraft.font, minecraft.font.plainSubstrByWidth(line.getString(), width - 16), x + 8, lineY, muted, false);
+            draw.text(line, x + 8, lineY, width - 16, 1F, HoloStyle.MUTED);
             lineY += 11;
         }
+    }
+
+    /** The box of a message, with a line under its heading. */
+    private static void toastFrame(GuiGraphics graphics, int x, int y, int width, int height, int headerH, float fade) {
+        WrightsUi.hudPanel(graphics, x, y, width, height, HoloStyle.CYAN, fade);
+        graphics.fill(x + 1, y + headerH - 1, x + width - 1, y + headerH, HoloDraw.alpha(HoloStyle.CYAN, 0.5F * fade));
     }
 
     private static int toastX(int spot, int stackX, int maxWidth, int width) {
@@ -1195,12 +1238,10 @@ public final class WrightsHud {
     static void drawSampleHint(GuiGraphics graphics, Minecraft minecraft, int x, int y, int width) {
         Component task = Component.translatable("hud.wrights.task_ready");
         Component line = Component.translatable("hud.wrights.task_ready_sub");
-        graphics.fill(x, y, x + width, y + 14, 0xC0101822);
-        graphics.fill(x, y, x + 2, y + 14, WrightsUi.COPPER);
-        graphics.drawString(minecraft.font, task, x + 8, y + 3, WrightsUi.COPPER, false);
-        graphics.fill(x, y + 18, x + width, y + 36, 0xC0101822);
-        graphics.fill(x, y + 18, x + 2, y + 36, WrightsUi.COPPER);
-        graphics.drawString(minecraft.font, line, x + 8, y + 22, WrightsUi.TEXT, false);
+        WrightsUi.hudPanel(graphics, x, y, width, 14);
+        graphics.drawString(minecraft.font, task, x + 8, y + 3, HoloStyle.CYAN, false);
+        WrightsUi.hudPanel(graphics, x, y + 18, width, 18, HoloStyle.EDGE, 1F);
+        graphics.drawString(minecraft.font, line, x + 8, y + 22, HoloStyle.TEXT, false);
     }
 
     static int sampleHintWidth(Minecraft minecraft) {
@@ -1214,14 +1255,11 @@ public final class WrightsHud {
         Component detail = Component.translatable("hud.wrights.done_mined", 4, 0);
         Component time = Component.translatable("hud.wrights.job_time", "12s");
         int height = sampleToastHeight();
-        graphics.fill(x, y, x + width, y + height, 0xE0101822);
-        WrightsUi.border(graphics, x, y, width, height, 0xFF3A4C5C);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + 18, 0xE01C2A36);
-        graphics.fill(x + 1, y + 1, x + 3, y + 18, WrightsUi.COPPER);
-        graphics.drawString(minecraft.font, header, x + 8, y + 5, WrightsUi.TEXT, false);
-        graphics.drawString(minecraft.font, name, x + 8, y + 23, WrightsUi.MUTED, false);
-        graphics.drawString(minecraft.font, detail, x + 8, y + 34, WrightsUi.MUTED, false);
-        graphics.drawString(minecraft.font, time, x + 8, y + 45, WrightsUi.MUTED, false);
+        toastFrame(graphics, x, y, width, height, 18, 1F);
+        graphics.drawString(minecraft.font, header, x + 8, y + 5, HoloStyle.TEXT, false);
+        graphics.drawString(minecraft.font, name, x + 8, y + 23, HoloStyle.MUTED, false);
+        graphics.drawString(minecraft.font, detail, x + 8, y + 34, HoloStyle.MUTED, false);
+        graphics.drawString(minecraft.font, time, x + 8, y + 45, HoloStyle.MUTED, false);
     }
 
     static int sampleToastHeight() {
@@ -1265,15 +1303,15 @@ public final class WrightsHud {
         Component selected = Component.translatable("hud.wrights.mode_selected");
         Component how = Component.translatable("hud.wrights.modes_how");
         WrightsUi.hudPanel(graphics, x, y, width, height);
-        graphics.drawString(minecraft.font, title, x + 12, y + 6, WrightsUi.TEXT, false);
-        graphics.drawString(minecraft.font, crew, x + 12, y + 18, WrightsUi.MUTED, false);
+        graphics.drawString(minecraft.font, title, x + 12, y + 6, HoloStyle.TEXT, false);
+        graphics.drawString(minecraft.font, crew, x + 12, y + 18, HoloStyle.MUTED, false);
         int row = y + 36;
         for (HoldMenu.Entry[] entry : sampleModes()) {
             boolean inside = entry[0] != null;
             drawShiftRow(graphics, minecraft, x, row, width, inside ? 1 : 0, false, !entry[1].locked(), Component.translatable(entry[1].labelKey()), selected, null);
             row += 18;
         }
-        drawFooter(graphics, minecraft, how, x + 12, y + height - 20, width - 24, WrightsUi.MUTED);
+        drawFooter(graphics, minecraft, how, x + 12, y + height - 20, width - 24, HoloStyle.MUTED);
     }
     private static boolean hasName(WrightsClientState.JobNotice notice) {
         return notice.name != null && !notice.name.getString().isEmpty();
@@ -1312,9 +1350,9 @@ public final class WrightsHud {
         return Component.translatable("hud.wrights.job_time", duration(notice.seconds));
     }
 
-    private static void drawInfoBubble(GuiGraphics graphics, int x, int y, int alpha) {
-        int fill = (alpha << 24) | (WrightsUi.BLUE & 0xFFFFFF);
-        int ink = (alpha << 24) | 0x101822;
+    private static void drawInfoBubble(GuiGraphics graphics, int x, int y, float fade) {
+        int fill = HoloDraw.alpha(HoloStyle.CYAN, fade);
+        int ink = HoloDraw.alpha(HoloStyle.DARK_TEXT, fade);
         graphics.fill(x + 1, y, x + 7, y + 8, fill);
         graphics.fill(x, y + 1, x + 8, y + 7, fill);
         graphics.fill(x + 3, y + 1, x + 5, y + 3, ink);

@@ -32,6 +32,7 @@ public class HudPlaceScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
+        fillWindow();
         int x = 8;
         int y = 8;
         x = addSpot(x, y, "screen.wrights.hud_top", HudAnchor.TOP);
@@ -40,7 +41,7 @@ public class HudPlaceScreen extends WrightsScaledScreen {
         x = addSpot(x, y, "screen.wrights.hud_right", HudAnchor.RIGHT);
         addSpot(x, y, "screen.wrights.hud_center", HudAnchor.CENTER);
         int doneW = this.font.width(Component.translatable("screen.wrights.hud_done")) + 16;
-        addRenderableWidget(new WrightsButton(this.width - doneW - 8, 8, doneW, 18, Component.translatable("screen.wrights.hud_done"), button -> onClose()));
+        addRenderableWidget(new WrightsButton(this.width - doneW - 8, 8, doneW, 18, Component.translatable("screen.wrights.hud_done"), button -> onClose()).setPrimary(true));
     }
 
     private int addSpot(int x, int y, String key, int spot) {
@@ -55,14 +56,19 @@ public class HudPlaceScreen extends WrightsScaledScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0x88060C14);
+        WrightsUi.scrim(graphics, this.width, this.height);
         int barW = Math.min(182, this.width - 16);
         int barX = (this.width - barW) / 2;
         int barY = this.height - 22;
-        graphics.fill(barX, barY, barX + barW, barY + 20, 0xCC101820);
-        WrightsUi.border(graphics, barX, barY, barW, 20, WrightsUi.STEEL);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, WrightsUi.MUTED);
-        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, this.height - 68, WrightsUi.MUTED);
+        WrightsUi.hudPanel(graphics, barX, barY, barW, 20, HoloStyle.EDGE, 1F);
+        graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_hotbar"), this.width / 2, barY + 6, HoloStyle.MUTED);
+        place();
+        int actionY = this.height - 68;
+        boolean covered = inside(this.width / 2, actionY + 4, hintX, hintY - 6, hintW, HINT_H + 12)
+                || inside(this.width / 2, actionY + 4, toastX, toastY - 6, toastW, WrightsHud.sampleToastHeight() + 12);
+        if (!covered) {
+            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.hud_action"), this.width / 2, actionY, HoloStyle.MUTED);
+        }
     }
 
     @Override
@@ -75,12 +81,23 @@ public class HudPlaceScreen extends WrightsScaledScreen {
         int sy = hints ? hintY : toastY;
         int sw = hints ? hintW : toastW;
         int sh = hints ? HINT_H : WrightsHud.sampleToastHeight();
-        WrightsUi.border(graphics, sx - 2, sy - 2, sw + 4, sh + 4, WrightsUi.COPPER);
+        WrightsUi.border(graphics, sx - 2, sy - 2, sw + 4, sh + 4, HoloStyle.CYAN);
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
-        graphics.drawString(this.font, Component.translatable(hints ? "screen.wrights.hud_moving_hints" : "screen.wrights.hud_moving_toast"), 8, 30, WrightsUi.TEXT, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.hud_place_hint"), 8, 42, WrightsUi.MUTED, false);
+        help(graphics, this.font, Component.translatable(hints ? "screen.wrights.hud_moving_hints" : "screen.wrights.hud_moving_toast"), Component.translatable("screen.wrights.hud_place_hint"));
+    }
+
+    /** What is moved and how, on a dark field so that it can be read over what is moved. */
+    static void help(GuiGraphics graphics, net.minecraft.client.gui.Font font, Component moving, Component hint) {
+        var lines = font.split(hint, 228);
+        WrightsUi.inset(graphics, 8, 29, 240, 18 + lines.size() * 10);
+        graphics.drawString(font, moving, 14, 33, HoloStyle.TEXT, false);
+        int y = 44;
+        for (var line : lines) {
+            graphics.drawString(font, line, 14, y, HoloStyle.LIGHT_CYAN, false);
+            y += 10;
+        }
     }
 
     private void place() {

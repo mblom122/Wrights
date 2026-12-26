@@ -35,14 +35,15 @@ public class FolderSaveScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(360, this.width);
-        panelH = WrightsUi.fitH(280, this.height);
+        fit(360, 280, 0F);
+        panelW = 360;
+        panelH = 280;
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         listX = panelX + 12;
-        listY = panelY + 52;
+        listY = panelY + 54;
         listW = panelW - 24;
-        listH = panelH - 84;
+        listH = panelH - 86;
         addRenderableWidget(new WrightsButton(panelX + panelW - 78, panelY + panelH - 24, 66, 16, Component.translatable("menu.wrights.close"), button -> onClose()));
     }
 
@@ -115,32 +116,32 @@ public class FolderSaveScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
         int hintY = panelY + 30;
         for (var line : this.font.split(Component.translatable("screen.wrights.folder_save_hint"), panelW - 28)) {
-            graphics.drawString(this.font, line, panelX + 14, hintY, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, line, panelX + 14, hintY, HoloStyle.MUTED, false);
             hintY += 10;
         }
         List<BlueprintPayloads.FolderLine> found = folders();
         if (found.isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.folder_save_empty"), listX + 6, listY + 8, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, Component.translatable("screen.wrights.folder_save_empty"), listX + 6, listY + 8, HoloStyle.MUTED, false);
             return;
         }
-        graphics.enableScissor(listX, listY, listX + listW, listY + listH);
+        WrightsUi.clip(graphics, listX, listY, listX + listW, listY + listH);
         int y = listY - scroll;
         for (BlueprintPayloads.FolderLine folder : found) {
             if (y + ROW >= listY && y <= listY + listH) {
                 boolean hover = mouseX >= listX && mouseX < listX + listW && mouseY >= y && mouseY < y + ROW && mouseY >= listY && mouseY < listY + listH;
                 if (hover) {
-                    graphics.fill(listX + 2, y, listX + listW - 2, y + ROW - 1, WrightsUi.CARD_HOVER);
-                    graphics.fill(listX + 2, y, listX + 4, y + ROW - 1, WrightsUi.COPPER);
+                    WrightsUi.row(graphics, listX + 2, y, listW - 4, ROW - 1, false);
                 }
-                graphics.drawString(this.font, this.font.plainSubstrByWidth(folder.name(), listW - 16), listX + 6, y + 2, WrightsUi.TEXT, false);
-                graphics.drawString(this.font, Component.translatable("screen.wrights.folder_row", nested(folder.id()), blueprints(folder.id())), listX + 6, y + 12, WrightsUi.MUTED, false);
+                WrightsUi.text(graphics, Component.literal(folder.name()), listX + 7, y + 2, listW - 16, HoloStyle.TEXT);
+                graphics.drawString(this.font, Component.translatable("screen.wrights.folder_row", nested(folder.id()), blueprints(folder.id())), listX + 7, y + 12, HoloStyle.MUTED, false);
             }
             y += ROW;
         }
         graphics.disableScissor();
+        WrightsUi.scrollBar(graphics, listX + listW - 3, listY, listH, scroll, found.size() * ROW);
     }
 
     @Override

@@ -43,9 +43,9 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
         Component confirm = Component.translatable("screen.wrights.confirm");
         int actionW = Math.max(this.font.width(clear), Math.max(this.font.width(cancel), this.font.width(confirm))) + 12;
         int contentW = PAD + labelW + 2 + stepW + 2 + fieldW + 2 + stepW + colGap + actionW + PAD;
-        panelW = WrightsUi.fitW(contentW, this.width);
+        panelW = contentW;
         panelH = PAD + 12 + GAP + ROW * 3 + GAP * 2 + PAD;
-        panelH = WrightsUi.fitH(panelH, this.height);
+        fit(panelW, panelH, 0F);
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         BlockPos start = WrightsClientState.shapeLookSnapPos;
@@ -81,7 +81,7 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
 
         addRenderableWidget(new WrightsButton(actionX, row0, actionW, ROW, clear, button -> clearSnap(), true));
         addRenderableWidget(new WrightsButton(actionX, row1, actionW, ROW, cancel, button -> cancel(), true));
-        addRenderableWidget(new WrightsButton(actionX, row2, actionW, ROW, confirm, button -> confirm()));
+        addRenderableWidget(new WrightsButton(actionX, row2, actionW, ROW, confirm, button -> confirm()).setPrimary(true));
 
         suppress = true;
         set(xBox, original.getX());
@@ -111,7 +111,7 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
         int titleY = panelY + PAD;
         String titleText = this.title.getString();
-        if (WrightsUi.tipLabel(graphics, this.font, panelX + PAD, titleY, titleText, WrightsUi.COPPER, mouseX, mouseY, true)) {
+        if (WrightsUi.tipLabel(graphics, this.font, panelX + PAD, titleY, titleText, HoloStyle.CYAN, mouseX, mouseY, true)) {
             tip = Component.translatable("screen.wrights.shape_look_snap_hint")
                     .append("\n")
                     .append(Component.translatable("screen.wrights.shape_look_snap_steps"));
@@ -120,11 +120,11 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
         int row0 = panelY + PAD + 12 + GAP;
         int row1 = row0 + ROW + GAP;
         int row2 = row1 + ROW + GAP;
-        graphics.drawString(this.font, "X", panelX + PAD, row0 + 3, WrightsUi.MUTED, false);
-        graphics.drawString(this.font, "Y", panelX + PAD, row1 + 3, WrightsUi.MUTED, false);
-        graphics.drawString(this.font, "Z", panelX + PAD, row2 + 3, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, "X", panelX + PAD, row0 + 3, HoloStyle.MUTED, false);
+        graphics.drawString(this.font, "Y", panelX + PAD, row1 + 3, HoloStyle.MUTED, false);
+        graphics.drawString(this.font, "Z", panelX + PAD, row2 + 3, HoloStyle.MUTED, false);
         if (tip != null) {
-            WrightsUi.tooltip(graphics, this.font, tip, mouseX, mouseY);
+            tip(tip);
         }
     }
 
@@ -196,7 +196,7 @@ public class ShapeLookSnapScreen extends WrightsScaledScreen {
     }
 
     private EditBox number(int x, int y, int width) {
-        EditBox box = new EditBox(this.font, x, y, width, ROW, Component.empty());
+        EditBox box = new HoloBox(this.font, x, y, width, ROW, Component.empty());
         box.setMaxLength(8);
         box.setFilter(text -> text.matches("-?\\d{0,7}"));
         box.setResponder(value -> onFields());

@@ -64,6 +64,9 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     private boolean suppress;
     private boolean edited;
     private int poolTick;
+    /** The layer picture gets the height that is left over. */
+    private static final int MODEL_LEAST = 88;
+    private static final int MODEL_MOST = 140;
 
     public PlacementScreen() {
         super(Component.translatable("screen.wrights.place"));
@@ -74,46 +77,29 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         boolean map = !WrightsClientState.concealed && (StructureGrid.oversized(WrightsClientState.fullX, WrightsClientState.fullZ)
                 || StructureGrid.oversized(WrightsClientState.fullX, WrightsClientState.fullY)
                 || StructureGrid.oversized(WrightsClientState.fullZ, WrightsClientState.fullY));
-        // Shrink controls when Auto/high GUI scale leaves few pixels.
-        float density = Mth.clamp(this.height / 380.0F, 0.62F, 1.0F);
-        rowH = density < 0.85F ? 14 : 16;
-        btnH = density < 0.85F ? 14 : 16;
-        int section = density < 0.85F ? 10 : 12;
-        controlsW = density < 0.85F ? 210 : 240;
-        int gap = density < 0.85F ? 10 : 14;
+        rowH = 16;
+        btnH = 16;
+        int section = 12;
+        controlsW = 240;
+        int gap = 14;
         int pad = 12;
-        int openW = this.font.width(Component.translatable("screen.wrights.open_map")) + 12;
-        int modelCap = Math.max(72, Math.round(140 * density));
-        int modelSize = Math.min(modelCap, Math.max(map ? openW : 72, Math.round(88 * density)));
-        int stepW = density < 0.85F ? 14 : 16;
+        int stepW = 16;
         int axisRoom = 8;
         int pairGap = 6;
-        int boxW = density < 0.85F ? 36 : 44;
+        int boxW = 44;
         int colW = stepW + 2 + boxW + 2 + stepW + axisRoom;
-        int detailW = colW * 2 + pairGap;
-        int leftW = Math.max(modelSize, detailW);
-        while (pad + leftW + gap + controlsW + pad > this.width - 8 && boxW > 28) {
-            boxW--;
-            colW = stepW + 2 + boxW + 2 + stepW + axisRoom;
-            detailW = colW * 2 + pairGap;
-            leftW = Math.max(modelSize, detailW);
-        }
-        if (pad + leftW + gap + controlsW + pad > this.width - 8) {
-            modelSize = Math.max(map ? openW : 72, this.width - 8 - pad * 2 - gap - controlsW);
-            leftW = Math.max(modelSize, detailW);
-            if (pad + leftW + gap + controlsW + pad > this.width - 8) {
-                leftW = Math.max(modelSize, this.width - 8 - pad * 2 - gap - controlsW);
-            }
-        }
+        int leftW = colW * 2 + pairGap;
         panelW = pad + leftW + gap + controlsW + pad;
         boolean voiding = WrightsClientConfig.VOID_BLOCKS.get() || WrightsClientConfig.VOID_FLUIDS.get();
         int extraRows = (WrightsClientState.showStoredSettings() ? 1 : 0) + (WrightsClientState.showStoredAll() ? 1 : 0) + (voiding ? 1 : 0);
-        int pasteRows = 3 + extraRows;
         int fieldPitch = btnH + 2;
-        int leftNeed = 36 + modelSize + 16 + 18 + 32 + (map ? 18 : 0) + 52 + 40 + fieldPitch * 3 + 8;
-        int rightNeed = 36 + 46 + 36 + 48 + pasteRows * rowH + 14 + rowH + 14 + rowH + 20 + 16 + 12;
-        panelH = WrightsUi.fitH(Math.max(leftNeed, rightNeed), this.height);
-        panelX = JeiPreview.left(this.width, panelW);
+        // Down to the line that asks for a layer number.
+        int leftNeed = MODEL_LEAST + 294 + (map ? 18 : 0);
+        int rightNeed = 358 + extraRows * rowH;
+        fit(panelW, Math.max(leftNeed, rightNeed), 0.6F);
+        int modelSize = Mth.clamp(this.height - 16 - leftNeed + MODEL_LEAST, MODEL_LEAST, MODEL_MOST);
+        panelH = WrightsUi.fitH(Math.max(leftNeed + modelSize - MODEL_LEAST, rightNeed), this.height);
+        panelX = besideJei(panelW);
         panelY = WrightsUi.centerY(panelH, this.height);
         bodyTop = panelY + 30;
         bodyViewH = Math.max(40, panelH - 36);
@@ -123,7 +109,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         int modelY = origin;
         int side = 12;
         controlsX = modelX + leftW + gap;
-        column.place(this, this.font, modelX, modelY, modelSize, widget -> addRenderableWidget(widget), this::setFocused);
+        column.place(this, this.font, modelX, modelY, modelSize, leftW, widget -> addRenderableWidget(widget), this::setFocused);
         if (WrightsClientState.anchor == null) {
             WrightsClientState.anchor = WrightsClientState.lookTarget();
         }
@@ -227,9 +213,9 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         int actionY = foot + footBtn + 2;
         addRenderableWidget(new WrightsButton(controlsX + side, actionY, half, footBtn, Component.translatable("screen.wrights.cancel"), button -> onClose()));
         // Confirm closes with the chosen settings; right-click in the world starts the job.
-        buildButton = new WrightsButton(controlsX + side + half + 4, actionY, rightHalf, footBtn, Component.translatable("screen.wrights.confirm"), button -> confirm());
+        buildButton = new WrightsButton(controlsX + side + half + 4, actionY, rightHalf, footBtn, Component.translatable("screen.wrights.confirm"), button -> confirm()).setPrimary(true);
         addRenderableWidget(buildButton);
-        int contentBottom = Math.max(r2 + btnH + 8, actionY + footBtn + 10);
+        int contentBottom = Math.max(r2 + btnH + 36, actionY + footBtn + 10);
         contentH = contentBottom - (bodyTop - bodyScroll);
         bodyScroll = Mth.clamp(bodyScroll, 0, Math.max(0, contentH - bodyViewH));
         refresh();
@@ -304,13 +290,13 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.enableScissor(panelX + 1, bodyTop, panelX + panelW - 1, bodyTop + bodyViewH);
+        WrightsUi.clip(graphics, panelX + 1, bodyTop, panelX + panelW - 1, bodyTop + bodyViewH);
         for (Renderable renderable : this.renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
-        graphics.drawString(this.font, Component.translatable("screen.wrights.placement"), controlsX + 12, bodyTop - bodyScroll, WrightsUi.TEXT, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.location"), modelX, locationY, WrightsUi.TEXT, false);
-        graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, WrightsUi.TEXT, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.placement"), controlsX + 12, bodyTop - bodyScroll, HoloStyle.TEXT, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.location"), modelX, locationY, HoloStyle.TEXT, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeLeft, locationY, HoloStyle.TEXT, false);
         int fieldPitch = Math.max(12, btnH + 2);
         int locAxis = xBox.getX() + xBox.getWidth() + 20;
         int sizeAxis = sxBox.getX() + sxBox.getWidth() + 20;
@@ -320,20 +306,20 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         axis(graphics, sizeAxis, locationY + 12, "X");
         axis(graphics, sizeAxis, locationY + 12 + fieldPitch, "Y");
         axis(graphics, sizeAxis, locationY + 12 + fieldPitch * 2, "Z");
-        graphics.drawString(this.font, Component.translatable("screen.wrights.deploy_on_job"), controlsX + 12, deployY - 12, WrightsUi.TEXT, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.deploy_on_job"), controlsX + 12, deployY - 12, HoloStyle.TEXT, false);
         int supplyLabelY = supplySummaryY - 12;
-        graphics.drawString(this.font, Component.translatable("screen.wrights.use_items_from"), controlsX + 12, supplyLabelY, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, Component.translatable("screen.wrights.use_items_from"), controlsX + 12, supplyLabelY, HoloStyle.MUTED, false);
         String orderLine = WrightsClientConfig.supplyOrderSummary();
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(orderLine, Math.max(40, controlsW - 24)), controlsX + 12, supplySummaryY, WrightsUi.MUTED, false);
+        WrightsUi.text(graphics, Component.literal(orderLine), controlsX + 12, supplySummaryY, controlsW - 12, HoloStyle.LIGHT_CYAN);
         boolean paceInstant = this.minecraft.player != null && this.minecraft.player.getAbilities().instabuild && !this.minecraft.player.isSpectator() && WrightsClientConfig.INSTANT_JOBS.get();
         if (paceInstant) {
-            graphics.drawString(this.font, Component.translatable("screen.wrights.drones_instant"), controlsX + 12, deployY + 3, WrightsUi.MUTED, false);
+            graphics.drawString(this.font, Component.translatable("screen.wrights.drones_instant"), controlsX + 12, deployY + 3, HoloStyle.MUTED, false);
         } else if (this.minecraft.player != null) {
             Component line;
             int color;
             if (WrightsClientState.poolStored < 0) {
                 line = Component.literal("...");
-                color = WrightsUi.MUTED;
+                color = HoloStyle.MUTED;
             } else if (WrightsClientConfig.QUEUE_JOBS.get() && WrightsClientState.queueInstead()) {
                 int cap = WrightsClientState.requestCap();
                 line = Component.translatable("screen.wrights.drones_queue", Math.min(WrightsClientState.deployCount, cap), cap);
@@ -343,9 +329,9 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
                 line = cap <= 0
                         ? Component.translatable(WrightsClientState.poolStored <= 0 ? "screen.wrights.need_wrightport" : "screen.wrights.need_drone")
                         : Component.translatable("screen.wrights.drones_send", Math.min(WrightsClientState.deployCount, cap), cap);
-                color = cap <= 0 ? 0xFFE07A7A : WrightsUi.BLUE;
+                color = cap <= 0 ? MenuParts.BAD : WrightsUi.BLUE;
             }
-            graphics.drawString(this.font, this.font.plainSubstrByWidth(line.getString(), Math.max(80, controlsW - 48)), controlsX + 32, deployY + 3, color, false);
+            WrightsUi.text(graphics, line, controlsX + 34, deployY + 4, controlsW - 56, color);
         }
         column.render(graphics);
         helpTip = null;
@@ -354,19 +340,19 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, flipY - 12, "screen.wrights.flip", "screen.wrights.flip_hint");
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, pasteY - 12, "screen.wrights.paste_options", "screen.wrights.paste_options_hint");
         graphics.disableScissor();
-        String title = WrightsClientState.buildName == null || WrightsClientState.buildName.isEmpty()
-                ? Component.translatable("screen.wrights.place").getString()
-                : WrightsClientState.buildName;
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(title, panelW - 24), panelX + 14, panelY + 8, WrightsUi.COPPER, false);
+        Component title = WrightsClientState.buildName == null || WrightsClientState.buildName.isEmpty()
+                ? Component.translatable("screen.wrights.place")
+                : Component.literal(WrightsClientState.buildName);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, title);
         WrightsUi.scrollBar(graphics, panelX + panelW - 5, bodyTop, bodyViewH, bodyScroll, contentH);
         if (helpTip != null) {
-            WrightsUi.tooltip(graphics, this.font, helpTip, mouseX, mouseY);
+            tip(helpTip);
         }
     }
 
     private void drawHeaderHelp(GuiGraphics graphics, int mouseX, int mouseY, int x, int y, String titleKey, String hintKey) {
         Component title = Component.translatable(titleKey);
-        if (WrightsUi.tipLabel(graphics, this.font, x, y, title.getString(), WrightsUi.TEXT, mouseX, mouseY, true)) {
+        if (WrightsUi.tipLabel(graphics, this.font, x, y, title.getString(), HoloStyle.TEXT, mouseX, mouseY, true)) {
             helpTip = Component.translatable(hintKey);
         }
     }
@@ -588,7 +574,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     }
 
     private EditBox number(int x, int y, int width) {
-        EditBox box = new EditBox(this.font, x, y, width, Math.max(12, btnH), Component.empty());
+        EditBox box = new HoloBox(this.font, x, y, width, Math.max(12, btnH), Component.empty());
         box.setMaxLength(8);
         box.setFilter(text -> text.matches("-?\\d{0,7}"));
         box.setResponder(value -> onFields());
@@ -677,7 +663,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
     }
 
     private void axis(GuiGraphics graphics, int x, int y, String label) {
-        graphics.drawString(this.font, label, x, y + 3, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, label, x, y + 4, HoloStyle.MUTED, false);
     }
 
     @Override
@@ -702,12 +688,12 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
 
     @Override
     public int jeiScreenWidth() {
-        return this.width;
+        return windowWidth();
     }
 
     @Override
     public int jeiScreenHeight() {
-        return this.height;
+        return windowHeight();
     }
 
     @Override

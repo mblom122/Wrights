@@ -49,7 +49,7 @@ public final class PickerGhostHandler implements IGhostIngredientHandler<BlockPi
 
         @Override
         public Rect2i getArea() {
-            return new Rect2i(screen.jeiLeft(), screen.jeiTop(), screen.jeiWidth(), screen.jeiHeight());
+            return screen.jeiOnWindow(screen.jeiLeft(), screen.jeiTop(), screen.jeiWidth(), screen.jeiHeight());
         }
 
         @Override

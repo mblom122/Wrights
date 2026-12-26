@@ -167,6 +167,25 @@ public final class HudAnchor {
         return new int[] {x, Math.max(2, y)};
     }
 
+    /** How small a box over the bars is drawn, so that it stays beside what stands in the middle of the screen. */
+    static float besideMiddle(int screen, int width) {
+        return Mth.clamp((screen / 2 - 84) / (float) width, 0.5F, 1F);
+    }
+
+    /** The widest a message at the side may be, so that it stays beside the words in the middle of the screen. */
+    static int messageWidth(int screen, int most) {
+        return Math.min(most, Math.max(150, screen / 2 - 84));
+    }
+
+    /** Where messages go that would stand at {@code y}: over the help lines when they meet, or under them when there is no room over. */
+    static int apart(int y, int size, int screen, int top, int bottom) {
+        if (top < 0 || y >= bottom || y + size <= top) {
+            return y;
+        }
+        int over = top - 4 - size;
+        return over >= 2 ? over : Mth.clamp(bottom + 4, 2, Math.max(2, screen - size - 2));
+    }
+
     public static int fraction(int center, int screen) {
         if (screen <= 0) {
             return 500;

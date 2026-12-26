@@ -34,7 +34,7 @@ public record BlueprintTip(CompoundTag tag) implements TooltipComponent {
         public void renderImage(Font font, int x, int y, GuiGraphics graphics) {
             SchematicViews.Shot shot = SchematicViews.fromTag(tip.tag());
             if (!shot.visible()) {
-                graphics.drawString(font, Component.translatable("screen.wrights.preview_hidden"), x, y + 2, WrightsUi.MUTED, false);
+                graphics.drawString(font, Component.translatable("screen.wrights.preview_hidden"), x, y + 2, HoloStyle.MUTED, false);
                 return;
             }
             SchematicViews.render(graphics, x, y, 96, 76, shot);

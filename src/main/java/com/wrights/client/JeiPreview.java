@@ -3,6 +3,7 @@ package com.wrights.client;
 import java.util.List;
 import java.util.UUID;
 
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -40,17 +41,19 @@ public interface JeiPreview {
     default void acceptDrop(int x, int y, int z, BlockState state) {
     }
 
-    /** Shift a centered panel left when the right side would otherwise cover JEI. */
-    static int left(int screenWidth, int panelWidth) {
-        float factor = WrightsGuiScale.factor();
-        int visualWidth = factor >= 0.999F ? panelWidth : Math.max(1, Math.round(panelWidth * factor));
-        int naturalVisual = Math.max(4, (screenWidth - visualWidth) / 2);
-        int visualLeft = Math.max(4, Math.min(naturalVisual, screenWidth - visualWidth - JEI_LANE));
+    /** Where a part of the page is in the window. */
+    default Rect2i jeiOnWindow(int x, int y, int wide, int high) {
+        return shrunk(x, y, wide, high, jeiScreenWidth(), jeiScreenHeight(), jeiFactor());
+    }
+
+    /** Where a part is when everything is drawn that much smaller round the middle of the window. */
+    static Rect2i shrunk(int x, int y, int wide, int high, int windowW, int windowH, float factor) {
         if (factor >= 0.999F) {
-            return visualLeft;
+            return new Rect2i(x, y, Math.max(1, wide), Math.max(1, high));
         }
-        // Invert the center-scale transform so the drawn panel lands on visualLeft.
-        float mid = screenWidth * 0.5F;
-        return Math.round(mid + (visualLeft - mid) / factor);
+        float midX = windowW * 0.5F;
+        float midY = windowH * 0.5F;
+        return new Rect2i(Math.round(midX + (x - midX) * factor), Math.round(midY + (y - midY) * factor),
+                Math.max(1, Math.round(wide * factor)), Math.max(1, Math.round(high * factor)));
     }
 }

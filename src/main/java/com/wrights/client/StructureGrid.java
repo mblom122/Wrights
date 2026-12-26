@@ -117,8 +117,8 @@ public final class StructureGrid {
         setAxis(axis);
         int width = spanX * cell;
         int height = spanZ * cell;
-        graphics.fill(originX - 4, originY - 4, originX + width + 4, originY + height + 4, 0xFF0C141C);
-        WrightsUi.border(graphics, originX - 4, originY - 4, width + 8, height + 8, 0xFF31404E);
+        graphics.fill(originX - 4, originY - 4, originX + width + 4, originY + height + 4, HoloStyle.PANEL_SOLID);
+        WrightsUi.border(graphics, originX - 4, originY - 4, width + 8, height + 8, HoloStyle.INNER_EDGE);
         boolean[] filled = new boolean[Math.max(1, spanX * spanZ)];
         if (ghosts != null) {
             int planeH = LayerAxis.horizontal(this.axis, sizeX, sizeY, sizeZ);
@@ -202,10 +202,10 @@ public final class StructureGrid {
             left = "W";
             right = "E";
         }
-        graphics.drawCenteredString(font, top, north, originY - 12, WrightsUi.TEXT);
-        graphics.drawCenteredString(font, bottom, north, originY + height + 3, WrightsUi.TEXT);
-        graphics.drawString(font, left, originX - 10, middle, WrightsUi.TEXT, false);
-        graphics.drawString(font, right, originX + width + 4, middle, WrightsUi.TEXT, false);
+        graphics.drawCenteredString(font, top, north, originY - 12, HoloStyle.TEXT);
+        graphics.drawCenteredString(font, bottom, north, originY + height + 3, HoloStyle.TEXT);
+        graphics.drawString(font, left, originX - 10, middle, HoloStyle.TEXT, false);
+        graphics.drawString(font, right, originX + width + 4, middle, HoloStyle.TEXT, false);
     }
 
     private int localV(int worldV) {

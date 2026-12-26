@@ -54,8 +54,9 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
 
     @Override
     protected void init() {
-        panelW = WrightsUi.fitW(360, this.width);
-        panelH = WrightsUi.fitH(280, this.height);
+        fit(360, 296, 0F);
+        panelW = 360;
+        panelH = 296;
         panelX = WrightsUi.centerX(panelW, this.width);
         panelY = WrightsUi.centerY(panelH, this.height);
         if (WrightsClientConfig.SHAPE_SET.get()) {
@@ -66,15 +67,15 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         BlockPos start = WrightsClientConfig.SHAPE_SET.get()
                 ? WrightsClientConfig.shapeAnchor()
                 : playerOrZero();
-        xBox = number(panelX + 48, panelY + 52);
-        yBox = number(panelX + 48, panelY + 70);
-        zBox = number(panelX + 48, panelY + 88);
-        step(panelX + 28, panelY + 52, "-", () -> nudge(-1, 0, 0));
-        step(panelX + 112, panelY + 52, "+", () -> nudge(1, 0, 0));
-        step(panelX + 28, panelY + 70, "-", () -> nudge(0, -1, 0));
-        step(panelX + 112, panelY + 70, "+", () -> nudge(0, 1, 0));
-        step(panelX + 28, panelY + 88, "-", () -> nudge(0, 0, -1));
-        step(panelX + 112, panelY + 88, "+", () -> nudge(0, 0, 1));
+        xBox = number(panelX + 48, panelY + 66);
+        yBox = number(panelX + 48, panelY + 84);
+        zBox = number(panelX + 48, panelY + 102);
+        step(panelX + 28, panelY + 66, "-", () -> nudge(-1, 0, 0));
+        step(panelX + 112, panelY + 66, "+", () -> nudge(1, 0, 0));
+        step(panelX + 28, panelY + 84, "-", () -> nudge(0, -1, 0));
+        step(panelX + 112, panelY + 84, "+", () -> nudge(0, 1, 0));
+        step(panelX + 28, panelY + 102, "-", () -> nudge(0, 0, -1));
+        step(panelX + 112, panelY + 102, "+", () -> nudge(0, 0, 1));
         suppress = true;
         set(xBox, start.getX());
         set(yBox, start.getY());
@@ -82,12 +83,12 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
         suppress = false;
         // Stack Under me / Look in the left column so Look is not drawn under the preview.
         int leftW = Math.max(96, panelW / 2 - 24);
-        addRenderableWidget(new WrightsButton(panelX + 16, panelY + 116, leftW, 18,
+        addRenderableWidget(new WrightsButton(panelX + 16, panelY + 130, leftW, 18,
                 Component.translatable("screen.wrights.shape_anchor_here"), button -> usePlayer()));
-        addRenderableWidget(new WrightsButton(panelX + 16, panelY + 138, leftW, 18,
+        addRenderableWidget(new WrightsButton(panelX + 16, panelY + 152, leftW, 18,
                 Component.translatable("screen.wrights.shape_anchor_look"), button -> useLook()));
         addRenderableWidget(new WrightsButton(panelX + 16, panelY + panelH - 36, panelW - 100, 20,
-                Component.translatable("screen.wrights.done"), button -> saveAndClose()));
+                Component.translatable("screen.wrights.done"), button -> saveAndClose()).setPrimary(true));
         addRenderableWidget(new WrightsButton(panelX + panelW - 76, panelY + panelH - 36, 60, 20,
                 Component.translatable("screen.wrights.cancel"), button -> onClose(), true));
         refreshPreview();
@@ -107,30 +108,29 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
     @Override
     protected void renderScaled(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderScaled(graphics, mouseX, mouseY, partialTick);
-        WrightsUi.titlePlate(graphics, this.font, panelX, panelY, panelW, this.title, null);
+        WrightsUi.titlePlate(graphics, panelX, panelY, panelW, this.title);
+        int hintY = panelY + 29;
         for (var line : this.font.split(Component.translatable("screen.wrights.shape_anchor_hint"), panelW - 32)) {
-            graphics.drawString(this.font, line, panelX + 16, panelY + 30, WrightsUi.MUTED, false);
-            break;
+            graphics.drawString(this.font, line, panelX + 16, hintY, HoloStyle.MUTED, false);
+            hintY += 10;
         }
-        graphics.drawString(this.font, "X", panelX + 16, panelY + 55, WrightsUi.MUTED, false);
-        graphics.drawString(this.font, "Y", panelX + 16, panelY + 73, WrightsUi.MUTED, false);
-        graphics.drawString(this.font, "Z", panelX + 16, panelY + 91, WrightsUi.MUTED, false);
+        graphics.drawString(this.font, "X", panelX + 16, panelY + 69, HoloStyle.MUTED, false);
+        graphics.drawString(this.font, "Y", panelX + 16, panelY + 87, HoloStyle.MUTED, false);
+        graphics.drawString(this.font, "Z", panelX + 16, panelY + 105, HoloStyle.MUTED, false);
         String dim = dimension == null || dimension.isBlank() ? "-" : shortDim(dimension);
-        graphics.drawString(this.font, this.font.plainSubstrByWidth(
-                Component.translatable("screen.wrights.shape_anchor_dim", dim).getString(), panelW / 2 - 24),
-                panelX + 16, panelY + 162, WrightsUi.MUTED, false);
+        WrightsUi.text(graphics, Component.translatable("screen.wrights.shape_anchor_dim", dim),
+                panelX + 16, panelY + 176, panelW / 2 - 24, HoloStyle.MUTED);
         previewLeft = panelX + panelW / 2 + 8;
-        previewTop = panelY + 48;
+        previewTop = panelY + 64;
         previewWidth = panelW / 2 - 24;
-        previewHeight = Math.max(72, panelH - 100);
-        graphics.fill(previewLeft, previewTop, previewLeft + previewWidth, previewTop + previewHeight, 0xFF101820);
-        WrightsUi.border(graphics, previewLeft, previewTop, previewWidth, previewHeight, 0xFF31404E);
+        previewHeight = panelH - 64 - 46;
+        WrightsUi.inset(graphics, previewLeft, previewTop, previewWidth, previewHeight);
         if (!sameWorld()) {
-            graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.shape_anchor_missing_world"),
-                    previewLeft + previewWidth / 2, previewTop + previewHeight / 2 - 4, WrightsUi.MUTED);
+            new HoloDraw(graphics).centered(Component.translatable("screen.wrights.shape_anchor_missing_world"),
+                    previewLeft + previewWidth / 2F, previewTop + previewHeight / 2F - 4, previewWidth - 8, 1F, HoloStyle.MUTED);
         } else if (preview.isEmpty()) {
             graphics.drawCenteredString(this.font, Component.translatable("screen.wrights.preview_hidden"),
-                    previewLeft + previewWidth / 2, previewTop + previewHeight / 2 - 4, WrightsUi.MUTED);
+                    previewLeft + previewWidth / 2, previewTop + previewHeight / 2 - 4, HoloStyle.MUTED);
         } else {
             if (!dragging) {
                 yaw += 0.25F;
@@ -327,7 +327,7 @@ public class ShapeAnchorScreen extends WrightsScaledScreen {
     }
 
     private EditBox number(int x, int y) {
-        EditBox box = new EditBox(this.font, x, y, 56, 14, Component.empty());
+        EditBox box = new HoloBox(this.font, x, y, 56, 14, Component.empty());
         box.setMaxLength(8);
         box.setFilter(text -> text.matches("-?\\d{0,7}"));
         box.setResponder(value -> onFields());
