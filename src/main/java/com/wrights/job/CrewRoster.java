@@ -1392,84 +1392,34 @@ public final class CrewRoster {
         return !all.isEmpty() && all.stream().noneMatch(unit -> suits(job, unit.unit()));
     }
 
+    /** Who goes on with a paused job: its own wrights that are there, and in the places of the others the ones a new job would get. */
     private static List<UUID> pickResume(ServerPlayer player, SchematicLibrary library, BuildJob job, int wanted) {
         ServerLevel level = player.getServer().getLevel(job.dimension());
+        if (level == null) {
+            return List.of();
+        }
         com.wrights.crew.CrewChoice choice = choiceFor(player, library, job);
-        List<BlockPos> origins = new ArrayList<>();
-        boolean fromPlayer = job.hands().isEmpty();
-        for (BuildJob.Hand hand : job.hands()) {
-            if (hand.homePort == null) {
-                fromPlayer = true;
-            } else if (!origins.contains(hand.homePort)) {
-                origins.add(hand.homePort);
-            }
-        }
-        List<WrightHomes.FreeWright> personal = new ArrayList<>();
-        List<WrightHomes.FreeWright> blocks = new ArrayList<>();
-        if (level != null) {
-            BlockPos[] box = JobManager.jobBox(job);
-            boolean near = WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]);
-            for (WrightHomes.FreeWright free : WrightHomes.freeFor(player, level, box[0], box[1], near, true, id -> !claimedByOther(player, library, job.id(), id), Integer.MAX_VALUE)) {
-                if (!suits(job, free.unit()) || !choice.allows(free.unit().id()) && !job.crewUnits().contains(free.unit().id())) {
-                    continue;
-                }
-                if (free.personal()) {
-                    personal.add(free);
-                } else {
-                    blocks.add(free);
-                }
-            }
-        }
+        BlockPos[] box = JobManager.jobBox(job);
+        List<WrightHomes.FreeWright> can = bestFirst(job, WrightHomes.freeFor(player, level, box[0], box[1], WrightHomes.playerCovers(player, job.dimension(), box[0], box[1]), true,
+                id -> !claimedByOther(player, library, job.id(), id), Integer.MAX_VALUE));
         // Those with power go on with it. When none has, it keeps its own and waits with them.
-        Predicate<WrightHomes.FreeWright> power = powered(player, job, new CrewHomes(player, level, job));
-        if (java.util.stream.Stream.concat(personal.stream(), blocks.stream()).anyMatch(power)) {
-            personal.removeIf(power.negate());
-            blocks.removeIf(power.negate());
+        CrewHomes homes = new CrewHomes(player, level, job);
+        List<WrightHomes.FreeWright> charged = can.stream().filter(unit -> choice.allows(unit.unit().id()) || job.crewUnits().contains(unit.unit().id())).filter(powered(player, job, homes)).toList();
+        if (!charged.isEmpty()) {
+            can = charged;
         }
-        personal.sort(java.util.Comparator.comparing(free -> !choice.first(free.unit().id())));
-        blocks.sort(java.util.Comparator.comparing(free -> !choice.first(free.unit().id())));
-        List<UUID> ids = new ArrayList<>();
-        if (!origins.isEmpty()) {
-            takeResume(ids, wanted, blocks, free -> origins.contains(free.homePort()), job.crewUnits());
-            if (ids.isEmpty()) {
-                takeResume(ids, wanted, personal, free -> true, job.crewUnits());
+        List<UUID> there = can.stream().map(unit -> unit.unit().id()).toList();
+        List<UUID> ids = new ArrayList<>(job.crewUnits().stream().filter(there::contains).distinct().limit(wanted).toList());
+        List<WrightHomes.FreeWright> others = choice.order(can, unit -> unit.unit().id()).stream().filter(unit -> !ids.contains(unit.unit().id())).toList();
+        // One whose port has no storage to work with comes last, as it would only wait.
+        for (boolean ready : new boolean[] {true, false}) {
+            for (WrightHomes.FreeWright free : others) {
+                if (ids.size() < wanted && ready == (free.homePort() == null || JobSupply.portReady(level, player, job, free.homePort()) || homes.helps(free.unit(), free.homePort()))) {
+                    ids.add(free.unit().id());
+                }
             }
-            if (ids.isEmpty()) {
-                takeResume(ids, wanted, blocks, free -> true, job.crewUnits());
-            }
-        } else {
-            takeResume(ids, wanted, personal, free -> true, job.crewUnits());
-            if (ids.isEmpty()) {
-                takeResume(ids, wanted, blocks, free -> true, job.crewUnits());
-            }
-        }
-        if (fromPlayer && !origins.isEmpty() && ids.isEmpty()) {
-            takeResume(ids, wanted, personal, free -> true, job.crewUnits());
         }
         return ids;
-    }
-
-    private static void takeResume(List<UUID> ids, int wanted, List<WrightHomes.FreeWright> from, Predicate<WrightHomes.FreeWright> ok, List<UUID> prefer) {
-        for (UUID id : prefer) {
-            if (ids.size() >= wanted) {
-                return;
-            }
-            for (WrightHomes.FreeWright free : from) {
-                if (ok.test(free) && free.unit().id().equals(id) && !ids.contains(id)) {
-                    ids.add(id);
-                    break;
-                }
-            }
-        }
-        for (WrightHomes.FreeWright free : from) {
-            if (ids.size() >= wanted) {
-                return;
-            }
-            UUID id = free.unit().id();
-            if (ok.test(free) && !ids.contains(id)) {
-                ids.add(id);
-            }
-        }
     }
 
     static void explainResume(ServerPlayer player, BuildJob job) {

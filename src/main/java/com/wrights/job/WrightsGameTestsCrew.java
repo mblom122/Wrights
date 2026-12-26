@@ -960,6 +960,70 @@ public final class WrightsGameTestsCrew {
         helper.succeed();
     }
 
+    /** For building too: the player's own choice first, and among the chosen ones the highest tier, also when they live in two ports. */
+    @GameTest(template = "test_empty")
+    public static void theBestOfTheChosenBuildFirst(GameTestHelper helper) {
+        for (Mode mode : List.of(Mode.FIRST, Mode.ONLY)) {
+            for (int side : new int[] {3, 12}) {
+                // A place of its own each time, as the wrights of the one before are still on their way home.
+                Site site = five(helper);
+                WrightportBlockEntity other = site.second();
+                other.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(4), null).withName(0, "Far Tempest"));
+                CrewBook.look(site.player);
+                for (BlockPos chest : List.of(site.first.south(8).west(6), site.first.south(8).east(2))) {
+                    ((ChestBlockEntity) site.level.getBlockEntity(chest)).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+                }
+                for (JobType type : List.of(JobType.BUILD, JobType.QUARRY)) {
+                    site.choose(type, mode, site.wright(0), site.wright(2), other.swarm().units().getFirst().id());
+                }
+                List<String> small = sent(site, MineLaunch.TITLE_QUARRY, DigMode.KEEP, 1, 1, 1);
+                site.check(small.equals(List.of("Far Tempest")), mode + ", a small dig: " + small);
+                BlockPos floor = site.first.north(4);
+                site.check(ShapeJobs.startShapeBuild(site.player, floor, floor.offset(side - 1, 0, side - 1), floor.offset(side / 2, 0, side / 2), com.wrights.blueprint.Shapes.Kind.BOX.ordinal(),
+                        side, 1, side, 0, 0, 0, false, false, "minecraft:stone", 0, 0, 0L, com.wrights.blueprint.ShapeSupply.CHEST_FIRST_ORDER, false), "The shape did not start");
+                BuildJob job = site.library.jobsFor(site.player.getUUID()).stream().filter(each -> !each.finished()).findFirst().orElseThrow();
+                List<String> sent = names(site, job);
+                List<String> order = mode == Mode.ONLY ? List.of("Far Tempest", "Vector", "Scout") : List.of("Far Tempest", "Vector", "Scout", "Apex", "Tempest", "Ranger");
+                site.check(side == 3 ? sent.equals(order.subList(0, 1)) : sent.size() > 1 && sent.size() <= order.size() && sent.equals(order.subList(0, sent.size())), mode + ", shape " + side + ": " + sent);
+                CrewRoster.placeCrew(site.player, site.library, job, List.of());
+                JobManager.stop(site.player, job);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A paused job goes on with its own wright. When that one is gone, the rule for a new job holds: the chosen first, then the best. */
+    @GameTest(template = "test_empty")
+    public static void aPausedJobGoesOnWithTheChosenAndThenTheBest(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int round = 0; round < 4; round++) {
+            Site site = five(helper);
+            WrightportBlockEntity other = site.second();
+            other.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null).withName(0, "Far Scout"));
+            CrewBook.look(site.player);
+            BuildJob job = site.dig(0, MineLaunch.TITLE_QUARRY, 1, DigMode.VOID, true);
+            site.check(names(site, job).equals(List.of("Apex")), "First: " + names(site, job));
+            job.setPaused(true);
+            if (round == 1) {
+                site.choose(JobType.QUARRY, Mode.FIRST, site.wright(0), site.wright(1));
+            } else if (round == 2) {
+                site.choose(JobType.QUARRY, Mode.FIRST, other.swarm().units().getFirst().id());
+            }
+            if (round < 3) {
+                site.port.setSwarm(site.port.swarm().without(Set.of(site.wright(4))));
+            }
+            String expected = List.of("Tempest", "Ranger", "Far Scout", "Apex").get(round);
+            boolean on = CrewRoster.restorePausedCrew(site.player, site.library, job);
+            if (!on || !names(site, job).equals(List.of(expected))) {
+                wrong.add(expected + " should go, and not " + names(site, job));
+            }
+            CrewRoster.placeCrew(site.player, site.library, job, List.of());
+            JobManager.stop(site.player, job);
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        helper.succeed();
+    }
+
     @GameTest(template = "test_empty")
     public static void theBestBuildFirst(GameTestHelper helper) {
         for (int side : new int[] {3, 12}) {

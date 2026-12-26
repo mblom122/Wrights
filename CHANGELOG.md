@@ -16,6 +16,7 @@
 
 ### Changes
 
+- **The right wrights go on with a paused job.** When its own wrights are busy or gone, the ones you chose go first, and then the best ones. Before, it could be any wright.
 - **You can have 200 jobs at once, up from 50.** It is one limit for everything: builds, shapes, copies, digging, ore jobs and harvests.
   - **Worlds and servers from before keep 50** until you change `maxJobs` in `config/wrights-server.toml`, or in the world's own `serverconfig` folder.
   - Many jobs now cost a server far less time. Waiting jobs no longer slow each other down, and wrights find the next block to dig faster.
