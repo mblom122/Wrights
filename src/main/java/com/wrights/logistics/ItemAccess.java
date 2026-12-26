@@ -350,33 +350,45 @@ public abstract class ItemAccess {
     private static final class Joined extends ItemAccess {
         private final List<ItemAccess> parts;
         private final boolean insertIntoFirst;
+        /** The number of the first slot of each part, and after the last how many there are. */
+        private final int[] starts;
 
         private Joined(List<ItemAccess> parts, boolean insertIntoFirst) {
             this.parts = parts;
             this.insertIntoFirst = insertIntoFirst;
+            this.starts = new int[parts.size() + 1];
+            for (int i = 0; i < parts.size(); i++) {
+                starts[i + 1] = starts[i] + parts.get(i).slots();
+            }
         }
 
         @Override
         public int slots() {
-            int total = 0;
+            return starts[parts.size()];
+        }
+
+        @Override
+        public long count(Item item) {
+            long total = 0L;
             for (ItemAccess part : parts) {
-                total += part.slots();
+                total += part.count(item);
             }
             return total;
         }
 
         /** The part that holds a slot, with the slot's number inside it written to {@code inner[0]}. */
         private ItemAccess part(int slot, int[] inner) {
-            int left = slot;
-            for (ItemAccess part : parts) {
-                int size = part.slots();
-                if (left < size) {
-                    inner[0] = left;
-                    return part;
-                }
-                left -= size;
+            if (slot < 0 || slot >= slots()) {
+                return null;
             }
-            return null;
+            // The last part that starts at or before the slot. Parts without slots start where the next one does.
+            int at = java.util.Arrays.binarySearch(starts, slot);
+            at = at < 0 ? -at - 2 : at;
+            while (starts[at + 1] <= slot) {
+                at++;
+            }
+            inner[0] = slot - starts[at];
+            return parts.get(at);
         }
 
         @Override

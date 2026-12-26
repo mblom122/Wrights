@@ -45,7 +45,9 @@ public final class StorageLedger extends SavedData {
     private final Map<GlobalPos, GlobalPos> bindings = new LinkedHashMap<>();
     /** Which storage each placed port uses, where the player picked it. The port keeps it too: this is for when it is not loaded. */
     private final Map<GlobalPos, PortStorage.Choice> storages = new LinkedHashMap<>();
-    private final Map<NetKey, StorageNet> nets = new HashMap<>();
+    /** Every net that has a chest, or null when a tag or a binding has changed since they were put together. */
+    @Nullable
+    private Map<NetKey, StorageNet> nets;
     /** Hauls under way. Saved, because a trip owns the items its wright carries. */
     private final Map<UUID, HaulTrip> trips = new LinkedHashMap<>();
     /** Placed ports whose owner lets hauling use their digital storage network, and how. */
@@ -445,25 +447,35 @@ public final class StorageLedger extends SavedData {
 
     /** The chests of one net, in the order they were tagged. Never null. */
     public StorageNet net(NetKey key) {
-        return nets.computeIfAbsent(key, wanted -> {
-            List<ChestTag> chests = new ArrayList<>();
-            GlobalPos bound = wanted.isPlaced() ? bindings.get(wanted.port()) : null;
+        StorageNet net = nets().get(key);
+        return net == null ? new StorageNet(key, List.of()) : net;
+    }
+
+    /** All nets in one round over the chests, so that a change costs the same however many ports there are. */
+    private Map<NetKey, StorageNet> nets() {
+        if (nets == null) {
+            Map<GlobalPos, List<NetKey>> bound = new HashMap<>();
+            bindings.forEach((port, chest) -> bound.computeIfAbsent(chest, at -> new ArrayList<>()).add(NetKey.placed(port)));
+            Map<NetKey, List<ChestTag>> chests = new LinkedHashMap<>();
             for (ChestTag chest : tags.values()) {
-                if (chest.net().equals(wanted) || bound != null && chest.standsAt(bound)) {
-                    chests.add(chest);
+                Set<NetKey> in = new java.util.LinkedHashSet<>();
+                in.add(chest.net());
+                in.addAll(bound.getOrDefault(chest.pos(), List.of()));
+                if (chest.other() != null && !bound.isEmpty()) {
+                    in.addAll(bound.getOrDefault(GlobalPos.of(chest.pos().dimension(), chest.other()), List.of()));
                 }
+                in.forEach(key -> chests.computeIfAbsent(key, net -> new ArrayList<>()).add(chest));
             }
-            return new StorageNet(wanted, chests);
-        });
+            Map<NetKey, StorageNet> made = new LinkedHashMap<>();
+            chests.forEach((key, list) -> made.put(key, new StorageNet(key, list)));
+            nets = made;
+        }
+        return nets;
     }
 
     /** Every net that has at least one chest. */
     public Set<NetKey> netKeys() {
-        Set<NetKey> keys = new java.util.LinkedHashSet<>();
-        for (ChestTag chest : tags.values()) {
-            keys.addAll(netsOf(chest));
-        }
-        return keys;
+        return java.util.Collections.unmodifiableSet(nets().keySet());
     }
 
     /** True the first time it is asked for a port: the caller then turns the old bound chest into a tag. */
@@ -513,7 +525,7 @@ public final class StorageLedger extends SavedData {
     }
 
     private void changed() {
-        nets.clear();
+        nets = null;
         version++;
         setDirty();
     }
