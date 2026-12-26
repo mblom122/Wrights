@@ -63,6 +63,25 @@ class ResearchLedgerTest {
         assertEquals(ResearchSet.of(ResearchNode.MINING), again.mask(PLAYER));
     }
 
+    /** Resonance Overdrive was one project, which is the second of three now. Whoever has it gets the first one too, once. */
+    @Test
+    void anOldWorldWithResonanceOverdriveGetsTheFirstLevelToo() {
+        var ledger = ResearchLedger.load(world(names("crystal_generator", "resonance_overdrive"), "exchange", names("resonance_overdrive_1")), null);
+        assertTrue(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1) && ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE));
+        assertFalse(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_3));
+        // A lab lets go of a project in the queue that is done already.
+        var line = ledger.of(PLAYER).line();
+        line.settle(ledger.mask(PLAYER), ledger.age(PLAYER));
+        assertEquals(List.of(), line.waiting());
+        assertFalse(line.target() == ResearchNode.RESONANCE_OVERDRIVE_1);
+        // Without the second level nothing is given.
+        ledger = ResearchLedger.load(world(names("crystal_generator"), "exchange", names()), null);
+        assertFalse(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1));
+        // A world saved since then has to find it: taken away again, it stays away.
+        ledger.finish(PLAYER, ResearchNode.RESONANCE_OVERDRIVE);
+        assertFalse(ResearchLedger.load(ledger.save(new CompoundTag(), null), null).has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1));
+    }
+
     @Test
     void anOldWorldKeepsItsResearchItsSamplesAndItsQueue() {
         var ledger = ResearchLedger.load(world(names("shape", "mining", "research_lab", "assembler_hyper"), "exchange", names("modules", "scanning")), null);

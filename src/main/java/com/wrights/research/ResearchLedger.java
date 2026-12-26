@@ -68,6 +68,10 @@ public final class ResearchLedger extends SavedData {
             if (!entry.getBoolean("digging") && ResearchNode.MINING.done(progress.mask())) {
                 progress.finish(ResearchNode.KEEP_BLOCKS);
             }
+            // Resonance Overdrive was one project before it was three. The first of them opens the Resonance Cable.
+            if (!entry.getBoolean("overdrive") && ResearchNode.RESONANCE_OVERDRIVE.done(progress.mask())) {
+                progress.finish(ResearchNode.RESONANCE_OVERDRIVE_1);
+            }
             // Scanning found every ore by itself before there was Ore Ping, and its marks had their colours.
             boolean before = !entry.getBoolean("prospecting");
             if (before && ResearchNode.SCANNING.done(progress.mask())) {
@@ -113,6 +117,7 @@ public final class ResearchLedger extends SavedData {
             saved.putInt("age", progress.age());
             saved.putBoolean("digging", true);
             saved.putBoolean("prospecting", true);
+            saved.putBoolean("overdrive", true);
             saved.putInt("lens", progress.lens());
             saved.putInt("built", progress.built());
             saved.putBoolean("flown", progress.flown());
