@@ -1574,7 +1574,7 @@ public final class JobManager {
             return;
         }
         if (instant(player)) {
-            if (!DropRoom.waiting(job) || !DropRoom.waits(level, player, job)) {
+            if (!DropRoom.waiting(job) || !DropRoom.waits(level, player, library, job)) {
                 job.setWaitKind(BuildJob.WAIT_NONE);
                 CellPlacement.placeAll(level, player, library, job, schematic);
             }
@@ -1585,7 +1585,7 @@ public final class JobManager {
         }
         // Mining with nowhere to put the drops: the crew docks, and the job carries on once there is room.
         if (DropRoom.waiting(job)) {
-            if (DropRoom.waits(level, player, job)) {
+            if (DropRoom.waits(level, player, library, job)) {
                 library.setDirty();
                 return;
             }
@@ -1783,6 +1783,17 @@ public final class JobManager {
         if (player == null || job.paused() || holdInAdventure(level, player, library, job)) {
             return;
         }
+        if (!DropRoom.unload(level, player, library, job)) {
+            job.setQueued(false);
+            return;
+        }
+        if (DropRoom.waiting(job)) {
+            if (DropRoom.waits(level, player, library, job)) {
+                return;
+            }
+            job.setWaitKind(BuildJob.WAIT_NONE);
+            job.setStallNoticed(false);
+        }
         if (instant(player)) {
             CellPlacement.undoAll(level, server, library, player, job);
             return;
@@ -1870,6 +1881,21 @@ public final class JobManager {
         return job.left() <= 0 ? detail : Component.translatable("hud.wrights.done_left", detail, job.left());
     }
 
+    /** The items a block was paid for with. */
+    private static List<ItemStack> paid(BuildJob.Refund refund) {
+        List<ItemStack> items = new ArrayList<>();
+        Item block = BlockFilters.payment(refund.state());
+        if (block != null) {
+            items.add(new ItemStack(block));
+        }
+        for (int extra : refund.extras()) {
+            if (Item.byId(extra) != Items.AIR) {
+                items.add(new ItemStack(Item.byId(extra)));
+            }
+        }
+        return items;
+    }
+
     static boolean removeOne(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job,
             BuildJob.Hand hand, BlockPos pos, BuildJob.Refund refund, boolean quiet) {
         BlockState current = level.getBlockState(pos);
@@ -1877,6 +1903,11 @@ public final class JobManager {
                 || !CellPlacement.allowBreak(player, level, pos, current)) {
             job.skippedOne();
             return true;
+        }
+        // What it gives back goes to the storage of the wright's port, and stays where it is until there is room.
+        if (refund.paid() && !JobSupply.mayUseBag(level, hand) && !DropRoom.takes(level, player, job, hand.homePort, paid(refund), false)) {
+            job.restoreRefund(refund);
+            return false;
         }
         BlockState putBack = refund.restore() != null ? refund.restore() : Blocks.AIR.defaultBlockState();
         if (KeptBlocks.special(current) || changed(level, pos, current, refund)
@@ -1928,13 +1959,13 @@ public final class JobManager {
         if (refund.paid()) {
             Item item = BlockFilters.payment(refund.state());
             if (item != null) {
-                JobSupply.giveBack(level, player, job, item);
+                JobSupply.giveBack(level, player, job, hand, item);
                 job.returnedOne();
             }
             for (int extraId : refund.extras()) {
                 Item extra = Item.byId(extraId);
                 if (extra != null && extra != Items.AIR) {
-                    JobSupply.giveBack(level, player, job, extra);
+                    JobSupply.giveBack(level, player, job, hand, extra);
                     job.returnedOne();
                 }
             }
@@ -1986,8 +2017,9 @@ public final class JobManager {
             HarvestJobs.rest(server, library, player, job);
             return;
         }
-        if (!job.harvestHeld().isEmpty()) {
+        if (job.holds()) {
             // What its last block gave is stored first.
+            DropRoom.keepsHolding(job);
             library.setDirty();
             return;
         }
@@ -2293,7 +2325,10 @@ public final class JobManager {
         // When everyone may go, what holds all of them back has its own words.
         String blocker = CrewRoster.choiceFor(player, library, job).plain() ? CrewRoster.queueBlocker(player, job) : null;
         CrewWhy.Why why = blocker == null ? CrewWhy.of(player, library, job) : null;
-        if (blocker != null) {
+        Component storage = "message.wrights.queued_no_storage".equals(blocker) ? CrewRoster.storageProblem(player, library, job) : null;
+        if (storage != null) {
+            Messages.actionBar(player, Component.translatable("message.wrights.queued_storage", storage));
+        } else if (blocker != null) {
             Messages.actionBar(player, blocker);
         } else if (why != null && (why.stop() == null || !why.stop().passes() || !CrewRoster.choiceFor(player, library, job).plain())) {
             Component gear = why.stop() == CrewWhy.Stop.GEAR ? null : CrewRoster.gear(player, library, job);
@@ -2566,8 +2601,10 @@ public final class JobManager {
                     break;
                 }
                 if (placed == PlaceResult.FULL) {
-                    DroneFleet.stallFor(level, player, library, job, placed);
-                    return;
+                    if (DroneFleet.full(level, player, library, job, hand)) {
+                        return;
+                    }
+                    break;
                 }
                 if (placed == PlaceResult.ENERGY) {
                     DroneFleet.charge(level, player, library, job, hand);
@@ -2582,7 +2619,7 @@ public final class JobManager {
             publishHandStatus(level, player, schematic, job, hand, handStatus);
         }
         if (DroneFleet.allCharging(job) && WorkPicker.firstOpen(level, schematic, job) >= 0) {
-            DroneFleet.stallForEnergy(level, player, library, job);
+            DroneFleet.stallHome(level, player, library, job);
             return;
         }
         // Neighbour places can re-schedule fall ticks on hung sand a tick or two later — keep clearing them.
@@ -2678,6 +2715,10 @@ public final class JobManager {
                 working = true;
                 continue;
             }
+            if (DroneFleet.noRoom(job, hand)) {
+                working = true;
+                continue;
+            }
             int index = WorkPicker.refundIndex(level, job, hand);
             if (index < 0) {
                 hand.idle = true;
@@ -2698,6 +2739,14 @@ public final class JobManager {
                 continue;
             }
             HoverWork.Result result = HoverWork.burstRemove(level, player, library, job, hand, drone, stand);
+            if (result == HoverWork.Result.FULL) {
+                if (DroneFleet.full(level, player, library, job, hand)) {
+                    // Taking back has no line to wait in.
+                    job.setQueued(false);
+                    return;
+                }
+                continue;
+            }
             if (result != HoverWork.Result.DONE) {
                 if (result == HoverWork.Result.CHUNK && job.tickMessage()) {
                     noteChunk(player, library, job);

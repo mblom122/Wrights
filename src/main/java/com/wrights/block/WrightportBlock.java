@@ -221,15 +221,9 @@ public class WrightportBlock extends BaseEntityBlock {
     private static InteractionResult openPort(BlockState state, Level level, BlockPos pos, Player player) {
         BlockPos at = base(state, pos);
         if (!level.isClientSide && player instanceof ServerPlayer server && level.getBlockEntity(at) instanceof WrightportBlockEntity port) {
-            if (port.supplyChest() == null) {
-                boolean digital = false;
-                if (server.getServer() != null) {
-                    var link = com.wrights.storage.ItemSource.linkOf(server);
-                    digital = link != null && link.bound();
-                }
-                if (!digital) {
-                    com.wrights.util.Messages.actionBar(server, "message.wrights.port_need_supply");
-                }
+            if (port.supplyChest() == null && port.storage() == com.wrights.logistics.PortStorage.Choice.ALL
+                    && !com.wrights.logistics.PortStorage.of(server.serverLevel(), at).link(server).bound()) {
+                com.wrights.util.Messages.actionBar(server, "message.wrights.port_need_supply");
             }
             server.openMenu(port);
         }

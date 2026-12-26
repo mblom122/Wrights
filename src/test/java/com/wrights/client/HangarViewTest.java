@@ -16,6 +16,9 @@ import com.wrights.drone.AssemblyTransfers.Stage;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.UpgradeCheck;
+import com.wrights.logistics.PortStorage.Choice;
+import com.wrights.logistics.PortStorage.Look;
+import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.research.ResearchNode;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,6 +81,11 @@ class HangarViewTest {
         public void run(HangarView.Tool tool) {
             did.add(tool.name());
         }
+
+        @Override
+        public void store(Choice choice) {
+            did.add("store " + choice);
+        }
     });
     private List<WrightModuleRow.Place> modules = List.of();
     private List<Wright> wrights = List.of();
@@ -88,6 +96,7 @@ class HangarViewTest {
     private int bays = 4;
     private boolean controller = true;
     private PortChestLine chest = PortChestLine.NONE;
+    private Look store = Look.UNKNOWN;
 
     @BeforeEach
     void fresh() {
@@ -100,7 +109,7 @@ class HangarViewTest {
 
     private void list() {
         parts.clear();
-        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, false, controller, storage, lock, true, null, done, one -> PortView.of(one.parts(), done, answer),
+        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, store, false, controller, storage, lock, true, null, done, one -> PortView.of(one.parts(), done, answer),
                 new AddWrights.Stock(3, 2, true, false)));
     }
 
@@ -143,6 +152,39 @@ class HangarViewTest {
         chest = PortChestLineTest.LONG;
         click("chest");
         assertEquals(List.of("LINK", "FIND"), did);
+    }
+
+    /** Every option shows, says what is missing, and can be picked all the same. */
+    @Test
+    void theStorageOfThePortIsPicked() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY));
+        chest = PortChestLineTest.LONG;
+        assertNotNull(part("store"));
+        for (Choice choice : Choice.values()) {
+            for (Problem problem : Problem.values()) {
+                store = new Look(choice, List.of(problem, problem, problem, Problem.NOTHING));
+                fits();
+                assertEquals(choice == Choice.ALL || choice == Choice.CHEST, part("chest") != null, "The chest's lines with " + choice);
+                click("store");
+                fits();
+                for (Choice each : Choice.values()) {
+                    assertNotNull(part("store_" + each.id()), each.id());
+                    boolean fine = problem == Problem.OK || problem == Problem.NOTHING || each == Choice.NONE;
+                    assertEquals(fine, PortStoreView.problem(store, each) == null, each + " with " + problem);
+                }
+                click("store_" + choice.id());
+                assertEquals("store " + choice, did.getLast());
+                assertTrue(view.back());
+                assertNull(part("store_all"));
+            }
+        }
+        // It does not lie over or under the bag.
+        click("store");
+        view.showBag(true);
+        assertNull(part("store_all"));
+        view.showBag(false);
+        store = null;
+        assertNull(part("store"), "The port a player carries has no such choice");
     }
 
     @Test
@@ -212,7 +254,7 @@ class HangarViewTest {
     @Test
     void aWrightAtTheAssemblerKeepsItsBay() {
         var port = new Port(List.of(wright(1, RANGER, WrightStatus.READY), new Wright(new UUID(0, 2), "", RANGER, WrightStatus.UPGRADING, new HangarView.Trip(3, Stage.WORKING, 0.5F), modules)),
-                4, 1F, true, chest, false, true, storage, lock, true, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
+                4, 1F, true, chest, store, false, true, storage, lock, true, null, done, one -> PortView.of(one.parts(), done, answer), new AddWrights.Stock(0, 0, false, false));
         assertEquals(2, port.taken());
         assertEquals(2, port.room());
     }

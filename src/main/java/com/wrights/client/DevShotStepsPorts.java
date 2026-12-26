@@ -35,6 +35,12 @@ final class DevShotStepsPorts {
         placed(steps, "port_card", rangers, node -> true, "plate_ROTOR");
         placed(steps, "port_bag", rangers, node -> true, "bag");
         placed(steps, "port_add", rangers, node -> true, "bay_3");
+        placed(steps, "port_store", rangers, node -> true, "store");
+        stored(steps, "port_store_chest", rangers, true, "store");
+        stored(steps, "port_store_gone", rangers, false, "store");
+        stored(steps, "port_store_side", rangers, true);
+        stored(steps, "port_store_digital", rangers, true, "store", "store_digital", "store_shut");
+        stored(steps, "port_store_none", rangers, true, "store", "store_none");
         placed(steps, "port_long", Swarm.EMPTY.addUnit(new Loadout(4, 4, 4, 4), "ABCDEFGHIJKLMNOPQRSTUVWX"), node -> true);
         placed(steps, "port_marked", rangers, node -> true, "mark_all");
         placed(steps, "port_name", rangers, node -> true, "bay_1", "name");
@@ -64,6 +70,22 @@ final class DevShotStepsPorts {
             }
             DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(done).toArray(ResearchNode[]::new));
         }, DevShots::use, () -> press(clicks)));
+    }
+
+    /** The same with a chest bound to the port. @param there the chest still stands there */
+    private static void stored(Map<String, Step> steps, String name, Swarm crew, boolean there, String... clicks) {
+        placed(steps, name, crew, node -> true, clicks);
+        Step plain = steps.get(name);
+        steps.put(name, new Step((player, pos) -> {
+            plain.setup().accept(player, pos);
+            var level = player.serverLevel();
+            var chest = pos.offset(3, 0, 0);
+            level.setBlockAndUpdate(chest, (there ? net.minecraft.world.level.block.Blocks.CHEST : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
+            if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+                port.setSupplyChest(chest);
+                port.setStorage(null);
+            }
+        }, plain.open(), plain.after()));
     }
 
     /** The personal port in the hand, with that many wrights and bays. */

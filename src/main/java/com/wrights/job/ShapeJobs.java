@@ -551,7 +551,7 @@ public final class ShapeJobs {
         ServerLevel level = player.getServer().getLevel(job.dimension());
         List<WrightHomes.FreeWright> free = CrewRoster.freeUnits(player, library, job, Integer.MAX_VALUE);
         List<WrightHomes.FreeWright> units = CrewRoster.pick(player, library, job, List.of(), free.stream()
-                .filter(unit -> level != null && JobSupply.portSupplyReady(level, player, unit.homePort()) && homeCanPay(player, level, job, unit.homePort())).toList(), requested);
+                .filter(unit -> level != null && JobSupply.portReady(level, player, job, unit.homePort()) && homeCanPay(player, level, job, unit.homePort())).toList(), requested);
         // Nobody can pay: a forced start still sends wrights, and the job stalls until stock arrives.
         if (units.isEmpty()) {
             units = CrewRoster.pick(player, library, job, List.of(), free, requested);
@@ -829,6 +829,9 @@ public final class ShapeJobs {
         if (player == null || JobManager.holdInAdventure(level, player, library, job)) {
             return;
         }
+        if (!job.paused() && !DropRoom.unload(level, player, library, job)) {
+            return;
+        }
         if (job.cursor() >= job.total()) {
             JobManager.finishPaste(server, library, player, job);
             return;
@@ -871,7 +874,7 @@ public final class ShapeJobs {
                 job.shapeAxis(),
                 job.shapePivot());
         if (DropRoom.waiting(job)) {
-            if (DropRoom.waits(level, player, job)) {
+            if (DropRoom.waits(level, player, library, job)) {
                 library.setDirty();
                 return;
             }
@@ -1164,8 +1167,10 @@ public final class ShapeJobs {
             int patterned = tickSmallPattern(
                     level, player, library, job, hand, usable, fillMode, random, shapeKind, shapePinLocal);
             if (patterned == JobManager.PATTERN_FULL) {
-                DroneFleet.stallFor(level, player, library, job, PlaceResult.FULL);
-                return;
+                if (DroneFleet.full(level, player, library, job, hand)) {
+                    return;
+                }
+                continue;
             }
             if (patterned == JobManager.PATTERN_ENERGY) {
                 DroneFleet.charge(level, player, library, job, hand);
@@ -1340,8 +1345,10 @@ public final class ShapeJobs {
                     continue;
                 }
                 if (result == PlaceResult.FULL) {
-                    DroneFleet.stallFor(level, player, library, job, result);
-                    return;
+                    if (DroneFleet.full(level, player, library, job, hand)) {
+                        return;
+                    }
+                    break;
                 }
                 if (result == PlaceResult.ENERGY) {
                     DroneFleet.charge(level, player, library, job, hand);
@@ -1364,7 +1371,7 @@ public final class ShapeJobs {
             }
         }
         if (DroneFleet.allCharging(job) && job.cursor() < job.total()) {
-            DroneFleet.stallForEnergy(level, player, library, job);
+            DroneFleet.stallHome(level, player, library, job);
             return;
         }
         if (waitingChunk) {

@@ -642,7 +642,7 @@ public final class CrewRoster {
         if (!coversJob(player, job, home)) {
             return home == null ? CrewWhy.Stop.PLAYER_FAR : CrewWhy.Stop.PORT_FAR;
         }
-        return JobSupply.portSupplyReady(level, player, home) ? null : CrewWhy.Stop.STORAGE;
+        return JobSupply.portReady(level, player, job, home) && !job.portWaits.containsKey(home) ? null : CrewWhy.Stop.STORAGE;
     }
 
     /** Whether a wright from {@code home} has something to go on with. */
@@ -988,7 +988,7 @@ public final class CrewRoster {
 
     private static final int JOIN_TICKS = 20;
 
-    /** When every wright of a job is without power, others that may go and have power take over, by the same rule as for a new job. */
+    /** When every wright of a job is without power or room, others that may go and have both take over, by the same rule as for a new job. */
     static boolean relieveDry(ServerPlayer player, SchematicLibrary library, BuildJob job) {
         if (job.paused() || (player.getServer().getTickCount() + job.id().hashCode()) % JOIN_TICKS != 0) {
             return false;
@@ -1022,6 +1022,13 @@ public final class CrewRoster {
         return blocked == 0 ? low : charging == 0 ? shut : Component.translatable("message.wrights.two_notes", low, shut);
     }
 
+    /** How many of its wrights wait at home for room while the others work, and for what, or null. */
+    private static Component noRoom(BuildJob job) {
+        List<BuildJob.Hand> waiting = job.hands().stream().filter(hand -> job.portWaits.containsKey(hand.homePort)).toList();
+        Component why = waiting.isEmpty() || waiting.size() == job.hands().size() ? null : CrewWhy.waits(job.portWaits.get(waiting.getFirst().homePort).kind());
+        return why == null ? null : Component.translatable(waiting.size() == 1 ? "message.wrights.no_room_one" : "message.wrights.no_room", waiting.size(), job.hands().size(), why);
+    }
+
     /**
      * What the job needs and how many have it, or that those who went are enough. Null when there is nothing to tell.
      * Why nobody goes is told by {@link #waitingText}.
@@ -1036,7 +1043,7 @@ public final class CrewRoster {
         int can = (int) may.stream().filter(unit -> suits(job, unit)).count();
         Component gear = gear(player, library, job, may);
         Component hard = hard(library, job, may);
-        Component charging = charging(job);
+        Component charging = charging(job) != null ? charging(job) : noRoom(job);
         if (charging != null) {
             Component other = hard != null ? hard : gear;
             return other == null ? charging : Component.translatable("message.wrights.two_notes", charging, other);
@@ -1154,6 +1161,12 @@ public final class CrewRoster {
             return null;
         }
         CrewWhy.Why why = CrewWhy.of(player, library, job);
+        if (why == null && job.waitKind() == BuildJob.WAIT_ITEMS && !job.hands().isEmpty()) {
+            // The blocks may be there, and the storage they lie in cannot be used.
+            ServerLevel level = player.getServer().getLevel(job.dimension());
+            List<Component> storage = level == null ? List.of() : job.hands().stream().map(hand -> JobSupply.portProblem(level, player, hand.homePort)).toList();
+            return storage.stream().anyMatch(java.util.Objects::isNull) ? null : storage.isEmpty() ? null : storage.getFirst();
+        }
         // Its page then tells which blocks.
         return why == null || why.stop() == CrewWhy.Stop.ITEMS && job.waitKind() == BuildJob.WAIT_ITEMS ? null : why.text();
     }
@@ -1736,7 +1749,7 @@ public final class CrewRoster {
             for (WrightHomes.FreeWright unit : WrightHomes.freeFor(player, level, box[0], box[1], near, false, id -> true, Integer.MAX_VALUE)) {
                 homes.add(unit.homePort());
             }
-            return supplyBlocker(homes, home -> JobSupply.portSupplyReady(level, player, home));
+            return supplyBlocker(homes, home -> JobSupply.portReady(level, player, job, home));
         }
         boolean wearing = !Wrightports.worn(player).isEmpty();
         if (!wearing && player.getInventory().hasAnyMatching(stack -> stack.getItem() instanceof com.wrights.item.PersonalWrightportItem)) {
@@ -1749,6 +1762,20 @@ public final class CrewRoster {
             return "message.wrights.queued_port_empty";
         }
         return "message.wrights.queued_no_wrights";
+    }
+
+    /** What is wrong with the storage the player picked for the first of these ports. Null when they only lack any storage at all. */
+    @org.jetbrains.annotations.Nullable
+    static Component storageProblem(ServerPlayer player, ServerLevel level, List<BlockPos> homes) {
+        BlockPos home = homes.stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        return home == null || com.wrights.logistics.PortStorage.of(level, home).choice() == com.wrights.logistics.PortStorage.Choice.ALL ? null : JobSupply.portProblem(level, player, home);
+    }
+
+    /** The same for a job that waits in the queue. */
+    @org.jetbrains.annotations.Nullable
+    static Component storageProblem(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        ServerLevel level = player.getServer().getLevel(job.dimension());
+        return level == null ? null : storageProblem(player, level, freeUnits(player, library, job, Integer.MAX_VALUE).stream().map(WrightHomes.FreeWright::homePort).toList());
     }
 
     /**
@@ -1808,14 +1835,15 @@ public final class CrewRoster {
         java.util.Map<BlockPos, Boolean> ready = new java.util.HashMap<>();
         List<WrightHomes.FreeWright> units = pick(player, library, job, List.of(), free.stream()
                 .filter(unit -> level == null || unit.homePort() == null
-                        || ready.computeIfAbsent(unit.homePort(), home -> JobSupply.portSupplyReady(level, player, home)))
+                        || ready.computeIfAbsent(unit.homePort(), home -> JobSupply.portReady(level, player, job, home)))
                 .toList(), requested);
         if (units.isEmpty()) {
             Component weak = free.isEmpty() ? null : hard(library, job, free.stream().map(WrightHomes.FreeWright::unit).toList());
             if (weak != null && free.stream().allMatch(unit -> tooWeak(library, job, unit.unit()) != null)) {
                 Messages.actionBar(player, weak);
             } else if (level != null && !free.isEmpty()) {
-                Messages.actionBar(player, "message.wrights.port_need_supply");
+                Component storage = storageProblem(player, level, free.stream().map(WrightHomes.FreeWright::homePort).toList());
+                Messages.actionBar(player, storage != null ? storage : Component.translatable("message.wrights.port_need_supply"));
             } else {
                 tellNoCrew(player, job, false);
                 CrewGap gap = crewGap(player, job);

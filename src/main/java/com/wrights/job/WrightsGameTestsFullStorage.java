@@ -72,6 +72,8 @@ public final class WrightsGameTestsFullStorage {
             link = new DigitalLink(kind, GlobalPos.of(camp.level.dimension(), pos));
             BlueprintSessions.get(camp.player).setDigitalLink(link);
             SchematicLibrary.get(camp.level.getServer()).setDigital(camp.id, link);
+            // A bound chest alone would keep the network out of it.
+            camp.port.setStorage(com.wrights.logistics.PortStorage.Choice.ALL);
             chest(camp, camp.at.pos()).clearContent();
             for (int slot = 0; slot < 27; slot++) {
                 chest(camp, camp.at.pos()).setItem(slot, new ItemStack(Items.DIRT, 64));

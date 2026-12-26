@@ -124,8 +124,12 @@ public final class DigitalStore {
             return null;
         }
         DigitalMember member = ledger.digital(port);
-        if (!member.on() || !level.isLoaded(port.pos()) || !(level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity home)
-                || !member.onFor(home.owner())) {
+        if (!level.isLoaded(port.pos()) || !(level.getBlockEntity(port.pos()) instanceof WrightportBlockEntity home)) {
+            return null;
+        }
+        // A port that uses digital storage alone has nowhere else to bring what waits at it, so its wrights need no leave for that.
+        boolean alone = home.storage() == PortStorage.Choice.DIGITAL && home.owner() != null;
+        if (!alone && (home.storage() != PortStorage.Choice.ALL || !member.onFor(home.owner()))) {
             return null;
         }
         DigitalLink link = link(server, home.owner());

@@ -429,12 +429,7 @@ public final class DroneFleet {
     /** Its port cannot pay for the next block. Only this wright goes home, and the others take over what it had left. */
     static void charge(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, BuildJob.Hand hand) {
         hand.charging = Math.max(1, hand.charging);
-        hand.digs.drop();
-        hand.aim = -1;
-        hand.idle = false;
-        hand.idleTicks = 0;
-        hand.awaitingItems = false;
-        hand.waitingOnOthers = false;
+        letGo(hand);
         if (hand.entityId != null && level.getEntity(hand.entityId) instanceof DroneEntity drone) {
             WrightSounds.at(drone, ModSounds.WRIGHT_LOW_POWER.get(), 0.6F, 1.0F);
         }
@@ -443,8 +438,55 @@ public final class DroneFleet {
         com.wrights.network.BlueprintNetwork.syncJobs(player);
     }
 
-    /** True while this wright stays at home because its port cannot pay, or because something stands above it. One that is at home does not even set out. */
+    private static void letGo(BuildJob.Hand hand) {
+        hand.digs.drop();
+        hand.aim = -1;
+        hand.idle = false;
+        hand.idleTicks = 0;
+        hand.awaitingItems = false;
+        hand.waitingOnOthers = false;
+    }
+
+    /**
+     * The port of this wright has no room for what it digs. Its wrights go home, and the others take over what they had left.
+     *
+     * @return true when nobody is left to go on, and the whole job waits
+     */
+    static boolean full(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, @org.jetbrains.annotations.Nullable BuildJob.Hand hand) {
+        for (BuildJob.Hand each : job.hands()) {
+            each.noRoom |= hand != null && java.util.Objects.equals(each.homePort, hand.homePort);
+        }
+        if (hand == null || allCharging(job)) {
+            stall(level, player, library, job, job.waitKind());
+            return true;
+        }
+        job.setWaitKind(BuildJob.WAIT_NONE);
+        for (BuildJob.Hand each : job.hands()) {
+            if (each.noRoom && each.entityId != null) {
+                letGo(each);
+                recallHand(level, player, each);
+            }
+        }
+        library.setDirty();
+        com.wrights.network.BlueprintNetwork.syncJobs(player);
+        return false;
+    }
+
+    /** Whether the port of this wright still has no room, so that the wright stays at home. */
+    static boolean noRoom(BuildJob job, BuildJob.Hand hand) {
+        hand.noRoom = job.portWaits.containsKey(hand.homePort);
+        return hand.noRoom;
+    }
+
+    /** True while this wright stays at home because its port cannot pay, has no room, or has something above it. One that is at home does not even set out. */
     static boolean charges(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job, BuildJob.Hand hand) {
+        if (noRoom(job, hand)) {
+            if (hand.entityId != null) {
+                letGo(hand);
+                recallHand(level, player, hand);
+            }
+            return true;
+        }
         int before = hand.charging;
         if (before == 0 && hand.entityId != null) {
             return false;
@@ -475,8 +517,19 @@ public final class DroneFleet {
         return (int) job.hands().stream().filter(hand -> hand.charging > 0).count();
     }
 
+    /** Whether every wright stays at home, for power or for room. */
     static boolean allCharging(BuildJob job) {
-        return !job.hands().isEmpty() && charging(job) == job.hands().size();
+        return !job.hands().isEmpty() && job.hands().stream().allMatch(BuildJob.Hand::staysHome);
+    }
+
+    /** Everybody stays at home: the job waits for power, or for room when that is all that is missing. */
+    static void stallHome(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        BuildJob.PortWait room = job.portWaits.get(job.hands().getFirst().homePort);
+        if (charging(job) > 0 || room == null) {
+            stallForEnergy(level, player, library, job);
+        } else {
+            stall(level, player, library, job, room.kind());
+        }
     }
 
     /** Whether a job that stands still for energy can go on: some wright of it can pay again, or another one takes over. */
@@ -512,7 +565,7 @@ public final class DroneFleet {
         for (BuildJob.Hand hand : job.hands()) {
             hand.awaitingItems = false;
             hand.idle = false;
-            if (hand.entityId != null || waitKind == BuildJob.WAIT_ENERGY && hand.charging > 0) {
+            if (hand.entityId != null || waitKind == BuildJob.WAIT_ENERGY && hand.charging > 0 || waitKind != BuildJob.WAIT_ENERGY && hand.noRoom) {
                 returned++;
             }
             recallHand(level, player, hand);
@@ -525,11 +578,9 @@ public final class DroneFleet {
         }
         String reason = switch (waitKind) {
             case BuildJob.WAIT_CREDITS -> "credits";
-            case BuildJob.WAIT_FULL -> "full";
-            case BuildJob.WAIT_NET_FULL -> "net_full";
-            case BuildJob.WAIT_NET_OFF -> "net_off";
             case BuildJob.WAIT_ADVENTURE -> "adventure";
-            default -> "energy";
+            case BuildJob.WAIT_CHUNK -> "chunk";
+            default -> java.util.Objects.requireNonNullElse(BuildJob.storageWait(waitKind), "energy");
         };
         JobAnnouncements.stalled(player, library, job, reason, returned);
         library.setDirty();
@@ -863,7 +914,7 @@ public final class DroneFleet {
 
         boolean allows(ServerPlayer player, ServerLevel level, BuildJob job, BlockPos home) {
             // Placed ports with no chest/digital must not relaunch — that caused fly-out/home loops.
-            if (!JobSupply.portSupplyReady(level, player, home)) {
+            if (!JobSupply.portReady(level, player, job, home)) {
                 return false;
             }
             BuildJob.Hand hand = new BuildJob.Hand();

@@ -17,7 +17,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.NetStock;
+import com.wrights.logistics.PortStorage;
 import com.wrights.ore.OreOrders;
+import com.wrights.schematic.SchematicLibrary;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -94,10 +96,22 @@ public final class DropRoom {
      * Whether all of that fits, and if not what the job waits for.
      *
      * @param port the port whose wright digs, or null for a wright from the player's own port
-     * @param bag  whether it may go to the player's bag. An order is about the stock, so its ore may not
+     * @param bag  whether it may go to the player's bag when the port may use that. An order is about the stock, so its ore may not
      * @return {@link BuildJob#WAIT_NONE} when there is room
      */
     static int wait(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BlockPos port, List<ItemStack> drops, boolean bag) {
+        PortStorage storage = port == null ? null : PortStorage.of(level, port);
+        if (storage != null && storage.gone()) {
+            // What it held goes to the player.
+            storage = null;
+        }
+        DigitalLink link = storage == null ? ItemSource.linkOf(player) : storage.link(player);
+        if (storage != null) {
+            PortStorage.Problem missing = storage.missing(link);
+            if (missing != PortStorage.Problem.OK) {
+                return kind(missing);
+            }
+        }
         List<ItemStack> need = new ArrayList<>();
         drops.stream().filter(drop -> !drop.isEmpty()).forEach(drop -> need.add(drop.copy()));
         JobSupply.pourIntoChests(level, player, job, port == null ? null : BuildJob.Hand.of(port), need);
@@ -105,20 +119,37 @@ public final class DropRoom {
         if (need.isEmpty()) {
             return BuildJob.WAIT_NONE;
         }
-        DigitalLink link = ItemSource.linkOf(player);
         boolean linked = link != null && link.bound();
         boolean online = linked && DigitalNetworks.online(level, link);
         if (online) {
             need.removeIf(each -> networkRoom(player, level, link, each) >= each.getCount());
         }
-        if (bag && player.isAlive() && !need.isEmpty()) {
+        if (bag && (storage == null || storage.bag()) && player.isAlive() && !need.isEmpty()) {
             NetStock.pour(ItemAccess.of(new net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper(player.getInventory())), stack -> true, need);
             need.removeIf(ItemStack::isEmpty);
         }
         if (need.isEmpty()) {
             return BuildJob.WAIT_NONE;
         }
-        return online ? BuildJob.WAIT_NET_FULL : linked ? BuildJob.WAIT_NET_OFF : BuildJob.WAIT_FULL;
+        return storage != null ? kind(storage.refusal(link, need)) : online ? BuildJob.WAIT_NET_FULL : linked ? BuildJob.WAIT_NET_OFF : BuildJob.WAIT_FULL;
+    }
+
+    /** What a job waits for when a port cannot use its storage. */
+    public static int kind(PortStorage.Problem problem) {
+        return switch (problem) {
+            case OK -> BuildJob.WAIT_NONE;
+            case NO_CHEST -> BuildJob.WAIT_NO_CHEST;
+            case CHEST_GONE -> BuildJob.WAIT_CHEST_GONE;
+            case CHEST_SHUT -> BuildJob.WAIT_CHEST_SHUT;
+            case CHEST_FULL -> BuildJob.WAIT_CHEST_FULL;
+            case CHEST_REFUSES -> BuildJob.WAIT_CHEST_REFUSES;
+            case NO_NETWORK -> BuildJob.WAIT_NO_NETWORK;
+            case NET_OFF -> BuildJob.WAIT_NET_OFF;
+            case NET_FULL -> BuildJob.WAIT_NET_FULL;
+            case NOTHING -> BuildJob.WAIT_NO_STORAGE;
+            case FULL -> BuildJob.WAIT_FULL;
+            case AWAY -> BuildJob.WAIT_CHUNK;
+        };
     }
 
     /** How many of that item the network takes. It is not asked again for each block. */
@@ -151,57 +182,140 @@ public final class DropRoom {
         }
     }
 
-    /** Whether a job that waits for room still has to. It looks now and then, and otherwise the answer is yes. */
-    static boolean waits(ServerLevel level, ServerPlayer player, BuildJob job) {
-        if (level.getServer().getTickCount() % AGAIN_TICKS != 0) {
-            return true;
-        }
-        if (job.roomFor.isEmpty()) {
-            // It waited with something it held, and that is stored. The next block is asked about before it is dug.
+    /** Whether a job that waits for room still has to. {@link #unload} has looked for room in this tick. */
+    static boolean waits(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (job.portWaits.isEmpty() || anyFree(job)) {
             return false;
         }
-        int wait = wait(level, player, job, job.roomPort, job.roomFor, !OreOrders.started(player.getServer(), job.id()));
-        if (wait != BuildJob.WAIT_NONE) {
-            // The network may have gone off, or come back full.
-            job.setWaitKind(wait);
-            return true;
+        if (job.hands().isEmpty()) {
+            if (job.crewQuota() > 0 && !JobManager.instant(player)) {
+                // Its wrights are gone. Whoever has room may come.
+                return false;
+            }
+        } else if (relieved(player, library, job)) {
+            return false;
         }
-        job.roomFor = List.of();
-        return false;
+        // The network may have gone off, or come back full.
+        job.setWaitKind(first(job));
+        return true;
+    }
+
+    /** A wright of the job whose port has room. */
+    private static boolean anyFree(BuildJob job) {
+        return job.hands().stream().anyMatch(hand -> !job.portWaits.containsKey(hand.homePort));
+    }
+
+    /** Free wrights whose port has room take over from a crew that has none. */
+    private static boolean relieved(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        return CrewRoster.usesDrones(job) && !job.undoing() && CrewRoster.relieveDry(player, library, job);
+    }
+
+    private static int first(BuildJob job) {
+        return job.hands().stream().map(hand -> job.portWaits.get(hand.homePort)).filter(java.util.Objects::nonNull).findFirst()
+                .orElseGet(() -> job.portWaits.values().iterator().next()).kind();
     }
 
     static boolean waiting(BuildJob job) {
-        return job.waitKind() == BuildJob.WAIT_FULL || job.waitKind() == BuildJob.WAIT_NET_FULL || job.waitKind() == BuildJob.WAIT_NET_OFF;
+        return BuildJob.storageWait(job.waitKind()) != null || job.waitKind() == BuildJob.WAIT_CHUNK && job.queued() && (job.holds() || !job.portWaits.isEmpty());
+    }
+
+    /** Looks for room again for every port that waits for some. */
+    private static void look(ServerLevel level, ServerPlayer player, BuildJob job) {
+        boolean bag = !OreOrders.started(player.getServer(), job.id());
+        boolean freed = false;
+        for (Map.Entry<BlockPos, BuildJob.PortWait> each : new ArrayList<>(job.portWaits.entrySet())) {
+            List<ItemStack> held = job.portHeld().get(each.getKey());
+            int kind = wait(level, player, job, each.getKey(), held != null ? held : each.getValue().need(), bag);
+            if (kind == BuildJob.WAIT_NONE && held == null) {
+                job.portWaits.remove(each.getKey());
+                freed = true;
+            } else if (kind != BuildJob.WAIT_NONE) {
+                job.portWaits.put(each.getKey(), new BuildJob.PortWait(kind, each.getValue().need()));
+            }
+        }
+        if (freed) {
+            com.wrights.network.BlueprintNetwork.syncJobs(player);
+        }
     }
 
     /**
-     * What a job holds that found no room is stored as soon as there is some.
+     * What a job holds that found no room is stored as soon as there is some, each port's where that port may. Wrights of
+     * other ports go on meanwhile.
      *
-     * @return false while it still holds something, and then it waits
+     * @return false while the job has to wait with something it holds
      */
-    static boolean unload(ServerLevel level, ServerPlayer player, com.wrights.schematic.SchematicLibrary library, BuildJob job) {
-        if (job.harvestHeld().isEmpty()) {
-            return true;
-        }
-        BuildJob.Hand hand = job.hands().isEmpty() ? null : job.hands().getFirst();
-        if (level.getServer().getTickCount() % AGAIN_TICKS == 0) {
+    static boolean unload(ServerLevel level, ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        boolean now = level.getServer().getTickCount() % AGAIN_TICKS == 0;
+        // Only what no port keeps for itself: from the player's own wrights, or from before ports kept their own.
+        BuildJob.Hand loose = job.hands().stream().filter(hand -> hand.homePort == null || PortStorage.of(level, hand.homePort).bag()).findFirst()
+                .orElse(job.hands().isEmpty() ? null : job.hands().getFirst());
+        if (now && job.holds()) {
             List<ItemStack> held = new ArrayList<>(job.harvestHeld());
             job.harvestHeld().clear();
-            HarvestJobs.store(level, player, job, hand, held);
+            Map<BlockPos, List<ItemStack>> ports = job.takePortHeld();
+            HarvestJobs.store(level, player, job, loose, held);
+            ports.forEach((port, stacks) -> {
+                HarvestJobs.store(level, player, job, BuildJob.Hand.of(port), stacks);
+                if (!job.portHeld().containsKey(port)) {
+                    // A block it waited for before may be dug by now.
+                    job.portWaits.remove(port);
+                }
+            });
             library.setDirty();
+            if (!job.holds()) {
+                job.portWaits.clear();
+            }
         }
-        if (job.harvestHeld().isEmpty()) {
-            // A block it waited for before may be dug by now.
-            job.roomFor = List.of();
+        if (now && !job.portWaits.isEmpty()) {
+            look(level, player, job);
+        }
+        if (!job.holds()) {
+            job.onlyHeld = false;
             return true;
         }
-        DigitalLink link = ItemSource.linkOf(player);
-        int wait = JobSupply.networkOff(level, player) ? BuildJob.WAIT_NET_OFF : link != null && link.bound() ? BuildJob.WAIT_NET_FULL : BuildJob.WAIT_FULL;
-        boolean away = JobSupply.chestAway(level, hand);
-        if (!waiting(job) && !(away && job.queued() && job.waitKind() == BuildJob.WAIT_CHUNK)) {
+        job.portHeld().forEach((port, stacks) -> job.portWaits.computeIfAbsent(port, key -> {
+            int kind = wait(level, player, job, key, stacks, false);
+            return new BuildJob.PortWait(kind == BuildJob.WAIT_NONE ? BuildJob.WAIT_FULL : kind, List.of());
+        }));
+        int wait;
+        if (!job.harvestHeld().isEmpty()) {
+            DigitalLink link = ItemSource.linkOf(player);
+            if (JobSupply.chestAway(level, loose)) {
+                wait = BuildJob.WAIT_CHUNK;
+            } else if (loose != null && loose.homePort != null && !PortStorage.of(level, loose.homePort).gone()) {
+                PortStorage storage = PortStorage.of(level, loose.homePort);
+                wait = kind(storage.refusal(storage.link(player), job.harvestHeld()));
+            } else {
+                wait = JobSupply.networkOff(level, player) ? BuildJob.WAIT_NET_OFF : link != null && link.bound() ? BuildJob.WAIT_NET_FULL : BuildJob.WAIT_FULL;
+            }
+        } else if (!job.onlyHeld && (anyFree(job) || job.hands().isEmpty() && job.crewQuota() > 0 && !JobManager.instant(player) && job.cursor() < job.total())) {
+            return true;
+        } else if (!job.onlyHeld && !job.hands().isEmpty() && relieved(player, library, job)) {
+            job.setWaitKind(BuildJob.WAIT_NONE);
+            return true;
+        } else {
+            wait = first(job);
+        }
+        if (!waiting(job)) {
             DroneFleet.stall(level, player, library, job, wait);
         }
-        job.setWaitKind(away ? BuildJob.WAIT_CHUNK : wait);
+        job.setWaitKind(wait);
+        return false;
+    }
+
+    /** All work is done, but the job still holds something. It says what it waits for. */
+    static void keepsHolding(BuildJob job) {
+        job.onlyHeld = true;
+    }
+
+    /** Whether the port of that wright has room for this. If not, the job remembers what it waits for. */
+    static boolean takes(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BlockPos port, List<ItemStack> drops, boolean bag) {
+        int wait = wait(level, player, job, port, drops, bag);
+        if (wait == BuildJob.WAIT_NONE) {
+            return true;
+        }
+        job.portWaits.put(port, new BuildJob.PortWait(wait, drops));
+        job.setWaitKind(wait);
         return false;
     }
 }

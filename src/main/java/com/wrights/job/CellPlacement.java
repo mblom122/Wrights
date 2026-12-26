@@ -146,15 +146,7 @@ public final class CellPlacement {
     /** Whether what that block gives has somewhere to go. If not, the job remembers what it waits for. */
     private static boolean roomFor(ServerLevel level, ServerPlayer player, BuildJob job, BuildJob.Hand hand, BlockPos pos, ItemStack tool, boolean bag) {
         List<ItemStack> drops = DropRoom.gives(level, pos, level.getBlockState(pos), tool == null ? ItemStack.EMPTY : tool);
-        BlockPos port = hand == null ? null : hand.homePort;
-        int wait = DropRoom.wait(level, player, job, port, drops, bag);
-        if (wait == BuildJob.WAIT_NONE) {
-            return true;
-        }
-        job.roomFor = drops;
-        job.roomPort = port;
-        job.setWaitKind(wait);
-        return false;
+        return DropRoom.takes(level, player, job, hand == null ? null : hand.homePort, drops, bag);
     }
 
     /** Breaks one mirrored block and sends its drops to the player who started the job. */
@@ -181,13 +173,13 @@ public final class CellPlacement {
             clearPlacedGhost(player, job, entry);
             return PlaceResult.DONE;
         }
-        if (!job.mineVoid() && hand != null && hand.homePort != null
-                && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
-            return PlaceResult.WAIT;
-        }
         // A standing order is about the stock, so its ore comes in creative too.
         com.wrights.ore.OreOrders.Delivery order = com.wrights.ore.OreOrders.delivery(level, player, job);
         boolean free = creative(player) && order == null;
+        if (!job.mineVoid() && free && hand != null && hand.homePort != null
+                && !JobSupply.portSupplyReady(level, player, hand.homePort)) {
+            return PlaceResult.WAIT;
+        }
         ItemStack tool = diggingTool(level, job, hand);
         // Asked before the block is dug: what has nowhere to go stays in the ground.
         if (!job.mineVoid() && !free && !roomFor(level, player, job, hand != null || order == null ? hand : BuildJob.Hand.of(order.port()), pos, tool, order == null)) {

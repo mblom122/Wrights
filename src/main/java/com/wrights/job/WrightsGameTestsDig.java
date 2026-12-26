@@ -763,7 +763,7 @@ public final class WrightsGameTestsDig {
     }
 
     private static int held(BuildJob job) {
-        return job.harvestHeld().stream().filter(stack -> stack.is(Items.RAW_IRON)).mapToInt(ItemStack::getCount).sum();
+        return job.allHeld().stream().filter(stack -> stack.is(Items.RAW_IRON)).mapToInt(ItemStack::getCount).sum();
     }
 
     private static int lies(Site site, Item item) {
@@ -799,7 +799,7 @@ public final class WrightsGameTestsDig {
                 site.check(held(site.job) == 7 && !site.job.finished(), "It holds " + held(site.job) + " with no room");
             }
             if (ticks[0] == 60) {
-                site.check(site.job.waitKind() == BuildJob.WAIT_FULL, "It waits for " + site.job.waitKind());
+                site.check(site.job.waitKind() == BuildJob.WAIT_CHEST_FULL, "It waits for " + site.job.waitKind());
                 site.chest.setItem(5, ItemStack.EMPTY);
             }
             if (site.job.waitsForBetter() && ++ticks[1] == 40) {
@@ -818,6 +818,8 @@ public final class WrightsGameTestsDig {
     @GameTest(template = "test_empty", batch = "hardWait", timeoutTicks = 2000)
     public static void aWaitingJobGivesWhatItHoldsOnce(GameTestHelper helper) {
         var site = new Site(helper, 100_000, List.of(tier(WrightTier.SCOUT)), Blocks.STONE, Blocks.OBSIDIAN);
+        // With only the bound chest it would not go to the bag.
+        site.port.setStorage(com.wrights.logistics.PortStorage.Choice.ALL);
         site.start(DigMode.KEEP);
         var library = SchematicLibrary.get(site.level.getServer());
         UUID whole = site.job.schematicId();
@@ -880,10 +882,10 @@ public final class WrightsGameTestsDig {
             } else if (full[0] > 0 && full[0] <= 150) {
                 site.check(stand == 5, stand + " left");
                 if (full[0] == 60) {
-                    site.check(site.job.waitKind() == BuildJob.WAIT_FULL, "It waits for " + site.job.waitKind());
+                    site.check(site.job.waitKind() == BuildJob.WAIT_CHEST_FULL, "It waits for " + site.job.waitKind());
                     stops.addAll(now);
                 } else if (full[0] > 60) {
-                    site.check(site.job.waitKind() == BuildJob.WAIT_FULL && now.equals(stops), "It went from " + stops + " to " + now);
+                    site.check(site.job.waitKind() == BuildJob.WAIT_CHEST_FULL && now.equals(stops), "It went from " + stops + " to " + now);
                     site.check(site.job.hands().stream().allMatch(hand -> hand.entityId == null), "A wright is out");
                 }
                 if (full[0]++ == 150) {

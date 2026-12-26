@@ -39,6 +39,7 @@ public class WrightportMenu extends AbstractContainerMenu {
     private int sentCapacity = Integer.MIN_VALUE;
     /** What the player was told about the port's chest, and the ticks until it is looked at again. */
     private com.wrights.logistics.BoundChest chest;
+    private com.wrights.logistics.PortStorage.Look store;
     private int chestAsked;
 
     public WrightportMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
@@ -205,6 +206,7 @@ public class WrightportMenu extends AbstractContainerMenu {
             if (chestAsked-- <= 0) {
                 chestAsked = 10;
                 chest = com.wrights.network.PortChestSync.tell(server, containerId, chest, com.wrights.logistics.BoundChest.ofPort(server.serverLevel(), at));
+                store = com.wrights.network.PortStorePayloads.Sync.tell(server, containerId, store, com.wrights.logistics.PortStorage.look(server, at));
             }
             int stored = port.energyStored();
             int capacity = port.energyCapacity();

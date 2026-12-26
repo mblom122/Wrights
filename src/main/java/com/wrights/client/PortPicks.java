@@ -27,6 +27,8 @@ abstract class PortPicks {
     @Nullable
     protected PartSlot card;
     protected boolean bag;
+    /** The window where the storage of the port is picked. */
+    protected boolean storing;
     protected boolean naming;
     protected List<Wright> drawn = List.of();
     /** Until when to wait for the shown wright to turn up on the other side, at the assembler or at home. */
@@ -43,13 +45,24 @@ abstract class PortPicks {
 
     /** Whether the places for items show. */
     boolean slotsShown() {
-        return bag && !adding.isOpen() && !picking.isOpen();
+        return bag && !adding.isOpen() && !picking.isOpen() && !storing;
     }
 
     void showBag(boolean open) {
         bag = open;
+        storing = false;
         card = null;
         picking.close();
+    }
+
+    /** Opens the window where the storage is picked, or shuts it. */
+    protected void store() {
+        boolean open = !storing;
+        // What else is open there lies under it, and would show again when it shuts.
+        while (back()) {
+            continue;
+        }
+        storing = open;
     }
 
     void naming(boolean now) {
@@ -71,6 +84,8 @@ abstract class PortPicks {
             adding.close();
         } else if (picking.isOpen()) {
             picking.close();
+        } else if (storing) {
+            storing = false;
         } else if (bag) {
             does.run(Tool.BAG);
             bag = false;
@@ -90,6 +105,7 @@ abstract class PortPicks {
     protected void add() {
         if (!does.putHeld()) {
             picking.close();
+            storing = false;
             adding.open();
         }
     }

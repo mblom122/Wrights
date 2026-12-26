@@ -118,7 +118,7 @@ public final class StorageBoards {
                 wrights++;
                 carrying += out.contains(unit.id()) ? 1 : 0;
             }
-            HaulPlanner.stuck(ledger, level, new StorageNet(key, mine))
+            HaulPlanner.stuck(ledger, level, PortStorage.hauls(ledger, new StorageNet(key, mine)))
                     .forEach((item, count) -> waiting.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
             // Only the port's owner is told what waits at it, and only they can take it.
             if (id.equals(home.owner())) {

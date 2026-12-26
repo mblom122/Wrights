@@ -172,6 +172,9 @@ public final class StorageWaits {
         if (!(there.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port)) {
             return new Wait(WaitReason.NO_PORT, null);
         }
+        if (!PortStorage.mayUse(ledger, home, chest)) {
+            return new Wait(WaitReason.NOT_USED, null);
+        }
         CrewChoice choice = port.owner() == null ? CrewChoice.EVERYONE : CrewBook.get(server).choice(port.owner(), JobType.HAUL);
         int wrights = 0;
         int carry = 0;

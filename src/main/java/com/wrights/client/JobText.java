@@ -47,7 +47,7 @@ final class JobText {
         if (reason != null) {
             return reason;
         }
-        if (job.undoing() && !job.paused() && job.waitKind() == BuildJob.WAIT_ADVENTURE) {
+        if (job.undoing() && !job.paused() && (job.waitKind() == BuildJob.WAIT_ADVENTURE || BuildJob.storageWait(job.waitKind()) != null)) {
             return why(job);
         }
         if (JobList.waits(job)) {
@@ -94,15 +94,6 @@ final class JobText {
                 case BuildJob.WAIT_ADVENTURE -> {
                     return Component.translatable("menu.wrights.why_adventure");
                 }
-                case BuildJob.WAIT_FULL -> {
-                    return Component.translatable("menu.wrights.why_full");
-                }
-                case BuildJob.WAIT_NET_FULL -> {
-                    return Component.translatable("menu.wrights.why_net_full");
-                }
-                case BuildJob.WAIT_NET_OFF -> {
-                    return Component.translatable("menu.wrights.why_net_off");
-                }
                 case BuildJob.WAIT_CHUNK -> {
                     return Component.translatable("menu.wrights.why_chunk");
                 }
@@ -110,6 +101,10 @@ final class JobText {
                     return Component.translatable("menu.wrights.why_grow");
                 }
                 default -> {
+                    String storage = BuildJob.storageWait(job.waitKind());
+                    if (storage != null) {
+                        return Component.translatable("menu.wrights.why_" + storage);
+                    }
                 }
             }
             if (job.queued()) {

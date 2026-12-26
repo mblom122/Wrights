@@ -70,6 +70,8 @@ public final class JobAnnouncements {
         stalled(player, library, job, energy ? "energy" : "items", returned);
     }
 
+    private static final java.util.Set<String> OWN_DETAIL = java.util.Set.of("items", "energy", "credits", "adventure", "full", "net_full", "net_off");
+
     /** {@code reason} is what the job ran out of: {@code items}, {@code energy} or {@code credits}. It picks the texts. */
     static void stalled(ServerPlayer player, SchematicLibrary library, BuildJob job, String reason, int returned) {
         if (player == null || library == null || job == null) {
@@ -85,7 +87,8 @@ public final class JobAnnouncements {
         job.setStallNoticed(true);
         Component header = Component.translatable("hud.wrights.job_stalled_" + reason);
         Component name = Component.literal(JobTitles.jobCardTitle(job, library));
-        String key = "hud.wrights.stalled_" + reason + "_detail";
+        // What is wrong with a port's storage stands in the line above.
+        String key = "hud.wrights.stalled_" + (OWN_DETAIL.contains(reason) ? reason : "storage") + "_detail";
         Component detail = returned <= 0
                 ? Component.translatable(key + "_none")
                 : returned == 1

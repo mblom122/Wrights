@@ -29,6 +29,7 @@ import com.wrights.job.JobSupply;
 import com.wrights.logistics.ChestSpots;
 import com.wrights.logistics.ItemAccess;
 import com.wrights.logistics.NetStock;
+import com.wrights.logistics.PortStorage;
 import com.wrights.logistics.StorageNet;
 import com.wrights.logistics.StorageNets;
 import com.wrights.storage.DigitalLink;
@@ -143,7 +144,7 @@ public final class ModuleStore {
         for (int i = 0; chest != null && i < chest.slots(); i++) {
             tally.add(player, chest.stack(i), chest.stack(i).getCount(), 1);
         }
-        DigitalLink link = ItemSource.linkOf(player);
+        DigitalLink link = link(player, home);
         ServerLevel level = network(player, link);
         List<Kind> kinds = kinds(player, level, link);
         if (!kinds.isEmpty()) {
@@ -184,7 +185,7 @@ public final class ModuleStore {
                 return List.of();
             }
             own = JobSupply.portChest(at, home.pos()) == null ? null : GlobalPos.of(home.dimension(), port(player, home).supplyChest());
-            net = StorageNets.netOfPort(at, home.pos());
+            net = PortStorage.of(at, home.pos()).net();
         } else {
             own = ItemSource.chestOf(player);
             net = StorageNets.netOfPlayer(player.server, player.getUUID());
@@ -241,6 +242,12 @@ public final class ModuleStore {
         return link == null || !link.bound() ? null : DigitalNetworks.levelOf(player, link.pos());
     }
 
+    /** The player's network, when that port may use it. */
+    private static DigitalLink link(ServerPlayer player, Hangar home) {
+        ServerLevel at = home.placed() && port(player, home) != null ? player.server.getLevel(home.dimension()) : null;
+        return at == null ? ItemSource.linkOf(player) : PortStorage.of(at, home.pos()).link(player);
+    }
+
     /** The chests that belong to the port: its own for a placed one, and only for its owner, else the player's. */
     @Nullable
     private static ItemAccess chest(ServerPlayer player, Hangar home) {
@@ -266,7 +273,7 @@ public final class ModuleStore {
                 return WrightActions.putModule(player, home, wright, slot, i);
             }
         }
-        return WrightActions.fetchModule(player, home, wright, slot, wanted, new Source(player, chest(player, home)));
+        return WrightActions.fetchModule(player, home, wright, slot, wanted, new Source(player, chest(player, home), link(player, home)));
     }
 
     /** Where a module comes from when it is not in the inventory. */
@@ -281,10 +288,10 @@ public final class ModuleStore {
         /** The chest slot the last one was taken from, or -1 when it was the network. */
         private int from = -1;
 
-        private Source(ServerPlayer player, @Nullable ItemAccess chest) {
+        private Source(ServerPlayer player, @Nullable ItemAccess chest, DigitalLink link) {
             this.player = player;
             this.chest = chest;
-            this.link = ItemSource.linkOf(player);
+            this.link = link;
             this.level = network(player, link);
         }
 

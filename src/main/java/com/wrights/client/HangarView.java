@@ -22,6 +22,8 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.item.PortUpgrades;
+import com.wrights.logistics.PortStorage.Choice;
+import com.wrights.logistics.PortStorage.Look;
 import com.wrights.research.Ages;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
@@ -49,6 +51,8 @@ final class HangarView extends PortPicks {
     static final Area MESSAGE = new Area(20, 242, 318, 18);
     private static final int BAYS_Y = 204;
     static final int AMBER = 0xFFFFC83D;
+    /** How wide each of the four tools beside the wright is. */
+    private static final int TOOL = 20;
 
     /** @param name what the player calls it, or empty, @param modules the places for modules the player sees on it */
     record Wright(UUID id, String name, Loadout parts, WrightStatus status, @Nullable Trip trip, List<WrightModuleRow.Place> modules) {
@@ -72,6 +76,7 @@ final class HangarView extends PortPicks {
      * @param energy 0 to 1
      * @param mine whether the player may link its chest
      * @param chest how the bound chest is
+     * @param store which storage it uses, or null for the port a player carries
      * @param area its reach is shown in the world
      * @param controller the player holds one
      * @param storage chest sorting is on, so its chests have a page
@@ -80,7 +85,7 @@ final class HangarView extends PortPicks {
      * @param notice something the server just said, or null
      * @param upgrade what a wright's next job is
      */
-    record Port(List<Wright> wrights, int bays, float energy, boolean mine, PortChestLine chest, boolean area, boolean controller, boolean storage, @Nullable Component storageLock, boolean ores, @Nullable Component notice,
+    record Port(List<Wright> wrights, int bays, float energy, boolean mine, PortChestLine chest, @Nullable Look store, boolean area, boolean controller, boolean storage, @Nullable Component storageLock, boolean ores, @Nullable Component notice,
             Predicate<ResearchNode> done, Function<Wright, PortView> upgrade, AddWrights.Stock stock) {
         int room() {
             return Math.max(0, bays - taken());
@@ -142,6 +147,10 @@ final class HangarView extends PortPicks {
 
         void run(Tool tool);
 
+        /** The port shall use that storage. */
+        default void store(Choice choice) {
+        }
+
         /** Lists the wells of the open bag. */
         default void bag(MenuParts parts) {
         }
@@ -191,6 +200,10 @@ final class HangarView extends PortPicks {
             adding.parts(parts, BAG.x() + 10, BAG.y() + 8, port.stock(), port.room());
         } else if (picking.isOpen() && wright != null) {
             picking.parts(parts, BAG.x() + 10, BAG.y() + 8, wright, does);
+        } else if (storing && port.store() != null) {
+            parts.panel(BAG, HoloStyle.CYAN);
+            PortStoreView.parts(parts, BAG, port.store(), port.mine(), does::store);
+            parts.button("store_shut", new Area(BAG.x() + BAG.w() - 26, BAG.y() + 5, 20, 20), Component.literal("x"), false, this::back);
         } else if (bag) {
             parts.panel(BAG, HoloStyle.CYAN);
             parts.text(new Area(BAG.x() + 10, BAG.y() + 8, 200, 10), text("bag"), 1.25F, HoloStyle.TEXT);
@@ -237,6 +250,10 @@ final class HangarView extends PortPicks {
     private void top(MenuParts parts, Port port) {
         int low = port.energy() < 0.15F ? MenuParts.BAD : HoloStyle.LIGHT_CYAN;
         right(parts, ENERGY, text("energy", Math.round(port.energy() * 100)), low).tip(text("energy_tip"));
+        if (port.store() != null && (port.store().choice() == Choice.DIGITAL || port.store().choice() == Choice.NONE)) {
+            PortStoreView.line(parts, CHEST, port.store(), this::store);
+            return;
+        }
         PortChestLine chest = port.chest();
         chest.parts(parts, chest.bind() ? new Area(CHEST.x(), CHEST.y(), CHEST.w() - BIND.w() - 6, CHEST.h()) : CHEST, true, true, () -> does.run(Tool.FIND));
         if (chest.bind()) {
@@ -279,12 +296,15 @@ final class HangarView extends PortPicks {
                 WrightModuleRow.parts(parts, MODULES_X, MODULES_Y, wright, away, does, picking);
             }
         }
-        tool(parts, 244, 127, "area", port.area(), () -> does.run(Tool.AREA), REACH).tip(text("area_tip"));
-        tool(parts, 276, 127, "link", false, () -> does.run(Tool.LINK), (draw, at) -> draw.item(new ItemStack(Items.CHEST), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14))
+        tool(parts, 244, 127, TOOL, "area", port.area(), () -> does.run(Tool.AREA), REACH).tip(text("area_tip"));
+        tool(parts, 268, 127, TOOL, "link", false, () -> does.run(Tool.LINK), (draw, at) -> draw.item(new ItemStack(Items.CHEST), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14))
                 .tip(text("link_tip")).lock(unlinkable(port));
+        if (port.store() != null) {
+            PortStoreView.tool(parts, 292, 127, TOOL, port.store(), this::store);
+        }
         List<UUID> home = atHome();
         boolean all = !home.isEmpty() && marked.containsAll(home);
-        tool(parts, 308, 127, "mark_all", all, () -> markAll(!all), TICK).tip(text("mark_all_tip"))
+        tool(parts, 316, 127, TOOL, "mark_all", all, () -> markAll(!all), TICK).tip(text("mark_all_tip"))
                 .lock(home.isEmpty() ? text("mark_none") : null);
         parts.button("bag", new Area(244, 149, 92, 20), text("bag"), false, () -> {
             does.run(Tool.BAG);
@@ -313,8 +333,12 @@ final class HangarView extends PortPicks {
     };
 
     static MenuParts.Part tool(MenuParts parts, int x, int y, String id, boolean on, Runnable click, Sign sign) {
+        return tool(parts, x, y, 28, id, on, click, sign);
+    }
+
+    static MenuParts.Part tool(MenuParts parts, int x, int y, int wide, String id, boolean on, Runnable click, Sign sign) {
         MenuParts.Part[] self = new MenuParts.Part[1];
-        self[0] = parts.add(id, new Area(x, y, 28, 20), (draw, at, hover) -> {
+        self[0] = parts.add(id, new Area(x, y, wide, 20), (draw, at, hover) -> {
             boolean locked = self[0].locked();
             draw.button(at.x(), at.y(), at.w(), at.h(), on && !locked, hover && !locked);
             sign.paint(draw, at);

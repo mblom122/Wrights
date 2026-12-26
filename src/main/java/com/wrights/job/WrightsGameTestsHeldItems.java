@@ -139,7 +139,7 @@ public final class WrightsGameTestsHeldItems {
         }
 
         int held() {
-            return job.harvestHeld().stream().mapToInt(ItemStack::getCount).sum();
+            return job.allHeld().stream().mapToInt(ItemStack::getCount).sum();
         }
 
         int ground() {
@@ -193,7 +193,7 @@ public final class WrightsGameTestsHeldItems {
                     NeoForge.EVENT_BUS.unregister(fills);
                     site.camp.check(site.held() == 1 && site.dug() == dug, "It holds nothing: " + site.where(site.dug()));
                     site.exact(dug);
-                    says(site, BuildJob.WAIT_FULL);
+                    says(site, BuildJob.WAIT_CHEST_FULL);
                 });
     }
 
@@ -239,7 +239,7 @@ public final class WrightsGameTestsHeldItems {
     @GameTest(template = "test_empty", timeoutTicks = 1800)
     public static void theLastItemIsPutAwayAlsoWhenTheJobWaitedBefore(GameTestHelper helper) {
         lets(helper, 725, VEIN, site -> {
-            site.job.roomFor = List.of(new ItemStack(Items.DIAMOND));
+            site.job.portWaits.put(site.camp.at.pos(), new BuildJob.PortWait(BuildJob.WAIT_CHEST_FULL, List.of(new ItemStack(Items.DIAMOND))));
             site.chest().setItem(3, ItemStack.EMPTY);
         });
     }
@@ -281,7 +281,7 @@ public final class WrightsGameTestsHeldItems {
                 .thenExecute(() -> {
                     site.camp.check(site.held() == 1 && site.dug() == 4, "It dug or lost something: " + site.where(site.dug()));
                     site.exact(4);
-                    says(site, BuildJob.WAIT_FULL);
+                    says(site, BuildJob.WAIT_CHEST_GONE);
                     site.camp.level.setBlockAndUpdate(site.chest, Blocks.CHEST.defaultBlockState());
                     site.camp.port.setSupplyChest(site.chest);
                     site.giveBack();
@@ -386,7 +386,7 @@ public final class WrightsGameTestsHeldItems {
                 .thenExecute(() -> {
                     site.camp.check(gone.getAsBoolean(), "It is loaded again");
                     site.camp.check(site.held() == 1, "It holds something else: " + site.where(4));
-                    says(site, chestAt == 0 ? BuildJob.WAIT_FULL : BuildJob.WAIT_CHUNK);
+                    says(site, chestAt == 0 ? BuildJob.WAIT_CHEST_FULL : BuildJob.WAIT_CHUNK);
                     site.camp.hold(true);
                     site.hold(true);
                     site.camp.player.teleportTo(site.camp.level, home.getX(), home.getY(), home.getZ(), 0, 0);

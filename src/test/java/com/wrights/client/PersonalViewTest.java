@@ -105,7 +105,7 @@ class PersonalViewTest {
 
     private void list() {
         parts.clear();
-        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, false, controller, false, null, false, null, done, one -> PortView.of(one.parts(), done, answer),
+        view.parts(parts, new Port(wrights, bays, 0.84F, true, chest, null, false, controller, false, null, false, null, done, one -> PortView.of(one.parts(), done, answer),
                 new AddWrights.Stock(3, 2, true, false)), false, now, down);
     }
 

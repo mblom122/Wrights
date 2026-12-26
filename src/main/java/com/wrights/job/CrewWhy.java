@@ -122,9 +122,26 @@ final class CrewWhy {
         return new Why(null, Component.translatable(key), null);
     }
 
+    /** What a job says that waits for storage, or null for another kind. */
+    @Nullable
+    static Component waits(int kind) {
+        String id = kind == BuildJob.WAIT_CHUNK ? "chunk" : BuildJob.storageWait(kind);
+        return id == null ? null : Component.translatable("menu.wrights.why_" + id);
+    }
+
     private static Component text(ServerPlayer player, SchematicLibrary library, BuildJob job, Stop stop, List<UUID> who, boolean only, Map<UUID, Place> places) {
         if (stop == Stop.ITEMS) {
             return Component.translatable("menu.wrights.why_items");
+        }
+        Place first = stop == Stop.STORAGE ? places.get(who.get(0)) : null;
+        if (first != null && first.level != null && first.port != null) {
+            BuildJob.PortWait room = job.portWaits.get(first.port);
+            Component storage = room == null ? JobSupply.portProblem(first.level, player, first.port) : waits(room.kind());
+            // Without a chest it says whose port needs one.
+            if (storage != null && com.wrights.logistics.PortStorage.of(first.level, first.port).missing(
+                    com.wrights.storage.ItemSource.linkOf(player)) != com.wrights.logistics.PortStorage.Problem.NO_CHEST) {
+                return storage;
+            }
         }
         if (stop == Stop.WEAK) {
             return CrewRoster.tooWeak(library, job, places.get(who.get(0)).unit);
@@ -139,12 +156,12 @@ final class CrewWhy {
         if (stop == Stop.POWER && (who.size() > 1 || !only && CrewBook.get(player.getServer()).called(player.getUUID(), who.get(0)).isEmpty())) {
             return Component.translatable(stop.key() + (who.size() == 1 ? "_yours" : only ? "_chosen" : "_all"));
         }
-        Component first = name(player, who.get(0), only);
+        Component called = name(player, who.get(0), only);
         if (stop.passes() && who.size() > 1) {
-            return who.size() == 2 ? Component.translatable("message.wrights.crew_waits_two", first, name(player, who.get(1), only))
-                    : Component.translatable("message.wrights.crew_waits_many", first, who.size() - 1);
+            return who.size() == 2 ? Component.translatable("message.wrights.crew_waits_two", called, name(player, who.get(1), only))
+                    : Component.translatable("message.wrights.crew_waits_many", called, who.size() - 1);
         }
-        return Component.translatable(stop == Stop.GEAR ? stop.key() + "_" + job.digMode().id() : stop.key(), first);
+        return Component.translatable(stop == Stop.GEAR ? stop.key() + "_" + job.digMode().id() : stop.key(), called);
     }
 
     private static Component name(ServerPlayer player, UUID wright, boolean chosen) {

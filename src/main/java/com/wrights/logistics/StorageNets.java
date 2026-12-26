@@ -402,6 +402,7 @@ public final class StorageNets {
         StorageLedger ledger = StorageLedger.get(server);
         GlobalPos at = GlobalPos.of(level.dimension(), port.immutable());
         ledger.setBinding(at, null);
+        ledger.setStorage(at, null);
         for (ChestTag chest : ledger.net(NetKey.placed(at)).chests()) {
             if (chest.bound()) {
                 handOver(server, ledger, chest, at);
@@ -452,25 +453,6 @@ public final class StorageNets {
         return StorageLedger.get(level.getServer()).net(NetKey.placed(GlobalPos.of(level.dimension(), port.immutable())));
     }
 
-    /**
-     * The chests that take what the wrights of a placed port bring. A port bound to a Storage chest puts everything
-     * in that chest, whichever port its tag names, and nothing in another chest, also when it is full. A port with
-     * no chest of its own uses its net.
-     */
-    public static StorageNet storesOfPort(ServerLevel level, BlockPos port) {
-        StorageNet net = netOfPort(level, port);
-        BlockPos chest = level.isLoaded(port) && level.getBlockEntity(port) instanceof WrightportBlockEntity entity ? entity.supplyChest() : null;
-        if (chest == null) {
-            return net;
-        }
-        ChestTag tag = tagAt(level, chest);
-        if (tag == null) {
-            // Without a tag it is filled as it is, and not through the net.
-            return level.isLoaded(chest) && ItemAccess.at(level, chest) == null && !ChestSpots.blocked(level, chest) ? net : new StorageNet(net.key(), List.of());
-        }
-        return tag.role() == ChestRole.STORAGE ? new StorageNet(net.key(), List.of(tag)) : net;
-    }
-
     /** The player's personal net, with the chest their job is bound to when its tag names a port. */
     public static StorageNet storesOfPlayer(MinecraftServer server, UUID player, @Nullable ChestTag bound) {
         StorageNet net = netOfPlayer(server, player);
@@ -515,6 +497,7 @@ public final class StorageNets {
             if (ledger.adoptPort(at) && port.supplyChest() != null) {
                 bind(ledger, level, port.supplyChest(), port.owner(), at);
             }
+            ledger.setStorage(at, port.pickedStorage());
             takeIn(server, ledger, level, at, port);
         }
     }
@@ -545,6 +528,25 @@ public final class StorageNets {
         if (chest != null) {
             bind(ledger, level, chest, owner, at);
         }
+    }
+
+    /**
+     * The player picks which storage a port uses. Only its owner may. What its wrights carry between chests now is brought
+     * where it still may go, and else back.
+     *
+     * @return false, with nothing changed, when the port is not theirs or not there
+     */
+    public static boolean pickStorage(ServerPlayer player, BlockPos at, PortStorage.Choice picked) {
+        ServerLevel level = player.serverLevel();
+        if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof WrightportBlockEntity port)
+                || port.owner() != null && !port.owner().equals(player.getUUID())) {
+            return false;
+        }
+        GlobalPos spot = GlobalPos.of(level.dimension(), at.immutable());
+        port.setStorage(picked);
+        StorageLedger.get(level.getServer()).setStorage(spot, picked);
+        HaulPlanner.wake(NetKey.placed(spot));
+        return true;
     }
 
     /** The player's bound chest changed. */

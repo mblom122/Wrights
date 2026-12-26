@@ -84,7 +84,8 @@ public final class BlueprintNetwork {
         // 25: A copy is saved with a name, and a job is sent with the blocks and operations it has used.
         // 26: A wright shows where it is on its way through a portal, and a survey can say that its port is blocked.
         // 27: The label of a Beam Link is sent how many links its network has.
-        PayloadRegistrar registrar = event.registrar("27");
+        // 28: The choice of which storage a port uses is sent both ways, with the reason a job waits for that storage.
+        PayloadRegistrar registrar = event.registrar("28");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);
@@ -187,6 +188,7 @@ public final class BlueprintNetwork {
         change(registrar, BlueprintPayloads.BindSupply.TYPE, BlueprintPayloads.BindSupply.STREAM_CODEC, BlueprintNetwork::bindSupply);
         registrar.playToServer(BlueprintPayloads.VisitSupply.TYPE, BlueprintPayloads.VisitSupply.STREAM_CODEC, BlueprintNetwork::visitSupply);
         change(registrar, BlueprintPayloads.BindPortChest.TYPE, BlueprintPayloads.BindPortChest.STREAM_CODEC, BlueprintNetwork::bindPortChest);
+        change(registrar, PortStorePayloads.Pick.TYPE, PortStorePayloads.Pick.STREAM_CODEC, BlueprintNetwork::pickPortStore);
         change(registrar, BlueprintPayloads.BindDigital.TYPE, BlueprintPayloads.BindDigital.STREAM_CODEC, BlueprintNetwork::bindDigital);
         registrar.playToServer(BlueprintPayloads.DigitalInfoRequest.TYPE, BlueprintPayloads.DigitalInfoRequest.STREAM_CODEC, BlueprintNetwork::digitalInfo);
         change(registrar, BlueprintPayloads.SetAnchor.TYPE, BlueprintPayloads.SetAnchor.STREAM_CODEC, BlueprintNetwork::anchor);
@@ -259,6 +261,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.SupplySync.TYPE, BlueprintPayloads.SupplySync.STREAM_CODEC, BlueprintNetwork::clientSupply);
         registrar.playToClient(GrowerPriceSync.TYPE, GrowerPriceSync.STREAM_CODEC, (payload, context) -> context.enqueueWork(() -> com.wrights.block.GrowerPrice.hear(payload.perTick())));
         registrar.playToClient(PortChestSync.TYPE, PortChestSync.STREAM_CODEC, BlueprintNetwork::clientPortChest);
+        registrar.playToClient(PortStorePayloads.Sync.TYPE, PortStorePayloads.Sync.STREAM_CODEC, BlueprintNetwork::clientPortStore);
         registrar.playToClient(PortEnergySync.TYPE, PortEnergySync.STREAM_CODEC, BlueprintNetwork::clientPortEnergy);
         registrar.playToClient(BlueprintPayloads.DigitalSync.TYPE, BlueprintPayloads.DigitalSync.STREAM_CODEC, BlueprintNetwork::clientDigital);
         registrar.playToClient(BlueprintPayloads.DigitalInfoSync.TYPE, BlueprintPayloads.DigitalInfoSync.STREAM_CODEC, BlueprintNetwork::clientDigitalInfo);
@@ -976,6 +979,15 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> JobManager.bindPortChest(player, payload.port(), payload.chest(), payload.clear()));
     }
 
+    private static void pickPortStore(PortStorePayloads.Pick payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (!com.wrights.logistics.StorageNets.pickStorage(player, payload.port(), payload.choice())) {
+                com.wrights.util.Messages.actionBar(player, "message.wrights.port_chest_owner");
+            }
+        });
+    }
+
     private static void bindDigital(BlueprintPayloads.BindDigital payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> com.wrights.storage.DigitalBinder.bind(player, payload.pos(), payload.clear()));
@@ -1131,6 +1143,13 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.StorageTool.hear(payload.tags()));
+    }
+
+    private static void clientPortStore(PortStorePayloads.Sync payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.WrightsClientState.hearPortStore(payload));
     }
 
     private static void clientPortChest(PortChestSync payload, IPayloadContext context) {

@@ -43,6 +43,8 @@ public final class StorageLedger extends SavedData {
      * number of ports may be bound to the same chest, and it is in the net of each of them.
      */
     private final Map<GlobalPos, GlobalPos> bindings = new LinkedHashMap<>();
+    /** Which storage each placed port uses, where the player picked it. The port keeps it too: this is for when it is not loaded. */
+    private final Map<GlobalPos, PortStorage.Choice> storages = new LinkedHashMap<>();
     private final Map<NetKey, StorageNet> nets = new HashMap<>();
     /** Hauls under way. Saved, because a trip owns the items its wright carries. */
     private final Map<UUID, HaulTrip> trips = new LinkedHashMap<>();
@@ -117,6 +119,14 @@ public final class StorageLedger extends SavedData {
             GlobalPos chest = ChestTag.readPos(bindings.getCompound(i), "chest");
             if (port != null && chest != null) {
                 ledger.bindings.put(port, chest);
+            }
+        }
+        ListTag storages = tag.getList("storages", Tag.TAG_COMPOUND);
+        for (int i = 0; i < storages.size(); i++) {
+            GlobalPos port = ChestTag.readPos(storages.getCompound(i), "port");
+            PortStorage.Choice picked = PortStorage.Choice.byId(storages.getCompound(i).getString("storage"));
+            if (port != null && picked != null) {
+                ledger.storages.put(port, picked);
             }
         }
         ListTag waiting = tag.getList("held", Tag.TAG_COMPOUND);
@@ -206,6 +216,14 @@ public final class StorageLedger extends SavedData {
             left.add(entry);
         }
         tag.put("portless", left);
+        ListTag picks = new ListTag();
+        storages.forEach((port, picked) -> {
+            CompoundTag entry = new CompoundTag();
+            ChestTag.writePos(entry, "port", port);
+            entry.putString("storage", picked.id());
+            picks.add(entry);
+        });
+        tag.put("storages", picks);
         ListTag bound = new ListTag();
         bindings.forEach((port, chest) -> {
             CompoundTag entry = new CompoundTag();
@@ -313,6 +331,24 @@ public final class StorageLedger extends SavedData {
     public void setBinding(GlobalPos port, @Nullable GlobalPos chest) {
         GlobalPos old = chest == null ? bindings.remove(port) : bindings.put(port, chest);
         if (!java.util.Objects.equals(old, chest)) {
+            changed();
+        }
+    }
+
+    /** The chest that port is bound to, or null. */
+    @Nullable
+    public GlobalPos binding(GlobalPos port) {
+        return bindings.get(port);
+    }
+
+    /** Which storage that port uses, also while it is not loaded. */
+    public PortStorage.Choice storage(GlobalPos port) {
+        return PortStorage.Choice.of(storages.get(port), bindings.containsKey(port));
+    }
+
+    /** Notes what the player picked for that port. Null when they picked nothing, or the port is gone. */
+    public void setStorage(GlobalPos port, @Nullable PortStorage.Choice picked) {
+        if ((picked == null ? storages.remove(port) : storages.put(port, picked)) != picked) {
             changed();
         }
     }

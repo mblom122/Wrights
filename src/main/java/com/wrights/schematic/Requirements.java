@@ -131,6 +131,7 @@ public final class Requirements {
      * Who would take this job. Your slots and bound chest only feed personal wrights; a placed port spends
      * its own chest and the digital store. With no wright in reach yet the crew counts as personal.
      */
+    /** @param ports a placed port that may use the digital store */
     private record Crew(boolean personal, boolean ports, List<ItemAccess> portChests) {
     }
 
@@ -151,7 +152,7 @@ public final class Requirements {
                 personal = true;
                 continue;
             }
-            ports = true;
+            ports |= com.wrights.logistics.PortStorage.of(level, unit.homePort()).digital();
             if (!seen.add(unit.homePort())) {
                 continue;
             }

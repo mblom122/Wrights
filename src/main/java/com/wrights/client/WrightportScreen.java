@@ -16,11 +16,15 @@ import com.wrights.drone.Swarm;
 import com.wrights.hangar.HangarLayout;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.WrightportMenu;
+import com.wrights.logistics.PortStorage.Choice;
+import com.wrights.logistics.PortStorage.Look;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.PortStorePayloads;
 import com.wrights.research.Research;
 /** The Wright Hangar of a placed wrightport. What is on it is listed by {@link HangarView}; this tells it what there is, and does what is clicked. */
 public class WrightportScreen extends PortScreen<WrightportMenu> {
     private final HangarView view = new HangarView(this);
+    private Look store = Look.UNKNOWN;
     private boolean energyKnown;
     private int energyStored;
     private int energyCapacity;
@@ -50,6 +54,12 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
     @Override
     protected Hangar home() {
         return Hangar.placed(minecraft.player.getUUID(), minecraft.level.dimension(), menu.pos());
+    }
+
+    void hear(PortStorePayloads.Sync said) {
+        if (said.menu() == menu.containerId) {
+            store = said.look();
+        }
     }
 
     private boolean mine() {
@@ -89,7 +99,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         Swarm swarm = swarm();
         List<HangarView.Wright> wrights = PortStock.wrights(swarm, home());
         parts.add("window", MenuLayout.WINDOW, (draw, at, hover) -> MenuFrame.window(draw, Component.translatable("screen.wrights.port_hangar")));
-        view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), PortChestLine.of(chest(), menu.pos()),
+        view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), PortChestLine.of(chest(), menu.pos()), store,
                 WrightportBounds.showing(menu.pos()), com.wrights.item.ControllerItem.isHeld(minecraft.player), StorageTool.allowed(),
                 StorageTool.lockedWhy(), true, message(),
                 node -> Research.has(minecraft.player, node), PortStock::upgrade, PortStock.now()));
@@ -110,6 +120,11 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
     }
 
     // ------------------------------------------------------------------ what is done
+
+    @Override
+    public void store(Choice choice) {
+        PacketDistributor.sendToServer(new PortStorePayloads.Pick(menu.pos(), choice));
+    }
 
     @Override
     public void add(int count, boolean order) {

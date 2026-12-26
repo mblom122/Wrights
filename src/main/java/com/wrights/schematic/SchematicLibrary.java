@@ -392,11 +392,25 @@ public final class SchematicLibrary extends SavedData {
 
     /** The job is over: what it still holds is kept for its owner. Every job that ends comes by here. */
     public void keepHeld(BuildJob job) {
+        job.takePortHeld().forEach((port, stacks) -> keepAtPort(job, port, stacks));
         if (!job.harvestHeld().isEmpty()) {
             heldBack.add(job.owner(), job.harvestHeld());
             job.harvestHeld().clear();
             setDirty();
         }
+    }
+
+    /** What a port has no room for waits at the port, where its wrights or its owner take it. Without the port it is kept for the owner. */
+    private void keepAtPort(BuildJob job, net.minecraft.core.BlockPos port, List<net.minecraft.world.item.ItemStack> stacks) {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var level = server == null ? null : server.getLevel(job.dimension());
+        if (level != null && level.isLoaded(port) && level.getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity) {
+            var ledger = com.wrights.logistics.StorageLedger.get(server);
+            stacks.forEach(stack -> ledger.hold(net.minecraft.core.GlobalPos.of(level.dimension(), port), stack));
+        } else {
+            heldBack.add(job.owner(), stacks);
+        }
+        setDirty();
     }
 
     /** Something for a player who cannot take it now. */

@@ -192,7 +192,7 @@ public final class WrightsGameTestsSharedChest {
         }
 
         int held() {
-            return jobs.stream().flatMap(job -> job.harvestHeld().stream()).mapToInt(ItemStack::getCount).sum();
+            return jobs.stream().flatMap(job -> job.allHeld().stream()).mapToInt(ItemStack::getCount).sum();
         }
 
         String where() {
@@ -321,11 +321,11 @@ public final class WrightsGameTestsSharedChest {
             int inside = site.chest().countItem(Items.COBBLESTONE);
             site.check(inside - 60 == site.dug() && site.bag() == 0 && site.held() == 0 && site.ground() == 0, "Items went astray: " + site.where());
             site.check(((Container) site.level.getBlockEntity(beside)).isEmpty(), "A bound port used another chest");
-            if (full[0] < 0 && site.jobs.stream().allMatch(job -> job.waitKind() == BuildJob.WAIT_FULL)) {
+            if (full[0] < 0 && site.jobs.stream().allMatch(job -> job.waitKind() == BuildJob.WAIT_CHEST_FULL)) {
                 site.check(inside == 64, "Full with room left: " + site.where());
                 full[0] = helper.getTick();
             } else if (full[0] >= 0 && helper.getTick() == full[0] + 100) {
-                site.check(inside == 64 && site.jobs.stream().allMatch(job -> job.waitKind() == BuildJob.WAIT_FULL), "They do not wait: " + site.where());
+                site.check(inside == 64 && site.jobs.stream().allMatch(job -> job.waitKind() == BuildJob.WAIT_CHEST_FULL), "They do not wait: " + site.where());
                 site.chest().setItem(0, ItemStack.EMPTY);
             } else if (site.done()) {
                 site.check(full[0] >= 0 && site.dug() == 3 * STONES, "Not all was dug: " + site.where());
@@ -361,11 +361,11 @@ public final class WrightsGameTestsSharedChest {
             } else if (helper.getTick() == gone[0] + 200) {
                 for (int i = 0; i < 3; i++) {
                     site.check(BoundChest.ofPort(site.level, site.ports.get(i).getBlockPos()).state() == BoundChest.State.GONE, "Port " + i + " does not say its chest is gone");
-                    // Full, for a job that still has its wright. One whose wright went home says that the port needs a chest.
+                    // Its page tells it, also when the wright went home.
                     BuildJob job = site.jobs.get(i);
                     var text = CrewRoster.waitingText(site.player, SchematicLibrary.get(site.level.getServer()), job);
                     String says = text == null ? "" : text.getString();
-                    site.check(job.waitKind() == BuildJob.WAIT_FULL || says.contains("chest"),
+                    site.check(job.waitKind() == BuildJob.WAIT_CHEST_GONE || says.contains("chest"),
                             "Job " + i + " does not say why it waits: \"" + says + "\", waits " + job.waitKind() + ", queued " + job.queued() + ", crew " + job.hasCrew());
                 }
                 site.level.setBlockAndUpdate(site.chest, Blocks.CHEST.defaultBlockState());
@@ -504,6 +504,8 @@ public final class WrightsGameTestsSharedChest {
         var site = new Site(helper, 12, 2, false);
         site.bind(0, site.chest);
         site.bind(1, site.chest);
+        // Bound to a chest, a port carries nothing between others unless the player wants it to.
+        site.check(StorageNets.pickStorage(site.player, site.ports.get(1).getBlockPos(), com.wrights.logistics.PortStorage.Choice.ALL), "Not picked");
         BlockPos dump = site.chest.east(4);
         site.level.setBlockAndUpdate(dump, Blocks.CHEST.defaultBlockState());
         var full = (Container) site.level.getBlockEntity(dump);

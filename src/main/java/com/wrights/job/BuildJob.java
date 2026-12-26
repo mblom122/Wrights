@@ -726,10 +726,20 @@ public final class BuildJob {
     private int harvested;
     /** What a job has dug and found no room for yet. */
     private final List<ItemStack> harvestHeld = new ArrayList<>();
-    /** Not saved: what the block it waits to dig may give, and the port of the wright that would dig it. */
-    List<ItemStack> roomFor = List.of();
-    @org.jetbrains.annotations.Nullable
-    BlockPos roomPort;
+    /**
+     * The same from the wrights of ports that may not use the player's inventory: each port keeps its own, and stores it
+     * where that port may.
+     */
+    private final java.util.Map<BlockPos, List<ItemStack>> portHeld = new java.util.LinkedHashMap<>();
+
+    /** What a port has no room for: one of the kinds from {@link #storageWait}, and what the next block may give. */
+    record PortWait(int kind, List<ItemStack> need) {
+    }
+
+    /** Not saved: the ports whose wrights have to wait for room. Null stands for the player's own port. */
+    final java.util.Map<BlockPos, PortWait> portWaits = new java.util.HashMap<>();
+    /** Not saved: all work is done, and only what the job holds is still to be stored. */
+    boolean onlyHeld;
     /** The boxes a harvest looks after, each with its lowest corner first. */
     private final List<int[]> harvestAreas = new ArrayList<>();
     /** Server tick of the next look. Not saved, so a harvest looks as soon as the world is open again. */
@@ -762,6 +772,34 @@ public final class BuildJob {
 
     public List<ItemStack> harvestHeld() {
         return harvestHeld;
+    }
+
+    /** What it holds for each port that may not use the player's inventory. */
+    java.util.Map<BlockPos, List<ItemStack>> portHeld() {
+        return portHeld;
+    }
+
+    void hold(BlockPos port, ItemStack stack) {
+        portHeld.computeIfAbsent(port.immutable(), key -> new ArrayList<>()).add(stack);
+    }
+
+    /** Takes what it holds for the ports, to store it. */
+    public java.util.Map<BlockPos, List<ItemStack>> takePortHeld() {
+        java.util.Map<BlockPos, List<ItemStack>> all = new java.util.LinkedHashMap<>(portHeld);
+        portHeld.clear();
+        return all;
+    }
+
+    /** Whether it holds anything that found no room. */
+    public boolean holds() {
+        return !harvestHeld.isEmpty() || !portHeld.isEmpty();
+    }
+
+    /** Everything it holds, for whichever port. */
+    public List<ItemStack> allHeld() {
+        List<ItemStack> all = new ArrayList<>(harvestHeld);
+        portHeld.values().forEach(all::addAll);
+        return all;
     }
 
     List<int[]> harvestAreas() {
@@ -1117,6 +1155,39 @@ public final class BuildJob {
     public static final int WAIT_NET_FULL = 9;
     /** There is only the linked network to put it in, and that is off. */
     public static final int WAIT_NET_OFF = 10;
+    /** No chest is bound to the port, and it may use nothing else. */
+    public static final int WAIT_NO_CHEST = 11;
+    /** The port's chest is not there any more. */
+    public static final int WAIT_CHEST_GONE = 12;
+    /** The port's chest is out of reach, or something keeps it shut. */
+    public static final int WAIT_CHEST_SHUT = 13;
+    /** The port may only use its chest, and it is full. */
+    public static final int WAIT_CHEST_FULL = 14;
+    /** The rules of the port's chest do not let the items in. */
+    public static final int WAIT_CHEST_REFUSES = 15;
+    /** The port may only use digital storage, and none is linked. */
+    public static final int WAIT_NO_NETWORK = 16;
+    /** The port is set to use no storage. */
+    public static final int WAIT_NO_STORAGE = 17;
+    private static final int WAIT_LAST = WAIT_NO_STORAGE;
+
+    /** What the texts for a job that waits for storage end with, or null when it waits for something else. */
+    @org.jetbrains.annotations.Nullable
+    public static String storageWait(int kind) {
+        return switch (kind) {
+            case WAIT_FULL -> "full";
+            case WAIT_NET_FULL -> "net_full";
+            case WAIT_NET_OFF -> "net_off";
+            case WAIT_NO_CHEST -> "no_chest";
+            case WAIT_CHEST_GONE -> "chest_gone";
+            case WAIT_CHEST_SHUT -> "chest_shut";
+            case WAIT_CHEST_FULL -> "chest_full";
+            case WAIT_CHEST_REFUSES -> "chest_refuses";
+            case WAIT_NO_NETWORK -> "no_network";
+            case WAIT_NO_STORAGE -> "no_storage";
+            default -> null;
+        };
+    }
 
     private boolean paused;
     private int hold = HOLD_NONE;
@@ -1800,6 +1871,16 @@ public final class BuildJob {
         if (registries != null && !harvestHeld.isEmpty()) {
             tag.put("harvestHeld", com.wrights.schematic.HeldBack.save(harvestHeld, registries));
         }
+        if (registries != null && !portHeld.isEmpty()) {
+            net.minecraft.nbt.ListTag ports = new net.minecraft.nbt.ListTag();
+            portHeld.forEach((port, stacks) -> {
+                CompoundTag entry = new CompoundTag();
+                entry.put("port", NbtUtils.writeBlockPos(port));
+                entry.put("items", com.wrights.schematic.HeldBack.save(stacks, registries));
+                ports.add(entry);
+            });
+            tag.put("portHeld", ports);
+        }
         if (mining) {
             tag.putBoolean("mining", true);
             tag.putBoolean("mineAny", mineAny);
@@ -2057,6 +2138,12 @@ public final class BuildJob {
         if (registries != null) {
             job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(tag.getList("harvestHeld", Tag.TAG_COMPOUND), registries));
         }
+        for (Tag each : registries == null ? new net.minecraft.nbt.ListTag() : tag.getList("portHeld", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) each;
+            NbtUtils.readBlockPos(entry, "port").ifPresentOrElse(
+                    port -> com.wrights.schematic.HeldBack.load(entry.getList("items", Tag.TAG_COMPOUND), registries).forEach(stack -> job.hold(port, stack)),
+                    () -> job.harvestHeld.addAll(com.wrights.schematic.HeldBack.load(entry.getList("items", Tag.TAG_COMPOUND), registries)));
+        }
         if (registries != null && tag.contains("mineTool")) {
             job.mineTool = ItemStack.parseOptional(registries, tag.getCompound("mineTool"));
         }
@@ -2123,7 +2210,7 @@ public final class BuildJob {
         job.paused = tag.getBoolean("paused");
         job.hold = tag.getInt("hold");
         int waitKind = tag.getInt("waitKind");
-        if (waitKind >= WAIT_NONE && waitKind <= WAIT_GROW) {
+        if (waitKind >= WAIT_NONE && waitKind <= WAIT_LAST) {
             job.waitKind = waitKind;
         }
         if (tag.contains("holdPort")) {
@@ -2292,6 +2379,14 @@ public final class BuildJob {
         public int charging;
         /** It charges only because something stands above its port. Not saved: worked out again. */
         boolean blocked;
+        /** Its port has nowhere to put what it digs, so it stays at home. Not saved. */
+        public boolean noRoom;
+
+        /** It stays at home until its port has power or room, and others do its work meanwhile. */
+        public boolean staysHome() {
+            return charging > 0 || noRoom;
+        }
+
         /** This tick the only work left is a block another wright has to place first. Not saved. */
         public boolean waitingOnOthers;
         /** Home because every block it can reach needs an item its supply does not have. Not saved. */

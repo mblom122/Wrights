@@ -109,7 +109,7 @@ public final class HandSlices {
         for (int n = 0; n < job.hands().size(); n++) {
             BuildJob.Hand receiver = null;
             for (BuildJob.Hand hand : job.hands()) {
-                if (hand.charging > 0) {
+                if (hand.staysHome()) {
                     continue;
                 }
                 if (!anyOpen(level, schematic, job, hand)) {

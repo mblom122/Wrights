@@ -266,7 +266,13 @@ public final class HarvestJobs {
 
     /** Where digging sends its finds. What there is no room for stays with the job, which then waits. */
     static void store(ServerLevel level, ServerPlayer player, BuildJob job, @Nullable BuildJob.Hand hand, List<ItemStack> stacks) {
+        boolean bag = JobSupply.mayUseBag(level, hand);
         for (ItemStack left : JobSupply.storeReturns(level, player, job, hand, stacks)) {
+            if (!bag) {
+                job.hold(hand.homePort, left);
+                SchematicLibrary.get(level.getServer()).setDirty();
+                continue;
+            }
             // The bag of a player on the death screen is thrown away.
             ItemStack rest = player.isAlive() ? SafeGive.give(player, left) : left.copy();
             if (!rest.isEmpty()) {

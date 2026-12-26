@@ -145,6 +145,21 @@ public final class OreOrder {
         this.why = why;
     }
 
+    /** The storage of the port is what it waits for. @param kind one of those from {@link com.wrights.job.BuildJob#storageWait} */
+    void sayStorage(int kind) {
+        switch (kind) {
+            case com.wrights.job.BuildJob.WAIT_NO_CHEST -> say(State.NO_CHEST);
+            case com.wrights.job.BuildJob.WAIT_FULL, com.wrights.job.BuildJob.WAIT_CHEST_FULL -> say(State.FULL);
+            case com.wrights.job.BuildJob.WAIT_NET_FULL -> say(State.NET_FULL);
+            case com.wrights.job.BuildJob.WAIT_NET_OFF -> say(State.NET_OFF);
+            default -> {
+                String id = com.wrights.job.BuildJob.storageWait(kind);
+                say(id == null ? State.NOT_LOADED : State.NO_CHEST);
+                why = id == null ? null : Component.translatable("menu.wrights.why_" + id);
+            }
+        }
+    }
+
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.put("port", GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, port).getOrThrow());

@@ -247,7 +247,7 @@ public final class WrightsGameTestsFullBag {
     public static void whatAnUndoPaysBackFallsAtTheFeet(GameTestHelper helper) {
         bags(helper, (player, free) -> {
             fill(player, free);
-            JobSupply.giveBack(helper.getLevel(), player, job(helper, player), Items.STONE);
+            JobSupply.giveBack(helper.getLevel(), player, job(helper, player), null, Items.STONE);
             Predicate<ItemStack> kind = stack -> stack.is(Items.STONE);
             helper.assertTrue(bag(player, kind) == free && dropped(player, kind) == 1 - free,
                     where(player, free) + bag(player, kind) + " in the bag, " + dropped(player, kind) + " on the ground");

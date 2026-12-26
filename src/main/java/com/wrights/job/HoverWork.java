@@ -301,7 +301,7 @@ public final class HoverWork {
                 continue;
             }
             if (!JobManager.removeOne(level, player, library, job, hand, pos, refund, false)) {
-                return Result.MISSING_ORIGINAL;
+                return hand != null && job.portWaits.containsKey(hand.homePort) ? Result.FULL : Result.MISSING_ORIGINAL;
             }
             removed++;
         }
@@ -316,6 +316,8 @@ public final class HoverWork {
     public enum Result {
         DONE,
         CHUNK,
-        MISSING_ORIGINAL
+        MISSING_ORIGINAL,
+        /** The port of the wright has nowhere to put what comes back. */
+        FULL
     }
 }

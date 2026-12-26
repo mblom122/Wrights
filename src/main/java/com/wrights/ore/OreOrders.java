@@ -156,7 +156,7 @@ public final class OreOrders extends SavedData {
             return;
         }
         int now = owner.getServer().getTickCount();
-        if (JobSupply.networkOff(level, owner)) {
+        if (com.wrights.logistics.PortStorage.of(level, at).digital() && JobSupply.networkOff(level, owner)) {
             order.settled = now + SETTLE_TICKS;
         }
         if (order.settled > now && order.settled <= now + SETTLE_TICKS) {
@@ -166,7 +166,7 @@ public final class OreOrders extends SavedData {
                 // One that holds something it dug keeps it until there is room.
                 order.jobs.keySet().removeIf(id -> {
                     BuildJob job = library.job(id).orElse(null);
-                    if (job != null && !job.finished() && !job.harvestHeld().isEmpty()) {
+                    if (job != null && !job.finished() && job.holds()) {
                         return false;
                     }
                     if (job != null && !job.finished()) {
@@ -208,7 +208,7 @@ public final class OreOrders extends SavedData {
         List<BuildJob> jobs = new ArrayList<>();
         for (var each : List.copyOf(order.jobs.entrySet())) {
             BuildJob job = library.job(each.getKey()).orElse(null);
-            if (job != null && !job.finished() && job.harvestHeld().isEmpty()
+            if (job != null && !job.finished() && !job.holds()
                     && (!lacking.contains(each.getValue()) || !OreStock.room(owner, level, order.port().pos(), each.getValue(), order.mode()))) {
                 JobManager.stop(owner, job);
                 // It was not given the time to show what it brings.
@@ -233,16 +233,15 @@ public final class OreOrders extends SavedData {
             int power = needs(owner, port, order);
             BuildJob first = jobs.stream().filter(job -> !job.paused()).findFirst().orElseThrow();
             switch (first.waitKind()) {
-                case BuildJob.WAIT_FULL -> order.say(State.FULL);
-                case BuildJob.WAIT_NET_FULL -> order.say(State.NET_FULL);
-                case BuildJob.WAIT_NET_OFF -> order.say(State.NET_OFF);
                 case BuildJob.WAIT_ENERGY -> order.say(State.NO_POWER, "", power);
                 case BuildJob.WAIT_CHUNK -> order.say(State.NOT_LOADED);
                 case BuildJob.WAIT_ADVENTURE -> order.say(State.ADVENTURE);
                 case BuildJob.WAIT_CREDITS -> order.sayJob(net.minecraft.network.chat.Component.translatable("menu.wrights.why_credits"));
                 // A wright without power is not sent, so the job itself may not know.
                 default -> {
-                    if (port.energyStorage().canPay(power)) {
+                    if (BuildJob.storageWait(first.waitKind()) != null) {
+                        order.sayStorage(first.waitKind());
+                    } else if (port.energyStorage().canPay(power)) {
                         order.sayJob(com.wrights.job.CrewRoster.waitingText(owner, library, first));
                     } else {
                         order.say(State.NO_POWER, "", power);
@@ -264,7 +263,7 @@ public final class OreOrders extends SavedData {
     private void next(ServerPlayer owner, ServerLevel level, WrightportBlockEntity port, OreOrder order, Set<String> lacking) {
         MinecraftServer server = owner.getServer();
         if (!OreStock.has(owner, level, port.getBlockPos())) {
-            order.say(State.NO_CHEST);
+            order.sayStorage(OreStock.refusal(owner, level, port.getBlockPos(), lacking.iterator().next(), order.mode()));
             return;
         }
         int power = needs(owner, port, order);
@@ -283,7 +282,7 @@ public final class OreOrders extends SavedData {
         }
         kinds.removeIf(kind -> !OreStock.room(owner, level, port.getBlockPos(), kind, order.mode()));
         if (kinds.isEmpty()) {
-            order.say(OreStock.linked(owner) ? State.NET_FULL : State.FULL);
+            order.sayStorage(OreStock.refusal(owner, level, port.getBlockPos(), lacking.iterator().next(), order.mode()));
             return;
         }
         Collections.rotate(kinds, -order.turn);

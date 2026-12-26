@@ -332,7 +332,7 @@ public final class WrightsGameTests {
         job.setSupply(supplies, level.dimension());
         var entry = new Schematic.Entry((short) 0, (short) 0, (short) 0, Blocks.GLASS.defaultBlockState(), false);
         var first = CellPlacement.placeOne(level, player, job, target, entry, true, hand);
-        helper.assertTrue(first == JobManager.PlaceResult.FULL && job.waitKind() == BuildJob.WAIT_FULL, "It did not wait: " + first);
+        helper.assertTrue(first == JobManager.PlaceResult.FULL && job.waitKind() == BuildJob.WAIT_CHEST_FULL, "It did not wait: " + first);
         helper.assertTrue(level.getBlockState(target).is(Blocks.DIRT) && chest.countItem(Items.GLASS) == 2 && port.energyStored() == 1000, "Something was paid or changed");
         chest.setItem(1, ItemStack.EMPTY);
         var second = CellPlacement.placeOne(level, player, job, target, entry, true, hand);

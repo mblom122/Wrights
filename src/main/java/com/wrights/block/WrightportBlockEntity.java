@@ -68,6 +68,9 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     private String label = "";
     /** Container this port's wrights may pull from. It has to stay inside the port boundary. */
     private BlockPos supplyChest;
+    /** Which storage the player picked for this port, or null when they picked nothing. */
+    @org.jetbrains.annotations.Nullable
+    private com.wrights.logistics.PortStorage.Choice storage;
 
     public WrightportBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WRIGHTPORT.get(), pos, state);
@@ -206,6 +209,23 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
 
     public void setSupplyChest(BlockPos pos) {
         this.supplyChest = pos == null ? null : pos.immutable();
+        setChanged();
+        sync();
+    }
+
+    /** Which storage this port uses: what the player picked, else its chest alone when it is bound to one, else everything. */
+    public com.wrights.logistics.PortStorage.Choice storage() {
+        return com.wrights.logistics.PortStorage.Choice.of(storage, supplyChest != null);
+    }
+
+    /** What the player picked, which stays when a chest is bound or let go. Null when they picked nothing. */
+    @org.jetbrains.annotations.Nullable
+    public com.wrights.logistics.PortStorage.Choice pickedStorage() {
+        return storage;
+    }
+
+    public void setStorage(@org.jetbrains.annotations.Nullable com.wrights.logistics.PortStorage.Choice picked) {
+        storage = picked;
         setChanged();
         sync();
     }
@@ -464,6 +484,9 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         if (supplyChest != null) {
             tag.put("SupplyChest", NbtUtils.writeBlockPos(supplyChest));
         }
+        if (storage != null) {
+            tag.putString("Storage", storage.id());
+        }
         energy.save(tag);
         tag.putInt("PortLayout", UPGRADE_LAYOUT);
         CompoundTag held = new CompoundTag();
@@ -495,6 +518,7 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
         ownerName = owner == null ? "" : tag.getString("OwnerName");
         label = tag.contains("Label") ? cleanLabel(tag.getString("Label")) : "";
         supplyChest = tag.contains("SupplyChest") ? NbtUtils.readBlockPos(tag, "SupplyChest").orElse(null) : null;
+        storage = com.wrights.logistics.PortStorage.Choice.byId(tag.getString("Storage"));
         net.minecraft.core.NonNullList<ItemStack> held = net.minecraft.core.NonNullList.withSize(modules.getContainerSize(), ItemStack.EMPTY);
         if (tag.contains("Modules", Tag.TAG_COMPOUND)) {
             net.minecraft.world.ContainerHelper.loadAllItems(tag.getCompound("Modules"), held, registries);

@@ -753,7 +753,11 @@ public final class WrightsGameTestsOrders {
                 camp.check(com.wrights.storage.DigitalNetworks.insert(camp.player, camp.level, link, new ItemStack(Items.RAW_IRON, 30)) == 30, "It does not take iron");
             }
             helper.runAfterDelay(20, () -> {
+                camp.check(stock(camp, camp.at.pos()) == 10, "Only the bound chest counts, and the stock is " + stock(camp, camp.at.pos()));
+                camp.port.setStorage(com.wrights.logistics.PortStorage.Choice.ALL);
                 camp.check(stock(camp, camp.at.pos()) == (link == null ? 10 : 40), "Stock " + stock(camp, camp.at.pos()));
+                camp.port.setStorage(com.wrights.logistics.PortStorage.Choice.DIGITAL);
+                camp.check(stock(camp, camp.at.pos()) == (link == null ? 0 : 30), "Stock in the network " + stock(camp, camp.at.pos()));
                 over(camp);
                 helper.succeed();
             });

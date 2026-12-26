@@ -217,6 +217,10 @@ public final class HaulFleet {
     private static boolean pickUp(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
         ChestTag source = ledger.tag(trip.source());
         ChestTag target = ledger.tag(trip.target());
+        if (source != null && !PortStorage.mayUse(ledger, trip.port(), source) || target != null && !PortStorage.mayUse(ledger, trip.port(), target)) {
+            // The player has picked another storage for the port since. Nothing is taken.
+            return false;
+        }
         if (HeldCargo.from(trip)) {
             return pickUpHeld(server, ledger, level, port, trip, target);
         }
@@ -388,7 +392,8 @@ public final class HaulFleet {
             }
             return;
         }
-        if (!pos.dimension().equals(level.dimension()) || !ChestSpots.loaded(level, pos.pos())) {
+        if (!pos.dimension().equals(level.dimension()) || !ChestSpots.loaded(level, pos.pos())
+                || asTarget && !PortStorage.mayUse(ledger, trip.port(), chest)) {
             return;
         }
         ItemAccess access = ItemAccess.at(level, pos.pos());

@@ -28,9 +28,10 @@ import com.wrights.drone.WrightTier;
 import com.wrights.job.DropRoom;
 import com.wrights.job.JobSupply;
 import com.wrights.logistics.ItemAccess;
+import com.wrights.logistics.NetStock;
+import com.wrights.logistics.PortStorage;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
-import com.wrights.storage.ItemSource;
 
 /**
  * How much of a kind of ore a port has: the ore blocks, what they drop, and the ingots and gems of the same name. Nine
@@ -89,7 +90,7 @@ public final class OreStock {
 
     static long ninths(ServerPlayer owner, ServerLevel level, BlockPos port, String kind) {
         ItemAccess chests = JobSupply.portStock(level, port);
-        DigitalLink link = link(owner);
+        DigitalLink link = link(owner, level, port);
         long ninths = 0;
         for (var item : items(level, kind).entrySet()) {
             long many = (chests == null ? 0 : chests.count(item.getKey())) + (link == null ? 0 : DigitalNetworks.count(level, link, item.getKey()));
@@ -127,35 +128,33 @@ public final class OreStock {
 
     /** Whether that port has anywhere to put ore. */
     static boolean has(ServerPlayer owner, ServerLevel level, BlockPos port) {
-        return JobSupply.portStock(level, port) != null || link(owner) != null;
+        return JobSupply.portSupplyReady(level, owner, port);
     }
 
     /** Whether there is room for more of that kind there, in the chests or in the digital storage. */
     static boolean room(ServerPlayer owner, ServerLevel level, BlockPos port, String kind, DigMode mode) {
-        DigitalLink link = link(owner);
+        DigitalLink link = link(owner, level, port);
         return chestRoom(level, port, kind, mode) || link != null
                 && drops(level, kind, mode).stream().allMatch(item -> DropRoom.networkRoom(owner, level, link, new ItemStack(item)) > 0);
     }
 
-    /** Whether the owner has a digital storage linked. */
-    static boolean linked(ServerPlayer owner) {
-        return link(owner) != null;
+    /** What is wrong with the storage of that port, for ore that finds no room in it: see {@link BuildJob#storageWait}. */
+    static int refusal(ServerPlayer owner, ServerLevel level, BlockPos port, String kind, DigMode mode) {
+        PortStorage storage = PortStorage.of(level, port);
+        return DropRoom.kind(storage.refusal(storage.link(owner), drops(level, kind, mode).stream().map(ItemStack::new).toList()));
     }
 
-    /** Whether the port's chests have an empty slot, or room beside what they hold of everything that kind drops. */
+    /** Whether the port's chests have room for each thing that kind drops. */
     static boolean chestRoom(ServerLevel level, BlockPos port, String kind, DigMode mode) {
-        ItemAccess chests = JobSupply.portStore(level, port);
-        return chests != null && (chests.hasEmptySlot() || drops(level, kind, mode).stream().allMatch(item -> fits(chests, item)));
-    }
-
-    private static boolean fits(ItemAccess chests, Item item) {
-        for (int slot = 0; slot < chests.slots(); slot++) {
-            ItemStack stack = chests.stack(slot);
-            if (stack.is(item) && stack.getCount() < chests.limit(slot, stack)) {
-                return true;
+        PortStorage.Stores stores = PortStorage.of(level, port).stores();
+        return drops(level, kind, mode).stream().allMatch(item -> {
+            List<ItemStack> need = List.of(new ItemStack(item));
+            NetStock.pour(level.getServer(), stores.net(), need);
+            if (stores.plain() != null) {
+                NetStock.pour(stores.plain(), stack -> true, need);
             }
-        }
-        return false;
+            return need.getFirst().isEmpty();
+        });
     }
 
     private static Set<Item> drops(ServerLevel level, String kind, DigMode mode) {
@@ -171,8 +170,8 @@ public final class OreStock {
     }
 
     @Nullable
-    private static DigitalLink link(ServerPlayer owner) {
-        DigitalLink link = ItemSource.linkOf(owner);
-        return link != null && link.bound() ? link : null;
+    private static DigitalLink link(ServerPlayer owner, ServerLevel level, BlockPos port) {
+        DigitalLink link = PortStorage.of(level, port).link(owner);
+        return link.bound() ? link : null;
     }
 }

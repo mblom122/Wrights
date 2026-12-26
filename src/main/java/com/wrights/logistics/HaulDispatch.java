@@ -43,12 +43,15 @@ public interface HaulDispatch {
         @Override
         public List<NetKey> ports(StorageLedger ledger) {
             // Only placed ports haul. A personal net has no wrights standing by it.
-            return ledger.netKeys().stream().filter(NetKey::isPlaced).toList();
+            java.util.Set<NetKey> nets = new java.util.LinkedHashSet<>(ledger.netKeys());
+            // A port without chests may still have something waiting for its digital storage.
+            ledger.heldPorts().forEach(port -> nets.add(NetKey.placed(port)));
+            return nets.stream().filter(NetKey::isPlaced).toList();
         }
 
         @Override
         public StorageNet together(StorageLedger ledger, NetKey net) {
-            return ledger.net(net);
+            return PortStorage.hauls(ledger, ledger.net(net));
         }
 
         @Override

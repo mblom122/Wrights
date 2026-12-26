@@ -304,6 +304,8 @@ public final class WrightsGameTestsModuleStore {
         research(helper, player);
         Scene scene = scene(helper, player, false);
         scene.chest.setItem(0, fortune(3, 4));
+        // With only the bound chest the network would not count.
+        scene.port.setStorage(com.wrights.logistics.PortStorage.Choice.ALL);
         DigitalLink link = WrightsGameTestsDigitalSeen.network(helper, player);
         helper.setBlock(new BlockPos(2, 1, 1), Blocks.AIR);
         boolean[] filled = new boolean[1];

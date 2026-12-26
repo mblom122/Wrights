@@ -94,7 +94,7 @@ final class DigStands {
 
     private static boolean takenFromAnotherStop(BuildJob job, BuildJob.Hand hand, BlockPos pos) {
         for (BuildJob.Hand other : job.hands()) {
-            if (other != hand && other.digStand != null && other.entityId != null && !other.idle && other.charging <= 0
+            if (other != hand && other.digStand != null && other.entityId != null && !other.idle && !other.staysHome()
                     && other.digStand.distSqr(pos) <= reach(other)) {
                 return true;
             }
