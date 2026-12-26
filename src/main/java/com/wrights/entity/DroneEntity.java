@@ -302,8 +302,8 @@ public class DroneEntity extends Entity {
         if (!(this.level() instanceof ServerLevel server)) {
             return;
         }
-        if (!server.isPositionEntityTicking(BlockPos.containing(work))) {
-            // Out there it would stand still, so it flies as far as it can.
+        if (!server.isPositionEntityTicking(from) || !server.isPositionEntityTicking(BlockPos.containing(work))) {
+            // Where a chunk is loaded but sleeps, the way through the portal would stand still, so it flies as far as it can.
             launchToward(WrightHomes.lip(from), work, lane, lanes, 0.0F);
             beginLaunch();
             WrightSounds.port(server, from, ModSounds.WRIGHTPORT_LAUNCH.get());

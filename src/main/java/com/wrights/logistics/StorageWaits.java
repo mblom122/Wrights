@@ -182,6 +182,9 @@ public final class StorageWaits {
             }
         }
         boolean allowed = carry > 0;
+        if (allowed && !WrightHomes.canLaunch(there, home.pos())) {
+            return new Wait(WaitReason.PORT_BLOCKED, null);
+        }
         // Power for the load that waits, not for one item: a port that can nearly pay sends nobody either.
         boolean power = port.energyStorage().canPay(WrightsConfig.haulEnergy(Math.min(carry, waiting(ledger, chest, entry))));
         // Asked only when the simpler causes are ruled out: it reads the net.

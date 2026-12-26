@@ -131,7 +131,7 @@
 - **Copy goes straight on to paste.** When the box is set, with Two corners, Box or Move, it is copied and the copy hangs where you look. Right-click places it, and it stays in hand for the next one.
   - Left-click goes one step back: from paste to the box, then corner 2, then corner 1.
   - Middle-click opens a small page where you name the copy and save it as a blueprint. It works wherever you aim, also at air, and the line above the hotbar names the key you have bound. Until the copy is saved it is not in your Blueprints list, and it is gone when you leave the world.
-  - Network version 25: the server and every player need this version.
+  - Network version 26: the server and every player need this version.
   - A double-click on corner 2 never places anything. The copy has to be there for a moment first.
   - When nothing can be copied, a line says why, and corner 1 stays.
   - The page with name, turning and what to copy no longer opens by itself. Ctrl+Shift+right-click opens it while the box is there.

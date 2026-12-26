@@ -26,7 +26,9 @@ public enum WaitReason {
     /** What was carried between the chest and the digital storage kept coming back, so the two are left alone for a while. */
     COMES_BACK("comes_back", true),
     /** The chest the items were for took none of them, and is left alone for a while. */
-    REFUSED("refused", true);
+    REFUSED("refused", true),
+    /** A block is in the way above the port, so its wrights cannot leave. */
+    PORT_BLOCKED("port_blocked", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;

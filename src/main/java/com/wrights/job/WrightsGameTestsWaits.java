@@ -104,6 +104,20 @@ public final class WrightsGameTestsWaits {
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 1600)
+    public static void aPortWithABlockAboveItIsToldOf(GameTestHelper helper) {
+        var owner = WrightsGameTestsStorage.player(helper, "Roof");
+        var port = WrightsGameTestsStorage.port(helper, owner);
+        port.energyStorage().loadAmount(1000);
+        crew(port);
+        BlockPos roof = port.getBlockPos().above(com.wrights.drone.PortalTrip.ABOVE);
+        helper.getLevel().setBlockAndUpdate(roof, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var dump = tagged(helper, owner, DUMP, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, 5));
+        var store = tagged(helper, owner, STORE, ChestRole.STORAGE, null);
+        watch(helper, DUMP, STORE);
+        told(helper, DUMP, WaitReason.PORT_BLOCKED, () -> helper.getLevel().removeBlock(roof, false), () -> store.countItem(Items.COBBLESTONE) == 5 && dump.isEmpty());
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 1600)
     public static void aPortWithNoPowerIsToldOf(GameTestHelper helper) {
         var owner = WrightsGameTestsStorage.player(helper, "Dark");
         var port = WrightsGameTestsStorage.port(helper, owner);
