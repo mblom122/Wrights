@@ -42,6 +42,14 @@ public class WrightportMenu extends AbstractContainerMenu {
     private com.wrights.logistics.PortStorage.Look store;
     private int chestAsked;
 
+    /** Opened from the map of the player's ports, so they need not stand by it. */
+    private boolean fromAfar;
+
+    public WrightportMenu fromAfar() {
+        fromAfar = true;
+        return this;
+    }
+
     public WrightportMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buf) {
         this(id, inventory, buf.readBlockPos());
     }
@@ -221,6 +229,9 @@ public class WrightportMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (fromAfar) {
+            return player.level() instanceof net.minecraft.server.level.ServerLevel level && com.wrights.drone.PortMoves.port(level, player.getUUID(), pos) != null;
+        }
         return stillValid(access, player, ModBlocks.WRIGHTPORT.get());
     }
 

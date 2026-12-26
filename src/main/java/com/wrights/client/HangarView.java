@@ -47,6 +47,8 @@ final class HangarView extends PortPicks {
     /** Over the plate of the chassis, where nothing else is. */
     private static final int MODULES_X = 24;
     private static final int MODULES_Y = 75;
+    /** Beside the fabricator's plate. */
+    private static final Area STAYS = new Area(24, 168, 86, 16);
     private static final Area HELP = new Area(24, 244, 310, 9);
     static final Area MESSAGE = new Area(20, 242, 318, 18);
     private static final int BAYS_Y = 204;
@@ -128,6 +130,10 @@ final class HangarView extends PortPicks {
         /** Whether something that belongs in that place is on the cursor. */
         default boolean holds(ModuleSlot slot) {
             return false;
+        }
+
+        /** Says whether that wright always comes home to this port. */
+        default void stay(UUID wright, boolean stays) {
         }
 
         /** Puts the wright on the cursor into the port. False when there is none. */
@@ -295,6 +301,10 @@ final class HangarView extends PortPicks {
                 parts.text(new Area(MODULES_X, MODULES_Y - 10, 78, 9), text("modules"), 0.9F, HoloStyle.MUTED);
                 WrightModuleRow.parts(parts, MODULES_X, MODULES_Y, wright, away, does, picking);
             }
+        }
+        if (wright != null) {
+            boolean stays = CrewState.stays(wright.id());
+            parts.toggle("stays", STAYS, text("stays"), stays, () -> does.stay(wright.id(), !stays)).tip(text("stays_tip"));
         }
         tool(parts, 244, 127, TOOL, "area", port.area(), () -> does.run(Tool.AREA), REACH).tip(text("area_tip"));
         tool(parts, 268, 127, TOOL, "link", false, () -> does.run(Tool.LINK), (draw, at) -> draw.item(new ItemStack(Items.CHEST), at.x() + at.w() / 2F, at.y() + at.h() / 2F, 14))

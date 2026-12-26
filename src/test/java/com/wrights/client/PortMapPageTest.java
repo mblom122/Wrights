@@ -19,6 +19,7 @@ import com.wrights.TestConfigs;
 import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.CrewPayloads;
 import com.wrights.network.PortPayloads;
 import com.wrights.network.PortPayloads.Spot;
 
@@ -34,6 +35,7 @@ class PortMapPageTest {
     private final List<BlockPos> shown = new ArrayList<>();
     private double[] player = {0, 0};
     private long millis;
+    private boolean sees = true;
     private final PortMapPage page = page(null);
 
     private PortMapPage page(PortTabs.Chosen chosen) {
@@ -63,6 +65,11 @@ class PortMapPageTest {
                 if (!shown.remove(port)) {
                     shown.add(port);
                 }
+            }
+
+            @Override
+            public boolean sees(BlockPos port) {
+                return sees;
             }
 
             @Override
@@ -174,6 +181,34 @@ class PortMapPageTest {
     }
 
     @Test
+    void theBrightButtonOpensAPortThatIsNear() {
+        Spot port = spot(1, 0, "Mine");
+        PortSpots.hear(List.of(port));
+        parts(page);
+        assertNull(page.action().lock());
+        page.action().run().run();
+        assertEquals(new PortPayloads.Open(port.pos()), sent.getLast());
+        sees = false;
+        assertEquals("menu.wrights.port_map_open_far", ((net.minecraft.network.chat.contents.TranslatableContents) page.action().lock().getContents()).getKey());
+    }
+
+    @Test
+    void aClickOnAWrightKeepsItHereAndAnotherLetsItMove() {
+        Spot port = spot(1, 0, "Mine");
+        PortSpots.hear(List.of(port));
+        parts(page);
+        crew(port, 1);
+        var wright = WrightsClientState.placedSwarm.units().getFirst().id();
+        part(parts(page), "wright/" + wright).click().run();
+        assertEquals(new CrewPayloads.Stay(wright, true), sent.getLast());
+        assertTrue(CrewState.stays(wright));
+        MenuChecks.page(parts(page).all());
+        part(parts(page), "wright/" + wright).click().run();
+        assertEquals(new CrewPayloads.Stay(wright, false), sent.getLast());
+        assertFalse(CrewState.stays(wright));
+    }
+
+    @Test
     void aPortThatIsNotLoadedIsAskedForItsWrightsOnlyWhenClicked() {
         Spot far = spot(WORLD, 60, 0, "Far", true, false);
         PortSpots.hear(List.of(far));
@@ -260,6 +295,9 @@ class PortMapPageTest {
     void whatIsSentArrives() {
         arrives(PortPayloads.PortMap.STREAM_CODEC, new PortPayloads.PortMap(List.of(spot(-3, 7, ""), spot(NETHER, 1, 1, "Name", false, false))));
         arrives(PortPayloads.Join.STREAM_CODEC, new PortPayloads.Join(NETHER, new BlockPos(-5, -60, 9), false));
+        arrives(PortPayloads.Open.STREAM_CODEC, new PortPayloads.Open(new BlockPos(-5, -60, 9)));
+        arrives(CrewPayloads.Stay.STREAM_CODEC, new CrewPayloads.Stay(java.util.UUID.randomUUID(), true));
+        arrives(CrewPayloads.CrewSync.STREAM_CODEC, new CrewPayloads.CrewSync(java.util.Map.of(), java.util.Map.of(), java.util.Set.of(java.util.UUID.randomUUID())));
     }
 
     @Test

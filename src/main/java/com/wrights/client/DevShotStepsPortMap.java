@@ -25,6 +25,17 @@ final class DevShotStepsPortMap {
         }));
         steps.put("ports_map_all", chosen("A port"));
         steps.put("ports_map_off", chosen("Alone"));
+        steps.put("ports_stays", new Step(DevShotSteps::hangar, DevShots::use, () -> {
+            if (Minecraft.getInstance().screen instanceof PortScreen<?> port) {
+                port.swarm().units().forEach(unit -> CrewState.stay(unit.id(), true));
+            }
+        }));
+        steps.put("ports_scale_4", new Step((player, pos) -> {
+        }, () -> {
+            Minecraft.getInstance().options.guiScale().set(4);
+            Minecraft.getInstance().resizeDisplay();
+        }, () -> {
+        }));
         steps.put("ports_hold", hold(0));
         steps.put("ports_hold_alone", hold(400));
     }

@@ -16,11 +16,27 @@ public final class CrewState {
     private static Map<JobType, CrewChoice> choices = Map.of();
     private static Map<UUID, CrewPayloads.JobCrewLine> jobs = Map.of();
 
+    private static java.util.Set<UUID> stays = java.util.Set.of();
+
     private CrewState() {
+    }
+
+    /** Whether that wright always comes home to the port it lives in now. */
+    static boolean stays(UUID wright) {
+        return stays.contains(wright);
+    }
+
+    /** Shows the player's click at once. The server answers with the same. */
+    static void stay(UUID wright, boolean on) {
+        java.util.Set<UUID> next = new java.util.HashSet<>(stays);
+        if (on ? next.add(wright) : next.remove(wright)) {
+            stays = java.util.Set.copyOf(next);
+        }
     }
 
     public static void accept(CrewPayloads.CrewSync sync) {
         choices = Map.copyOf(sync.choices());
+        stays = sync.stays();
         WrightNames.remember(sync.names());
     }
 

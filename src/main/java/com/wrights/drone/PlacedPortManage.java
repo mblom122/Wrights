@@ -59,6 +59,16 @@ public final class PlacedPortManage {
         return chunk != null && chunk.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity port ? port : null;
     }
 
+    /** Opens the screen of that port of the player's from afar. Only one that is loaded: the screen shows it as it is now. */
+    public static void open(ServerPlayer player, BlockPos pos) {
+        WrightportBlockEntity port = com.wrights.WrightsConfig.allowManage() && !player.isSpectator() ? PortMoves.port(player.serverLevel(), player.getUUID(), pos) : null;
+        if (port == null) {
+            return;
+        }
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, who) -> port.createMenu(id, inventory, who) instanceof com.wrights.menu.WrightportMenu menu ? menu.fromAfar() : null, port.title()),
+                buffer -> buffer.writeBlockPos(pos));
+    }
+
     /** Lets that port work with the player's other ports, or not. */
     public static void join(ServerPlayer player, String dimension, BlockPos pos, boolean joins) {
         WrightportBlockEntity port = ownedPort(player, dimension, pos);

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +41,20 @@ public final class CrewPayloads {
             buf.writeUtf(value.job.id(), 32);
             value.choice.write(buf);
         }, buf -> new SetCrew(readType(buf), CrewChoice.read(buf)));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Whether that wright always comes home to the port it lives in now. */
+    public record Stay(UUID wright, boolean stays) implements CustomPacketPayload {
+        public static final Type<Stay> TYPE = CrewPayloads.type("wright_stays");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Stay> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeUUID(value.wright);
+            buf.writeBoolean(value.stays);
+        }, buf -> new Stay(buf.readUUID(), buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -87,8 +102,8 @@ public final class CrewPayloads {
         return buf.readBoolean() ? CrewChoice.read(buf) : null;
     }
 
-    /** All of a player's choices, and what their wrights are called. */
-    public record CrewSync(Map<JobType, CrewChoice> choices, Map<UUID, String> names) implements CustomPacketPayload {
+    /** All of a player's choices, what their wrights are called, and which of them never move to another port. */
+    public record CrewSync(Map<JobType, CrewChoice> choices, Map<UUID, String> names, Set<UUID> stays) implements CustomPacketPayload {
         public static final Type<CrewSync> TYPE = CrewPayloads.type("crew_sync");
         public static final StreamCodec<RegistryFriendlyByteBuf, CrewSync> STREAM_CODEC = StreamCodec.of((buf, value) -> {
             buf.writeVarInt(value.choices.size());
@@ -101,6 +116,7 @@ public final class CrewPayloads {
                 buf.writeUUID(id);
                 buf.writeUtf(name, 64);
             });
+            buf.writeCollection(value.stays, (out, wright) -> out.writeUUID(wright));
         }, buf -> {
             Map<JobType, CrewChoice> choices = new HashMap<>();
             for (int i = buf.readVarInt(); i > 0; i--) {
@@ -110,7 +126,7 @@ public final class CrewPayloads {
             for (int i = buf.readVarInt(); i > 0; i--) {
                 names.put(buf.readUUID(), buf.readUtf(64));
             }
-            return new CrewSync(choices, names);
+            return new CrewSync(choices, names, Set.copyOf(buf.readList(in -> in.readUUID())));
         });
 
         @Override

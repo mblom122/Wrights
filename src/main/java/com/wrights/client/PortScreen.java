@@ -90,6 +90,12 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
         PacketDistributor.sendToServer(new UpgradePayloads.RecallAsk(home(), wright));
     }
 
+    @Override
+    public void stay(UUID wright, boolean stays) {
+        CrewState.stay(wright, stays);
+        PacketDistributor.sendToServer(new com.wrights.network.CrewPayloads.Stay(wright, stays));
+    }
+
     /** The wright with that id that is at home in this port, or null. */
     @Nullable
     private Swarm.Unit unit(UUID wright) {

@@ -145,6 +145,7 @@ public final class BlueprintNetwork {
         registrar.playToServer(LearnPayloads.LessonsSeen.TYPE, LearnPayloads.LessonsSeen.STREAM_CODEC, BlueprintNetwork::lessonsSeen);
         registrar.playToClient(LearnPayloads.LessonSync.TYPE, LearnPayloads.LessonSync.STREAM_CODEC, BlueprintNetwork::clientLessons);
         change(registrar, CrewPayloads.SetCrew.TYPE, CrewPayloads.SetCrew.STREAM_CODEC, BlueprintNetwork::setCrew);
+        change(registrar, CrewPayloads.Stay.TYPE, CrewPayloads.Stay.STREAM_CODEC, BlueprintNetwork::stay);
         change(registrar, CrewPayloads.NextCrew.TYPE, CrewPayloads.NextCrew.STREAM_CODEC, BlueprintNetwork::nextCrew);
         change(registrar, CrewPayloads.SetJobCrew.TYPE, CrewPayloads.SetJobCrew.STREAM_CODEC, BlueprintNetwork::setJobCrew);
         registrar.playToClient(CrewPayloads.CrewSync.TYPE, CrewPayloads.CrewSync.STREAM_CODEC, BlueprintNetwork::clientCrews);
@@ -656,6 +657,16 @@ public final class BlueprintNetwork {
             com.wrights.crew.CrewBook.get(player.getServer()).choose(player.getUUID(), payload.job(), payload.choice());
             com.wrights.crew.CrewBook.sync(player);
             syncJobs(player);
+        });
+    }
+
+    private static void stay(CrewPayloads.Stay payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (!payload.stays() || com.wrights.drone.WrightHomes.findUnit(player, payload.wright()) != null) {
+                com.wrights.crew.CrewBook.get(player.getServer()).stay(player.getUUID(), payload.wright(), payload.stays());
+            }
+            com.wrights.crew.CrewBook.sync(player);
         });
     }
 
@@ -1510,7 +1521,7 @@ public final class BlueprintNetwork {
 
     private static boolean labelPort(ServerPlayer player, BuildJob job) {
         net.minecraft.server.level.ServerLevel level = player.getServer().getLevel(job.dimension());
-        return level != null && com.wrights.drone.WrightHomes.coveringPortCount(level, job.min(), player.getUUID()) > 1;
+        return level != null && com.wrights.drone.WrightHomes.reach(player, level, job.min(), id -> true).ports() > 1;
     }
 
     public static void syncSupply(ServerPlayer player) {

@@ -20,6 +20,7 @@ import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.CrewPayloads;
 import com.wrights.network.PortPayloads;
 import com.wrights.network.PortPayloads.Spot;
 
@@ -40,6 +41,9 @@ final class PortMapPage implements MenuPage {
         /** Shows how far a port here reaches, or no longer. */
         void show(BlockPos port);
 
+        /** Whether the player's game has the port here, so that its screen can be opened. */
+        boolean sees(BlockPos port);
+
         /** Points a port here out for a few seconds. */
         void glow(BlockPos port);
     }
@@ -51,6 +55,7 @@ final class PortMapPage implements MenuPage {
     private static final int W = SIDE.w() - 14;
     private static final Area WRIGHTS = new Area(X, 155, W - 6, 41);
     private static final int ROW = 14;
+    private static final int STAYS = 0xFFFFD24A;
     private static final int HIT = 20;
 
     private final World world;
@@ -286,11 +291,17 @@ final class PortMapPage implements MenuPage {
                 Swarm.Unit unit = units.get(i);
                 Component name = unit.title(i + 1);
                 int tier = WrightTier.clamp(unit.fabricator());
+                Component called = Component.translatable(WrightTier.nameKey(tier));
+                boolean stays = CrewState.stays(unit.id());
                 parts.add("wright/" + unit.id(), at, (draw, area, hover) -> {
                     draw.item(WrightPicture.item(unit.parts()), area.x() + 7, area.y() + area.h() / 2F, 13);
-                    draw.text(name, area.x() + 17, area.y() + 3, 95, 0.85F, HoloStyle.TEXT);
-                    draw.text(Component.translatable(WrightTier.nameKey(tier)), area.x() + 116, area.y() + 3, area.w() - 118, 0.85F, WrightTier.textColor(tier) | 0xFF000000);
-                });
+                    draw.text(name, area.x() + 17, area.y() + 3, stays ? 75 : 95, 0.85F, hover ? HoloStyle.CYAN : HoloStyle.TEXT);
+                    int from = stays ? 96 : 116;
+                    draw.text(stays ? text("stays") : called, area.x() + from, area.y() + 3, area.w() - from - 2, 0.85F, stays ? STAYS : WrightTier.textColor(tier) | 0xFF000000);
+                }).click(() -> {
+                    CrewState.stay(unit.id(), !stays);
+                    world.send(new CrewPayloads.Stay(unit.id(), !stays));
+                }).tip(Component.empty().append(name).append("\n").append(called).append("\n").append(text(stays ? "stays_on" : "stays_off")));
             }
         }
         parts.clip(null);
@@ -300,7 +311,7 @@ final class PortMapPage implements MenuPage {
     @Nullable
     public Action action() {
         Spot port = spot();
-        return port == null || !WrightsConfig.allowManage() ? null : new Action(text("open"), null, () -> PortTabs.open(frame, PortTabs.LIST, chosen));
+        return port == null || !WrightsConfig.allowManage() ? null : new Action(text("open"), !here(port) ? text("elsewhere") : world.sees(port.pos()) ? null : text("open_far"), () -> world.send(new PortPayloads.Open(port.pos())));
     }
 
     @Override
@@ -313,6 +324,12 @@ final class PortMapPage implements MenuPage {
     }
 
     private static final class Live implements World {
+        @Override
+        public boolean sees(BlockPos port) {
+            var level = Minecraft.getInstance().level;
+            return level != null && level.getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity;
+        }
+
         @Override
         public void send(CustomPacketPayload payload) {
             PacketDistributor.sendToServer(payload);

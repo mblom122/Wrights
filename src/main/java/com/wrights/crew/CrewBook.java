@@ -48,6 +48,8 @@ public final class CrewBook extends SavedData {
         /** Kinds of job from a newer version, kept as they were. */
         private final Map<String, CompoundTag> unknown = new HashMap<>();
         private final Map<UUID, String> names = new LinkedHashMap<>();
+        /** Those that never move to another port. */
+        private final Set<UUID> stays = new java.util.LinkedHashSet<>();
     }
 
     private record Answer(JobType type, CrewChoice choice, long until) {
@@ -82,6 +84,9 @@ public final class CrewBook extends SavedData {
                     page.names.put(((CompoundTag) name).getUUID("id"), ((CompoundTag) name).getString("name"));
                 }
             }
+            for (Tag wright : entry.getList("stays", Tag.TAG_INT_ARRAY)) {
+                page.stays.add(net.minecraft.nbt.NbtUtils.loadUUID(wright));
+            }
             WrightNames.remember(page.names);
         }
         return book;
@@ -105,6 +110,11 @@ public final class CrewBook extends SavedData {
                 names.add(one);
             });
             entry.put("names", names);
+            if (!page.stays.isEmpty()) {
+                ListTag stays = new ListTag();
+                page.stays.forEach(wright -> stays.add(net.minecraft.nbt.NbtUtils.createUUID(wright)));
+                entry.put("stays", stays);
+            }
             players.add(entry);
         });
         tag.put("players", players);
@@ -157,6 +167,19 @@ public final class CrewBook extends SavedData {
         return page == null ? "" : page.names.getOrDefault(wright, "");
     }
 
+    /** Whether that wright always comes home to the port it lives in now. */
+    public boolean stays(UUID player, UUID wright) {
+        Page page = pages.get(player);
+        return page != null && page.stays.contains(wright);
+    }
+
+    /** The player says whether that wright always comes home to the port it lives in now. */
+    public void stay(UUID player, UUID wright, boolean stays) {
+        if (stays ? page(player).stays.add(wright) : page(player).stays.remove(wright)) {
+            setDirty();
+        }
+    }
+
     /** Gives a short name to each of these that has none. True when anything is new. */
     boolean nameAll(UUID player, List<Swarm.Unit> wrights) {
         Page page = page(player);
@@ -194,7 +217,7 @@ public final class CrewBook extends SavedData {
 
     public static void sync(ServerPlayer player) {
         Page page = get(player.getServer()).page(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new CrewPayloads.CrewSync(Map.copyOf(page.choices), Map.copyOf(page.names)));
+        PacketDistributor.sendToPlayer(player, new CrewPayloads.CrewSync(Map.copyOf(page.choices), Map.copyOf(page.names), Set.copyOf(page.stays)));
     }
 
     /** Names the wrights near this player and tells their game when there are new ones. */

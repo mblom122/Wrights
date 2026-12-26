@@ -32,6 +32,10 @@ public final class PortPayloads {
             ServerPlayer player = (ServerPlayer) context.player();
             context.enqueueWork(() -> PlacedPortManage.join(player, payload.dimension(), payload.pos(), payload.joins()));
         });
+        registrar.playToServer(Open.TYPE, Open.STREAM_CODEC, (payload, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            context.enqueueWork(() -> PlacedPortManage.open(player, payload.pos()));
+        });
         registrar.playToClient(PortMap.TYPE, PortMap.STREAM_CODEC, (payload, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) {
                 context.enqueueWork(() -> com.wrights.client.PortSpots.hear(payload.ports()));
@@ -65,6 +69,17 @@ public final class PortPayloads {
 
         private static Spot read(RegistryFriendlyByteBuf buf) {
             return new Spot(buf.readUtf(), buf.readBlockPos(), buf.readUtf(32), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt());
+        }
+    }
+
+    /** Opens the screen of that port of the player's, in the dimension they are in, as a click on the block does. */
+    public record Open(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<Open> TYPE = PortPayloads.type("port_open");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.of((buf, value) -> buf.writeBlockPos(value.pos), buf -> new Open(buf.readBlockPos()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
         }
     }
 
