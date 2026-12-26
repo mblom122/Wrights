@@ -49,7 +49,7 @@ final class RouteDraft {
         Set<String> taken = new HashSet<>();
         view.routes().forEach(line -> taken.add(line.route().name()));
         int number = 1;
-        while (taken.contains(called(number))) {
+        while (number <= taken.size() && taken.contains(called(number))) {
             number++;
         }
         return new RouteDraft(null, view.port().orElseThrow(), called(number));

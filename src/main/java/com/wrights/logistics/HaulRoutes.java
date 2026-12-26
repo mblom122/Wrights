@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import javax.annotation.Nullable;
 
@@ -185,8 +186,17 @@ public final class HaulRoutes {
         }
         Look told = null;
         for (Item item : kinds(round, route, from, to)) {
+            if (from == null && !round.holding().containsKey(item) && (round.digital() == null || round.digital().count(item) <= 0)) {
+                continue;
+            }
+            // Asked once for each kind and not for each chest it lies in: on a big server there are hundreds of both.
+            Look wanted = wanted(round, route, to, item, carry, true);
+            if (wanted.state() != State.READY) {
+                told = wanted.or(told);
+                continue;
+            }
             for (ChestTag source : from != null ? List.of(from) : storages(round, to, item)) {
-                Look look = part(round, route, source, to, item, carry, true);
+                Look look = part(round, route, source, to, item, carry, true, wanted.number());
                 if (look.move() != null) {
                     return look;
                 }
@@ -276,12 +286,18 @@ public final class HaulRoutes {
      * @param first true when a wright is to be sent, and false for one that is already there: it does not ask whether the flight is worth it
      */
     static Look part(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item, int carry, boolean first) {
+        Look wanted = wanted(round, route, to, item, carry, first);
+        return wanted.state() != State.READY ? wanted : part(round, route, from, to, item, carry, first, wanted.number());
+    }
+
+    /** How many of the item the route wants where it goes and there is room for, wherever they come from, or why none. */
+    private static Look wanted(HaulRound round, HaulRoute route, ChestTag to, Item item, int carry, boolean first) {
         if (round.waiting().contains(item)) {
             return Look.of(State.WAITS, item);
         }
-        Predicate<Item> line = line(route, item);
         long need = Long.MAX_VALUE;
         if (route.much() == HaulRoute.Much.KEEP) {
+            Predicate<Item> line = line(route, item);
             need = route.count() - lies(round, to, line) - incoming(round, to, line);
             if (need <= 0) {
                 return Look.of(State.ENOUGH, item);
@@ -324,6 +340,15 @@ public final class HaulRoutes {
         if (room <= 0) {
             return Look.of(State.FULL, item);
         }
+        String circle = circle(round, route, item);
+        if (circle != null) {
+            return new Look(null, circle.isEmpty() ? State.CIRCLE_DUMP : State.CIRCLE, item, circle, 0);
+        }
+        return new Look(null, State.READY, item, "", (int) Math.min(Integer.MAX_VALUE, Math.min(need, room)));
+    }
+
+    /** @param wanted the most that may be brought */
+    private static Look part(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item, int carry, boolean first, int wanted) {
         // What may be taken from where it lies.
         long there = there(round, from, item);
         DigitalStore.Spot spot = round.digital();
@@ -347,7 +372,7 @@ public final class HaulRoutes {
             return Look.of(State.NOTHING, item);
         }
         if (route.much() == HaulRoute.Much.LEAVE) {
-            there = Math.min(there, total(round, route, from, to, item, line) - route.count());
+            there = Math.min(there, total(round, route, from, to, item) - route.count());
             if (there <= 0) {
                 return new Look(null, State.LEFT, item, "", route.count());
             }
@@ -357,11 +382,7 @@ public final class HaulRoutes {
                 return Look.of(State.NOT_HALF);
             }
         }
-        String circle = circle(round, route, item);
-        if (circle != null) {
-            return new Look(null, circle.isEmpty() ? State.CIRCLE_DUMP : State.CIRCLE, item, circle, 0);
-        }
-        int count = (int) Math.min(Math.min(there, need), Math.min(room, carry));
+        int count = (int) Math.min(there, Math.min(wanted, carry));
         return new Look(new HaulPlanner.Move(from, to, item, count, route.id(), route.who()), State.READY, item, "", count);
     }
 
@@ -381,10 +402,19 @@ public final class HaulRoutes {
     }
 
     /** All the route could take of one of its lines, for what is to be left behind. From any Storage it is all of them together. */
-    private static long total(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item, Predicate<Item> line) {
+    private static long total(HaulRound round, HaulRoute route, ChestTag from, ChestTag to, Item item) {
+        Object of = route.what().stream().filter(rule -> HaulRoute.names(rule, item)).findFirst().<Object>map(rule -> rule).orElse(item);
+        // Kept for the look: the same line is asked for once for each kind in it, and for each chest they lie in.
+        Long known = round.totals.get(List.of(route.id(), of));
+        if (known != null) {
+            return known;
+        }
+        Predicate<Item> line = line(route, item);
         Set<Item> kinds = new HashSet<>();
         if (route.from() != null) {
             kinds.addAll(from.role() == ChestRole.MACHINE ? made(round, from).keySet() : StorageIndex.of(from.pos()).counts().keySet());
+        } else if (route.everything()) {
+            kinds.add(item);
         } else {
             kinds.addAll(round.holding().keySet());
             if (round.digital() != null) {
@@ -399,6 +429,7 @@ public final class HaulRoutes {
                 }
             }
         }
+        round.totals.put(List.of(route.id(), of), total);
         return total;
     }
 
@@ -495,23 +526,9 @@ public final class HaulRoutes {
 
     private static Map<UUID, String> circles(HaulRound round, Item item) {
         Map<UUID, String> blocked = new HashMap<>();
-        Set<GlobalPos> storages = new HashSet<>();
-        Set<GlobalPos> sorted = new HashSet<>();
-        for (ChestTag chest : round.net.chests()) {
-            if (chest.role() == ChestRole.STORAGE) {
-                storages.add(chest.pos());
-                if (chest.filter().matches(new ItemStack(item))) {
-                    sorted.add(chest.pos());
-                }
-            }
-        }
-        DigitalStore.Spot spot = round.digital();
-        if (spot != null) {
-            storages.add(spot.pos());
-            if (spot.member().filter().matches(new ItemStack(item))) {
-                sorted.add(spot.pos());
-            }
-        }
+        Set<GlobalPos> storages = round.storages();
+        // Asked only when a route fills a Dump chest: it goes through all the Storage chests.
+        Supplier<Set<GlobalPos>> sorted = com.google.common.base.Suppliers.memoize(() -> sorted(round, item));
         List<HaulRoute> above = new ArrayList<>();
         for (HaulRoute route : round.routes()) {
             ChestTag to = round.ledger.tag(route.to());
@@ -531,9 +548,28 @@ public final class HaulRoutes {
         return blocked;
     }
 
+    /** Where the emptying of Dump chests brings the item. Nowhere while that is paused. */
+    private static Set<GlobalPos> sorted(HaulRound round, Item item) {
+        Set<GlobalPos> sorted = new HashSet<>();
+        if (round.rule(HaulKind.DUMP).paused()) {
+            return sorted;
+        }
+        ItemStack stack = new ItemStack(item);
+        for (ChestTag chest : round.net.chests()) {
+            if (chest.role() == ChestRole.STORAGE && chest.filter().matches(stack)) {
+                sorted.add(chest.pos());
+            }
+        }
+        DigitalStore.Spot spot = round.digital();
+        if (spot != null && spot.member().filter().matches(stack)) {
+            sorted.add(spot.pos());
+        }
+        return sorted;
+    }
+
     /** Whether what the route brings could come back to where it came from: the name of the first way it goes on by, or null. */
     @Nullable
-    private static String back(HaulRound round, HaulRoute route, List<HaulRoute> above, Set<GlobalPos> storages, Set<GlobalPos> sorted) {
+    private static String back(HaulRound round, HaulRoute route, List<HaulRoute> above, Set<GlobalPos> storages, Supplier<Set<GlobalPos>> sorted) {
         Map<GlobalPos, String> seen = new HashMap<>();
         Deque<GlobalPos> open = new ArrayDeque<>();
         seen.put(route.to(), "");
@@ -546,7 +582,7 @@ public final class HaulRoutes {
             }
             ChestTag chest = round.ledger.tag(at);
             if (chest != null && chest.role() == ChestRole.DUMP) {
-                for (GlobalPos next : sorted) {
+                for (GlobalPos next : sorted.get()) {
                     if (seen.putIfAbsent(next, start ? "" : seen.get(at)) == null) {
                         open.add(next);
                     }

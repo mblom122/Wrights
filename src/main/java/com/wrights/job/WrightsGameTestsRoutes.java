@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -55,6 +56,7 @@ import com.wrights.logistics.StorageWaits;
 import com.wrights.logistics.WaitReason;
 import com.wrights.network.LogisticsPayloads.KindSet;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
+import com.wrights.network.LogisticsPayloads.View;
 
 /**
  * The player's own routes between two tagged chests, and the switches for what wrights carry by themselves. Every item
@@ -159,7 +161,7 @@ public final class WrightsGameTestsRoutes {
         }
 
         int lying(Item item) {
-            return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(port.getBlockPos()).inflate(6.0D), drop -> drop.isAlive() && drop.getItem().is(item)).stream()
+            return helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(2.5D), drop -> drop.isAlive() && drop.getItem().is(item)).stream()
                     .mapToInt(drop -> drop.getItem().getCount()).sum();
         }
 
@@ -667,6 +669,24 @@ public final class WrightsGameTestsRoutes {
         });
     }
 
+    /** All that the page is told comes through as it was sent. */
+    @GameTest(template = "test_empty")
+    public static void thePageArrivesWholeAtThePlayer(GameTestHelper helper) {
+        Scene scene = Scene.of(helper, "Reader", 2);
+        scene.chest(FIRST, ChestRole.STORAGE, null, new ItemStack(Items.COBBLESTONE, 3));
+        scene.chest(SECOND, ChestRole.DUMP, null);
+        for (Much much : Much.values()) {
+            scene.save(scene.route(much == Much.HALF ? null : FIRST, SECOND, much, 7, Rule.take(COBBLE), Rule.takeTag(ResourceLocation.parse("minecraft:planks"))));
+        }
+        View view = LogisticsBoard.view(scene.owner(), Optional.empty());
+        helper.assertTrue(view.routes().size() == 4 && view.kinds().size() == 3 && view.chests().size() == 2 && view.wrights() == 2, "The page lacks something: " + view);
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+        View.STREAM_CODEC.encode(buf, view);
+        View read = View.STREAM_CODEC.decode(buf);
+        helper.assertTrue(read.equals(view) && buf.readableBytes() == 0, "It came as " + read + ", was " + view);
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ what goes on by itself
 
     private static WaitReason reason(Scene scene, BlockPos chest) {
@@ -769,7 +789,7 @@ public final class WrightsGameTestsRoutes {
         var level = helper.getLevel();
         var server = level.getServer();
         var ledger = scene.ledger();
-        Item[] kinds = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(item -> item.getDefaultMaxStackSize() == 64).skip(1).limit(400).toArray(Item[]::new);
+        Item[] kinds = BuiltInRegistries.ITEM.stream().filter(item -> item.getDefaultMaxStackSize() == 64 && item != Items.BEDROCK).skip(1).limit(400).toArray(Item[]::new);
         List<GlobalPos> chests = new ArrayList<>();
         BlockPos sky = helper.absolutePos(new BlockPos(0, 40, 0));
         for (int i = 0; i < 200; i++) {
@@ -791,16 +811,27 @@ public final class WrightsGameTestsRoutes {
         double without = cost(() -> HaulPlanner.next(server, ledger, level, net, 8));
         // A third from one chest, a third from any Storage by nine names, a third from any Storage with everything.
         for (int i = 0; i < RouteBook.MOST; i++) {
-            List<Rule> what = i % 3 == 1 ? IntStream.range(i, i + HaulRoute.MAX_WHAT).mapToObj(kind -> Rule.take(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(kinds[kind]))).toList() : List.of();
+            List<Rule> what = i % 3 == 1 ? IntStream.range(i, i + HaulRoute.MAX_WHAT).mapToObj(kind -> Rule.take(BuiltInRegistries.ITEM.getKey(kinds[kind]))).toList() : List.of();
             Saved saved = LogisticsBoard.save(scene.owner(), new HaulRoute(new UUID(0, 0), scene.owner().getUUID(), "Route " + i, i % 3 == 0 ? chests.get(100 + i) : null, chests.get(i), what,
                     i % 2 == 0 ? Much.ALL : Much.KEEP, 64, CrewChoice.EVERYONE, 0, false, scene.home()));
             helper.assertTrue(saved == Saved.OK, "Route " + i + ": " + saved);
         }
         helper.assertTrue(HaulPlanner.next(server, ledger, level, net, 8) == null, "There is something to carry, so not all of the routes are looked at");
         double with = cost(() -> HaulPlanner.next(server, ledger, level, net, 8));
+        // The worst a player can write: every route carries everything from any Storage to another Storage chest, so all
+        // but the first go in a circle, and that one leaves more behind than there is.
+        HaulRoute[] straight = scene.routes().toArray(HaulRoute[]::new);
+        for (int i = 0; i < straight.length; i++) {
+            ledger.put(ledger.tag(chests.get(i)).withFilter(ChestFilter.any()));
+            HaulRoute old = straight[i];
+            ledger.routes().put(new HaulRoute(old.id(), old.owner(), old.name(), null, chests.get(i), List.of(), Much.LEAVE, 1_000_000, old.who(), 0, false, old.home()));
+        }
+        var open = PortStorage.hauls(server, ledger, scene.home());
+        helper.assertTrue(HaulPlanner.next(server, ledger, level, open, 8) == null, "Something is carried though all of it is to be left");
+        double leave = cost(() -> HaulPlanner.next(server, ledger, level, open, 8));
         double page = cost(() -> LogisticsBoard.view(scene.owner(), Optional.empty()));
-        WrightsMod.LOGGER.info("MEASURE routes: 200 chests, {} routes, nothing to carry: one look {} ms with the routes, {} ms without, once a second for each network; the page {} ms, once a second while it is open",
-                RouteBook.MOST, String.format(java.util.Locale.ROOT, "%.3f", with), String.format(java.util.Locale.ROOT, "%.3f", without), String.format(java.util.Locale.ROOT, "%.3f", page));
+        WrightsMod.LOGGER.info("MEASURE routes: 200 chests, {} routes, nothing to carry: one look {} ms with the routes, {} ms when each carries everything from any Storage, {} ms without, once a second for each network; the page {} ms, once a second while it is open",
+                RouteBook.MOST, String.format(java.util.Locale.ROOT, "%.3f", with), String.format(java.util.Locale.ROOT, "%.3f", leave), String.format(java.util.Locale.ROOT, "%.3f", without), String.format(java.util.Locale.ROOT, "%.3f", page));
         for (GlobalPos chest : chests) {
             ledger.remove(chest);
             ((Container) level.getBlockEntity(chest.pos())).clearContent();

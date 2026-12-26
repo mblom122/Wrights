@@ -74,6 +74,10 @@ final class HaulRound {
     private List<HaulRoute> routes;
     /** What {@link HaulRoutes} has found out about routes that go in a circle, by item. */
     final Map<Item, Map<UUID, String>> circles = new HashMap<>();
+    /** How many a route could take of one of its lines, by the route and the line. */
+    final Map<List<Object>, Long> totals = new HashMap<>();
+    @Nullable
+    private Set<GlobalPos> storages;
 
     HaulRound(StorageLedger ledger, ServerLevel level, StorageNet net) {
         this(ledger, level, net, ledger.trips());
@@ -147,13 +151,29 @@ final class HaulRound {
         return chest != null && chest.ownedBy(owner) && in(chest);
     }
 
+    /** Every place that counts as Storage. */
+    Set<GlobalPos> storages() {
+        if (storages == null) {
+            storages = new HashSet<>();
+            for (ChestTag chest : net.chests()) {
+                if (chest.role() == ChestRole.STORAGE) {
+                    storages.add(chest.pos());
+                }
+            }
+            if (digital() != null) {
+                storages.add(digital().pos());
+            }
+        }
+        return storages;
+    }
+
     /** Who there is to send. */
     interface Crew {
         /** How much the first of them who may go carries, or 0 when nobody may. {@code route} is null for what goes on by itself. */
         int carry(CrewChoice who, @Nullable HaulRoute route);
     }
 
-    private RouteBook.Rule rule(HaulKind kind) {
+    RouteBook.Rule rule(HaulKind kind) {
         return ledger.routes().rule(level.getServer(), home, kind);
     }
 

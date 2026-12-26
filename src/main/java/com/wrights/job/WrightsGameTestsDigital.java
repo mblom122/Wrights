@@ -266,6 +266,37 @@ public final class WrightsGameTestsDigital {
         });
     }
 
+    /** A route of the player's from any Storage uses the digital storage too, after the chests, and to the exact number. */
+    @GameTest(template = "test_empty", timeoutTicks = 1200)
+    public static void aRouteFromAnyStorageUsesTheDigitalNetworkLast(GameTestHelper helper) {
+        if (none()) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var owner = WrightsGameTestsStorage.player(helper, "Router");
+        owner.getInventory().add(new ItemStack(com.wrights.item.ModItems.CONTROLLER.get()));
+        var link = network(helper, owner, true);
+        var scene = scene(helper, owner, link, port -> {
+            helper.assertTrue(DigitalNetworks.insert(owner, level, link, new ItemStack(Items.COAL, 20)) == 20, "The network took no coal");
+            var store = tagged(helper, owner, FIRST, ChestRole.STORAGE, null, new ItemStack(Items.COAL, 4));
+            var supply = tagged(helper, owner, SECOND, ChestRole.SUPPLY, null);
+            switchOn(helper, owner, port);
+            var saved = com.wrights.logistics.LogisticsBoard.save(owner, new com.wrights.logistics.HaulRoute(new java.util.UUID(0L, 0L), owner.getUUID(), "Coal", null,
+                    GlobalPos.of(level.dimension(), helper.absolutePos(SECOND)), List.of(ChestFilter.Rule.take(COAL)), com.wrights.logistics.HaulRoute.Much.KEEP, 10,
+                    com.wrights.crew.CrewChoice.EVERYONE, 0, false, home(helper, port)));
+            helper.assertTrue(saved == com.wrights.logistics.LogisticsBoard.Saved.OK, "The route was not saved: " + saved);
+            return new Container[] {store, supply};
+        });
+        helper.onEachTick(() -> helper.assertTrue(scene[0] == null || scene[0].second().countItem(Items.COAL) <= 10, "More than 10 were brought"));
+        helper.succeedWhen(() -> {
+            var seen = after(helper, scene, 0);
+            helper.assertTrue(seen.second().countItem(Items.COAL) == 10 && trips(helper, seen.port()).isEmpty(),
+                    "The chest holds " + seen.second().countItem(Items.COAL) + " coal, not 10, or a wright is still out");
+            helper.assertTrue(seen.first().isEmpty() && held(helper, link, Items.COAL) == 14, "Left: " + seen.first().countItem(Items.COAL) + " in the chest and " + held(helper, link, Items.COAL) + " in the network");
+        });
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 1200)
     public static void aRequestChestIsFilledFromTheDigitalNetworkAfterTheChests(GameTestHelper helper) {
         if (none()) {

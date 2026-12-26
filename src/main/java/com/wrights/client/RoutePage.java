@@ -184,13 +184,13 @@ final class RoutePage implements MenuPage {
 
     /** The two chests with the way between them. */
     private void preview(MenuParts parts) {
-        ItemStack from = draft.any ? new ItemStack(Items.CHEST) : block(draft.from);
-        ItemStack to = block(draft.to);
         Component far = draft.from == null || draft.to == null || !draft.from.dimension().equals(draft.to.dimension()) ? Component.empty()
                 : text("far", Math.round(Math.sqrt(draft.from.pos().distSqr(draft.to.pos()))));
         parts.add("preview", PREVIEW, (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
             float middle = at.x() + at.w() / 2F;
+            ItemStack from = draft.any ? new ItemStack(Items.CHEST) : block(draft.from);
+            ItemStack to = block(draft.to);
             if (!from.isEmpty()) {
                 draw.item(from, middle - 11, at.y() + 13, 16);
             }
@@ -205,9 +205,12 @@ final class RoutePage implements MenuPage {
     }
 
     private static ItemStack block(@Nullable GlobalPos at) {
+        if (at == null) {
+            return ItemStack.EMPTY;
+        }
         LogisticsPayloads.Chest chest = LogisticsPage.chest(at);
         ItemStack stack = chest == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.BLOCK.get(chest.block()));
-        return at != null && stack.isEmpty() ? new ItemStack(Items.CHEST) : stack;
+        return stack.isEmpty() ? new ItemStack(Items.CHEST) : stack;
     }
 
     @Override

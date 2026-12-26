@@ -1,6 +1,5 @@
 package com.wrights.network;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -12,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -21,19 +19,13 @@ import org.junit.jupiter.api.Test;
 
 import com.wrights.crew.CrewChoice;
 import com.wrights.logistics.ChestFilter.Rule;
-import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.HaulKind;
 import com.wrights.logistics.HaulRoute;
 import com.wrights.logistics.HaulRoute.Much;
-import com.wrights.logistics.HaulRoutes.Tone;
 import com.wrights.network.LogisticsPayloads.Ask;
-import com.wrights.network.LogisticsPayloads.Chest;
-import com.wrights.network.LogisticsPayloads.KindLine;
 import com.wrights.network.LogisticsPayloads.KindSet;
-import com.wrights.network.LogisticsPayloads.RouteLine;
 import com.wrights.network.LogisticsPayloads.RouteSet;
 import com.wrights.network.LogisticsPayloads.RoutesControl;
-import com.wrights.network.LogisticsPayloads.View;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -65,19 +57,6 @@ class LogisticsPayloadsTest {
                 assertEquals(set, sent(RouteSet.STREAM_CODEC, set));
             }
         }
-    }
-
-    @Test
-    void thePageArrivesWhole() {
-        List<KindLine> kinds = new ArrayList<>();
-        for (HaulKind kind : HaulKind.values()) {
-            kinds.add(new KindLine(kind, kind == HaulKind.REQUEST, SOME, 3, 14, 1, Component.translatable("menu.wrights.wait_no_port")));
-        }
-        View view = new View(Optional.of(at(0)), List.of(at(0), at(500)), kinds, List.of(new RouteLine(route(null, Much.HALF), Component.literal("1 wright carrying"), Tone.GOOD, 6)),
-                List.of(new Chest(at(3), Optional.of(new BlockPos(4, -20, -7)), ChestRole.STORAGE, "Metals", ResourceLocation.parse("minecraft:chest"))), 2, 6);
-        assertEquals(view, sent(View.STREAM_CODEC, view));
-        View none = new View(Optional.empty(), List.of(), List.of(), List.of(), List.of(), 0, 0);
-        assertEquals(none, sent(View.STREAM_CODEC, none));
     }
 
     @Test

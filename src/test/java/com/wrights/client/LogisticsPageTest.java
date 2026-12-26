@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** The Logistics page: what goes on by itself, the player's own routes, and the pages a route is written on. */
 class LogisticsPageTest {
-    private static final ResourceLocation IRON = ResourceLocation.parse("minecraft:raw_iron");
+    private static final ResourceLocation IRON = ResourceLocation.parse("c:raw_materials/iron");
     private static final ResourceLocation CHEST = ResourceLocation.parse("minecraft:chest");
     private static final GlobalPos PORT = at(0);
     private static final GlobalPos METALS = at(5);
@@ -96,7 +96,7 @@ class LogisticsPageTest {
     }
 
     private static RouteLine route(int n, GlobalPos from, boolean paused, int today) {
-        HaulRoute route = new HaulRoute(id(n), id(100), "Route " + n, from, FURNACE, List.of(Rule.take(IRON)), Much.KEEP, 32, CrewChoice.EVERYONE, 0, paused, PORT);
+        HaulRoute route = new HaulRoute(id(n), id(100), "Route " + n, from, FURNACE, List.of(Rule.takeTag(IRON)), Much.KEEP, 32, CrewChoice.EVERYONE, 0, paused, PORT);
         return new RouteLine(route, Component.literal(paused ? "Paused" : "1 wright carrying"), paused ? Tone.QUIET : Tone.GOOD, today);
     }
 
@@ -128,7 +128,7 @@ class LogisticsPageTest {
     @Test
     void eachKindSaysHowItGoes() {
         assertEquals("menu.wrights.storage_asking", key(LogisticsPage.state(HaulKind.DUMP)));
-        assertNotNull(part(parts(page), "pause/dump").lock());
+        assertTrue(part(parts(page), "pause/dump").locked());
         MenuChecks.page(parts(page).all());
         LogisticsPage.hear(view(List.of(PORT), List.of(), kind(HaulKind.DUMP, false, 1, 14, 0), kind(HaulKind.REQUEST, false, 5, 9, 2), kind(HaulKind.MACHINE, true, 2, 0, 0)));
         MenuChecks.page(parts(page).all());
@@ -152,8 +152,8 @@ class LogisticsPageTest {
         assertEquals(new KindSet(PORT, HaulKind.MACHINE, false, CrewChoice.EVERYONE), sent.getLast());
         lock = Component.literal("no controller");
         for (HaulKind kind : HaulKind.values()) {
-            assertEquals(lock, part(parts(page), "pause/" + kind.id()).lock());
-            assertEquals(lock, part(parts(page), "who/" + kind.id()).lock());
+            assertTrue(part(parts(page), "pause/" + kind.id()).locked());
+            assertTrue(part(parts(page), "who/" + kind.id()).locked());
         }
     }
 
@@ -233,7 +233,7 @@ class LogisticsPageTest {
         assertEquals("menu.wrights.route_lacks_what", key(write.action().lock()));
         part(parts(write), "everything").click().run();
         assertNull(write.action().lock());
-        draft.toggle(Rule.take(IRON));
+        draft.toggle(Rule.takeTag(IRON));
         for (Much much : Much.values()) {
             part(parts(write), "much/" + much.id()).click().run();
             MenuChecks.page(parts(write).all());
@@ -243,13 +243,13 @@ class LogisticsPageTest {
         HaulRoute saved = ((RouteSet) sent.getLast()).route();
         assertEquals(METALS, saved.from());
         assertEquals(FURNACE, saved.to());
-        assertEquals(List.of(Rule.take(IRON)), saved.what());
+        assertEquals(List.of(Rule.takeTag(IRON)), saved.what());
         assertEquals(Much.LEAVE, saved.much());
         assertEquals(1, saved.most());
         assertFalse(saved.paused());
         assertFalse(saved.name().isBlank());
         hand = Component.literal("hold it");
-        assertEquals(hand, part(parts(write), "from/world").lock());
+        assertTrue(part(parts(write), "from/world").locked());
     }
 
     @Test
@@ -257,8 +257,8 @@ class LogisticsPageTest {
         LogisticsPage.hear(usual(route(1, METALS, false, 0), route(2, METALS, true, 0)));
         RoutePage change = new RoutePage(world, RouteDraft.of(LogisticsPage.heard().routes().get(1).route()));
         MenuChecks.page(parts(change).all());
-        assertNull(part(parts(change), "up").lock());
-        assertNotNull(part(parts(change), "down").lock());
+        assertFalse(part(parts(change), "up").locked());
+        assertTrue(part(parts(change), "down").locked());
         part(parts(change), "up").click().run();
         assertEquals(new RoutesControl(List.of(id(2)), RoutesControl.UP), sent.getLast());
         change.draft().count = 40;

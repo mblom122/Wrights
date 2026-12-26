@@ -106,7 +106,7 @@ final class DevShotStepsStorage {
     }
 
     /** The scene of the Storage page with items in the digital storage too, more kinds than one page shows. */
-    private static void scene(ServerPlayer player, BlockPos pos) {
+    static void scene(ServerPlayer player, BlockPos pos) {
         var level = player.serverLevel();
         // The walk before this one left its chests and its switch.
         var ledger = com.wrights.logistics.StorageLedger.get(player.getServer());

@@ -46,6 +46,7 @@ class HelpLineClicksTest {
         takes("CarryTool.click", "carry_explain", "carry_drop_explain");
         takes("MineTool.click", "mine_bind_aim", "mine_ores_scan");
         takes("WrightsClientState.finishPortChest", "port_chest");
+        takes("WrightsClientState.finishPortChest RouteAim.click", "route_aim_from", "route_aim_to");
         takes("WrightsInput.setShapeWorldAnchor", "need_shape_anchor");
         takes("WrightsInput.useMirrorClick", "need_mirror_anchor");
         takes("WrightsInput.onHoldMenuClick WrightsInput.openMenuSettings", "keys_shift_use");

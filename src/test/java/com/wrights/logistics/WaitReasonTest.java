@@ -39,7 +39,7 @@ class WaitReasonTest {
         assertEquals(WaitReason.BUSY, WaitReason.pick(true, false, 1, true, true, true, true, true, false, LATE));
         assertTrue(!WaitReason.BUSY.warns());
         for (WaitReason reason : WaitReason.values()) {
-            assertEquals(reason != WaitReason.BUSY, reason.warns(), reason.toString());
+            assertEquals(reason != WaitReason.BUSY && reason != WaitReason.PAUSED, reason.warns(), reason.toString());
             assertEquals(reason == WaitReason.NO_ROOM || reason == WaitReason.NO_STOCK || reason == WaitReason.NOT_LOADED, reason.namesItem(), reason.toString());
             assertEquals(reason == WaitReason.COMES_BACK || reason == WaitReason.REFUSED, reason.namesTime(), reason.toString());
             assertEquals(reason, WaitReason.byOrdinal(reason.ordinal()));
