@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -35,5 +36,14 @@ class ScaledPageTest {
     void aPageThatScrollsStaysReadable() {
         assertEquals(0.6F, WrightsScaledScreen.shrink(960, 200, 460, 400, 1F, 0.6F));
         assertEquals(200 / 460F, WrightsScaledScreen.shrink(200 + WrightsScaledScreen.MARGIN * 2, 200, 460, 400, 1F, 0.6F));
+    }
+
+    @Test
+    void onlyOurOwnPagesFrameTheirTooltips() {
+        assertTrue(ApexTips.ours(PlacementScreen.class));
+        assertTrue(ApexTips.ours(MenuFrame.class));
+        assertTrue(ApexTips.ours(AdvancedAssemblerScreen.class));
+        assertFalse(ApexTips.ours(RoleChestScreen.class));
+        assertFalse(ApexTips.ours(net.minecraft.client.gui.screens.inventory.InventoryScreen.class));
     }
 }
