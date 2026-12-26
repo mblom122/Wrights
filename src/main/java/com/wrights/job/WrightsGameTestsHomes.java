@@ -328,9 +328,10 @@ public final class WrightsGameTestsHomes {
         ServerLevel level = helper.getLevel();
         UUID owner = UUID.randomUUID();
         BlockPos one = helper.absolutePos(new BlockPos(1, 1, 1));
-        BlockPos two = one.east(32);
-        // Another test may stand there. Its chunk is not let go under it.
-        boolean mine = level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, true);
+        // Another test may stand there: this is well above it, and its land stays awake afterwards.
+        BlockPos two = one.offset(32, 40, 0);
+        boolean awake = level.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(two));
+        level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, true);
         level.getChunk(two);
         List<WrightportBlockEntity> ports = new ArrayList<>();
         for (BlockPos at : List.of(one, two)) {
@@ -345,9 +346,7 @@ public final class WrightsGameTestsHomes {
         ports.getLast().setSwarm(Swarm.EMPTY);
         helper.assertTrue(!saved(level, one).contains(atlas.id()) && saved(level, two).contains(atlas.id()), "The disk has it in " + (saved(level, one).contains(atlas.id()) ? "the old port" : "no port"));
         level.removeBlock(two, false);
-        if (mine) {
-            level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, false);
-        }
+        level.setChunkForced(two.getX() >> 4, two.getZ() >> 4, awake);
         helper.succeed();
     }
 
