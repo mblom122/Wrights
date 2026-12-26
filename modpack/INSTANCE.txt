@@ -9,10 +9,12 @@ To run the development client, use the following command from the repository roo
 
     gradlew runClient
 
-That downloads Minecraft 1.21.1, NeoForge, Curios, JEI, Jade, Applied Energistics 2, GuideME, Mekanism, and Framed Blocks, then opens the game.
+That downloads Minecraft 1.21.1, NeoForge, Curios, JEI, Jade, Applied Energistics 2 and GuideME, then opens the game.
+Mekanism and Framed Blocks are not downloaded. Wrights works with both; to test them, use a separate instance (below).
+With gradlew runClient -PwrightsMinimal only Curios is added.
 For a storage test with both networks, use gradlew runClient -PwrightsRefinedStorage to add Refined Storage 2.0.9.
 Jade is the tooltip that names whatever you look at. On a wright it also shows the tier and the build in progress.
-AE2 19.2.18 needs GuideME 21.1.22. Mekanism is 10.7.19.85. Framed Blocks is 10.6.3. None of those are required to play Wrights.
+AE2 19.2.18 needs GuideME 21.1.22. Neither is required to play Wrights.
 Do not copy All the Mods into the run folder while you are still testing.
 
 To test the built JAR in a separate launcher instance, follow these steps.
