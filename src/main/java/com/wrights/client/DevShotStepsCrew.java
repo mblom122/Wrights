@@ -34,6 +34,12 @@ final class DevShotStepsCrew {
         nine(steps, "crew_nine_table", CrewPage.View.TABLE, false);
         nine(steps, "crew_nine_table_more", CrewPage.View.TABLE, true);
         nine(steps, "crew_nine_wright", CrewPage.View.WRIGHTS, true);
+        steps.put("crew_wright_port", new Step(DevShotSteps::hangar, () -> {
+        }, () -> {
+            page(CrewPage.View.WRIGHTS, JobType.BUILD);
+            DevShotSteps.press("near");
+            DevShotSteps.press("wright/");
+        }));
         put(steps, "crew_wright", () -> {
             CrewPage page = page(CrewPage.View.WRIGHTS, JobType.BUILD);
             MenuParts parts = new MenuParts();

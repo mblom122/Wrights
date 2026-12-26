@@ -196,16 +196,37 @@ class CrewPageTest {
         CrewWrights.modules = unit -> List.of(new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.MINING, Component.literal("Fortune III with a very long name for a module"), (draw, at) -> {
         }), new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.TOOL, null, null), new WrightModuleRow.Place(com.wrights.drone.ModuleSlot.WORK, null, null));
         choose(1);
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "modules").click().run();
         MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
         MenuChecks.page(parts.all());
         for (String id : List.of("place/mining", "place/tool", "place/work", "to_port")) {
             assertNotNull(part(parts, id));
         }
         assertTrue(part(parts, "to_job").locked(), "It has no job");
-        for (String id : List.of("may", "goes", "modules")) {
+        for (String id : List.of("may", "goes", "stats", "modules")) {
             part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), id).click().run();
             MenuChecks.page(parts(CrewPage.View.WRIGHTS, JobType.BUILD).all());
         }
+    }
+
+    /** A click on a wright shows its numbers first, and they are those the game works with. */
+    @Test
+    void theCardOpensOnWhatTheWrightCanDo() {
+        ports(unit(7, new Loadout(5, 5, 5, 5, 4)));
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "near").click().run();
+        choose(7);
+        MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
+        MenuChecks.page(parts.all());
+        List<String> tabs = parts.all().stream().map(MenuParts.Part::id).filter(List.of("stats", "modules", "may", "goes")::contains).toList();
+        assertEquals(List.of("stats", "modules", "may", "goes"), tabs);
+        for (String id : List.of("speed", "work", "reach", "bag", "energy", "modules", "home", "job")) {
+            assertNotNull(part(parts, "stat/" + id).tip(), id);
+            assertTrue(com.wrights.TestLang.has("menu.wrights.stats_" + id), id);
+        }
+        String home = com.wrights.TestLang.text(part(parts, "stat/home").tip());
+        assertTrue(home.contains("very long name") && home.contains("10, 64, -3"), home);
+        assertTrue(com.wrights.TestLang.text(part(parts, "stat/job").tip()).contains("no job"));
+        assertTrue(parts.all().stream().noneMatch(part -> part.id().startsWith("place/")));
     }
 
     @Test
@@ -280,6 +301,7 @@ class CrewPageTest {
                 }));
         CrewWrights.have = (wright, port, slot) -> slot == com.wrights.drone.ModuleSlot.MINING ? 3 : 0;
         choose(1);
+        part(parts(CrewPage.View.WRIGHTS, JobType.BUILD), "modules").click().run();
         MenuParts parts = parts(CrewPage.View.WRIGHTS, JobType.BUILD);
         assertTrue(com.wrights.TestLang.text(part(parts, "place/mining").tip()).contains("you have 3"));
         assertNotNull(part(parts, "place/mining").click());

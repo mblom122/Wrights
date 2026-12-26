@@ -20,8 +20,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.Mth;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.WrightsConfig;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
+import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightTier;
@@ -69,12 +71,12 @@ final class CrewPage implements MenuPage {
     private static JobType kind = JobType.BUILD;
     /** Tests and pictures put more in, to see that there is room for them. */
     static List<JobType> kinds = JobType.SHOWN;
-    /** What the wright's card shows: its modules, the jobs it may do, or where it can go now. */
+    /** What the wright's card shows: what it can do and does, its modules, the jobs it may do, or where it can go now. */
     private enum Card {
-        MODULES, MAY, GOES
+        STATS, MODULES, MAY, GOES
     }
 
-    private Card card = Card.MODULES;
+    private Card card = Card.STATS;
     /** The wright whose modules show, or null. */
     @Nullable
     private Row asks;
@@ -410,12 +412,13 @@ final class CrewPage implements MenuPage {
                 });
             }
         }
-        String[] names = {"menu.wrights.wrights_modules", "menu.wrights.crew_may", "menu.wrights.crew_move"};
-        String[] ids = {"modules", "may", "goes"};
+        String[] names = {"menu.wrights.wrights_stats", "menu.wrights.wrights_modules", "menu.wrights.crew_may", "menu.wrights.crew_move"};
+        String[] ids = {"stats", "modules", "may", "goes"};
         for (Card each : Card.values()) {
-            parts.button(ids[each.ordinal()], new Area(272 + each.ordinal() * 58, 119, 56, 16), Component.translatable(names[each.ordinal()]), card == each, () -> card = each);
+            parts.button(ids[each.ordinal()], new Area(268 + each.ordinal() * 47, 119, 45, 16), Component.translatable(names[each.ordinal()]), card == each, () -> card = each);
         }
         switch (card) {
+            case STATS -> stats(parts, wright);
             case MODULES -> modules(parts, wright);
             case MAY -> may(parts, wright.id());
             case GOES -> moves(parts, wright);
@@ -440,6 +443,47 @@ final class CrewPage implements MenuPage {
                 ModuleHave.ask(home);
             }
         }
+    }
+
+    /** Its numbers, where it lives and what it works on. The mod keeps no count of what a wright has done before. */
+    private void stats(MenuParts parts, Row wright) {
+        Loadout has = wright.unit().parts();
+        PortView.Stats now = PortView.Stats.of(has);
+        int reach = WrightTier.operationReachCells(has.fabricator());
+        List<WrightModuleRow.Place> places = CrewWrights.modules.apply(wright.unit());
+        long filled = places.stream().filter(place -> place.name() != null).count();
+        stat(parts, 0, "speed", Component.literal(now.speed()));
+        stat(parts, 1, "work", Component.literal(Integer.toString(now.work())));
+        stat(parts, 2, "reach", Component.literal(Integer.toString(reach)));
+        stat(parts, 3, "bag", Component.literal(Integer.toString(WrightsConfig.haulCarry(has.fabricator()))));
+        stat(parts, 4, "energy", Component.literal(now.energy() + " FE"));
+        stat(parts, 5, "modules", Component.translatable("menu.wrights.stats_of", filled, places.size()));
+        Component home = wright.port() == null ? Component.translatable("item.wrights.personal_wrightport")
+                : CrewWrights.ports.get().stream().filter(port -> port.pos().equals(wright.port())).map(WrightHomes.Port::name).findFirst().orElse(Component.translatable("block.wrights.wrightport"));
+        line(parts, "home", 187, home, wright.port() == null ? null : Component.literal(JobCrew.at(wright.port())));
+        JobLine job = wright.job();
+        line(parts, "job", 203, job == null ? Component.translatable("menu.wrights.wrights_no_job")
+                : Component.translatable("menu.wrights.stats_job_at", job.name() == null || job.name().isBlank() ? Component.translatable("menu.wrights.job") : job.name(), WrightsClientState.percent(job)), null);
+    }
+
+    /** One number, two beside each other. */
+    private static void stat(MenuParts parts, int at, String id, Component value) {
+        Component name = Component.translatable("menu.wrights.stats_" + id);
+        parts.add("stat/" + id, new Area(272 + at % 2 * 87, 139 + at / 2 * 16, 85, 14), (draw, area, hover) -> {
+            draw.framed(area.x(), area.y(), area.w(), area.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+            float wide = Math.min(42, draw.font.width(value) * 0.85F);
+            draw.text(name, area.x() + 4, area.y() + 4, area.w() - wide - 10, 0.8F, HoloStyle.LIGHT_CYAN);
+            draw.text(value, area.x() + area.w() - 4 - wide, area.y() + 4, wide, 0.85F, HoloStyle.TEXT);
+        }).tip(Component.translatable("menu.wrights.stats_" + id + "_tip"));
+    }
+
+    private static void line(MenuParts parts, String id, int y, Component value, @Nullable Component more) {
+        Component name = Component.translatable("menu.wrights.stats_" + id);
+        parts.add("stat/" + id, new Area(272, y, 172, 14), (draw, area, hover) -> {
+            draw.framed(area.x(), area.y(), area.w(), area.h(), 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+            draw.text(name, area.x() + 4, area.y() + 4, 34, 0.8F, HoloStyle.LIGHT_CYAN);
+            draw.text(draw.cut(value.getString(), area.w() - 44, 0.85F), area.x() + 40, area.y() + 4, area.w() - 44, 0.85F, HoloStyle.TEXT);
+        }).tip(more == null ? value : value.copy().append("\n").append(more));
     }
 
     /** What is in each place for a module, and the way to its port and its job. */

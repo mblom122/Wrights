@@ -16,6 +16,7 @@
 
 ### Changes
 
+- **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.
 - **The right wrights go on with a paused job.** When its own wrights are busy or gone, the ones you chose go first, and then the best ones. Before, it could be any wright.
 - **You can have 200 jobs at once, up from 50.** It is one limit for everything: builds, shapes, copies, digging, ore jobs and harvests.
   - **Worlds and servers from before keep 50** until you change `maxJobs` in `config/wrights-server.toml`, or in the world's own `serverconfig` folder.
