@@ -48,10 +48,10 @@ public final class WrightsGameTestsOverlap {
             player.moveTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5);
             player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(at, ModBlocks.WRIGHTPORT.get().defaultBlockState());
-            level.setBlockAndUpdate(at.above(), Blocks.CHEST.defaultBlockState());
+            level.setBlockAndUpdate(at.east(), Blocks.CHEST.defaultBlockState());
             port = (WrightportBlockEntity) level.getBlockEntity(at);
             port.assignOwner(player.getUUID(), name);
-            port.setSupplyChest(at.above());
+            port.setSupplyChest(at.east());
             port.refundEnergy(200_000);
         }
 

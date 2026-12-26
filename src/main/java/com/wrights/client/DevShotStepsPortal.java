@@ -24,10 +24,10 @@ import com.wrights.job.JobManager;
 import com.wrights.research.ResearchNode;
 import com.wrights.schematic.Schematic;
 
-/** A wright that goes to work and home through the portals of a placed port, a picture every other tick, and a port with a block above it. */
+/** A wright that goes to work and home through the portals of a placed port, a picture every tick, and a port with a block above it. */
 final class DevShotStepsPortal {
-    private static final int SHOTS = 110;
-    private static final int EVERY = 2;
+    private static final int SHOTS = 80;
+    private static final int EVERY = 1;
     private static final int BLOCKS = 2;
 
     private static BlockPos home = BlockPos.ZERO;
@@ -37,8 +37,10 @@ final class DevShotStepsPortal {
     }
 
     static void add(Map<String, Step> steps) {
-        steps.put("portal_trip", new Step((player, pos) -> build(player, pos), () -> DevShots.server((player, pos) -> start(player)),
-                () -> DevShots.burst(SHOTS, EVERY, shot -> DevShots.server((player, pos) -> note(player, shot)))));
+        steps.put("portal_trip", new Step((player, pos) -> build(player, pos), () -> { }, () -> {
+            DevShots.server((player, pos) -> start(player));
+            DevShots.burst(SHOTS, EVERY, shot -> DevShots.server((player, pos) -> note(player, shot)));
+        }));
         Step port = steps.get("port_ranger");
         steps.put("portal_blocked", new Step((player, pos) -> {
             port.setup().accept(player, pos);
@@ -64,6 +66,10 @@ final class DevShotStepsPortal {
             port.assignOwner(player.getUUID(), player.getGameProfile().getName());
             port.refundEnergy(100_000);
             port.setSwarm(Swarm.EMPTY.addUnit(new Loadout(3, 3, 3, 3), "Digger"));
+            // Without storage nobody leaves a port.
+            BlockPos chest = home.offset(2, 0, 0);
+            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.SOUTH));
+            port.setSupplyChest(chest);
         }
     }
 

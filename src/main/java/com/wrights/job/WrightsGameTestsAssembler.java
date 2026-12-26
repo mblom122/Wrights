@@ -1497,7 +1497,7 @@ public final class WrightsGameTestsAssembler {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<UUID, ServerPlayer> listed(ServerPlayer player) {
+    static Map<UUID, ServerPlayer> listed(ServerPlayer player) {
         try {
             var field = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByUUID");
             field.setAccessible(true);

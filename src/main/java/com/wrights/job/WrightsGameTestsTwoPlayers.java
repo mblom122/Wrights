@@ -47,8 +47,8 @@ public final class WrightsGameTestsTwoPlayers {
     private static final ResourceLocation RAW_IRON = ResourceLocation.parse("minecraft:raw_iron");
     private static final BlockPos HER_DUMP = new BlockPos(2, 1, 0);
     private static final BlockPos HER_STORE = new BlockPos(0, 1, 2);
-    private static final BlockPos HIS_PORT = new BlockPos(2, 2, 2);
-    private static final BlockPos HIS_STORE = new BlockPos(2, 1, 2);
+    private static final BlockPos HIS_PORT = new BlockPos(2, 1, 2);
+    private static final BlockPos HIS_STORE = new BlockPos(1, 2, 2);
     private static final BlockPos HIS_REQUEST = new BlockPos(1, 1, 2);
     private static final BlockPos HIS_FURNACE = new BlockPos(1, 2, 0);
     private static final BlockPos HIS_DUMP = new BlockPos(0, 2, 2);

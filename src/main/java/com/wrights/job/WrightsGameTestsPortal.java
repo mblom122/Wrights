@@ -14,12 +14,16 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -32,11 +36,13 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.PortalTrip.Stage;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightModules;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.WrightItem;
 import com.wrights.job.WrightsGameTestsDryPort.Work;
 import com.wrights.job.WrightsGameTestsDryPort.Yard;
 import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.HaulTrip;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.ore.SurveyFleet;
@@ -364,6 +370,204 @@ public final class WrightsGameTestsPortal {
                 camp.start();
             }
         }).thenWaitUntil(() -> camp.check(camp.job() == null && camp.mapped() == 9, "Not done: " + camp.mapped() + ", " + camp.state())).thenExecute(camp::over).thenSucceed();
+    }
+
+    /** The card names what keeps some of them at home, and does not call those charging that cannot leave. */
+    @GameTest(template = "test_empty", batch = "portal8", timeoutTicks = 6000)
+    public static void theCardTellsWhoCannotLeave(GameTestHelper helper) {
+        Map<Yard, Set<String>> said = new HashMap<>();
+        Map<Yard, Integer> kinds = new HashMap<>();
+        run(helper, yards(helper, 6, 3), 2500, 3, (yard, i) -> {
+            kinds.put(yard, i % 3);
+            yard.port(1, FULL);
+            yard.port(1, i % 3 == 2 ? 1 : FULL);
+            yard.port(1, FULL);
+        }, (yard, now) -> {
+            if (now == 3) {
+                block(yard, 0, true);
+                if (kinds.get(yard) == 1) {
+                    block(yard, 1, true);
+                }
+                yard.job.hands().stream().filter(hand -> hand.entityId != null && !WrightHomes.canLaunch(yard.level, hand.homePort)).forEach(hand -> {
+                    if (yard.level.getEntity(hand.entityId) instanceof DroneEntity drone) {
+                        drone.discard();
+                    }
+                    hand.entityId = null;
+                });
+            }
+            var note = yard.job.finished() ? null : CrewRoster.note(yard.player, SchematicLibrary.get(yard.level.getServer()), yard.job);
+            if (note != null) {
+                said.computeIfAbsent(yard, key -> new HashSet<>()).add(note.getString());
+            }
+        }, (yard, i) -> {
+            String wanted = i % 3 == 1 ? "2 of 3 wrights can't leave. They need a free block above their port" : "1 of 3 wrights can't leave. It needs a free block above its port";
+            Set<String> texts = said.getOrDefault(yard, Set.of());
+            boolean dry = texts.stream().anyMatch(text -> text.contains("is charging") || text.contains("are charging"));
+            return !texts.contains(wanted) || i % 3 == 2 && !texts.contains("1 of 3 wrights is charging. " + wanted) || i % 3 != 2 && dry ? "it says " + texts : finished(yard, 3);
+        });
+    }
+
+    private static int stones(ItemStack stack) {
+        return stack.is(Items.STONE) || stack.is(Items.COBBLESTONE) ? stack.getCount() : 0;
+    }
+
+    /** What lies around a chunk. It may have fallen all the way down. */
+    private static List<ItemEntity> drops(ServerLevel level, BlockPos in) {
+        int x = in.getX() & ~15;
+        int z = in.getZ() & ~15;
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(x - 8, level.getMinBuildHeight() - 60, z - 8, x + 24, level.getMaxBuildHeight(), z + 24));
+    }
+
+    /** Every wright there is around a yard: in its ports, in a port that was dropped, or dropped itself. */
+    private static List<Swarm.Unit> all(Yard yard) {
+        List<Swarm.Unit> found = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(yard.corner, yard.corner.offset(15, 0, 15))) {
+            if (yard.level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
+                found.addAll(port.swarm().units());
+            }
+        }
+        for (ItemEntity item : drops(yard.level, yard.corner)) {
+            ItemStack stack = item.getItem();
+            found.addAll(stack.getItem() instanceof WrightItem ? Swarm.EMPTY.addWright(stack, null).units() : Swarm.from(stack).units());
+        }
+        return found;
+    }
+
+    private static final Stage[] BROKEN = {Stage.WAIT, Stage.RISE, Stage.AWAY, Stage.ARRIVE, Stage.ENTER, Stage.DOWN};
+
+    /** Its port is broken in each part of the way. The wright is there once afterwards, with its name and its module, in another port or on the ground. */
+    @GameTest(template = "test_empty", batch = "portal9", timeoutTicks = 6000)
+    public static void aPortBrokenInEachPartOfTheWay(GameTestHelper helper) {
+        Map<Yard, Stage> at = new HashMap<>();
+        Set<Yard> broken = new HashSet<>();
+        Set<Yard> other = new HashSet<>();
+        run(helper, yards(helper, 7, BROKEN.length * 2), 1500, 1, (yard, i) -> {
+            yard.port(5, FULL);
+            ItemStack wright = WrightsGameTestsModules.fitted(5);
+            WrightItem.writeName(wright, "Atlas");
+            yard.ports.getFirst().setSwarm(Swarm.EMPTY.addWright(wright, null));
+            if (i / BROKEN.length % 2 == 1) {
+                yard.port(5, FULL);
+                yard.ports.getLast().setSwarm(Swarm.EMPTY);
+                other.add(yard);
+            }
+            at.put(yard, BROKEN[i % BROKEN.length]);
+        }, (yard, now) -> {
+            // Its owner has to be there, or nobody flies home.
+            WrightsGameTestsAssembler.listed(yard.player).put(yard.player.getUUID(), yard.player);
+            if (!broken.contains(yard) && flyers(yard).stream().anyMatch(drone -> drone.portalStage() == at.get(yard))) {
+                broken.add(yard);
+                yard.level.destroyBlock(yard.ports.getFirst().getBlockPos(), true);
+            }
+        }, (yard, i) -> {
+            WrightsGameTestsAssembler.logout(yard.player);
+            var there = all(yard);
+            int stones = yard.wall() + drops(yard.level, yard.corner).stream().mapToInt(item -> stones(item.getItem())).sum()
+                    + yard.chest().countItem(Items.STONE) + yard.chest().countItem(Items.COBBLESTONE) + yard.player.getInventory().countItem(Items.STONE) + yard.player.getInventory().countItem(Items.COBBLESTONE);
+            String what = !broken.contains(yard) ? "never seen" : !flyers(yard).isEmpty() ? "still out" : there.size() != 1 ? there.size() + " wrights"
+                    : !there.getFirst().name().equals("Atlas") || !WrightModules.of(there.getFirst()).equals(WrightModules.of(WrightsGameTestsModules.fitted(5))) ? "it is now " + there.getFirst()
+                    : stones != (yard.work == Work.DIG ? 64 + BLOCKS : 64) ? stones + " stones"
+                    : other.contains(yard) && yard.job.finished() && yard.changed() != BLOCKS ? "not done" : null;
+            drops(yard.level, yard.corner).forEach(ItemEntity::discard);
+            return what == null ? null : at.get(yard) + (other.contains(yard) ? " with another port: " : ": ") + what;
+        });
+    }
+
+    /** What a hauling wright carries through the portal is there once, also when its port is broken, blocked or unloaded then. */
+    @GameTest(template = "test_empty", batch = "portal10", timeoutTicks = 4000)
+    public static void theLoadIsKeptInThePortal(GameTestHelper helper) {
+        var level = helper.getLevel();
+        String[] events = {"broken", "blocked", "unloaded"};
+        Stage[] stages = {Stage.RISE, Stage.AWAY, Stage.ARRIVE};
+        int count = events.length * stages.length;
+        var owner = WrightsGameTestsStorage.player(helper, "Hauler");
+        BlockPos[] ports = new BlockPos[count];
+        int[] step = new int[count];
+        int[] since = new int[count];
+        boolean[] begun = {false};
+        for (int i = 0; i < count; i++) {
+            ports[i] = new BlockPos((7300 + i * 4) * 16 + 4, 150, 7580 * 16 + 4);
+            level.setChunkForced(ports[i].getX() >> 4, ports[i].getZ() >> 4, true);
+        }
+        helper.onEachTick(() -> {
+            if (!begun[0]) {
+                for (BlockPos port : ports) {
+                    if (!level.isPositionEntityTicking(port)) {
+                        return;
+                    }
+                }
+                begun[0] = true;
+                for (BlockPos at : ports) {
+                    level.setBlockAndUpdate(at, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+                    var port = (WrightportBlockEntity) level.getBlockEntity(at);
+                    port.assignOwner(owner.getUUID(), "Hauler");
+                    port.setSwarm(Swarm.EMPTY.addWright(WrightsGameTestsModules.fitted(1), null));
+                    port.energyStorage().loadAmount(10_000);
+                    level.setBlockAndUpdate(at.offset(8, 0, 0), Blocks.BARREL.defaultBlockState());
+                    level.setBlockAndUpdate(at.offset(0, 0, 8), Blocks.BARREL.defaultBlockState());
+                    ((Container) level.getBlockEntity(at.offset(8, 0, 0))).setItem(0, new ItemStack(Items.COBBLESTONE, 6));
+                    owner.setPos(at.getX() + 2, at.getY(), at.getZ() + 2);
+                    helper.assertTrue(StorageNets.tag(owner, level, at.offset(8, 0, 0), ChestRole.DUMP, null, at).ok()
+                            && StorageNets.tag(owner, level, at.offset(0, 0, 8), ChestRole.STORAGE, null, at).ok(), "Not tagged");
+                }
+            }
+            for (int i = 0; i < count; i++) {
+                BlockPos at = ports[i];
+                since[i]++;
+                HaulTrip trip = StorageLedger.get(level.getServer()).trips().stream().filter(one -> one.port().pos().equals(at)).findFirst().orElse(null);
+                DroneEntity drone = trip != null && trip.entityId() != null && level.getEntity(trip.entityId()) instanceof DroneEntity flyer && flyer.isAlive() ? flyer : null;
+                if (step[i] == 0 && drone != null && trip.carried() == 6) {
+                    // As after a restart: it leaves the port again, with what it carries.
+                    drone.discard();
+                    step[i] = 1;
+                } else if (step[i] == 1 && drone != null && trip.carried() == 6 && drone.portalStage() == stages[i / events.length]) {
+                    step[i] = 2;
+                    since[i] = 0;
+                    switch (events[i % events.length]) {
+                        case "broken" -> level.destroyBlock(at, true);
+                        case "blocked" -> level.setBlockAndUpdate(at.above(2), Blocks.STONE.defaultBlockState());
+                        default -> level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, false);
+                    }
+                } else if (step[i] == 2 && since[i] == 200) {
+                    level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, true);
+                    step[i] = 3;
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            List<String> wrong = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                BlockPos at = ports[i];
+                String name = events[i % events.length] + " in " + stages[i / events.length] + ": ";
+                if (step[i] != 3 || !level.isPositionEntityTicking(at)) {
+                    wrong.add(name + "at step " + step[i]);
+                    continue;
+                }
+                var area = new AABB(at).inflate(14, 6, 14);
+                List<Swarm.Unit> wrights = new ArrayList<>(level.getBlockEntity(at) instanceof WrightportBlockEntity port ? port.swarm().units() : List.of());
+                int stones = ((Container) level.getBlockEntity(at.offset(8, 0, 0))).countItem(Items.COBBLESTONE) + ((Container) level.getBlockEntity(at.offset(0, 0, 8))).countItem(Items.COBBLESTONE);
+                for (ItemEntity item : drops(level, at)) {
+                    stones += stones(item.getItem());
+                    wrights.addAll(item.getItem().getItem() instanceof WrightItem ? Swarm.EMPTY.addWright(item.getItem(), null).units() : Swarm.from(item.getItem()).units());
+                }
+                int carried = StorageLedger.get(level.getServer()).trips().stream().filter(one -> one.port().pos().equals(at)).mapToInt(HaulTrip::carried).sum();
+                boolean out = !level.getEntitiesOfClass(DroneEntity.class, area).isEmpty();
+                if (wrights.size() != 1 || !WrightModules.of(wrights.getFirst()).equals(WrightModules.of(WrightsGameTestsModules.fitted(1))) || stones != 6 || carried != 0 || out) {
+                    wrong.add(name + wrights.size() + " wrights, " + stones + " stones, carried " + carried + ", out " + out);
+                }
+            }
+            helper.assertTrue(wrong.isEmpty(), String.join(" / ", wrong));
+            for (BlockPos at : ports) {
+                for (BlockPos pos : List.of(at.offset(8, 0, 0), at.offset(0, 0, 8))) {
+                    StorageNets.untag(owner, level, pos, true);
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
+                }
+                level.setBlock(at.above(2), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                drops(level, at).forEach(ItemEntity::discard);
+                level.setChunkForced(at.getX() >> 4, at.getZ() >> 4, false);
+            }
+        });
     }
 
     /** The Advanced Assembler has its own ring. A solid block right above it changes nothing. */
