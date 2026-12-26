@@ -12,11 +12,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.common.IOUtilities;
 
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.carry.CarryLedger.Change;
 import com.wrights.drone.carry.CarryTrail.Spot;
+import com.wrights.job.JobSaves;
 import com.wrights.logistics.ChestSpots;
 import com.wrights.logistics.ChestTag;
 import com.wrights.logistics.HaulFleet;
@@ -29,7 +29,7 @@ import com.wrights.logistics.StorageSync;
  * The storage tag of a chest that is carried. Tags are kept in the storage list by place, so a tag is taken off
  * there at the lift, kept in the carry list with the block, and put on again where the chest is set down.
  *
- * <p>The storage list is a file of its own. It is written at once after each move, and the carry list forgets a
+ * <p>The storage list is a file of its own. It is saved after each move, and the carry list forgets a
  * move only after that write ({@link #onDisk}), so after a stop one of the two always has the tag.
  */
 final class CarryMarks {
@@ -139,7 +139,7 @@ final class CarryMarks {
         StorageNets.putTag(level, pos, mark);
     }
 
-    /** Hands the storage list to the thread that writes such files. */
+    /** Saves the storage list, without waiting for it to be written. */
     private static void write(MinecraftServer server) {
         StorageLedger.get(server).save(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(StorageLedger.DATA_ID + ".dat").toFile(),
                 server.registryAccess());
@@ -147,9 +147,7 @@ final class CarryMarks {
 
     /** Done when every list handed over so far is written. Does not hold up the server. */
     static CompletableFuture<Void> onDisk() {
-        CompletableFuture<Void> done = new CompletableFuture<>();
-        IOUtilities.withIOWorker(() -> done.complete(null));
-        return done;
+        return JobSaves.onDisk();
     }
 
     private static void tell(MinecraftServer server, UUID owner) {

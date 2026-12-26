@@ -92,6 +92,10 @@ public final class WrightsGameTestsLabelsKept {
 
     /** Waits until every file handed to the thread that writes them is on disk. */
     private static void written() {
+        // A list first waits for the chunks that jobs have changed, over some ticks.
+        while (JobSaves.waiting()) {
+            JobSaves.onTick(null);
+        }
         java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
         net.neoforged.neoforge.common.IOUtilities.withIOWorker(() -> done.complete(null));
         done.orTimeout(30, java.util.concurrent.TimeUnit.SECONDS).join();

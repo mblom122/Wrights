@@ -70,6 +70,8 @@ public final class JobSaves {
     /** Lists that wait for their chunks. A newer one of the same file takes the place of the older. */
     private static final Map<File, Waiting> LISTS = new LinkedHashMap<>();
     private static final List<CompletableFuture<Void>> WRITES = new ArrayList<>();
+    /** Told when the waiting lists are written. */
+    private static final List<CompletableFuture<Void>> TELL = new ArrayList<>();
     /** Changed by the tests only. */
     static long slice = SLICE;
     private static int ticks;
@@ -247,6 +249,7 @@ public final class JobSaves {
             }
         }
         Map<File, Waiting> lists = new LinkedHashMap<>(LISTS);
+        List<CompletableFuture<Void>> tell = List.copyOf(TELL);
         CompletableFuture<Void> chunks = wait ? CompletableFuture.allOf(before.toArray(CompletableFuture[]::new)) : CompletableFuture.completedFuture(null);
         // The game waits for this thread when the server stops or everything must be on the disk.
         IOUtilities.withIOWorker(() -> {
@@ -266,14 +269,27 @@ public final class JobSaves {
                     WrightsMod.LOGGER.error("Could not save {}", file, e);
                 }
             });
+            tell.forEach(done -> done.complete(null));
         });
         last = new Cost(saved, ticks + 1, spent, longest);
         LISTS.clear();
         NEEDED.clear();
         WRITES.clear();
+        TELL.clear();
         saved = 0;
         spent = 0L;
         longest = 0L;
+    }
+
+    /** Done when every list saved so far is written, also those that wait for their chunks. Does not hold up the server. */
+    public static CompletableFuture<Void> onDisk() {
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        if (LISTS.isEmpty()) {
+            IOUtilities.withIOWorker(() -> done.complete(null));
+        } else {
+            TELL.add(done);
+        }
+        return done;
     }
 
     /** True while a list waits for its chunks. */
