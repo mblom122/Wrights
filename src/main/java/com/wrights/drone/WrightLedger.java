@@ -49,6 +49,8 @@ public final class WrightLedger extends SavedData {
     private final Map<PortChunk, Map<Long, Port>> ports = new HashMap<>();
     /** Worked out when asked for, and again only after a port of that player came, went or changed its switch. */
     private final Map<Realm, PortNetworks> networks = new HashMap<>();
+    /** The port each wright was last seen in. Only a place to look first, so it is not saved and may be wrong. */
+    private final Map<UUID, BlockPos> seen = new HashMap<>();
 
     /** The ports of one player in one dimension. */
     private record Realm(UUID owner, String dimension) {
@@ -96,6 +98,15 @@ public final class WrightLedger extends SavedData {
             });
             return PortNetworks.of(mine);
         });
+    }
+
+    @javax.annotation.Nullable
+    BlockPos seen(UUID wright) {
+        return seen.get(wright);
+    }
+
+    void saw(UUID wright, BlockPos port) {
+        seen.put(wright, port);
     }
 
     private Port get(String dimension, BlockPos pos) {

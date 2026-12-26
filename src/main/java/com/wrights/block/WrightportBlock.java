@@ -165,6 +165,9 @@ public class WrightportBlock extends BaseEntityBlock {
                 level.destroyBlock(below, !player.isCreative(), player);
             }
         }
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            com.wrights.drone.MoveLog.leaving(server, pos);
+        }
         return super.playerWillDestroy(level, pos, state, player);
     }
 
@@ -233,6 +236,7 @@ public class WrightportBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!isUpper(state) && !state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server) {
+            com.wrights.drone.MoveLog.leaving(server, pos);
             com.wrights.job.DroneFleet.strandFromDock(server, pos);
             WrightLedger.get(server.getServer()).forget(server.dimension(), pos);
             // What waited here because no chest took it falls with the port, as what lies in a broken chest does.
@@ -252,6 +256,7 @@ public class WrightportBlock extends BaseEntityBlock {
         if (entity instanceof WrightportBlockEntity port) {
             Swarm swarm = port.swarm();
             if (params.getLevel() instanceof net.minecraft.server.level.ServerLevel server) {
+                com.wrights.drone.MoveLog.leaving(server, port.getBlockPos());
                 swarm = swarm.without(com.wrights.job.DroneFleet.strandFromDock(server, port.getBlockPos()));
             }
             if (!swarm.units().isEmpty()) {

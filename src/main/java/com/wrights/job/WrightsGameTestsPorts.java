@@ -181,26 +181,6 @@ public final class WrightsGameTestsPorts {
     }
 
     @GameTest(template = "test_empty")
-    public static void theNewHomeIsTheNearestWithABayAndPower(GameTestHelper helper) {
-        var level = helper.getLevel();
-        var owner = UUID.randomUUID();
-        var one = helper.absolutePos(new BlockPos(0, 1, 1));
-        var two = one.east(2);
-        var from = port(helper, one, owner);
-        var to = port(helper, two, owner);
-        from.setSwarm(Swarm.EMPTY.addUnit(Loadout.SCOUT, "A"));
-        fill(from);
-        var job = two.above();
-        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> true).equals(two), "It does not move to the nearest port");
-        helper.assertTrue(PortMoves.home(level, owner, one, one.above(), one.above(), port -> true).equals(one), "It left the nearest port because that one is full");
-        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> port != to).equals(one), "It moves to a port without power");
-        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> port == to).equals(two), "It stays in a port without power");
-        fill(to);
-        helper.assertTrue(PortMoves.home(level, owner, one, job, job, port -> true).equals(one), "It moves to a full port");
-        helper.succeed();
-    }
-
-    @GameTest(template = "test_empty")
     public static void aPortReachesWhatItsNetworkCovers(GameTestHelper helper) {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(1, 1, 1));

@@ -165,6 +165,9 @@ public class WrightportBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void setSwarm(Swarm swarm) {
+        if (level instanceof ServerLevel server) {
+            com.wrights.drone.MoveLog.changing(server, worldPosition, swarm(), swarm);
+        }
         ItemStack stack = items.getItem(0);
         if (stack.isEmpty()) {
             stack = new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get());

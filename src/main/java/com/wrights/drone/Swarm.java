@@ -216,6 +216,17 @@ public record Swarm(List<Unit> units, int assign, int bays) {
         return new Swarm(List.copyOf(next), assign, bays);
     }
 
+    /** That wright, or null when it is not here. */
+    @Nullable
+    public Unit unit(UUID id) {
+        for (Unit unit : units) {
+            if (unit.id().equals(id)) {
+                return unit;
+            }
+        }
+        return null;
+    }
+
     public boolean contains(UUID id) {
         if (id == null) {
             return false;
