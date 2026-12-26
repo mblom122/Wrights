@@ -106,7 +106,12 @@ public final class WrightsGameTestsSurvey {
         }
 
         void hold(boolean on) {
-            around(1).forEach(chunk -> hold(chunk, on));
+            // All are held before the first is loaded: things count as running there only once the game has gone through what is held,
+            // and it does that when it loads a chunk that is not there yet.
+            around(1).forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, on));
+            if (on) {
+                around(1).forEach(chunk -> level.getChunk(chunk.x, chunk.z));
+            }
         }
 
         void hold(ChunkPos chunk, boolean on) {
