@@ -60,8 +60,10 @@ public final class WrightsGameTestsCrew {
             library = SchematicLibrary.get(level.getServer());
             book = CrewBook.get(level.getServer());
             player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "Boss"));
-            // Each at its own height, as the rows reach into the places of the tests beside it.
-            first = helper.absolutePos(new BlockPos(0, 50 + 3 * (sites++ % 60), 0));
+            // Each at its own height, as the rows reach into the places of the tests beside it. The harvest tests are at 40, 60, 80
+            // and so on, and a row that is never done there would keep a harvest waiting for ever.
+            int site = sites++ % 52;
+            first = helper.absolutePos(new BlockPos(0, 46 + 20 * (site / 4) + 3 * (site % 4), 0));
             player.moveTo(first.getX() + 0.5, first.getY(), first.getZ() + 6.5);
             player.getInventory().items.set(player.getInventory().selected, new ItemStack(ModItems.CONTROLLER.get()));
             level.setBlockAndUpdate(first.south(8), ModBlocks.WRIGHTPORT.get().defaultBlockState());
