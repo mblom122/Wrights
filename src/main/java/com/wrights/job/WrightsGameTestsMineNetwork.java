@@ -1,9 +1,11 @@
 package com.wrights.job;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -31,7 +33,7 @@ import com.wrights.schematic.SchematicLibrary;
 import static com.wrights.job.WrightsGameTestsOrders.IRON;
 import static com.wrights.job.WrightsGameTestsOrders.VEIN;
 
-/** Mine selected on the ore map, for ports that work together. */
+/** Mine selected on the ore map, for ports that work together. In a batch of its own: all chunks are read in one line, and other tests wait for theirs. */
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsMineNetwork {
@@ -73,14 +75,13 @@ public final class WrightsGameTestsMineNetwork {
                 + camp.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(camp.at.pos()).inflate(200)).stream().filter(item -> item.getItem().is(Items.RAW_IRON)).mapToInt(item -> item.getItem().getCount()).sum();
     }
 
-    /** The blocks of all the jobs, each as often as it is on one. */
+    private static List<BlockPos> blocks(Camp camp, BuildJob job) {
+        return SchematicLibrary.get(camp.level.getServer()).schematic(job.schematicId()).orElseThrow().entries().stream().map(entry -> job.min().offset(entry.x(), entry.y(), entry.z())).toList();
+    }
+
+    /** The blocks of all the jobs there are now, each as often as it is on one. */
     private static List<BlockPos> planned(Camp camp) {
-        var library = SchematicLibrary.get(camp.level.getServer());
-        List<BlockPos> blocks = new ArrayList<>();
-        for (BuildJob job : WrightsGameTestsOrders.jobs(camp)) {
-            library.schematic(job.schematicId()).orElseThrow().entries().forEach(entry -> blocks.add(job.min().offset(entry.x(), entry.y(), entry.z())));
-        }
-        return blocks;
+        return WrightsGameTestsOrders.jobs(camp).stream().flatMap(job -> blocks(camp, job).stream()).toList();
     }
 
     private static void ready(Camp camp, Second second, ChunkPos... veins) {
@@ -93,7 +94,7 @@ public final class WrightsGameTestsMineNetwork {
     }
 
     /** The ore lies where only the other port reaches. The page counts it, and the wright that lives there digs it. */
-    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "mine_network", timeoutTicks = 3600)
     public static void itDigsInTheLandOfAConnectedPort(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 700, 1);
         Second second = new Second(camp, 1);
@@ -119,7 +120,7 @@ public final class WrightsGameTestsMineNetwork {
     }
 
     /** Two veins where both ports reach, and it is started at both. Each block is counted, dug and paid for once. */
-    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "mine_network", timeoutTicks = 3600)
     public static void landOfTwoPortsIsDugOnce(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 710, 1);
         Second second = new Second(camp, 1, 3);
@@ -127,6 +128,9 @@ public final class WrightsGameTestsMineNetwork {
         ChunkPos two = new ChunkPos(camp.middle.x + 2, camp.middle.z);
         vein(camp, one);
         vein(camp, two);
+        // The first job may be done before the last one is there.
+        Map<UUID, List<BlockPos>> jobs = new HashMap<>();
+        helper.onEachTick(() -> WrightsGameTestsOrders.jobs(camp).forEach(job -> jobs.computeIfAbsent(job.id(), id -> blocks(camp, job))));
         helper.startSequence()
                 .thenWaitUntil(() -> ready(camp, second, one, two))
                 .thenExecute(() -> {
@@ -138,8 +142,9 @@ public final class WrightsGameTestsMineNetwork {
                     camp.check(mine(camp, camp.at, 0) && mine(camp, at(second), 0), "It did not start");
                 })
                 .thenWaitUntil(() -> camp.check(!OreDig.busy(camp.at) && !OreDig.busy(at(second)), "Still at it"))
+                .thenIdle(1)
                 .thenExecute(() -> {
-                    List<BlockPos> blocks = planned(camp);
+                    List<BlockPos> blocks = jobs.values().stream().flatMap(List::stream).toList();
                     camp.check(blocks.size() == 2 * VEIN && new HashSet<>(blocks).size() == blocks.size(), "On jobs: " + blocks.size() + ", of them different " + new HashSet<>(blocks).size());
                 })
                 .thenWaitUntil(() -> camp.check(WrightsGameTestsOrders.jobs(camp).isEmpty() && left(camp, one) + left(camp, two) == 0, "Left " + left(camp, one) + " and " + left(camp, two)))
@@ -152,7 +157,7 @@ public final class WrightsGameTestsMineNetwork {
     }
 
     /** A port that is set to work alone keeps its land to itself, and does not take from others. */
-    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "mine_network", timeoutTicks = 3600)
     public static void aPortThatWorksAloneIsLeftOut(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 720, 1);
         Second second = new Second(camp, 1);
@@ -181,7 +186,7 @@ public final class WrightsGameTestsMineNetwork {
     }
 
     /** The other port's land is on the map and not loaded. It is left out as for an ore order, stays on the map, and the rest is dug. */
-    @GameTest(template = "test_empty", timeoutTicks = 3600)
+    @GameTest(template = "test_empty", batch = "mine_network", timeoutTicks = 3600)
     public static void landThatIsNotLoadedIsLeftOut(GameTestHelper helper) {
         Camp camp = WrightsGameTestsOrders.camp(helper, 730, 1);
         Second second = new Second(camp, 0);
