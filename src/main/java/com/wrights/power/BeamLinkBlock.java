@@ -9,6 +9,7 @@ import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -113,10 +114,37 @@ public class BeamLinkBlock extends BaseEntityBlock {
 
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        if (direction == state.getValue(FACING).getOpposite() && !canSurvive(state, level, pos)) {
-            return Blocks.AIR.defaultBlockState();
+        if (direction == state.getValue(FACING).getOpposite()) {
+            if (!canSurvive(state, level, pos)) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            hostChanged(level, pos);
         }
         return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
+        if (neighborPos.equals(host(state, pos))) {
+            hostChanged(level, pos);
+        }
+        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
+    }
+
+    /** The game keeps the power socket of a block until its block entity goes. A cable has none, so the link is told itself. */
+    private static void hostChanged(LevelAccessor level, BlockPos pos) {
+        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof BeamLinkBlockEntity link) {
+            link.hostChanged();
+        }
+    }
+
+    /** The power that waits in a link that is taken away goes to its network first: see {@link BeamLinkBlockEntity#letGoOfPower()}. */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BeamLinkBlockEntity link) {
+            link.letGoOfPower();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

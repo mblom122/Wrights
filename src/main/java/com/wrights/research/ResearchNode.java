@@ -102,9 +102,10 @@ public enum ResearchNode {
     RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, RESONANCE_OVERDRIVE_1),
     RESONANCE_OVERDRIVE_3("resonance_overdrive_3", Branch.POWER, 5, Group.GENERATOR, 5, 64, RESONANCE_OVERDRIVE, CORE_APEX),
 
-    /** Beam Links, which send power without cables, and the research that lets them reach further and carry more. */
+    /** Beam Links, which send power without cables, and the research that lets them reach further and carry more: twice. */
     BEAM_LINKS("beam_links", Branch.POWER, 4, Group.GENERATOR, 4, 20, ADVANCED_ASSEMBLER),
     BEAM_LINKS_2("beam_links_2", Branch.POWER, 5, Group.GENERATOR, 5, 32, BEAM_LINKS),
+    BEAM_LINKS_3("beam_links_3", Branch.POWER, 5, Group.GENERATOR, 5, 48, BEAM_LINKS_2),
 
     /** Tagging chests with the Storage task, and the Storage page. Chests tagged before it was a project keep working. */
     CHEST_TAGS("chest_tags", Branch.STORAGE, 1, Group.STORAGE, 0, 4),

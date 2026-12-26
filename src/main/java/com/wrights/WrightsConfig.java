@@ -564,19 +564,24 @@ public final class WrightsConfig {
             .comment("Leave this alone. It remembers that resonanceOverdriveFePerTick has been moved to its new default once.")
             .defineInRange("crystalLevels", 0, 0, 1);
     public static final ModConfigSpec.IntValue BEAM_LINK_RANGE = BUILDER
-            .comment("How many blocks a Send Beam Link reaches, with the Beam Links research of the Tempest age.")
+            .comment("How many blocks one beam of a Send Beam Link reaches, with the Beam Links research of the Tempest age.")
             .defineInRange("beamLinkRange", 32, 1, 256);
     public static final ModConfigSpec.IntValue BEAM_LINK_FE_PER_TICK = BUILDER
-            .comment("Forge Energy per tick one Send Beam Link beams, shared by the Receive links it is joined to. 0 switches Beam Links off.")
-            .defineInRange("beamLinkFePerTick", 4_000, 0, 1_000_000_000);
+            .comment("Forge Energy per tick each beam of a Send Beam Link carries. 0 switches Beam Links off.")
+            .defineInRange("beamLinkFePerTick", 10_000, 0, 1_000_000_000);
     public static final ModConfigSpec.IntValue BEAM_LINK_2_RANGE = BUILDER
             .comment("The same two for a Send Beam Link whose owner has the Beam Links II research of the Apex age.")
             .defineInRange("beamLink2Range", 64, 1, 256);
     public static final ModConfigSpec.IntValue BEAM_LINK_2_FE_PER_TICK = BUILDER
-            .defineInRange("beamLink2FePerTick", 16_000, 0, 1_000_000_000);
-    public static final ModConfigSpec.IntValue BEAM_LINK_MOST_LINKS = BUILDER
-            .comment("How many Receive links one Send Beam Link can be joined to.")
-            .defineInRange("beamLinkMostLinks", 16, 1, 64);
+            .defineInRange("beamLink2FePerTick", 100_000, 0, 1_000_000_000);
+    public static final ModConfigSpec.IntValue BEAM_LINK_3_RANGE = BUILDER
+            .comment("The same two for a Send Beam Link whose owner has the Beam Links III research.")
+            .defineInRange("beamLink3Range", 64, 1, 256);
+    public static final ModConfigSpec.IntValue BEAM_LINK_3_FE_PER_TICK = BUILDER
+            .defineInRange("beamLink3FePerTick", 500_000, 0, 1_000_000_000);
+    public static final ModConfigSpec.IntValue BEAM_LINK_LEVELS = BUILDER
+            .comment("Set by the mod, once: 1 when what a beam carried in older versions (4,000 and 16,000) has been moved to 10,000 and 100,000.")
+            .defineInRange("beamLinkLevels", 0, 0, 1);
     public static final ModConfigSpec.IntValue SCOUT_SOLAR_PANEL_FE_PER_TICK = BUILDER
             .comment("Forge Energy per tick a Solar Panel of each age makes in daylight under open sky. Rain halves it. 0 switches that panel off.")
             .defineInRange("scoutSolarPanelFePerTick", 10, 0, 1_000_000);
@@ -764,6 +769,25 @@ public final class WrightsConfig {
     public static void movePrices() {
         unsaved |= movedPrices();
         unsaved |= movedCrystalLevels();
+        unsaved |= movedBeamLinkLevels();
+    }
+
+    /**
+     * As {@link #movedPrices()}, for what a beam of a Beam Link carries: still the old default (4,000, and 16,000 with Beam Links
+     * II) becomes the new one. One the owner of the server chose stays. False when that was done before.
+     */
+    public static boolean movedBeamLinkLevels() {
+        if (BEAM_LINK_LEVELS.get() > 0) {
+            return false;
+        }
+        if (BEAM_LINK_FE_PER_TICK.get() == 4_000) {
+            BEAM_LINK_FE_PER_TICK.set(BEAM_LINK_FE_PER_TICK.getDefault());
+        }
+        if (BEAM_LINK_2_FE_PER_TICK.get() == 16_000) {
+            BEAM_LINK_2_FE_PER_TICK.set(BEAM_LINK_2_FE_PER_TICK.getDefault());
+        }
+        BEAM_LINK_LEVELS.set(1);
+        return true;
     }
 
     private static volatile boolean unsaved;
@@ -994,21 +1018,17 @@ public final class WrightsConfig {
         return read(CRYSTAL_GENERATOR_BUFFER_SECONDS, 10);
     }
 
-    /** Blocks a Send Beam Link reaches: tier 1 in the Tempest age, 2 with the second research. */
+    /** Blocks one beam of a Send Beam Link reaches: level 1 in the Tempest age, 2 and 3 with the second and third research. */
     public static int beamLinkRange(int tier) {
-        return tier >= 2 ? read(BEAM_LINK_2_RANGE, 64) : read(BEAM_LINK_RANGE, 32);
+        return tier >= 3 ? read(BEAM_LINK_3_RANGE, 64) : tier == 2 ? read(BEAM_LINK_2_RANGE, 64) : read(BEAM_LINK_RANGE, 32);
     }
 
-    /** Forge Energy per tick a Send Beam Link beams. 0 when energy is switched off. */
+    /** Forge Energy per tick one beam of a Send Beam Link carries. 0 when energy is switched off. */
     public static int beamLinkPerTick(int tier) {
         if (!read(ENERGY, true)) {
             return 0;
         }
-        return tier >= 2 ? read(BEAM_LINK_2_FE_PER_TICK, 16_000) : read(BEAM_LINK_FE_PER_TICK, 4_000);
-    }
-
-    public static int beamLinkMostLinks() {
-        return read(BEAM_LINK_MOST_LINKS, 16);
+        return tier >= 3 ? read(BEAM_LINK_3_FE_PER_TICK, 500_000) : tier == 2 ? read(BEAM_LINK_2_FE_PER_TICK, 100_000) : read(BEAM_LINK_FE_PER_TICK, 10_000);
     }
 
     public static int energyCableTransfer() {

@@ -83,7 +83,8 @@ public final class BlueprintNetwork {
         // 24: A chest with work waiting is sent with the reason nobody comes.
         // 25: A copy is saved with a name, and a job is sent with the blocks and operations it has used.
         // 26: A wright shows where it is on its way through a portal, and a survey can say that its port is blocked.
-        PayloadRegistrar registrar = event.registrar("26");
+        // 27: The label of a Beam Link is sent how many links its network has.
+        PayloadRegistrar registrar = event.registrar("27");
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);

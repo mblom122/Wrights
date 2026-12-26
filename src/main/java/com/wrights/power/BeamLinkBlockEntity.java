@@ -1,14 +1,15 @@
 package com.wrights.power;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
-
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,70 +18,84 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
-import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlockEntities;
 import com.wrights.research.Research;
 import com.wrights.research.ResearchNode;
 
 /**
- * A Beam Link. A Send link knows the Receive links it is joined to and holds no power: what it takes or is handed goes to them in
- * the same tick, in equal shares, and what they have no room for is never taken. So none is made and none is lost. A Receive link
- * only knows the block it sits on.
+ * A Beam Link. A Send link takes power from the block it sits on, and a Receive link gives power to the block it sits on. A Send
+ * link knows the links it beams to, which are Receive links or other Send links, and all the links that are joined that way make
+ * one network ({@link BeamNets}). The network moves the power, once in a tick: see {@link BeamNet}. A link holds no power of its
+ * own but {@link #carry()}: what a cable or a generator pushed into a Send link since the last tick, what a block took less of than
+ * it said it would, and what a link of its network held that was broken. That is saved, so none is made and none is lost.
  */
 public class BeamLinkBlockEntity extends BlockEntity {
     /** Ticks its tip and its beams stay lit after the last power went through. */
     public static final int GLOW = 40;
     /** Ticks between two looks at its owner's research. */
     private static final int LOOK_EVERY = 20;
+    /** Ticks between two looks at which of its beams have gone dark or turned. */
+    private static final int LOOK_BEAMS = 5;
     /** How long its arms take to fold in or out, in ticks. */
     private static final double FOLD_TICKS = 10.0;
+    private static final long NEVER = Long.MIN_VALUE / 2;
     private static final String OWNER = "Owner";
     private static final String TARGETS = "Targets";
     private static final String LIVE = "Live";
+    private static final String BACK = "Back";
     private static final String TIER = "Tier";
     private static final String CARRY = "Carry";
-
-    /** A Receive link in reach, and the socket of the block it sits on. */
-    private record Taker(BeamLinkBlockEntity link, IEnergyStorage into) {
-    }
 
     @Nullable
     private UUID owner;
     /** Client only: how far its arms are folded in, below 0 until it is first seen, and when that was last looked up. */
     private float fold = -1.0F;
     private double foldAt;
-    /** The Receive links a Send link is joined to, in the order they were joined. */
+    /** The links a Send link beams to, Receive links and other Send links, in the order they were joined. */
     private final List<BlockPos> targets = new ArrayList<>();
-    /** Of those, the ones power went to a moment ago. On the client: what its beams show. */
+    /** Of those, the ones power went over the beam to a moment ago. On the client: what its beams show. */
     private final Set<BlockPos> live = new HashSet<>();
-    /** 1 in the Tempest age, 2 with the second research. 0 until the first look. */
+    /** Of the live ones, those where power goes towards this link: between two Send links it goes where it is needed. */
+    private final Set<BlockPos> back = new HashSet<>();
+    /** When power last went over the beam to each of {@link #targets}, and whether it came this way then. */
+    private long[] flowedAt = new long[0];
+    private boolean[] flowedBack = new boolean[0];
+    private long shownAt = NEVER;
+    /** True when a beam has lit up or turned since the clients were last told. */
+    private boolean beamsChanged;
+    private long beamsLooked = NEVER;
+    /** 1 in the Tempest age, 2 and 3 with the second and third research. 0 until the first look. */
     private int tier;
     private int sinceLook;
-    /** Power that was taken and then refused after all. It goes out first in the next tick. Nearly always 0. */
+    /** Power that waits in it for the network's next go. See the class. */
     private int carry;
     private final IEnergyStorage socket = new Socket();
-    /** The game tick power last went through, and what has gone through in that tick. */
-    private long flowTick = Long.MIN_VALUE;
-    private int moved;
-    private long lastFlow = Long.MIN_VALUE / 2;
-    /** When power last went to each Receive link. */
-    private final Object2LongOpenHashMap<BlockPos> flowed = new Object2LongOpenHashMap<>();
-    /** True while it hands power on: what comes back in then, round a ring, is refused. */
-    private boolean busy;
-    private long gatheredAt = Long.MIN_VALUE;
-    private List<Taker> gathered = List.of();
+    private long lastFlow = NEVER;
     /** What went through in this second and in the one before, for those who look at it. */
     private long second = Long.MIN_VALUE;
     private long inSecond;
     private long inSecondBefore;
+    /** The network it is in. Null until it is found, and again when something about it changed. Kept by {@link BeamNets}. */
+    @Nullable
+    BeamNet net;
+    /** Its number in that network. */
+    int place = -1;
+    /** Whether {@link BeamNets} knows it. */
+    boolean registered;
+    /** The socket of the block it sits on, kept by the game until that block changes. */
+    @Nullable
+    private BlockCapabilityCache<IEnergyStorage, Direction> hostCache;
 
     public BeamLinkBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BEAM_LINK.get(), pos, state);
@@ -104,6 +119,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
         if (owner == null) {
             owner = player.getUUID();
             tier = 0;
+            BeamNets.changed(this);
             setChanged();
         }
     }
@@ -126,17 +142,22 @@ public class BeamLinkBlockEntity extends BlockEntity {
         return fold * fold * (3.0F - 2.0F * fold);
     }
 
-    /** The Receive links it is joined to. */
+    /** The links it beams to. */
     public List<BlockPos> targets() {
-        return java.util.Collections.unmodifiableList(targets);
+        return Collections.unmodifiableList(targets);
     }
 
-    /** Whether power went to that Receive link a moment ago. */
+    /** Whether power went over the beam to that link a moment ago. */
     public boolean live(BlockPos target) {
         return live.contains(target);
     }
 
-    /** 1 or 2, as last looked up. On the client: as the server last said. */
+    /** Whether that power goes the other way: from that link to this one. */
+    public boolean back(BlockPos target) {
+        return back.contains(target);
+    }
+
+    /** 1, 2 or 3, as last looked up. On the client: as the server last said. */
     public int tier() {
         return Math.max(1, tier);
     }
@@ -144,10 +165,29 @@ public class BeamLinkBlockEntity extends BlockEntity {
     /** Its owner's research, looked up now. */
     public int lookUpTier() {
         if (level != null && !level.isClientSide) {
-            tier = Research.has(level.getServer(), owner, ResearchNode.BEAM_LINKS_2) ? 2 : 1;
+            int before = tier;
+            tier = researched();
             sinceLook = 0;
+            if (Math.max(1, before) != tier) {
+                // Its beams reach and carry something else now.
+                BeamNets.changed(this);
+                show();
+            }
         }
         return tier();
+    }
+
+    private int researched() {
+        return !Research.has(level.getServer(), owner, ResearchNode.BEAM_LINKS_2) ? 1 : Research.has(level.getServer(), owner, ResearchNode.BEAM_LINKS_3) ? 3 : 2;
+    }
+
+    /** The first look, for the network that is being found: what its beams carry must be known by then. */
+    void settleTier() {
+        if (tier == 0 && level != null && !level.isClientSide) {
+            tier = researched();
+            // Not all look again in the same tick.
+            sinceLook = Math.floorMod(worldPosition.hashCode(), LOOK_EVERY);
+        }
     }
 
     /** What the block beside it sees: a Send link takes power in, a Receive link takes none. */
@@ -164,43 +204,68 @@ public class BeamLinkBlockEntity extends BlockEntity {
         return now == second ? BeamMath.perTick(inSecondBefore) : now == second + 1 ? BeamMath.perTick(inSecond) : 0;
     }
 
-    /** Power that waits in it: only what a receiver refused after it was taken. */
+    /** Power that waits in it for the network's next go. */
     public int carry() {
         return carry;
     }
 
     // ------------------------------------------------------------------ joining
 
+    /** A Send link beams to {@code target} from now on: a Receive link, or another Send link. */
     public void connect(BlockPos target) {
         if (mode() == BeamMode.SEND && !targets.contains(target) && !target.equals(worldPosition)) {
-            targets.add(target.immutable());
+            BlockPos to = target.immutable();
+            targets.add(to);
+            flowedAt = Arrays.copyOf(flowedAt, targets.size());
+            flowedAt[targets.size() - 1] = NEVER;
+            flowedBack = Arrays.copyOf(flowedBack, targets.size());
+            BeamNets.joined(this, to);
             changedLinks();
         }
     }
 
     public void disconnect(BlockPos target) {
-        if (targets.remove(target)) {
+        int slot = targets.indexOf(target);
+        if (slot >= 0) {
+            targets.remove(slot);
+            int left = targets.size();
+            System.arraycopy(flowedAt, slot + 1, flowedAt, slot, left - slot);
+            System.arraycopy(flowedBack, slot + 1, flowedBack, slot, left - slot);
+            flowedAt = Arrays.copyOf(flowedAt, left);
+            flowedBack = Arrays.copyOf(flowedBack, left);
             live.remove(target);
-            flowed.removeLong(target);
+            back.remove(target);
+            BeamNets.parted(this, target);
             changedLinks();
         }
     }
 
-    /** Send becomes Receive and back. Returns what it is now. */
+    /**
+     * Send becomes Receive and back. Returns what it is now. A link that stops sending lets go of the beams it owns; the beams
+     * that other links have to it stay, whichever it is.
+     */
     public BeamMode change() {
         BeamMode next = mode().other();
-        targets.clear();
+        if (next == BeamMode.RECEIVE) {
+            letGoOfPower();
+            for (int i = targets.size() - 1; i >= 0; i--) {
+                BeamNets.parted(this, targets.get(i));
+            }
+            targets.clear();
+            flowedAt = new long[0];
+            flowedBack = new boolean[0];
+        }
         live.clear();
-        flowed.clear();
-        gatheredAt = Long.MIN_VALUE;
-        lastFlow = Long.MIN_VALUE / 2;
+        back.clear();
+        lastFlow = NEVER;
+        hostCache = null;
         level.setBlock(worldPosition, getBlockState().setValue(BeamLinkBlock.MODE, next).setValue(BeamLinkBlock.ACTIVE, false), Block.UPDATE_ALL);
+        BeamNets.changed(this);
         changedLinks();
         return next;
     }
 
     private void changedLinks() {
-        gatheredAt = Long.MIN_VALUE;
         setChanged();
         show();
     }
@@ -212,142 +277,213 @@ public class BeamLinkBlockEntity extends BlockEntity {
         }
     }
 
-    // ------------------------------------------------------------------ power
+    // ------------------------------------------------------------------ in the world
 
-    public static void serverTick(Level level, BlockPos pos, BlockState state, BeamLinkBlockEntity link) {
-        link.tick(level, pos, state);
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        BeamNets.add(this);
     }
 
-    private void tick(Level world, BlockPos pos, BlockState state) {
-        long now = world.getGameTime();
-        boolean send = state.getValue(BeamLinkBlock.MODE) == BeamMode.SEND;
-        if (send) {
-            if (tier == 0 || ++sinceLook >= LOOK_EVERY) {
-                int before = tier;
-                lookUpTier();
-                if (before != 0 && before != tier) {
-                    show();
-                }
-            }
-            pull(world, now);
-        } else if (carry > 0) {
-            // Left from when it was a Send link.
+    @Override
+    public void setRemoved() {
+        BeamNets.remove(this);
+        hostCache = null;
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        BeamNets.remove(this);
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        BeamNets.add(this);
+    }
+
+    /**
+     * The link is being taken away, or stops sending: the power that waits in it goes to another Send link of its network, or into
+     * the block it sits on, or to a Receive link of its network, which puts it into its own block. One that is
+     * all alone keeps it. Only when that one is broken is it lost, and that is never more than its beams carried in a tick.
+     */
+    public void letGoOfPower() {
+        if (carry <= 0 || !(level instanceof ServerLevel)) {
+            return;
+        }
+        BeamNet around = BeamNets.of(this);
+        hand(around, BeamMode.SEND);
+        if (carry > 0) {
             IEnergyStorage into = host();
             if (into != null && into.canReceive()) {
                 carry -= Math.clamp(into.receiveEnergy(carry, false), 0, carry);
-                setChanged();
+            }
+        }
+        hand(around, BeamMode.RECEIVE);
+        setChanged();
+    }
+
+    private void hand(BeamNet around, BeamMode kind) {
+        for (int i = 0; i < around.size() && carry > 0; i++) {
+            BeamLinkBlockEntity other = around.link(i);
+            if (other != this && !other.isRemoved() && other.mode() == kind) {
+                other.addCarry(carry);
+                other.setChanged();
+                carry = 0;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ power
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, BeamLinkBlockEntity link) {
+        if (!BeamNets.held()) {
+            link.tick(level, pos, state, level.getGameTime());
+        }
+    }
+
+    /**
+     * Its tick. The first link of a network to tick lets the network move its power; for the others that costs a look. The rest is
+     * what the link shows: its lit tip and its lit beams, told to the clients only when they change.
+     */
+    void tick(Level world, BlockPos pos, BlockState state, long now) {
+        boolean send = state.getValue(BeamLinkBlock.MODE) == BeamMode.SEND;
+        if (send) {
+            settleTier();
+            if (++sinceLook >= LOOK_EVERY) {
+                lookUpTier();
+            }
+        }
+        BeamNet around = net;
+        if (around == null || around.dead()) {
+            around = BeamNets.of(this);
+        }
+        around.tick(now);
+        if (around.dead()) {
+            // It saw that something about it has changed, and moved nothing.
+            BeamNets.of(this).tick(now);
+        }
+        if (!send && carry > 0) {
+            // From a Send link that was broken, or from when it was one itself.
+            IEnergyStorage into = host();
+            if (into != null && into.canReceive()) {
+                int took = Math.clamp(into.receiveEnergy(carry, false), 0, carry);
+                if (took > 0) {
+                    carry -= took;
+                    setChanged();
+                }
             }
         }
         boolean active = now - lastFlow < GLOW;
         if (state.getValue(BeamLinkBlock.ACTIVE) != active) {
             world.setBlock(pos, state.setValue(BeamLinkBlock.ACTIVE, active), Block.UPDATE_CLIENTS);
         }
-        if (send && (active || !live.isEmpty())) {
-            Set<BlockPos> lit = new HashSet<>();
-            for (BlockPos target : targets) {
-                if (now - flowed.getOrDefault(target, Long.MIN_VALUE / 2) < GLOW) {
-                    lit.add(target);
-                }
-            }
-            if (!lit.equals(live)) {
-                live.clear();
-                live.addAll(lit);
-                show();
-            }
+        // What lights up is shown at once. What went dark or turned is looked for now and then: most ticks change nothing.
+        if (send && (beamsChanged || now - beamsLooked >= LOOK_BEAMS) && (active || !live.isEmpty())) {
+            beamsChanged = false;
+            beamsLooked = now;
+            showBeams(now);
         }
     }
 
-    /** The socket of the block it sits on, on the face it sits on. Null when that block has none. */
+    /** Tells the clients which beams carry power and which way, when that is something else than they know. */
+    private void showBeams(long now) {
+        boolean same = true;
+        // A beam may turn often. That is shown once in a while; one that lights up or goes dark is shown at once.
+        boolean turns = now - shownAt >= LOOK_EVERY;
+        int lit = 0;
+        for (int i = 0; i < flowedAt.length && same; i++) {
+            boolean on = now - flowedAt[i] < GLOW;
+            lit += on ? 1 : 0;
+            BlockPos target = targets.get(i);
+            same = on == live.contains(target) && !(on && turns && flowedBack[i] != back.contains(target));
+        }
+        if (same && lit == live.size()) {
+            return;
+        }
+        live.clear();
+        back.clear();
+        for (int i = 0; i < flowedAt.length; i++) {
+            if (now - flowedAt[i] < GLOW) {
+                live.add(targets.get(i));
+                if (flowedBack[i]) {
+                    back.add(targets.get(i));
+                }
+            }
+        }
+        shownAt = now;
+        show();
+    }
+
+    /** The block it sits on. */
+    BlockPos hostPos() {
+        return BeamLinkBlock.host(getBlockState(), worldPosition);
+    }
+
+    /** The socket of the block it sits on, on the face it sits on. Null when that block has none, or is not loaded. */
     @Nullable
     public IEnergyStorage host() {
         if (level == null) {
             return null;
         }
-        BlockPos on = BeamLinkBlock.host(getBlockState(), worldPosition);
+        if (level instanceof ServerLevel) {
+            return hostStore();
+        }
+        BlockPos on = hostPos();
         return level.isLoaded(on) ? level.getCapability(Capabilities.EnergyStorage.BLOCK, on, facing()) : null;
     }
 
-    /** What is left of this tick's limit. */
-    private int budget(long now) {
-        if (flowTick != now) {
-            flowTick = now;
-            moved = 0;
+    /** As {@link #host()}, on the server: the game keeps the answer until the block it sits on changes. */
+    @Nullable
+    IEnergyStorage hostStore() {
+        if (hostCache == null) {
+            if (!(level instanceof ServerLevel world)) {
+                return null;
+            }
+            hostCache = BlockCapabilityCache.create(Capabilities.EnergyStorage.BLOCK, world, hostPos(), facing());
         }
-        return Math.max(0, WrightsConfig.beamLinkPerTick(tier()) - moved);
+        return hostCache.getCapability();
     }
 
-    /** The Receive links that can be given power in this tick. Links that are gone are forgotten; ones out of reach or not loaded wait. */
-    private List<Taker> takers(Level world, long now) {
-        if (gatheredAt == now) {
-            return gathered;
-        }
-        gatheredAt = now;
-        List<Taker> found = new ArrayList<>(targets.size());
-        int range = WrightsConfig.beamLinkRange(tier());
-        boolean dropped = false;
-        for (int i = targets.size() - 1; i >= 0; i--) {
-            BlockPos target = targets.get(i);
-            if (!world.isLoaded(target)) {
-                continue;
-            }
-            if (!(world.getBlockEntity(target) instanceof BeamLinkBlockEntity other) || other.mode() != BeamMode.RECEIVE) {
-                targets.remove(i);
-                live.remove(target);
-                flowed.removeLong(target);
-                dropped = true;
-                continue;
-            }
-            if (!BeamMath.inRange(target.getX() - worldPosition.getX(), target.getY() - worldPosition.getY(), target.getZ() - worldPosition.getZ(), range)) {
-                continue;
-            }
-            IEnergyStorage into = other.host();
-            if (into != null && into.canReceive()) {
-                found.add(0, new Taker(other, into));
-            }
-        }
-        gathered = found;
-        if (dropped) {
-            setChanged();
-            show();
-        }
-        return found;
+    /** The block it sits on is another one now, and may have been swapped for one without a word to the game's own cache. */
+    void hostChanged() {
+        hostCache = null;
     }
 
-    /** Hands {@code amount} to the receivers in equal shares. Returns what they took, or would take when only looking. */
-    private int give(List<Taker> takers, int amount, long now, boolean simulate) {
-        if (amount <= 0 || takers.isEmpty()) {
-            return 0;
+    @Override
+    public void setBlockState(BlockState state) {
+        if (state.getValue(BeamLinkBlock.FACING) != facing()) {
+            // Turned round: it sits on another block now.
+            hostCache = null;
+            BeamNets.changed(this);
         }
-        int[] room = new int[takers.size()];
-        for (int i = 0; i < room.length; i++) {
-            room[i] = takers.get(i).into().receiveEnergy(amount, true);
+        super.setBlockState(state);
+    }
+
+    /** Takes up to {@code most} of the power that waits in it. Whoever calls this and the next sees to it that the chunk is saved. */
+    int takeCarry(int most) {
+        int out = Math.clamp(most, 0, carry);
+        carry -= out;
+        return out;
+    }
+
+    void addCarry(int amount) {
+        carry = (int) Math.min(Integer.MAX_VALUE, (long) carry + Math.max(0, amount));
+    }
+
+    /** Power went over its beam number {@code slot}: from this link, or back to it. */
+    void beamCarried(int slot, boolean towards, long now) {
+        if (slot >= 0 && slot < flowedAt.length) {
+            beamsChanged |= now - flowedAt[slot] >= GLOW;
+            flowedAt[slot] = now;
+            flowedBack[slot] = towards;
         }
-        int[] share = BeamMath.share(amount, room);
-        if (simulate) {
-            return BeamMath.sum(share);
-        }
-        int given = 0;
-        for (int i = 0; i < share.length; i++) {
-            if (share[i] <= 0) {
-                continue;
-            }
-            Taker taker = takers.get(i);
-            int took = Math.clamp(taker.into().receiveEnergy(share[i], false), 0, share[i]);
-            if (took > 0) {
-                given += took;
-                flowed.put(taker.link().getBlockPos(), now);
-                taker.link().passed(took, now);
-            }
-        }
-        if (given > 0) {
-            moved += given;
-            passed(given, now);
-        }
-        return given;
     }
 
     /** Power went through this link. */
-    private void passed(int amount, long now) {
+    void passed(long amount, long now) {
         lastFlow = now;
         long at = now / 20;
         if (at != second) {
@@ -358,67 +494,31 @@ public class BeamLinkBlockEntity extends BlockEntity {
         inSecond += amount;
     }
 
-    /** A Send link's own tick: it takes what the block it sits on lets go of, as much as its receivers have room for. */
-    private void pull(Level world, long now) {
-        int budget = budget(now);
-        if (budget <= 0 || busy) {
-            return;
-        }
-        List<Taker> takers = takers(world, now);
-        if (takers.isEmpty()) {
-            return;
-        }
-        busy = true;
-        try {
-            if (carry > 0) {
-                int out = give(takers, Math.min(carry, budget), now, false);
-                if (out > 0) {
-                    carry -= out;
-                    budget -= out;
-                    setChanged();
-                }
-                if (carry > 0) {
-                    return;
-                }
-            }
-            IEnergyStorage from = host();
-            if (budget <= 0 || from == null || !from.canExtract()) {
-                return;
-            }
-            int there = from.extractEnergy(budget, true);
-            int wanted = give(takers, there, now, true);
-            if (wanted <= 0) {
-                return;
-            }
-            int taken = Math.max(0, from.extractEnergy(wanted, false));
-            int out = give(takers, taken, now, false);
-            if (taken > out) {
-                carry += taken - out;
-                setChanged();
-            }
-        } finally {
-            busy = false;
-        }
-    }
-
-    /** What a generator or a cable beside a Send link pushes in. It goes straight on. */
+    /**
+     * What a generator or a cable beside a Send link pushes in. It waits in the link and goes out with the network's next go, in
+     * this tick or the next. The link takes no more than its beams carry in a tick, and nothing while no Receive link of its network
+     * has room.
+     */
     private final class Socket implements IEnergyStorage {
         @Override
         public int receiveEnergy(int toReceive, boolean simulate) {
-            if (busy || toReceive <= 0 || level == null || level.isClientSide || isRemoved() || mode() != BeamMode.SEND) {
+            if (toReceive <= 0 || !(level instanceof ServerLevel) || isRemoved() || mode() != BeamMode.SEND) {
                 return 0;
             }
-            long now = level.getGameTime();
-            int amount = Math.min(toReceive, budget(now));
+            BeamNet around = BeamNets.of(BeamLinkBlockEntity.this);
+            if (around.busy() || !around.wants()) {
+                return 0;
+            }
+            int amount = Math.min(toReceive, around.most(BeamLinkBlockEntity.this) - carry);
             if (amount <= 0) {
                 return 0;
             }
-            busy = true;
-            try {
-                return give(takers(level, now), amount, now, simulate);
-            } finally {
-                busy = false;
+            if (!simulate) {
+                carry += amount;
+                BeamNet.saveLater((ServerLevel) level, ChunkPos.asLong(worldPosition));
+                around.wake();
             }
+            return amount;
         }
 
         @Override
@@ -428,12 +528,12 @@ public class BeamLinkBlockEntity extends BlockEntity {
 
         @Override
         public int getEnergyStored() {
-            return 0;
+            return carry;
         }
 
         @Override
         public int getMaxEnergyStored() {
-            return mode() == BeamMode.SEND ? WrightsConfig.beamLinkPerTick(tier()) : 0;
+            return level instanceof ServerLevel && !isRemoved() && mode() == BeamMode.SEND ? Math.max(carry, BeamNets.of(BeamLinkBlockEntity.this).most(BeamLinkBlockEntity.this)) : carry;
         }
 
         @Override
@@ -449,7 +549,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------ saving and showing
 
-    private static long[] longs(java.util.Collection<BlockPos> all) {
+    private static long[] longs(Collection<BlockPos> all) {
         return all.stream().mapToLong(BlockPos::asLong).toArray();
     }
 
@@ -469,6 +569,11 @@ public class BeamLinkBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
+        // One that is in the world already is told anew where its beams go.
+        boolean again = registered;
+        if (again) {
+            BeamNets.remove(this);
+        }
         targets.clear();
         for (long at : tag.getLongArray(TARGETS)) {
             BlockPos target = BlockPos.of(at);
@@ -480,9 +585,18 @@ public class BeamLinkBlockEntity extends BlockEntity {
         for (long at : tag.getLongArray(LIVE)) {
             live.add(BlockPos.of(at));
         }
+        back.clear();
+        for (long at : tag.getLongArray(BACK)) {
+            back.add(BlockPos.of(at));
+        }
+        flowedAt = new long[targets.size()];
+        Arrays.fill(flowedAt, NEVER);
+        flowedBack = new boolean[targets.size()];
         carry = Math.max(0, tag.getInt(CARRY));
         tier = tag.getInt(TIER);
-        gatheredAt = Long.MIN_VALUE;
+        if (again) {
+            BeamNets.add(this);
+        }
     }
 
     /** What the clients are told: where its beams go and which of them carry power. */
@@ -491,6 +605,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
         CompoundTag tag = new CompoundTag();
         tag.putLongArray(TARGETS, longs(targets));
         tag.putLongArray(LIVE, longs(live));
+        tag.putLongArray(BACK, longs(back));
         tag.putInt(TIER, tier());
         return tag;
     }

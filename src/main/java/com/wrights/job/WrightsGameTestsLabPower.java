@@ -470,7 +470,7 @@ public final class WrightsGameTestsLabPower {
         var receive = link(helper, new BlockPos(2, 1, 0), BeamMode.RECEIVE, owner);
         send.connect(receive.getBlockPos());
         BeamLinkBlockEntity.serverTick(send.getLevel(), send.getBlockPos(), send.getBlockState(), send);
-        helper.assertTrue(lab.power().getEnergyStored() == 4_000, "The lab got " + lab.power().getEnergyStored());
+        helper.assertTrue(lab.power().getEnergyStored() == 10_000, "The lab got " + lab.power().getEnergyStored());
         clear(helper);
         helper.succeed();
     }

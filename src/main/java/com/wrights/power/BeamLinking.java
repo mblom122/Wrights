@@ -25,8 +25,11 @@ import com.wrights.WrightsMod;
 import com.wrights.network.BeamPayloads;
 
 /**
- * Joining Beam Links by hand. A right-click picks a link; a right-click on a link of the other kind joins the two, or parts them
- * when they were joined already. A right-click on the picked link itself lets go of it. What happened is said over the hotbar.
+ * Joining Beam Links by hand. A right-click picks a link; a right-click on another link joins the two, or parts them when they
+ * were joined already. A Send link is joined to a Receive link, or to another Send link, which makes a chain; two Receive links
+ * cannot be joined. The beam belongs to the Send link, and between two Send links to the one that was picked first: its level
+ * says how far the beam reaches and how much it carries. A right-click on the picked link itself lets go of it. What happened is
+ * said over the hotbar.
  * The clicks are the same with empty hands and with the controller in Link mode, where a left-click lets go too.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -36,7 +39,7 @@ public final class BeamLinking {
 
     /** What a click did. */
     public enum Result {
-        PICKED, CANCELLED, GONE, SAME_KIND, TOO_FAR, FULL, CONNECTED, DISCONNECTED
+        PICKED, CANCELLED, GONE, SAME_KIND, TOO_FAR, CONNECTED, DISCONNECTED
     }
 
     private BeamLinking() {
@@ -61,6 +64,7 @@ public final class BeamLinking {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         PICKED.clear();
+        BeamNets.reset();
     }
 
     /** Whether the player has picked a link and not joined it yet. */
@@ -84,7 +88,7 @@ public final class BeamLinking {
         }
     }
 
-    /** Send becomes Receive and back. The links of a Send link go when it stops sending. */
+    /** Send becomes Receive and back. The beams a Send link owns go when it stops sending. */
     public static void change(ServerPlayer player, BeamLinkBlockEntity link) {
         hold(player, null);
         BeamMode mode = link.change();
@@ -113,11 +117,12 @@ public final class BeamLinking {
             return Result.GONE;
         }
         hold(player, null);
-        if (first.mode() == clicked.mode()) {
-            say(player, Component.translatable("message.wrights.beam_link.same_" + clicked.mode().getSerializedName()));
+        if (first.mode() == BeamMode.RECEIVE && clicked.mode() == BeamMode.RECEIVE) {
+            say(player, Component.translatable("message.wrights.beam_link.same_receive"));
             return Result.SAME_KIND;
         }
-        BeamLinkBlockEntity send = first.mode() == BeamMode.SEND ? first : clicked;
+        // The beam is the Send link's; between two Send links, the first one's, unless the other has one to it already.
+        BeamLinkBlockEntity send = first.mode() != BeamMode.SEND || (clicked.mode() == BeamMode.SEND && clicked.targets().contains(first.getBlockPos())) ? clicked : first;
         BeamLinkBlockEntity receive = send == first ? clicked : first;
         BlockPos from = send.getBlockPos();
         BlockPos to = receive.getBlockPos();
@@ -133,12 +138,8 @@ public final class BeamLinking {
                     BeamMath.distance(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ()), range));
             return Result.TOO_FAR;
         }
-        if (send.targets().size() >= WrightsConfig.beamLinkMostLinks()) {
-            say(player, Component.translatable("message.wrights.beam_link.full", WrightsConfig.beamLinkMostLinks()));
-            return Result.FULL;
-        }
         send.connect(to);
-        say(player, Component.translatable("message.wrights.beam_link.connected", at(from), at(to)));
+        say(player, Component.translatable("message.wrights.beam_link.connected" + (receive.mode() == BeamMode.SEND ? "_send" : ""), at(from), at(to)));
         send.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8F, 1.6F);
         return Result.CONNECTED;
     }

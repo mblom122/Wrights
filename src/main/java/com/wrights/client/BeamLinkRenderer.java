@@ -105,7 +105,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
                 List<Leg> ends = new ArrayList<>(2);
                 end(ends, new BlockPos(0, 0, 0), link.facing(), sink);
                 end(ends, way, facing, sink(level, target, facing));
-                beam(buffers, pose, path, ends, link.live(target), pulse, time);
+                beam(buffers, pose, link.back(target) ? path.reversed() : path, ends, link.live(target), pulse, time);
             }
         }
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -165,7 +165,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
         pose.popPose();
     }
 
-    /** One beam, from the middle of one link's block to the middle of the other's. The clear bar is drawn last, over what is inside it. */
+    /** One beam, from the middle of the link's block that gives to the middle of the other's. The clear bar is drawn last, over what is inside it. */
     private static void beam(MultiBufferSource buffers, PoseStack pose, List<int[]> path, List<Leg> ends, boolean live, float pulse, float time) {
         PoseStack.Pose at = pose.last();
         VertexConsumer out = buffers.getBuffer(BeamLight.BODY);
