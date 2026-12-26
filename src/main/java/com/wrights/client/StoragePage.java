@@ -299,8 +299,11 @@ final class StoragePage implements MenuPage {
         List<Optional<GlobalPos>> nets = nets(view);
         boolean more = nets.size() > 1 && !ruling;
         StorageBoard.Row shown = ruling ? row(view, chosen) : null;
-        parts.text(new Area(24, 38, more ? 168 : 210, 9), shown != null ? Component.translatable("menu.wrights.rules_of", rowName(shown))
+        MenuParts.Part title = parts.text(new Area(24, 38, more ? 168 : 210, 9), shown != null ? Component.translatable("menu.wrights.rules_of", rowName(shown))
                 : Component.translatable("menu.wrights.storage_chests", view.rows().size(), net), 0.9F, HoloStyle.LIGHT_CYAN);
+        if (view.sharing() > 0 && !ruling) {
+            title.tip(Component.translatable(view.sharing() == 1 ? "menu.wrights.storage_shares_one" : "menu.wrights.storage_shares", view.sharing()));
+        }
         if (more) {
             parts.button("net", new Area(196, 35, 38, 13), Component.translatable("menu.wrights.storage_next_net"), false, () -> {
                 port = nets.get((nets.indexOf(port) + 1) % nets.size());

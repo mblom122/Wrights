@@ -508,11 +508,23 @@ class StoragePageTest {
         for (Optional<GlobalPos> shown : List.of(Optional.of(PORT))) {
             GlobalPos other = GlobalPos.of(PORT.dimension(), PORT.pos().offset(40, 0, 0));
             StoragePage.hear(new StoragePayloads.PageView(shown, shown.isEmpty(), List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1,
-                    List.of(new StorageBoard.Stuck(GOLD, 5)), Optional.empty(), waiting, Optional.of(other), 1));
+                    List.of(new StorageBoard.Stuck(GOLD, 5)), Optional.empty(), waiting, Optional.of(other), 1, 0));
             MenuChecks.page(parts().all());
             part("held/take").click().run();
             assertEquals(new StoragePayloads.PageHeld(other), sent.getLast());
             assertEquals(1, parts().all().stream().filter(part -> part.area().y() == 234).count(), "Two red lines are laid out in one place");
+        }
+    }
+
+    @Test
+    void theHeadingSaysThatThePortSharesItsChests() {
+        for (int sharing : new int[] {0, 1, 3}) {
+            StoragePage.hear(new StoragePayloads.PageView(Optional.of(PORT), false, List.of(PORT), someRows(), 0, 0, someTotals(), 0, 1, List.of(), Optional.empty(),
+                    List.of(), Optional.empty(), 0, sharing));
+            MenuChecks.page(parts().all());
+            var tip = parts().all().stream().filter(part -> part.area().y() == 38).findFirst().orElseThrow().tip();
+            assertEquals(sharing == 0 ? null : sharing == 1 ? "menu.wrights.storage_shares_one" : "menu.wrights.storage_shares",
+                    tip == null ? null : ((net.minecraft.network.chat.contents.TranslatableContents) tip.getContents()).getKey());
         }
     }
 

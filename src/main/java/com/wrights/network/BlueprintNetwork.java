@@ -87,7 +87,8 @@ public final class BlueprintNetwork {
         // 28: The choice of which storage a port uses is sent both ways, with the reason a job waits for that storage.
         // 29: The map of a player's ports, and the switch that lets a port work with others.
         // 30: A harvest has a name, an area from corner to corner and changes while it goes on. Lists of harvests and ore orders.
-        PayloadRegistrar registrar = event.registrar("30");
+        // 31: The Storage page is told how many ports share their chests, and a chest can wait for one that is not loaded.
+        PayloadRegistrar registrar = event.registrar("31");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);

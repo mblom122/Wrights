@@ -30,7 +30,9 @@ public enum WaitReason {
     /** A block is in the way above the port, so its wrights cannot leave. */
     PORT_BLOCKED("port_blocked", true),
     /** The port is in charge of the chest, but its player has set it to use other storage or none. */
-    NOT_USED("not_used", true);
+    NOT_USED("not_used", true),
+    /** The only chest that holds or takes the item is in a chunk that is not loaded. Names the item. */
+    NOT_LOADED("not_loaded", true);
 
     /** Ticks a chest must wait with nothing moving before anything is said. */
     public static final long SHORT_WAIT = 100L;
@@ -60,7 +62,7 @@ public enum WaitReason {
 
     /** Whether the sentence names an item. */
     public boolean namesItem() {
-        return this == NO_ROOM || this == NO_STOCK;
+        return this == NO_ROOM || this == NO_STOCK || this == NOT_LOADED;
     }
 
     /** Whether the sentence tells in how many minutes wrights try again. */

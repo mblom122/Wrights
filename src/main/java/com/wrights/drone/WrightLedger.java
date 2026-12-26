@@ -49,6 +49,8 @@ public final class WrightLedger extends SavedData {
     private final Map<PortChunk, Map<Long, Port>> ports = new HashMap<>();
     /** Worked out when asked for, and again only after a port of that player came, went or changed its switch. */
     private final Map<Realm, PortNetworks> networks = new HashMap<>();
+    /** Goes up when a port came, went or changed its switch, so that what was worked out from the networks can tell it is old. */
+    private int version;
     /** The port each wright was last seen in. Only a place to look first, so it is not saved and may be wrong. */
     private final Map<UUID, BlockPos> seen = new HashMap<>();
 
@@ -73,6 +75,7 @@ public final class WrightLedger extends SavedData {
         if (before != null && after != null && java.util.Objects.equals(before.owner, after.owner) && before.joins == after.joins) {
             return;
         }
+        version++;
         for (Port port : new Port[] {before, after}) {
             if (port != null && port.owner != null) {
                 networks.remove(new Realm(port.owner, dimension));
@@ -98,6 +101,22 @@ public final class WrightLedger extends SavedData {
             });
             return PortNetworks.of(mine);
         });
+    }
+
+    public int version() {
+        return version;
+    }
+
+    /** Whether a port stands there, also when its chunk is not loaded. */
+    public boolean knows(ResourceKey<Level> dimension, BlockPos pos) {
+        return get(dimension.location().toString(), pos) != null;
+    }
+
+    /** Whose port stands there, also when its chunk is not loaded. Null when there is none, or it is nobody's. */
+    @javax.annotation.Nullable
+    public UUID owner(ResourceKey<Level> dimension, BlockPos pos) {
+        Port port = get(dimension.location().toString(), pos);
+        return port == null ? null : port.owner;
     }
 
     @javax.annotation.Nullable

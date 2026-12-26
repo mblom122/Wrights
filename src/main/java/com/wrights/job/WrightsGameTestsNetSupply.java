@@ -98,7 +98,6 @@ public final class WrightsGameTestsNetSupply {
         var owner = WrightsGameTestsStorage.player(helper, "Miner");
         var home = WrightsGameTestsStorage.port(helper, owner).getBlockPos();
         var anything = tagged(helper, owner, FIRST, ChestRole.STORAGE, null);
-        helper.assertTrue(StorageNets.setPriority(owner, level, helper.absolutePos(FIRST), 9, false).ok(), "priority");
         var stone = tagged(helper, owner, SECOND, ChestRole.STORAGE, ChestFilter.pick(List.of(COBBLE), List.of()));
         var asked = tagged(helper, owner, THIRD, ChestRole.REQUEST, ChestFilter.request(Map.of(COBBLE, 4)));
         var dump = tagged(helper, owner, FOURTH, ChestRole.DUMP, null);
@@ -110,6 +109,13 @@ public final class WrightsGameTestsNetSupply {
         helper.assertTrue(anything.countItem(Items.DIRT) == 7 && anything.countItem(Items.COBBLESTONE) == 0 && stone.countItem(Items.DIRT) == 0,
                 "Dirt did not go to the chest that takes anything");
         helper.assertTrue(dump.isEmpty() && owner.getInventory().isEmpty(), "Something went to the dump chest or the player");
+
+        // The highest priority comes before the filter, as the wrights that carry have it.
+        helper.assertTrue(StorageNets.setPriority(owner, level, helper.absolutePos(FIRST), 9, false).ok(), "priority");
+        JobSupply.giveReturns(level, owner, job, hand, List.of(new ItemStack(Items.COBBLESTONE, 5)));
+        helper.assertTrue(anything.countItem(Items.COBBLESTONE) == 5 && stone.countItem(Items.COBBLESTONE) == 26, "The highest priority did not come first");
+        anything.removeItem(1, 5);
+        helper.assertTrue(anything.countItem(Items.COBBLESTONE) == 0 && StorageNets.setPriority(owner, level, helper.absolutePos(FIRST), 0, false).ok(), "priority back");
 
         // A full stone chest: the rest goes to the chest that takes anything, and only then to the player.
         for (int slot = 0; slot < stone.getContainerSize(); slot++) {

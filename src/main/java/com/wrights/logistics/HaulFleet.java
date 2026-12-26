@@ -41,6 +41,10 @@ public final class HaulFleet {
     /** How close to the spot above a chest counts as being there. */
     private static final double ARRIVE_SQR = 0.36D;
     private static final double HOVER = 1.15D;
+    /** Farther than the chests of one port stand from each other. A wright goes that far through portals, as between its port and a chest. */
+    private static final double FAR_SQR = 160.0D * 160.0D;
+    /** So many blocks ahead must be awake for a wright to fly on: it would stand still where nothing moves. */
+    private static final double AHEAD = 16.0D;
 
     /** Wrights sent straight on to a next load this tick. No more of them a tick than the planner starts hauls. */
     private static int chained;
@@ -88,7 +92,11 @@ public final class HaulFleet {
         ServerLevel level = server.getLevel(trip.port().dimension());
         BlockPos home = trip.port().pos();
         if (level == null || !level.isLoaded(home)) {
-            // The port is not loaded. The trip keeps what it carries until it is.
+            // The port is not loaded. The trip keeps what it carries until it is, but it does not hold on to the chests
+            // for ever: other ports may share them. After the time a haul may take, what it carries waits at the port.
+            if (level != null && level.getGameTime() - trip.started() > WrightsConfig.haulTripTicks()) {
+                keep(ledger, level, trip);
+            }
             return;
         }
         WrightportBlockEntity port = level.getBlockEntity(home) instanceof WrightportBlockEntity found ? found : null;
@@ -116,11 +124,34 @@ public final class HaulFleet {
         Vec3 above = Vec3.atCenterOf(chest.pos()).add(0.0D, HOVER, 0.0D);
         double distance = drone.distanceToSqr(above);
         if (distance > ARRIVE_SQR) {
+            if (far(level, drone.position(), above, distance)) {
+                drone.hop(above);
+                return;
+            }
             double step = WrightTier.flyClose(drone.rotor());
             drone.moveToward(above, distance > 64.0D ? step * 2.1D : step);
             return;
         }
         arrived(server, ledger, level, port, trip, drone);
+    }
+
+    /** Whether the way to there is too long to fly, or goes through chunks where nothing moves. */
+    private static boolean far(ServerLevel level, Vec3 from, Vec3 to, double distanceSqr) {
+        if (!level.isPositionEntityTicking(BlockPos.containing(to)) || !level.isPositionEntityTicking(BlockPos.containing(from))) {
+            return false;
+        }
+        Vec3 ahead = distanceSqr <= AHEAD * AHEAD ? to : from.add(to.subtract(from).normalize().scale(AHEAD));
+        return distanceSqr > FAR_SQR || !level.isPositionEntityTicking(BlockPos.containing(ahead));
+    }
+
+    /** Ends a haul whose port is not loaded, without waking it: what the wright carries is laid with what waits at the port. */
+    private static void keep(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
+        trip.cargo().forEach(stack -> ledger.hold(trip.port(), stack));
+        trip.cargo().clear();
+        ledger.removeTrip(trip.id());
+        if (trip.entityId() != null && level.getEntity(trip.entityId()) instanceof DroneEntity drone) {
+            drone.discard();
+        }
     }
 
     private static Swarm.Unit unit(WrightportBlockEntity port, UUID id) {
@@ -217,7 +248,7 @@ public final class HaulFleet {
     private static boolean pickUp(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port, HaulTrip trip) {
         ChestTag source = ledger.tag(trip.source());
         ChestTag target = ledger.tag(trip.target());
-        if (source != null && !PortStorage.mayUse(ledger, trip.port(), source) || target != null && !PortStorage.mayUse(ledger, trip.port(), target)) {
+        if (source != null && !PortStorage.mayUse(server, ledger, trip.port(), source) || target != null && !PortStorage.mayUse(server, ledger, trip.port(), target)) {
             // The player has picked another storage for the port since. Nothing is taken.
             return false;
         }
@@ -393,7 +424,7 @@ public final class HaulFleet {
             return;
         }
         if (!pos.dimension().equals(level.dimension()) || !ChestSpots.loaded(level, pos.pos())
-                || asTarget && !PortStorage.mayUse(ledger, trip.port(), chest)) {
+                || asTarget && !PortStorage.mayUse(server, ledger, trip.port(), chest)) {
             return;
         }
         ItemAccess access = ItemAccess.at(level, pos.pos());
@@ -462,7 +493,7 @@ public final class HaulFleet {
     private static boolean redirect(StorageLedger ledger, ServerLevel level, HaulTrip trip) {
         Set<GlobalPos> skip = new HashSet<>(trip.tried());
         skip.add(trip.source());
-        HaulPlanner.Target next = HaulPlanner.target(ledger, level, HaulDispatch.netOf(ledger, trip.port()), trip.item(), skip, trip.source());
+        HaulPlanner.Target next = HaulPlanner.target(ledger, level, PortStorage.hauls(level.getServer(), ledger, trip.port()), trip.item(), skip, trip.source());
         if (next != null) {
             trip.retarget(next.chest().pos());
             trip.phase(HaulTrip.Phase.TO_TARGET);
@@ -495,7 +526,7 @@ public final class HaulFleet {
                 deliver(server, ledger, level, trip, trip.target(), true);
                 skip.add(trip.target());
             }
-            StorageNet net = HaulDispatch.netOf(ledger, trip.port());
+            StorageNet net = PortStorage.hauls(server, ledger, trip.port());
             for (int tries = 0; tries < 16 && !trip.cargo().isEmpty(); tries++) {
                 HaulPlanner.Target next = HaulPlanner.target(ledger, level, net, trip.item(), skip, trip.source());
                 if (next == null) {

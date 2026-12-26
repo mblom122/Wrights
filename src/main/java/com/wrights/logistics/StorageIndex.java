@@ -55,6 +55,10 @@ public final class StorageIndex {
     }
 
     private static final Map<GlobalPos, Entry> ENTRIES = new HashMap<>();
+    /** When each chest was last opened to look at it. */
+    private static final Map<GlobalPos, Long> LOOKED = new HashMap<>();
+    /** So long a chest that was full is taken to be full still. */
+    private static final int FRESH_TICKS = 100;
     private static final List<GlobalPos> ROUND = new ArrayList<>();
     private static int roundVersion = -1;
     private static int cursor;
@@ -65,6 +69,7 @@ public final class StorageIndex {
     /** Drops the cache so a world opened later in the same session starts clean. */
     public static void reset() {
         ENTRIES.clear();
+        LOOKED.clear();
         StorageWaits.reset();
         ROUND.clear();
         roundVersion = -1;
@@ -74,6 +79,28 @@ public final class StorageIndex {
     /** The last look at a chest. Never null: a chest not looked at yet is empty and out of reach. */
     public static Entry of(GlobalPos pos) {
         return ENTRIES.getOrDefault(pos, Entry.UNSEEN);
+    }
+
+    /**
+     * Whether nothing of this stack fits in the chest. A chest that was full a moment ago is not opened again to find out,
+     * so that a net with hundreds of full chests costs little for each block that is dug.
+     */
+    static boolean full(MinecraftServer server, StorageLedger ledger, GlobalPos pos, ItemStack stack) {
+        if (hasRoom(of(pos), stack)) {
+            return false;
+        }
+        ServerLevel level = server.getLevel(pos.dimension());
+        long ago = level == null ? -1L : level.getGameTime() - LOOKED.getOrDefault(pos, Long.MIN_VALUE / 2);
+        if (ago < 0L || ago >= FRESH_TICKS) {
+            look(server, ledger, pos);
+        }
+        return !hasRoom(of(pos), stack);
+    }
+
+    /** What is not known counts as room: the chest is asked itself. */
+    private static boolean hasRoom(Entry seen, ItemStack stack) {
+        // Room on stacks is only counted for plain items.
+        return !seen.reachable() || seen.room(stack.getItem()) > 0L || !stack.isComponentsPatchEmpty() && seen.count(stack.getItem()) > 0;
     }
 
     /** Looks at the next few chests. Called once a tick. */
@@ -86,6 +113,7 @@ public final class StorageIndex {
             }
             Set<GlobalPos> tagged = new java.util.HashSet<>(ROUND);
             ENTRIES.keySet().retainAll(tagged);
+            LOOKED.keySet().retainAll(tagged);
             StorageWaits.retain(tagged);
             roundVersion = ledger.version();
         }
@@ -153,6 +181,7 @@ public final class StorageIndex {
         }
         Entry entry = new Entry(counts, room, empty, slots, true, access.stacks());
         ENTRIES.put(chest.pos(), entry);
+        LOOKED.put(chest.pos(), level.getGameTime());
         ChestFilter learned = chest.filter().learn(seen);
         if (learned != chest.filter()) {
             chest = chest.withFilter(learned);

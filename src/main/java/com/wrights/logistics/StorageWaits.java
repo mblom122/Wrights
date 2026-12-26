@@ -165,42 +165,86 @@ public final class StorageWaits {
             return new Wait(covered ? WaitReason.NOT_JOINED : WaitReason.NO_PORT, null);
         }
         ServerLevel there = server.getLevel(home.dimension());
-        if (there == null || !there.isLoaded(home.pos())) {
-            // The port is in a chunk that is not loaded: nothing can be said of it.
+        if (there == null) {
             return null;
         }
-        if (!(there.getBlockEntity(home.pos()) instanceof WrightportBlockEntity port)) {
+        if (there.isLoaded(home.pos()) && !(there.getBlockEntity(home.pos()) instanceof WrightportBlockEntity)) {
             return new Wait(WaitReason.NO_PORT, null);
         }
-        if (!PortStorage.mayUse(ledger, home, chest)) {
+        // Any port that shares the chest may send a wright.
+        List<List<GlobalPos>> teams = SharedNets.serving(server, ledger, chest);
+        if (teams.isEmpty()) {
             return new Wait(WaitReason.NOT_USED, null);
         }
-        CrewChoice choice = port.owner() == null ? CrewChoice.EVERYONE : CrewBook.get(server).choice(port.owner(), JobType.HAUL);
+        boolean loaded = false;
         int wrights = 0;
-        int carry = 0;
-        for (Swarm.Unit unit : port.swarm().units()) {
-            if (unit.parts().complete()) {
-                wrights++;
-                carry = choice.allows(unit.id()) ? Math.max(carry, WrightsConfig.haulCarry(unit.fabricator())) : carry;
+        boolean allowed = false;
+        boolean leaves = false;
+        boolean power = false;
+        List<WrightportBlockEntity> able = new ArrayList<>();
+        List<List<GlobalPos>> awake = new ArrayList<>();
+        int most = waiting(ledger, chest, entry);
+        for (List<GlobalPos> team : teams) {
+            boolean sends = false;
+            for (GlobalPos at : team) {
+                if (!there.isLoaded(at.pos()) || !(there.getBlockEntity(at.pos()) instanceof WrightportBlockEntity port)) {
+                    continue;
+                }
+                loaded = true;
+                CrewChoice choice = port.owner() == null ? CrewChoice.EVERYONE : CrewBook.get(server).choice(port.owner(), JobType.HAUL);
+                int carry = 0;
+                for (Swarm.Unit unit : port.swarm().units()) {
+                    if (unit.parts().complete()) {
+                        wrights++;
+                        carry = choice.allows(unit.id()) ? Math.max(carry, WrightsConfig.haulCarry(unit.fabricator())) : carry;
+                    }
+                }
+                if (carry <= 0) {
+                    continue;
+                }
+                allowed = true;
+                if (!WrightHomes.canLaunch(there, at.pos())) {
+                    continue;
+                }
+                leaves = true;
+                // Power for the load that waits, not for one item: a port that can nearly pay sends nobody either.
+                if (port.energyStorage().canPay(WrightsConfig.haulEnergy(Math.min(carry, most)))) {
+                    power = true;
+                    sends = true;
+                    able.add(port);
+                }
+            }
+            if (sends) {
+                awake.add(team);
             }
         }
-        boolean allowed = carry > 0;
-        if (allowed && !WrightHomes.canLaunch(there, home.pos())) {
+        if (!loaded) {
+            // The ports are in chunks that are not loaded: nothing can be said of it.
+            return null;
+        }
+        if (allowed && !leaves) {
             return new Wait(WaitReason.PORT_BLOCKED, null);
         }
-        // Power for the load that waits, not for one item: a port that can nearly pay sends nobody either.
-        boolean power = port.energyStorage().canPay(WrightsConfig.haulEnergy(Math.min(carry, waiting(ledger, chest, entry))));
         // Asked only when the simpler causes are ruled out: it reads the net.
-        boolean simple = allowed && power && entry.reachable();
-        Wait stuck = simple ? stuck(ledger, there, chest, entry) : null;
+        Wait stuck = null;
+        if (power && entry.reachable()) {
+            for (List<GlobalPos> team : awake) {
+                stuck = stuck(ledger, there, chest, entry, PortStorage.hauls(server, ledger, team.getFirst()));
+                if (stuck == null) {
+                    break;
+                }
+            }
+        }
         if (stuck != null && stuck.reason().namesTime()) {
             return stuck;
         }
-        Item lacking = stuck == null ? null : stuck.item();
-        boolean askable = simple && lacking == null;
-        boolean idle = !askable || !HaulDispatch.get().carriers(server, ledger, there, port).isEmpty();
-        WaitReason reason = WaitReason.pick(true, true, wrights, allowed, power, entry.reachable(), lacking == null, chest.role() == ChestRole.REQUEST, idle, waited);
-        return reason == null ? null : new Wait(reason, reason.namesItem() ? lacking : null);
+        boolean askable = power && entry.reachable() && stuck == null;
+        boolean idle = !askable || able.stream().anyMatch(port -> !HaulPlanner.idleWrights(server, ledger, there, port).isEmpty());
+        WaitReason reason = WaitReason.pick(true, true, wrights, allowed, power, entry.reachable(), stuck == null, chest.role() == ChestRole.REQUEST, idle, waited);
+        if (reason != null && reason.namesItem()) {
+            return new Wait(stuck.reason(), stuck.item());
+        }
+        return reason == null ? null : new Wait(reason, null);
     }
 
     /**
@@ -209,10 +253,10 @@ public final class StorageWaits {
      * by themselves. Else the first item that no chest takes, or that none holds, is named.
      */
     @Nullable
-    private static Wait stuck(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry) {
+    private static Wait stuck(StorageLedger ledger, ServerLevel level, ChestTag chest, StorageIndex.Entry entry, StorageNet net) {
         boolean request = chest.role() == ChestRole.REQUEST;
-        StorageNet net = HaulDispatch.netOf(ledger, chest.port());
-        DigitalStore.Spot digital = DigitalStore.of(level.getServer(), ledger, level, net.key().port());
+        HaulRound round = new HaulRound(ledger, level, net);
+        DigitalStore.Spot digital = round.digital();
         long rest = digital == null ? 0L : DigitalSeen.restLeft(chest.pos(), digital.pos(), level.getGameTime());
         long refused = request ? HaulPlanner.refusedLeft(level, chest.pos()) : 0L;
         if (refused > 0L) {
@@ -220,32 +264,33 @@ public final class StorageWaits {
         }
         boolean rests = false;
         Item first = null;
+        Item away = null;
         int asked = 0;
         for (Item item : request ? shortOf(ledger, chest, entry) : entry.counts().keySet()) {
             if (asked++ >= MAX_KINDS) {
                 return null;
             }
             if (request) {
-                if (HaulPlanner.source(level, net, ledger.trips(), chest, item) != null) {
+                if (round.source(chest, item) != null) {
                     return null;
                 }
-                long there = digital == null ? 0L : digital.count(item) - Reservation.taken(ledger.trips(), digital.pos(), item);
+                long there = digital == null ? 0L : digital.count(item) - round.book.taken(digital.pos(), item);
                 if (there > 0L && rest > 0L) {
                     rests = true;
                 } else if (there > 0L && HaulPlanner.refusing(level, digital.pos())) {
                     refused = Math.max(refused, HaulPlanner.refusedLeft(level, digital.pos()));
-                } else if (there > 0L && there > HaulPlanner.read(ledger, level, digital, item)) {
+                } else if (there > 0L && there > round.read(item)) {
                     return null;
                 }
             } else {
                 Set<GlobalPos> own = Set.of(chest.pos());
-                if (HaulPlanner.target(ledger, level, net, item, own, chest.pos()) != null || MachineFeed.wanted(ledger, level, net, item)) {
+                if (round.target(item, own, chest.pos(), chest.pos(), false) != null || MachineFeed.wanted(round, item)) {
                     return null;
                 }
-                HaulPlanner.Target later = HaulPlanner.target(ledger, level, net, item, own, chest.pos(), true);
+                HaulPlanner.Target later = round.target(item, own, chest.pos(), chest.pos(), true);
                 if (later != null) {
                     refused = Math.max(refused, HaulPlanner.refusedLeft(level, later.chest().pos()));
-                } else if (HaulPlanner.stored(ledger, level, net, chest.pos(), item)) {
+                } else if (round.stored(chest.pos(), item)) {
                     if (rest <= 0L) {
                         // The network reads the chest: the items are stored where they lie.
                         return null;
@@ -254,6 +299,7 @@ public final class StorageWaits {
                 }
             }
             first = first == null ? item : first;
+            away = away == null && away(level, net, chest, item) ? item : away;
         }
         if (refused > 0L) {
             return Wait.until(WaitReason.REFUSED, refused);
@@ -261,6 +307,26 @@ public final class StorageWaits {
         if (rests) {
             return Wait.until(WaitReason.COMES_BACK, rest);
         }
+        if (away != null) {
+            return new Wait(WaitReason.NOT_LOADED, away);
+        }
         return first == null ? null : new Wait(request ? WaitReason.NO_STOCK : WaitReason.NO_ROOM, first);
+    }
+
+    /** Whether a chest in a chunk that is not loaded held the item, or had room for it, when it was last looked at. One never looked at may. */
+    private static boolean away(ServerLevel level, StorageNet net, ChestTag chest, Item item) {
+        boolean request = chest.role() == ChestRole.REQUEST;
+        for (ChestTag other : net.chests()) {
+            if (other.pos().equals(chest.pos()) || ChestSpots.loaded(level, other.pos().pos())) {
+                continue;
+            }
+            StorageIndex.Entry seen = StorageIndex.of(other.pos());
+            boolean unseen = seen.slots() == 0;
+            if (request ? HaulRules.sourceRank(other.role(), true) != HaulRules.NOT_USED && (unseen || seen.count(item) > 0)
+                    : other.role() == ChestRole.STORAGE && other.filter().matches(new net.minecraft.world.item.ItemStack(item)) && (unseen || seen.room(item) > 0L)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

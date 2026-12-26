@@ -1,6 +1,5 @@
 package com.wrights.job;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
@@ -9,8 +8,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -29,20 +26,16 @@ import com.wrights.block.WrightportBlockEntity;
 import com.wrights.crew.CrewBook;
 import com.wrights.crew.CrewChoice;
 import com.wrights.crew.JobType;
-import com.wrights.drone.Swarm;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
-import com.wrights.logistics.HaulDispatch;
 import com.wrights.logistics.HaulTrip;
-import com.wrights.logistics.NetKey;
 import com.wrights.logistics.StorageIndex;
 import com.wrights.logistics.StorageLedger;
-import com.wrights.logistics.StorageNet;
 import com.wrights.logistics.StorageNets;
 import com.wrights.logistics.StorageWaits;
 import com.wrights.logistics.WaitReason;
 
-/** Hauling with more than one port: a port that is broken with cargo in the air, and another answer in {@link HaulDispatch}. */
+/** Hauling with more than one port: a port that is broken with cargo in the air, and a port that keeps to its bound chest. */
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsHaulPorts {
@@ -160,94 +153,29 @@ public final class WrightsGameTestsHaulPorts {
         });
     }
 
-    /** Ports that share their chests, for this test's two ports only. A port the player bound a chest to brings things to that chest alone. */
-    private record Shared(HaulDispatch others, List<GlobalPos> ports) implements HaulDispatch {
-        @Override
-        public List<NetKey> ports(StorageLedger ledger) {
-            List<NetKey> all = new ArrayList<>(others.ports(ledger));
-            ports.stream().map(NetKey::placed).filter(key -> !all.contains(key)).forEach(all::add);
-            return all;
-        }
-
-        @Override
-        public StorageNet together(StorageLedger ledger, NetKey net) {
-            if (!ports.contains(net.port())) {
-                return others.together(ledger, net);
-            }
-            List<ChestTag> chests = new ArrayList<>();
-            ports.forEach(port -> chests.addAll(ledger.net(NetKey.placed(port)).chests()));
-            boolean bound = chests.stream().anyMatch(chest -> chest.bound() && net.port().equals(chest.port()));
-            chests.removeIf(chest -> bound && chest.role() == ChestRole.STORAGE && !(chest.bound() && net.port().equals(chest.port())));
-            return new StorageNet(net, chests);
-        }
-
-        @Override
-        public List<Swarm.Unit> carriers(MinecraftServer server, StorageLedger ledger, ServerLevel level, WrightportBlockEntity port) {
-            List<Swarm.Unit> all = new ArrayList<>(others.carriers(server, ledger, level, port));
-            for (GlobalPos other : ports) {
-                if (ports.contains(GlobalPos.of(level.dimension(), port.getBlockPos())) && !other.pos().equals(port.getBlockPos())
-                        && level.getBlockEntity(other.pos()) instanceof WrightportBlockEntity home) {
-                    all.addAll(others.carriers(server, ledger, level, home));
-                }
-            }
-            return all;
-        }
-
-        @Override
-        public WrightportBlockEntity payer(ServerLevel level, WrightportBlockEntity port, Swarm.Unit wright) {
-            for (GlobalPos other : ports) {
-                if (level.getBlockEntity(other.pos()) instanceof WrightportBlockEntity home && home.swarm().units().stream().anyMatch(unit -> unit.id().equals(wright.id()))) {
-                    return home;
-                }
-            }
-            return others.payer(level, port, wright);
-        }
-    }
-
     /**
-     * Another answer can be put in: a port with a chest bound to it uses that chest alone, also when it is full, and
-     * a port with no chest of its own works on the chests of the whole network, with its own wrights and energy.
+     * A port with a chest bound to it uses that chest alone: its wright does not carry between the others. A port with
+     * no chest of its own works on the chests of both, with its own wrights and energy.
      */
-    @GameTest(template = "test_empty", timeoutTicks = 2400, batch = "haul_dispatch")
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void portsThatShareChestsFollowTheirOwnBoundChest(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = WrightsGameTestsStorage.player(helper, "Sharer");
         var own = port(helper, owner, BlockPos.ZERO.above(), 1);
         var other = port(helper, owner, SECOND_PORT, 0);
-        ItemStack[] full = new ItemStack[27];
-        java.util.Arrays.setAll(full, slot -> new ItemStack(Items.DIRT, 64));
-        full[0] = new ItemStack(Items.COBBLESTONE, 60);
-        var bound = WrightsGameTestsStorage.barrel(helper, BOUND, full);
+        var bound = WrightsGameTestsStorage.barrel(helper, BOUND);
         StorageNets.portChestBound(level, own.getBlockPos(), helper.absolutePos(BOUND), owner.getUUID());
+        own.setSupplyChest(helper.absolutePos(BOUND));
         var dump = tagged(helper, owner, DUMP, ChestRole.DUMP, own, new ItemStack(Items.COBBLESTONE, 20));
         var store = tagged(helper, owner, STORE, ChestRole.STORAGE, own);
-        HaulDispatch before = HaulDispatch.get();
-        HaulDispatch.set(new Shared(before, List.of(at(helper, BlockPos.ZERO.above()), at(helper, SECOND_PORT))));
-        helper.onEachTick(() -> {
-            if (helper.getTick() == 2390) {
-                HaulDispatch.set(before);
-            }
+        helper.runAfterDelay(200, () -> {
+            helper.assertTrue(store.isEmpty() && bound.isEmpty() && dump.countItem(Items.COBBLESTONE) == 20, "A port with a bound chest carried between others");
+            other.setSwarm(other.swarm().addUnit());
         });
-        long[] filled = {-1L};
-        int[] paid = new int[1];
         helper.succeedWhen(() -> {
-            if (filled[0] < 0L) {
-                helper.assertTrue(bound.countItem(Items.COBBLESTONE) == 64 && trips(helper, BlockPos.ZERO.above()).isEmpty(), "The bound chest is not full yet");
-                filled[0] = helper.getTick();
-                paid[0] = own.energyStored();
-            }
-            // The bound chest is full. For a while nothing goes anywhere else, though the other chest is empty.
-            if (helper.getTick() < filled[0] + 200L) {
-                helper.assertTrue(store.isEmpty(), "A port with a bound chest used another");
-                helper.assertTrue(false, "Waiting to see that nothing moves");
-            }
-            if (other.swarm().units().isEmpty()) {
-                helper.assertTrue(dump.countItem(Items.COBBLESTONE) == 16, "The Dump chest holds " + dump.countItem(Items.COBBLESTONE) + ", not 16");
-                other.setSwarm(other.swarm().addUnit());
-            }
-            helper.assertTrue(store.countItem(Items.COBBLESTONE) == 16 && dump.isEmpty() && trips(helper, SECOND_PORT).isEmpty(), "The other port has not emptied the Dump chest");
-            helper.assertTrue(own.energyStored() == paid[0] && other.energyStored() < 10000, "The wrong port paid: " + own.energyStored() + " and " + other.energyStored());
-            HaulDispatch.set(before);
+            helper.assertTrue(store.countItem(Items.COBBLESTONE) == 20 && dump.isEmpty() && trips(helper, SECOND_PORT).isEmpty(), "The other port has not emptied the Dump chest");
+            helper.assertTrue(bound.isEmpty(), "The other port used a chest that is only bound to this one");
+            helper.assertTrue(own.energyStored() == 10000 && other.energyStored() < 10000, "The wrong port paid: " + own.energyStored() + " and " + other.energyStored());
         });
     }
 

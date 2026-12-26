@@ -63,7 +63,10 @@ public final class JobSupply {
         if (hand != null && hand.homePort != null) {
             PortStorage storage = PortStorage.of(level, hand.homePort);
             link = storage.link(player);
-            have = ItemSource.jobSupplyCount(player, level, storage.stock(), link, item);
+            have = ItemSource.jobSupplyCount(player, level, storage.stock(List.of(item)), link, item);
+            if (have < amount) {
+                have = ItemSource.jobSupplyCount(player, level, storage.stock(), link, item);
+            }
         } else {
             ItemAccess container = personalStock(level, player, job);
             have = ShapeSupply.available(player, item, ShapeSupply.parse(job.supplyOrder()), container);
@@ -103,12 +106,21 @@ public final class JobSupply {
             if (order == null) {
                 return block == null && extras.isEmpty();
             }
-            ItemAccess chest = personal ? personalStock(level, player, job) : storage.stock();
-            if (block != null && !reserve(ShapeSupply.withdraw(player, block, order, chest, personal))) {
-                return false;
+            List<Item> items = new ArrayList<>(extras);
+            if (block != null) {
+                items.addFirst(block);
             }
-            for (Item extra : extras) {
-                if (!reserve(ShapeSupply.withdraw(player, extra, order, chest, personal))) {
+            ItemAccess chest = personal ? personalStock(level, player, job) : storage.stock(items);
+            boolean all = personal;
+            for (Item item : items) {
+                Runnable refund = ShapeSupply.withdraw(player, item, order, chest, personal);
+                if (refund == null && !all) {
+                    // It may have come to a chest since that was last looked at.
+                    all = true;
+                    chest = storage.stock();
+                    refund = ShapeSupply.withdraw(player, item, order, chest, false);
+                }
+                if (!reserve(refund)) {
                     return false;
                 }
             }
@@ -167,7 +179,11 @@ public final class JobSupply {
             return null;
         }
         PortStorage storage = PortStorage.of(level, homePort);
-        String id = BuildJob.storageWait(DropRoom.kind(storage.missing(storage.link(player))));
+        PortStorage.Problem missing = storage.missing(storage.link(player));
+        if (missing == PortStorage.Problem.AWAY) {
+            return net.minecraft.network.chat.Component.translatable("screen.wrights.port_store_needs_away");
+        }
+        String id = BuildJob.storageWait(DropRoom.kind(missing));
         return id == null ? null : net.minecraft.network.chat.Component.translatable("menu.wrights.why_" + id);
     }
 

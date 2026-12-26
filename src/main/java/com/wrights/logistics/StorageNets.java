@@ -423,9 +423,7 @@ public final class StorageNets {
     }
 
     private static void joined(MinecraftServer server, ChestTag chest) {
-        if (chest.port() != null) {
-            HaulPlanner.wake(NetKey.placed(chest.port()));
-        }
+        HaulPlanner.wake(server, chest.port());
         ChestPlates.changed(server, chest);
         sync(server, chest.owner());
     }
@@ -545,7 +543,7 @@ public final class StorageNets {
         GlobalPos spot = GlobalPos.of(level.dimension(), at.immutable());
         port.setStorage(picked);
         StorageLedger.get(level.getServer()).setStorage(spot, picked);
-        HaulPlanner.wake(NetKey.placed(spot));
+        HaulPlanner.wake(level.getServer(), spot);
         return true;
     }
 

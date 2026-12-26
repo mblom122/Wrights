@@ -70,10 +70,11 @@ public final class MachineFeed {
      * half a stack at a time, so such an item in a Dump chest is waiting its turn and not without a place to go.
      * A machine that is no longer fed, or that cannot be reached, takes nothing.
      */
-    public static boolean wanted(StorageLedger ledger, ServerLevel level, StorageNet net, Item item) {
+    static boolean wanted(HaulRound round, Item item) {
         ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
-        for (ChestTag machine : net.withRole(ChestRole.MACHINE)) {
-            if (!machine.feeds() || !HaulPlanner.usable(level, machine) || ledger.stopped(machine.pos())) {
+        ServerLevel level = round.level;
+        for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
+            if (!machine.feeds() || round.ledger.stopped(machine.pos())) {
                 continue;
             }
             MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
@@ -121,11 +122,11 @@ public final class MachineFeed {
 
     /** The next haul out of a machine of this net: something it has made, to the storage chest that takes it. */
     @Nullable
-    static HaulPlanner.Move fetch(StorageLedger ledger, ServerLevel level, StorageNet net, int carry, Set<Item> waiting) {
-        Collection<HaulTrip> trips = ledger.trips();
+    static HaulPlanner.Move fetch(HaulRound round, int carry) {
+        ServerLevel level = round.level;
         long now = level.getGameTime();
-        for (ChestTag machine : ordered(net.withRole(ChestRole.MACHINE))) {
-            MachineAccess.Sides sides = HaulPlanner.usable(level, machine) ? MachineAccess.at(level, machine.pos().pos()) : null;
+        for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
+            MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
             if (sides == null) {
                 continue;
             }
@@ -134,12 +135,12 @@ public final class MachineFeed {
                 SAT.remove(machine.pos());
             }
             for (Map.Entry<Item, Integer> held : made.entrySet()) {
-                int there = held.getValue() - Reservation.taken(trips, machine.pos(), held.getKey());
+                int there = held.getValue() - round.book.taken(machine.pos(), held.getKey());
                 // A kind that waits at the port because no chest took it is not fetched: more of it would only wait there too.
-                if (there <= 0 || waiting.contains(held.getKey()) || !worth(machine.pos(), held.getKey(), held.getValue(), carry, now)) {
+                if (there <= 0 || round.waiting().contains(held.getKey()) || !worth(machine.pos(), held.getKey(), held.getValue(), carry, now)) {
                     continue;
                 }
-                HaulPlanner.Target target = HaulPlanner.target(ledger, level, net, held.getKey(), Set.of(machine.pos()));
+                HaulPlanner.Target target = round.target(held.getKey(), Set.of(machine.pos()), null, machine.pos(), false);
                 if (target != null) {
                     // The wright takes all that is there when it comes, up to what it carries and the chest has room for.
                     return new HaulPlanner.Move(machine, target.chest(), held.getKey(), target.room());
@@ -151,19 +152,20 @@ public final class MachineFeed {
 
     /** The next haul into a machine of this net: something to work on first, then fuel for it. */
     @Nullable
-    static HaulPlanner.Move feed(StorageLedger ledger, ServerLevel level, StorageNet net, Set<Item> waiting) {
-        Collection<HaulTrip> trips = ledger.trips();
-        for (ChestTag machine : ordered(net.withRole(ChestRole.MACHINE))) {
-            if (!machine.feeds() || !HaulPlanner.usable(level, machine) || HaulPlanner.refusing(level, machine.pos()) || ledger.stopped(machine.pos())) {
+    static HaulPlanner.Move feed(HaulRound round) {
+        ServerLevel level = round.level;
+        Collection<HaulTrip> trips = round.ledger.trips();
+        for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
+            if (!machine.feeds() || HaulPlanner.refusing(level, machine.pos()) || round.ledger.stopped(machine.pos())) {
                 continue;
             }
             MachineAccess.Sides sides = MachineAccess.at(level, machine.pos().pos());
             if (sides == null) {
                 continue;
             }
-            HaulPlanner.Move move = input(level, net, trips, machine, sides, waiting);
+            HaulPlanner.Move move = input(round, trips, machine, sides);
             if (move == null && sides.fuel() != null && working(trips, machine, sides)) {
-                move = fuel(level, net, trips, machine, sides.fuel(), waiting);
+                move = fuel(round, trips, machine, sides.fuel());
             }
             if (move != null) {
                 return move;
@@ -174,8 +176,7 @@ public final class MachineFeed {
 
     /** Something the machine is fed, when what waits in it is down to half a stack or less. */
     @Nullable
-    private static HaulPlanner.Move input(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag machine, MachineAccess.Sides sides,
-            Set<Item> waiting) {
+    private static HaulPlanner.Move input(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, MachineAccess.Sides sides) {
         // A furnace works on one kind at a time: nothing else is sent while another kind is on its way.
         Item coming = null;
         for (HaulTrip trip : trips) {
@@ -183,14 +184,19 @@ public final class MachineFeed {
                 coming = trip.item();
             }
         }
-        for (Source source : sources(level, net, trips, waiting)) {
+        Set<Item> asked = new java.util.HashSet<>();
+        for (Source source : round.sources()) {
             Item item = source.item();
+            if (!asked.add(item)) {
+                // The first chest that holds it was the best one, and the machine wants none of it.
+                continue;
+            }
             ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
-            if (sides.cooks() != null && coming != null && coming != item || !feed(machine, stack) || !MachineAccess.makes(level, sides, stack)) {
+            if (sides.cooks() != null && coming != null && coming != item || !feed(machine, stack) || !MachineAccess.makes(round.level, sides, stack)) {
                 continue;
             }
             int held = (int) Math.min(Integer.MAX_VALUE, sides.input().count(item));
-            int incoming = Reservation.incoming(trips, machine.pos(), item);
+            int incoming = round.book.incoming(machine.pos(), item);
             int limit = stack.getCount();
             int room = Math.min(limit - held, MachineAccess.takes(sides.input(), stack)) - incoming;
             if (room > 0 && HaulRules.refill(held, incoming, limit)) {
@@ -217,8 +223,7 @@ public final class MachineFeed {
 
     /** More of the fuel that lies in the machine, or the first of its fuels that a chest holds when it has none. */
     @Nullable
-    private static HaulPlanner.Move fuel(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, ChestTag machine, ItemAccess side, Set<Item> waiting) {
-        List<Source> sources = sources(level, net, trips, waiting);
+    private static HaulPlanner.Move fuel(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, ItemAccess side) {
         for (ResourceLocation id : machine.fuels()) {
             Item item = BuiltInRegistries.ITEM.get(id);
             ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
@@ -229,14 +234,14 @@ public final class MachineFeed {
             int incoming = 0;
             for (ResourceLocation other : machine.fuels()) {
                 // Whatever fuel is on its way counts: two wrights never bring a stack each.
-                incoming += Reservation.incoming(trips, machine.pos(), BuiltInRegistries.ITEM.get(other));
+                incoming += round.book.incoming(machine.pos(), BuiltInRegistries.ITEM.get(other));
             }
             int limit = stack.getCount();
             int room = Math.min(limit - held, MachineAccess.takes(side, stack)) - incoming;
             if (room <= 0 || !HaulRules.refill(held, incoming, limit)) {
                 continue;
             }
-            for (Source source : sources) {
+            for (Source source : round.sources()) {
                 if (source.item() == item) {
                     return new HaulPlanner.Move(source.chest(), machine, item, Math.min(room, source.count()));
                 }
@@ -254,14 +259,14 @@ public final class MachineFeed {
     }
 
     /** An item a chest of the net holds and may give a machine, with how many are not spoken for. */
-    private record Source(ChestTag chest, Item item, int count) {
+    record Source(ChestTag chest, Item item, int count) {
     }
 
     /** What the net's dump and storage chests hold, the chests in the order a machine takes from them. Never a kind that waits at the port. */
-    private static List<Source> sources(ServerLevel level, StorageNet net, Collection<HaulTrip> trips, Set<Item> waiting) {
+    static List<Source> sources(HaulRound round) {
         List<ChestTag> chests = new ArrayList<>();
-        for (ChestTag chest : net.chests()) {
-            if (HaulRules.feedRank(chest.role()) != HaulRules.NOT_USED && HaulPlanner.usable(level, chest)) {
+        for (ChestTag chest : round.usable()) {
+            if (HaulRules.feedRank(chest.role()) != HaulRules.NOT_USED) {
                 chests.add(chest);
             }
         }
@@ -269,10 +274,10 @@ public final class MachineFeed {
         List<Source> found = new ArrayList<>();
         for (ChestTag chest : chests) {
             List<Source> here = new ArrayList<>();
-            for (Map.Entry<Item, Integer> held : StorageIndex.of(chest.pos()).counts().entrySet()) {
-                int there = held.getValue() - Reservation.taken(trips, chest.pos(), held.getKey());
-                if (there > 0 && !waiting.contains(held.getKey())) {
-                    here.add(new Source(chest, held.getKey(), there));
+            for (Item item : StorageIndex.of(chest.pos()).counts().keySet()) {
+                int there = round.there(chest, item);
+                if (there > 0 && !round.waiting().contains(item)) {
+                    here.add(new Source(chest, item, there));
                 }
             }
             // The same order every time, whatever order the chest was read in.
@@ -280,11 +285,6 @@ public final class MachineFeed {
             found.addAll(here);
         }
         return found;
-    }
-
-    private static List<ChestTag> ordered(List<ChestTag> machines) {
-        machines.sort(Comparator.comparingInt(ChestTag::priority).reversed());
-        return machines;
     }
 
     /**

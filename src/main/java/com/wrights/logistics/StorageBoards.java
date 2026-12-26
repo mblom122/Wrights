@@ -118,7 +118,7 @@ public final class StorageBoards {
                 wrights++;
                 carrying += out.contains(unit.id()) ? 1 : 0;
             }
-            HaulPlanner.stuck(ledger, level, PortStorage.hauls(ledger, new StorageNet(key, mine)))
+            stuck(server, ledger, level, port.get(), mine)
                     .forEach((item, count) -> waiting.merge(BuiltInRegistries.ITEM.getKey(item), (long) count, Long::sum));
             // Only the port's owner is told what waits at it, and only they can take it.
             if (id.equals(home.owner())) {
@@ -131,6 +131,10 @@ public final class StorageBoards {
                 digital = Optional.of(new StorageBoard.Digital(link.pos(), block(server, link.pos()), member.on(), member.priority(), DigitalStore.reachable(level, link)));
             }
         }
+        // A port that is set to use one storage alone shares nothing, whatever ports it works with.
+        int sharing = port.isEmpty() || ledger.storage(port.get()) != PortStorage.Choice.ALL ? 0
+                : (int) SharedNets.with(server, port.get()).stream().map(at -> GlobalPos.of(port.get().dimension(), at))
+                        .filter(at -> !at.equals(port.get()) && ledger.storage(at) == PortStorage.Choice.ALL).count();
         // Nothing waits at the port shown: what waits at another of the player's ports is told of, the nearest first,
         // so the page says it wherever it was opened from. Each port's is taken on its own.
         Optional<GlobalPos> heldPort = held.isEmpty() ? Optional.empty() : port;
@@ -151,7 +155,7 @@ public final class StorageBoards {
         }
         heldMore = others.size();
         return new StoragePayloads.PageView(port, !own(ledger.net(NetKey.personal(id)), id).isEmpty(), nets, StorageBoard.ordered(rows), carrying, wrights,
-                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital, StorageBoard.noRoom(held), heldPort, heldMore);
+                StorageBoard.page(totals, shown), shown, pages, StorageBoard.noRoom(waiting), digital, StorageBoard.noRoom(held), heldPort, heldMore, sharing);
     }
 
     /**
@@ -182,6 +186,29 @@ public final class StorageBoards {
         // The page stays on the net it shows, also when what was taken waited at another port.
         PacketDistributor.sendToPlayer(player, view(player, watch == null ? Optional.of(ask.port()) : watch.port(), false, watch == null ? 0 : watch.page()));
         return Outcome.OK;
+    }
+
+    /** What in the port's own dump chests no wright of any port has a place for. A port that shares them may have one the others do not. */
+    private static Map<net.minecraft.world.item.Item, Integer> stuck(MinecraftServer server, StorageLedger ledger, ServerLevel level, GlobalPos port, List<ChestTag> mine) {
+        List<ChestTag> dumps = mine.stream().filter(chest -> chest.role() == ChestRole.DUMP && PortStorage.mayUse(server, ledger, port, chest)).toList();
+        Map<net.minecraft.world.item.Item, Integer> stuck = new LinkedHashMap<>();
+        Map<List<GlobalPos>, HaulRound> rounds = new java.util.HashMap<>();
+        for (ChestTag dump : dumps) {
+            Map<net.minecraft.world.item.Item, Integer> here = null;
+            for (List<GlobalPos> team : SharedNets.serving(server, ledger, dump)) {
+                Map<net.minecraft.world.item.Item, Integer> one = rounds
+                        .computeIfAbsent(team, ports -> new HaulRound(ledger, level, PortStorage.hauls(server, ledger, ports.getFirst()))).stuck(List.of(dump));
+                if (here == null) {
+                    here = one;
+                } else {
+                    here.keySet().retainAll(one.keySet());
+                }
+            }
+            if (here != null) {
+                here.forEach((item, count) -> stuck.merge(item, count, Integer::sum));
+            }
+        }
+        return stuck;
     }
 
     private static List<ChestTag> own(StorageNet net, UUID player) {
@@ -285,7 +312,7 @@ public final class StorageBoards {
             }
         }
         // The net may have something to do now.
-        HaulPlanner.wake(NetKey.placed(ask.port()));
+        HaulPlanner.wake(player.server, ask.port());
         Watch watch = WATCHING.get(id);
         PacketDistributor.sendToPlayer(player, view(player, Optional.of(ask.port()), false, watch == null ? 0 : watch.page()));
         return Outcome.OK;

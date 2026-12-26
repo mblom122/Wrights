@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.WrightHomes;
+import com.wrights.drone.WrightLedger;
 import com.wrights.storage.DigitalLink;
 import com.wrights.storage.DigitalNetworks;
 import com.wrights.storage.ItemSource;
@@ -29,7 +31,7 @@ import com.wrights.storage.ItemSource;
 public final class PortStorage {
     /** What the player picks for a port. The ids are saved. */
     public enum Choice {
-        /** The chests of its net by their rules, then digital storage, then the player's inventory. */
+        /** The chests of its net and of the ports it works with by their rules, then digital storage, then the player's inventory. */
         ALL,
         /** The bound chest and nothing else. */
         CHEST,
@@ -184,23 +186,63 @@ public final class PortStorage {
 
     /** The chests it may use by their tags. */
     public StorageNet net() {
-        StorageNet net = StorageNets.netOfPort(level, port);
+        GlobalPos at = GlobalPos.of(level.dimension(), port.immutable());
+        StorageLedger ledger = StorageLedger.get(level.getServer());
+        StorageNet net = choice == Choice.ALL ? SharedNets.of(level.getServer(), ledger, at) : new StorageNet(NetKey.placed(at), List.of());
         ChestTag bound = chests() && chest != null ? StorageNets.tagAt(level, chest) : null;
-        List<ChestTag> chests = new ArrayList<>(choice == Choice.ALL ? net.chests() : List.of());
-        // Its tag may name another port that is bound to it too.
-        if (bound != null && !chests.contains(bound)) {
-            chests.add(bound);
+        // The ledger knows it as the port's own as soon as the port has been looked at.
+        if (bound == null || choice == Choice.ALL && SharedNets.has(level.getServer(), ledger, at, bound)) {
+            return net;
         }
+        List<ChestTag> chests = new ArrayList<>(net.chests());
+        chests.add(bound);
         return new StorageNet(net.key(), chests);
+    }
+
+    /** What the wrights of all these ports together build from, without digital storage: a chest they share is there once. */
+    @Nullable
+    public static ItemAccess stock(ServerLevel level, java.util.Collection<BlockPos> ports) {
+        java.util.Set<GlobalPos> seen = new java.util.HashSet<>();
+        List<ItemAccess> parts = new ArrayList<>();
+        for (BlockPos port : ports) {
+            PortStorage storage = of(level, port);
+            ItemAccess bound = storage.chest();
+            GlobalPos at = storage.chest == null ? null : GlobalPos.of(level.dimension(), storage.chest);
+            if (bound != null) {
+                ChestTag tag = StorageNets.tagAt(level, storage.chest);
+                if (seen.add(tag != null ? tag.pos() : ChestSpots.normal(level, storage.chest))) {
+                    parts.add(bound);
+                }
+            }
+            if (storage.here && storage.choice == Choice.ALL) {
+                for (ChestTag chest : NetStock.feeding(storage.net(), at)) {
+                    ItemAccess access = seen.add(chest.pos()) ? NetStock.open(level.getServer(), chest.pos()) : null;
+                    if (access != null) {
+                        parts.add(access);
+                    }
+                }
+            }
+        }
+        return parts.isEmpty() ? null : ItemAccess.join(parts, false);
     }
 
     /** What its wrights build from, without digital storage. Null when there is nothing. */
     @Nullable
     public ItemAccess stock() {
+        return stock((java.util.Collection<net.minecraft.world.item.Item>) null);
+    }
+
+    /**
+     * The chests of {@link #stock()} that held any of these when they were last looked at. A port can share hundreds of
+     * chests, and this opens the few that matter. When it is not enough, ask {@link #stock()}: a chest may have got some since.
+     */
+    @Nullable
+    public ItemAccess stock(@Nullable java.util.Collection<net.minecraft.world.item.Item> only) {
         if (!here || !chests()) {
             return null;
         }
-        return choice == Choice.CHEST ? chest() : NetStock.forBuild(level.getServer(), net(), chest(), chest == null ? null : GlobalPos.of(level.dimension(), chest));
+        return choice == Choice.CHEST ? chest()
+                : NetStock.forBuild(level.getServer(), net(), chest(), chest == null ? null : GlobalPos.of(level.dimension(), chest), only);
     }
 
     /** Where what its wrights bring is put, before digital storage. */
@@ -219,11 +261,15 @@ public final class PortStorage {
             case CHEST -> chestProblem();
             case DIGITAL -> !link.bound() ? Problem.NO_NETWORK : DigitalNetworks.online(level, link) ? Problem.OK : Problem.NET_OFF;
             case ALL -> {
-                if (link.bound() && DigitalNetworks.online(level, link) || stock() != null) {
+                Problem net = Problem.OK;
+                if (!(link.bound() && DigitalNetworks.online(level, link)) && chest() == null) {
+                    net = !here ? Problem.NO_CHEST : NetStock.found(level.getServer(), net(), chest == null ? null : GlobalPos.of(level.dimension(), chest));
+                }
+                if (net == Problem.OK) {
                     yield Problem.OK;
                 }
                 Problem bound = chestProblem();
-                yield bound != Problem.NO_CHEST ? bound : link.bound() ? Problem.NET_OFF : Problem.NO_CHEST;
+                yield bound != Problem.NO_CHEST ? bound : link.bound() ? Problem.NET_OFF : net;
             }
         };
     }
@@ -254,6 +300,9 @@ public final class PortStorage {
         if (choice == Choice.ALL && chest != null && chestProblem() == Problem.CHEST_GONE) {
             return Problem.CHEST_GONE;
         }
+        if (choice == Choice.ALL && left.stream().anyMatch(stack -> NetStock.awayWithRoom(level.getServer(), net(), stack))) {
+            return Problem.AWAY;
+        }
         return !link.bound() ? Problem.FULL : DigitalNetworks.online(level, link) ? Problem.NET_FULL : Problem.NET_OFF;
     }
 
@@ -268,18 +317,24 @@ public final class PortStorage {
 
     // Hauling reads the ledger, which knows the choice of each port, also of one that is not loaded.
 
-    /** The chests the wrights of a port may carry between: all of its net, only its bound chest, or none. */
-    public static StorageNet hauls(StorageLedger ledger, StorageNet net) {
-        GlobalPos port = net.key().port();
-        return port == null || ledger.storage(port) == Choice.ALL ? net
-                : new StorageNet(net.key(), net.chests().stream().filter(chest -> mayUse(ledger, port, chest)).toList());
+    /**
+     * The chests the wrights of a port carry between: all of its net and of the ports it works with, only its bound chest,
+     * or none. Every chest one of them fetches from or brings to is one of these, on the way as well.
+     */
+    public static StorageNet hauls(MinecraftServer server, StorageLedger ledger, GlobalPos port) {
+        if (ledger.storage(port) == Choice.ALL) {
+            return SharedNets.of(server, ledger, port);
+        }
+        StorageNet own = ledger.net(NetKey.placed(port));
+        return new StorageNet(own.key(), own.chests().stream().filter(chest -> mayUse(server, ledger, port, chest)).toList());
     }
 
     /** Whether a wright of that port may still fetch from this tagged chest or bring to it. The player may have changed the choice on its way. */
-    static boolean mayUse(StorageLedger ledger, GlobalPos port, ChestTag chest) {
+    static boolean mayUse(MinecraftServer server, StorageLedger ledger, GlobalPos port, ChestTag chest) {
         GlobalPos bound = ledger.binding(port);
         return switch (ledger.storage(port)) {
-            case ALL -> true;
+            // A port that has just been taken away has no chests left, but what its wrights carry still gets where it was going.
+            case ALL -> SharedNets.has(server, ledger, port, chest) || !WrightLedger.get(server).knows(port.dimension(), port.pos());
             case CHEST -> bound != null && chest.standsAt(bound);
             case DIGITAL, NONE -> false;
         };

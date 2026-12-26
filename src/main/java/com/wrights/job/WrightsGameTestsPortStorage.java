@@ -626,6 +626,9 @@ public final class WrightsGameTestsPortStorage {
             } else if (changed[0] >= 0 && helper.getTick() > changed[0] + 200 && site.beside() == 40) {
                 helper.succeed();
             }
+            site.check(helper.getTick() < 2390, "Picked at " + changed[0] + ", and still " + site.where() + StorageLedger.get(site.level.getServer()).trips().stream()
+                    .filter(trip -> trip.port().equals(GlobalPos.of(site.level.dimension(), site.at(0))))
+                    .map(trip -> ", " + trip.phase() + " since " + (site.level.getGameTime() - trip.started()) + " with " + (trip.entityId() == null ? null : site.level.getEntity(trip.entityId()))).toList());
         });
     }
 

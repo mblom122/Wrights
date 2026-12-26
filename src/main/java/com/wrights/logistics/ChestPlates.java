@@ -228,7 +228,7 @@ public final class ChestPlates {
             ChestTag tag = StorageIndex.look(player.server, ledger, looked);
             if (tag != null) {
                 HaulPlanner.forgive(looked, player.level().getGameTime());
-                ledger.netsOf(tag).forEach(HaulPlanner::wake);
+                ledger.netsOf(tag).forEach(net -> HaulPlanner.wake(player.server, net.port()));
             }
         }
     }

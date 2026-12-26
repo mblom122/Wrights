@@ -553,10 +553,11 @@ public final class StoragePayloads {
      * @param held     what waits at a port itself: a wright carried it and no chest took it
      * @param heldPort the port it waits at: the one shown, or when nothing waits there another of the player's
      * @param heldMore how many more of the player's ports something waits at
+     * @param sharing  how many other ports the port shown shares its chests with
      */
     public record PageView(Optional<GlobalPos> port, boolean personal, List<GlobalPos> nets, List<StorageBoard.Row> rows, int carrying, int wrights,
             List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom, Optional<StorageBoard.Digital> digital,
-            List<StorageBoard.Stuck> held, Optional<GlobalPos> heldPort, int heldMore) implements CustomPacketPayload {
+            List<StorageBoard.Stuck> held, Optional<GlobalPos> heldPort, int heldMore, int sharing) implements CustomPacketPayload {
         public static final Type<PageView> TYPE = new Type<>(id("storage_page_view"));
         public static final StreamCodec<FriendlyByteBuf, PageView> STREAM_CODEC = StreamCodec.of(PageView::write, PageView::read);
 
@@ -572,7 +573,7 @@ public final class StoragePayloads {
         public PageView(Optional<GlobalPos> port, boolean personal, List<GlobalPos> nets, List<StorageBoard.Row> rows, int carrying, int wrights,
                 List<StorageBoard.Total> totals, int page, int pages, List<StorageBoard.Stuck> noRoom, Optional<StorageBoard.Digital> digital,
                 List<StorageBoard.Stuck> held) {
-            this(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital, held, held.isEmpty() ? Optional.empty() : port, 0);
+            this(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital, held, held.isEmpty() ? Optional.empty() : port, 0, 0);
         }
 
         /** A net with nothing waiting at its port. */
@@ -628,6 +629,7 @@ public final class StoragePayloads {
             });
             buf.writeOptional(value.heldPort, (out, at) -> out.writeGlobalPos(at));
             buf.writeVarInt(value.heldMore);
+            buf.writeVarInt(value.sharing);
             buf.writeVarInt(value.held.size());
             for (StorageBoard.Stuck stuck : value.held) {
                 buf.writeResourceLocation(stuck.item());
@@ -675,12 +677,13 @@ public final class StoragePayloads {
                     in.readBoolean(), in.readVarInt(), in.readBoolean()));
             Optional<GlobalPos> heldPort = buf.readOptional(in -> in.readGlobalPos());
             int heldMore = buf.readVarInt();
+            int sharing = buf.readVarInt();
             count = Math.min(StorageBoard.MAX_NO_ROOM, buf.readVarInt());
             List<StorageBoard.Stuck> held = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 held.add(new StorageBoard.Stuck(readId(buf), buf.readVarLong()));
             }
-            return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital, held, heldPort, heldMore);
+            return new PageView(port, personal, nets, rows, carrying, wrights, totals, page, pages, noRoom, digital, held, heldPort, heldMore, sharing);
         }
 
         @Override

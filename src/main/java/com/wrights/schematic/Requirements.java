@@ -145,23 +145,18 @@ public final class Requirements {
                 player, level, jobMin, max, near, false, id -> true, Integer.MAX_VALUE);
         boolean personal = free.isEmpty();
         boolean ports = false;
-        List<ItemAccess> chests = new ArrayList<>();
-        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
+        java.util.LinkedHashSet<BlockPos> homes = new java.util.LinkedHashSet<>();
         for (com.wrights.drone.WrightHomes.FreeWright unit : free) {
             if (unit.personal()) {
                 personal = true;
                 continue;
             }
             ports |= com.wrights.logistics.PortStorage.of(level, unit.homePort()).digital();
-            if (!seen.add(unit.homePort())) {
-                continue;
-            }
-            ItemAccess chest = com.wrights.job.JobSupply.portStock(level, unit.homePort());
-            if (chest != null) {
-                chests.add(chest);
-            }
+            homes.add(unit.homePort());
         }
-        return new Crew(personal, ports, chests);
+        // Ports that work together share chests, and each chest is counted once.
+        ItemAccess chests = com.wrights.logistics.PortStorage.stock(level, homes);
+        return new Crew(personal, ports, chests == null ? List.of() : List.of(chests));
     }
 
     /**

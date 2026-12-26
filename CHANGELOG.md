@@ -44,6 +44,16 @@
   - Turn on **Stays here** on a wright in the hangar or on the map, and it never moves. Wrights that mine for a standing order do not move for that either, so the ore ends up in the port that ordered it.
   - If a port between two others is broken or switched off, only the wrights that no longer reach the job go home. The job says why.
   - If the game crashes while wrights move, each one is in one port when the world opens again. The world's `data` folder has a small file for this, `wrights_moves.txt`.
+- **Ports that connect share their storage.** A port set to Everything uses the chests of every port it works with: to fetch blocks, to store what is dug and to carry between Dump, Supply, Request and Storage chests.
+  - A Request chest that lacks something comes first. Then the Storage chest with the highest priority is filled first, also when it stands at another port. After that come its filter and how near it is. Digging and undo now follow the same order.
+  - The port a wright lives in pays for what it carries. Ports never share power.
+  - A port with a bound chest still uses only that chest, and its wrights carry nothing between the others. One of Wrights' own chests, or a chest you have tagged, stays there for the other ports. An ordinary chest that is only bound to a port is that port's alone.
+  - Only your own ports and chests are shared, and only within one world. Turn off Works with other ports to keep a port's chests to itself.
+  - When the only chest that has an item, or room for it, is not loaded, the waiting chest or job says so.
+  - Between chests that are too far apart to fly, a wright goes through a portal.
+  - If a port is not loaded, a haul from it ends after `haulTripSeconds`, and what the wright carried waits at the port.
+  - Network version 31: the server and every player need this version.
+- Two wrights no longer plan for the same empty slot in a chest with different items.
 - **Parts are changed only in an assembler.** The hangar, a right-click with a part and the crafting grid no longer put parts in a wright or take them out, and no longer build one. The Basic Assembler builds a Scout and upgrades up to Vector, and the Advanced Assembler does every tier.
   - Wrights with mixed parts from older worlds keep their parts and still fly. They can be made whole in an assembler, which takes only the parts they lack and gives the old ones back. After that they can be upgraded.
   - A hangar still takes finished wrights from your inventory, a bound chest or a linked network. If you want more than there are, your Advanced Assembler can build the rest as Scouts, and they fly to that hangar.
