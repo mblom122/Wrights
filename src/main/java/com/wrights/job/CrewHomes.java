@@ -24,6 +24,7 @@ import com.wrights.drone.WrightModules;
 import com.wrights.drone.WrightTier;
 import com.wrights.entity.DroneEntity;
 import com.wrights.item.FreeWork;
+import com.wrights.ore.OreOrders;
 import com.wrights.schematic.SchematicLibrary;
 
 /**
@@ -42,8 +43,21 @@ final class CrewHomes {
     /** How long one that moved while it was out stays with that port. */
     private static final int STAY_TICKS = 100;
 
-    /** A loaded port, and how it lies to the work. */
-    private record Option(WrightportBlockEntity port, BlockPos pos, boolean covers, double away) {
+    /** A loaded port, how it lies to the work, and how many can move in. */
+    private record Option(WrightportBlockEntity port, BlockPos pos, boolean covers, double away, int room) {
+    }
+
+    /** The loaded ports that work together. Those that cover the work come first, and then the nearest. */
+    private static final class Net {
+        private final List<Option> options;
+        private final Map<BlockPos, Option> at = new HashMap<>();
+        /** For each price of a block, how many of the first options are of no use to anyone. Nothing makes one useful again while this is kept. */
+        private final Map<Integer, Integer> useless = new HashMap<>();
+
+        private Net(List<Option> options) {
+            this.options = options;
+            options.forEach(option -> at.put(option.pos, option));
+        }
     }
 
     private final ServerPlayer player;
@@ -54,7 +68,7 @@ final class CrewHomes {
     private final boolean moves;
     /** Energy for one block, before the parts of the wright count. */
     private final int base;
-    private final Map<BlockPos, List<Option>> options = new HashMap<>();
+    private final Map<BlockPos, Net> nets = new HashMap<>();
     private final Map<BlockPos, Boolean> serves = new HashMap<>();
     private final Map<BlockPos, Integer> promised = new HashMap<>();
     private final Map<UUID, BlockPos> helped = new HashMap<>();
@@ -67,8 +81,8 @@ final class CrewHomes {
         this.job = job;
         this.owner = player.getUUID();
         this.box = JobManager.jobBox(job);
-        // Taking back goes to where the blocks came from.
-        this.moves = level != null && !job.undoing() && !JobManager.instant(player);
+        // Taking back goes to where the blocks came from, and a standing order counts on the wrights of its own port.
+        this.moves = level != null && !job.undoing() && !JobManager.instant(player) && !OreOrders.fills(level.getServer(), job.id());
         this.base = WrightsConfig.energyCost(job, false, CellPlacement.mirrorPlace(job));
     }
 
@@ -87,30 +101,43 @@ final class CrewHomes {
 
     /** @param here whether the port it lives in can send it */
     private BlockPos home(Swarm.Unit unit, BlockPos from, boolean here) {
-        List<Option> all = moves ? options(from) : List.of();
-        Option own = all.stream().filter(option -> option.pos.equals(from)).findFirst().orElse(null);
-        if (own == null || all.size() < 2 || CrewBook.get(level.getServer()).stays(owner, unit.id())) {
+        Net net = moves ? net(from) : null;
+        Option own = net == null ? null : net.at.get(from);
+        if (own == null || net.options.size() < 2 || CrewBook.get(level.getServer()).stays(owner, unit.id())) {
             return from;
         }
-        for (Option option : all) {
+        int cost = cost(unit);
+        int first = net.useless.getOrDefault(cost, 0);
+        for (int i = first; i < net.options.size(); i++) {
+            Option option = net.options.get(i);
             if (here && (!option.covers || own.covers && option.away >= own.away)) {
                 return from;
             }
-            if (option != own && option.port.swarm().room() > promised.getOrDefault(option.pos, 0) && pays(unit, option.port, BLOCKS)
-                    && WrightHomes.canLaunch(level, option.pos) && serves(option.pos)) {
+            boolean good = option.room > promised.getOrDefault(option.pos, 0) && pays(cost, option.port, BLOCKS) && WrightHomes.canLaunch(level, option.pos) && serves(option.pos);
+            if (good && option != own) {
                 return option.pos;
+            }
+            if (!good && i == first) {
+                net.useless.put(cost, ++first);
             }
         }
         return from;
     }
 
-    /** The loaded ports that port works with, itself among them. Those that cover the work come first, and then the nearest. */
-    private List<Option> options(BlockPos from) {
+    /** The ports that port works with, itself among them. Null when it works alone. */
+    @Nullable
+    private Net net(BlockPos from) {
         List<BlockPos> with = PortMoves.with(level, owner, from);
-        return with.size() < 2 ? List.of() : options.computeIfAbsent(with.getFirst(), first -> with.stream().map(pos -> PortMoves.port(level, owner, pos)).filter(Objects::nonNull)
+        return with.size() < 2 ? null : nets.computeIfAbsent(with.getFirst(), first -> new Net(with.stream().map(pos -> PortMoves.port(level, owner, pos)).filter(Objects::nonNull)
                 .map(port -> new Option(port, port.getBlockPos().immutable(), WrightHomes.portCoversArea(level.dimension(), port.getBlockPos(), level.dimension(), box[0], box[1]),
-                        PortMoves.away(port.getBlockPos(), box[0], box[1])))
-                .sorted(Comparator.comparing((Option option) -> !option.covers).thenComparingDouble(Option::away)).toList());
+                        PortMoves.away(port.getBlockPos(), box[0], box[1]), port.swarm().room()))
+                .sorted(Comparator.comparing((Option option) -> !option.covers).thenComparingDouble(Option::away)).toList()));
+    }
+
+    /** Whether no other port that is loaded works with that one. */
+    private boolean alone(BlockPos port) {
+        Net net = net(port);
+        return net == null || net.options.size() < 2;
     }
 
     /** Whether that port has something its wrights can go on with, and room for what they bring. */
@@ -130,12 +157,16 @@ final class CrewHomes {
     }
 
     /** Whether that port has power for so many blocks. One that cannot hold that much is enough when full. */
-    private boolean pays(Swarm.Unit unit, WrightportBlockEntity port, int blocks) {
-        int cost = WrightTier.energyCost(price(unit), unit.rotor(), unit.fabricator(), unit.core());
+    private boolean pays(int cost, WrightportBlockEntity port, int blocks) {
         if (free == null) {
             free = FreeWork.of(player);
         }
         return cost <= 0 || free || port.energyStored() >= Math.max(cost, Math.min(port.energyCapacity(), (long) cost * blocks));
+    }
+
+    /** Energy for one block of the job with that wright. */
+    private int cost(Swarm.Unit unit) {
+        return WrightTier.energyCost(price(unit), unit.rotor(), unit.fabricator(), unit.core());
     }
 
     /** Energy for one block of the job, before the parts of the wright count. */
@@ -168,10 +199,10 @@ final class CrewHomes {
             hand.lookAt = now + LOOK_TICKS;
             Swarm.Unit unit = port.swarm().unit(job.crewUnits().get(i));
             homes = homes == null ? new CrewHomes(player, level, job) : homes;
-            if (unit == null || homes.options(hand.homePort).size() < 2) {
+            if (unit == null || homes.alone(hand.homePort)) {
                 continue;
             }
-            if (!homes.pays(unit, port, hand.charging > 0 ? BLOCKS : 1) || (first || hand.awaitingItems) && !homes.serves(hand.homePort)) {
+            if (!homes.pays(homes.cost(unit), port, hand.charging > 0 ? BLOCKS : 1) || (first || hand.awaitingItems) && !homes.serves(hand.homePort)) {
                 homes.shift(hand, unit, false, null);
             }
         }
@@ -194,7 +225,7 @@ final class CrewHomes {
         Swarm.Unit unit = port == null ? null : port.swarm().unit(job.crewUnits().get(index));
         if (unit != null) {
             CrewHomes homes = new CrewHomes(player, level, job);
-            homes.shift(hand, unit, homes.options(hand.homePort).size() < 2 || homes.pays(unit, port, 1) && homes.serves(hand.homePort), drone);
+            homes.shift(hand, unit, homes.alone(hand.homePort) || homes.pays(homes.cost(unit), port, 1) && homes.serves(hand.homePort), drone);
         }
     }
 
@@ -232,6 +263,7 @@ final class CrewHomes {
         if (to.equals(from) || !PortMoves.move(level, owner, unit.id(), from, to)) {
             return false;
         }
+        promised.merge(to, 1, Integer::sum);
         hand.homePort = to;
         if (out != null) {
             hand.leaves = null;

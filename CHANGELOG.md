@@ -41,7 +41,7 @@
   - The nearest port needs a free bay, power, something to build with and a free block above it. If no port has all that, the wright keeps its home. Ports never share power.
   - Wrights you pick yourself go first. Then the highest tier that is free goes, and then the nearest.
   - A wright also moves when its own port has no power or is broken, and goes on with the job.
-  - Turn on **Stays here** on a wright in the hangar, and it never moves.
+  - Turn on **Stays here** on a wright in the hangar or on the map, and it never moves. Wrights that mine for a standing order do not move for that either, so the ore ends up in the port that ordered it.
   - If a port between two others is broken or switched off, only the wrights that no longer reach the job go home. The job says why.
   - If the game crashes while wrights move, each one is in one port when the world opens again. The world's `data` folder has a small file for this, `wrights_moves.txt`.
 - **Parts are changed only in an assembler.** The hangar, a right-click with a part and the crafting grid no longer put parts in a wright or take them out, and no longer build one. The Basic Assembler builds a Scout and upgrades up to Vector, and the Advanced Assembler does every tier.

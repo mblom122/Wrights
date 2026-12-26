@@ -69,6 +69,9 @@ public final class OreDig {
         }
     }
 
+    /** A job of a standing order is being started now. */
+    static boolean ordered;
+
     private static final class Request {
         private final ServerPlayer player;
         private final ServerLevel level;
@@ -177,7 +180,13 @@ public final class OreDig {
                 CrewBook.get(request.player.getServer()).answer(request.player, JobType.ORES, request.wish.crew);
             }
             IntSupplier launch = () -> MineLaunch.chunk(request.player, request.level, ores, request.wish.mode, request.wish.drones, request.wish.most - request.blocks);
-            int taken = request.wish.quiet ? Messages.quietly(launch) : launch.getAsInt();
+            int taken;
+            ordered = request.wish.quiet;
+            try {
+                taken = ordered ? Messages.quietly(launch) : launch.getAsInt();
+            } finally {
+                ordered = false;
+            }
             if (taken < 0) {
                 return new Outcome(request.jobs, request.blocks, request.away, true, false);
             }

@@ -98,6 +98,8 @@ public final class WrightsGameTestsCrew {
             level.setBlockAndUpdate(at.west(2), Blocks.CHEST.defaultBlockState());
             WrightportBlockEntity other = (WrightportBlockEntity) level.getBlockEntity(at);
             other.assignOwner(player.getUUID(), "Boss");
+            // Each on its own, or one of them would take in the wrights that the other cannot send.
+            other.setJoins(false);
             other.setSupplyChest(at.west(2));
             other.refundEnergy(200_000);
             other.setSwarm(Swarm.EMPTY.addWright(WrightItem.tierStack(1), null).addWright(WrightItem.tierStack(1), null));

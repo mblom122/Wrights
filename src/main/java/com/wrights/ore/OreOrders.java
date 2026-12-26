@@ -79,6 +79,11 @@ public final class OreOrders extends SavedData {
         return get(server).orders.values().stream().anyMatch(order -> order.jobs.containsKey(job));
     }
 
+    /** Whether that job fills the chest of one port, also while it is being started. Its wrights then belong to that port. */
+    public static boolean fills(MinecraftServer server, UUID job) {
+        return OreDig.ordered || started(server, job);
+    }
+
     /** A new order for that port instead of the one it has. The jobs of kinds that are still wanted go on. */
     void put(MinecraftServer server, OreOrder order) {
         OreOrder old = orders.put(order.port(), order);
