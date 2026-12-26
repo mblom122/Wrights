@@ -5,6 +5,7 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +41,10 @@ final class DevShotStepsStorage {
                     DevShots.server((player, pos) -> fill(player));
                     game.setScreen(MainMenu.front());
                 }),
-                Map.entry("chests, off", () -> DevShotStepsChests.tapPart("storage")),
+                Map.entry("chests, off", () -> {
+                    DevShots.server((player, pos) -> fill(player));
+                    DevShotStepsChests.tapPart("storage");
+                }),
                 Map.entry("digital storage on", () -> DevShotStepsChests.tapPart("digital/switch")),
                 Map.entry("a storage chest", () -> tapChest("metals")),
                 Map.entry("add an item", () -> DevShotStepsChests.tapPart("add")),
@@ -51,13 +55,21 @@ final class DevShotStepsStorage {
                 Map.entry("a tag added", () -> DevShotStepsChests.tapPart("tag/*")),
                 Map.entry("all rules", () -> DevShotStepsChests.tapPart("rules")),
                 Map.entry("back to the chests", () -> DevShotStepsChests.tapPart("chests")),
+                Map.entry("further down the list", () -> DevShotStepsChests.roll(100, 120, -1)),
+                Map.entry("at the end of the list", () -> DevShotStepsChests.roll(100, 120, -1)),
                 Map.entry("a request chest", () -> tapChest("request")),
+                Map.entry("a machine", () -> tapChest("smelter")),
+                Map.entry("up the list again", () -> DevShotStepsChests.roll(100, 120, 1)),
+                Map.entry("at the top of the list", () -> DevShotStepsChests.roll(100, 120, 1)),
                 Map.entry("a dump chest", () -> tapChest("dump")),
                 Map.entry("a picture to choose", () -> DevShotStepsChests.tapPart("icon")),
                 Map.entry("a picture chosen", () -> DevShotStepsChests.tapPart("total/minecraft:glass")),
                 Map.entry("items", () -> DevShotStepsChests.tapPart("tab/items")),
+                Map.entry("items, next page", () -> DevShotStepsChests.tapPart("page/next")),
                 Map.entry("problems", () -> DevShotStepsChests.tapPart("tab/problems")),
                 Map.entry("logistics", () -> DevShotStepsChests.tapPart("logistics")),
+                Map.entry("front page with problems", () -> game.setScreen(MainMenu.front())),
+                Map.entry("routines", () -> MainMenu.open("routines")),
                 Map.entry("shift menu", () -> {
                     game.setScreen(null);
                     DevShots.server((player, pos) -> player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get())));
@@ -78,6 +90,8 @@ final class DevShotStepsStorage {
     private static void tour(Map<String, Step> steps, String name, int width, int height, int scale) {
         steps.put(name, new Step(DevShotStepsStorage::scene, () -> {
             Minecraft game = Minecraft.getInstance();
+            game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            game.getToasts().clear();
             game.getWindow().setWindowed(width, height);
             game.options.guiScale().set(scale);
             game.resizeDisplay();
@@ -100,6 +114,10 @@ final class DevShotStepsStorage {
         ledger.setDigital(player.getUUID(), old -> com.wrights.logistics.DigitalMember.OFF);
         DevShotStepsChests.digitalScene(player, pos);
         var link = SchematicLibrary.get(player.getServer()).digital(player.getUUID());
+        com.wrights.blueprint.BlueprintSessions.get(player).setDigitalLink(link);
+        Map.of("dump", "Front door", "metals", "Metals", "stone", "Stone", "supply", "Glass", "request", "Workbench").forEach((chest, name) -> com.wrights.logistics.StorageBoards.rename(player,
+                new com.wrights.network.StoragePayloads.PageRename(GlobalPos.of(level.dimension(), DevShotStepsChests.chestAt(chest)), name)));
+        DevShotStepsChests.smelter(player);
         var drive = level.getCapability(Capabilities.ItemHandler.BLOCK, link.pos().pos().east(), net.minecraft.core.Direction.UP);
         for (int slot = 0; drive != null && slot < 5; slot++) {
             drive.insertItem(slot, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("ae2:item_storage_cell_16k"))), false);
@@ -107,10 +125,13 @@ final class DevShotStepsStorage {
         player.getInventory().add(new ItemStack(Items.OAK_LOG, 5));
     }
 
-    /** Fills the network, once it has had a moment to join up. */
+    /** Fills the network, once it has had a moment to join up. Asked twice, since the first time can be too early. */
     private static void fill(ServerPlayer player) {
         var level = player.serverLevel();
         var link = SchematicLibrary.get(player.getServer()).digital(player.getUUID());
+        if (!DigitalNetworks.all(level, link).isEmpty()) {
+            return;
+        }
         int count = 0;
         for (var item : BuiltInRegistries.ITEM) {
             if (item != Items.AIR && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft") && ++count <= 280) {

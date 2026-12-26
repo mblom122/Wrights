@@ -133,14 +133,10 @@ final class DevShotStepsChests {
      */
     private static void machineScene(ServerPlayer player, BlockPos pos) {
         scene(player, pos, true);
+        smelter(player);
         ServerLevel level = player.serverLevel();
         chest(player, "ore", -3, 6, ChestRole.STORAGE, ChestFilter.rules(List.of(ChestFilter.Rule.take(ResourceLocation.parse("minecraft:raw_iron")),
                 ChestFilter.Rule.take(ResourceLocation.parse("minecraft:raw_gold")))), new ItemStack(Items.RAW_IRON, 24), new ItemStack(Items.RAW_GOLD, 9));
-        BlockPos smelter = base.offset(-2, 0, 4);
-        level.setBlockAndUpdate(smelter, Blocks.FURNACE.defaultBlockState());
-        CHESTS.put("smelter", smelter);
-        var fed = StorageNets.tag(player, level, smelter, ChestRole.MACHINE, ChestFilter.rules(List.of(
-                ChestFilter.Rule.not(ResourceLocation.parse("minecraft:raw_gold")), ChestFilter.Rule.takeTag(ResourceLocation.parse("c:raw_materials")))));
         BlockPos empty = base.offset(0, 0, 4);
         level.setBlockAndUpdate(empty, Blocks.BLAST_FURNACE.defaultBlockState());
         CHESTS.put("blast", empty);
@@ -148,7 +144,17 @@ final class DevShotStepsChests {
         player.getInventory().add(new ItemStack(Items.RAW_COPPER, 6));
         player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 6));
         player.teleportTo(level, base.getX() - 1.5D, base.getY(), base.getZ() + 1.3D, 0.0F, 12.0F);
-        WrightsMod.LOGGER.info("QA machines: scene, the furnace tagged {}, the blast furnace tagged {}", fed.ok() ? "ok" : fed.outcome(), bare.ok() ? "ok" : bare.outcome());
+        WrightsMod.LOGGER.info("QA machines: scene, the blast furnace tagged {}", bare.ok() ? "ok" : bare.outcome());
+    }
+
+    /** A furnace that is fed raw materials but not raw gold. */
+    static void smelter(ServerPlayer player) {
+        BlockPos smelter = base.offset(-2, 0, 4);
+        player.serverLevel().setBlockAndUpdate(smelter, Blocks.FURNACE.defaultBlockState());
+        CHESTS.put("smelter", smelter);
+        var fed = StorageNets.tag(player, player.serverLevel(), smelter, ChestRole.MACHINE, ChestFilter.rules(List.of(
+                ChestFilter.Rule.not(ResourceLocation.parse("minecraft:raw_gold")), ChestFilter.Rule.takeTag(ResourceLocation.parse("c:raw_materials")))));
+        WrightsMod.LOGGER.info("QA machines: the furnace tagged {}", fed.ok() ? "ok" : fed.outcome());
     }
 
     /** The machines as the player sees them: the text over them, the row of roles, their settings, and the furnace at work. */
@@ -561,6 +567,14 @@ final class DevShotStepsChests {
         // Empty hands, so that a click on the chest opens it. The controller and a few items come after the sorting.
         player.teleportTo(level, base.getX() + 1.5D, base.getY(), base.getZ() + 1.2D, 0.0F, 22.0F);
         WrightsMod.LOGGER.info("QA rules: scene at {}, {}, {}", base.getX(), base.getY(), base.getZ());
+    }
+
+    /** One turn of the wheel at a place on the menu's canvas. Down is less than zero. */
+    static void roll(double x, double y, int by) {
+        if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame) {
+            MenuLayout layout = MenuLayout.of(frame.width, frame.height);
+            frame.mouseScrolled(layout.toScreenX(x), layout.toScreenY(y), 0, by);
+        }
     }
 
     static BlockPos chestAt(String name) {
