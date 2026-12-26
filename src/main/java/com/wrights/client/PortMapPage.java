@@ -311,7 +311,7 @@ final class PortMapPage implements MenuPage {
     @Nullable
     public Action action() {
         Spot port = spot();
-        return port == null || !WrightsConfig.allowManage() ? null : new Action(text("open"), !here(port) ? text("elsewhere") : world.sees(port.pos()) ? null : text("open_far"), () -> world.send(new PortPayloads.Open(port.pos())));
+        return port == null || !WrightsConfig.allowManage() ? null : PortTabs.opens(PortTabs.lock(here(port), world.sees(port.pos())), () -> world.send(new PortPayloads.Open(port.pos())));
     }
 
     @Override
@@ -326,8 +326,7 @@ final class PortMapPage implements MenuPage {
     private static final class Live implements World {
         @Override
         public boolean sees(BlockPos port) {
-            var level = Minecraft.getInstance().level;
-            return level != null && level.getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity;
+            return PortTabs.sees(port);
         }
 
         @Override

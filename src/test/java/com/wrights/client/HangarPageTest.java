@@ -16,6 +16,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.Swarm;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.PlacedPort;
+import com.wrights.network.PortPayloads;
 
 import static com.wrights.client.ToolPageTest.part;
 import static com.wrights.client.ToolPageTest.parts;
@@ -23,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HangarPageTest {
     private static final String WORLD = "minecraft:overworld";
+
+    private static final java.util.function.Function<PortTabs.Chosen, Component> LOCK = PortTabs.lock;
 
     private final List<CustomPacketPayload> sent = new ArrayList<>();
     private List<HangarPage.Carried> mine = List.of();
@@ -32,6 +35,7 @@ class HangarPageTest {
     @AfterEach
     void fresh() {
         TestConfigs.fresh();
+        PortTabs.lock = LOCK;
         WrightsClientState.placedPorts = List.of();
         WrightsClientState.placedKnown = false;
         WrightsClientState.placedMissing = false;
@@ -105,6 +109,27 @@ class HangarPageTest {
         assertNotNull(part(parts(page), "range"));
         mine = List.of();
         MenuChecks.page(parts(page).all());
+    }
+
+    @Test
+    void theBrightButtonOpensTheChosenPort() {
+        assertNull(page.action(), "There is no port");
+        mine = List.of(carried(9, 1), carried(11, 1));
+        parts(page);
+        page.action().run().run();
+        assertEquals(new PortPayloads.OpenCarried(4, 9), sent.getLast());
+        assertNull(page.action().lock());
+        PlacedPort port = port(5, "Mine");
+        WrightsClientState.placedPorts = List.of(port);
+        page.choose(port);
+        PortTabs.lock = chosen -> PortTabs.lock(chosen.dimension().equals(WORLD), true);
+        assertNull(page.action().lock());
+        page.action().run().run();
+        assertEquals(new PortPayloads.Open(port.pos()), sent.getLast());
+        PortTabs.lock = chosen -> PortTabs.lock(true, false);
+        assertEquals("Go closer to open it", com.wrights.TestLang.text(page.action().lock()));
+        PortTabs.lock = chosen -> PortTabs.lock(false, true);
+        assertEquals("This port is in another dimension", com.wrights.TestLang.text(page.action().lock()));
     }
 
     @Test

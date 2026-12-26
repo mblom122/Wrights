@@ -36,6 +36,10 @@ public final class PortPayloads {
             ServerPlayer player = (ServerPlayer) context.player();
             context.enqueueWork(() -> PlacedPortManage.open(player, payload.pos()));
         });
+        BlueprintNetwork.change(registrar, OpenCarried.TYPE, OpenCarried.STREAM_CODEC, (payload, context) -> {
+            ServerPlayer player = (ServerPlayer) context.player();
+            context.enqueueWork(() -> com.wrights.drone.PersonalHangars.openFromMenu(player, payload.kind(), payload.index()));
+        });
         registrar.playToClient(PortMap.TYPE, PortMap.STREAM_CODEC, (payload, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) {
                 context.enqueueWork(() -> com.wrights.client.PortSpots.hear(payload.ports()));
@@ -76,6 +80,20 @@ public final class PortPayloads {
     public record Open(BlockPos pos) implements CustomPacketPayload {
         public static final Type<Open> TYPE = PortPayloads.type("port_open");
         public static final StreamCodec<RegistryFriendlyByteBuf, Open> STREAM_CODEC = StreamCodec.of((buf, value) -> buf.writeBlockPos(value.pos), buf -> new Open(buf.readBlockPos()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Opens the screen of a port the player carries, as a click on the item does. */
+    public record OpenCarried(int kind, int index) implements CustomPacketPayload {
+        public static final Type<OpenCarried> TYPE = PortPayloads.type("port_open_carried");
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenCarried> STREAM_CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeVarInt(value.kind);
+            buf.writeVarInt(value.index);
+        }, buf -> new OpenCarried(buf.readVarInt(), buf.readVarInt()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

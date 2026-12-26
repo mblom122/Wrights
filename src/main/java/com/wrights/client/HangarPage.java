@@ -32,6 +32,7 @@ import com.wrights.item.PersonalWrightportItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.network.BlueprintPayloads.JobLine;
 import com.wrights.network.BlueprintPayloads.PlacedPort;
+import com.wrights.network.PortPayloads;
 
 /** The ports a player carries and those they have placed, and the wrights in the chosen one. */
 final class HangarPage implements MenuPage {
@@ -263,6 +264,21 @@ final class HangarPage implements MenuPage {
         if (!WrightsClientState.markedPorts.isEmpty()) {
             parts.button("unmark", new Area(116, 228, 114, 22), Component.translatable("menu.wrights.clear_highlights"), false, WrightsClientState.markedPorts::clear);
         }
+    }
+
+    /** The whole screen of the chosen port. */
+    @Override
+    @Nullable
+    public Action action() {
+        if (!WrightsConfig.allowManage()) {
+            return null;
+        }
+        if (placed != null) {
+            PlacedPort port = placed;
+            return PortTabs.opens(PortTabs.lock.apply(new PortTabs.Chosen(port.dimension(), port.pos())), () -> send.accept(new PortPayloads.Open(port.pos())));
+        }
+        return carried.get().stream().filter(port -> port.kind() == kind && port.index() == index).findFirst()
+                .map(port -> PortTabs.opens(null, () -> send.accept(new PortPayloads.OpenCarried(port.kind(), port.index())))).orElse(null);
     }
 
     private void list(MenuParts parts, List<Carried> mine, @Nullable Carried own) {

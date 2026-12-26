@@ -13,6 +13,13 @@ public final class PersonalHangars {
     private PersonalHangars() {
     }
 
+    /** From the menu. Only a place that has a port now, as the player may have moved it since. */
+    public static void openFromMenu(ServerPlayer player, int kind, int index) {
+        if (com.wrights.WrightsConfig.allowManage() && !player.isSpectator()) {
+            WrightportPlaces.list(player).stream().filter(spot -> spot.kind() == kind && spot.index() == index).findFirst().ifPresent(spot -> open(player, spot));
+        }
+    }
+
     public static void open(ServerPlayer player, WrightportPlaces.Spot spot) {
         if (player == null || spot == null) {
             return;

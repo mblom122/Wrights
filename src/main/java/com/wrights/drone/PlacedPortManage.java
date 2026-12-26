@@ -59,13 +59,27 @@ public final class PlacedPortManage {
         return chunk != null && chunk.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity port ? port : null;
     }
 
-    /** Opens the screen of that port of the player's from afar. Only one that is loaded: the screen shows it as it is now. */
+    /**
+     * That port of the player's when its screen can be open from afar, or null. It has to be in the part of the world the player's
+     * game has, as the screen shows the block there. This never loads a chunk.
+     */
+    @javax.annotation.Nullable
+    public static WrightportBlockEntity inSight(ServerPlayer player, BlockPos pos) {
+        return player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(pos)) ? PortMoves.port(player.serverLevel(), player.getUUID(), pos) : null;
+    }
+
+    /** Opens the screen of that port of the player's from afar, or says why not. */
     public static void open(ServerPlayer player, BlockPos pos) {
-        WrightportBlockEntity port = com.wrights.WrightsConfig.allowManage() && !player.isSpectator() ? PortMoves.port(player.serverLevel(), player.getUUID(), pos) : null;
-        if (port == null) {
+        if (!com.wrights.WrightsConfig.allowManage() || player.isSpectator()) {
             return;
         }
-        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, who) -> port.createMenu(id, inventory, who) instanceof com.wrights.menu.WrightportMenu menu ? menu.fromAfar() : null, port.title()),
+        WrightportBlockEntity port = inSight(player, pos);
+        if (port == null) {
+            Messages.actionBar(player, player.getChunkTrackingView().contains(new net.minecraft.world.level.ChunkPos(pos)) ? "message.wrights.placed_missing" : "menu.wrights.port_map_open_far");
+            sync(player);
+            return;
+        }
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, who) -> port.createMenu(id, inventory, who) instanceof com.wrights.menu.WrightportMenu menu ? menu.fromAfar(port) : null, port.title()),
                 buffer -> buffer.writeBlockPos(pos));
     }
 

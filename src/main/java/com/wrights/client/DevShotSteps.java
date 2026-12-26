@@ -666,11 +666,12 @@ final class DevShotSteps {
         LearnState.accept(new com.wrights.network.LearnPayloads.LessonSync(done, active, done, 100, finished, finished < 0 ? 0 : 10));
     }
 
-    private static void press(String id) {
+    /** Clicks that thing on the page, or the first one of a kind when the name ends with a slash. */
+    static void press(String id) {
         if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame) {
             MenuParts parts = new MenuParts();
             frame.page().parts(parts);
-            parts.all().stream().filter(part -> part.id().equals(id)).findFirst().ifPresent(part -> part.click().run());
+            parts.all().stream().filter(part -> id.endsWith("/") ? part.id().startsWith(id) : part.id().equals(id)).findFirst().ifPresent(part -> part.click().run());
         }
     }
 

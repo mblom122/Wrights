@@ -89,7 +89,8 @@ public final class BlueprintNetwork {
         // 30: A harvest has a name, an area from corner to corner and changes while it goes on. Lists of harvests and ore orders.
         // 31: The Storage page is told how many ports share their chests, and a chest can wait for one that is not loaded.
         // 32: Which kinds of job a wright takes.
-        PayloadRegistrar registrar = event.registrar("33");
+        // 34: The menu can open the screen of a port the player carries.
+        PayloadRegistrar registrar = event.registrar("34");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);

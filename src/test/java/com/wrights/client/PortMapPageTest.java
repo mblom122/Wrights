@@ -296,6 +296,7 @@ class PortMapPageTest {
         arrives(PortPayloads.PortMap.STREAM_CODEC, new PortPayloads.PortMap(List.of(spot(-3, 7, ""), spot(NETHER, 1, 1, "Name", false, false))));
         arrives(PortPayloads.Join.STREAM_CODEC, new PortPayloads.Join(NETHER, new BlockPos(-5, -60, 9), false));
         arrives(PortPayloads.Open.STREAM_CODEC, new PortPayloads.Open(new BlockPos(-5, -60, 9)));
+        arrives(PortPayloads.OpenCarried.STREAM_CODEC, new PortPayloads.OpenCarried(4, 12));
         arrives(CrewPayloads.Stay.STREAM_CODEC, new CrewPayloads.Stay(java.util.UUID.randomUUID(), true));
         arrives(CrewPayloads.CrewSync.STREAM_CODEC, new CrewPayloads.CrewSync(java.util.Map.of(), java.util.Map.of(), java.util.Set.of(java.util.UUID.randomUUID()),
                 java.util.Map.of(java.util.UUID.randomUUID(), java.util.Set.of(com.wrights.crew.JobType.QUARRY, com.wrights.crew.JobType.HAUL))));

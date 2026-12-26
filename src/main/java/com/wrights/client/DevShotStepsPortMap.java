@@ -25,6 +25,27 @@ final class DevShotStepsPortMap {
         }));
         steps.put("ports_map_all", chosen("A port"));
         steps.put("ports_map_off", chosen("Alone"));
+        opens(steps, "ports_open_own", null, false);
+        opens(steps, "ports_open_placed", "Home", false);
+        opens(steps, "ports_open_far", "Iron mine", false);
+        opens(steps, "ports_opened", "Sawmill", true);
+        opens(steps, "ports_opened_own", null, true);
+        steps.put("ports_link_twice", new Step((player, pos) -> {
+            DevShotSteps.menuPlayer(player, pos);
+            for (int x = 0; x < 2; x++) {
+                player.serverLevel().setBlockAndUpdate(pos.offset(x, 0, 0), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+            }
+        }, () -> {
+            Minecraft.getInstance().setScreen(MainMenu.front());
+            MainMenu.open("link_now");
+        }, () -> {
+            Minecraft game = Minecraft.getInstance();
+            for (int x = 0; x < 2; x++) {
+                BlockPos chest = DevShots.spot(game.player).offset(x, 0, 0);
+                game.gameMode.useItemOn(game.player, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(chest), net.minecraft.core.Direction.NORTH, chest, false));
+                com.wrights.WrightsMod.LOGGER.info("QA: link {} of 2: linked {}, mode {}", x + 1, chest.equals(WrightsClientState.supplyPos), WrightsClientState.mode);
+            }
+        }));
         steps.put("ports_stays", new Step(DevShotSteps::hangar, DevShots::use, () -> {
             if (Minecraft.getInstance().screen instanceof PortScreen<?> port) {
                 port.swarm().units().forEach(unit -> CrewState.stay(unit.id(), true));
@@ -38,6 +59,20 @@ final class DevShotStepsPortMap {
         }));
         steps.put("ports_hold", hold(0));
         steps.put("ports_hold_alone", hold(400));
+    }
+
+    /** The list with the port of that name chosen, or the one the player wears for null, and with {@code open} its whole screen from there. */
+    private static void opens(Map<String, Step> steps, String step, String name, boolean open) {
+        steps.put(step, new Step(DevShotStepsPortMap::ports, () -> DevShotSteps.menuPage("hangar"), () -> {
+            if (Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof HangarPage page) {
+                if (name != null) {
+                    WrightsClientState.placedPorts.stream().filter(port -> name.equals(port.name())).findFirst().ifPresent(page::choose);
+                }
+                if (open && page.action() != null && page.action().lock() == null) {
+                    page.action().run().run();
+                }
+            }
+        }));
     }
 
     /** All of the map, with the port of that name chosen. */
