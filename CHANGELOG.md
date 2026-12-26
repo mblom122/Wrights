@@ -31,6 +31,11 @@
   - **Your digital storage has one switch.** Carrying between your chests and the digital storage is now on or off for all your ports at once, with one priority, and a new port starts the same way. If it was on at one of your ports, it is on for your next ones too. Which storage each port uses is still ticked in the Wright Hangar.
   - A rule can now keep out a whole item tag with one click.
   - The tab Storage under Routines is now called **Logistics**. It shows what your wrights carry by themselves: emptying Dump Chests, filling Request Chests and feeding machines.
+    - **Pause any of the three, and choose who does it.** It holds for all ports that share chests. A wright that already carries finishes its trip. A chest that waits because of this says so.
+    - **Your own routes.** A route carries what you choose from one tagged chest to another, up to 32 for each network of ports. Keep a number there, move all, start when the chest is over half full, or leave a number behind. Choose items, item tags or everything, who flies it, and how many at a time.
+    - The list shows how each route is doing, and why when it cannot run. Show outlines both chests in the world. Pause, delete, or click a route to change it.
+    - Request Chests are filled first, then your routes from the top, then Dump Chests and machines. A route follows the rules of the chests, and two routes never carry the same item in a circle.
+    - Network version 36 for this: the server and every player need this version.
   - You can no longer change a chest from the page if you may not use blocks where it stands, for example under spawn protection. You can still remove your own tag.
   - Network version 34: the server and every player need this version.
 - **Tick which storage a Wrightport uses.** A new button beside the wright in the Wright Hangar opens three ticks: **Chosen chest**, **Storage network** and **Digital storage**. Tick any of them, or none. It holds for all the port does: digging, harvests, builds, undo, ore orders, modules and carrying between chests.

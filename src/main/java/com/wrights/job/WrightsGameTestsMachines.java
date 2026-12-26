@@ -672,7 +672,7 @@ public final class WrightsGameTestsMachines {
      * the world's save and read again, the port and the blocks given are read again from what their chunks hold,
      * the flying wrights are gone, since one that carries is not saved, and everything kept in memory is forgotten.
      */
-    private static WrightportBlockEntity restart(GameTestHelper helper, WrightportBlockEntity port, BlockPos... blocks) {
+    static WrightportBlockEntity restart(GameTestHelper helper, WrightportBlockEntity port, BlockPos... blocks) {
         ServerLevel level = helper.getLevel();
         var server = level.getServer();
         var registries = level.registryAccess();
