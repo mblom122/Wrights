@@ -414,6 +414,7 @@
 
 ### Fixes
 
+- A long name in the bar over an open chest is no longer drawn twice on top of itself.
 - **A build far away that lacks blocks no longer slows the server down.** When its chunks were not loaded, a wright was called to it and sent back again every tick. Now it waits for the blocks like any other build.
 - **Every letter can be typed in the text fields of the blueprint screens.** Before, with JEI installed and the mouse over an item in its list, some letters did something in JEI instead, such as A for a bookmark or R for recipes.
 - **A Dump chest you fill twice is emptied to the last item.** Before, wrights could stop with a few items left when you had taken the same items out of AE2 or Refined Storage in between. They thought the network was sending them back, and let the chest rest for a minute or more. Closing the chest now ends that rest.

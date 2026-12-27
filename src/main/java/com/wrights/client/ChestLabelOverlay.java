@@ -38,6 +38,8 @@ import com.wrights.network.StoragePayloads;
 public final class ChestLabelOverlay {
     private static final int PANEL = 0xF00A0E14;
     private static final int DIM = 0xA00A0E14;
+    /** The frame of the game's own text field while it is not being typed in. */
+    private static final ResourceLocation FIELD = ResourceLocation.withDefaultNamespace("widget/text_field");
 
     /** The label the server sent for the chest that is open, or null when the open screen has no bar. */
     @Nullable
@@ -306,15 +308,17 @@ public final class ChestLabelOverlay {
                 }
             }
             name.setTextColor(ChestLabel.textColor(label.color(), role & 0xFFFFFF) & 0xFFFFFF);
-            name.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
-            // A name, or the hint for one, that is too long for the field slides while it is not being typed.
+            // A name, or the hint for one, that is too long for the field slides while it is not being typed. Then only the
+            // field's frame is drawn, not its own text: letters lie a little in front of a filled box, so none can cover them.
             Component nameText = name.getValue().isEmpty() ? Component.translatable("menu.wrights.label_name_hint") : Component.literal(name.getValue());
             int inner = bar.nameWidth() - 10;
             boolean slides = !name.isFocused() && Marquee.moves(minecraft.font, nameText, inner);
             if (slides) {
-                graphics.fill(bar.nameX() + 2, bar.y() + 2, bar.nameX() + bar.nameWidth() - 2, bar.y() + ChestLabelBar.HEIGHT - 2, 0xFF000000);
+                graphics.blitSprite(FIELD, name.getX(), name.getY(), name.getWidth(), name.getHeight());
                 Marquee.draw(graphics, minecraft.font, nameText, bar.nameX() + 5, bar.y() + (ChestLabelBar.HEIGHT - 8) / 2, inner,
                         name.getValue().isEmpty() ? 0xFF707070 : ChestLabel.textColor(label.color(), role & 0xFFFFFF) | 0xFF000000, net.minecraft.Util.getMillis());
+            } else {
+                name.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
             }
             sort(graphics, bar.sortX(), bar.y() + 1, hover.part() == Part.SORT);
             mode(graphics, bar.modeX(), bar.y() + 1, hover.part() == Part.MODE, label.sort());
