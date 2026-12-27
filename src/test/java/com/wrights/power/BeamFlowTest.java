@@ -156,15 +156,46 @@ class BeamFlowTest {
     @Test
     void sharingByWeightGivesEachItsPartAndLosesNothing() {
         long[] out = new long[4];
-        BeamFlow.fill(100, new long[] {1_000, 1_000, 1_000, 0}, new long[] {1, 2, 1, 5}, out, 4);
+        BeamFlow.fill(100, new long[] {1_000, 1_000, 1_000, 0}, new long[] {1, 2, 1, 5}, out, 4, 0);
         assertArrayEquals(new long[] {25, 50, 25, 0}, out);
-        BeamFlow.fill(100, new long[] {10, 1_000, 1_000, 0}, new long[] {1, 2, 1, 5}, out, 4);
+        BeamFlow.fill(100, new long[] {10, 1_000, 1_000, 0}, new long[] {1, 2, 1, 5}, out, 4, 0);
         assertArrayEquals(new long[] {10, 60, 30, 0}, out);
-        BeamFlow.fill(100, new long[] {10, 20, 30, 0}, new long[] {1, 1, 1, 1}, out, 4);
+        BeamFlow.fill(100, new long[] {10, 20, 30, 0}, new long[] {1, 1, 1, 1}, out, 4, 0);
         assertArrayEquals(new long[] {10, 20, 30, 0}, out);
-        BeamFlow.fill(7, new long[] {9, 9, 9, 9}, new long[] {1, 1, 1, 1}, out, 4);
+        BeamFlow.fill(7, new long[] {9, 9, 9, 9}, new long[] {1, 1, 1, 1}, out, 4, 0);
         assertEquals(7, Arrays.stream(out).sum());
         assertTrue(Arrays.stream(out).allMatch(share -> share == 1 || share == 2), Arrays.toString(out));
+    }
+
+    /** What does not divide does not always go to the same ones: over three ticks all three have got as much. */
+    @Test
+    void theOddOnesGoRound() {
+        BeamFlow flow = tree(new int[] {-1, 0, 0, 0}, caps(4, 10_000), "SRRR");
+        long[] sum = new long[4];
+        for (int tick = 1; tick <= 6; tick++) {
+            flow.supply[0] = tick % 2 == 0 ? 5 : 1;
+            Arrays.fill(flow.demand, 1, 4, 1_000);
+            flow.solve();
+            for (int i = 1; i < 4; i++) {
+                sum[i] += flow.given[i];
+            }
+            if (tick % 2 == 0) {
+                assertArrayEquals(new long[] {0, tick, tick, tick}, sum, "after " + tick + " ticks");
+            }
+        }
+        // Behind a beam that is too narrow, where the links share anew.
+        flow = tree(new int[] {-1, 0, 1, 1, 1}, new long[] {0, 100, WIDE, WIDE, WIDE}, "SSRRR");
+        sum = new long[5];
+        for (int tick = 0; tick < 3; tick++) {
+            flow.supply[0] = 5_000;
+            Arrays.fill(flow.demand, 2, 5, 1_000);
+            assertEquals(100, flow.solve());
+            sound(flow, 100);
+            for (int i = 2; i < 5; i++) {
+                sum[i] += flow.given[i];
+            }
+        }
+        assertArrayEquals(new long[] {0, 0, 100, 100, 100}, sum);
     }
 
     /** On many small trees: it is sound, and it moves as much as the most that can be moved at all. */

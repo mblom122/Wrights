@@ -366,6 +366,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.energy.p9"),
                     line("P", "help.wrights.energy.p10"),
                     line("P", "help.wrights.energy.p11"),
+                    line("P", "help.wrights.energy.p12"),
                     line("T", "help.wrights.energy.tip")
             };
             case "manage" -> new Line[] {
@@ -391,6 +392,7 @@ public final class HelpTopics {
                     line("P", "help.wrights.link.p_chest"),
                     line("P", "help.wrights.link.p_rs"),
                     line("P", "help.wrights.link.p_beam"),
+                    line("P", "help.wrights.link.p_clear"),
                     line("T", "help.wrights.link.tip")
             };
             case "library" -> new Line[] {

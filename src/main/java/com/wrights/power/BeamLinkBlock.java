@@ -49,10 +49,10 @@ import com.wrights.block.ModBlockEntities;
 /**
  * Power without cables. A small link that sits on any face of a block, as a button does. A Send link takes the Forge Energy of the
  * block it sits on, and what generators and cables beside it hand it, and beams it to the Receive links it is joined to. A Receive
- * link puts what it gets into the block it sits on.
+ * link puts what it gets into the block it sits on, and sends on what that has no room for to the Receive links it is joined to.
  * <p>
- * Sneak and right-click with empty hands changes Send to Receive and back. A right-click picks a link, and a right-click on a link
- * of the other kind then joins the two, or parts them when they were joined: see {@link BeamLinking}.
+ * Sneak and right-click with empty hands changes Send to Receive and back. A right-click picks a link, and a right-click on
+ * another link then joins the two, or parts them when they were joined: see {@link BeamLinking}.
  */
 public class BeamLinkBlock extends BaseEntityBlock {
     public static final MapCodec<BeamLinkBlock> CODEC = simpleCodec(BeamLinkBlock::new);

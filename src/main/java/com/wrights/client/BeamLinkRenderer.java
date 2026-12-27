@@ -29,9 +29,9 @@ import com.wrights.power.PowerJoint;
 
 /**
  * What moves and shines on a Beam Link: its four arms, which lean in on a Send link and stand out on a Receive link and fold from one
- * to the other when it changes, the soft glow round its crystal, and, on a Send link, a beam to each Receive link it is joined to. A
- * beam is always seen. While power goes through it, it is a bright bar in a wider, clear one, both pulsing, and small white blocks
- * run along it from the Send link to the Receive link. While nothing does, it is only a thin line. It goes through the middle of each
+ * to the other when it changes, the soft glow round its crystal, and a beam to each link it sends to, also from a Receive link that
+ * sends on. A beam is always seen. While power goes through it, it is a bright bar in a wider, clear one, both pulsing, and small white blocks
+ * run along it the way the power goes. While nothing does, it is only a thin line. It goes through the middle of each
  * block on its way, with square turns when the two links are not in line. While a Send link sends, small blocks of light run up its
  * arms and into its crystal, and become the beam.
  */
@@ -96,17 +96,15 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
         // Kept small, so that it does not grow coarse in a world that is years old.
         float time = level.getGameTime() % 24000L + partialTick;
         float pulse = 0.5F + 0.5F * Mth.sin(time * Mth.TWO_PI / PULSE_TICKS);
-        if (link.mode() == BeamMode.SEND) {
-            for (BlockPos target : link.targets()) {
-                BlockState there = level.getBlockState(target);
-                Direction facing = there.getBlock() instanceof BeamLinkBlock ? there.getValue(BeamLinkBlock.FACING) : Direction.UP;
-                BlockPos way = target.subtract(pos);
-                List<int[]> path = BeamPath.corners(new int[] {way.getX(), way.getY(), way.getZ()}, steps(link.facing()), steps(facing));
-                List<Leg> ends = new ArrayList<>(2);
-                end(ends, new BlockPos(0, 0, 0), link.facing(), sink);
-                end(ends, way, facing, sink(level, target, facing));
-                beam(buffers, pose, link.back(target) ? path.reversed() : path, ends, link.live(target), pulse, time);
-            }
+        for (BlockPos target : link.targets()) {
+            BlockState there = level.getBlockState(target);
+            Direction facing = there.getBlock() instanceof BeamLinkBlock ? there.getValue(BeamLinkBlock.FACING) : Direction.UP;
+            BlockPos way = target.subtract(pos);
+            List<int[]> path = BeamPath.corners(new int[] {way.getX(), way.getY(), way.getZ()}, steps(link.facing()), steps(facing));
+            List<Leg> ends = new ArrayList<>(2);
+            end(ends, new BlockPos(0, 0, 0), link.facing(), sink);
+            end(ends, way, facing, sink(level, target, facing));
+            beam(buffers, pose, link.back(target) ? path.reversed() : path, ends, link.live(target), pulse, time);
         }
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < GLOW_SEEN * GLOW_SEEN) {
@@ -365,7 +363,7 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     /** Its beams are seen when the link itself is not. */
     @Override
     public boolean shouldRenderOffScreen(BeamLinkBlockEntity link) {
-        return link.mode() == BeamMode.SEND && !link.targets().isEmpty();
+        return !link.targets().isEmpty();
     }
 
     @Override
@@ -376,10 +374,8 @@ public class BeamLinkRenderer implements BlockEntityRenderer<BeamLinkBlockEntity
     @Override
     public AABB getRenderBoundingBox(BeamLinkBlockEntity link) {
         AABB box = new AABB(link.getBlockPos());
-        if (link.mode() == BeamMode.SEND) {
-            for (BlockPos target : link.targets()) {
-                box = box.minmax(new AABB(target));
-            }
+        for (BlockPos target : link.targets()) {
+            box = box.minmax(new AABB(target));
         }
         return box;
     }

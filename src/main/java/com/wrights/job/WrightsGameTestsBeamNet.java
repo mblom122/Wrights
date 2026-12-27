@@ -48,7 +48,7 @@ public final class WrightsGameTestsBeamNet {
     private WrightsGameTestsBeamNet() {
     }
 
-    private static ServerPlayer player(GameTestHelper helper, ResearchNode... done) {
+    static ServerPlayer player(GameTestHelper helper, ResearchNode... done) {
         var player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Beam"));
         for (ResearchNode node : done) {
             ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
@@ -57,7 +57,7 @@ public final class WrightsGameTestsBeamNet {
     }
 
     /** What a test has built, so that all of it can be taken away again. */
-    private static final class Column {
+    static final class Column {
         final GameTestHelper helper;
         final ServerLevel level;
         final List<BlockPos> placed = new ArrayList<>();
@@ -71,7 +71,7 @@ public final class WrightsGameTestsBeamNet {
             return helper.absolutePos(new BlockPos(1, y, 1));
         }
 
-        private void set(BlockPos at, BlockState state) {
+        void set(BlockPos at, BlockState state) {
             level.setBlockAndUpdate(at, state);
             placed.add(at);
         }
@@ -115,19 +115,19 @@ public final class WrightsGameTestsBeamNet {
         }
     }
 
-    private static int held(ResearchLabBlockEntity machine) {
+    static int held(ResearchLabBlockEntity machine) {
         return machine.power().getEnergyStored();
     }
 
-    private static int held(CoalGeneratorBlockEntity generator) {
+    static int held(CoalGeneratorBlockEntity generator) {
         return generator.buffer().getEnergyStored();
     }
 
-    private static void tick(BeamLinkBlockEntity link) {
+    static void tick(BeamLinkBlockEntity link) {
         BeamLinkBlockEntity.serverTick(link.getLevel(), link.getBlockPos(), link.getBlockState(), link);
     }
 
-    private static boolean active(BeamLinkBlockEntity link) {
+    static boolean active(BeamLinkBlockEntity link) {
         return link.getBlockState().getValue(BeamLinkBlock.ACTIVE);
     }
 
@@ -150,7 +150,7 @@ public final class WrightsGameTestsBeamNet {
      * Ends a test that failed with its blocks taken away. Meanwhile the machines take any amount: many goes in one game tick would
      * else be held back by what a machine itself takes in a tick, and not by the beams.
      */
-    private static void guarded(Column column, Runnable test) {
+    static void guarded(Column column, Runnable test) {
         Runnable back = wide();
         try {
             test.run();
@@ -349,7 +349,7 @@ public final class WrightsGameTestsBeamNet {
     // ------------------------------------------------------------------ saving, loading and chunks
 
     /** As the game does it when a chunk is saved and loaded: a new block entity from what the old one saved. */
-    private static BeamLinkBlockEntity reload(ServerLevel level, BeamLinkBlockEntity link) {
+    static BeamLinkBlockEntity reload(ServerLevel level, BeamLinkBlockEntity link) {
         var registries = level.registryAccess();
         CompoundTag saved = link.saveWithFullMetadata(registries);
         BlockEntity fresh = BlockEntity.loadStatic(link.getBlockPos(), link.getBlockState(), saved, registries);

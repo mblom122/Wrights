@@ -454,8 +454,11 @@ public final class WrightsGameTestsBeamLink {
         var receive = link(helper, RECEIVE, Direction.NORTH, BeamMode.RECEIVE, owner);
         var second = link(helper, RECEIVE_2, Direction.UP, BeamMode.RECEIVE, owner);
         helper.assertTrue(BeamLinking.click(owner, send) == Result.PICKED && BeamLinking.click(owner, send) == Result.CANCELLED, "A second click on the same link did not let go");
-        helper.assertTrue(BeamLinking.click(owner, receive) == Result.PICKED && BeamLinking.click(owner, second) == Result.SAME_KIND && send.targets().isEmpty(),
-                "Two Receive links were joined");
+        // Two Receive links: the first sends on to the second. The same two clicks, in any order, part them.
+        helper.assertTrue(BeamLinking.click(owner, receive) == Result.PICKED && BeamLinking.click(owner, second) == Result.CONNECTED && receive.targets().equals(List.of(second.getBlockPos())),
+                "Two Receive links were not joined");
+        BeamLinking.click(owner, second);
+        helper.assertTrue(BeamLinking.click(owner, receive) == Result.DISCONNECTED && receive.targets().isEmpty() && second.targets().isEmpty(), "Two Receive links were not parted");
         // Either one first.
         BeamLinking.click(owner, receive);
         helper.assertTrue(BeamLinking.click(owner, send) == Result.CONNECTED, "Receive first, then Send, did not join");

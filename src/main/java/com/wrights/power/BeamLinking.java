@@ -1,6 +1,7 @@
 package com.wrights.power;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,10 +27,10 @@ import com.wrights.network.BeamPayloads;
 
 /**
  * Joining Beam Links by hand. A right-click picks a link; a right-click on another link joins the two, or parts them when they
- * were joined already. A Send link is joined to a Receive link, or to another Send link, which makes a chain; two Receive links
- * cannot be joined. The beam belongs to the Send link, and between two Send links to the one that was picked first: its level
- * says how far the beam reaches and how much it carries. A right-click on the picked link itself lets go of it. What happened is
- * said over the hotbar.
+ * were joined already. A Send link is joined to a Receive link, or to another Send link, which makes a chain. A Receive link is
+ * joined to another Receive link to send on what its own block has no room for. The beam belongs to the Send link, and between two
+ * of a kind to the one that was picked first: its level says how far the beam reaches and how much it carries. A right-click on the
+ * picked link itself lets go of it. What happened is said over the hotbar.
  * The clicks are the same with empty hands and with the controller in Link mode, where a left-click lets go too.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
@@ -39,7 +40,7 @@ public final class BeamLinking {
 
     /** What a click did. */
     public enum Result {
-        PICKED, CANCELLED, GONE, SAME_KIND, TOO_FAR, CONNECTED, DISCONNECTED
+        PICKED, CANCELLED, GONE, TOO_FAR, FED, RING, CONNECTED, DISCONNECTED
     }
 
     private BeamLinking() {
@@ -88,7 +89,7 @@ public final class BeamLinking {
         }
     }
 
-    /** Send becomes Receive and back. The beams a Send link owns go when it stops sending. */
+    /** Send becomes Receive and back. The beams the link owns go. */
     public static void change(ServerPlayer player, BeamLinkBlockEntity link) {
         hold(player, null);
         BeamMode mode = link.change();
@@ -117,31 +118,85 @@ public final class BeamLinking {
             return Result.GONE;
         }
         hold(player, null);
-        if (first.mode() == BeamMode.RECEIVE && clicked.mode() == BeamMode.RECEIVE) {
-            say(player, Component.translatable("message.wrights.beam_link.same_receive"));
-            return Result.SAME_KIND;
-        }
-        // The beam is the Send link's; between two Send links, the first one's, unless the other has one to it already.
-        BeamLinkBlockEntity send = first.mode() != BeamMode.SEND || (clicked.mode() == BeamMode.SEND && clicked.targets().contains(first.getBlockPos())) ? clicked : first;
-        BeamLinkBlockEntity receive = send == first ? clicked : first;
-        BlockPos from = send.getBlockPos();
-        BlockPos to = receive.getBlockPos();
-        if (send.targets().contains(to)) {
-            send.disconnect(to);
-            say(player, Component.translatable("message.wrights.beam_link.disconnected", at(from), at(to)));
-            send.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 0.6F, 1.2F);
+        BeamLinkBlockEntity from = owner(first, clicked);
+        BeamLinkBlockEntity to = from == first ? clicked : first;
+        if (from.targets().contains(to.getBlockPos())) {
+            from.disconnect(to.getBlockPos());
+            say(player, Component.translatable("message.wrights.beam_link.disconnected", at(from.getBlockPos()), at(to.getBlockPos())));
+            clicked.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 0.6F, 1.2F);
             return Result.DISCONNECTED;
         }
-        int range = WrightsConfig.beamLinkRange(send.lookUpTier());
-        if (!BeamMath.inRange(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ(), range)) {
-            say(player, Component.translatable("message.wrights.beam_link.too_far",
-                    BeamMath.distance(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ()), range));
+        Result refused = refused(player, from, to);
+        if (refused != null) {
+            return refused;
+        }
+        from.connect(to.getBlockPos());
+        String how = from.mode() == BeamMode.RECEIVE ? "connected_on" : to.mode() == BeamMode.SEND ? "connected_send" : "connected";
+        say(player, Component.translatable("message.wrights.beam_link." + how, at(from.getBlockPos()), at(to.getBlockPos())));
+        clicked.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8F, 1.6F);
+        return Result.CONNECTED;
+    }
+
+    /**
+     * Which of two links the beam between them belongs to. The one that has it, when they are joined already. Else the Send link, and
+     * between two of a kind the first one; but when only the second of two Receive links gets any power, it is that one that sends on.
+     */
+    private static BeamLinkBlockEntity owner(BeamLinkBlockEntity first, BeamLinkBlockEntity clicked) {
+        if (first.targets().contains(clicked.getBlockPos())) {
+            return first;
+        }
+        if (clicked.targets().contains(first.getBlockPos())) {
+            return clicked;
+        }
+        if (first.mode() != clicked.mode()) {
+            return first.mode() == BeamMode.SEND ? first : clicked;
+        }
+        return first.mode() == BeamMode.RECEIVE && !BeamNets.aimedAt(first) && BeamNets.aimedAt(clicked) ? clicked : first;
+    }
+
+    /** Says why the two cannot be joined. Null when they can. */
+    @Nullable
+    private static Result refused(ServerPlayer player, BeamLinkBlockEntity from, BeamLinkBlockEntity to) {
+        BlockPos way = to.getBlockPos().subtract(from.getBlockPos());
+        int range = WrightsConfig.beamLinkRange(from.lookUpTier());
+        if (!BeamMath.inRange(way.getX(), way.getY(), way.getZ(), range)) {
+            say(player, Component.translatable("message.wrights.beam_link.too_far", BeamMath.distance(way.getX(), way.getY(), way.getZ()), range));
             return Result.TOO_FAR;
         }
-        send.connect(to);
-        say(player, Component.translatable("message.wrights.beam_link.connected" + (receive.mode() == BeamMode.SEND ? "_send" : ""), at(from), at(to)));
-        send.getLevel().playSound(null, clicked.getBlockPos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8F, 1.6F);
-        return Result.CONNECTED;
+        if (from.mode() == BeamMode.SEND) {
+            return null;
+        }
+        // A beam of a Receive link that closed a ring, or was the second into the same links, would never carry anything.
+        if (BeamNets.joinedTo(from, to)) {
+            say(player, Component.translatable("message.wrights.beam_link.ring"));
+            return Result.RING;
+        }
+        BeamLinkBlockEntity feeder = BeamNets.feeder(to);
+        if (feeder != null) {
+            say(player, Component.translatable("message.wrights.beam_link.fed", at(to.getBlockPos()), at(feeder.getBlockPos())));
+            return Result.FED;
+        }
+        return null;
+    }
+
+    /** Takes away all the beams a link has, its own and those of others to it. Returns how many there were. */
+    public static int clear(ServerPlayer player, BeamLinkBlockEntity link) {
+        int cleared = 0;
+        for (BlockPos target : List.copyOf(link.targets())) {
+            link.disconnect(target);
+            cleared++;
+        }
+        for (BeamLinkBlockEntity owner : BeamNets.owners(link)) {
+            owner.disconnect(link.getBlockPos());
+            cleared++;
+        }
+        String at = at(link.getBlockPos());
+        say(player, cleared == 0 ? Component.translatable("message.wrights.beam_link.cleared_none", at)
+                : cleared == 1 ? Component.translatable("message.wrights.beam_link.cleared_one", at) : Component.translatable("message.wrights.beam_link.cleared", at, cleared));
+        if (cleared > 0) {
+            link.getLevel().playSound(null, link.getBlockPos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 0.6F, 1.2F);
+        }
+        return cleared;
     }
 
     private static String at(BlockPos pos) {

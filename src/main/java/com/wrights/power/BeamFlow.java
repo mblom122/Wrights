@@ -1,8 +1,9 @@
 package com.wrights.power;
 
 /**
- * The sums of one Beam Link network for one tick: who gives how much, who gets how much, and what each beam carries. No game
- * classes here, so it can be tested on its own.
+ * The sums of a group of Beam Links that are joined by the beams of Send links, for one tick: who gives how much, who gets how much,
+ * and what each beam carries. A network where Receive links send on has several such groups: {@link BeamTree} puts them together. No
+ * game classes here, so it can be tested on its own.
  * <p>
  * The links form a tree: link 0 is its root, and every other link has one beam towards the root, to a link with a lower number.
  * (A beam that would close a ring is left out by whoever builds the tree, so power can never go round.) Each beam carries at most
@@ -11,7 +12,8 @@ package com.wrights.power;
  * It moves as much as can be moved. Power is matched as near to where it is made as it can be, so a generator and a machine on the
  * same side of a narrow beam are not held back by it. Those that take get even shares: one with less room than its share gets
  * what it has room for and the others share the rest. Where a beam's limit holds a branch back, that branch shares what gets
- * through. Those that give are asked for even shares too. Nothing is made and nothing is lost: what is taken is what is given.
+ * through. Those that give are asked for even shares too. Nothing is made and nothing is lost: what is taken is what is given. What
+ * does not divide goes round: the next time others get the odd ones.
  * <p>
  * Nothing is allocated in {@link #solve()}.
  */
@@ -55,6 +57,11 @@ public final class BeamFlow {
     private final long[] weight;
     private final long[] out;
     private final long[] extra;
+    /** Whose turn it is to get, or to be asked for, the odd ones: in all, and where the links behind a narrow beam share. */
+    private int turnIn;
+    private int turnOut;
+    private final int[] turnsIn;
+    private final int[] turnsOut;
 
     /**
      * @param parent the link each link's beam goes to; -1 for link 0, and lower than the link's own number for all others
@@ -116,6 +123,8 @@ public final class BeamFlow {
         weight = new long[most + 1];
         out = new long[most + 1];
         extra = new long[most + 1];
+        turnsIn = new int[size];
+        turnsOut = new int[size];
     }
 
     private static int[] listed(boolean[] is) {
@@ -147,6 +156,38 @@ public final class BeamFlow {
         return cap[link];
     }
 
+    /** What link 0 could take in from outside, over all that the links here can give themselves. Read from {@link #supply} and {@link #demand}. */
+    long wanted() {
+        for (int i = 0; i < size; i++) {
+            avail[i] = sources[i] > 0 ? Math.max(0L, supply[i]) : 0L;
+            need[i] = sinks[i] > 0 ? Math.max(0L, demand[i]) : 0L;
+        }
+        meet();
+        return need[0] - matched[0];
+    }
+
+    /** From the ends in: what meets at each link, and what is left over to go through its beam, one way or the other. Returns all that meets. */
+    private long meet() {
+        long total = 0;
+        for (int i = 0; i < size; i++) {
+            inside[i] = 0;
+        }
+        for (int i = size - 1; i >= 0; i--) {
+            long m = Math.min(avail[i], need[i]);
+            matched[i] = m;
+            inside[i] += m;
+            total += m;
+            if (i > 0) {
+                up[i] = Math.min(cap[i], avail[i] - m);
+                down[i] = Math.min(cap[i], need[i] - m);
+                avail[parent[i]] += up[i];
+                need[parent[i]] += down[i];
+                inside[parent[i]] += inside[i];
+            }
+        }
+        return total;
+    }
+
     /** Works out {@link #taken}, {@link #given} and {@link #flow} from {@link #supply} and {@link #demand}. Returns all that moves. */
     public long solve() {
         long allSupply = 0;
@@ -167,34 +208,17 @@ public final class BeamFlow {
         if (allSupply <= 0 || allDemand <= 0) {
             return 0;
         }
-        // From the ends in: what meets at each link, and what is left over to go through its beam, one way or the other.
-        long total = 0;
-        for (int i = 0; i < size; i++) {
-            inside[i] = 0;
-        }
-        for (int i = size - 1; i >= 0; i--) {
-            long m = Math.min(avail[i], need[i]);
-            matched[i] = m;
-            inside[i] += m;
-            total += m;
-            if (i > 0) {
-                up[i] = Math.min(cap[i], avail[i] - m);
-                down[i] = Math.min(cap[i], need[i] - m);
-                avail[parent[i]] += up[i];
-                need[parent[i]] += down[i];
-                inside[parent[i]] += inside[i];
-            }
-        }
+        long total = meet();
         if (total <= 0) {
             return 0;
         }
         // The even shares, were no beam too narrow: of each link, and of each part of the tree.
         // Only for the side that has more than moves: the other gives or gets all it can, and no shares are asked for.
         if (total < allDemand) {
-            shares(total, demand, takers, wantIn, fairIn);
+            turnIn = after(turnIn, shares(total, demand, takers, wantIn, fairIn, turnIn));
         }
         if (total < allSupply) {
-            shares(total, supply, givers, wantOut, fairOut);
+            turnOut = after(turnOut, shares(total, supply, givers, wantOut, fairOut, turnOut));
         }
         // From the root out: each link shares what goes through it between itself and its children.
         for (int i = 0; i < size; i++) {
@@ -224,7 +248,7 @@ public final class BeamFlow {
                     target[k + 1] = Math.max(0L, fairOut[c] - inside[c]);
                     weight[k + 1] = Math.max(1, sources[c]);
                 }
-                spread(giving, count + 1);
+                turnsOut[i] = after(turnsOut[i], spread(giving, count + 1, turnsOut[i]));
                 taken[i] = out[0];
                 for (int k = 0; k < count; k++) {
                     flow[child[from + k]] = -out[k + 1];
@@ -249,7 +273,7 @@ public final class BeamFlow {
                     target[k + 1] = Math.max(0L, fairIn[c] - inside[c]);
                     weight[k + 1] = Math.max(1, sinks[c]);
                 }
-                spread(getting, count + 1);
+                turnsIn[i] = after(turnsIn[i], spread(getting, count + 1, turnsIn[i]));
                 given[i] = out[0];
                 for (int k = 0; k < count; k++) {
                     flow[child[from + k]] += out[k + 1];
@@ -259,12 +283,18 @@ public final class BeamFlow {
         return total;
     }
 
+    /** Where the odd ones start the next time: after the last that got one now. */
+    static int after(int turn, long odd) {
+        return (int) ((turn + odd) & Integer.MAX_VALUE);
+    }
+
     /**
      * Shares {@code total}, which is less than all there is in {@code most}, evenly between the links in {@code list}, none getting
      * more than it has there: one with less than its share gets what it has, and the others share the rest. The shares add up to
      * {@code total} exactly. {@code own} gets each link's share, and {@code under} the shares of the part of the tree under it.
+     * Returns how many odd ones there were; they go to the links from number {@code turn} on, of those that have room.
      */
-    private void shares(long total, long[] most, int[] list, long[] own, long[] under) {
+    private long shares(long total, long[] most, int[] list, long[] own, long[] under, int turn) {
         long left = total;
         int count = 0;
         for (int i : list) {
@@ -289,49 +319,55 @@ public final class BeamFlow {
                 }
             }
         }
-        // The odd ones go to the first of those that are left, which all have room for one more.
+        // Those that are left all have room for one more.
         long odd = count > 0 ? left - level * count : 0;
+        int at = count > 0 ? count - turn % count : 0;
         for (int i : list) {
             if (own[i] < 0) {
-                own[i] = odd-- > 0 ? level + 1 : level;
+                own[i] = at++ % count < odd ? level + 1 : level;
             }
         }
         System.arraycopy(own, 0, under, 0, size);
         for (int i = size - 1; i > 0; i--) {
             under[parent[i]] += under[i];
         }
+        return odd;
     }
 
     /**
      * Shares {@code amount} between the first {@code count} of {@link #room} into {@link #out}: first what each would get of the
-     * even share, as far as it has room; then, when that is too much, less of it, and when it is too little, more.
+     * even share, as far as it has room; then, when that is too much, less of it, and when it is too little, more. Returns how many odd
+     * ones were handed out, from number {@code turn} on.
      */
-    private void spread(long amount, int count) {
+    private long spread(long amount, int count, int turn) {
         long sum = 0;
         for (int k = 0; k < count; k++) {
             target[k] = Math.min(room[k], target[k]);
             sum += target[k];
         }
         if (sum > amount) {
-            fill(amount, target, weight, out, count);
+            return fill(amount, target, weight, out, count, turn);
         } else if (sum == amount) {
             System.arraycopy(target, 0, out, 0, count);
+            return 0;
         } else {
             for (int k = 0; k < count; k++) {
                 room[k] -= target[k];
             }
-            fill(amount - sum, room, weight, extra, count);
+            long odd = fill(amount - sum, room, weight, extra, count, turn);
             for (int k = 0; k < count; k++) {
                 out[k] = target[k] + extra[k];
             }
+            return odd;
         }
     }
 
     /**
      * Shares {@code amount} between the first {@code count} places by their weights, none getting more than its room. What one has
-     * no room for goes to the others. The shares add up to {@code amount}, or to all the room when that is less.
+     * no room for goes to the others. The shares add up to {@code amount}, or to all the room when that is less. Returns how many odd ones
+     * there were; they go to the places from number {@code turn} on, of those with room left.
      */
-    static void fill(long amount, long[] room, long[] weight, long[] out, int count) {
+    static long fill(long amount, long[] room, long[] weight, long[] out, int count, int turn) {
         long left = Math.max(0L, amount);
         long weights = 0;
         for (int k = 0; k < count; k++) {
@@ -343,7 +379,7 @@ public final class BeamFlow {
             }
         }
         if (weights <= 0) {
-            return;
+            return 0;
         }
         // Most often all have room for their share, and that is seen in one go.
         boolean less = false;
@@ -366,9 +402,10 @@ public final class BeamFlow {
             }
         }
         if (weights <= 0) {
-            return;
+            return 0;
         }
         long handed = 0;
+        int open = 0;
         // One division for all of them: it is the slow part of this.
         double each = (double) left / weights;
         for (int k = 0; k < count; k++) {
@@ -379,11 +416,20 @@ public final class BeamFlow {
                     share--;
                 }
                 handed += share;
+                open++;
                 out[k] = -share - 1;
             }
         }
         // The odd ones: one more to each that has room for it, until none are left.
-        long odd = left - handed;
+        long all = left - handed;
+        long odd = all;
+        int at = open - turn % open;
+        for (int k = 0; k < count && all > 0; k++) {
+            if (out[k] < 0 && at++ % open < all && -out[k] - 1 < room[k]) {
+                out[k]--;
+                odd--;
+            }
+        }
         while (odd > 0) {
             long before = odd;
             for (int k = 0; k < count && odd > 0; k++) {
@@ -401,5 +447,6 @@ public final class BeamFlow {
                 out[k] = -out[k] - 1;
             }
         }
+        return all;
     }
 }

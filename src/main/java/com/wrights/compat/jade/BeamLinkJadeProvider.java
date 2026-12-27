@@ -33,11 +33,12 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
                 buf.writeVarInt(status.links());
                 buf.writeVarInt(status.tier());
                 buf.writeVarInt(status.network());
+                buf.writeVarInt(status.on());
             },
-            buf -> new Status(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+            buf -> new Status(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
-    /** What only the server knows: what goes through it, how many beams it owns, its level and how many links its network has. */
-    public record Status(int rate, int links, int tier, int network) {
+    /** What only the server knows: what goes through it, how many beams it owns, its level, how many links its network has, and what a Receive link sends on. */
+    public record Status(int rate, int links, int tier, int network, int on) {
     }
 
     @Override
@@ -52,8 +53,9 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
         if (status == null) {
             return;
         }
-        if (mode == BeamMode.SEND) {
-            tooltip.add(Component.translatable("jade.wrights.beam_link_links", status.links()));
+        boolean sends = mode == BeamMode.SEND || status.links() > 0;
+        if (sends) {
+            tooltip.add(Component.translatable(mode == BeamMode.SEND ? "jade.wrights.beam_link_links" : "jade.wrights.beam_link_links_on", status.links()));
         }
         if (status.network() > 1) {
             tooltip.add(Component.translatable("jade.wrights.beam_link_network", status.network()));
@@ -61,7 +63,10 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
         tooltip.add(status.rate() > 0
                 ? Component.translatable(mode == BeamMode.SEND ? "jade.wrights.beam_link_sending" : "jade.wrights.beam_link_receiving", number(status.rate()))
                 : Component.translatable("jade.wrights.beam_link_idle"));
-        if (mode == BeamMode.SEND) {
+        if (mode == BeamMode.RECEIVE && status.on() > 0) {
+            tooltip.add(Component.translatable("jade.wrights.beam_link_sending_on", number(status.on())));
+        }
+        if (sends) {
             tooltip.add(Component.translatable("jade.wrights.beam_link_reach", WrightsConfig.beamLinkRange(status.tier()), number(WrightsConfig.beamLinkPerTick(status.tier()))));
         }
     }
@@ -72,7 +77,7 @@ public enum BeamLinkJadeProvider implements IBlockComponentProvider, StreamServe
 
     @Override
     public @Nullable Status streamData(BlockAccessor accessor) {
-        return accessor.getBlockEntity() instanceof BeamLinkBlockEntity link ? new Status(link.rate(), link.targets().size(), link.tier(), com.wrights.power.BeamNets.size(link)) : null;
+        return accessor.getBlockEntity() instanceof BeamLinkBlockEntity link ? new Status(link.rate(), link.targets().size(), link.tier(), com.wrights.power.BeamNets.size(link), link.rateOn()) : null;
     }
 
     @Override
