@@ -62,7 +62,8 @@ final class PortStock {
     }
 
     static boolean done(ResearchNode node) {
-        return Research.has(Minecraft.getInstance().player, node);
+        Minecraft game = Minecraft.getInstance();
+        return game != null && Research.has(game.player, node);
     }
 
     static PortView upgrade(HangarView.Wright wright) {
