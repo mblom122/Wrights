@@ -73,6 +73,11 @@ final class RoutinesPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "routines";
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

@@ -49,6 +49,16 @@ class MenuTrailTest {
     }
 
     @Test
+    void theWayGoesFromTheFrontPageInwards() {
+        MenuTrail<String> trail = new MenuTrail<>("front", "front");
+        assertEquals(java.util.List.of(), trail.way());
+        trail.open("jobs");
+        trail.open("job");
+        assertEquals(java.util.List.of("jobs", "job"), trail.way());
+        assertEquals("job", trail.now());
+    }
+
+    @Test
     void theWayEndsBeforeAPageThatIsGone() {
         MenuTrail<String> trail = new MenuTrail<>("front", "jobs");
         trail.open("job");

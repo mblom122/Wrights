@@ -30,6 +30,11 @@ final class SettingsPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "settings " + category;
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.front_settings");
     }

@@ -418,8 +418,9 @@ public final class MenuFrame extends Screen implements JeiPreview {
                 if (field && getFocused().keyPressed(key, scanCode, modifiers)) {
                     return true;
                 }
-                // The key that opens the menu closes it too, but not while something is being written.
-                if (!field && !parts.typing() && WrightsInput.MENU.matches(key, scanCode)) {
+                // The key that opens the menu closes it too, and so does the one that closes every other window, but not while something is being written.
+                if (!field && !parts.typing() && (WrightsInput.MENU.matches(key, scanCode)
+                        || net.minecraft.client.Minecraft.getInstance().options.keyInventory.matches(key, scanCode))) {
                     onClose();
                     return true;
                 }

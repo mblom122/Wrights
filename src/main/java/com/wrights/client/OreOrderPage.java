@@ -141,7 +141,12 @@ final class OreOrderPage implements MenuPage {
 
     @Override
     public boolean gone() {
-        return locked() != null;
+        return locked() != null || port.isPresent() && PortTabs.gone(port.get());
+    }
+
+    @Override
+    public String place() {
+        return "ore_order" + MenuPlaces.at(port.orElse(null));
     }
 
     @Override

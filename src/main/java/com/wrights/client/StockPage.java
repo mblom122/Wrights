@@ -29,6 +29,11 @@ final class StockPage implements MenuPage {
     private int wait;
 
     @Override
+    public String place() {
+        return "stock";
+    }
+
+    @Override
     public Component title() {
         return WrightsTabs.title();
     }

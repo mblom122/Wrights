@@ -99,6 +99,11 @@ final class CrewPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "crew " + view + " " + kind.id();
+    }
+
+    @Override
     public Component title() {
         return WrightsTabs.title();
     }

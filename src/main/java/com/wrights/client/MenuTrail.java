@@ -55,6 +55,15 @@ final class MenuTrail<P> {
         }
     }
 
+    /** Every page from the one after the front page to the one that shows. */
+    List<P> way() {
+        List<P> way = new ArrayList<>(behind);
+        java.util.Collections.reverse(way);
+        way.add(now);
+        way.remove(0);
+        return way;
+    }
+
     /** False on the front page. */
     boolean back() {
         if (behind.isEmpty()) {

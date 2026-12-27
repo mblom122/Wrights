@@ -48,6 +48,11 @@ final class LearnPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "learn";
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.front_learn");
     }

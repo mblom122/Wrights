@@ -33,12 +33,20 @@ public final class TestConfigs {
     }
 
     public static void fresh() {
-        load(ModConfig.Type.CLIENT, WrightsClientConfig.SPEC);
-        load(ModConfig.Type.SERVER, WrightsConfig.SPEC);
+        fresh(null, null);
     }
 
-    private static void load(ModConfig.Type type, ModConfigSpec spec) {
+    /** As {@link #fresh()}, from a player's file that has this written in it already. */
+    public static void fresh(String key, Object written) {
+        load(ModConfig.Type.CLIENT, WrightsClientConfig.SPEC, key, written);
+        load(ModConfig.Type.SERVER, WrightsConfig.SPEC, null, null);
+    }
+
+    private static void load(ModConfig.Type type, ModConfigSpec spec, String key, Object written) {
         CommentedConfig config = CommentedConfig.inMemory();
+        if (key != null) {
+            config.set(key, written);
+        }
         spec.correct(config);
         try {
             Constructor<ModConfig> mod = ModConfig.class.getDeclaredConstructor(ModConfig.Type.class, IConfigSpec.class, ModContainer.class, String.class, ReentrantLock.class);

@@ -110,6 +110,8 @@ public final class WrightsInput {
         WrightsClientState.prepareJoin();
         resumeDelay = 20;
         wasHeld = false;
+        // A menu that was open when the connection broke was closed after that.
+        MainMenu.forget();
         paceSent = false;
     }
 

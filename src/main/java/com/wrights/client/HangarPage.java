@@ -111,6 +111,12 @@ final class HangarPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "hangar" + MenuPlaces.at(placed != null ? new PortTabs.Chosen(placed.dimension(), placed.pos())
+                : wanted != null && wantedIn != null ? new PortTabs.Chosen(wantedIn, wanted) : null);
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.front_hangar");
     }

@@ -48,6 +48,11 @@ final class JobPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "job " + id;
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.job_title");
     }

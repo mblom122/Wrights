@@ -50,6 +50,15 @@ interface MenuPage {
         return false;
     }
 
+    /**
+     * The page in a few words with spaces between, for {@link MenuPlaces} to make it again in another game. Null for one
+     * that cannot be: a question, or something half written. The page before it then opens.
+     */
+    @Nullable
+    default String place() {
+        return null;
+    }
+
     default void opened(MenuFrame frame) {
     }
 

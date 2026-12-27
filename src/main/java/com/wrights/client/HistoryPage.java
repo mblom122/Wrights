@@ -18,6 +18,11 @@ final class HistoryPage implements MenuPage {
     private int scroll;
 
     @Override
+    public String place() {
+        return "history";
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.jobs_all_finished");
     }

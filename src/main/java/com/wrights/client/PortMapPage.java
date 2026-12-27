@@ -91,6 +91,11 @@ final class PortMapPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "port_map" + MenuPlaces.at(chosen);
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.front_hangar");
     }

@@ -49,6 +49,11 @@ public final class OreOrdersPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "ore_orders";
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

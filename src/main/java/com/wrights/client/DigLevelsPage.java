@@ -18,6 +18,11 @@ final class DigLevelsPage implements MenuPage {
     private static final int W = 83;
 
     @Override
+    public String place() {
+        return "levels";
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.dig_levels");
     }

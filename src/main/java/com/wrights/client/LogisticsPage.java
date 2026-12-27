@@ -86,6 +86,11 @@ public final class LogisticsPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "logistics";
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

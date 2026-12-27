@@ -27,6 +27,11 @@ final class MorePage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "more " + category;
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.tool_more");
     }

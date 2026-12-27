@@ -51,6 +51,11 @@ final class HarvestPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "harvest " + id;
+    }
+
+    @Override
     public Component title() {
         return RoutineTabs.title();
     }

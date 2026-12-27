@@ -138,6 +138,11 @@ final class BlueprintsPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "blueprints";
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.front_blueprints");
     }

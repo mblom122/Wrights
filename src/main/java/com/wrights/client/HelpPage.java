@@ -36,6 +36,11 @@ final class HelpPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "help " + chosen.id();
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.learn_look_up");
     }
@@ -60,6 +65,12 @@ final class HelpPage implements MenuPage {
         if (!found.isEmpty() && !found.contains(chosen)) {
             choose(found.getFirst());
         }
+    }
+
+    /** Opened on that topic, if there is one called so. */
+    HelpPage at(String id) {
+        Arrays.stream(HelpTopics.TOPICS).filter(topic -> topic.id().equals(id)).findFirst().ifPresent(this::choose);
+        return this;
     }
 
     private void choose(Topic topic) {

@@ -161,6 +161,11 @@ final class OreMapPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "ore_map" + MenuPlaces.at(port.orElse(null));
+    }
+
+    @Override
     public Component title() {
         return text("title");
     }

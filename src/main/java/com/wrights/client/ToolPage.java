@@ -49,6 +49,13 @@ final class ToolPage implements MenuPage {
         return ToolViews.of(tool, this::go);
     }
 
+    /** Its page with every setting, or null when there is none. */
+    @Nullable
+    MorePage more(@Nullable ToolView.Category category) {
+        var all = view().more().keySet();
+        return all.isEmpty() ? null : new MorePage(this::view, category != null && all.contains(category) ? category : all.iterator().next());
+    }
+
     private void go(String page) {
         if (page.equals("dig_levels") && frame != null) {
             frame.open(new DigLevelsPage());
@@ -63,6 +70,11 @@ final class ToolPage implements MenuPage {
 
     private HoldMenu.Entry group() {
         return tree.get().stream().filter(entry -> entry.id().equals(group)).findFirst().orElse(null);
+    }
+
+    @Override
+    public String place() {
+        return "tool " + group + " " + tool;
     }
 
     @Override

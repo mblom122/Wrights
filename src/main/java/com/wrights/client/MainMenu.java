@@ -29,7 +29,24 @@ final class MainMenu {
                 }
             }, () -> WrightsClientConfig.setMenuIntroSeen(true)));
         }
-        return again(WrightsClientConfig.MENU_RETURN.get());
+        boolean remember = WrightsClientConfig.MENU_RETURN.get();
+        if (remember && last == null) {
+            last = trail(WrightsClientConfig.MENU_LEFT.get());
+        }
+        return again(remember);
+    }
+
+    /** The way to the page that was open last the game before, or null when that was the front page or another world. */
+    @Nullable
+    private static MenuTrail<MenuPage> trail(String left) {
+        java.util.List<MenuPage> pages = left.isEmpty() ? java.util.List.of() : MenuPlaces.read(left, MenuPlaces.world());
+        if (pages.isEmpty()) {
+            return null;
+        }
+        FrontPage front = frontPage();
+        MenuTrail<MenuPage> trail = new MenuTrail<>(front, front);
+        pages.forEach(trail::open);
+        return trail;
     }
 
     /** The page that was open last, or the closest one before it that can still be shown. Without that setting the front page. */
@@ -45,14 +62,16 @@ final class MainMenu {
 
     /** The menu was closed there. */
     static void left(MenuTrail<MenuPage> trail) {
-        if (trail.now() instanceof CrewAskPage) {
-            // That is a question before a job, and not a place the player went to.
+        java.util.List<MenuPage> way = trail.way();
+        if (way.size() == 1 && (way.getFirst() instanceof CrewAskPage || way.getFirst() instanceof UndoPage)) {
+            // A question that came up by itself, and not a place the player went to.
             return;
         }
-        last = trail.atFront() ? null : trail;
+        last = way.isEmpty() ? null : trail;
+        WrightsClientConfig.setMenuLeft(MenuPlaces.write(MenuPlaces.world(), way));
     }
 
-    /** Another world, so nothing was left there. */
+    /** The player left the world. The pages go, as they show what was there. Their names stay in the settings, for {@link #trail}. */
     static void forget() {
         last = null;
         StorageTool.forget();
@@ -68,11 +87,11 @@ final class MainMenu {
         return lesson.lock(Minecraft.getInstance().player);
     }
 
-    private static SettingsPage settings() {
+    static SettingsPage settings(@Nullable SettingsViews.Category category) {
         SettingsViews views = new SettingsViews(PacketDistributor::sendToServer, () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.getAbilities().instabuild
                 && !Minecraft.getInstance().player.isSpectator(),
                 screen -> Minecraft.getInstance().setScreen(screen.apply(Minecraft.getInstance().screen)));
-        return new SettingsPage(views, net.minecraft.Util::getMillis, SettingsViews.Category.LOOK);
+        return new SettingsPage(views, net.minecraft.Util::getMillis, category == null ? SettingsViews.Category.LOOK : category);
     }
 
     static MenuFrame front() {
@@ -138,7 +157,7 @@ final class MainMenu {
 
     /** The page of that name, or null when there is none. */
     @Nullable
-    private static MenuPage page(String name) {
+    static MenuPage page(String name) {
         return switch (name) {
             case "build" -> new ToolPage(name, HoldMenuTree.lastBuild(), HoldMenuTree::build, MainMenu::open);
             case "place", "shape", "copy", "swap", "mirror", "carry" -> new ToolPage("build", name, HoldMenuTree::build, MainMenu::open);
@@ -153,9 +172,9 @@ final class MainMenu {
             case "ore_orders" -> OreOrderPage.locked() == null ? OreOrdersPage.live() : null;
             case "routines" -> RoutinesPage.live();
             case "logistics" -> StorageTool.lockedKey() == null ? LogisticsPage.live() : null;
-            case "harvest" -> HarvestListPage.live();
+            case "harvest", "harvests" -> HarvestListPage.live();
             case "harvest_tool" -> RoutineTabs.harvestTool();
-            case "settings" -> settings();
+            case "settings" -> settings(null);
             case "research" -> new ResearchPage(ResearchPage::found);
             case "hangar" -> new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries);
             case "learn" -> new LearnPage(PacketDistributor::sendToServer, MainMenu::lock, () -> Minecraft.getInstance().setScreen(null));

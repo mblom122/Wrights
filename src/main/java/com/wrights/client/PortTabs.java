@@ -33,6 +33,12 @@ enum PortTabs {
         return level != null && level.getBlockEntity(port) instanceof com.wrights.block.WrightportBlockEntity;
     }
 
+    /** Whether the player's game can see that place, and there is no port any more. */
+    static boolean gone(net.minecraft.core.GlobalPos port) {
+        var level = level();
+        return level != null && level.dimension().equals(port.dimension()) && level.isLoaded(port.pos()) && !sees(port.pos());
+    }
+
     /** Why the screen of that placed port cannot be opened from here, or null. Swapped in tests. */
     static java.util.function.Function<Chosen, Component> lock = port -> {
         var level = level();
@@ -50,7 +56,7 @@ enum PortTabs {
         return new MenuPage.Action(Component.translatable("menu.wrights.port_map_open"), lock, run);
     }
 
-    private MenuPage page(@Nullable Chosen port) {
+    MenuPage page(@Nullable Chosen port) {
         return this == MAP ? PortMapPage.live(port) : new HangarPage(HangarPage::live, PacketDistributor::sendToServer, PlanActions::carries).on(port);
     }
 

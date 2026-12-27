@@ -218,6 +218,12 @@ final class StoragePage implements MenuPage {
         return new StoragePage(PacketDistributor::sendToServer, new Live(), port);
     }
 
+    /** Opened on that part of the page. */
+    StoragePage on(@Nullable Tab tab) {
+        this.tab = tab == null ? Tab.CHESTS : tab;
+        return this;
+    }
+
     /** The server's answer. */
     public static void hear(StoragePayloads.PageView view) {
         if (heard == null || !heard.port().equals(view.port())) {
@@ -274,6 +280,11 @@ final class StoragePage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "storage " + tab + (auto ? "" : MenuPlaces.at(port.orElse(null)));
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("hud.wrights.hold_storage");
     }
@@ -294,6 +305,12 @@ final class StoragePage implements MenuPage {
     @Override
     public void opened(MenuFrame frame) {
         this.frame = frame;
+        if (port.isPresent() && PortTabs.gone(port.get())) {
+            // The port was broken since the page was closed, so the chests nearest to the player show.
+            port = Optional.empty();
+            auto = true;
+            choose(null);
+        }
         forget();
         wait = 0;
         read = false;

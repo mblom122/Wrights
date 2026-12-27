@@ -63,6 +63,12 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     }
 
     @Override
+    public String place() {
+        ResearchNode at = selected != null ? selected : first;
+        return at == null ? "research" : "research " + at.name();
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.front_research");
     }

@@ -17,6 +17,11 @@ final class ShapesPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "shapes";
+    }
+
+    @Override
     public Component title() {
         return Component.translatable("menu.wrights.tool_all_shapes");
     }

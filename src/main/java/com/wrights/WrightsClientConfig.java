@@ -122,8 +122,11 @@ public final class WrightsClientConfig {
             .comment("Blocks in front of you when a paste is not aimed at a block.")
             .defineInRange("placeZ", 1, -32, 32);
     public static final ModConfigSpec.IntValue LAST_MODE = BUILDER
-            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining, 8 carry.")
-            .defineInRange("lastMode", 0, 0, 8);
+            .comment("Last controller task. 0 none (resume → new blueprint box), 1 new blueprint, 2 building, 3 jobs, 4 unused (was manage), 5 info, 6 link, 7 mining, 8 carry, 9 storage.")
+            .defineInRange("lastMode", 0, 0, 9);
+    public static final ModConfigSpec.IntValue LAST_ROLE = BUILDER
+            .comment("Storage: the role that was picked last, by its place in the row. The last one takes a tag away.")
+            .defineInRange("lastRole", 1, 0, 5);
     public static final ModConfigSpec.IntValue MINE_STYLE = BUILDER
             .comment("Mining mode: 0 Quarry, 1 Tunnel, 2 Scan, 3 Mine ores, 4 Stairs down, 5 Stairs up, 6 Harvest crystals, 7 Look for ore. Scan and Mine ores need Ore Ping researched, Look for ore needs Survey.")
             .defineInRange("mineStyle", 0, 0, 7);
@@ -369,8 +372,12 @@ public final class WrightsClientConfig {
             .comment("When true, a small list of controller hotkeys shows while you hold the controller.")
             .define("keyHints", true);
     public static final ModConfigSpec.BooleanValue MENU_RETURN = BUILDER
+            // Not "menuReturn", which was off from the start and stands as false in every old file.
             .comment("The menu key opens the page you had open last, instead of the front page")
-            .define("menuReturn", false);
+            .define("menuLastPage", true);
+    public static final ModConfigSpec.ConfigValue<String> MENU_LEFT = BUILDER
+            .comment("The menu page that was open last, with those behind it.")
+            .define("menuLeft", "");
     public static final ModConfigSpec.BooleanValue FUSION_CORE_WORN = BUILDER
             .comment("Show the Fusion Core on the chest of players who wear a Personal Wrightport with one.")
             .define("fusionCoreWorn", true);
@@ -772,8 +779,26 @@ public final class WrightsClientConfig {
         save();
     }
 
+    public static void setMenuLeft(String pages) {
+        if (SPEC.isLoaded() && !MENU_LEFT.get().equals(pages)) {
+            MENU_LEFT.set(pages);
+            save();
+        }
+    }
+
+    public static int lastRole() {
+        return SPEC.isLoaded() ? LAST_ROLE.get() : LAST_ROLE.getDefault();
+    }
+
+    public static void setLastRole(int role) {
+        if (SPEC.isLoaded() && LAST_ROLE.get() != role) {
+            LAST_ROLE.set(role);
+            save();
+        }
+    }
+
     public static void setLastMode(int mode, int style, int buildTool, String buildId) {
-        LAST_MODE.set(clamp(mode, 0, 8));
+        LAST_MODE.set(clamp(mode, 0, 9));
         LAST_STYLE.set(clamp(style, 0, 2));
         LAST_BUILD_TOOL.set(clamp(buildTool, 0, 5));
         LAST_BUILD.set(buildId == null ? "" : buildId);

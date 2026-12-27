@@ -35,6 +35,11 @@ final class LinkPage implements MenuPage {
     }
 
     @Override
+    public String place() {
+        return "link";
+    }
+
+    @Override
     public Component title() {
         return WrightsTabs.title();
     }

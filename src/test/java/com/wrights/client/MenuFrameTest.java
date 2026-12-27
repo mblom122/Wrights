@@ -97,6 +97,20 @@ class MenuFrameTest {
         return trail;
     }
 
+    /** Also for a player whose settings file has the old "off" written in it. */
+    @Test
+    void theLastPageIsRememberedUnlessThePlayerTurnsItOff() {
+        com.wrights.TestConfigs.fresh("menuReturn", false);
+        com.wrights.WrightsClientConfig.setMenuIntroSeen(true);
+        Plain jobs = new Plain("jobs");
+        try {
+            closed(new Plain("front"), jobs);
+            assertSame(jobs, ((MenuFrame) MainMenu.key()).page());
+        } finally {
+            MainMenu.forget();
+        }
+    }
+
     @Test
     void theMenuOpensWhereItWasClosed() {
         Plain front = new Plain("front");
@@ -119,6 +133,9 @@ class MenuFrameTest {
             closed(front);
             assertInstanceOf(FrontPage.class, MainMenu.again(true).page(), "It was closed on the front page");
             closed(front, jobs);
+            closed(front, new CrewAskPage(com.wrights.crew.JobType.BUILD, choice -> {
+            }));
+            assertSame(jobs, MainMenu.again(true).page(), "A question before a job is no place the player went to");
         } finally {
             MainMenu.forget();
         }
