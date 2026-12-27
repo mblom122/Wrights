@@ -151,8 +151,8 @@ public final class WrightsGameTestsHaul {
         var level = helper.getLevel();
         var owner = WrightsGameTestsStorage.player(helper, "Pair");
         var port = crewedPort(helper, owner, 2);
-        // More than one scout carries, so both have to go.
-        int all = WrightsConfig.haulCarry(WrightTier.SCOUT) + 2;
+        // Several loads: the server starts one haul a tick, so with many ports at work the second wright may leave long after the first.
+        int all = WrightsConfig.haulCarry(WrightTier.SCOUT) * 5 + 2;
         var dump = tagged(helper, owner, FIRST, ChestRole.DUMP, null, new ItemStack(Items.COBBLESTONE, all));
         var store = tagged(helper, owner, SECOND, ChestRole.STORAGE, null);
         boolean[] together = new boolean[1];
