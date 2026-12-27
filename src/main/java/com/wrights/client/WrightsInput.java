@@ -24,6 +24,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.api.distmarker.Dist;
@@ -32,6 +34,15 @@ import net.neoforged.api.distmarker.Dist;
 public final class WrightsInput {
     public static final KeyMapping MENU = new KeyMapping(
             "key.wrights.menu",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            "key.categories.wrights");
+
+    /** Shift + the menu key. With Shift held the game gives the press to this one alone. */
+    static final KeyMapping PORT = new KeyMapping(
+            "key.wrights.personal_port",
+            KeyConflictContext.IN_GAME,
+            KeyModifier.SHIFT,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_B,
             "key.categories.wrights");
@@ -68,6 +79,7 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(MENU);
+        event.register(PORT);
     }
 
     @SubscribeEvent
@@ -165,6 +177,13 @@ public final class WrightsInput {
             MineTool.tick();
         }
         tickHoldMenu(minecraft, held);
+        boolean port = false;
+        while (PORT.consumeClick()) {
+            port = true;
+        }
+        if (port && minecraft.screen == null) {
+            openPersonalPort(minecraft.player);
+        }
         while (MENU.consumeClick()) {
             WrightsHud.wakeKeyHints();
             if (minecraft.screen != null && minecraft.screen.getFocused() instanceof EditBox) {
@@ -198,6 +217,21 @@ public final class WrightsInput {
                     || minecraft.screen instanceof CaptureTweakScreen) {
                 minecraft.setScreen(null);
             }
+        }
+    }
+
+    /** Opens the Personal Wrightport the player wears, or else the first one in the hands and the bag, as the menu does. The server looks for itself. */
+    static void openPersonalPort(net.minecraft.client.player.LocalPlayer player) {
+        java.util.List<com.wrights.drone.WrightportPlaces.Spot> spots = com.wrights.drone.WrightportPlaces.list(player);
+        if (!com.wrights.WrightsConfig.allowManage()) {
+            player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
+        } else if (player.isSpectator()) {
+            player.displayClientMessage(Component.translatable("message.wrights.spectator_look"), true);
+        } else if (spots.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.wrights.personal_port_none"), true);
+        } else {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                    new com.wrights.network.PortPayloads.OpenCarried(spots.get(0).kind(), spots.get(0).index()));
         }
     }
 

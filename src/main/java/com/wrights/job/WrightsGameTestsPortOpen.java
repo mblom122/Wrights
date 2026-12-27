@@ -275,4 +275,25 @@ public final class WrightsGameTestsPortOpen {
         helper.assertTrue(!owner.open(), "It stayed open without the port");
         helper.succeed();
     }
+
+    /** Shift + B asks for the first port the player carries, and the server refuses what the menu may not open either. */
+    @GameTest(template = "test_empty")
+    public static void theKeyOpensThePortInTheHandBeforeTheOneInTheBag(GameTestHelper helper) {
+        var owner = new Visitor(helper, "Owner", helper.absolutePos(new BlockPos(1, 1, 1)));
+        helper.assertTrue(WrightportPlaces.list(owner).isEmpty(), "There is a port already");
+        PersonalHangars.openFromMenu(owner, WrightportPlaces.MAIN, owner.getInventory().selected);
+        helper.assertTrue(!owner.open(), "It opened with no port");
+        owner.getInventory().setItem(30, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
+        helper.assertTrue(WrightportPlaces.list(owner).get(0).equals(new WrightportPlaces.Spot(WrightportPlaces.BAG, 30)), "Not the one in the bag");
+        owner.getInventory().setItem(owner.getInventory().selected, new ItemStack(ModItems.PERSONAL_WRIGHTPORT.get()));
+        var first = WrightportPlaces.list(owner).get(0);
+        helper.assertTrue(first.kind() == WrightportPlaces.MAIN, "Not the one in the hand");
+        owner.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+        PersonalHangars.openFromMenu(owner, first.kind(), first.index());
+        helper.assertTrue(!owner.open(), "It opened in Spectator");
+        owner.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        PersonalHangars.openFromMenu(owner, first.kind(), first.index());
+        helper.assertTrue(owner.containerMenu instanceof PersonalHangarMenu menu && menu.index() == first.index(), "It did not open");
+        helper.succeed();
+    }
 }
