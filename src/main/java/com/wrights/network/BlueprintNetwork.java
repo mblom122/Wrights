@@ -97,8 +97,10 @@ public final class BlueprintNetwork {
         // 40: A block with sides has a tag for each: sent with the tags near a player, changed by one new message, and named by the changes to rules, fuels and request lines.
         // 41: A port is told which wrights the player can put in, and puts in the one that is picked.
         // 41: What a Beam Link says to Jade has one number more: how many links beam to it.
+        // 41: The Tidy page of the Personal Wrightport: how each place of the inventory is kept, and what tidying did.
         PayloadRegistrar registrar = event.registrar("41");
         PortPayloads.register(registrar);
+        TidyPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
         BeamPayloads.register(registrar);

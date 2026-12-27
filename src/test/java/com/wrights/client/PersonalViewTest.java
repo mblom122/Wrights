@@ -95,7 +95,7 @@ class PersonalViewTest {
         public void run(HangarView.Tool tool) {
             did.add(tool.name());
         }
-    });
+    }, new TidyView(new TidyViewTest.Kept()), () -> TidyViewTest.look(null));
     private WrightPick.Stock stock = new WrightPick.Stock(List.of(WrightPickTest.have("", 5, 1, 0, 0), WrightPickTest.have("Berta", 2, 0, 3, 0)), 9, 200);
     private List<WrightModuleRow.Place> modules = List.of();
     private List<Wright> wrights = List.of();
@@ -372,6 +372,30 @@ class PersonalViewTest {
         assertNull(part("work_any"), "It lies over the bag");
         view.showBag(false);
         fits();
+    }
+
+    @Test
+    void theTidyPageOpensOverThePlatformsAndCloses() {
+        for (int count = 0; count <= 10; count++) {
+            wrights = ready(count);
+            click("tidy");
+            fits();
+            assertTrue(view.tidying());
+            assertFalse(view.slotsShown(), "The places of the bag take clicks under it");
+            Area at = TidyView.AREA;
+            assertFalse(MenuChecks.overlap(part("chest").area(), at), "It lies on the line about the chest");
+            view.clicked(at.x() + 5, at.y() + 5, 1, false, false, now);
+            assertTrue(did.stream().noneMatch(one -> one.startsWith("take")), "A wright under the page was taken");
+            assertTrue(view.back());
+            assertFalse(view.tidying());
+            assertFalse(view.back());
+        }
+        click("tidy");
+        click("close");
+        click("bag");
+        assertTrue(view.slotsShown());
+        click("close");
+        assertFalse(view.tidying());
     }
 
     @Test

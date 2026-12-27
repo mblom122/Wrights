@@ -23,12 +23,15 @@ import com.wrights.item.PortItems;
 import com.wrights.item.PortUpgrades;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.BlueprintPayloads;
+import com.wrights.network.TidyPayloads;
+import com.wrights.tidy.TidyRules;
 
 /** The screen of the Personal Wrightport. What is on it is listed by {@link PersonalView}; this tells it what there is, and does what is clicked. */
 public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     private static final int PLACES = PortUpgrades.Kind.BAYS.slot() + 1;
 
-    private final PersonalView view = new PersonalView(this);
+    private final PersonalView view = new PersonalView(this, new TidyView(new Tidy()), this::tidyLook);
+    private int tidyTicks;
 
     public PersonalHangarScreen(PersonalHangarMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -94,6 +97,52 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
                 FusionCore.running(port), Util.getMillis(), down);
         menu.showSlots(view.slotsShown());
         checkNaming();
+    }
+
+    // ------------------------------------------------------------------ the Tidy page
+
+    /** What is clicked on the Tidy page shows at once, and the server is told. */
+    private static final class Tidy implements TidyView.Does {
+        @Override
+        public void opened() {
+            TidyState.forget();
+            PacketDistributor.sendToServer(new TidyPayloads.Ask(true));
+        }
+
+        @Override
+        public void place(int slot, TidyRules.Place place) {
+            if (TidyState.rules() != null) {
+                TidyState.rules(TidyState.rules().with(slot, place));
+                PacketDistributor.sendToServer(new TidyPayloads.Set(slot, place));
+            }
+        }
+
+        @Override
+        public void turn(TidyRules.Switch which, boolean on) {
+            if (TidyState.rules() != null) {
+                TidyState.rules(TidyState.rules().with(which, on));
+                PacketDistributor.sendToServer(new TidyPayloads.Turn(which, on));
+            }
+        }
+
+        @Override
+        public void now() {
+            PacketDistributor.sendToServer(new TidyPayloads.Now());
+        }
+    }
+
+    private TidyView.Look tidyLook() {
+        Inventory inventory = minecraft.player.getInventory();
+        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage());
+    }
+
+    /** The page tells when the storage goes away or comes back while it is open. */
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (view.tidying() && ++tidyTicks % 40 == 0) {
+            PacketDistributor.sendToServer(new TidyPayloads.Ask(false));
+        }
     }
 
     // ------------------------------------------------------------------ the bag

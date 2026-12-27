@@ -471,7 +471,9 @@ public final class WrightsGameTestsSpectatorAsks {
             // The player's own settings and lessons.
             "lesson_start", "lessons_seen", "set_pace", "set_port_order",
             // Lets go of the Beam Link the player has picked, which is a click in progress.
-            "beam_let_go");
+            "beam_let_go",
+            // Whether the player has their inventory open.
+            "tidy_looking");
 
     /** Refused where the chest is changed, each with a test of its own beside the chest tests. */
     private static final Set<String> CHESTS = Set.of("storage_fuel_edit", "storage_label_set", "storage_page_digital", "storage_page_rename", "storage_page_set",

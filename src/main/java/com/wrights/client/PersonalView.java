@@ -85,9 +85,49 @@ final class PersonalView extends PortPicks {
     private UUID clicked;
     private long clickedAt;
     private long listed;
+    /** The page that tidies the player's inventory. */
+    private final TidyView tidy;
+    private final java.util.function.Supplier<TidyView.Look> tidyLook;
+    private boolean tidying;
 
-    PersonalView(Does does) {
+    PersonalView(Does does, TidyView tidy, java.util.function.Supplier<TidyView.Look> tidyLook) {
         super(does);
+        this.tidy = tidy;
+        this.tidyLook = tidyLook;
+    }
+
+    /** Whether the page that tidies the inventory shows. */
+    boolean tidying() {
+        return tidying && !adding.isOpen() && !picking.isOpen();
+    }
+
+    private void tidy() {
+        while (back()) {
+            continue;
+        }
+        tidy.open();
+        tidying = true;
+    }
+
+    @Override
+    boolean back() {
+        if (tidying()) {
+            tidying = false;
+            return true;
+        }
+        return super.back();
+    }
+
+    @Override
+    void showBag(boolean open) {
+        tidying = false;
+        super.showBag(open);
+    }
+
+    @Override
+    protected void add() {
+        tidying = false;
+        super.add();
     }
 
     private static Component text(String key, Object... values) {
@@ -105,7 +145,7 @@ final class PersonalView extends PortPicks {
     /** What lies over the platforms, or null. */
     @Nullable
     private Area cover() {
-        return adding.isOpen() || choosing.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag || working ? BAG : null;
+        return adding.isOpen() || choosing.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : tidying ? TidyView.AREA : bag || working ? BAG : null;
     }
 
     private boolean covered(double x, double y) {
@@ -115,6 +155,9 @@ final class PersonalView extends PortPicks {
 
     /** A click on a platform. True when it was on a wright. @param now in milliseconds */
     boolean clicked(double x, double y, int button, boolean ctrl, boolean shift, long now) {
+        if (tidying() && button == 1 && tidy.rightClicked(x, y, tidyLook.get())) {
+            return true;
+        }
         if (button > 1 || covered(x, y)) {
             return false;
         }
@@ -185,6 +228,8 @@ final class PersonalView extends PortPicks {
                 choosing.parts(over, cover.x(), cover.y(), does.wrights(), port.stock(), port.room(), does::put, this::several);
             } else if (picking.isOpen()) {
                 picking.parts(over, cover.x(), cover.y(), wright, does);
+            } else if (tidying) {
+                tidy.parts(over, tidyLook.get(), this::back);
             } else if (working) {
                 over.panel(BAG, HoloStyle.CYAN);
                 WorkPick.parts(over, BAG, wright, does::work);
@@ -438,15 +483,16 @@ final class PersonalView extends PortPicks {
         }
         if (cover() == null) {
             List<UUID> taken = wright == null ? List.of() : toTake(wright);
-            parts.button("take", new Area(124, FOOT_Y, 72, 20), marked.isEmpty() ? text("take") : text("take_marked", taken.size()), false, () -> take(taken))
+            parts.button("take", new Area(124, FOOT_Y, 66, 20), marked.isEmpty() ? text("take") : text("take_marked", taken.size()), false, () -> take(taken))
                     .tip(text("take_tip")).lock(wright == null ? text("mark_none") : marked.isEmpty() ? wright.away() : null);
-            parts.button("bag", new Area(200, FOOT_Y, 92, 20), text("bag"), false, () -> {
+            parts.button("bag", new Area(194, FOOT_Y, 74, 20), text("bag"), false, () -> {
                 does.run(Tool.BAG);
                 showBag(true);
             }).tip(text("bag_tip"));
-            HangarView.tool(parts, 296, FOOT_Y, "area", port.area(), () -> does.run(Tool.AREA), HangarView.REACH).tip(text("area_tip"));
+            parts.button("tidy", new Area(272, FOOT_Y, 44, 20), Component.translatable("screen.wrights.tidy"), false, this::tidy).tip(Component.translatable("screen.wrights.tidy_tip"));
+            HangarView.tool(parts, 320, FOOT_Y, "area", port.area(), () -> does.run(Tool.AREA), HangarView.REACH).tip(text("area_tip"));
             boolean all = !atHome().isEmpty() && marked.containsAll(atHome());
-            HangarView.tool(parts, 328, FOOT_Y, "mark_all", all, () -> markAll(!all), HangarView.TICK).tip(text("mark_all_tip"))
+            HangarView.tool(parts, 352, FOOT_Y, "mark_all", all, () -> markAll(!all), HangarView.TICK).tip(text("mark_all_tip"))
                     .lock(atHome().isEmpty() ? text("mark_none") : null);
             if (wright != null) {
                 WorkPick.button(parts, WORK, wright, this::work);
@@ -457,7 +503,7 @@ final class PersonalView extends PortPicks {
             return;
         }
         boolean research = !port.done().test(node);
-        parts.add("more", new Area(362, FOOT_Y, 106, 20), (draw, at, hover) -> {
+        parts.add("more", new Area(384, FOOT_Y, 84, 20), (draw, at, hover) -> {
             Component label = text(research ? "more_bays" : "fit_bays");
             float wide = Math.min(at.w(), draw.font.width(label));
             draw.text(label, at.x() + at.w() - wide, at.y() + 11, wide, 1F, hover ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);

@@ -76,7 +76,7 @@ public final class WrightsGameTestsDigital {
      *
      * @param storage false for a network with nowhere to keep items
      */
-    private static DigitalLink network(GameTestHelper helper, ServerPlayer owner, boolean storage) {
+    static DigitalLink network(GameTestHelper helper, ServerPlayer owner, boolean storage) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(NETWORK);
         DigitalLink.Kind kind;

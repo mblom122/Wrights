@@ -6,6 +6,7 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.client.DevShotSteps.Step;
@@ -91,6 +92,13 @@ final class DevShotStepsPorts {
         personal(steps, "personal_named", many(4), 6, false, node -> true, "bay_1");
         personal(steps, "personal_empty", Swarm.EMPTY, 4, false, node -> node.age() < 3);
         personal(steps, "personal_research", many(5), 6, false, node -> node.age() < 3, "bay_1");
+        tidy(steps, "personal_tidy", 0);
+        tidy(steps, "personal_tidy_locked", 0, "place_15");
+        tidy(steps, "personal_tidy_keep", 0, "place_9");
+        tidy(steps, "personal_tidy_choose", 0, "place_10", "mode/2");
+        tidy(steps, "personal_tidy_done", 0, "place_11", "tidy_now");
+        tidy(steps, "personal_tidy_full", 2, "tidy_now");
+        tidy(steps, "personal_tidy_none", 1, "place_0");
         personal(steps, "personal_bag", many(4), 6, false, node -> true, "bag");
         personal(steps, "personal_add", many(3), 6, false, node -> true, "bay_3");
         personal(steps, "personal_pick", many(3), 6, false, node -> true, "bay_3");
@@ -210,6 +218,45 @@ final class DevShotStepsPorts {
             }
             DevShotSteps.research(player, true, Arrays.stream(ResearchNode.values()).filter(done).toArray(ResearchNode[]::new));
         }, DevShotSteps::openPersonal, () -> press(clicks)));
+    }
+
+    /** The Tidy page over some things in the inventory. The clicks after the first wait for the server's answer. @param kind 0 a chest, 1 no storage, 2 a full chest */
+    private static void tidy(Map<String, Step> steps, String name, int kind, String... clicks) {
+        personal(steps, name, many(4), 6, false, node -> true);
+        Step plain = steps.get(name);
+        steps.put(name, new Step((player, pos) -> {
+            plain.setup().accept(player, pos);
+            var bag = player.getInventory();
+            ItemStack port = player.getMainHandItem();
+            bag.clearContent();
+            bag.setItem(bag.selected, port);
+            var things = java.util.List.of(new ItemStack(Items.TORCH, 50), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 12), new ItemStack(Items.IRON_PICKAXE),
+                    new ItemStack(Items.OAK_LOG, 33), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.REDSTONE, 5), new ItemStack(ModItems.CONTROLLER.get()), new ItemStack(Items.GLASS, 64));
+            for (int i = 0; i < things.size(); i++) {
+                bag.setItem(9 + i * 2, things.get(i));
+                bag.setItem(i == bag.selected ? 8 : i, i % 2 == 0 ? things.get(i).copy() : ItemStack.EMPTY);
+            }
+            var rules = com.wrights.tidy.TidyRules.first(bag.items).with(20, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.BREAD), 16))
+                    .with(9, com.wrights.tidy.TidyRules.Place.keep(new ItemStack(Items.TORCH), 32));
+            com.wrights.tidy.TidyBook.get(player.server).put(player.getUUID(), rules);
+            var chest = pos.offset(3, 0, 0);
+            player.serverLevel().setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            if (kind == 2 && player.serverLevel().getBlockEntity(chest) instanceof net.minecraft.world.Container full) {
+                for (int i = 0; i < full.getContainerSize(); i++) {
+                    full.setItem(i, new ItemStack(Items.GRAVEL, 64));
+                }
+            }
+            var at = kind == 1 ? null : net.minecraft.core.GlobalPos.of(player.level().dimension(), chest);
+            com.wrights.blueprint.BlueprintSessions.get(player).setSupply(at == null ? null : chest, at == null ? null : at.dimension());
+            com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
+            com.wrights.logistics.StorageNets.playerChestBound(player, at);
+        }, plain.open(), () -> {
+            press("tidy");
+            for (int i = 0; i < clicks.length; i++) {
+                String click = clicks[i];
+                java.util.concurrent.CompletableFuture.delayedExecutor(400L + 150L * i, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> Minecraft.getInstance().execute(() -> press(click)));
+            }
+        }));
     }
 
     private static Swarm many(int count) {
