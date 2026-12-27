@@ -58,7 +58,6 @@ import static com.wrights.job.WrightsGameTestsDryPort.FULL;
 import static com.wrights.job.WrightsGameTestsDryPort.run;
 import static com.wrights.job.WrightsGameTestsPortal.all;
 import static com.wrights.job.WrightsGameTestsPortal.drops;
-import static com.wrights.job.WrightsGameTestsPortal.ended;
 import static com.wrights.job.WrightsGameTestsPortal.flyers;
 import static com.wrights.job.WrightsGameTestsPortal.note;
 import static com.wrights.job.WrightsGameTestsPortal.research;
@@ -151,12 +150,24 @@ public final class WrightsGameTestsWormholes {
         }
 
         DroneEntity wright(int tier, Vec3 at) {
-            var drone = new DroneEntity(ModEntities.DRONE.get(), level);
+            var drone = unemployed();
             drone.setParts(new Loadout(tier, tier, tier, tier));
             drone.setPos(at.x, at.y, at.z);
             drone.setHomePort(null);
             seen.clear();
             return drone;
+        }
+
+        /** One with no job, that is not put away for it while it is out. Only its way home ends it. */
+        private DroneEntity unemployed() {
+            return new DroneEntity(ModEntities.DRONE.get(), level) {
+                @Override
+                public void remove(Entity.RemovalReason reason) {
+                    if (returning()) {
+                        super.remove(reason);
+                    }
+                }
+            };
         }
 
         private void tick(DroneEntity drone) {
@@ -182,6 +193,7 @@ public final class WrightsGameTestsWormholes {
 
         /** Ticks until it is put away. */
         int home(DroneEntity drone) {
+            check(!drone.isRemoved() && drone.returning(), "It is gone before it flew home");
             for (int ticks = 1; ticks < 3000; ticks++) {
                 tick(drone);
                 if (drone.isRemoved()) {
@@ -192,12 +204,9 @@ public final class WrightsGameTestsWormholes {
         }
 
         DroneEntity reloaded(DroneEntity drone) {
-            CompoundTag saved = new CompoundTag();
-            // One that is flown by hand is not in the world, but it is saved as one that is.
-            saved.putString("id", EntityType.getKey(drone.getType()).toString());
-            drone.saveWithoutId(saved);
-            var loaded = (DroneEntity) EntityType.loadEntityRecursive(saved, level, entity -> entity);
-            check(loaded != null && loaded.portalStage() == drone.portalStage() && loaded.position().distanceTo(drone.position()) < 1.0E-6D, "Saved as " + drone.portalStage() + ", loaded as " + loaded);
+            var loaded = unemployed();
+            loaded.load(drone.saveWithoutId(new CompoundTag()));
+            check(loaded.portalStage() == drone.portalStage() && loaded.position().distanceTo(drone.position()) < 1.0E-6D, "Saved as " + drone.portalStage() + ", loaded as " + loaded);
             return loaded;
         }
     }
@@ -299,7 +308,8 @@ public final class WrightsGameTestsWormholes {
             Vec3 first = strip.at(8.5D, 6.5D);
             Vec3 goal = strip.at(70.5D, 6.5D);
             BlockPos middle = BlockPos.containing(goal);
-            BlockPos[] around = {middle.west(), middle.north(), middle.south(), middle.east(), middle.above(), middle.below()};
+            // In the order in which it looks for a free one, so that each block shuts the place it came out at before.
+            BlockPos[] around = {middle.west(), middle.south(), middle.north(), middle.east(), middle.above(), middle.below()};
             List<Vec3> outs = new ArrayList<>();
             for (int shut = 0; shut <= around.length; shut++) {
                 if (shut > 0) {
@@ -314,14 +324,14 @@ public final class WrightsGameTestsWormholes {
                 strip.out(drone, goal);
                 strip.watch = one -> { };
                 if (out[0] == null) {
-                    strip.check(shut >= 5, "It flew with " + shut + " blocks shut");
+                    strip.check(shut == around.length, "It flew with " + shut + " blocks shut");
                 } else {
                     strip.check(Math.abs(out[0].distanceTo(goal) - 1.0D) < 0.01D && strip.level.getBlockState(BlockPos.containing(out[0])).isAir() && !outs.contains(out[0]),
                             "With " + shut + " shut it came out at " + out[0]);
                     outs.add(out[0]);
                 }
             }
-            strip.check(outs.size() >= 4 && outs.getFirst().x < goal.x, "It came out at " + outs);
+            strip.check(outs.size() == around.length && outs.getFirst().x < goal.x, "It came out at " + outs);
             // The place is shut while it is on its way.
             for (BlockPos pos : around) {
                 strip.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
@@ -491,7 +501,10 @@ public final class WrightsGameTestsWormholes {
                     int home = strip.home(drone);
                     strip.watch = one -> { };
                     WrightsMod.LOGGER.info("WORMHOLE past {} blocks with {} projects, tier {}: out {} home {} ticks", 14 * 16, step, tier, there, home);
-                    strip.check(strip.seen.contains(Stage.SLIP_IN) == false || tier == 5, "A Scout slipped");
+                    strip.check(!strip.seen.contains(Stage.SLIP_IN) || tier == 5 && step == 2, "Tier " + tier + " with " + step + " projects took a wormhole of its own");
+                    strip.check(strip.seen.contains(Stage.DOWN) == step > 0, "Tier " + tier + " with " + step + " projects came home as " + strip.seen);
+                    int flight = com.wrights.drone.PortalTrip.flight(work.distanceTo(WrightHomes.hatch(port)), tier);
+                    strip.check(step == 2 && tier == 5 || home >= flight * 8 / 10, "Home after " + home + " ticks, and the flight takes " + flight);
                 }
             }
         });
@@ -571,7 +584,13 @@ public final class WrightsGameTestsWormholes {
                 case 1 -> out;
                 default -> found.contains(yard);
             };
-            return !right || stages.contains(Stage.SLIP_IN) ? "kind " + kind.get(yard) + " travelled as " + stages : ended(yard, before, 3);
+            if (!right || stages.contains(Stage.SLIP_IN)) {
+                return "kind " + kind.get(yard) + " travelled as " + stages;
+            }
+            // Ports that work together may swap wrights. All of them are in one of the two, once.
+            List<UUID> there = yard.ports.stream().flatMap(port -> ((WrightportBlockEntity) yard.level.getBlockEntity(port.getBlockPos())).swarm().units().stream()).map(Swarm.Unit::id).sorted().toList();
+            String wrong = WrightsGameTestsDryPort.finished(yard, 3);
+            return wrong != null ? wrong : there.equals(before.get(yard).stream().sorted().toList()) ? null : "had " + before.get(yard) + " and has " + there;
         });
     }
 
