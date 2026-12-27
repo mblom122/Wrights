@@ -243,6 +243,31 @@ class TagPageTest {
     }
 
     @Test
+    void theHelpSaysWhatToDoNow() {
+        assertEquals("pick_help", TagPage.help(side(1, TOP, ChestRole.REQUEST, null), false));
+        assertEquals("pick_help_slot", TagPage.help(side(1, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 32))), false));
+        assertEquals("pick_help_out", TagPage.help(side(1, BOTTOM, ChestRole.DUMP, null), false));
+        assertEquals("pick_help_storage", TagPage.help(side(0, SideTag.ALL, ChestRole.STORAGE, ChestFilter.rules(List.of())), false));
+        // A machine burns coal by itself, but has nothing to put in yet.
+        SideTag machine = side(0, SideTag.ALL, ChestRole.MACHINE, null);
+        assertEquals("pick_help", TagPage.help(machine, false));
+        assertEquals("pick_help_slot", TagPage.help(machine, true));
+        for (String key : List.of("pick_help", "pick_help_out", "pick_help_storage", "pick_help_slot")) {
+            assertTrue(TestLang.has("menu.wrights.tag_" + key), key);
+        }
+    }
+
+    @Test
+    void aClickOnAnItemThatIsPickedAlreadyKeepsItPicked() {
+        tag = sides(side(3, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 32))));
+        TagPage page = page();
+        assertTrue(parts(page).all().stream().noneMatch(part -> part.id().equals("drop")), "Nothing is picked yet");
+        part(parts(page), "slot/0").click().run();
+        part(parts(page), "slot/0").click().run();
+        assertNotNull(part(parts(page), "drop").click(), "Still picked");
+    }
+
+    @Test
     void theNumberOfASlotIsSet() {
         GlobalPos at = desk.at();
         tag = sides(side(3, TOP, ChestRole.REQUEST, ChestFilter.request(Map.of(COAL, 32))));

@@ -681,7 +681,8 @@ final class TagPage implements MenuPage {
                 }
             });
         }).click(() -> {
-            picked = on ? null : one;
+            // A new item is picked already, so a click on it must not let go of it.
+            picked = one;
             kinds = false;
         }).tip(tip);
     }
@@ -692,12 +693,20 @@ final class TagPage implements MenuPage {
         return one.count() > 0 ? text(brings ? "keeps" : "leaves_behind", one.count()) : text(brings ? "keeps_stack" : "leaves_none");
     }
 
+    /** What to do when no item is picked: add the first one, or with some in the list that clicks go to, pick one of them. */
+    static String help(SideTag tag, boolean fuels) {
+        if (!named(tag, fuels && tag.role() == ChestRole.MACHINE).isEmpty()) {
+            return "pick_help_slot";
+        }
+        return tag.role() == ChestRole.STORAGE ? "pick_help_storage" : tag.brings() ? "pick_help" : "pick_help_out";
+    }
+
     /** The slot that is picked: its number, whether it is taken or not, and its place. */
     private void details(MenuParts parts, SideTag tag) {
         Named one = picked == null ? null : named(tag, picked.fuel()).stream().filter(picked::same).findFirst().orElse(null);
         boolean storage = tag.role() == ChestRole.STORAGE;
         if (one == null) {
-            parts.wrapped(new Area(X, storage ? 158 : 152, W, 20), text(storage ? "pick_help_storage" : tag.brings() ? "pick_help" : "pick_help_out"), 0.9F, HoloStyle.MUTED);
+            parts.wrapped(new Area(X, storage ? 158 : 152, W, 20), text(help(tag, fuels)), 0.9F, HoloStyle.MUTED);
             return;
         }
         Rule rule = one.rule();
