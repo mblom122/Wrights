@@ -174,36 +174,76 @@ public final class WrightsGameTestsTidy {
         return all;
     }
 
-    /** The same in every kind of storage. */
-    private static void tidied(GameTestHelper helper, ServerPlayer player, java.util.function.ToLongFunction<Item> stored) {
-        TidyRules rules = fill(player);
-        var before = all(player, stored);
-        Result result = InventoryTidy.run(player, rules, Integer.MAX_VALUE);
-        helper.assertTrue(before.equals(all(player, stored)), "Items were lost or doubled: " + before + " became " + all(player, stored));
-        lies(helper, player, 0, new ItemStack(Items.DIRT, 5));
-        lies(helper, player, 1, new ItemStack(Items.TORCH, 32));
-        lies(helper, player, 9, ItemStack.EMPTY);
-        lies(helper, player, 10, ItemStack.EMPTY);
-        lies(helper, player, 11, named(Items.IRON_INGOT, 5, "Mine"));
-        lies(helper, player, 12, new ItemStack(Items.DIRT, 7));
-        helper.assertTrue(player.getInventory().getItem(13).is(Items.IRON_PICKAXE) && player.getInventory().getItem(14).is(ModItems.CONTROLLER.get())
-                && player.getInventory().getItem(PORT).is(ModItems.PERSONAL_WRIGHTPORT.get()), "A tool or the port was sent away");
-        lies(helper, player, 15, new ItemStack(Items.COAL, 16));
-        lies(helper, player, 16, new ItemStack(Items.COAL, 4));
-        lies(helper, player, 18, ItemStack.EMPTY);
-        helper.assertTrue(player.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS) && player.getOffhandItem().getCount() == 9, "Armour or the off hand was touched");
-        same(helper, "stored", result.stored(), 18 + 74 + 3 + 6);
-        same(helper, "fetched", result.fetched(), 5 + 16 + 4);
-        helper.assertTrue(result.trouble() == Trouble.SHORT && ItemStack.isSameItemSameComponents(result.about(), named(Items.IRON_INGOT, 1, "Mine")), "The missing iron is not told of: " + result);
-        // Once more changes nothing.
-        Result again = InventoryTidy.run(player, rules, Integer.MAX_VALUE);
-        same(helper, "moved the second time", again.stored() + again.fetched(), 0);
-        helper.assertTrue(before.equals(all(player, stored)), "The second time lost or doubled items");
-        // The plain tool goes when the player says so. The controller and the port never do.
-        InventoryTidy.run(player, rules.with(TidyRules.Switch.TOOLS, false), Integer.MAX_VALUE);
-        helper.assertTrue(player.getInventory().getItem(13).isEmpty() && player.getInventory().getItem(14).is(ModItems.CONTROLLER.get())
-                && player.getInventory().getItem(PORT).is(ModItems.PERSONAL_WRIGHTPORT.get()), "The pickaxe stayed, or the controller or the port went");
-        helper.assertTrue(before.equals(all(player, stored)), "The pickaxe was lost or doubled");
+    /**
+     * The same in every kind of storage. The steps are done in order, for digital storage some ticks apart: Applied Energistics counts
+     * its items once a tick, so what it says in the tick of a move is from before the move.
+     */
+    private static List<Runnable> tidied(GameTestHelper helper, ServerPlayer player, java.util.function.ToLongFunction<Item> stored) {
+        TidyRules[] rules = new TidyRules[1];
+        Map<Item, Long> before = new LinkedHashMap<>();
+        return List.of(() -> {
+            rules[0] = fill(player);
+            before.putAll(all(player, stored));
+            Result result = InventoryTidy.run(player, rules[0], Integer.MAX_VALUE);
+            lies(helper, player, 0, new ItemStack(Items.DIRT, 5));
+            lies(helper, player, 1, new ItemStack(Items.TORCH, 32));
+            lies(helper, player, 9, ItemStack.EMPTY);
+            lies(helper, player, 10, ItemStack.EMPTY);
+            lies(helper, player, 11, named(Items.IRON_INGOT, 5, "Mine"));
+            lies(helper, player, 12, new ItemStack(Items.DIRT, 7));
+            helper.assertTrue(player.getInventory().getItem(13).is(Items.IRON_PICKAXE) && player.getInventory().getItem(14).is(ModItems.CONTROLLER.get())
+                    && player.getInventory().getItem(PORT).is(ModItems.PERSONAL_WRIGHTPORT.get()), "A tool or the port was sent away");
+            lies(helper, player, 15, new ItemStack(Items.COAL, 16));
+            lies(helper, player, 16, new ItemStack(Items.COAL, 4));
+            lies(helper, player, 18, ItemStack.EMPTY);
+            helper.assertTrue(player.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS) && player.getOffhandItem().getCount() == 9, "Armour or the off hand was touched");
+            same(helper, "stored", result.stored(), 18 + 74 + 3 + 6);
+            same(helper, "fetched", result.fetched(), 5 + 16 + 4);
+            helper.assertTrue(result.trouble() == Trouble.SHORT && ItemStack.isSameItemSameComponents(result.about(), named(Items.IRON_INGOT, 1, "Mine")), "The missing iron is not told of: " + result);
+        }, () -> {
+            counted(helper, "The first time", before, all(player, stored));
+            // Once more changes nothing.
+            Result again = InventoryTidy.run(player, rules[0], Integer.MAX_VALUE);
+            same(helper, "moved the second time", again.stored() + again.fetched(), 0);
+        }, () -> {
+            counted(helper, "The second time", before, all(player, stored));
+            // The plain tool goes when the player says so. The controller and the port never do.
+            InventoryTidy.run(player, rules[0].with(TidyRules.Switch.TOOLS, false), Integer.MAX_VALUE);
+            helper.assertTrue(player.getInventory().getItem(13).isEmpty() && player.getInventory().getItem(14).is(ModItems.CONTROLLER.get())
+                    && player.getInventory().getItem(PORT).is(ModItems.PERSONAL_WRIGHTPORT.get()), "The pickaxe stayed, or the controller or the port went");
+        }, () -> counted(helper, "With the pickaxe", before, all(player, stored)));
+    }
+
+    private static void counted(GameTestHelper helper, String when, Map<Item, Long> before, Map<Item, Long> now) {
+        helper.assertTrue(before.equals(now), when + " items were lost or doubled: " + before + " became " + now);
+    }
+
+    /** Runs the steps some ticks apart, once the digital storage has joined up. Passes at once when there is none in the game. */
+    private static void digitalSteps(GameTestHelper helper, java.util.function.BiFunction<ServerPlayer, DigitalLink, List<Runnable>> plan) {
+        if (WrightsGameTestsDigital.none()) {
+            helper.succeed();
+            return;
+        }
+        var guest = guest(helper);
+        DigitalLink link = WrightsGameTestsDigital.network(helper, guest.player(), true);
+        List<Runnable> steps = plan.apply(guest.player(), link);
+        for (int i = 0; i < steps.size(); i++) {
+            int step = i;
+            helper.runAfterDelay(JOIN_TICKS + 5L * i, () -> {
+                boolean fine = false;
+                try {
+                    steps.get(step).run();
+                    fine = true;
+                } finally {
+                    if (!fine || step == steps.size() - 1) {
+                        guest.leave();
+                    }
+                }
+                if (step == steps.size() - 1) {
+                    helper.succeed();
+                }
+            });
+        }
     }
 
     @GameTest(template = "test_empty")
@@ -211,7 +251,7 @@ public final class WrightsGameTestsTidy {
         with(helper, guest -> {
             Container chest = WrightsGameTestsStorage.barrel(helper, CHEST, stock().toArray(ItemStack[]::new));
             bind(helper, guest.player(), CHEST);
-            tidied(helper, guest.player(), chest::countItem);
+            tidied(helper, guest.player(), chest::countItem).forEach(Runnable::run);
         });
     }
 
@@ -220,25 +260,57 @@ public final class WrightsGameTestsTidy {
         with(helper, guest -> {
             Container chest = tagged(helper, guest.player(), CHEST, ChestRole.DUMP, null, stock().toArray(ItemStack[]::new));
             bind(helper, guest.player(), CHEST);
-            tidied(helper, guest.player(), chest::countItem);
+            tidied(helper, guest.player(), chest::countItem).forEach(Runnable::run);
         });
     }
 
     @GameTest(template = "test_empty", timeoutTicks = 200)
     public static void theInventoryIsTidiedIntoDigitalStorage(GameTestHelper helper) {
-        digital(helper, true, (player, link) -> {
-            for (ItemStack stack : stock()) {
-                same(helper, "put in", DigitalNetworks.insert(player, player.serverLevel(), link, stack), stack.getCount());
-            }
-            long walks = DigitalNetworks.walks(link);
-            TidyRules rules = free().with(9, Place.keep(new ItemStack(Items.COAL), 1));
-            player.getInventory().setItem(10, new ItemStack(Items.COAL, 3));
-            InventoryTidy.run(player, rules, Integer.MAX_VALUE);
-            same(helper, "times the whole storage was read", DigitalNetworks.walks(link) - walks, 0);
-            same(helper, "coal in the storage", WrightsGameTestsDigital.held(helper, link, Items.COAL), 42);
-            DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.COAL), 2);
-            player.getInventory().setItem(9, ItemStack.EMPTY);
-            tidied(helper, player, item -> WrightsGameTestsDigital.held(helper, link, item));
+        digitalSteps(helper, (player, link) -> {
+            List<Runnable> steps = new java.util.ArrayList<>();
+            steps.add(() -> {
+                for (ItemStack stack : stock()) {
+                    same(helper, "put in", DigitalNetworks.insert(player, player.serverLevel(), link, stack), stack.getCount());
+                }
+                long walks = DigitalNetworks.walks(link);
+                player.getInventory().setItem(10, new ItemStack(Items.COAL, 3));
+                InventoryTidy.run(player, free().with(9, Place.keep(new ItemStack(Items.COAL), 1)), Integer.MAX_VALUE);
+                same(helper, "times the whole storage was read", DigitalNetworks.walks(link) - walks, 0);
+            });
+            steps.add(() -> {
+                same(helper, "coal in the storage", WrightsGameTestsDigital.held(helper, link, Items.COAL), 42);
+                same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.COAL), 2), 2);
+                player.getInventory().setItem(9, ItemStack.EMPTY);
+            });
+            steps.addAll(tidied(helper, player, item -> WrightsGameTestsDigital.held(helper, link, item)));
+            return steps;
+        });
+    }
+
+    /** With room for only a part, that part goes and the rest comes back to its place. */
+    @GameTest(template = "test_empty", timeoutTicks = 200)
+    public static void aNearlyFullDigitalStorageTakesOnlyWhatItHasRoomFor(GameTestHelper helper) {
+        digitalSteps(helper, (player, link) -> {
+            long[] full = new long[1];
+            return List.of(() -> {
+                // More than the small storage holds, then four out again.
+                full[0] = DigitalNetworks.insert(player, player.serverLevel(), link, new ItemStack(Items.DIRT, 100_000));
+                helper.assertTrue(full[0] > 100 && full[0] < 100_000, "The storage is not full: " + full[0]);
+                same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.DIRT), 4), 4);
+                player.getInventory().setItem(9, new ItemStack(Items.DIRT, 10));
+            }, () -> {
+                same(helper, "dirt in the storage before", WrightsGameTestsDigital.held(helper, link, Items.DIRT), full[0] - 4);
+                Result result = InventoryTidy.run(player, free(), Integer.MAX_VALUE);
+                helper.assertTrue(result.stored() == 4 && result.trouble() == Trouble.FULL && result.about().is(Items.DIRT), "A part of the stack: " + result);
+                lies(helper, player, 9, new ItemStack(Items.DIRT, 6));
+            }, () -> {
+                same(helper, "dirt in the storage", WrightsGameTestsDigital.held(helper, link, Items.DIRT), full[0]);
+                // Fetching more than there is gives what there is, once.
+                same(helper, "taken out", DigitalNetworks.extractExact(player, player.serverLevel(), link, new ItemStack(Items.DIRT), (int) full[0] - 5), full[0] - 5);
+                Result result = InventoryTidy.run(player, free().with(9, Place.keep(new ItemStack(Items.DIRT), 64)), Integer.MAX_VALUE);
+                helper.assertTrue(result.fetched() == 5 && result.trouble() == Trouble.SHORT, "Too few: " + result);
+                lies(helper, player, 9, new ItemStack(Items.DIRT, 11));
+            }, () -> same(helper, "dirt left in the storage", WrightsGameTestsDigital.held(helper, link, Items.DIRT), 0));
         });
     }
 
