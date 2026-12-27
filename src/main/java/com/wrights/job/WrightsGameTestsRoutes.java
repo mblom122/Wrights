@@ -693,6 +693,10 @@ public final class WrightsGameTestsRoutes {
         return wait == null ? null : wait.reason();
     }
 
+    private static long day(GameTestHelper helper) {
+        return helper.getLevel().getServer().overworld().getDayTime() / 24000L;
+    }
+
     @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void pausedDumpChestsAreLeftAloneSayWhyAndTheLoadInTheAirArrives(GameTestHelper helper) {
         Scene scene = Scene.of(helper, "Dumper", 1);
@@ -701,9 +705,11 @@ public final class WrightsGameTestsRoutes {
         var store = scene.chest(SECOND, ChestRole.STORAGE, null);
         scene.kept(Items.COBBLESTONE, load * 2 + 1, FIRST, SECOND);
         int[] step = new int[1];
+        long[] day = new long[1];
         helper.onEachTick(() -> {
             if (step[0] == 0 && scene.carried(Items.COBBLESTONE) > 0) {
                 scene.pause(HaulKind.DUMP, true);
+                day[0] = day(helper);
                 step[0] = 1;
             }
         });
@@ -713,7 +719,8 @@ public final class WrightsGameTestsRoutes {
                         "Not paused and settled: " + store.countItem(Items.COBBLESTONE) + " stored");
                 helper.assertTrue(reason(scene, FIRST) == WaitReason.PAUSED, "The Dump chest says " + reason(scene, FIRST));
                 var line = LogisticsBoard.view(scene.owner(), Optional.empty()).kinds().get(HaulKind.DUMP.ordinal());
-                helper.assertTrue(line.paused() && line.chests() == 1 && line.today() == 1, "The page says " + line);
+                // The count starts again at midnight, which may come in the middle of this test.
+                helper.assertTrue(line.paused() && line.chests() == 1 && (line.today() == 1 || line.today() == 0 && day(helper) != day[0]), "The page says " + line);
                 scene.pause(HaulKind.DUMP, false);
                 helper.assertTrue(reason(scene, FIRST) == null, "It still says it is paused: " + reason(scene, FIRST));
                 scene.quiet()[0] = -1L;
