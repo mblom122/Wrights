@@ -70,6 +70,14 @@ public final class OwnStorage {
     public record Use(Kind kind, Component name, Optional<GlobalPos> at, int chests, Problem problem) {
     }
 
+    /**
+     * What went into a chest and came out of it.
+     *
+     * @param item the item, or empty when there were several kinds
+     */
+    public record Moved(int stored, int fetched, ItemStack item) {
+    }
+
     private final ServerPlayer player;
     private final List<WrightportBlockEntity> ports;
     /** Every chest with a tag that is used, once each. */
@@ -91,7 +99,7 @@ public final class OwnStorage {
     private final boolean digital;
     private final Reservation.Book book;
     /** What came of it by chest, with null for the digital storage. */
-    private final Map<GlobalPos, int[]> moved = new LinkedHashMap<>();
+    private final Map<GlobalPos, Moved> moved = new LinkedHashMap<>();
     /** The player's chests at ports that are too far away, once somebody asks. */
     @Nullable
     private List<ChestTag> far;
@@ -259,14 +267,15 @@ public final class OwnStorage {
         return NetStock.open(player.server, chest.pos()) != null;
     }
 
-    private void note(@Nullable GlobalPos at, int stored, int fetched) {
-        int[] both = moved.computeIfAbsent(at, key -> new int[2]);
-        both[0] += stored;
-        both[1] += fetched;
+    private void note(@Nullable GlobalPos at, ItemStack item, int stored, int fetched) {
+        // Null is a place of its own here, so this looks before it puts.
+        Moved before = moved.get(at);
+        moved.put(at, before == null ? new Moved(stored, fetched, item)
+                : new Moved(before.stored() + stored, before.fetched() + fetched, ItemStack.isSameItemSameComponents(before.item(), item) ? item : ItemStack.EMPTY));
     }
 
     /** How many went into each chest and how many came out of it, with null for the digital storage. In the order they were used. */
-    public Map<GlobalPos, int[]> moved() {
+    public Map<GlobalPos, Moved> moved() {
         return moved;
     }
 
@@ -284,7 +293,8 @@ public final class OwnStorage {
      * @return what found no room; use that, not {@code stack}
      */
     public ItemStack put(ItemStack stack) {
-        ItemStack left = NetStock.sortIn(player.server, net, stack, this::away, book, (each, count) -> note(each.pos(), count, 0));
+        ItemStack one = stack.copyWithCount(1);
+        ItemStack left = NetStock.sortIn(player.server, net, stack, this::away, book, (each, count) -> note(each.pos(), one, count, 0));
         if (plain) {
             left = into(bound, chest, left);
         }
@@ -294,7 +304,9 @@ public final class OwnStorage {
                 long stored = DigitalNetworks.insert(player, player.serverLevel(), link, left.copyWithCount(room));
                 int taken = (int) Math.clamp(stored, 0L, room);
                 left.shrink(taken);
-                note(null, taken, 0);
+                if (taken > 0) {
+                    note(null, one, taken, 0);
+                }
             }
         }
         for (Bound each : others) {
@@ -308,10 +320,11 @@ public final class OwnStorage {
             return stack;
         }
         int before = stack.getCount();
+        ItemStack one = stack.copyWithCount(1);
         ItemStack left = access.insert(stack);
         if (left.getCount() < before) {
             access.changed();
-            note(at, before - left.getCount(), 0);
+            note(at, one, before - left.getCount(), 0);
         }
         return left;
     }
@@ -385,7 +398,7 @@ public final class OwnStorage {
         if (digital && got < count) {
             int out = Math.max(0, DigitalNetworks.extractExact(player, player.serverLevel(), link, like, count - got));
             if (out > 0) {
-                note(null, 0, out);
+                note(null, like.copyWithCount(1), 0, out);
             }
             got += out;
         }
@@ -407,7 +420,7 @@ public final class OwnStorage {
         }
         if (got > 0) {
             access.changed();
-            note(at, 0, got);
+            note(at, like.copyWithCount(1), 0, got);
             // The wrights that carry plan by what was last seen in it.
             StorageIndex.look(player.server, StorageLedger.get(player.server), at);
         }

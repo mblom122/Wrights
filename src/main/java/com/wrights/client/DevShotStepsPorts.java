@@ -268,6 +268,9 @@ final class DevShotStepsPorts {
             com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
             com.wrights.logistics.StorageNets.playerChestBound(player, at);
         }, plain.open(), () -> {
+            // The hint on how to walk would lie over the page.
+            Minecraft.getInstance().getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            Minecraft.getInstance().getToasts().clear();
             press("tidy");
             for (int i = 0; i < clicks.length; i++) {
                 String click = clicks[i];

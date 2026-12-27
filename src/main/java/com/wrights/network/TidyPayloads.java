@@ -139,7 +139,8 @@ public final class TidyPayloads {
             ComponentSerialization.STREAM_CODEC.encode(buf, value.name());
             buf.writeVarInt(value.stored());
             buf.writeVarInt(value.fetched());
-        }, buf -> new Went(AT.decode(buf), ComponentSerialization.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt())).apply(ByteBufCodecs.list());
+            ComponentSerialization.STREAM_CODEC.encode(buf, value.what());
+        }, buf -> new Went(AT.decode(buf), ComponentSerialization.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt(), ComponentSerialization.STREAM_CODEC.decode(buf))).apply(ByteBufCodecs.list());
         private static final StreamCodec<RegistryFriendlyByteBuf, List<Stay>> STAYS = StreamCodec.<RegistryFriendlyByteBuf, Stay>of((buf, value) -> {
             buf.writeVarInt(value.slot());
             buf.writeEnum(value.why());

@@ -137,7 +137,8 @@ final class TidyView {
         Result said = look.done() == null ? look.storage() : look.done();
         if (said.trouble() != Trouble.NONE) {
             Component trouble = said.trouble().names() ? text("trouble_" + said.trouble().id(), said.about().getHoverName()) : text("trouble_" + said.trouble().id());
-            return moved(said) ? text("moved_but", said.stored(), said.fetched(), trouble) : trouble;
+            // The reasons are in the list beside it.
+            return moved(said) ? text("moved_but", said.stored(), said.fetched()) : trouble;
         }
         return look.done() == null ? look.ports() > 0 ? text("ready_ports", look.ports()) : text("ready") : moved(said) ? text("moved", said.stored(), said.fetched()) : text("nothing");
     }
@@ -206,23 +207,22 @@ final class TidyView {
         return rows;
     }
 
-    /** Where things went and came from the last time, and then what is not as it should be. */
+    /** What is not as it should be after the last time, and then where things went and came from. */
     static List<Row> went(Look look) {
         List<Row> rows = new ArrayList<>();
-        for (Went went : look.last().went()) {
-            Component more = went.stored() > 0 && went.fetched() > 0 ? text("went_both", went.stored(), went.fetched())
-                    : went.stored() > 0 ? text("went_in", went.stored()) : text("went_out", went.fetched());
-            rows.add(new Row(went.at().isEmpty() ? text("use_digital") : went.name(), more, false, went.at().orElse(null)));
-        }
         for (Stay stay : look.last().stays()) {
             ItemStack item = about(look, stay);
-            if (item.isEmpty()) {
-                continue;
-            }
             Row row = new Row(item.getHoverName(), why(stay.why()), true, null);
-            if (!rows.contains(row)) {
+            if (!item.isEmpty() && !rows.contains(row)) {
                 rows.add(row);
             }
+        }
+        for (Went went : look.last().went()) {
+            // Of one kind of item it says which.
+            Component stored = went.what().getString().isEmpty() ? Component.literal(Integer.toString(went.stored())) : text("went_item", went.stored(), went.what());
+            Component fetched = went.what().getString().isEmpty() ? Component.literal(Integer.toString(went.fetched())) : text("went_item", went.fetched(), went.what());
+            Component more = went.stored() > 0 && went.fetched() > 0 ? text("went_both", went.stored(), went.fetched()) : went.stored() > 0 ? text("went_in", stored) : text("went_out", fetched);
+            rows.add(new Row(went.at().isEmpty() ? text("use_digital") : went.name(), more, false, went.at().orElse(null)));
         }
         return rows;
     }
@@ -272,7 +272,7 @@ final class TidyView {
                 draw.rect(box.x() - 3, box.y() - 1, box.w() + 4, box.h(), HoloStyle.PANEL_SOLID);
             }
             draw.text(draw.cut(row.name().getString(), box.w(), 1F), box.x(), box.y(), box.w(), 1F, hover && here ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
-            draw.text(row.more(), box.x(), box.y() + 9, box.w(), 0.85F, row.warns() ? HangarView.AMBER : HoloStyle.MUTED);
+            draw.text(draw.cut(row.more().getString(), box.w(), 0.85F), box.x(), box.y() + 9, box.w(), 0.85F, row.warns() ? HangarView.AMBER : HoloStyle.MUTED);
         }).click(here ? () -> does.show(at) : null).tip(tip);
     }
 

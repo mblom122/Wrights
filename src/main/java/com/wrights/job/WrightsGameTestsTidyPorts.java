@@ -194,7 +194,7 @@ public final class WrightsGameTestsTidyPorts {
             home.check(home.has(Items.COAL) == 16 && home.has(Items.COBBLESTONE) + home.has(Items.GRAVEL) == 0, "The bag is not tidy");
             home.check(result.stored() == 35 && result.fetched() == 16 && result.trouble() == Trouble.NONE && result.stays().isEmpty(), "Told: " + result);
             Went went = went(result, home.at(A)).orElseThrow();
-            home.check(result.went().size() == 1 && went.stored() == 35 && went.fetched() == 16 && went.name().getString().equals("Main"), "Told of the chest: " + result.went());
+            home.check(result.went().size() == 1 && went.stored() == 35 && went.fetched() == 16 && went.what().getString().isEmpty() && went.name().getString().equals("Main"), "Told of the chest: " + result.went());
             var uses = OwnStorage.of(home.player).uses();
             home.check(uses.size() == 1 && uses.getFirst().kind() == OwnStorage.Kind.PORT && uses.getFirst().chests() == 1 && uses.getFirst().problem() == PortStorage.Problem.OK
                     && uses.getFirst().at().orElseThrow().pos().equals(home.port.getBlockPos()), "The places: " + uses);
@@ -421,6 +421,7 @@ public final class WrightsGameTestsTidyPorts {
                 Result result = home.tidy(free());
                 home.check(named.countItem(Items.COBBLESTONE) == 8 && dump.isEmpty() && home.has(Items.DIRT) == 0, "Not in the chest and the digital storage: " + result);
                 home.same("dirt told of", went(result, null).map(Went::stored).orElse(0), 9);
+                home.check(went(result, null).orElseThrow().what().equals(new ItemStack(Items.DIRT).getHoverName()), "Not told what went there");
                 fine = true;
             } finally {
                 if (!fine) {
@@ -567,7 +568,7 @@ public final class WrightsGameTestsTidyPorts {
     @GameTest(template = "test_empty")
     public static void theListsOfThePageAreSent(GameTestHelper helper) {
         with(helper, home -> {
-            var result = new Result(9, 2, Trouble.FAR, new ItemStack(Items.DIRT), List.of(new Went(Optional.of(home.at(A)), Component.literal("Main"), 9, 0), new Went(Optional.empty(), Component.empty(), 0, 2)),
+            var result = new Result(9, 2, Trouble.FAR, new ItemStack(Items.DIRT), List.of(new Went(Optional.of(home.at(A)), Component.literal("Main"), 9, 0, Component.literal("Dirt")), new Went(Optional.empty(), Component.empty(), 0, 2, Component.empty())),
                     List.of(new Stay(12, Trouble.FAR), new Stay(3, Trouble.FULL)));
             var uses = List.of(new OwnStorage.Use(OwnStorage.Kind.PORT, home.port.title(), Optional.of(home.at(B)), 4, PortStorage.Problem.OK),
                     new OwnStorage.Use(OwnStorage.Kind.DIGITAL, Component.empty(), Optional.empty(), 0, PortStorage.Problem.NET_OFF));

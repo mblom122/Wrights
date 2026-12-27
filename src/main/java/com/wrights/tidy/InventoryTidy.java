@@ -71,8 +71,9 @@ public final class InventoryTidy {
      *
      * @param at   the chest, or empty for the digital storage
      * @param name of the chest
+     * @param what the item it was, or empty when there were several kinds
      */
-    public record Went(Optional<GlobalPos> at, Component name, int stored, int fetched) {
+    public record Went(Optional<GlobalPos> at, Component name, int stored, int fetched, Component what) {
     }
 
     /** Why what lies in a place is still there, or why a kept place is short. */
@@ -170,7 +171,7 @@ public final class InventoryTidy {
             player.inventoryMenu.broadcastChanges();
         }
         List<Went> went = new ArrayList<>();
-        storage.moved().forEach((at, both) -> went.add(new Went(Optional.ofNullable(at), at == null ? Component.empty() : storage.name(at), both[0], both[1])));
+        storage.moved().forEach((at, both) -> went.add(new Went(Optional.ofNullable(at), at == null ? Component.empty() : storage.name(at), both.stored(), both.fetched(), both.item().isEmpty() ? Component.empty() : both.item().getHoverName())));
         return new Result(tidy.stored, tidy.fetched, tidy.trouble, tidy.about, List.copyOf(went), List.copyOf(tidy.stays));
     }
 

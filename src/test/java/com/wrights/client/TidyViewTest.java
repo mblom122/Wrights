@@ -213,7 +213,7 @@ class TidyViewTest {
     void whereThingsWentIsListedOverSeveralPages() {
         List<Went> went = new ArrayList<>();
         for (int i = 0; i < 11; i++) {
-            went.add(new Went(i == 3 ? Optional.empty() : at(true, i), Component.literal("Chest " + i), i % 2 == 0 ? 5 : 0, i % 3 == 0 || i % 2 == 1 ? 2 : 0));
+            went.add(new Went(i == 3 ? Optional.empty() : at(true, i), Component.literal("Chest " + i), i % 2 == 0 ? 5 : 0, i % 3 == 0 || i % 2 == 1 ? 2 : 0, i < 5 ? Component.empty() : Component.literal("Dirt")));
         }
         click("place_4");
         click("tidy_now");
