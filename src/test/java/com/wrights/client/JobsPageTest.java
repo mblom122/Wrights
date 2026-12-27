@@ -95,10 +95,30 @@ class JobsPageTest {
     }
 
     @Test
+    void resumeAllStandsBesidePauseAll() {
+        JobControl resume = new JobControl(new java.util.UUID(0, 0), JobControl.RESUME_ALL);
+        jobs(job(1, Is.RUNNING, 10), job(3, Is.DONE, 100));
+        assertFalse(part(parts(), "pause_all").locked());
+        assertTrue(part(parts(), "resume_all").locked(), "Nothing is paused");
+        jobs(job(1, Is.RUNNING, 10), job(2, Is.PAUSED, 10));
+        assertFalse(part(parts(), "pause_all").locked());
+        part(parts(), "resume_all").click().run();
+        assertEquals(List.of(resume), sent);
+        jobs(job(2, Is.PAUSED, 10));
+        assertTrue(part(parts(), "pause_all").locked(), "All are paused");
+        assertFalse(part(parts(), "resume_all").locked());
+        WrightsClientState.markedJobs.add(id(2));
+        MenuChecks.page(parts().all());
+        WrightsClientState.markedJobs.clear();
+        jobs();
+        assertTrue(part(parts(), "resume_all").locked(), "There are no jobs");
+    }
+
+    @Test
     void withoutAControllerNothingCanBeChanged() {
         jobs(job(1, Is.RUNNING, 10), job(3, Is.DONE, 100));
         lock = Component.literal("no");
-        for (String id : List.of("pause/" + id(1), "stop/" + id(1), "less/" + id(1), "more/" + id(1), "undo/" + id(3), "pause_all")) {
+        for (String id : List.of("pause/" + id(1), "stop/" + id(1), "less/" + id(1), "more/" + id(1), "undo/" + id(3), "pause_all", "resume_all")) {
             assertTrue(part(parts(), id).locked(), id);
         }
         assertFalse(part(parts(), "job/" + id(1)).locked());

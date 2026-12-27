@@ -179,9 +179,17 @@ final class JobList {
         return WrightsClientState.jobs.stream().filter(job -> !job.finished()).allMatch(JobLine::paused);
     }
 
-    /** Pauses every job, or lets all go on when all are paused. */
+    /** There is a job that Resume would let go on. */
+    boolean anyPaused() {
+        return WrightsClientState.jobs.stream().anyMatch(job -> !job.finished() && job.paused());
+    }
+
     void pauseAll() {
-        control(ALL, allPaused() ? JobControl.RESUME_ALL : JobControl.PAUSE_ALL);
+        control(ALL, JobControl.PAUSE_ALL);
+    }
+
+    void resumeAll() {
+        control(ALL, JobControl.RESUME_ALL);
     }
 
     void removeRunning() {

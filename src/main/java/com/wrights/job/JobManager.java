@@ -238,11 +238,11 @@ public final class JobManager {
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());
         if (action == com.wrights.network.BlueprintPayloads.JobControl.PAUSE_ALL) {
-            setPausedAll(player, library, true);
+            pauseAll(player, library);
             return;
         }
         if (action == com.wrights.network.BlueprintPayloads.JobControl.RESUME_ALL) {
-            setPausedAll(player, library, false);
+            resumeAll(player, library);
             return;
         }
         if (action == com.wrights.network.BlueprintPayloads.JobControl.REMOVE_ACTIVE) {
@@ -266,21 +266,9 @@ public final class JobManager {
             library.setDirty();
             JobAnnouncements.noteHistory(player, library, job, JobEventLog.PAUSED, Component.translatable("history.wrights.paused_manual").getString());
         } else if (action == com.wrights.network.BlueprintPayloads.JobControl.RESUME && !job.finished()) {
-            if (job.queued()) {
-                job.setPaused(false);
-                job.clearHold();
-                library.setDirty();
-                JobAnnouncements.noteHistory(player, library, job, JobEventLog.RESUMED, Component.translatable("history.wrights.resumed").getString());
-            } else {
-                CrewRoster.bindCrewIds(player, library);
-                if (job.paused() && !CrewRoster.restorePausedCrew(player, library, job)) {
-                    CrewRoster.explainResume(player, job);
-                } else if (job.paused()) {
-                    job.setPaused(false);
-                    job.clearHold();
-                    library.setDirty();
-                    JobAnnouncements.noteHistory(player, library, job, JobEventLog.RESUMED, Component.translatable("history.wrights.resumed").getString());
-                }
+            CrewRoster.bindCrewIds(player, library);
+            if ((job.queued() || job.paused()) && !resume(player, library, job)) {
+                CrewRoster.explainResume(player, job);
             }
         } else if (action == com.wrights.network.BlueprintPayloads.JobControl.REDO) {
             redo(player, library, job);
@@ -524,40 +512,53 @@ public final class JobManager {
         library.setDirty();
     }
 
-    private static void setPausedAll(ServerPlayer player, SchematicLibrary library, boolean paused) {
-        boolean changed = false;
-        int blocked = 0;
-        if (!paused) {
-            CrewRoster.bindCrewIds(player, library);
+    /** Lets one job go on. False, and nothing is changed, when no free wright can reach it. */
+    private static boolean resume(ServerPlayer player, SchematicLibrary library, BuildJob job) {
+        if (!job.queued() && !CrewRoster.restorePausedCrew(player, library, job)) {
+            return false;
         }
+        job.setPaused(false);
+        job.clearHold();
+        library.setDirty();
+        JobAnnouncements.noteHistory(player, library, job, JobEventLog.RESUMED, Component.translatable("history.wrights.resumed").getString());
+        return true;
+    }
+
+    /** The same as Resume on each paused job of the player. */
+    private static void resumeAll(ServerPlayer player, SchematicLibrary library) {
+        CrewRoster.bindCrewIds(player, library);
+        List<BuildJob> paused = library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished() && job.paused()).toList();
+        int resumed = 0;
+        for (BuildJob job : paused) {
+            resumed += resume(player, library, job) ? 1 : 0;
+        }
+        if (paused.isEmpty()) {
+            Messages.actionBar(player, "message.wrights.resume_nothing");
+        } else if (resumed == 0) {
+            Messages.actionBar(player, "message.wrights.resume_none");
+        } else if (resumed < paused.size()) {
+            Messages.actionBar(player, "message.wrights.resumed_some", resumed, paused.size());
+        } else if (resumed == 1) {
+            Messages.actionBar(player, "message.wrights.resumed_one");
+        } else {
+            Messages.actionBar(player, "message.wrights.resumed_many", resumed);
+        }
+        BlueprintNetwork.syncJobs(player);
+    }
+
+    private static void pauseAll(ServerPlayer player, SchematicLibrary library) {
+        boolean changed = false;
         for (BuildJob job : library.jobsFor(player.getUUID())) {
-            if (!job.finished() && job.paused() != paused) {
-                if (!paused && job.queued()) {
-                    job.setPaused(false);
-                    job.clearHold();
-                    changed = true;
-                    continue;
-                }
-                if (!paused && !CrewRoster.restorePausedCrew(player, library, job)) {
-                    blocked++;
-                    continue;
-                }
-                if (paused) {
-                    job.noteHold(BuildJob.HOLD_MANUAL, null);
-                    JobAnnouncements.noteHistory(player, library, job, JobEventLog.PAUSED, Component.translatable("history.wrights.paused_all").getString());
-                } else {
-                    job.clearHold();
-                    JobAnnouncements.noteHistory(player, library, job, JobEventLog.RESUMED, Component.translatable("history.wrights.resumed").getString());
-                }
-                job.setPaused(paused);
+            if (!job.finished() && !job.paused()) {
+                job.noteHold(BuildJob.HOLD_MANUAL, null);
+                JobAnnouncements.noteHistory(player, library, job, JobEventLog.PAUSED, Component.translatable("history.wrights.paused_all").getString());
+                job.setPaused(true);
                 changed = true;
             }
         }
         if (changed) {
             library.setDirty();
-            Messages.actionBar(player, paused ? "message.wrights.paused_all" : "message.wrights.resumed_all");
-            } else if (blocked > 0) {
-            Messages.actionBar(player, "message.wrights.resume_none");
+            Messages.actionBar(player, "message.wrights.paused_all");
         }
         BlueprintNetwork.syncJobs(player);
     }

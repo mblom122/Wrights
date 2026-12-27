@@ -141,10 +141,13 @@ class JobListTest {
     void allAtOnce() {
         jobs(job(1, Is.PAUSED, 1), job(2, Is.RUNNING, 1), job(3, Is.DONE, 100));
         assertFalse(list.allPaused());
+        assertTrue(list.anyPaused());
         list.pauseAll();
         jobs(job(1, Is.PAUSED, 1), job(3, Is.DONE, 100));
         assertTrue(list.allPaused());
-        list.pauseAll();
+        list.resumeAll();
+        jobs(job(2, Is.RUNNING, 1), job(4, Is.QUEUED, 0), job(3, Is.DONE, 100), job(5, Is.STOPPED, 10));
+        assertFalse(list.anyPaused());
         UUID none = new UUID(0, 0);
         assertEquals(List.of(new JobControl(none, JobControl.PAUSE_ALL), new JobControl(none, JobControl.RESUME_ALL)), sent);
     }

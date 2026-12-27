@@ -269,16 +269,19 @@ final class JobsPage implements MenuPage {
 
     private void buttons(MenuParts parts, int live) {
         Component none = live == 0 ? Component.translatable("menu.wrights.jobs_none") : lock.get();
-        parts.button("pause_all", new Area(112, 228, 84, 22), Component.translatable(live > 0 && jobs.allPaused() ? "menu.wrights.jobs_all_go_on" : "menu.wrights.pause_all"), false, jobs::pauseAll).lock(none);
-        parts.button("stop_all", new Area(200, 228, 84, 22), Component.translatable(jobs.removingAll() ? "menu.wrights.jobs_stop_sure" : "menu.wrights.stop_all"), jobs.removingAll(), jobs::removeRunning)
+        parts.button("pause_all", new Area(112, 228, 64, 22), Component.translatable("menu.wrights.pause_all"), false, jobs::pauseAll)
+                .lock(none != null || !jobs.allPaused() ? none : Component.translatable("menu.wrights.jobs_all_paused"));
+        parts.button("resume_all", new Area(180, 228, 68, 22), Component.translatable("menu.wrights.jobs_all_go_on"), false, jobs::resumeAll)
+                .lock(none != null || jobs.anyPaused() ? none : Component.translatable("menu.wrights.jobs_none_paused")).tip(Component.translatable("menu.wrights.jobs_resume_all_tip"));
+        parts.button("stop_all", new Area(252, 228, 66, 22), Component.translatable(jobs.removingAll() ? "menu.wrights.jobs_stop_sure" : "menu.wrights.stop_all"), jobs.removingAll(), jobs::removeRunning)
                 .lock(none).tip(Component.translatable("menu.wrights.jobs_stop_all_tip"));
-        parts.button("history", new Area(288, 228, 84, 22), Component.translatable("menu.wrights.jobs_all_finished"), false, () -> {
+        parts.button("history", new Area(322, 228, 64, 22), Component.translatable("menu.wrights.jobs_all_finished"), false, () -> {
             if (frame != null) {
                 frame.open(new HistoryPage());
             }
         }).tip(Component.translatable("menu.wrights.jobs_history_tip"));
         if (!WrightsClientState.markedJobs.isEmpty() || !WrightsClientState.markedWrights.isEmpty()) {
-            parts.button("unmark", new Area(376, 228, 80, 22), Component.translatable("menu.wrights.jobs_unmark"), false, () -> {
+            parts.button("unmark", new Area(390, 228, 66, 22), Component.translatable("menu.wrights.jobs_unmark"), false, () -> {
                 WrightsClientState.clearMarkedJobs();
                 WrightsClientState.markedWrights.clear();
             }).tip(Component.translatable("menu.wrights.clear_highlights"));
