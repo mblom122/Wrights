@@ -67,6 +67,11 @@ final class HangarView extends PortPicks {
         Component title() {
             return name.isBlank() ? Component.translatable(WrightTier.nameKey(parts.chassis())) : Component.literal(name);
         }
+
+        /** Its name with the number of its tier. */
+        Component labelled() {
+            return WrightTier.numbered(title(), parts.chassis());
+        }
     }
 
     /** Its stay at the Advanced Assembler. @param target the tier it becomes, or 0 when that is done, @param progress 0 to 1 while it is worked on */
@@ -295,7 +300,7 @@ final class HangarView extends PortPicks {
             if (!naming) {
                 parts.add("name", NAME, (draw, at, hover) -> {
                     int color = Ages.color(Math.max(1, wright.parts().chassis()));
-                    draw.name(wright.title().getString(), at, 1.25F, true, hover ? HoloStyle.TEXT : color);
+                    draw.name(wright.labelled().getString(), at, 1.25F, true, hover ? HoloStyle.TEXT : color);
                     if (hover) {
                         draw.rect(at.x() + 4, at.y() + at.h() - 1, at.w() - 8, 1, HoloStyle.CYAN);
                     }
@@ -413,7 +418,7 @@ final class HangarView extends PortPicks {
             return text("part_missing");
         }
         return switch (slot) {
-            case CHASSIS -> Component.translatable(WrightTier.nameKey(parts.chassis()));
+            case CHASSIS -> WrightTier.called(parts.chassis());
             case CORE -> text("number_core", stats.energy());
             case ROTOR -> text("number_rotor", stats.speed());
             case FABRICATOR -> text("number_fabricator", stats.work());
@@ -432,8 +437,8 @@ final class HangarView extends PortPicks {
             int target = wright.trip().target();
             stage(parts, wright.parts(), true);
             parts.centered(new Area(30, 44, 206, 16), text("away_title"), 1.75F, HoloStyle.TEXT);
-            Component tier = Component.translatable(WrightTier.nameKey(wright.parts().chassis()));
-            parts.centered(new Area(30, 160, 206, 10), target > 0 ? text("becomes", tier, Component.translatable(WrightTier.nameKey(target))) : text("is_now", tier), 1F, HoloStyle.LIGHT_CYAN);
+            Component tier = WrightTier.called(wright.parts().chassis());
+            parts.centered(new Area(30, 160, 206, 10), target > 0 ? text("becomes", tier, WrightTier.called(target)) : text("is_now", tier), 1F, HoloStyle.LIGHT_CYAN);
             parts.centered(new Area(30, 172, 206, 10), text("flies_home"), 1F, HoloStyle.MUTED);
             card = null;
             return;
@@ -551,7 +556,7 @@ final class HangarView extends PortPicks {
                     bay = place;
                     card = null;
                     naming = false;
-                }).tip(wright.title().copy().append("\n").append(wright.status().text()).append("\n").append(text("bay_tip")));
+                }).tip(wright.labelled().copy().append("\n").append(wright.status().text()).append("\n").append(text("bay_tip")));
                 if (!out) {
                     boolean on = marked.contains(wright.id());
                     parts.add("mark_" + i, new Area(area.x() + 2, area.y() + 2, 9, 9), (draw, at, hover) -> {
@@ -665,7 +670,7 @@ final class HangarView extends PortPicks {
 
     private static void name(MenuParts parts, int tier) {
         parts.add("text", new Area(PANEL.x() + 6, 51, PANEL.w() - 12, 17), (draw, at, hover) -> draw.centered(
-                Component.literal(Component.translatable(WrightTier.nameKey(tier)).getString().toUpperCase(java.util.Locale.ROOT)),
+                Component.literal(WrightTier.called(tier).getString().toUpperCase(java.util.Locale.ROOT)),
                 at.x() + at.w() / 2F, at.y() + 1, at.w(), 2F, Ages.color(Math.max(1, tier))));
     }
 

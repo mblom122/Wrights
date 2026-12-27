@@ -365,7 +365,7 @@ final class CrewPage implements MenuPage {
         }
         WrightStatus status = row.status();
         boolean ready = status == WrightStatus.READY;
-        Component tier = Component.translatable(WrightTier.nameKey(row.tier()));
+        Component tier = WrightTier.called(row.tier());
         List<WrightModuleRow.Place> modules = CrewWrights.modules.apply(row.unit()).stream().filter(place -> place.picture() != null).toList();
         int signs = modules.size() * 15;
         parts.add("wright/" + row.id(), new Area(LIST.x(), y, LIST.w() - 6, ROW - 2), (draw, at, hover) -> {
@@ -375,7 +375,7 @@ final class CrewPage implements MenuPage {
                 modules.get(i).picture().paint(draw, new Area(at.x() + at.w() - signs + i * 15 - 3, at.y() + 5, 15, 16));
             }
             MenuParts.overItems(draw, () -> {
-                float wide = Math.min(46, draw.font.width(tier) * 0.8F);
+                float wide = Math.min(66, draw.font.width(tier) * 0.8F);
                 float end = at.x() + at.w() - 6 - signs;
                 draw.text(draw.cut(row.name().getString(), end - wide - 6 - at.x() - 30, 0.9F), at.x() + 30, at.y() + 4, end - wide - 6 - at.x() - 30, 0.9F, ready ? HoloStyle.TEXT : HoloStyle.MUTED);
                 draw.text(tier, end - wide, at.y() + 5, wide, 0.8F, com.wrights.research.Ages.color(Math.max(1, row.tier())));
@@ -395,7 +395,7 @@ final class CrewPage implements MenuPage {
             AgePage.wright(draw.graphics, Math.max(1, wright.tier()), 301, 87, 44, LightTexture.FULL_BRIGHT);
         });
         parts.name(new Area(336, 60, 114, 10), wright.name(), 1F, HoloStyle.TEXT).tip(wright.name());
-        parts.text(new Area(336, 71, 114, 9), Component.translatable(WrightTier.nameKey(wright.tier())), 0.9F, HoloStyle.MUTED);
+        parts.text(new Area(336, 71, 114, 9), WrightTier.called(wright.tier()), 0.9F, HoloStyle.MUTED);
         Component doing = job == null ? wright.status().text() : JobCrew.doing(job, wright.id());
         parts.wrapped(new Area(336, 81, 114, 17), doing, 0.8F, job == null ? wright.status().color() : HoloStyle.LIGHT_CYAN).tip(job == null ? doing : JobCrew.where(job, wright.id()));
         if (job != null) {

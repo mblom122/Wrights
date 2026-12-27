@@ -254,7 +254,7 @@ final class JobPage implements MenuPage {
             if (line != null) {
                 draw.text(line, at.x() + 6, at.y() + 13, at.w() - 34, 0.75F, HoloStyle.LIGHT_CYAN);
             }
-        }).tip(tip);
+        }).tip(tip == null || wright.tier() <= 0 ? tip : tip.copy().append("\n").append(wright.tierName()));
         if (sign != null) {
             parts.button((add ? "add/" : "take/") + wright.id(), new Area(CREW.x() + CREW.w() - 22, y + 3, 16, 16), Component.literal(sign), false,
                     () -> PacketDistributor.sendToServer(new BlueprintPayloads.SetJobDrones(id, wright.id(), add))).lock(lock.get()).tip(Component.translatable(signTip));

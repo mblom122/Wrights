@@ -408,9 +408,10 @@ final class HangarPage implements MenuPage {
                 float wide = Math.min(room * 0.42F, draw.font.width(status) * 0.8F);
                 draw.text(status, at.x() + 30 + room - wide, at.y() + 5, wide, 0.8F, job != null ? HoloStyle.LIGHT_CYAN : MenuParts.GOOD);
                 float x = at.x() + 30;
+                x += draw.text(WrightTier.number(unit.parts().chassis()), x, at.y() + 16, room / 5F - 3, 0.75F, HoloStyle.TEXT) + 8;
                 for (PartSlot slot : PartSlot.values()) {
                     int tier = unit.parts().tier(slot);
-                    x += draw.text(Component.translatable(WrightTier.nameKey(tier)), x, at.y() + 16, room / 4F - 3, 0.75F, WrightTier.textColor(tier) | 0xFF000000) + 5;
+                    x += draw.text(Component.translatable(WrightTier.nameKey(tier)), x, at.y() + 16, room / 5F - 4, 0.75F, WrightTier.textColor(tier) | 0xFF000000) + 5;
                 }
             }).tip(parts(unit));
             if (job != null) {
@@ -423,9 +424,9 @@ final class HangarPage implements MenuPage {
 
     /** Every part with its tier, one on each line. */
     private static Component parts(Swarm.Unit unit) {
-        var lines = Component.empty();
+        var lines = Component.empty().append(WrightTier.called(unit.parts().chassis()));
         for (PartSlot slot : PartSlot.values()) {
-            lines.append(slot.ordinal() == 0 ? "" : "\n").append(Component.translatable("menu.wrights.hangar_part", Component.translatable("part.wrights." + slot.getSerializedName()),
+            lines.append("\n").append(Component.translatable("menu.wrights.hangar_part", Component.translatable("part.wrights." + slot.getSerializedName()),
                     Component.translatable(WrightTier.nameKey(unit.parts().tier(slot)))));
         }
         return lines;

@@ -47,7 +47,7 @@ final class WorkPick {
         Set<JobType> kinds = CrewState.works(wright.id());
         int x = area.x() + 10;
         int w = area.w() - 20;
-        parts.text(new Area(x, area.y() + 8, w - 30, 10), text("title", wright.title()), 1.25F, HoloStyle.TEXT);
+        parts.text(new Area(x, area.y() + 8, w - 30, 10), text("title", wright.labelled()), 1.25F, HoloStyle.TEXT);
         parts.button("work_any", new Area(x, area.y() + 28, w, ROW), text("any"), kinds.isEmpty(), () -> pick.work(wright.id(), Set.of())).tip(text("any_tip"));
         int wide = (w - (COLUMNS - 1) * 4) / COLUMNS;
         for (int i = 0; i < JobType.SHOWN.size(); i++) {

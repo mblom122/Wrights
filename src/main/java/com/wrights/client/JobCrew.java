@@ -32,7 +32,7 @@ final class JobCrew {
     record Wright(UUID id, Component name, int tier, @Nullable JobLine job) {
         @Nullable
         Component tierName() {
-            return tier <= 0 ? null : Component.translatable(WrightTier.nameKey(tier));
+            return tier <= 0 ? null : WrightTier.called(tier);
         }
     }
 

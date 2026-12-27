@@ -16,6 +16,9 @@
 
 ### Changes
 
+- In JEI, every Wrights item and block now has an information page that says what it is for, the chests too.
+- The Scanning Module no longer stands alone at the end of JEI's list. It is now in the creative tab beside the other modules, and the Stack Upgrades stand beside the chests.
+- Where a wright is shown, its tier number now stands with the name, such as "Scout, Tier 1".
 - **Open a port from the menu.** Pick a port under Ports, in the list or on the map, and press **Open this port**. Its whole screen opens, also for the Personal Wrightport you carry. The button is grey, and says why, when the port is too far away or in another dimension. The screen closes when the port is broken or you go too far away.
 - **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.
 - **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.

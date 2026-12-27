@@ -79,6 +79,9 @@ final class CrewPicker {
         Part part = now.part(member.id());
         boolean in = part == Part.FIRST || part == Part.ONLY;
         Component tip = member.name().copy().append("\n").append(Component.translatable(partKey(part)));
+        if (member.parts() != null) {
+            tip = tip.copy().append("\n").append(com.wrights.drone.WrightTier.called(member.parts().chassis()));
+        }
         if (!member.here()) {
             tip = tip.copy().append("\n").append(Component.translatable("menu.wrights.crew_away"));
         }

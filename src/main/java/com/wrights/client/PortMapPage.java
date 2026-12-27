@@ -291,13 +291,14 @@ final class PortMapPage implements MenuPage {
                 Swarm.Unit unit = units.get(i);
                 Component name = unit.title(i + 1);
                 int tier = WrightTier.clamp(unit.fabricator());
-                Component called = Component.translatable(WrightTier.nameKey(tier));
+                Component called = WrightTier.called(tier);
                 boolean stays = CrewState.stays(unit.id());
                 parts.add("wright/" + unit.id(), at, (draw, area, hover) -> {
                     draw.item(WrightPicture.item(unit.parts()), area.x() + 7, area.y() + area.h() / 2F, 13);
-                    draw.text(name, area.x() + 17, area.y() + 3, stays ? 75 : 95, 0.85F, hover ? HoloStyle.CYAN : HoloStyle.TEXT);
-                    int from = stays ? 96 : 116;
-                    draw.text(stays ? text("stays") : called, area.x() + from, area.y() + 3, area.w() - from - 2, 0.85F, stays ? STAYS : WrightTier.textColor(tier) | 0xFF000000);
+                    Component right = stays ? text("stays") : called;
+                    float from = Math.max(70, area.w() - 2 - draw.font.width(right) * 0.85F);
+                    draw.text(name, area.x() + 17, area.y() + 3, from - 21, 0.85F, hover ? HoloStyle.CYAN : HoloStyle.TEXT);
+                    draw.text(right, area.x() + from, area.y() + 3, area.w() - from - 2, 0.85F, stays ? STAYS : WrightTier.textColor(tier) | 0xFF000000);
                 }).click(() -> {
                     CrewState.stay(unit.id(), !stays);
                     world.send(new CrewPayloads.Stay(unit.id(), !stays));

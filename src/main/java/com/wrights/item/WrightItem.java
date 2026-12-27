@@ -156,6 +156,7 @@ public class WrightItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Loadout parts = parts(stack);
+        tooltip.add(WrightTier.called(parts.chassis()).copy().withColor(WrightTier.textColor(parts.chassis()) & 0xFFFFFF));
         for (PartSlot slot : PartSlot.UPGRADE_ORDER) {
             int tier = parts.tier(slot);
             net.minecraft.network.chat.MutableComponent fitted = Component.translatable(slot.onWrightKey(tier)).withColor(WrightTier.textColor(tier) & 0xFFFFFF);

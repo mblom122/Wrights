@@ -2,6 +2,8 @@ package com.wrights.drone;
 
 import java.util.Locale;
 
+import net.minecraft.network.chat.Component;
+
 /**
  * Part tiers, Basic (no part fitted) through Apex. Every {@link PartSlot} uses the same ladder.
  * A rotor tier sets flight speed and energy draw; a fabricator tier sets actions/tick (place, mine, void, …)
@@ -52,6 +54,21 @@ public final class WrightTier {
 
     public static String nameKey(int tier) {
         return "tier.wrights." + clamp(tier);
+    }
+
+    /** The tier where a wright is told about: "Scout, Tier 1". Basic has no number. */
+    public static Component called(int tier) {
+        return numbered(Component.translatable(nameKey(tier)), tier);
+    }
+
+    /** What is said of a wright, with its tier's number after it. */
+    public static Component numbered(Component said, int tier) {
+        return clamp(tier) == BASIC ? said : Component.translatable("tier.wrights.called", said, clamp(tier));
+    }
+
+    /** "Tier 1", where the tier's name already stands beside it. */
+    public static Component number(int tier) {
+        return Component.translatable("tier.wrights.number", clamp(tier));
     }
 
     /**

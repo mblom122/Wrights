@@ -612,7 +612,7 @@ public class AdvancedAssemblerScreen extends PixelContainerScreen<AdvancedAssemb
     }
 
     private static Component wrightName(Start start) {
-        return text("tier_wright", name(start.parts().chassis()));
+        return WrightTier.numbered(text("tier_wright", name(start.parts().chassis())), start.parts().chassis());
     }
 
     /** Where the wright comes from that is taken up. */

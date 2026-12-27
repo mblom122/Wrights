@@ -33,7 +33,7 @@ public enum WrightJadeProvider implements IEntityComponentProvider, StreamServer
     @Override
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
         if (accessor.getEntity() instanceof DroneEntity drone) {
-            tooltip.add(Component.translatable("jade.wrights.tier", Component.translatable(WrightTier.nameKey(drone.rotor()))));
+            tooltip.add(WrightTier.numbered(Component.translatable("jade.wrights.tier", Component.translatable(WrightTier.nameKey(drone.rotor()))), drone.rotor()));
             if (drone.carrying()) {
                 tooltip.add(Component.translatable("hud.wrights.info_wright_carry", com.wrights.drone.carry.CarryLook.name(drone.carryLook())));
             }

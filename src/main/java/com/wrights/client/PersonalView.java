@@ -285,7 +285,7 @@ final class PersonalView extends PortPicks {
                 WrightPicture.live(draw, wright.parts(), x, y - 13, at.w() * 0.7F);
             }
             MenuParts.overItems(draw, () -> draw.centered(wright.status().text(), x, at.y() + at.h() - 8, at.w() + 12, 0.9F, color));
-        }).click(open ? () -> pick(wright) : null).tip(open ? wright.title().copy().append("\n").append(wright.status().text()).append("\n").append(text("platform_tip")) : null);
+        }).click(open ? () -> pick(wright) : null).tip(open ? wright.labelled().copy().append("\n").append(wright.status().text()).append("\n").append(text("platform_tip")) : null);
         if (open && !out) {
             boolean on = marked.contains(wright.id());
             parts.add("mark_" + drawn.indexOf(wright), mark(area), (draw, at, hover) -> {
@@ -321,9 +321,9 @@ final class PersonalView extends PortPicks {
             parts.add("name", NAME, (draw, at, hover) -> {
                 int color = hover ? HoloStyle.TEXT : Ages.color(Math.max(1, wright.parts().chassis()));
                 if (wright.name().isBlank()) {
-                    draw.text(Component.literal(wright.title().getString().toUpperCase(java.util.Locale.ROOT)), at.x(), at.y() + 1, at.w(), 2F, color);
+                    draw.text(Component.literal(wright.labelled().getString().toUpperCase(java.util.Locale.ROOT)), at.x(), at.y() + 1, at.w(), 2F, color);
                 } else {
-                    draw.name(wright.name(), at, 1.5F, false, color);
+                    draw.name(wright.labelled().getString(), at, 1.5F, false, color);
                 }
             }).click(() -> does.run(Tool.NAME)).tip(text("name_tip")).lock(wright.away());
         }
