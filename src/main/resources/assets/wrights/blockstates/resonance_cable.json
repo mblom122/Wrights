@@ -7,6 +7,14 @@
   },
   {
    "when": {
+    "powered": "true"
+   },
+   "apply": {
+    "model": "wrights:block/resonance_cable_core_on"
+   }
+  },
+  {
+   "when": {
     "north": "true"
    },
    "apply": {

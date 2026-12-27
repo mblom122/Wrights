@@ -16,7 +16,7 @@
    "to": [
     9.17,
     8.32,
-    6.8
+    6.3
    ],
    "faces": {
     "east": {
@@ -24,7 +24,7 @@
       0,
       0,
       16,
-      2
+      3
      ],
      "texture": "#line",
      "neoforge_data": {
@@ -34,12 +34,55 @@
     },
     "west": {
      "uv": [
+      16,
+      0,
+      0,
+      3
+     ],
+     "texture": "#line",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_line_on_top_north",
+   "from": [
+    7.68,
+    6.83,
+    0
+   ],
+   "to": [
+    8.32,
+    9.17,
+    6.3
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      16,
+      0,
+      0,
+      3
+     ],
+     "texture": "#line",
+     "rotation": 90,
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
       0,
       0,
       16,
-      2
+      3
      ],
      "texture": "#line",
+     "rotation": 90,
      "neoforge_data": {
       "block_light": 15,
       "sky_light": 15

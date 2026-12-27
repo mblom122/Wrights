@@ -10,69 +10,162 @@
   {
    "name": "resonance_cable_core",
    "from": [
-    6.8,
-    6.8,
-    6.8
+    6.3,
+    6.3,
+    6.3
    ],
    "to": [
-    9.2,
-    9.2,
-    9.2
+    9.7,
+    9.7,
+    9.7
    ],
    "faces": {
     "north": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "east": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "south": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "west": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "up": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "down": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_core_gem",
+   "from": [
+    6.27,
+    6.27,
+    6.27
+   ],
+   "to": [
+    9.73,
+    9.73,
+    9.73
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      1.25,
+      4.5,
+      2.25,
+      5.5
+     ],
+     "texture": "#cable",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      1.25,
+      4.5,
+      2.25,
+      5.5
+     ],
+     "texture": "#cable",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      1.25,
+      4.5,
+      2.25,
+      5.5
+     ],
+     "texture": "#cable",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      1.25,
+      4.5,
+      2.25,
+      5.5
+     ],
+     "texture": "#cable",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      1.25,
+      4.5,
+      2.25,
+      5.5
+     ],
+     "texture": "#cable",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      1.25,
+      4.5,
+      2.25,
+      5.5
+     ],
+     "texture": "#cable",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
     }
    }
   }

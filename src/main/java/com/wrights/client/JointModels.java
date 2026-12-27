@@ -56,27 +56,41 @@ final class JointModels {
         ResourceLocation cable = ModBlocks.ENERGY_CABLE.getId();
         ResourceLocation strong = ModBlocks.RESONANCE_CABLE.getId();
         ResourceLocation link = ModBlocks.BEAM_LINK.getId();
-        Pictures pictures = pictures(event, "energy_cable");
-        Pictures violet = pictures(event, "resonance_cable");
+        Pictures pictures = pictures(event, "energy_cable", Look.ENERGY);
+        Pictures resonance = pictures(event, "resonance_cable", Look.RESONANCE);
         event.getModels().replaceAll((at, model) -> {
             // The model in the hand and in a slot stays as it is.
             if (at.variant().equals("inventory") || at.variant().equals("standalone")) {
                 return model;
             }
-            return at.id().equals(cable) ? new Cable(model, pictures) : at.id().equals(strong) ? new Cable(model, violet) : at.id().equals(link) ? new Link(model, pictures) : model;
+            return at.id().equals(cable) ? new Cable(model, pictures) : at.id().equals(strong) ? new Cable(model, resonance) : at.id().equals(link) ? new Link(model, pictures) : model;
         });
     }
 
-    private static Pictures pictures(ModelEvent.ModifyBakingResult event, String cable) {
-        return new Pictures(event.getTextureGetter().apply(picture(cable + "/cable")), event.getTextureGetter().apply(picture(cable + "/line")));
+    private static Pictures pictures(ModelEvent.ModifyBakingResult event, String cable, Look look) {
+        return new Pictures(event.getTextureGetter().apply(picture(cable + "/cable")), event.getTextureGetter().apply(picture(cable + "/line")), look);
     }
 
     private static Material picture(String name) {
         return new Material(TextureAtlas.LOCATION_BLOCKS, ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "block/" + name));
     }
 
-    /** A cable's own picture and the one of its lit line. */
-    private record Pictures(TextureAtlasSprite cable, TextureAtlasSprite line) {
+    /** A cable's own picture, the one of its lit line, and how it is built. */
+    private record Pictures(TextureAtlasSprite cable, TextureAtlasSprite line, Look look) {
+    }
+
+    /**
+     * What a cable's model looks like, so what is drawn on goes on from it: half the width of its rod and of its bands, whether its
+     * line is on all four sides, and where in its picture each part is.
+     */
+    private record Look(float rod, float band, boolean around, float[] along, float[] tall, float[] end, float[] ring, float[] line, float[] lit) {
+        static final Look ENERGY = new Look(1.0F, 1.2F, false, new float[] {1.0F, 0.0625F, 2.25F, 0.4375F}, new float[] {2.3125F, 0.0625F, 2.6875F, 1.3125F},
+                new float[] {0.5625F, 0.0625F, 0.9375F, 0.4375F}, new float[] {0.0625F, 0.0625F, 0.5F, 0.5F}, new float[] {3.6875F, 0.0625F, 4.9375F, 0.1875F},
+                new float[] {0.0F, 0.0F, 16.0F, 2.0F});
+        /** The light of this one goes from violet to blue on its way out. What is drawn on goes on in the blue it ends with. */
+        static final Look RESONANCE = new Look(1.1F, 1.4F, true, new float[] {0.0625F, 2.0F, 2.1875F, 2.6875F}, new float[] {2.5F, 2.0F, 3.1875F, 4.125F},
+                new float[] {3.5F, 2.0F, 4.1875F, 2.6875F}, new float[] {6.0F, 2.0F, 6.875F, 2.875F}, new float[] {2.125F, 5.75F, 2.1875F, 5.9375F},
+                new float[] {15.0F, 0.0F, 16.0F, 3.0F});
     }
 
     private static boolean ours(@Nullable Direction side, @Nullable RenderType type) {
@@ -130,11 +144,11 @@ final class JointModels {
         private List<BakedQuad> make(Key key) {
             Boxes boxes = new Boxes(pictures, key.side);
             PowerJoint joint = key.joint;
-            boxes.rod(0.0F, joint.in(), 1.0F);
+            boxes.rod(0.0F, joint.in(), pictures.look.rod);
             boxes.line(0.0F, joint.in(), key.lit);
             boxes.band(-0.7F, Math.min(0.7F, joint.in()));
             if (joint.down() >= 0.0F) {
-                boxes.drop(joint.in() - 2.0F, joint.in(), joint.down(), 7.0F, 1.0F);
+                boxes.drop(joint.in() - 2.0F, joint.in(), joint.down(), 8.0F - pictures.look.rod, pictures.look.rod);
                 boxes.lineDown(joint.in() - 1.0F, joint.down(), 7.7F, key.lit);
             }
             return List.copyOf(boxes.quads);
@@ -201,13 +215,6 @@ final class JointModels {
 
     /** Builds boxes that go from the middle of one side of a block out of it. Far is counted from that side, away from the block. */
     private static final class Boxes {
-        private static final float[] LONG = {1.0F, 0.0625F, 2.25F, 0.4375F};
-        private static final float[] TALL = {2.3125F, 0.0625F, 2.6875F, 1.3125F};
-        private static final float[] END = {0.5625F, 0.0625F, 0.9375F, 0.4375F};
-        private static final float[] RING = {0.0625F, 0.0625F, 0.5F, 0.5F};
-        private static final float[] LINE = {3.6875F, 0.0625F, 4.9375F, 0.1875F};
-        private static final float[] LIT = {0.0F, 0.0F, 16.0F, 2.0F};
-
         final List<BakedQuad> quads = new ArrayList<>();
         private final Pictures pictures;
         private final Direction to;
@@ -230,24 +237,32 @@ final class JointModels {
         }
 
         void band(float near, float far) {
-            Vector3f a = at(near, 6.8F, 6.8F);
-            Vector3f b = at(far, 9.2F, 9.2F);
+            Vector3f a = at(near, 8.0F - pictures.look.band, 8.0F - pictures.look.band);
+            Vector3f b = at(far, 8.0F + pictures.look.band, 8.0F + pictures.look.band);
             for (Direction face : SIDES) {
-                quad(a, b, face, RING, 0, pictures.cable, false);
+                quad(a, b, face, pictures.look.ring, 0, pictures.cable, false);
             }
         }
 
         void line(float near, float far, boolean lit) {
-            lines(at(near, 7.7F, 6.85F), at(far, 8.3F, 9.15F), to.getAxis(), false);
+            lines(at(near, 7.7F, 6.85F), at(far, 8.3F, 9.15F), to.getAxis(), across, false);
             if (lit) {
-                lines(at(near, 7.68F, 6.83F), at(far, 8.32F, 9.17F), to.getAxis(), true);
+                lines(at(near, 7.68F, 6.83F), at(far, 8.32F, 9.17F), to.getAxis(), across, true);
+            }
+            if (pictures.look.around) {
+                // The two sides that are left: above and below, or for a cable that goes up or down the other two.
+                Direction.Axis other = to.getAxis() == Direction.Axis.Y ? Direction.Axis.Z : Direction.Axis.Y;
+                lines(at(near, 6.85F, 7.7F), at(far, 9.15F, 8.3F), to.getAxis(), other, false);
+                if (lit) {
+                    lines(at(near, 6.83F, 7.68F), at(far, 9.17F, 8.32F), to.getAxis(), other, true);
+                }
             }
         }
 
         void lineDown(float middle, float low, float high, boolean lit) {
-            lines(at(middle - 0.3F, low, 6.85F), at(middle + 0.3F, high, 9.15F), Direction.Axis.Y, false);
+            lines(at(middle - 0.3F, low, 6.85F), at(middle + 0.3F, high, 9.15F), Direction.Axis.Y, across, false);
             if (lit) {
-                lines(at(middle - 0.32F, low, 6.83F), at(middle + 0.32F, high, 9.17F), Direction.Axis.Y, true);
+                lines(at(middle - 0.32F, low, 6.83F), at(middle + 0.32F, high, 9.17F), Direction.Axis.Y, across, true);
             }
         }
 
@@ -263,14 +278,14 @@ final class JointModels {
 
         private void dark(Vector3f a, Vector3f b, Direction.Axis along) {
             for (Direction face : SIDES) {
-                quad(a, b, face, face.getAxis() == along ? END : upright(face, along) ? TALL : LONG, 0, pictures.cable, false);
+                quad(a, b, face, face.getAxis() == along ? pictures.look.end : upright(face, along) ? pictures.look.tall : pictures.look.along, 0, pictures.cable, false);
             }
         }
 
-        private void lines(Vector3f a, Vector3f b, Direction.Axis along, boolean lit) {
+        private void lines(Vector3f a, Vector3f b, Direction.Axis along, Direction.Axis on, boolean lit) {
             for (Direction.AxisDirection way : Direction.AxisDirection.values()) {
-                Direction face = Direction.fromAxisAndDirection(across, way);
-                quad(a, b, face, lit ? LIT : LINE, upright(face, along) ? 90 : 0, lit ? pictures.line : pictures.cable, true);
+                Direction face = Direction.fromAxisAndDirection(on, way);
+                quad(a, b, face, lit ? pictures.look.lit : pictures.look.line, upright(face, along) ? 90 : 0, lit ? pictures.line : pictures.cable, true);
             }
         }
 

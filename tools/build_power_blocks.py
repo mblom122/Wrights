@@ -2,7 +2,7 @@
 
 Input (local, under art/, not in the repo; another folder can be given as the first argument):
   art/models/block/coal_generator.bbmodel
-  art/models/block/energy_cable.bbmodel
+  art/models/block/energy_cable.bbmodel, resonance_cable.bbmodel
   art/models/block/{scout,ranger,vector,tempest,apex}_solar_panel.bbmodel
   art/models/block/crystal_generator.bbmodel
   art/models/block/beam_link.bbmodel
@@ -53,6 +53,8 @@ def element(el, textures, glow):
         if face.get("texture") is None:
             continue
         out["faces"][side] = {"uv": [r4(v) for v in face["uv"]], "texture": textures[face["texture"]]}
+        if face.get("rotation"):
+            out["faces"][side]["rotation"] = face["rotation"]
         if face.get("tint", -1) is not None and face.get("tint", -1) >= 0:
             out["faces"][side]["tintindex"] = face["tint"]
         if glow:
@@ -133,8 +135,31 @@ def coal_generator():
     print(f"coal generator: {len(rest)} parts at rest, {len(fire)} of fire, 3 lamps")
 
 
-def energy_cable(name="energy_cable"):
-    """The Energy Cable, and the Resonance Cable, which has the same parts under its own name."""
+def cable_state(name, core_on=False):
+    """The block state of a cable: its knuckle, and an arm to each side it joins, with its lit line over it while power goes through."""
+    turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
+    parts = [{"apply": {"model": f"wrights:block/{name}_core"}}]
+    if core_on:
+        parts.append({"when": {"powered": "true"}, "apply": {"model": f"wrights:block/{name}_core_on"}})
+    for side, turn in turns.items():
+        parts.append({"when": {side: "true"}, "apply": {"model": f"wrights:block/{name}_arm", **turn}})
+        parts.append({"when": {side: "true", "powered": "true"}, "apply": {"model": f"wrights:block/{name}_arm_on", **turn}})
+    write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
+
+
+def cable_item(big=1.6):
+    """In the hand and in a slot a cable is a straight piece, drawn larger than a block would be: it is thin."""
+    return {
+        "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [big] * 3},
+        "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": [big] * 3},
+        "ground": {"translation": [0, 2, 0], "scale": [0.6, 0.6, 0.6]},
+        "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
+        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]},
+        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]}}
+
+
+def energy_cable():
+    name = "energy_cable"
     source = load(name)
     P = name + "_"
     save(picture(source, name + ".png"), name, "cable")
@@ -154,22 +179,42 @@ def energy_cable(name="energy_cable"):
     write(block / f"{name}_core.json", model(plain, [element(e, keys, False) for e in core]))
     write(block / f"{name}_arm.json", model(plain, [element(e, keys, glow(e)) for e in arm], parent=None))
     write(block / f"{name}_arm_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in arm_on], parent=None))
-    turns = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
-    parts = [{"apply": {"model": f"wrights:block/{name}_core"}}]
-    for side, turn in turns.items():
-        parts.append({"when": {side: "true"}, "apply": {"model": f"wrights:block/{name}_arm", **turn}})
-        parts.append({"when": {side: "true", "powered": "true"}, "apply": {"model": f"wrights:block/{name}_arm_on", **turn}})
-    write(ASSETS / "blockstates" / f"{name}.json", {"multipart": parts})
-    # In the hand and in a slot it is a straight piece, drawn larger than a block would be: it is thin.
-    big = [1.6, 1.6, 1.6]
-    write(ASSETS / "models" / "item" / f"{name}.json", model(plain, [element(e, keys, False) for e in whole], display={
-        "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": big},
-        "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": big},
-        "ground": {"translation": [0, 2, 0], "scale": [0.6, 0.6, 0.6]},
-        "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.7, 0.7, 0.7]},
-        "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]},
-        "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.9, 0.9, 0.9]}}))
+    cable_state(name)
+    write(ASSETS / "models" / "item" / f"{name}.json", model(plain, [element(e, keys, False) for e in whole], display=cable_item()))
     print(f"{name}: core, arm of {len(arm)} parts, item of {len(whole)}")
+
+
+def resonance_cable():
+    """The Resonance Cable: a knuckle with a crystal in each face, and arms with a line of light on all four sides. Its parts are
+    named as the Energy Cable's; what ends in _on, or has _on_ in its name, is drawn only while power goes through it."""
+    name = "resonance_cable"
+    source = load(name)
+    P = name + "_"
+    save(picture(source, name + ".png"), name, "cable")
+    save(picture(source, name + "_line.png"), name, "line", frametime=2)
+    save(picture(source, name + "_gem.png"), name, "gem", frametime=3)
+    path = f"wrights:block/{name}/"
+    keys = {0: "#cable", 1: "#line", 2: "#gem"}
+    plain = {"cable": path + "cable", "particle": path + "cable"}
+    block = ASSETS / "models" / "block"
+    by = lambda test: [e for e in source["elements"] if test(e["name"][len(P):])]
+    core = by(lambda n: n in ("core", "core_gem"))
+    core_on = by(lambda n: n == "core_on")
+    arm = by(lambda n: n.endswith("_north") and "_on_" not in n)
+    arm_on = by(lambda n: n.endswith("_north") and "_on_" in n)
+    if (len(core), len(core_on), len(arm), len(arm_on)) != (2, 1, 4, 2):
+        sys.exit(f"{name}: {len(core)} parts of the knuckle, {len(core_on)} lit, {len(arm)} parts of the north arm, {len(arm_on)} lit")
+    glow = lambda e: e["name"].startswith((P + "line_", P + "core_gem"))
+    write(block / f"{name}_core.json", model(plain, [element(e, keys, glow(e)) for e in core]))
+    write(block / f"{name}_core_on.json", model({"gem": path + "gem", "particle": path + "gem"}, [element(e, keys, True) for e in core_on], parent=None))
+    write(block / f"{name}_arm.json", model(plain, [element(e, keys, glow(e)) for e in arm], parent=None))
+    write(block / f"{name}_arm_on.json", model({"line": path + "line", "particle": path + "line"}, [element(e, keys, True) for e in arm_on], parent=None))
+    cable_state(name, core_on=True)
+    # In a slot it is shown lit, so its light can be told from the Energy Cable's.
+    lit = by(lambda n: "line_" not in n and n != "core_gem" or "_on_" in n)
+    write(ASSETS / "models" / "item" / f"{name}.json", model({**plain, "line": path + "line", "gem": path + "gem"},
+            [element(e, keys, e["name"].startswith((P + "line_", P + "core_on"))) for e in lit], display=cable_item(1.4)))
+    print(f"{name}: core of {len(core)}, arm of {len(arm)} parts, item of {len(lit)}")
 
 
 def solar_panel(tier):
@@ -214,7 +259,9 @@ def crystal_generator():
     over = [e for e in source["elements"] if e["name"].startswith(P + "lines_over_")]
     crystal = [e for e in source["elements"] if e["name"].startswith(P + "crystal_")]
     ring = [e for e in source["elements"] if e["name"].startswith((P + "ring_", P + "panel_"))]
-    rest = [e for e in source["elements"] if e not in lit and e not in over and e not in crystal and e not in ring]
+    # What stands on it only while an Overdrive Core is fitted: the four capsules, and the halo that turns.
+    drive = [e for e in source["elements"] if e["name"].startswith((P + "drive_", P + "halo_"))]
+    rest = [e for e in source["elements"] if e not in lit and e not in over and e not in crystal and e not in ring and e not in drive]
     # Lit: the inner face of each of the ring's sixteen pieces, and its four panels.
     if len(lit) != 20 or len(over) != 20 or len(crystal) != 22 or len(ring) != 20:
         sys.exit(f"{name}: {len(lit)} lit lines, {len(over)} overdrive lines, {len(crystal)} crystal parts and {len(ring)} of the ring")
@@ -228,6 +275,13 @@ def crystal_generator():
     write(part / f"{name}_ring.json", {"textures": body, "elements": turning})
     write(part / f"{name}_ring_on.json", {"textures": {"line": path + "line", "particle": path + "line"}, "elements": [element(e, keys, True) for e in lit]})
     write(part / f"{name}_ring_over.json", {"textures": {"over": path + "over", "particle": path + "over"}, "elements": [element(e, keys, True) for e in over]})
+    # Their violet parts are parts of their own, tinted, so the renderer can let them breathe.
+    for kind, count in (("drive", 24), ("halo", 12)):
+        for lights in (False, True):
+            some = [e for e in drive if e["name"].startswith(f"{P}{kind}_") and ("_lit_" in e["name"]) == lights]
+            if len(some) != (count if not lights else 4 if kind == "drive" else 16):
+                sys.exit(f"{name}: {len(some)} parts of the {kind}, lights: {lights}")
+            write(part / f"{name}_{kind}{'_lit' if lights else ''}.json", {"textures": body, "elements": [element(e, keys, lights) for e in some]})
     for gone in ("_on", "_over"):
         (block / f"{name}{gone}.json").unlink(missing_ok=True)
     # The crystal by itself, for the renderer, and with the rest for the item. It has the shape of the Crystal Grower's finished
@@ -369,9 +423,9 @@ def overdrive_core():
 if __name__ == "__main__":
     if ONLY:
         for wanted in ONLY:
-            {"resonance_cable": lambda: energy_cable("resonance_cable"), "crystal_generator_fuels": crystal_generator_fuels, "overdrive_core": overdrive_core}[wanted]()
+            {"resonance_cable": resonance_cable, "crystal_generator": crystal_generator, "crystal_generator_fuels": crystal_generator_fuels, "overdrive_core": overdrive_core}[wanted]()
         sys.exit(0)
-    energy_cable("resonance_cable")
+    resonance_cable()
     crystal_generator_fuels()
     overdrive_core()
     beam_link()

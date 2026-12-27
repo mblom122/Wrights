@@ -4,133 +4,228 @@
  "ambientocclusion": false,
  "textures": {
   "cable": "wrights:block/resonance_cable/cable",
-  "particle": "wrights:block/resonance_cable/cable"
+  "particle": "wrights:block/resonance_cable/cable",
+  "line": "wrights:block/resonance_cable/line",
+  "gem": "wrights:block/resonance_cable/gem"
  },
  "elements": [
   {
    "name": "resonance_cable_core",
    "from": [
-    6.8,
-    6.8,
-    6.8
+    6.3,
+    6.3,
+    6.3
    ],
    "to": [
-    9.2,
-    9.2,
-    9.2
+    9.7,
+    9.7,
+    9.7
    ],
    "faces": {
     "north": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "east": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "south": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "west": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "up": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     },
     "down": {
      "uv": [
       0.0625,
-      0.0625,
-      0.5,
-      0.5
+      4.5,
+      1.0625,
+      5.5
      ],
      "texture": "#cable"
     }
    }
   },
   {
-   "name": "resonance_cable_rod_north",
+   "name": "resonance_cable_core_on",
    "from": [
-    7,
-    7,
-    0
+    6.25,
+    6.25,
+    6.25
    ],
    "to": [
-    9,
-    9,
-    6.8
+    9.75,
+    9.75,
+    9.75
    ],
    "faces": {
     "north": {
      "uv": [
-      0.5625,
-      0.0625,
-      0.9375,
-      0.4375
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#gem",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#gem",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#gem",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#gem",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#gem",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#gem",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_rod_north",
+   "from": [
+    6.9,
+    6.9,
+    0
+   ],
+   "to": [
+    9.1,
+    9.1,
+    6.3
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3.5,
+      2,
+      4.1875,
+      2.6875
      ],
      "texture": "#cable"
     },
     "east": {
      "uv": [
-      1,
       0.0625,
-      2.25,
-      0.4375
+      2,
+      2.1875,
+      2.6875
      ],
      "texture": "#cable"
     },
     "west": {
      "uv": [
-      1,
       0.0625,
-      2.25,
-      0.4375
+      2,
+      2.1875,
+      2.6875
      ],
      "texture": "#cable"
     },
     "up": {
      "uv": [
-      2.3125,
-      0.0625,
-      2.6875,
-      1.3125
+      2.5,
+      2,
+      3.1875,
+      4.125
      ],
      "texture": "#cable"
     },
     "down": {
      "uv": [
-      2.3125,
-      0.0625,
-      2.6875,
-      1.3125
+      2.5,
+      2,
+      3.1875,
+      4.125
      ],
      "texture": "#cable"
     }
@@ -139,160 +234,211 @@
   {
    "name": "resonance_cable_band_north",
    "from": [
-    6.8,
-    6.8,
-    2.4
+    6.6,
+    6.6,
+    2.3
    ],
    "to": [
-    9.2,
-    9.2,
-    4.4
+    9.4,
+    9.4,
+    3.9
    ],
    "faces": {
     "north": {
      "uv": [
-      0.0625,
-      0.0625,
-      0.5,
-      0.5
+      6,
+      2,
+      6.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "east": {
      "uv": [
-      2.75,
-      0.0625,
-      3.125,
-      0.5
+      4.375,
+      2,
+      4.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "south": {
      "uv": [
-      0.0625,
-      0.0625,
-      0.5,
-      0.5
+      6,
+      2,
+      6.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "west": {
      "uv": [
-      2.75,
-      0.0625,
-      3.125,
-      0.5
+      4.375,
+      2,
+      4.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "up": {
      "uv": [
-      3.1875,
-      0.0625,
-      3.625,
-      0.4375
+      5,
+      2,
+      5.875,
+      2.5
      ],
      "texture": "#cable"
     },
     "down": {
      "uv": [
-      3.1875,
-      0.0625,
-      3.625,
-      0.4375
+      5,
+      2,
+      5.875,
+      2.5
      ],
      "texture": "#cable"
     }
    }
   },
   {
-   "name": "resonance_cable_line_north",
+   "name": "resonance_cable_line_on_north",
    "from": [
-    6.85,
-    7.7,
+    6.83,
+    7.68,
     0
    ],
    "to": [
-    9.15,
-    8.3,
-    6.8
+    9.17,
+    8.32,
+    6.3
    ],
    "faces": {
     "east": {
      "uv": [
-      3.6875,
-      0.0625,
-      4.9375,
-      0.1875
+      0,
+      0,
+      16,
+      3
      ],
-     "texture": "#cable"
+     "texture": "#line",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
     },
     "west": {
      "uv": [
-      3.6875,
-      0.0625,
-      4.9375,
-      0.1875
+      16,
+      0,
+      0,
+      3
      ],
-     "texture": "#cable"
+     "texture": "#line",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_line_on_top_north",
+   "from": [
+    7.68,
+    6.83,
+    0
+   ],
+   "to": [
+    8.32,
+    9.17,
+    6.3
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      16,
+      0,
+      0,
+      3
+     ],
+     "texture": "#line",
+     "rotation": 90,
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "texture": "#line",
+     "rotation": 90,
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
     }
    }
   },
   {
    "name": "resonance_cable_rod_south",
    "from": [
-    7,
-    7,
-    9.2
+    6.9,
+    6.9,
+    9.7
    ],
    "to": [
-    9,
-    9,
+    9.1,
+    9.1,
     16
    ],
    "faces": {
     "east": {
      "uv": [
-      1,
       0.0625,
-      2.25,
-      0.4375
+      2,
+      2.1875,
+      2.6875
      ],
      "texture": "#cable"
     },
     "south": {
      "uv": [
-      0.5625,
-      0.0625,
-      0.9375,
-      0.4375
+      3.5,
+      2,
+      4.1875,
+      2.6875
      ],
      "texture": "#cable"
     },
     "west": {
      "uv": [
-      1,
       0.0625,
-      2.25,
-      0.4375
+      2,
+      2.1875,
+      2.6875
      ],
      "texture": "#cable"
     },
     "up": {
      "uv": [
-      2.3125,
-      0.0625,
-      2.6875,
-      1.3125
+      2.5,
+      2,
+      3.1875,
+      4.125
      ],
      "texture": "#cable"
     },
     "down": {
      "uv": [
-      2.3125,
-      0.0625,
-      2.6875,
-      1.3125
+      2.5,
+      2,
+      3.1875,
+      4.125
      ],
      "texture": "#cable"
     }
@@ -301,102 +447,153 @@
   {
    "name": "resonance_cable_band_south",
    "from": [
-    6.8,
-    6.8,
-    11.6
+    6.6,
+    6.6,
+    12.1
    ],
    "to": [
-    9.2,
-    9.2,
-    13.6
+    9.4,
+    9.4,
+    13.7
    ],
    "faces": {
     "north": {
      "uv": [
-      0.0625,
-      0.0625,
-      0.5,
-      0.5
+      6,
+      2,
+      6.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "east": {
      "uv": [
-      2.75,
-      0.0625,
-      3.125,
-      0.5
+      4.375,
+      2,
+      4.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "south": {
      "uv": [
-      0.0625,
-      0.0625,
-      0.5,
-      0.5
+      6,
+      2,
+      6.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "west": {
      "uv": [
-      2.75,
-      0.0625,
-      3.125,
-      0.5
+      4.375,
+      2,
+      4.875,
+      2.875
      ],
      "texture": "#cable"
     },
     "up": {
      "uv": [
-      3.1875,
-      0.0625,
-      3.625,
-      0.4375
+      5,
+      2,
+      5.875,
+      2.5
      ],
      "texture": "#cable"
     },
     "down": {
      "uv": [
-      3.1875,
-      0.0625,
-      3.625,
-      0.4375
+      5,
+      2,
+      5.875,
+      2.5
      ],
      "texture": "#cable"
     }
    }
   },
   {
-   "name": "resonance_cable_line_south",
+   "name": "resonance_cable_line_on_south",
    "from": [
-    6.85,
-    7.7,
-    9.2
+    6.83,
+    7.68,
+    9.7
    ],
    "to": [
-    9.15,
-    8.3,
+    9.17,
+    8.32,
     16
    ],
    "faces": {
     "east": {
      "uv": [
-      3.6875,
-      0.0625,
-      4.9375,
-      0.1875
+      16,
+      0,
+      0,
+      3
      ],
-     "texture": "#cable"
+     "texture": "#line",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
     },
     "west": {
      "uv": [
-      3.6875,
-      0.0625,
-      4.9375,
-      0.1875
+      0,
+      0,
+      16,
+      3
      ],
-     "texture": "#cable"
+     "texture": "#line",
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    }
+   }
+  },
+  {
+   "name": "resonance_cable_line_on_top_south",
+   "from": [
+    7.68,
+    6.83,
+    9.7
+   ],
+   "to": [
+    8.32,
+    9.17,
+    16
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "texture": "#line",
+     "rotation": 90,
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
+    },
+    "down": {
+     "uv": [
+      16,
+      0,
+      0,
+      3
+     ],
+     "texture": "#line",
+     "rotation": 90,
+     "neoforge_data": {
+      "block_light": 15,
+      "sky_light": 15
+     }
     }
    }
   }
@@ -414,9 +611,9 @@
     0
    ],
    "scale": [
-    1.6,
-    1.6,
-    1.6
+    1.4,
+    1.4,
+    1.4
    ]
   },
   "fixed": {
@@ -431,9 +628,9 @@
     0
    ],
    "scale": [
-    1.6,
-    1.6,
-    1.6
+    1.4,
+    1.4,
+    1.4
    ]
   },
   "ground": {
