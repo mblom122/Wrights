@@ -463,7 +463,7 @@ public final class WrightsGameTestsSpectatorAsks {
             // Asks for something to show.
             "clipboard_preview", "copy_clipboard", "deploy_ask", "digital_info_request", "library_request", "logistics_ask", "materials_request", "modules_ask", "orders_ask", "ore_map_ask", "placed_ports_ask",
             "placed_swarm_ask", "port_map_ask", "preview_blueprint", "request_blueprint_items", "request_folder_items", "request_slip_library", "stock_request", "storage_count_ask", "storage_digital_ask", "storage_page_ask",
-            "upgrade_ask", "upgrade_away_ask",
+            "upgrade_ask", "upgrade_away_ask", "wrights_ask",
             // What the player has picked themself, and sees alone. Nothing is copied or built before another message, and that one is refused.
             "begin_build", "capture_cancel", "capture_pick", "capture_update", "controller_click", "copy_back", "port_hold", "resume", "start_capture",
             // Goes to look at a place, in Creative only.
@@ -477,7 +477,7 @@ public final class WrightsGameTestsSpectatorAsks {
 
     /** Refused where the chest is changed, each with a test of its own beside the chest tests. */
     private static final Set<String> CHESTS = Set.of("storage_fuel_edit", "storage_label_set", "storage_page_digital", "storage_page_rename", "storage_page_set",
-            "storage_page_toggle", "storage_page_want", "storage_rule_edit", "storage_set_filter", "storage_set_priority", "storage_set_role", "storage_set_want", "storage_side_edit", "storage_sort");
+            "storage_page_toggle", "storage_page_want", "storage_rule_edit", "storage_set_amount", "storage_set_filter", "storage_set_priority", "storage_set_role", "storage_set_want", "storage_side_edit", "storage_sort");
 
     @GameTest(template = "test_empty")
     public static void aSpectatorChangesNoFuelList(GameTestHelper helper) {
@@ -487,6 +487,21 @@ public final class WrightsGameTestsSpectatorAsks {
             helper.assertTrue(StorageBoards.fuel(guest.player(), ask).outcome() == StorageNets.Outcome.LOOK_ONLY, "A spectator may change the fuel");
             guest.player().setGameMode(GameType.SURVIVAL);
             helper.assertTrue(StorageBoards.fuel(guest.player(), ask).outcome() != StorageNets.Outcome.LOOK_ONLY, "A player may only look");
+        } finally {
+            guest.leave();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aSpectatorChangesNoAmount(GameTestHelper helper) {
+        WrightsGameTestsSpectator.Guest guest = WrightsGameTestsSpectator.Guest.join(helper, GameType.SPECTATOR);
+        try {
+            var ask = new StoragePayloads.SetAmount(net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(AT)), 0, false,
+                    net.minecraft.resources.ResourceLocation.parse("minecraft:coal"), 5);
+            helper.assertTrue(StorageBoards.amount(guest.player(), ask).outcome() == StorageNets.Outcome.LOOK_ONLY, "A spectator may set an amount");
+            guest.player().setGameMode(GameType.SURVIVAL);
+            helper.assertTrue(StorageBoards.amount(guest.player(), ask).outcome() != StorageNets.Outcome.LOOK_ONLY, "A player may only look");
         } finally {
             guest.leave();
         }

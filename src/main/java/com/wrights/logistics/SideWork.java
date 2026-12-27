@@ -278,18 +278,19 @@ final class SideWork {
         return null;
     }
 
-    /** How many of a line are to be brought now, or 0. As for a machine, a wright does not fly before half of it, or half a stack, is used up. */
+    /**
+     * How many of a line are to be brought now, or 0. As for a machine, a wright does not fly before half of it, or half a
+     * stack, is used up, and then the line is filled up: {@link MachineFeed#filling}.
+     */
     static int lacks(HaulRound round, ChestTag block, SideTag part, Item item) {
         MachineFeed.Room room = room(round, block, part, item);
         Line line = line(part, new ItemStack(item));
         if (line == null) {
             return 0;
         }
-        int coming = line.incoming(round, block, item);
-        // A side that holds less than is asked for is full when it is full.
-        int batch = Math.min(Math.min(line.count(), item.getDefaultMaxStackSize()), room.held() + coming + room.room());
-        int lacking = Math.min(line.count() - room.held() - coming, room.room());
-        return lacking > 0 && lacking >= batch - batch / 2 ? room.room() : 0;
+        int batch = Math.min(line.count(), item.getDefaultMaxStackSize());
+        int lacking = line.count() - room.held() - line.incoming(round, block, item);
+        return MachineFeed.filling(block.pos(), part.sides(), line.tag() ? TagKey.create(Registries.ITEM, line.id()) : item, lacking >= batch - batch / 2, room.room() <= 0) ? room.room() : 0;
     }
 
     /** How a Request tag takes an item that is brought now, with what is on its way counted. */

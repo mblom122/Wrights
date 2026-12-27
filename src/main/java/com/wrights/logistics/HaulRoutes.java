@@ -387,7 +387,7 @@ public final class HaulRoutes {
             // It keeps what it asks for.
             there -= from.filter().wanted(BuiltInRegistries.ITEM.getKey(item));
         } else if (first && there > 0 && gives(round, route, from) instanceof Map<Item, Integer> gives
-                && !MachineFeed.worth(from.pos(), item, gives.getOrDefault(item, 0), carry, round.level.getGameTime())) {
+                && !MachineFeed.worth(from.pos(), straightFrom(round, route) ? route.sources().getFirst().sides() : 0, item, gives.getOrDefault(item, 0), carry, round.level.getGameTime())) {
             return Look.of(State.NOTHING, item);
         }
         if (there <= 0) {

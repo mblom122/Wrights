@@ -34,27 +34,60 @@ public final class MachineFeed {
     private record Sat(int count, long since) {
     }
 
-    private static final Map<GlobalPos, Map<Item, Sat>> SAT = new java.util.HashMap<>();
+    /** Where it is taken out: by the block's own tags, or straight through the sides a route chose. Each waits by itself. */
+    private record Out(GlobalPos machine, int sides) {
+    }
+
+    private static final Map<Out, Map<Item, Sat>> SAT = new java.util.HashMap<>();
+
+    /** A number the player set that wrights are on their way to reach: {@link #filling}. */
+    private record Filling(GlobalPos block, int sides, Object what) {
+    }
+
+    private static final Set<Filling> FILLING = new java.util.HashSet<>();
 
     private MachineFeed() {
     }
 
     public static void reset() {
         SAT.clear();
+        FILLING.clear();
     }
 
     /**
      * Whether what the machine has made of this item is worth a flight now: a load for the wright or half a stack,
      * whichever is less, or it has stopped growing. So a wright does not fly for each single thing a furnace makes.
+     *
+     * @param sides the sides a route takes it through, or 0 for the block's own tags
      */
-    static boolean worth(GlobalPos machine, Item item, int count, int carry, long now) {
-        Map<Item, Sat> seen = SAT.computeIfAbsent(machine, key -> new java.util.HashMap<>());
+    static boolean worth(GlobalPos machine, int sides, Item item, int count, int carry, long now) {
+        Map<Item, Sat> seen = SAT.computeIfAbsent(new Out(machine, sides), key -> new java.util.HashMap<>());
         Sat sat = seen.get(item);
         if (sat == null || sat.count() != count || sat.since() > now) {
             sat = new Sat(count, now);
             seen.put(item, sat);
         }
         return count >= Math.min(Math.max(1, carry), Math.max(1, item.getDefaultMaxStackSize() / 2)) || now - sat.since() >= WAIT_TICKS;
+    }
+
+    /**
+     * Whether to bring more towards a number the player set. It begins when no more than half is there, and then goes on
+     * until the number is reached: one wright may not carry all of it at once, and the player was told how many are kept.
+     *
+     * @param sides the sides of the tag, for a block may have several that ask for the same
+     * @param low   half of it or less is there or on its way
+     * @param full  no more goes in, with what is on its way
+     */
+    static boolean filling(GlobalPos block, int sides, Object what, boolean low, boolean full) {
+        Filling key = new Filling(block, sides, what);
+        if (full) {
+            FILLING.remove(key);
+            return false;
+        }
+        if (low) {
+            FILLING.add(key);
+        }
+        return FILLING.contains(key);
     }
 
     /** Whether the item is one this machine burns: it goes into the fuel slot only, and is never carried out. */
@@ -143,12 +176,12 @@ public final class MachineFeed {
         for (ChestTag machine : round.usable(ChestRole.MACHINE)) {
             Map<Item, Integer> made = SideWork.out(level, machine, false);
             if (made.isEmpty()) {
-                SAT.remove(machine.pos());
+                SAT.remove(new Out(machine.pos(), 0));
             }
             for (Map.Entry<Item, Integer> held : made.entrySet()) {
                 int there = held.getValue() - round.book.taken(machine.pos(), held.getKey());
                 // A kind that waits at the port because no chest took it is not fetched: more of it would only wait there too.
-                if (there <= 0 || round.waiting().contains(held.getKey()) || !worth(machine.pos(), held.getKey(), held.getValue(), carry, now)) {
+                if (there <= 0 || round.waiting().contains(held.getKey()) || !worth(machine.pos(), 0, held.getKey(), held.getValue(), carry, now)) {
                     continue;
                 }
                 HaulPlanner.Target target = round.target(held.getKey(), Set.of(machine.pos()), null, machine.pos(), false);
@@ -187,10 +220,10 @@ public final class MachineFeed {
         if (sides == null || !machine.feeds() && !fuelOnly(sides)) {
             return null;
         }
-        HaulPlanner.Move move = sides.input().slots() == 0 ? null : input(round, trips, machine, sides);
+        HaulPlanner.Move move = sides.input().slots() == 0 ? null : input(round, trips, machine, through, sides);
         // Whether it has something to work on is seen from above, whichever sides this tag has.
         return move == null && sides.fuel() != null && working(trips, machine, MachineAccess.at(round.level, machine.pos().pos()))
-                ? fuel(round, trips, machine, sides.fuel()) : move;
+                ? fuel(round, trips, machine, through, sides.fuel()) : move;
     }
 
     /**
@@ -238,15 +271,22 @@ public final class MachineFeed {
     /**
      * How many of an item a machine is filled up to: the number the player set for it, or else a stack.
      *
-     * @param of what is counted together, when the number is for all that is in an item tag
+     * @param set whether the player set it
+     * @param of  what is counted together, when the number is for all that is in an item tag
      */
-    private record Fill(int limit, @Nullable TagKey<Item> of) {
+    private record Fill(int limit, boolean set, @Nullable TagKey<Item> of) {
         static Fill of(ChestTag machine, ItemStack stack) {
             ChestFilter filter = machine.filter();
             boolean burnt = fuel(machine, stack.getItem());
             ChestFilter.Rule rule = filter.amounts().isEmpty() ? null : burnt ? ChestFilter.Rule.take(BuiltInRegistries.ITEM.getKey(stack.getItem())) : filter.rule(stack);
             int count = rule == null ? 0 : filter.amount(rule.tag(), rule.id());
-            return count <= 0 ? new Fill(stack.getMaxStackSize(), null) : new Fill(count, rule.tag() ? TagKey.create(Registries.ITEM, rule.id()) : null);
+            return count <= 0 ? new Fill(stack.getMaxStackSize(), false, null) : new Fill(count, true, rule.tag() ? TagKey.create(Registries.ITEM, rule.id()) : null);
+        }
+
+        /** Whether to bring more now, when there is room for so many. */
+        boolean more(GlobalPos machine, int sides, Item item, int held, int incoming, int room) {
+            boolean low = HaulRules.refill(held, incoming, limit);
+            return set ? filling(machine, sides, of == null ? item : of, low, room <= 0) : room > 0 && low;
         }
 
         int held(ItemAccess side, Item item) {
@@ -269,7 +309,7 @@ public final class MachineFeed {
 
     /** Something the machine is fed, when what waits in it is down to half a stack or less. */
     @Nullable
-    private static HaulPlanner.Move input(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, MachineAccess.Sides sides) {
+    private static HaulPlanner.Move input(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, int through, MachineAccess.Sides sides) {
         // A furnace works on one kind at a time: nothing else is sent while another kind is on its way.
         Item coming = null;
         for (HaulTrip trip : trips) {
@@ -291,10 +331,8 @@ public final class MachineFeed {
             Fill fill = Fill.of(machine, stack);
             int held = fill.held(sides.input(), item);
             int incoming = fill.incoming(round, machine.pos(), item);
-            int takes = MachineAccess.takes(sides.input(), stack);
-            int limit = Math.min(fill.limit(), held + takes);
-            int room = Math.min(limit - held, takes) - incoming;
-            if (room > 0 && HaulRules.refill(held, incoming, limit)) {
+            int room = Math.min(fill.limit() - held, MachineAccess.takes(sides.input(), stack)) - incoming;
+            if (fill.more(machine.pos(), through, item, held, incoming, room)) {
                 return new HaulPlanner.Move(source.chest(), machine, item, Math.min(room, source.count()));
             }
         }
@@ -318,7 +356,7 @@ public final class MachineFeed {
 
     /** More of the fuel that lies in the machine, or the first of its fuels that a chest holds when it has none. */
     @Nullable
-    private static HaulPlanner.Move fuel(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, ItemAccess side) {
+    private static HaulPlanner.Move fuel(HaulRound round, Collection<HaulTrip> trips, ChestTag machine, int through, ItemAccess side) {
         for (ResourceLocation id : machine.fuels()) {
             Item item = BuiltInRegistries.ITEM.get(id);
             ItemStack stack = new ItemStack(item, item.getDefaultMaxStackSize());
@@ -331,10 +369,9 @@ public final class MachineFeed {
                 // Whatever fuel is on its way counts: two wrights never bring a stack each.
                 incoming += round.book.incoming(machine.pos(), BuiltInRegistries.ITEM.get(other));
             }
-            int takes = MachineAccess.takes(side, stack);
-            int limit = Math.min(Fill.of(machine, stack).limit(), held + takes);
-            int room = Math.min(limit - held, takes) - incoming;
-            if (room <= 0 || !HaulRules.refill(held, incoming, limit)) {
+            Fill fill = Fill.of(machine, stack);
+            int room = Math.min(fill.limit() - held, MachineAccess.takes(side, stack)) - incoming;
+            if (!fill.more(machine.pos(), through, item, held, incoming, room)) {
                 continue;
             }
             for (Source source : round.sources()) {

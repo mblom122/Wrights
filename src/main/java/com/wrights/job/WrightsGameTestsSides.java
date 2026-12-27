@@ -488,6 +488,47 @@ public final class WrightsGameTestsSides {
         });
     }
 
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aRequestTagReachesANumberThatTakesSeveralLoads(GameTestHelper helper) {
+        reaches(helper, ChestRole.REQUEST, 20);
+    }
+
+    @GameTest(template = "test_empty", timeoutTicks = 2400)
+    public static void aMachineTagReachesANumberThatTakesSeveralLoads(GameTestHelper helper) {
+        reaches(helper, ChestRole.MACHINE, 10);
+    }
+
+    /** One wright carries less than the number at a time, and the last load is a small one. The number is reached all the same, and not passed. */
+    private static void reaches(GameTestHelper helper, ChestRole role, int number) {
+        var level = helper.getLevel();
+        var owner = player(helper, "Reaches" + number);
+        com.wrights.research.ResearchLedger.get(level.getServer()).finish(owner.getUUID(), ResearchNode.MACHINE_FEEDING);
+        var port = port(helper, owner, 1);
+        int carry = com.wrights.WrightsConfig.haulCarry(port.swarm().units().getFirst().fabricator());
+        helper.assertTrue(number % carry != 0 && number > carry, "A wright carries " + carry + ", so this shows nothing");
+        var store = chest(helper, owner, ORES, ChestRole.STORAGE, new ItemStack(Items.RAW_IRON, 50));
+        // Without fuel, so that nothing is used up.
+        var furnace = furnace(helper);
+        var pos = helper.absolutePos(BLOCK);
+        if (role == ChestRole.MACHINE) {
+            ok(helper, StorageEdits.setRole(owner, new StoragePayloads.SetRole(pos, role)), "the machine");
+            rule(helper, owner, 0, com.wrights.logistics.ChestFilter.Rule.take(RAW_IRON));
+            amount(helper, owner, 0, false, RAW_IRON, number);
+        } else {
+            ok(helper, StorageEdits.side(owner, SideEdit.add(pos, role, SideTag.bit(Direction.UP))), "the tag");
+            amount(helper, owner, 1, false, RAW_IRON, number);
+        }
+        helper.onEachTick(() -> {
+            helper.assertTrue(store.countItem(Items.RAW_IRON) + furnace.countItem(Items.RAW_IRON) + carried(trips(level, port), Items.RAW_IRON) == 50, "Iron was lost or made");
+            helper.assertTrue(furnace.countItem(Items.RAW_IRON) <= number, "More than was set: " + furnace.getItem(0));
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(furnace.countItem(Items.RAW_IRON) == number && trips(level, port).isEmpty(), "Not reached yet: " + furnace.getItem(0)))
+                .thenIdle(100)
+                .thenExecute(() -> helper.assertTrue(furnace.countItem(Items.RAW_IRON) == number && trips(level, port).isEmpty(), "It went on"))
+                .thenSucceed();
+    }
+
     /** What a Supply tag is to leave stays, however much is asked for. */
     @GameTest(template = "test_empty", timeoutTicks = 2400)
     public static void aSupplyTagLeavesItsNumberBehind(GameTestHelper helper) {
