@@ -87,4 +87,18 @@ class HudPlacesTest {
             }
         }
     }
+
+    @Test
+    void theGamesMessageStandsClearOfTheRoles() {
+        for (int[] screen : SCREENS) {
+            for (int bars : new int[] {39, 49, 59}) {
+                int[] panel = StorageHud.panel(StorageHud.places(screen[0], screen[1], bars), screen[0], screen[1]);
+                String where = screen[0] + " x " + screen[1] + " with bars " + bars;
+                // The game writes from 4 above that height to 5 under it.
+                int middle = screen[1] - Math.max(HudAnchor.messageHeight(screen[1], bars, panel[1], panel[3]) + 9, 68);
+                assertTrue(middle + 5 <= panel[1], where + ": the message is on the roles or the words over them");
+                assertTrue(middle - 4 >= 0, where + ": the message is off the screen");
+            }
+        }
+    }
 }

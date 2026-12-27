@@ -53,6 +53,14 @@ final class StorageHud {
         return new Places(scale, row, head);
     }
 
+    /** Left, top, right and bottom of the head and the row together, in GUI pixels. */
+    static int[] panel(Places places, int guiW, int guiH) {
+        float half = STEP * StorageTool.ROLES.length / 2F * places.scale();
+        float top = guiH - HoldMenuLayout.HEIGHT * places.scale();
+        return new int[] {(int) (guiW / 2F - half), (int) (top + places.headTop() * places.scale()), (int) Math.ceil(guiW / 2F + half),
+                (int) Math.ceil(top + places.rowBottom() * places.scale())};
+    }
+
     /** False when no chest is looked at, and the ordinary lines of the task show instead. */
     static boolean draw(GuiGraphics graphics, Minecraft minecraft) {
         BlockPos pos = StorageTool.aimed(minecraft);
@@ -61,6 +69,8 @@ final class StorageHud {
         }
         Places places = places(graphics.guiWidth(), graphics.guiHeight(), Math.max(minecraft.gui.leftHeight, minecraft.gui.rightHeight));
         float scale = places.scale();
+        int[] panel = panel(places, graphics.guiWidth(), graphics.guiHeight());
+        WrightsHud.panel(panel[0], panel[1], panel[2], panel[3]);
         graphics.flush();
         graphics.pose().pushPose();
         graphics.pose().translate((graphics.guiWidth() - HoldMenuLayout.WIDTH * scale) / 2F, graphics.guiHeight() - HoldMenuLayout.HEIGHT * scale, 0F);

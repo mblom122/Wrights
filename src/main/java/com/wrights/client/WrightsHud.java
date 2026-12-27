@@ -44,7 +44,15 @@ public final class WrightsHud {
     @SubscribeEvent
     public static void onMessage(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
         if (event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE)) {
-            var gui = Minecraft.getInstance().gui;
+            Minecraft minecraft = Minecraft.getInstance();
+            if (menuShown(minecraft)) {
+                // The Shift menu covers that place, so it writes the message under its title.
+                messageLayer = event.getLayer();
+                messageTime = event.getPartialTick();
+                event.setCanceled(true);
+                return;
+            }
+            var gui = minecraft.gui;
             heightBefore = gui.leftHeight;
             gui.leftHeight = HudAnchor.messageHeight(event.getGuiGraphics().guiHeight(), Math.max(gui.leftHeight, gui.rightHeight), panelTop, panelBottom);
         }
@@ -56,6 +64,39 @@ public final class WrightsHud {
             Minecraft.getInstance().gui.leftHeight = heightBefore;
             heightBefore = -1;
         }
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.client.gui.LayeredDraw.Layer messageLayer;
+    private static net.minecraft.client.DeltaTracker messageTime;
+
+    private static boolean menuShown(Minecraft minecraft) {
+        return minecraft.player != null && !minecraft.options.hideGui && minecraft.screen == null
+                && com.wrights.item.ControllerItem.isHeld(minecraft.player) && WrightsInput.HOLD_MENU.isOpen();
+    }
+
+    /** Draws the game's short message, when there is one, with its middle at a place on the canvas in use. */
+    static void message(GuiGraphics graphics, float x, float y) {
+        if (messageLayer == null) {
+            return;
+        }
+        var gui = Minecraft.getInstance().gui;
+        int before = gui.leftHeight;
+        // With no bars under it the game writes 68 over the bottom.
+        gui.leftHeight = 0;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x - graphics.guiWidth() / 2, y - (graphics.guiHeight() - 68), 0F);
+        messageLayer.render(graphics, messageTime);
+        graphics.pose().popPose();
+        gui.leftHeight = before;
+    }
+
+    /** What is drawn over the hotbar now, in GUI pixels, so that messages keep clear of it. */
+    static void panel(int left, int top, int right, int bottom) {
+        panelLeft = left;
+        panelTop = top;
+        panelRight = right;
+        panelBottom = bottom;
     }
 
     private static final int[] NOTHING = {0, 0, 0, 0};
@@ -90,6 +131,7 @@ public final class WrightsHud {
         }
         if (WrightsInput.HOLD_MENU.isOpen()) {
             HoldMenuHud.draw(event.getGuiGraphics(), WrightsInput.HOLD_MENU);
+            messageLayer = null;
             return;
         }
         if (StorageHud.draw(event.getGuiGraphics(), minecraft)) {

@@ -75,10 +75,18 @@ final class HoldMenuHud {
         } else if ((main == 0 || main == 4) && entries.size() <= 6) {
             draw.centered(WrightsHud.buildModesCrewLine(), 240, titleY + 18, 300, 0.8F, HoloStyle.MUTED);
         }
+        if (said == null || Util.getMillis() - saidAt >= SAID_MILLIS) {
+            WrightsHud.message(graphics, 240, titleY + messageDown(entries.size()));
+        }
         hints(draw, rows(menu.level(), WrightsInput.optionsClick(), menu.act(WrightsInput::hasSettings)), menu.level());
         recentList(draw, recent);
         graphics.pose().popPose();
         graphics.flush();
+    }
+
+    /** How far under the title the middle of the game's own message goes: under the crew line, which two rows of platforms leave out. */
+    static int messageDown(int entries) {
+        return entries > 6 ? 22 : 33;
     }
 
     /** Dims the screen, and sets the canvas up. The caller pops the pose. */
@@ -137,6 +145,7 @@ final class HoldMenuHud {
         draw.controller(layout.controller());
         draw.centered(recent.get(marked).name(), 240, 16, 440, 2F, HoloStyle.TEXT);
         draw.centered(Component.translatable("hud.wrights.recent_let_go"), 240, 34, 300, 1F, HoloStyle.LIGHT_CYAN);
+        WrightsHud.message(graphics, 240, 51);
         hints(draw, recentRows(), 0);
         graphics.pose().popPose();
         graphics.flush();
