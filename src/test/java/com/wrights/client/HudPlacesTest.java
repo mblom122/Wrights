@@ -101,4 +101,12 @@ class HudPlacesTest {
             }
         }
     }
+
+    @Test
+    void helpThePlayerHasMovedIsLiftedOffTheHearts() {
+        assertEquals(240 - HudAnchor.HOTBAR_CLEARANCE - 70, HudAnchor.overBars(10, 155, 300, 70, 320, 240), "five lines near the bottom");
+        assertEquals(100, HudAnchor.overBars(10, 100, 300, 70, 320, 240), "clear of the bars already");
+        assertEquals(170, HudAnchor.overBars(2, 170, 60, 60, 320, 240), "beside the hotbar");
+        assertEquals(200, HudAnchor.overBars(10, 200, 300, 14, 320, 240), "put on the bars on purpose");
+    }
 }

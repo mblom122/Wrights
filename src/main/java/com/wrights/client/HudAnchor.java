@@ -152,6 +152,16 @@ public final class HudAnchor {
         return new int[] {x, Math.max(2, y)};
     }
 
+    /**
+     * Where a panel starts that the player has put somewhere by hand. With many lines it grows down over the hearts and the
+     * hotbar, so it is lifted off them. One with its middle in the bars was meant to be there.
+     */
+    static int overBars(int x, int y, int width, int height, int screenW, int screenH) {
+        int bars = screenH - HOTBAR_CLEARANCE;
+        boolean across = x < hotbarRight(screenW) && x + width > hotbarLeft(screenW);
+        return across && y + height > bars && y + height / 2 < bars ? Math.max(2, bars - height) : y;
+    }
+
     /** How small a box over the bars is drawn, so that it stays beside what stands in the middle of the screen. */
     static float besideMiddle(int screen, int width) {
         return Mth.clamp((screen / 2 - 84) / (float) width, 0.5F, 1F);

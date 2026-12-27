@@ -41,7 +41,8 @@
   - Example: Request on the top and one side of a furnace asks for ore and coal. Dump on it carries the iron from the bottom to your storage. It works the same with machines from other mods.
   - Chests still have one tag for the whole chest. Tags from before work as they did.
   - Network version 40: the server and every player need this version.
-- The game's short messages, such as "Request tag on top", no longer stand on the row of roles or in the Shift menu. They stand over the row, and under the title of the menu.
+- The game's short messages, such as "Request tag on top", no longer stand on the row of roles or in the Shift menu. They stand over the row, and beside the title of the menu.
+- Help text you have moved low on the screen yourself no longer covers the hearts and the hotbar when it has many lines.
 - **The wheel no longer scrolls roles on a Dump Chest or another special chest.** Its role is built in, so only that role is shown.
 - **Open a port from the menu.** Pick a port under Ports, in the list or on the map, and press **Open this port**. Its whole screen opens, also for the Personal Wrightport you carry. The button is grey, and says why, when the port is too far away or in another dimension. The screen closes when the port is broken or you go too far away.
 - **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.

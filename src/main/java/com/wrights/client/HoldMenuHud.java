@@ -145,7 +145,8 @@ final class HoldMenuHud {
         draw.controller(layout.controller());
         draw.centered(recent.get(marked).name(), 240, 16, 440, 2F, HoloStyle.TEXT);
         draw.centered(Component.translatable("hud.wrights.recent_let_go"), 240, 34, 300, 1F, HoloStyle.LIGHT_CYAN);
-        WrightsHud.message(graphics, 240, 51);
+        // Over the title: under it the marked tool stands too high.
+        WrightsHud.message(graphics, 240, 9);
         hints(draw, recentRows(), 0);
         graphics.pose().popPose();
         graphics.flush();

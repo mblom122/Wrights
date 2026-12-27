@@ -363,7 +363,7 @@ public final class WrightsHud {
         int stackWidth = Math.max(taskWidth, Math.max(detailWidth, 1));
         int stackHeight = taskH + (detailHeight == 0 ? 0 : 4 + detailHeight);
         int stackX = HudAnchor.hintX(graphics.guiWidth(), stackWidth);
-        int stackY = HudAnchor.hintY(graphics.guiHeight(), stackHeight);
+        int stackY = HudAnchor.overBars(stackX, HudAnchor.hintY(graphics.guiHeight(), stackHeight), stackWidth, stackHeight, graphics.guiWidth(), graphics.guiHeight());
         int center = stackX + stackWidth / 2;
         int taskX = center - taskWidth / 2;
         // Near the bottom (default), keep the mode title closest to the hotbar and stack help above.
