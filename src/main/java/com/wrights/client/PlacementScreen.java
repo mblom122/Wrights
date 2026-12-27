@@ -501,6 +501,7 @@ public class PlacementScreen extends WrightsScaledScreen implements JeiPreview {
             return;
         }
         PacketDistributor.sendToServer(new BlueprintPayloads.SaveSession(
+                "",
                 WrightsClientConfig.PLACE_FLUIDS.get(),
                 WrightsClientConfig.VOID_BLOCKS.get(),
                 WrightsClientConfig.VOID_FLUIDS.get(),

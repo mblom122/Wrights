@@ -142,6 +142,9 @@ public final class WrightsInput {
         if (!held) {
             WrightsClientState.bridgeActive = false;
             MineTool.stop();
+            if (minecraft.screen instanceof BlueprintEditScreen editor && editor.forCopy()) {
+                editor.onClose();
+            }
             WrightsClientState.noteUnequipped();
             // World placement/capture UIs need the tool; the main menu and library edit do not.
             if (minecraft.screen instanceof BlueprintAdjustScreen
@@ -753,7 +756,8 @@ public final class WrightsInput {
         if (!com.wrights.WrightsConfig.allowCapture()) {
             minecraft.player.displayClientMessage(Component.translatable("message.wrights.feature_off"), true);
         } else if (!BuildModes.refuse(com.wrights.research.ResearchNode.BLUEPRINTS)) {
-            minecraft.setScreen(new CopySaveScreen());
+            // The server answers with the editor open.
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.wrights.network.BlueprintPayloads.BeginEdit(WrightsClientState.buildId));
         }
     }
 

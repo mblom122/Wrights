@@ -439,7 +439,7 @@ public final class BlueprintActions {
 
     /**
      * Copies the box and goes on to paste, without a page in between. The copy is held, and is no blueprint until
-     * {@link #keepCopy}.
+     * {@link #saveSession}.
      *
      * @param keepBox whether the box stays when there is nothing in it (Move needs it). Else corner 1 stays.
      */
@@ -541,14 +541,7 @@ public final class BlueprintActions {
         BlueprintNetwork.syncCapture(player);
     }
 
-    /** Saves the copy in hand as a blueprint with this name, or its own when that is empty. It stays in hand. */
-    public static void keepCopy(ServerPlayer player, String name) {
-        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
-        if (session.draft() != null) {
-            keepCopy(player, name.isBlank() ? session.draft() : session.draft().withName(cleanName(name)));
-        }
-    }
-
+    /** Saves the copy in hand as a blueprint. It stays in hand. */
     private static void keepCopy(ServerPlayer player, Schematic copy) {
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         if (!requireTool(player) || WrightsConfig.refuse(player, WrightsConfig.allowCapture())
@@ -844,8 +837,10 @@ public final class BlueprintActions {
         }
     }
 
+    /** Opens the editor for a blueprint, or for the copy in hand before it is one. */
     public static void beginEdit(ServerPlayer player, java.util.UUID id) {
-        if (WrightsConfig.refuse(player, WrightsConfig.allowEdit()) || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
+        // The editor is also where a copy gets its name and is saved, which goes without the right to change blueprints.
+        if (WrightsConfig.refuse(player, holdsUnsavedCopy(player, id) ? WrightsConfig.allowCapture() : WrightsConfig.allowEdit()) || Research.refuse(player, ResearchNode.BLUEPRINTS)) {
             return;
         }
         Schematic schematic = editable(player, id, false);
@@ -858,6 +853,11 @@ public final class BlueprintActions {
             session.armEdit(schematic, drafting, drafting && session.draftDirty());
         }
         BlueprintNetwork.preview(player, schematic, drafting, true);
+    }
+
+    private static boolean holdsUnsavedCopy(ServerPlayer player, java.util.UUID id) {
+        BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
+        return session.copyInHand() && !session.copy().saved() && session.buildId().equals(id);
     }
 
     public static void finishEdit(ServerPlayer player, boolean keep) {
@@ -878,7 +878,14 @@ public final class BlueprintActions {
             if (wasDraft) {
                 session.setDraft(baseline);
                 session.setDraftDirty(baselineDirty);
-                BlueprintNetwork.preview(player, baseline, false, false);
+                if (holdsUnsavedCopy(player, baseline.id())) {
+                    session.setCopy(session.copy().with(baseline, false));
+                }
+                // The one in the world goes back too.
+                BlueprintNetwork.preview(player, baseline, true, false);
+                if (working == baseline) {
+                    return;
+                }
             } else {
                 refreshSaved(player, held(player, baseline.id()));
             }
@@ -1162,7 +1169,12 @@ public final class BlueprintActions {
                         ShapeSupply.parse(supplyOrder)));
     }
 
-    public static void saveSession(ServerPlayer player, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean placeNbt, boolean placeSettings, boolean placeAll) {
+    /**
+     * Saves what is in hand, with the choices for placing it.
+     *
+     * @param name for a copy that is not a blueprint yet; empty keeps the one it has
+     */
+    public static void saveSession(ServerPlayer player, String name, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean placeNbt, boolean placeSettings, boolean placeAll) {
         if (!requireTool(player)) {
             return;
         }
@@ -1177,7 +1189,8 @@ public final class BlueprintActions {
             return;
         }
         if (session.copyInHand() && !session.copy().saved()) {
-            keepCopy(player, draft.withStored(placeFluids, placeNbt, placeSettings, placeAll).withPaste(placeFluids, voidBlocks, voidFluids, voidNbt));
+            session.clearEdit();
+            keepCopy(player, (name.isBlank() ? draft : draft.withName(cleanName(name))).withStored(placeFluids, placeNbt, placeSettings, placeAll).withPaste(placeFluids, voidBlocks, voidFluids, voidNbt));
             return;
         }
         Schematic stored = held(player, session.buildId());

@@ -87,6 +87,10 @@ public final class WrightsGameTestsCopyPaste {
             BlueprintActions.quickCopy(player, true, true, false, false, false);
         }
 
+        void save(String name) {
+            BlueprintActions.saveSession(player, name, true, false, false, false, true, false, false);
+        }
+
         void copyBoth() {
             pick(A, CapturePick.CORNER);
             pick(B, CapturePick.SECOND);
@@ -294,8 +298,8 @@ public final class WrightsGameTestsCopyPaste {
         copier.copyBoth();
         helper.runAfterDelay(5, () -> {
             copier.copyInHand();
-            BlueprintActions.keepCopy(copier.player, "My tower");
-            BlueprintActions.keepCopy(copier.player, "My tower");
+            copier.save("My tower");
+            copier.save("My tower");
             copier.check(copier.blueprints().size() == 1, "Saved " + copier.blueprints().size() + " times");
             Schematic saved = copier.blueprints().get(0);
             copier.check(saved.blockCount() == 2 && saved.name().equals("My tower"), "Saved " + saved.name() + " with " + saved.blockCount());
@@ -306,6 +310,51 @@ public final class WrightsGameTestsCopyPaste {
                 BlueprintActions.copyBack(copier.player);
                 copier.corners(A, B, "After saving");
                 copier.check(copier.blueprints().size() == 1, "Going back took the blueprint");
+                copier.done();
+            });
+        });
+    }
+
+    /** The editor for a copy: Cancel gives it back as it was, also what is placed next. */
+    @GameTest(template = "test_empty")
+    public static void cancellingTheEditorKeepsTheCopyAsItWas(GameTestHelper helper) {
+        Copier copier = new Copier(helper);
+        copier.copyBoth();
+        helper.runAfterDelay(5, () -> {
+            Schematic before = copier.session().draft();
+            BlueprintActions.beginEdit(copier.player, before.id());
+            BlueprintActions.editCell(copier.player, before.id(), 0, 0, 0, 0, true);
+            copier.check(copier.session().draft().blockCount() == 1, "The editor took no block away");
+            BlueprintActions.finishEdit(copier.player, false);
+            copier.check(copier.session().draft() == before && copier.session().copy().schematic() == before, "The copy is changed");
+            copier.copyInHand();
+            copier.check(copier.blueprints().isEmpty(), "Cancel saved it");
+            copier.paste();
+            helper.runAfterDelay(20, () -> {
+                copier.pasted(Blocks.STONE, Blocks.GOLD_BLOCK);
+                copier.done();
+            });
+        });
+    }
+
+    /** What is changed in the editor is saved with the name, and is what is placed after. The next edit starts from there. */
+    @GameTest(template = "test_empty")
+    public static void theEditorSavesTheChangedCopyAndPlacingGoesOn(GameTestHelper helper) {
+        Copier copier = new Copier(helper);
+        copier.copyBoth();
+        helper.runAfterDelay(5, () -> {
+            UUID id = copier.session().buildId();
+            BlueprintActions.beginEdit(copier.player, id);
+            BlueprintActions.setAnchor(copier.player, id, 1, 0, 0);
+            copier.save("Changed tower");
+            copier.check(copier.blueprints().size() == 1, "Saved " + copier.blueprints().size() + " times");
+            Schematic saved = copier.blueprints().get(0);
+            copier.check(saved.name().equals("Changed tower") && saved.anchorX() == 1, "Saved " + saved.name() + " with its anchor at " + saved.anchorX());
+            copier.check(copier.session().editBaseline() == null, "The editor is still open for the server");
+            copier.copyInHand();
+            copier.paste();
+            helper.runAfterDelay(20, () -> {
+                copier.pasted(Blocks.STONE, Blocks.GOLD_BLOCK);
                 copier.done();
             });
         });
@@ -322,7 +371,7 @@ public final class WrightsGameTestsCopyPaste {
         helper.startSequence().thenExecuteAfter(5, () -> {
             UUID id = copier.session().buildId();
             String own = copier.session().draft().name();
-            BlueprintActions.keepCopy(copier.player, "  ");
+            copier.save("  ");
             copier.check(copier.blueprints().size() == 1 && !own.isBlank() && copier.blueprints().get(0).name().equals(own), "An empty name did not keep " + own);
             copier.check(id.equals(copier.session().buildId()), "The hologram is another one");
             first[0] = copier.blueprints().get(0).name();
@@ -330,7 +379,7 @@ public final class WrightsGameTestsCopyPaste {
             copier.copy();
         }).thenExecuteAfter(5, () -> {
             copier.copyInHand();
-            BlueprintActions.keepCopy(copier.player, first[0]);
+            copier.save(first[0]);
             copier.check(copier.blueprints().stream().map(Schematic::name).distinct().count() == 2, "Two blueprints have one name");
             copier.done();
         });

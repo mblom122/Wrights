@@ -93,7 +93,7 @@ public final class BlueprintNetwork {
         // 35: Storage has a page of its own: chests are sent with their label, counted for the front page, and the digital storage's items come in pages.
         // 36: Routes between chests, what goes on by itself paused and who does it, and a chest that waits because of that.
         // 37: Seven messages that no screen sent any more are gone.
-        // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on.
+        // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on; an unsaved copy is saved with a name from the editor.
         PayloadRegistrar registrar = event.registrar("39");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
@@ -111,7 +111,6 @@ public final class BlueprintNetwork {
         registrar.playToServer(BlueprintPayloads.CaptureCancel.TYPE, BlueprintPayloads.CaptureCancel.STREAM_CODEC, BlueprintNetwork::cancel);
         change(registrar, BlueprintPayloads.QuickCopy.TYPE, BlueprintPayloads.QuickCopy.STREAM_CODEC, BlueprintNetwork::quickCopy);
         registrar.playToServer(BlueprintPayloads.CopyBack.TYPE, BlueprintPayloads.CopyBack.STREAM_CODEC, BlueprintNetwork::copyBack);
-        change(registrar, BlueprintPayloads.KeepCopy.TYPE, BlueprintPayloads.KeepCopy.STREAM_CODEC, BlueprintNetwork::keepCopy);
         registrar.playToClient(BlueprintPayloads.CopyHeld.TYPE, BlueprintPayloads.CopyHeld.STREAM_CODEC, BlueprintNetwork::clientCopyHeld);
         registrar.playToServer(BlueprintPayloads.Resume.TYPE, BlueprintPayloads.Resume.STREAM_CODEC, BlueprintNetwork::resume);
         change(registrar, BlueprintPayloads.DeleteBlueprint.TYPE, BlueprintPayloads.DeleteBlueprint.STREAM_CODEC, BlueprintNetwork::delete);
@@ -441,11 +440,6 @@ public final class BlueprintNetwork {
         context.enqueueWork(() -> BlueprintActions.copyBack(player));
     }
 
-    private static void keepCopy(BlueprintPayloads.KeepCopy payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> BlueprintActions.keepCopy(player, payload.name()));
-    }
-
     public static void copyHeld(ServerPlayer player, com.wrights.blueprint.BlueprintSessions.Copy copy) {
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.CopyHeld(copy.schematic().id(), copy.saved()));
     }
@@ -659,7 +653,7 @@ public final class BlueprintNetwork {
 
     private static void saveSession(BlueprintPayloads.SaveSession payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> BlueprintActions.saveSession(player, payload.placeFluids(), payload.voidBlocks(), payload.voidFluids(), payload.voidNbt(), payload.placeNbt(), payload.placeSettings(), payload.placeAll()));
+        context.enqueueWork(() -> BlueprintActions.saveSession(player, payload.name(), payload.placeFluids(), payload.voidBlocks(), payload.voidFluids(), payload.voidNbt(), payload.placeNbt(), payload.placeSettings(), payload.placeAll()));
     }
 
     private static void control(BlueprintPayloads.JobControl payload, IPayloadContext context) {

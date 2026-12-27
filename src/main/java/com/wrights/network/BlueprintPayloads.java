@@ -309,18 +309,6 @@ public final class BlueprintPayloads {
         }
     }
 
-    /** Saves the copy in hand as a blueprint. An empty name keeps the one the copy has. */
-    public record KeepCopy(String name) implements CustomPacketPayload {
-        public static final Type<KeepCopy> TYPE = payloadType("keep_copy");
-        public static final StreamCodec<RegistryFriendlyByteBuf, KeepCopy> STREAM_CODEC = StreamCodec.composite(
-                net.minecraft.network.codec.ByteBufCodecs.stringUtf8(256), KeepCopy::name, KeepCopy::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     /** What is placed next is this copy, and whether it was saved as a blueprint. Sent before its preview. */
     public record CopyHeld(UUID id, boolean saved) implements CustomPacketPayload {
         public static final Type<CopyHeld> TYPE = payloadType("copy_held");
@@ -2229,10 +2217,12 @@ public final class BlueprintPayloads {
         }
     }
 
-    public record SaveSession(boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean placeNbt, boolean placeSettings, boolean placeAll) implements CustomPacketPayload {
+    /** @param name for a copy that is not a blueprint yet; empty keeps the one it has */
+    public record SaveSession(String name, boolean placeFluids, boolean voidBlocks, boolean voidFluids, boolean voidNbt, boolean placeNbt, boolean placeSettings, boolean placeAll) implements CustomPacketPayload {
         public static final Type<SaveSession> TYPE = payloadType("save_session");
         public static final StreamCodec<RegistryFriendlyByteBuf, SaveSession> STREAM_CODEC = StreamCodec.of(
                 (buf, value) -> {
+                    buf.writeUtf(value.name, 256);
                     buf.writeBoolean(value.placeFluids);
                     buf.writeBoolean(value.voidBlocks);
                     buf.writeBoolean(value.voidFluids);
@@ -2241,7 +2231,7 @@ public final class BlueprintPayloads {
                     buf.writeBoolean(value.placeSettings);
                     buf.writeBoolean(value.placeAll);
                 },
-                buf -> new SaveSession(buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
+                buf -> new SaveSession(buf.readUtf(256), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

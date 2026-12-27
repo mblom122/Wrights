@@ -1,5 +1,6 @@
 package com.wrights.client;
 
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -20,9 +21,10 @@ import com.wrights.client.DevShotSteps.Step;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.Wrightports;
 import com.wrights.item.ModItems;
+import com.wrights.network.BlueprintPayloads;
 import com.wrights.research.ResearchNode;
 
-/** The pictures of the Shift menu, the quick settings, the page that names a copy, and Ports nearby. */
+/** The pictures of the Shift menu, the quick settings, the editor for a copy, and Ports nearby. */
 final class DevShotStepsMenus {
     private DevShotStepsMenus() {
     }
@@ -63,8 +65,15 @@ final class DevShotStepsMenus {
             });
         }
         quick(steps, "copy_save", () -> {
-            WrightsClientState.buildName = "Copy 1";
-            Minecraft.getInstance().setScreen(new CopySaveScreen());
+            java.util.UUID id = java.util.UUID.randomUUID();
+            List<BlueprintPayloads.Bit> bits = new java.util.ArrayList<>();
+            for (int at = 0; at < 9; at++) {
+                bits.add(new BlueprintPayloads.Bit((short) (at % 3), (short) 0, (short) (at / 3), Block.getId(Blocks.OAK_PLANKS.defaultBlockState())));
+            }
+            WrightsClientState.markRestorePlacement();
+            WrightsClientState.applyCopyHeld(new BlueprintPayloads.CopyHeld(id, false));
+            WrightsClientState.applyPreview(new BlueprintPayloads.Preview(id, "Copy 1", 3, 1, 3, 9, false, false, bits, 1, 0, 1, true, true,
+                    true, false, false, false, true, false));
         });
         steps.put("ports_near", new Step((player, pos) -> {
             DevShotSteps.menuPlayer(player, pos);

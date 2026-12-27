@@ -3,7 +3,10 @@ package com.wrights.client;
 import java.util.List;
 import java.util.UUID;
 
+import org.lwjgl.glfw.GLFW;
+
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -44,9 +47,20 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
     private WrightsButton cancelButton;
     private Component helpTip;
     private boolean leaving;
+    /** Whether this is the copy in hand, which gets its name here and becomes a blueprint when it is saved. */
+    private final boolean copy = WrightsClientState.copyUnsaved() && WrightsClientState.buildId.equals(WrightsClientState.editId);
+    /** The choices for placing as they were, for Cancel. */
+    private final boolean fluidsBefore = WrightsClientConfig.PLACE_FLUIDS.get();
+    private final boolean nbtBefore = WrightsClientConfig.PLACE_NBT_BLOCKS.get();
+    private final boolean settingsBefore = WrightsClientConfig.PLACE_NBT_SETTINGS.get();
+    private final boolean allBefore = WrightsClientConfig.PLACE_NBT_ALL.get();
+    private String name = WrightsClientState.editName;
+    private EditBox nameBox;
     /** The layer picture gets the height that is left over, up to the width of the buttons under it. */
     private static final int MODEL_LEAST = 88;
     private static final int LEFT_W = 128;
+    /** What the name of a copy takes over the other settings. */
+    private static final int NAME_H = 32;
 
     public BlueprintEditScreen() {
         super(Component.translatable("screen.wrights.adjust_edit"));
@@ -67,7 +81,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         int extraRows = (WrightsClientState.showStoredSettings() ? 1 : 0) + (WrightsClientState.showStoredAll() ? 1 : 0);
         // Down to the line that asks for a layer number.
         int leftNeed = MODEL_LEAST + 230 + (map ? 18 : 0);
-        int rightNeed = 252 + extraRows * rowH;
+        int rightNeed = 252 + extraRows * rowH + (copy ? NAME_H : 0);
         fit(pad + LEFT_W + gap + controlsW + pad, Math.max(leftNeed, rightNeed), 0.6F);
         int modelSize = Mth.clamp(this.height - 16 - leftNeed + MODEL_LEAST, MODEL_LEAST, LEFT_W);
         int leftW = LEFT_W;
@@ -84,12 +98,29 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         controlsX = modelX + leftW + gap;
         column.place(this, this.font, modelX, modelY, modelSize, leftW, widget -> addRenderableWidget(widget), this::setFocused);
 
-        detailY = origin;
+        detailY = origin + (copy ? NAME_H : 0);
         rotateY = detailY + 28 + section;
         flipY = rotateY + rowH + section + 8;
         pasteY = flipY + rowH * 2 + section + 8;
         int inner = controlsW - side;
         int row = (inner - 4) / 2;
+        if (copy) {
+            boolean first = nameBox == null;
+            boolean typing = first || nameBox.isFocused();
+            nameBox = new HoloBox(this.font, controlsX + side, origin + 11, inner, 16, Component.translatable("screen.wrights.copy_save_name"));
+            nameBox.setMaxLength(48);
+            nameBox.setValue(name);
+            nameBox.setResponder(value -> name = value);
+            addRenderableWidget(nameBox);
+            if (typing) {
+                setInitialFocus(nameBox);
+            }
+            if (first) {
+                // Marked, so that it can be written over.
+                nameBox.moveCursorToEnd(false);
+                nameBox.setHighlightPos(0);
+            }
+        }
         addRenderableWidget(new WrightsButton(controlsX + side, rotateY, row, btnH, Component.translatable("screen.wrights.rotate_left"), button -> transform(BlueprintTransforms.Op.ROTATE_CCW)));
         addRenderableWidget(new WrightsButton(controlsX + side + row + 4, rotateY, row, btnH, Component.translatable("screen.wrights.rotate_right"), button -> transform(BlueprintTransforms.Op.ROTATE)));
         addRenderableWidget(new WrightsButton(controlsX + side, flipY, row, btnH, Component.translatable("screen.wrights.flip_horizontal"), button -> transform(BlueprintTransforms.Op.FLIP_X)));
@@ -145,10 +176,14 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         if (leaving || this.minecraft == null) {
             return;
         }
-        if (keep && !WrightsClientState.hasUnsavedBlueprintChanges(true)) {
+        if (keep && !copy && !WrightsClientState.hasUnsavedBlueprintChanges(true)) {
             keep = false;
         }
         leaving = true;
+        if (copy) {
+            finishCopy(keep);
+            return;
+        }
         if (WrightsClientState.editId != null) {
             PacketDistributor.sendToServer(new BlueprintPayloads.FinishEdit(
                     keep,
@@ -158,6 +193,33 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
                     WrightsClientState.keepStoredAll()));
         }
         this.minecraft.setScreen(MainMenu.at("blueprints"));
+    }
+
+    boolean forCopy() {
+        return copy;
+    }
+
+    /** Back to placing the copy: as a blueprint, or as it was before this page. */
+    private void finishCopy(boolean keep) {
+        if (keep) {
+            PacketDistributor.sendToServer(new BlueprintPayloads.SaveSession(
+                    name,
+                    WrightsClientConfig.PLACE_FLUIDS.get(),
+                    WrightsClientConfig.VOID_BLOCKS.get(),
+                    WrightsClientConfig.VOID_FLUIDS.get(),
+                    WrightsClientConfig.VOID_NBT.get(),
+                    WrightsClientConfig.PLACE_NBT_BLOCKS.get(),
+                    WrightsClientState.keepStoredSettings(),
+                    WrightsClientState.keepStoredAll()));
+            WrightsClientState.markBlueprintClean(false);
+        } else {
+            WrightsClientConfig.setPlaceFluids(fluidsBefore);
+            WrightsClientConfig.setPlaceNbtBlocks(nbtBefore);
+            WrightsClientConfig.setPlaceNbtSettings(settingsBefore);
+            WrightsClientConfig.setPlaceNbtAll(allBefore);
+            PacketDistributor.sendToServer(new BlueprintPayloads.FinishEdit(false, false, false, false, false));
+        }
+        this.minecraft.setScreen(null);
     }
 
     public void refresh() {
@@ -196,9 +258,8 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
             cancelButton.setY(footY + pitch + 2);
         }
         if (saveButton != null) {
-            boolean dirty = WrightsClientState.hasUnsavedBlueprintChanges(true);
-            saveButton.active = dirty;
-            saveButton.setMessage(Component.translatable("screen.wrights.save_changes"));
+            saveButton.active = copy || WrightsClientState.hasUnsavedBlueprintChanges(true);
+            saveButton.setMessage(Component.translatable(copy ? "screen.wrights.save_copy" : "screen.wrights.save_changes"));
         }
         int contentBottom = Math.max(column.belowSelection() + 34, footY + pitch + 2 + footBtn + 8);
         contentH = contentBottom - (bodyTop - bodyScroll);
@@ -223,6 +284,9 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         int half = (controlsW - side) / 2;
         int sizeX = controlsX + side;
         int anchorX = controlsX + side + half;
+        if (copy) {
+            graphics.drawString(this.font, Component.translatable("screen.wrights.copy_save_name"), sizeX, detailY - NAME_H, WrightsUi.BLUE, false);
+        }
         graphics.drawString(this.font, Component.translatable("screen.wrights.size_label"), sizeX, detailY, WrightsUi.BLUE, false);
         graphics.drawString(this.font, Component.literal(WrightsClientState.editX + " × " + WrightsClientState.editY + " × " + WrightsClientState.editZ), sizeX, detailY + 12, WrightsUi.SIZE, false);
         graphics.drawString(this.font, Component.translatable("screen.wrights.anchor_section"), anchorX, detailY, WrightsUi.BLUE, false);
@@ -234,7 +298,7 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, flipY - 12, "screen.wrights.flip", "screen.wrights.flip_hint");
         drawHeaderHelp(graphics, mouseX, mouseY, labelX, pasteY - 12, "screen.wrights.paste_options", "screen.wrights.paste_options_hint");
         graphics.disableScissor();
-        Component title = WrightsClientState.editName == null || WrightsClientState.editName.isEmpty()
+        Component title = copy ? Component.translatable("screen.wrights.copy_save") : WrightsClientState.editName == null || WrightsClientState.editName.isEmpty()
                 ? Component.translatable("screen.wrights.adjust_edit")
                 : Component.literal(WrightsClientState.editName);
         WrightsUi.titlePlate(graphics, panelX, panelY, panelW, title);
@@ -258,6 +322,10 @@ public class BlueprintEditScreen extends WrightsScaledScreen implements JeiPrevi
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (column.keyPressed(keyCode)) {
+            return true;
+        }
+        if (nameBox != null && getFocused() == nameBox && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+            finish(true);
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

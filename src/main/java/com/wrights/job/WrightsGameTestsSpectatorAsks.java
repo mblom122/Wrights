@@ -310,7 +310,7 @@ public final class WrightsGameTestsSpectatorAsks {
         refused(helper, desk -> {
             BlueprintActions.beginBuild(desk.player(), desk.blueprint().id());
             BlueprintActions.transform(desk.player(), desk.blueprint().id(), BlueprintTransforms.Op.ROTATE.ordinal());
-        }, desk -> new BlueprintPayloads.SaveSession(false, false, false, false, false, false, false), Desk::edited);
+        }, desk -> new BlueprintPayloads.SaveSession("", false, false, false, false, false, false, false), Desk::edited);
     }
 
     @GameTest(template = "test_empty")
