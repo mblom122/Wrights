@@ -152,6 +152,17 @@ final class DevShotSteps {
         }
         STEPS.put("levels_queue", new Step((player, pos) -> levels(player, pos, 3, true), DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, true)));
         STEPS.put("levels_running", new Step((player, pos) -> levels(player, pos, 3, true), DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, false)));
+        for (String name : STEPS.keySet().stream().filter(name -> name.startsWith("levels_")).toList()) {
+            for (int scale = 2; scale <= 4; scale++) {
+                int size = scale;
+                Step plain = STEPS.get(name);
+                STEPS.put(name + "_scale" + scale, new Step(plain.setup(), () -> {
+                    net.minecraft.client.Minecraft.getInstance().options.guiScale().set(size);
+                    net.minecraft.client.Minecraft.getInstance().resizeDisplay();
+                    plain.open().run();
+                }, plain.after()));
+            }
+        }
         // Labs of a player who pays for the power, as in Survival. The number is how many FE the lab has.
         for (int energy : new int[] {143_000, 0}) {
             String name = energy > 0 ? "lab_power" : "lab_power_none";
