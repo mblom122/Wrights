@@ -48,17 +48,17 @@ class HelpLineClicksTest {
         takes("CarryTool.click", "carry_explain", "carry_drop_explain");
         takes("MineTool.click", "mine_bind_aim", "mine_ores_scan");
         takes("WrightsClientState.finishPortChest", "port_chest");
-        takes("WrightsClientState.finishPortChest RouteAim.click", "route_aim_from", "route_aim_to");
+        takes("WrightsClientState.finishPortChest RouteAim.click", "route_aim_from", "route_aim_to", "route_aim_add", "route_aim_drop", "route_aim_side_only", "route_aim_side_more",
+                "route_aim_side_less");
+        takes("ToolClicks.letGo RouteAim.back", "route_aim_done");
         takes("WrightsInput.setShapeWorldAnchor", "need_shape_anchor");
         takes("WrightsInput.useMirrorClick", "need_mirror_anchor");
         takes("WrightsInput.onHoldMenuClick WrightsInput.openSettings", "keys_shift_use");
         takes("ToolClicks.letGo", "keys_attack");
         takes("HarvestZone.back", "back_corner", "back_corner_one", "back_corner_two");
         takes("StorageTool.use", "storage_explain", "storage_hint_tag", "storage_hint_tag_machine", "storage_hint_open", "storage_hint_pick",
-                "storage_hint_fixed", "storage_hint_fixed_settings");
-        takes("StorageTool.use StorageTool.click", "storage_hint_change", "storage_hint_open_remove", "storage_hint_settings", "storage_remove_warn");
-        takes("StorageTool.use", "side_hint_new", "side_hint_more", "side_hint_settings");
-        takes("StorageTool.click StorageTool.back", "side_hint_less", "side_hint_remove");
+                "storage_hint_change", "storage_hint_settings", "side_hint_new", "side_hint_more");
+        takes("StorageTool.click StorageTool.back", "side_hint_less", "storage_hint_remove", "storage_remove_warn");
         takes("StorageTool.shiftAim StorageTool.openSettings", "storage_filter_hint", "storage_key_settings");
         takes("WrightsInput.onHoldMenuClick", "hold_key_right_click", "hold_key_left_click");
         for (ToolClicks.Back back : ToolClicks.Back.values()) {

@@ -3,6 +3,7 @@ package com.wrights.client;
 import javax.annotation.Nullable;
 
 import com.wrights.logistics.ChestRole;
+import com.wrights.logistics.SideClicks;
 
 /**
  * What a click with the Storage task does on the container the player looks at. One rule, as for every tool: a
@@ -18,8 +19,22 @@ final class StorageClicks {
         CHANGE,
         /** Opens the container as without the tool. */
         OPEN,
-        /** Opens the quick settings of the tag. */
+        /** Opens the settings of the tag. */
         SETTINGS,
+        /** Makes a tag for the side looked at. */
+        SIDE_NEW,
+        /** Gives the tag of the picked role this side too. */
+        SIDE_MORE,
+        /** Takes one side off a tag that has more. */
+        SIDE_LESS,
+        /** Says that the block has as many tags as it can have. */
+        SIDE_FULL,
+        /** Says that Storage is for a whole block, and this one has tags for its sides. */
+        WHOLE_ONLY,
+        /** Says that wrights cannot feed this block. */
+        NOT_MACHINE,
+        /** Says which research the Machine role needs. */
+        NEEDS_MACHINES,
         /** Takes the tag away. */
         REMOVE,
         /** Says that one more left-click takes the tag and its rules away. */
@@ -49,10 +64,93 @@ final class StorageClicks {
     record Aim(@Nullable ChestRole tagged, @Nullable ChestRole fixed, boolean opens, boolean set) {
     }
 
+    /**
+     * All a click goes by: the container looked at, and what is known of its sides.
+     *
+     * @param side     the side looked at, or null for a container that is the same all round
+     * @param machine  whether the block can be a machine
+     * @param brews    a brewing stand, which is told of in words of its own
+     * @param machines whether the player has researched the Machine role
+     */
+    record Spot(Aim aim, @Nullable StorageSides.Aim side, boolean machine, boolean brews, boolean machines) {
+    }
+
+    /**
+     * What each button does now. The clicks do this and the hint says this, so the two cannot differ.
+     *
+     * @param useSide  the tag and the sides the right button is about, or null when it is about the whole block
+     * @param backSide the same for the left button
+     */
+    record Plan(Do use, @Nullable SideClicks.Step useSide, Do back, @Nullable SideClicks.Step backSide) {
+    }
+
     private StorageClicks() {
     }
 
-    static Do use(Pick pick, Aim aim) {
+    static Plan plan(Pick pick, Spot spot) {
+        StorageSides.Aim side = spot.side();
+        SideClicks.Step use = side == null ? null : side.use(pick.role());
+        SideClicks.Step back = side == null || side.tags().isEmpty() ? null : side.attack(pick.role());
+        return new Plan(use(pick, spot, use), use, back(spot, back), back);
+    }
+
+    private static Do use(Pick pick, Spot spot, @Nullable SideClicks.Step step) {
+        if (step != null) {
+            return step.what() == SideClicks.Do.HAS ? Do.SETTINGS
+                    // The server asks for the research before anything else.
+                    : pick.role() == ChestRole.MACHINE && !spot.machines() ? Do.NEEDS_MACHINES
+                    : step.what() == SideClicks.Do.MORE ? Do.SIDE_MORE : step.what() == SideClicks.Do.FULL ? Do.SIDE_FULL : Do.SIDE_NEW;
+        }
+        if (spot.side() != null && spot.side().several() && pick.role() != null) {
+            return pick.role() == ChestRole.MACHINE ? Do.NOT_MACHINE : Do.WHOLE_ONLY;
+        }
+        Do next = use(pick, spot.aim());
+        if (next != Do.TAG && next != Do.CHANGE || spot.aim().fixed() != null) {
+            return next;
+        }
+        if (pick.role() == ChestRole.MACHINE && !spot.machine()) {
+            return Do.NOT_MACHINE;
+        }
+        return pick.role() == ChestRole.MACHINE && !spot.machines() ? Do.NEEDS_MACHINES : next;
+    }
+
+    private static Do back(Spot spot, @Nullable SideClicks.Step step) {
+        return step == null ? attack(spot.aim(), true) : switch (step.what()) {
+            case LESS -> Do.SIDE_LESS;
+            case REMOVE -> Do.REMOVE;
+            default -> Do.NOTHING;
+        };
+    }
+
+    /** The line of the hint that says what the right button does, or why it does nothing. */
+    static String useKey(Pick pick, Spot spot, Plan plan) {
+        return switch (plan.use()) {
+            case TAG -> pick.role() == ChestRole.MACHINE && spot.aim().fixed() == null ? "hud.wrights.storage_hint_tag_machine" : "hud.wrights.storage_hint_tag";
+            case CHANGE -> "hud.wrights.storage_hint_change";
+            case OPEN -> "hud.wrights.storage_hint_open";
+            case SETTINGS -> "hud.wrights.storage_hint_settings";
+            case SIDE_NEW -> "hud.wrights.side_hint_new";
+            case SIDE_MORE -> "hud.wrights.side_hint_more";
+            case SIDE_FULL -> "commands.wrights.storage.too_many_tags";
+            case WHOLE_ONLY -> "hud.wrights.side_hint_storage";
+            case NOT_MACHINE -> spot.brews() ? "hud.wrights.storage_hint_not_machine_brewing" : "hud.wrights.storage_hint_not_machine";
+            case NEEDS_MACHINES -> "message.wrights.research_needed";
+            default -> "hud.wrights.storage_hint_pick";
+        };
+    }
+
+    /** The line that says what the left button does, or null when it does nothing. */
+    @Nullable
+    static String backKey(Plan plan) {
+        return switch (plan.back()) {
+            case REMOVE -> "hud.wrights.storage_hint_remove";
+            case SIDE_LESS -> "hud.wrights.side_hint_less";
+            default -> null;
+        };
+    }
+
+    /** What a right-click does to the whole container: the settings of a tag, the contents of a chest of the mod's own or of one without a tag. */
+    private static Do use(Pick pick, Aim aim) {
         if (aim.fixed() != null) {
             // One of the mod's own chests: its role cannot change, so there is nothing to set but a lost tag.
             if (aim.tagged() == null) {
@@ -60,16 +158,10 @@ final class StorageClicks {
             }
             return aim.opens() ? Do.OPEN : Do.SETTINGS;
         }
-        if (pick.role() == null) {
-            return aim.opens() ? Do.OPEN : aim.tagged() != null ? Do.SETTINGS : Do.NOTHING;
-        }
         if (aim.tagged() == null) {
-            return Do.TAG;
+            return pick.role() != null ? Do.TAG : aim.opens() ? Do.OPEN : Do.NOTHING;
         }
-        if (aim.tagged() != pick.role()) {
-            return Do.CHANGE;
-        }
-        return aim.opens() ? Do.OPEN : Do.SETTINGS;
+        return pick.role() == null || aim.tagged() == pick.role() ? Do.SETTINGS : Do.CHANGE;
     }
 
     /**
@@ -141,34 +233,5 @@ final class StorageClicks {
             return Do.FIXED;
         }
         return aim.set() && !warned ? Do.WARN : Do.REMOVE;
-    }
-
-    /**
-     * The line that names the buttons, with the Machine role picked: on a block that is no machine it says so, since
-     * a right-click there sets nothing, and on one that is it does not call the block a chest.
-     *
-     * @param machine whether the block looked at can be a machine
-     */
-    static String hint(Pick pick, Aim aim, boolean machine) {
-        Do next = use(pick, aim);
-        if (pick.role() == ChestRole.MACHINE && aim.fixed() == null && (next == Do.TAG || next == Do.CHANGE)) {
-            return !machine ? "hud.wrights.storage_hint_not_machine" : next == Do.TAG ? "hud.wrights.storage_hint_tag_machine" : "hud.wrights.storage_hint_change";
-        }
-        return hint(pick, aim);
-    }
-
-    /** The language key of the line that names the buttons for this state. Its one argument, where it has one, is the role or the chest. */
-    static String hint(Pick pick, Aim aim) {
-        boolean remove = attack(aim, true) == Do.REMOVE;
-        if (aim.fixed() != null && aim.tagged() != null) {
-            return use(pick, aim) == Do.SETTINGS ? "hud.wrights.storage_hint_fixed_settings" : "hud.wrights.storage_hint_fixed";
-        }
-        return switch (use(pick, aim)) {
-            case TAG -> "hud.wrights.storage_hint_tag";
-            case CHANGE -> "hud.wrights.storage_hint_change";
-            case OPEN -> remove ? "hud.wrights.storage_hint_open_remove" : "hud.wrights.storage_hint_open";
-            case SETTINGS -> "hud.wrights.storage_hint_settings";
-            default -> "hud.wrights.storage_hint_pick";
-        };
     }
 }

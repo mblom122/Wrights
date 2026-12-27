@@ -636,7 +636,7 @@ public final class WrightsInput {
             event.setCanceled(true);
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
-            if (SelectionRenderer.isSupplyContainer(event.getLevel(), event.getPos())) {
+            if (RouteAim.active() || SelectionRenderer.isSupplyContainer(event.getLevel(), event.getPos())) {
                 WrightsClientState.finishPortChest(event.getPos());
             } else {
                 event.getEntity().displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.supply_not_container"), true);
@@ -674,9 +674,11 @@ public final class WrightsInput {
                 return;
             }
             event.setCanceled(true);
+            // The other hand does not click as well, and a button that is held down does not go on to the next thing.
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
-            boundThisClick = true;
+            boundThisClick = swallowUse = true;
             if (menuChord(event.getEntity())) {
                 openToolMenu();
             }

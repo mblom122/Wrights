@@ -184,6 +184,13 @@ public class ControllerItem extends Item {
             event.setUseItem(TriState.FALSE);
             return;
         }
+        // A plain right-click opens a chest or other block that holds items, as with any item in hand.
+        // Sneaking, the click is the controller's. A click that a tool wants for itself never gets here: see ControllerClicks.
+        if (!event.getEntity().isShiftKeyDown() && opens(event.getLevel(), event.getPos())) {
+            event.setUseBlock(TriState.TRUE);
+            event.setUseItem(TriState.FALSE);
+            return;
+        }
         if (event.getEntity() instanceof ServerPlayer player && BlueprintSessions.suppressController(player)) {
             event.setUseBlock(TriState.FALSE);
             event.setUseItem(TriState.FALSE);
@@ -191,13 +198,6 @@ public class ControllerItem extends Item {
         }
         if (event.getLevel().isClientSide() && BlueprintClientFlags.suppressController) {
             event.setUseBlock(TriState.FALSE);
-            event.setUseItem(TriState.FALSE);
-            return;
-        }
-        // A plain right-click opens a chest or other block that holds items, as with any item in hand.
-        // Sneaking, the click is the controller's.
-        if (!event.getEntity().isShiftKeyDown() && opens(event.getLevel(), event.getPos())) {
-            event.setUseBlock(TriState.TRUE);
             event.setUseItem(TriState.FALSE);
             return;
         }

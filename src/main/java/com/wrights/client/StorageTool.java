@@ -153,9 +153,6 @@ public final class StorageTool {
     /** The server's list of this player's tagged chests near them. */
     public static void hear(List<StoragePayloads.TagView> heard) {
         tags = List.copyOf(heard);
-        if (Minecraft.getInstance().screen instanceof StorageTweakScreen screen) {
-            screen.heard();
-        }
     }
 
     /**
@@ -215,10 +212,15 @@ public final class StorageTool {
         return level.getBlockEntity(pos) != null && java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(side -> com.wrights.logistics.MachineAccess.open(level, pos, side));
     }
 
+    /** A Wrightport or a Research Lab: a click opens its own screen whatever tool is out, so it cannot be tagged with one. */
+    private static boolean ownScreen(Level level, BlockPos pos) {
+        return com.wrights.block.WrightportBlock.isPort(level, pos) || level.getBlockState(pos).getBlock() instanceof com.wrights.block.ResearchLabBlock;
+    }
+
     /** The chest the player looks at while the task is on, or null. */
     @Nullable
     static BlockPos aimed(Minecraft minecraft) {
-        if (!active() || minecraft.level == null || minecraft.screen != null
+        if (!active() || minecraft.level == null || minecraft.screen != null || minecraft.hitResult instanceof BlockHitResult own && ownScreen(minecraft.level, own.getBlockPos())
                 || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
                 || !holdsItems(minecraft.level, hit.getBlockPos())) {
             return null;
@@ -270,6 +272,13 @@ public final class StorageTool {
     static StorageClicks.Aim aim(Level level, BlockPos pos) {
         StoragePayloads.TagView tag = tagAt(pos);
         return new StorageClicks.Aim(tag == null ? null : tag.role(), fixedRole(level, pos), com.wrights.item.ControllerItem.opens(level, pos), tag != null && carriesSettings(tag));
+    }
+
+    /** The container at a block, and the side of it that is looked at, as the click rules see them. */
+    static StorageClicks.Spot spot(Minecraft minecraft, BlockPos pos) {
+        Level level = minecraft.level;
+        return new StorageClicks.Spot(aim(level, pos), fixedRole(level, pos) != null ? null : StorageSides.aim(minecraft, pos), machine(level, pos),
+                com.wrights.logistics.MachineAccess.brews(level, pos), BuildModes.known(com.wrights.logistics.StorageEdits.MACHINES));
     }
 
     /**
@@ -369,43 +378,31 @@ public final class StorageTool {
         if (minecraft.level == null || minecraft.player == null) {
             return true;
         }
+        if (ownScreen(minecraft.level, pos)) {
+            return false;
+        }
         if (!holdsItems(minecraft.level, pos)) {
             say(minecraft, Component.translatable("commands.wrights.storage.not_storage"));
             return true;
         }
-        StorageSides.Aim side = fixedRole(minecraft.level, pos) != null ? null : StorageSides.aim(minecraft, pos);
-        if (pos.equals(askedAt) && (side == null ? null : side.face()) == askedFace && net.minecraft.Util.getMillis() - askedWhen < REPEAT_MILLIS) {
-            // The button is still down from the click that set the tag: it does not go on to open the chest.
-            askedWhen = net.minecraft.Util.getMillis();
-            return true;
-        }
-        StorageClicks.Aim aim = aim(minecraft.level, pos);
+        StorageClicks.Spot spot = spot(minecraft, pos);
         StorageClicks.Pick pick = pick();
-        com.wrights.logistics.SideClicks.Step step = side == null ? null : side.use(pick.role());
-        if (step != null || side != null && side.several()) {
-            if (step == null && pick.role() != null) {
-                say(minecraft, Component.translatable(pick.role() == ChestRole.STORAGE ? "commands.wrights.storage.has_sides" : "commands.wrights.storage.not_machine"));
-                return true;
-            }
-            if (step == null || step.what() == com.wrights.logistics.SideClicks.Do.HAS) {
-                if (aim.opens()) {
-                    return false;
-                }
-                settings(pos);
-                return true;
-            }
-            asked(pos, side.face());
-            PacketDistributor.sendToServer(StoragePayloads.SideEdit.click(pos, pick.role(), side.face()));
-            return true;
-        }
-        switch (StorageClicks.use(pick, aim)) {
+        StorageClicks.Plan plan = StorageClicks.plan(pick, spot);
+        switch (plan.use()) {
             case OPEN -> {
                 return false;
             }
-            case TAG, CHANGE -> ask(pos, StorageClicks.sets(pick, aim));
-            case SETTINGS -> settings(pos);
-            default -> {
+            case TAG, CHANGE -> ask(pos, StorageClicks.sets(pick, spot.aim()));
+            case SIDE_NEW, SIDE_MORE -> {
+                asked(pos, spot.side().face());
+                PacketDistributor.sendToServer(StoragePayloads.SideEdit.click(pos, pick.role(), spot.side().face()));
             }
+            case SETTINGS -> {
+                UiSounds.play(ModSounds.UI_CLICK);
+                settings(pos);
+            }
+            // The line on the screen says why nothing happens; a click says it again where the player looks.
+            default -> say(minecraft, StorageHud.hints(minecraft.level, pos, pick, spot).get(0));
         }
         return true;
     }
@@ -413,7 +410,7 @@ public final class StorageTool {
     /** Opens the settings of the container at a block. Without a tag they offer the roles, and picking one tags it. */
     static void settings(BlockPos pos) {
         StoragePayloads.TagView tag = tagAt(pos);
-        Minecraft.getInstance().setScreen(new StorageTweakScreen(tag != null ? tag.pos() : pos));
+        Minecraft.getInstance().setScreen(TagPage.screen(tag != null ? tag.pos() : pos));
     }
 
     /**

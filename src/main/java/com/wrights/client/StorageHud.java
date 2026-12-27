@@ -82,18 +82,16 @@ final class StorageHud {
         ChestRole fixed = StorageTool.fixedRole(minecraft.level, pos);
         Component block = minecraft.level.getBlockState(pos).getBlock().getName();
         StorageClicks.Pick pick = StorageTool.pick();
-        StorageClicks.Aim aim = StorageTool.aim(minecraft.level, pos);
         // What wrights do with a chest of the picked role, in one sentence, over what the buttons do now.
         Component tip = pick.role() == null ? null : Component.translatable("hud.wrights.storage_role_tip_" + pick.role().id());
-        boolean machine = StorageTool.machine(minecraft.level, pos);
         // On a block with sides a click is for the side looked at, and the lines say which.
-        StorageSides.Aim side = fixed != null ? null : StorageSides.aim(minecraft, pos);
-        java.util.List<Component> hints = side == null ? null : StorageSides.hints(minecraft.level, side, pick, aim.opens());
-        if (side != null && side.use(pick.role()) != null) {
+        StorageClicks.Spot spot = StorageTool.spot(minecraft, pos);
+        boolean machine = spot.machine();
+        if (spot.side() != null && spot.side().use(pick.role()) != null) {
             tip = Component.translatable("hud.wrights.side_tip_" + pick.role().id());
         }
         head(draw, middle, places.head(), block, tag, fixed != null, fixed != null ? Component.translatable("hud.wrights.storage_role_tip_" + fixed.id()) : tip,
-                hints != null ? hints : lines(hint(pick, aim, block, machine, com.wrights.logistics.MachineAccess.brews(minecraft.level, pos))));
+                hints(minecraft.level, pos, pick, spot));
         // One of the mod's own chests shows its one role: there is nothing to scroll to.
         ChestRole[] roles = fixed != null ? new ChestRole[] {fixed} : StorageTool.ROLES;
         for (int i = 0; i < roles.length; i++) {
@@ -153,25 +151,22 @@ final class StorageHud {
         }
     }
 
-    /** What the right button does, and under it what the left one does. */
-    private static java.util.List<Component> lines(Component hint) {
-        return java.util.Arrays.stream(hint.getString().split("\n")).<Component>map(Component::literal).toList();
-    }
-
-    /** The line that names the buttons for what is picked and looked at. */
-    static Component hint(StorageClicks.Pick pick, StorageClicks.Aim aim, Component block, boolean machine, boolean brewing) {
-        String key = StorageClicks.hint(pick, aim, machine);
-        if (key.equals("hud.wrights.storage_hint_not_machine") && brewing) {
-            return Component.translatable("hud.wrights.storage_hint_not_machine_brewing");
+    /** What the right button does here, and under it what the left one does: see {@link StorageClicks#plan}. */
+    static java.util.List<Component> hints(net.minecraft.world.level.Level level, BlockPos pos, StorageClicks.Pick pick, StorageClicks.Spot spot) {
+        StorageClicks.Plan plan = StorageClicks.plan(pick, spot);
+        String key = StorageClicks.useKey(pick, spot, plan);
+        java.util.List<Component> lines = new java.util.ArrayList<>();
+        lines.add(switch (plan.use()) {
+            case TAG, CHANGE -> Component.translatable(key, Component.translatable(StorageTool.nameKey(StorageClicks.sets(pick, spot.aim()))));
+            case SIDE_NEW, SIDE_MORE -> Component.translatable(key, Component.translatable(StorageTool.nameKey(pick.role())), StorageSides.names(level, pos, plan.useSide().sides()));
+            case NEEDS_MACHINES -> com.wrights.research.Research.needs(com.wrights.logistics.StorageEdits.MACHINES);
+            default -> Component.translatable(key);
+        });
+        String back = StorageClicks.backKey(plan);
+        if (back != null) {
+            lines.add(Component.translatable(back));
         }
-        if (aim.fixed() != null && aim.tagged() != null) {
-            return Component.translatable(key, block);
-        }
-        StorageClicks.Do next = StorageClicks.use(pick, aim);
-        if (next == StorageClicks.Do.TAG || next == StorageClicks.Do.CHANGE) {
-            return Component.translatable(key, Component.translatable(StorageTool.nameKey(StorageClicks.sets(pick, aim))));
-        }
-        return Component.translatable(key);
+        return lines;
     }
 
     /** The keys and what they do, in the corner where the Shift menu has them. */

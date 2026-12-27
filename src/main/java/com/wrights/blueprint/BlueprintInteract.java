@@ -22,6 +22,11 @@ public final class BlueprintInteract {
         if (!ControllerItem.isHeld(player) || com.wrights.block.WrightportBlock.isPort(event.getLevel(), event.getPos())) {
             return;
         }
+        if (!player.isShiftKeyDown() && ControllerItem.opens(event.getLevel(), event.getPos())) {
+            // Whether a chest opens is told by the click itself, see ControllerClicks: the server does not hear of every
+            // change of tool, and would keep chests shut after the Build tool was put away.
+            return;
+        }
         BlueprintSessions.BlueprintSession session = BlueprintSessions.get(player);
         if (session.mode() == BlueprintSessions.Mode.CAPTURE) {
             swallow(event);
