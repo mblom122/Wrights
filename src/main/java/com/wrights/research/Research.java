@@ -115,7 +115,7 @@ public final class Research {
 
     /** What a project is called. A chassis project has the name of its item, so the two never differ. */
     public static Component name(ResearchNode node) {
-        return node.group() == ResearchNode.Group.CHASSIS ? com.wrights.drone.PartSlot.CHASSIS.item(node.tier()).getDescription()
+        return node.group() == ResearchNode.Group.CHASSIS ? Component.translatable("item.wrights.chassis_mk" + node.tier())
                 : Component.translatable(node.nameKey());
     }
 

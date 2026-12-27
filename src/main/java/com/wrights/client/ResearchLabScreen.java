@@ -579,72 +579,25 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         draw.text(where(node), x + 40, card.y() + 33, room - 40, 0.85F, Ages.color(node.age()));
 
         Area button = cardButton();
-        float bottom = button.y() - 4;
+        Component price = menu.paysPower() ? LabPowerText.price(node) : null;
+        Component about = unknown ? needsFirst(node) : Research.about(node, rules.mask());
+        List<ResearchNode> opens = node.opens();
+        ProjectCard.Lab at = ProjectCard.lab(card, node.leveled(), look == Look.FOUND, price != null, AgePage.linesOf(draw, about, room), opens.size());
         if (look != Look.FOUND) {
             int cost = cost(node);
-            Component price = menu.paysPower() ? LabPowerText.price(node) : null;
             if (price != null) {
-                bottom -= 10;
-                draw.item(new ItemStack(ModBlocks.COAL_GENERATOR.get()), x + 5, bottom + 4, 10);
-                draw.text(price, x + 14, bottom, room - 14, 0.85F, HoloStyle.TEXT);
+                draw.item(new ItemStack(ModBlocks.COAL_GENERATOR.get()), x + 5, at.price() + 4, 10);
+                draw.text(price, x + 14, at.price(), room - 14, 0.85F, HoloStyle.TEXT);
             }
-            bottom -= 11;
             Component samples = look == Look.RUNNING && rules.waits() == Wait.NOTHING
                     ? text("next_sample", menu.points(node), cost, WrightsHud.clock(menu.secondsLeft()))
                     : text("samples_needed", menu.points(node), cost, Component.translatable(WrightTier.nameKey(node.age())));
-            draw.item(sampleFor(node), x + 5, bottom + 4, 12);
-            draw.text(samples, x + 14, bottom, room - 14, 0.85F, HoloStyle.TEXT);
+            draw.item(sampleFor(node), x + 5, at.samples() + 4, 12);
+            draw.text(samples, x + 14, at.samples(), room - 14, 0.85F, HoloStyle.TEXT);
         }
-        float top = card.y() + 46 + levels(draw, rules, node, x, card.y() + 45, room);
-        Component about = unknown ? needsFirst(node) : Research.about(node, rules.mask());
-        List<ResearchNode> opens = node.opens();
-        // On a small screen the words about it go before the pictures.
-        if (look == Look.FOUND && !opens.isEmpty()) {
-            int fit = Math.max(1, (int) ((bottom - top - 9 - 8 * Math.min(4, AgePage.linesOf(draw, about, room))) / 15));
-            int shown = Math.min(fit, opens.size());
-            bottom -= 9 + 15 * shown;
-            draw.text(text("then"), x, bottom, room, 0.75F, HoloStyle.MUTED);
-            for (int i = 0; i < shown; i++) {
-                float y = bottom + 9 + i * 15;
-                picture(draw, opens.get(i), x + 7, y + 6, 13, false, false);
-                draw.text(node.leveled() && opens.get(i).needsLevel(node) < node.levels() ? text("then_at", name(opens.get(i)), opens.get(i).needsLevel(node), node.levels()) : name(opens.get(i)), x + 18, y + 3, room - 18, 0.85F, opens.get(i).done(rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
-            }
-        } else if (!opens.isEmpty() && AgePage.linesOf(draw, about, room) * 8 <= bottom - 32 - top) {
-            bottom -= 30;
-            draw.text(text("then"), x, bottom, room, 0.75F, HoloStyle.MUTED);
-            for (int i = 0; i < Math.min(5, opens.size()); i++) {
-                ResearchNode next = opens.get(i);
-                float at = x + 9 + i * 24;
-                draw.framed(at - 9, bottom + 8, 19, 19, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
-                draw.graphics.flush();
-                if (known(next)) {
-                    picture(draw, next, at + 0.5F, bottom + 17.5F, 14, false, false);
-                } else {
-                    draw.centered(Component.literal("?"), at + 0.5F, bottom + 14, 14, 1F, HoloStyle.MUTED);
-                }
-                if (next.needsLevel(node) < node.levels()) {
-                    // Which of the levels opens it.
-                    draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 13, bottom + 14, room - i * 24 - 24, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
-                }
-            }
-        } else if (node.leveled() && !opens.isEmpty() && AgePage.linesOf(draw, about, room) * 8 <= bottom - 16 - top) {
-            // The bar for the levels takes the room of the pictures: the same on one line.
-            bottom -= 14;
-            Component then = text("then");
-            draw.text(then, x, bottom + 3, room, 0.75F, HoloStyle.MUTED);
-            float at = x + draw.font.width(then) * 0.75F + 11;
-            ResearchNode next = opens.getFirst();
-            draw.graphics.flush();
-            if (known(next)) {
-                picture(draw, next, at, bottom + 6, 12, false, false);
-            } else {
-                draw.centered(Component.literal("?"), at, bottom + 2, 14, 1F, HoloStyle.TEXT);
-            }
-            if (next.needsLevel(node) < node.levels()) {
-                draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 10, bottom + 3, x + room - at - 10, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
-            }
-        }
-        AgePage.lines(draw, about, x, top, room, (int) ((bottom - 2 - top) / 8));
+        levels(draw, rules, node, x, card.y() + 45, room);
+        AgePage.lines(draw, about, x, at.top(), room, at.lines());
+        opens(draw, node, opens, at, x, room);
 
         Act act = rules.act(node);
         if (rules.more(node)) {
@@ -669,6 +622,58 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         } else {
             draw.button(button.x(), button.y(), button.w(), button.h(), false, button.has(mouseX, mouseY));
             draw.centered(text(act == Act.STOP ? "stop_button" : "remove"), middle, button.y() + 6, button.w() - 10, 1F, HoloStyle.TEXT);
+        }
+    }
+
+    /** What the project opens, under the words about it. */
+    private void opens(HoloDraw draw, ResearchNode node, List<ResearchNode> opens, ProjectCard.Lab place, float x, float room) {
+        float top = place.opensAt();
+        switch (place.opens()) {
+            case NAMES -> {
+                draw.text(text("then"), x, top, room, 0.75F, HoloStyle.MUTED);
+                for (int i = 0; i < place.shown(); i++) {
+                    float y = top + 9 + i * place.row() + (place.row() - 15) / 2F;
+                    ResearchNode next = opens.get(i);
+                    picture(draw, next, x + 7, y + 6, Math.min(13, place.row()), false, false);
+                    draw.text(node.leveled() && next.needsLevel(node) < node.levels() ? text("then_at", name(next), next.needsLevel(node), node.levels()) : name(next), x + 18, y + 3, room - 18, 0.85F, next.done(rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+                }
+            }
+            case PICTURES -> {
+                draw.text(text("then"), x, top, room, 0.75F, HoloStyle.MUTED);
+                for (int i = 0; i < place.shown(); i++) {
+                    ResearchNode next = opens.get(i);
+                    float at = x + 9 + i * 24;
+                    draw.framed(at - 9, top + 8, 19, 19, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
+                    draw.graphics.flush();
+                    if (known(next)) {
+                        picture(draw, next, at + 0.5F, top + 17.5F, 14, false, false);
+                    } else {
+                        draw.centered(Component.literal("?"), at + 0.5F, top + 14, 14, 1F, HoloStyle.MUTED);
+                    }
+                    if (next.needsLevel(node) < node.levels()) {
+                        // Which of the levels opens it.
+                        draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 13, top + 14, room - i * 24 - 24, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+                    }
+                }
+            }
+            case LINE -> {
+                // The bar for the levels takes the room of the pictures: the same on one line.
+                Component then = text("then");
+                draw.text(then, x, top + 3, room, 0.75F, HoloStyle.MUTED);
+                float at = x + draw.font.width(then) * 0.75F + 11;
+                ResearchNode next = opens.getFirst();
+                draw.graphics.flush();
+                if (known(next)) {
+                    picture(draw, next, at, top + 6, 12, false, false);
+                } else {
+                    draw.centered(Component.literal("?"), at, top + 2, 14, 1F, HoloStyle.TEXT);
+                }
+                if (next.needsLevel(node) < node.levels()) {
+                    draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 10, top + 3, x + room - at - 10, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+                }
+            }
+            case NONE -> {
+            }
         }
     }
 
@@ -704,13 +709,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
 
     /** A name in double size, on two lines when that lets it be bigger. */
     private static void title(HoloDraw draw, Component name, float x, float y, float room) {
-        if (draw.font.width(name) * 1.1F <= room) {
+        if (draw.font.width(name) * ProjectCard.TITLE <= room) {
             draw.text(name, x, y + 5, room, 2F, HoloStyle.TEXT);
             return;
         }
-        List<FormattedCharSequence> lines = draw.font.split(name, (int) (room / 1.1F));
-        for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            draw.line(lines.get(i), x, y + i * 12, lines.size() > 2 ? 0.9F : 1.1F, HoloStyle.TEXT);
+        List<FormattedCharSequence> lines = draw.font.split(name, (int) (room / ProjectCard.TITLE));
+        for (int i = 0; i < Math.min(ProjectCard.NAME_LINES, lines.size()); i++) {
+            draw.line(lines.get(i), x, y + i * 12, lines.size() > ProjectCard.NAME_LINES ? 0.9F : ProjectCard.TITLE, HoloStyle.TEXT);
         }
     }
 
@@ -743,15 +748,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     private Component needsFirst(ResearchNode node) {
-        MutableComponent needs = Component.empty();
-        List<ResearchNode> missing = rules.missing(node);
-        for (int i = 0; i < missing.size(); i++) {
-            if (i > 0) {
-                needs.append(", ");
-            }
-            needs.append(Research.name(missing.get(i), node.needsLevel(missing.get(i))));
-        }
-        return text("find_first", needs);
+        return ResearchPage.needsFirst(rules, node);
     }
 
     private void samplePanel(HoloDraw draw) {

@@ -159,6 +159,22 @@ final class DevShotSteps {
             levels(player, pos, 3, false);
             charge(player, pos, 143_000);
         }, DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, false)));
+        for (ResearchNode node : List.of(ResearchNode.WORMHOLE, ResearchNode.APEX_WORMHOLE)) {
+            BiConsumer<ServerPlayer, BlockPos> all = (player, pos) -> {
+                levels(player, pos, 11, false);
+                if (node == ResearchNode.WORMHOLE) {
+                    research(player, true, ResearchNode.ROTOR_RANGER, ResearchNode.ROTOR_VECTOR);
+                    ResearchLedger.get(player.getServer()).setAge(player.getUUID(), 5);
+                }
+                charge(player, pos, 143_000);
+            };
+            STEPS.put("levels_text_" + node.id(), new Step(all, DevShots::use, () -> labScreen(node, null, false, false, false)));
+            STEPS.put("levels_menutext_" + node.id(), new Step(all, () -> menuPage("research"), () -> {
+                if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof ResearchPage page) {
+                    page.showFirst(node);
+                }
+            }));
+        }
         STEPS.put("levels_chalk_scout", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, ResearchNode.WORK_SCOUT, 0, 5), () -> {
         }, () -> {
         }));

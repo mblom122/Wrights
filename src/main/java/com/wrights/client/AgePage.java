@@ -250,7 +250,7 @@ final class AgePage {
         draw.text(Component.literal(Math.min(have, want) + " / " + want), x + 22, y + h / 2F - 4, w - 24, 1F, enough ? GOOD : BAD);
     }
 
-    private static final float SMALL = 0.75F;
+    private static final float SMALL = ProjectCard.SMALL;
 
     private static java.util.List<net.minecraft.util.FormattedCharSequence> split(HoloDraw draw, Component text, float room) {
         return draw.font.split(text, (int) (room / SMALL));
@@ -266,8 +266,8 @@ final class AgePage {
         var lines = split(draw, text, room);
         int count = Math.min(most, lines.size());
         for (int i = 0; i < count; i++) {
-            draw.line(lines.get(i), x, y + i * 8, SMALL, HoloStyle.LIGHT_CYAN);
+            draw.line(lines.get(i), x, y + i * ProjectCard.LINE, SMALL, HoloStyle.LIGHT_CYAN);
         }
-        return count * 8;
+        return count * ProjectCard.LINE;
     }
 }
