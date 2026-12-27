@@ -26,7 +26,8 @@ import com.wrights.WrightsMod;
 /**
  * {@code /wrights research grant|revoke <players> <project|all>} and
  * {@code /wrights research age <players> <1-5>} for operators: hand out or take
- * back research without a lab. Handy for testing and for fixing a player's tree on a server.
+ * back research without a lab. For a project with levels its name means all of them; the name of one level gives those up to it,
+ * or takes it and those after it. Handy for testing and for fixing a player's tree on a server.
  */
 @EventBusSubscriber(modid = WrightsMod.MOD_ID)
 public final class ResearchCommand {
@@ -38,6 +39,9 @@ public final class ResearchCommand {
         names.add(ALL);
         for (ResearchNode node : ResearchNode.values()) {
             names.add(node.id());
+            for (int level = 1; node.leveled() && level <= node.levels(); level++) {
+                names.add(node.stepId(level));
+            }
         }
         return SharedSuggestionProvider.suggest(names, builder);
     };
@@ -66,17 +70,10 @@ public final class ResearchCommand {
                                                 .executes(ResearchCommand::age))))));
     }
 
-    /** Gives or takes one project, or every project when {@code one} is null: then the player also gets the last age, or the first. */
+    /** Gives or takes one project with all its levels, or every project when {@code one} is null: then the player also gets the last age, or the first. */
     static void change(ResearchLedger ledger, UUID player, ResearchNode one, boolean grant) {
-        for (ResearchNode node : ResearchNode.values()) {
-            if (one != null && one != node) {
-                continue;
-            }
-            if (grant) {
-                ledger.finish(player, node);
-            } else {
-                ledger.forget(player, node);
-            }
+        for (ResearchNode node : one != null ? List.of(one) : List.of(ResearchNode.values())) {
+            change(ledger, player, node, grant ? node.levels() : 1, grant);
         }
         if (one == null && !grant) {
             ledger.forgetUnknown(player);
@@ -84,6 +81,15 @@ public final class ResearchCommand {
         }
         if (one == null) {
             ledger.setAge(player, grant ? Ages.LAST : Ages.FIRST);
+        }
+    }
+
+    /** Gives a project up to that level, or takes that level and those after it. */
+    static void change(ResearchLedger ledger, UUID player, ResearchNode node, int level, boolean grant) {
+        if (grant) {
+            ledger.finish(player, node, level);
+        } else {
+            ledger.forget(player, node, level);
         }
     }
 
@@ -104,18 +110,23 @@ public final class ResearchCommand {
     private static int change(CommandContext<CommandSourceStack> context, boolean grant) throws CommandSyntaxException {
         Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "players");
         String name = StringArgumentType.getString(context, "project");
-        ResearchNode one = ResearchNode.byId(name);
+        ResearchNode.Level one = ResearchNode.byName(name);
         if (one == null && !ALL.equals(name)) {
             throw UNKNOWN.create(name);
         }
+        boolean whole = one == null || one.node().id().equals(name);
         ResearchLedger ledger = ResearchLedger.get(context.getSource().getServer());
         for (ServerPlayer player : players) {
-            change(ledger, player.getUUID(), one, grant);
+            if (whole) {
+                change(ledger, player.getUUID(), one == null ? null : one.node(), grant);
+            } else {
+                change(ledger, player.getUUID(), one.node(), one.level(), grant);
+            }
             Research.sync(player);
         }
         Component what = one == null
                 ? Component.translatable("commands.wrights.research.everything")
-                : Research.name(one);
+                : whole ? Research.name(one.node()) : Research.name(one.node(), one.level());
         int count = players.size();
         context.getSource().sendSuccess(() -> Component.translatable(
                 grant ? "commands.wrights.research.granted" : "commands.wrights.research.revoked", what, count), true);

@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -14,6 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsConfig;
 import com.wrights.WrightsMod;
+import com.wrights.drone.WrightTier;
 import com.wrights.item.FreeWork;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.sound.ModSounds;
@@ -36,7 +38,7 @@ public final class Research {
     }
 
     /**
-     * True when this player may use what that project unlocks. Always true while research is
+     * True when this player may use what that project unlocks, for one with levels all of it ({@link #level}). Always true while research is
      * switched off, in creative mode, and for a player carrying a Creative Controller.
      */
     public static boolean has(Player player, ResearchNode node) {
@@ -53,6 +55,30 @@ public final class Research {
             return ResearchLedger.get(server.getServer()).has(server.getUUID(), node);
         }
         return node.done(clientMask);
+    }
+
+    /** The level this player has of a project, 0 for none. All levels whenever {@link #has} would be true for everything. */
+    public static int level(Player player, ResearchNode node) {
+        if (!WrightsConfig.research() || player != null && FreeWork.of(player)) {
+            return node.levels();
+        }
+        if (player == null) {
+            return 0;
+        }
+        return player instanceof ServerPlayer server ? ResearchLedger.get(server.getServer()).level(server.getUUID(), node) : clientMask.level(node);
+    }
+
+    /** The same for a player who may be offline, by their id. */
+    public static int level(MinecraftServer server, UUID owner, ResearchNode node) {
+        if (!WrightsConfig.research()) {
+            return node.levels();
+        }
+        return server == null || owner == null ? 0 : ResearchLedger.get(server).level(owner, node);
+    }
+
+    /** What the server has told this client its player has, for where no player is at hand: see {@link #knownToClient}. */
+    public static ResearchSet known() {
+        return WrightsConfig.research() ? clientMask : ResearchSet.all();
     }
 
     /**
@@ -93,14 +119,47 @@ public final class Research {
                 : Component.translatable(node.nameKey());
     }
 
-    /** "Needs research: Mining". */
-    public static Component needs(ResearchNode node) {
-        return Component.translatable("message.wrights.research_needed", name(node));
+    /** The same with its level, "Apex Head Boost 3/11", for a project that has them. */
+    public static Component name(ResearchNode node, int level) {
+        return node.leveled() ? Component.translatable("research.wrights.with_level", name(node), level, node.levels()) : name(node);
     }
 
-    /** Samples this project costs on this server. */
-    public static int cost(ResearchNode node) {
-        return node.cost(WrightsConfig.researchCostPercent());
+    /**
+     * What a project does, for a player who has {@code mask}: of one with levels what the next one gives, with what a later level
+     * needs besides, and when all are done what they give together.
+     */
+    public static Component about(ResearchNode node, ResearchSet mask) {
+        if (!node.leveled()) {
+            return Component.translatable(node.textKey());
+        }
+        int level = node.next(mask);
+        boolean work = node.group() == ResearchNode.Group.WORK;
+        if (node.done(mask)) {
+            return work ? Component.translatable(node.textKey(), WrightTier.actions(node.tier(), level)) : Component.translatable(node.textKey());
+        }
+        MutableComponent about = work ? Component.translatable(node.nameKey() + ".next", WrightTier.actions(node.tier(), level), WrightTier.actions(node.tier(), level - 1))
+                : Component.translatable(node.textKey(level));
+        for (ResearchNode need : node.needs()) {
+            if (node.needsFrom(need) > level && !node.met(need, mask)) {
+                about.append(" ").append(Component.translatable("research.wrights.level_needs", node.needsFrom(need), node.levels(), name(need, node.needsLevel(need))));
+            }
+        }
+        return about;
+    }
+
+    /** "Needs research: Mining". Of a project with levels the last one. */
+    public static Component needs(ResearchNode node) {
+        return Component.translatable("message.wrights.research_needed", name(node, node.levels()));
+    }
+
+    /** Samples that level of the project costs on this server. */
+    public static int cost(ResearchNode node, int level) {
+        return node.cost(level, WrightsConfig.researchCostPercent());
+    }
+
+    /** Samples the next level costs a player who has {@code mask}. */
+    public static int cost(ResearchNode node, ResearchSet mask) {
+        return cost(node, node.next(mask));
     }
 
     /** Whether a sample of that age is good enough for this project: one of its own age, or of a later one. */
@@ -139,14 +198,14 @@ public final class Research {
         PacketDistributor.sendToPlayer(player, new BlueprintPayloads.ResearchSync(ledger.mask(player.getUUID()), ledger.age(player.getUUID())));
     }
 
-    /** A lab finished a project for this player. They are told if they are online, wherever they are. */
-    public static void finished(MinecraftServer server, UUID owner, ResearchNode node) {
+    /** A lab finished that level of a project for this player. They are told if they are online, wherever they are. */
+    public static void finished(MinecraftServer server, UUID owner, ResearchNode node, int level) {
         ServerPlayer player = server == null || owner == null ? null : server.getPlayerList().getPlayer(owner);
         if (player == null) {
             return;
         }
         sync(player);
-        player.sendSystemMessage(Component.translatable("message.wrights.research_done", name(node))
+        player.sendSystemMessage(Component.translatable("message.wrights.research_done", name(node, level))
                 .withStyle(ChatFormatting.GREEN));
         player.playNotifySound(ModSounds.RESEARCH_COMPLETE.get(), player.getSoundSource(), 0.6F, 1.0F);
     }

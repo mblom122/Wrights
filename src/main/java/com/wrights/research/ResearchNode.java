@@ -9,6 +9,9 @@ import java.util.List;
  * reached and everything it builds on is done, and it is done once a lab has worked through its samples. No game classes here, so the
  * tree rules can be tested on their own.
  * <p>
+ * Upgrades of the same thing in the same age are one project with levels ({@link #leveled}). It is researched once for each level,
+ * and each level has a price and a saved name of its own. Where levels are not mentioned, a project is done when all of them are.
+ * <p>
  * Known from the start, so not in this tree: the Basic Research Lab, the Scout parts, the Wrightport
  * block, the module slots on a wrightport, the Fuel Generator module and Place on the controller.
  */
@@ -48,16 +51,11 @@ public enum ResearchNode {
     FABRICATOR_APEX("fabricator_apex", Branch.WRIGHTS, 5, Group.FABRICATOR, 5, 24, FABRICATOR_TEMPEST),
 
     /** How many blocks a wright of each tier does at a time ({@code WorkLevels}). */
-    WORK_SCOUT_1("work_scout_1", Branch.WRIGHTS, 1, Group.WORK, 1, 6),
-    WORK_RANGER_1("work_ranger_1", Branch.WRIGHTS, 2, Group.WORK, 2, 6, FABRICATOR_RANGER),
-    WORK_RANGER_2("work_ranger_2", Branch.WRIGHTS, 2, Group.WORK, 2, 10, WORK_RANGER_1),
-    WORK_VECTOR_1("work_vector_1", Branch.WRIGHTS, 3, Group.WORK, 3, 10, FABRICATOR_VECTOR),
-    WORK_VECTOR_2("work_vector_2", Branch.WRIGHTS, 3, Group.WORK, 3, 14, WORK_VECTOR_1),
-    WORK_TEMPEST_1("work_tempest_1", Branch.WRIGHTS, 4, Group.WORK, 4, 16, FABRICATOR_TEMPEST),
-    WORK_TEMPEST_2("work_tempest_2", Branch.WRIGHTS, 4, Group.WORK, 4, 24, WORK_TEMPEST_1),
-    WORK_APEX_1("work_apex_1", Branch.WRIGHTS, 5, Group.WORK, 5, 24, FABRICATOR_APEX),
-    WORK_APEX_2("work_apex_2", Branch.WRIGHTS, 5, Group.WORK, 5, 32, WORK_APEX_1),
-    WORK_APEX_3("work_apex_3", Branch.WRIGHTS, 5, Group.WORK, 5, 48, WORK_APEX_2),
+    WORK_SCOUT("work_scout", Branch.WRIGHTS, 1, Group.WORK, 1, steps("work_scout_", 6)),
+    WORK_RANGER("work_ranger", Branch.WRIGHTS, 2, Group.WORK, 2, steps("work_ranger_", 6, 10), FABRICATOR_RANGER),
+    WORK_VECTOR("work_vector", Branch.WRIGHTS, 3, Group.WORK, 3, steps("work_vector_", 10, 14), FABRICATOR_VECTOR),
+    WORK_TEMPEST("work_tempest", Branch.WRIGHTS, 4, Group.WORK, 4, steps("work_tempest_", 16, 24), FABRICATOR_TEMPEST),
+    WORK_APEX("work_apex", Branch.WRIGHTS, 5, Group.WORK, 5, steps("work_apex_", 24, 32, 48, 56, 64, 72, 80, 88, 96, 104, 112), FABRICATOR_APEX),
 
     CORE_RANGER("core_ranger", Branch.WRIGHTS, 2, Group.CORE, 2, 6),
     CORE_VECTOR("core_vector", Branch.WRIGHTS, 3, Group.CORE, 3, 10, CORE_RANGER),
@@ -109,22 +107,22 @@ public enum ResearchNode {
      * of the wrights and needs a whole Apex: an Apex then opens a wormhole by itself, wherever it is.
      */
     WORMHOLE("wormhole", Branch.WRIGHTS, 3, Group.TOOLS, 0, 16, ROTOR_VECTOR),
-    APEX_WORMHOLE("apex_wormhole", Branch.WRIGHTS, 5, Group.TOOLS, 0, 64, WORMHOLE, CHASSIS_APEX, ROTOR_APEX, CORE_APEX, WORK_APEX_3),
+    APEX_WORMHOLE("apex_wormhole", Branch.WRIGHTS, 5, Group.TOOLS, 0, 64, WORMHOLE, CHASSIS_APEX, ROTOR_APEX, CORE_APEX, WORK_APEX),
 
     /**
-     * The Crystal Generator, which the Advanced Assembler makes, and the three levels of Resonance Overdrive that lift what it
-     * gives ({@code CrystalLevels}). The second is saved as "resonance_overdrive", from when it was the only one; the third also
-     * needs an Overdrive Core fitted to the generator.
+     * The Crystal Generator, which the Advanced Assembler makes, Resonance Overdrive that lifts what it gives ({@code CrystalLevels}),
+     * and the two levels that lift it further. The first of those is saved as "resonance_overdrive", from when it was the only
+     * project; the second needs a project more, and an Overdrive Core fitted to the generator.
      */
     CRYSTAL_GENERATOR("crystal_generator", Branch.POWER, 4, Group.GENERATOR, 4, 24, ADVANCED_ASSEMBLER, CORE_TEMPEST),
     RESONANCE_OVERDRIVE_1("resonance_overdrive_1", Branch.POWER, 4, Group.GENERATOR, 4, 24, CRYSTAL_GENERATOR),
-    RESONANCE_OVERDRIVE("resonance_overdrive", Branch.POWER, 5, Group.GENERATOR, 5, 40, RESONANCE_OVERDRIVE_1),
-    RESONANCE_OVERDRIVE_3("resonance_overdrive_3", Branch.POWER, 5, Group.GENERATOR, 5, 64, RESONANCE_OVERDRIVE, CORE_APEX),
+    STRONGER_OVERDRIVE("stronger_overdrive", Branch.POWER, 5, Group.GENERATOR, 5,
+            List.of(new Step("resonance_overdrive", 40), new Step("resonance_overdrive_3", 64)), RESONANCE_OVERDRIVE_1, CORE_APEX),
 
-    /** Beam Links, which send power without cables, and the research that lets them reach further and carry more: twice. */
+    /** Beam Links, which send power without cables, and the research that lets them reach further and carry more, in two levels. */
     BEAM_LINKS("beam_links", Branch.POWER, 4, Group.GENERATOR, 4, 20, ADVANCED_ASSEMBLER),
-    BEAM_LINKS_2("beam_links_2", Branch.POWER, 5, Group.GENERATOR, 5, 32, BEAM_LINKS),
-    BEAM_LINKS_3("beam_links_3", Branch.POWER, 5, Group.GENERATOR, 5, 48, BEAM_LINKS_2),
+    STRONGER_BEAMS("stronger_beams", Branch.POWER, 5, Group.GENERATOR, 5,
+            List.of(new Step("beam_links_2", 32), new Step("beam_links_3", 48)), BEAM_LINKS),
 
     /** Tagging chests with the Storage task, and the Storage page. Chests tagged before it was a project keep working. */
     CHEST_TAGS("chest_tags", Branch.STORAGE, 1, Group.STORAGE, 0, 4),
@@ -178,6 +176,23 @@ public enum ResearchNode {
         }
     }
 
+    /** One level of a project: the name it is saved under, and the Research Samples it costs before the server's cost setting. */
+    private record Step(String id, int samples) {
+    }
+
+    /** A level of a project, 1 for the first, as a saved name or a command says it. */
+    public record Level(ResearchNode node, int level) {
+    }
+
+    /** Levels with those prices, saved as {@code start} and their number. */
+    private static List<Step> steps(String start, int... samples) {
+        List<Step> steps = new ArrayList<>();
+        for (int cost : samples) {
+            steps.add(new Step(start + (steps.size() + 1), cost));
+        }
+        return List.copyOf(steps);
+    }
+
     /** Whether a sample of that age is good enough: of this project's age or a later one. */
     public boolean takes(int sampleAge) {
         return sampleAge >= Ages.FIRST && sampleAge >= age();
@@ -204,12 +219,28 @@ public enum ResearchNode {
     private final int age;
     private final Group group;
     private final int tier;
-    private final int samples;
+    private final List<Step> steps;
+    private final boolean leveled;
     private List<ResearchNode> needs;
+    /** The needs that only count from a later level on, with that level. */
+    private java.util.Map<ResearchNode, Integer> needsFrom = java.util.Map.of();
+    /** The needs that do not have to have all their levels, with the one that is enough. */
+    private java.util.Map<ResearchNode, Integer> needsLevel = java.util.Map.of();
+    /** How many levels the projects before it in the list have together. */
+    private int place;
+    private static final int PLACES;
 
     static {
         // Ore Ping came later and stands further down, where a project in the list cannot name it.
         SCANNING.needs = List.of(MINING, ORE_PING);
+        APEX_WORMHOLE.needsLevel = java.util.Map.of(WORK_APEX, 3);
+        STRONGER_OVERDRIVE.needsFrom = java.util.Map.of(CORE_APEX, 2);
+        int places = 0;
+        for (ResearchNode node : VALUES) {
+            node.place = places;
+            places += node.steps.size();
+        }
+        PLACES = places;
     }
 
     /**
@@ -240,18 +271,61 @@ public enum ResearchNode {
     }
 
     ResearchNode(String id, Branch branch, int age, Group group, int tier, int samples, ResearchNode... needs) {
+        this(id, branch, age, group, tier, List.of(new Step(id, samples)), false, needs);
+    }
+
+    ResearchNode(String id, Branch branch, int age, Group group, int tier, List<Step> steps, ResearchNode... needs) {
+        this(id, branch, age, group, tier, steps, true, needs);
+    }
+
+    ResearchNode(String id, Branch branch, int age, Group group, int tier, List<Step> steps, boolean leveled, ResearchNode... needs) {
         this.id = id;
         this.branch = branch;
         this.age = age;
         this.group = group;
         this.tier = tier;
-        this.samples = samples;
+        this.steps = steps;
+        this.leveled = leveled;
         this.needs = List.of(needs);
     }
 
-    /** The name it is saved under. It never changes, so the order of the list may. */
+    /** Its name. It never changes, so the order of the list may. One with levels is saved by {@link #stepId}. */
     public String id() {
         return id;
+    }
+
+    /** Whether it is upgrades of the same thing, researched one by one. The player is shown "3/11", also when there is only one. */
+    public boolean leveled() {
+        return leveled;
+    }
+
+    /** How many times it is researched: 1 for most. */
+    public int levels() {
+        return steps.size();
+    }
+
+    /** The name a level is saved under, 1 for the first. For a project without levels its own. These never change either. */
+    public String stepId(int level) {
+        return step(level).id();
+    }
+
+    private Step step(int level) {
+        return steps.get(Math.clamp(level, 1, steps.size()) - 1);
+    }
+
+    /** The level this player gets next. The last one when they have them all. */
+    public int next(ResearchSet mask) {
+        return Math.min(mask.level(this) + 1, steps.size());
+    }
+
+    /** Where its levels start in a {@link ResearchSet}. */
+    int place() {
+        return place;
+    }
+
+    /** The levels of all projects together. */
+    public static int places() {
+        return PLACES;
     }
 
     public Group group() {
@@ -277,14 +351,39 @@ public enum ResearchNode {
         return group == Group.CHASSIS || group == Group.ROTOR || group == Group.FABRICATOR || group == Group.CORE;
     }
 
-    /** Research Samples it costs before the server's cost setting is applied. */
-    public int samples() {
-        return samples;
+    /** Research Samples a level costs before the server's cost setting is applied. */
+    public int samples(int level) {
+        return step(level).samples();
     }
 
-    /** The projects that have to be done first. */
+    /** The projects that have to be done first, for any of its levels. */
     public List<ResearchNode> needs() {
         return needs;
+    }
+
+    /** The projects that have to be done before that level. The levels before it have to be done too. */
+    public List<ResearchNode> needs(int level) {
+        return needsFrom.isEmpty() ? needs : needs.stream().filter(need -> needsFrom(need) <= level).toList();
+    }
+
+    /** The first of its levels that needs that project. */
+    public int needsFrom(ResearchNode need) {
+        return needsFrom.getOrDefault(need, 1);
+    }
+
+    /** The level it needs that project to have: all there are, unless less is enough. */
+    public int needsLevel(ResearchNode need) {
+        return needsLevel.getOrDefault(need, need.levels());
+    }
+
+    /** Whether that project, which this one needs, is far enough. */
+    public boolean met(ResearchNode need, ResearchSet mask) {
+        return mask.level(need) >= needsLevel(need);
+    }
+
+    /** What the next level still needs. */
+    public List<ResearchNode> missing(ResearchSet mask) {
+        return needs(next(mask)).stream().filter(need -> !met(need, mask)).toList();
     }
 
     /** The projects that need this one, in tree order. */
@@ -313,8 +412,14 @@ public enum ResearchNode {
         return "research.wrights." + id;
     }
 
+    /** What it does. Of one with levels: what they do when all are done. */
     public String textKey() {
         return "research.wrights." + id + ".text";
+    }
+
+    /** What that level does. The Head Boosts have one text with numbers instead ({@code Research.about}). */
+    public String textKey(int level) {
+        return "research.wrights." + stepId(level) + ".text";
     }
 
     /** False for one that opens nothing in this version, or that builds on such a one. Those who have it keep it. */
@@ -322,31 +427,24 @@ public enum ResearchNode {
         return !OPENS_NOTHING.contains(this) && needs.stream().allMatch(ResearchNode::researchable);
     }
 
+    /** Whether it is done, with all its levels. */
     public boolean done(ResearchSet mask) {
         return mask.has(this);
     }
 
-    /** True when it can be worked on in that age: its age is reached, it is not done yet, and everything it builds on is. */
+    /** True when its next level can be worked on in that age: its age is reached, it is not done yet, and everything it builds on is. */
     public boolean available(ResearchSet mask, int age) {
         return this.age <= age && available(mask);
     }
 
-    /** True when it can be researched, is not done yet and everything it builds on is, whatever its age. */
+    /** True when it can be researched, is not done yet and everything its next level builds on is, whatever its age. */
     public boolean available(ResearchSet mask) {
-        if (!researchable() || done(mask)) {
-            return false;
-        }
-        for (ResearchNode need : needs) {
-            if (!need.done(mask)) {
-                return false;
-            }
-        }
-        return true;
+        return researchable() && !done(mask) && missing(mask).isEmpty();
     }
 
-    /** Samples it costs at that percentage of the normal cost. Never less than one. */
-    public int cost(int percent) {
-        long scaled = ((long) samples * Math.max(1, percent) + 99L) / 100L;
+    /** Samples a level costs at that percentage of the normal cost. Never less than one. */
+    public int cost(int level, int percent) {
+        long scaled = ((long) samples(level) * Math.max(1, percent) + 99L) / 100L;
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, scaled));
     }
 
@@ -386,6 +484,19 @@ public enum ResearchNode {
             }
         }
         return null;
+    }
+
+    /** The level saved under that name. The name of a whole project with levels means the last of them. Null for a name that is not known. */
+    public static Level byName(String name) {
+        for (ResearchNode node : VALUES) {
+            for (int level = 1; level <= node.steps.size(); level++) {
+                if (node.stepId(level).equals(name)) {
+                    return new Level(node, level);
+                }
+            }
+        }
+        ResearchNode whole = byId(name);
+        return whole == null ? null : new Level(whole, whole.levels());
     }
 
     /**

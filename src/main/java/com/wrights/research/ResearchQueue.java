@@ -1,13 +1,11 @@
 package com.wrights.research;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * The rules of a lab's queue: which project may join it, and which ones still can be reached in
- * the order they wait. Every project can wait, each once, so the queue has no other end. No game classes, so they can be tested on their own.
+ * the order they wait. Every project can wait, one with levels once for each of them, so the queue has no other end. No game classes, so they can be tested on their own.
  */
 public final class ResearchQueue {
     private ResearchQueue() {
@@ -18,21 +16,22 @@ public final class ResearchQueue {
         return node != null && (node == target || node.available(mask, age));
     }
 
-    /** True when {@code node} may join the end of {@code waiting}: its age is reached, and each project it needs is done, being worked on, or ahead of it. */
+    /** What the player will have when the project the labs are on and those in {@code waiting} are done: one level more for each time one is there. */
+    public static ResearchSet coming(ResearchSet mask, ResearchNode target, List<ResearchNode> waiting) {
+        ResearchSet coming = plus(mask, target);
+        for (ResearchNode node : waiting) {
+            coming = plus(coming, node);
+        }
+        return coming;
+    }
+
+    private static ResearchSet plus(ResearchSet mask, ResearchNode node) {
+        return node == null ? mask : mask.with(node, mask.level(node) + 1);
+    }
+
+    /** True when {@code node} may join the end of {@code waiting}: its age is reached, it has a level left, and each project that level needs is done, being worked on, or ahead of it. */
     public static boolean canQueue(ResearchNode node, ResearchSet mask, int age, ResearchNode target, List<ResearchNode> waiting) {
-        if (node == null || !node.researchable() || node.age() > age || node.done(mask) || node == target || waiting.contains(node)) {
-            return false;
-        }
-        Set<ResearchNode> coming = new HashSet<>(waiting);
-        if (target != null) {
-            coming.add(target);
-        }
-        for (ResearchNode need : node.needs()) {
-            if (!need.done(mask) && !coming.contains(need)) {
-                return false;
-            }
-        }
-        return true;
+        return node != null && node.age() <= age && node.available(coming(mask, target, waiting));
     }
 
     /** The first queued project a free lab can start on, or null when none can. */
@@ -51,39 +50,26 @@ public final class ResearchQueue {
      */
     public static List<ResearchNode> kept(List<ResearchNode> waiting, ResearchSet mask, ResearchNode target) {
         List<ResearchNode> keep = new ArrayList<>();
-        Set<ResearchNode> coming = new HashSet<>();
-        if (target != null) {
-            coming.add(target);
-        }
+        ResearchSet coming = plus(mask, target);
         for (ResearchNode node : waiting) {
-            if (node == null || !node.researchable() || node.done(mask) || coming.contains(node)) {
-                continue;
-            }
-            boolean reachable = true;
-            for (ResearchNode need : node.needs()) {
-                if (!need.done(mask) && !coming.contains(need)) {
-                    reachable = false;
-                    break;
-                }
-            }
-            if (reachable) {
+            if (node != null && node.available(coming)) {
                 keep.add(node);
-                coming.add(node);
+                coming = plus(coming, node);
             }
         }
         return keep;
     }
 
-    /** {@code waiting} with {@code node} moved one place up or down; null when it cannot move or the move would put it before something it needs. */
-    public static List<ResearchNode> moved(List<ResearchNode> waiting, ResearchNode node, boolean up, ResearchSet mask, ResearchNode target) {
-        int at = waiting.indexOf(node);
+    /** {@code waiting} with the project at place {@code at} moved one place up or down; null when it cannot move or the move would put one before something it needs. */
+    public static List<ResearchNode> moved(List<ResearchNode> waiting, int at, boolean up, ResearchSet mask, ResearchNode target) {
         int to = up ? at - 1 : at + 1;
-        if (at < 0 || to < 0 || to >= waiting.size()) {
+        // Two levels of the same project come in their order anyway.
+        if (at < 0 || at >= waiting.size() || to < 0 || to >= waiting.size() || waiting.get(at) == waiting.get(to)) {
             return null;
         }
         List<ResearchNode> moved = new ArrayList<>(waiting);
         moved.set(at, waiting.get(to));
-        moved.set(to, node);
+        moved.set(to, waiting.get(at));
         return kept(moved, mask, target).size() == moved.size() ? moved : null;
     }
 }

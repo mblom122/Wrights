@@ -81,7 +81,10 @@ class ResearchMapRulesTest {
         var lab = new ResearchMapRules(ResearchSet.EMPTY, 1, MINING, List.of(SHAPE, BLUEPRINTS), false, Wait.NOTHING, 5);
         for (var node : ResearchNode.values()) {
             assertEquals(Act.NONE, lab.act(node), node.id());
-            assertFalse(lab.canUp(node) || lab.canDown(node) || lab.canQueue(node), node.id());
+            assertFalse(lab.canQueue(node), node.id());
+        }
+        for (int place = 0; place < 2; place++) {
+            assertFalse(lab.canUp(place) || lab.canDown(place), "Place " + place);
         }
         assertEquals(Why.NOT_YOURS, lab.why(SOLAR));
     }
@@ -89,12 +92,54 @@ class ResearchMapRulesTest {
     @Test
     void theFirstInLineMovesUpIntoTheLab() {
         var lab = lab(ResearchSet.EMPTY, 1, MINING, SHAPE, EXCHANGE, SOLAR);
-        assertTrue(lab.canUp(SHAPE));
-        assertFalse(lab.canUp(EXCHANGE), "It would come before Shape, which it needs");
-        assertTrue(lab.canUp(SOLAR));
-        assertTrue(lab.canDown(EXCHANGE));
-        assertFalse(lab.canDown(SOLAR));
-        assertFalse(lab(ResearchSet.EMPTY, 1, SHAPE, EXCHANGE).canUp(EXCHANGE), "It needs what the lab is on");
+        assertTrue(lab.canUp(0));
+        assertFalse(lab.canUp(1), "It would come before Shape, which it needs");
+        assertTrue(lab.canUp(2));
+        assertTrue(lab.canDown(1));
+        assertFalse(lab.canDown(2));
+        assertFalse(lab(ResearchSet.EMPTY, 1, SHAPE, EXCHANGE).canUp(0), "It needs what the lab is on");
+    }
+
+    /** A project with levels is one hexagon all the way: it can be started again until it is full, and the queue says which level each place is. */
+    @Test
+    void aProjectWithLevelsIsWorkedOnUntilItIsFull() {
+        var none = lab(done(FABRICATOR_APEX), 5, null);
+        assertEquals(Look.OPEN, none.look(WORK_APEX));
+        assertEquals(0, none.level(WORK_APEX));
+        assertEquals(1, none.next(WORK_APEX));
+        assertFalse(none.more(WORK_APEX), "There is a button to start it, not to add to it");
+        var some = lab(done(FABRICATOR_APEX).with(WORK_APEX, 3), 5, null);
+        assertEquals(Look.OPEN, some.look(WORK_APEX));
+        assertEquals(Act.RESEARCH, some.act(WORK_APEX));
+        assertEquals(4, some.next(WORK_APEX));
+        assertEquals(Look.FOUND, lab(done(FABRICATOR_APEX, WORK_APEX), 5, null).look(WORK_APEX));
+        assertEquals(Act.NONE, lab(done(FABRICATOR_APEX, WORK_APEX), 5, null).act(WORK_APEX));
+
+        var busy = lab(done(FABRICATOR_APEX).with(WORK_APEX, 3), 5, WORK_APEX, WORK_APEX, MINING, WORK_APEX);
+        assertEquals(Look.RUNNING, busy.look(WORK_APEX));
+        assertEquals(Act.STOP, busy.act(WORK_APEX));
+        assertTrue(busy.more(WORK_APEX));
+        assertEquals(List.of(5, 1, 6), List.of(busy.levelAt(0), busy.levelAt(1), busy.levelAt(2)));
+        assertEquals(List.of(0, 0, 1), List.of(busy.nth(0), busy.nth(1), busy.nth(2)));
+        assertEquals(7, busy.moreLevel(WORK_APEX));
+        assertFalse(busy.canUp(0), "It is what the lab is on already");
+        assertTrue(busy.canUp(1) && busy.canUp(2) && busy.canDown(0));
+        assertFalse(lab(done(FABRICATOR_APEX).with(WORK_APEX, 9), 5, WORK_APEX, WORK_APEX).more(WORK_APEX), "All eleven are on their way");
+    }
+
+    /** Someone who came so far before is not told that the project is unknown because a later level needs more. */
+    @Test
+    void aLevelSaysWhatItNeedsItself() {
+        var first = lab(done(RESONANCE_OVERDRIVE_1), 5, null);
+        assertEquals(Act.RESEARCH, first.act(STRONGER_OVERDRIVE));
+        assertEquals(List.of(), first.missing(STRONGER_OVERDRIVE));
+        var second = lab(done(RESONANCE_OVERDRIVE_1).with(STRONGER_OVERDRIVE, 1), 5, null);
+        assertEquals(Look.OPEN, second.look(STRONGER_OVERDRIVE));
+        assertEquals(Act.NONE, second.act(STRONGER_OVERDRIVE));
+        assertEquals(Why.NEEDS, second.why(STRONGER_OVERDRIVE));
+        assertEquals(List.of(CORE_APEX), second.missing(STRONGER_OVERDRIVE));
+        assertEquals(List.of(WORK_APEX), lab(done(WORMHOLE, CHASSIS_APEX, ROTOR_APEX, CORE_APEX).with(WORK_APEX, 2), 5, null).missing(APEX_WORMHOLE));
+        assertEquals(List.of(), lab(done(WORMHOLE, CHASSIS_APEX, ROTOR_APEX, CORE_APEX).with(WORK_APEX, 3), 5, null).missing(APEX_WORMHOLE));
     }
 
     @Test
@@ -156,7 +201,7 @@ class ResearchMapRulesTest {
         assertEquals(Wait.NOTHING, basic(mask, 3, CHASSIS_VECTOR).waits(), "A better lab is on it");
         assertEquals(Act.STOP, basic(mask, 3, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
         assertEquals(Act.REMOVE, basic(mask, 3, MINING, CHASSIS_VECTOR).act(CHASSIS_VECTOR));
-        assertFalse(basic(mask, 3, MINING, CHASSIS_VECTOR).canUp(CHASSIS_VECTOR));
+        assertFalse(basic(mask, 3, MINING, CHASSIS_VECTOR).canUp(0));
         assertEquals(Wait.NOTHING, basic(mask, 3, MINING).waits());
     }
 

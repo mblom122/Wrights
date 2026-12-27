@@ -62,7 +62,8 @@ public final class ResearchCrafting {
             return ResearchNode.RESONANCE_OVERDRIVE_1;
         }
         if (item == ModItems.OVERDRIVE_CORE.get()) {
-            return ResearchNode.RESONANCE_OVERDRIVE_3;
+            // With both its levels.
+            return ResearchNode.STRONGER_OVERDRIVE;
         }
         if (item instanceof net.minecraft.world.item.BlockItem block && block.getBlock() instanceof com.wrights.power.SolarPanelBlock panel) {
             return switch (panel.tier()) {

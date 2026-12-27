@@ -357,7 +357,7 @@ public final class WrightsGameTestsBeamLink {
             clear(helper, 32);
         }
         // Research reaches a link that already stands.
-        ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.BEAM_LINKS_2);
+        ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.STRONGER_BEAMS, 1);
         links = tower(helper, owner, 64);
         try {
             BeamLinking.click(owner, links[0]);
@@ -371,7 +371,7 @@ public final class WrightsGameTestsBeamLink {
             BeamLinking.click(owner, links[0]);
             helper.assertTrue(BeamLinking.click(owner, links[1]) == Result.TOO_FAR, "65 blocks is in reach");
             // The third research carries more, and reaches as far as the second.
-            ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.BEAM_LINKS_3);
+            ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.STRONGER_BEAMS, 2);
             BeamLinking.click(owner, links[0]);
             helper.assertTrue(BeamLinking.click(owner, links[1]) == Result.TOO_FAR && links[0].tier() == 3, "65 blocks is in reach with the third research");
         } finally {
@@ -384,7 +384,7 @@ public final class WrightsGameTestsBeamLink {
     @GameTest(template = "test_empty")
     public static void theSecondAndThirdResearchCarryMoreAndOnlyTheOwnersCounts(GameTestHelper helper) {
         var owner = player(helper, ResearchNode.BEAM_LINKS);
-        var other = player(helper, ResearchNode.BEAM_LINKS, ResearchNode.BEAM_LINKS_2, ResearchNode.BEAM_LINKS_3);
+        var other = player(helper, ResearchNode.BEAM_LINKS, ResearchNode.STRONGER_BEAMS);
         Runnable back = wide();
         try {
             var source = source(helper, SOURCE, 5_000_000);
@@ -394,11 +394,11 @@ public final class WrightsGameTestsBeamLink {
             send.connect(link(helper, RECEIVE, Direction.NORTH, BeamMode.RECEIVE, other).getBlockPos());
             pass(send);
             helper.assertTrue(held(one) == 10_000, "Without the research it got " + held(one));
-            ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.BEAM_LINKS_2);
+            ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.STRONGER_BEAMS, 1);
             helper.assertTrue(send.lookUpTier() == 2, "The link does not know the second research");
             pass(send);
             helper.assertTrue(held(one) == 110_000, "With the second research it got " + (held(one) - 10_000));
-            ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.BEAM_LINKS_3);
+            ResearchLedger.get(helper.getLevel().getServer()).finish(owner.getUUID(), ResearchNode.STRONGER_BEAMS, 2);
             helper.assertTrue(send.lookUpTier() == 3, "The link does not know the third research");
             pass(send);
             helper.assertTrue(held(one) == 610_000 && source.buffer().getEnergyStored() == 5_000_000 - 610_000, "With the third research it got " + (held(one) - 110_000));
@@ -434,10 +434,10 @@ public final class WrightsGameTestsBeamLink {
     @GameTest(template = "test_empty")
     public static void itIsLockedBehindItsResearch(GameTestHelper helper) {
         helper.assertTrue(ResearchCrafting.nodeFor(new ItemStack(ModBlocks.BEAM_LINK_ITEM.get())) == ResearchNode.BEAM_LINKS, "A Beam Link can be made without research");
-        helper.assertTrue(ResearchNode.BEAM_LINKS.age() == 4 && ResearchNode.BEAM_LINKS.needs().equals(List.of(ResearchNode.ADVANCED_ASSEMBLER)) && ResearchNode.BEAM_LINKS_2.age() == 5
-                && ResearchNode.BEAM_LINKS_2.needs().equals(List.of(ResearchNode.BEAM_LINKS)) && ResearchNode.BEAM_LINKS_3.needs().equals(List.of(ResearchNode.BEAM_LINKS_2)),
-                "The three projects are not where they should be");
-        helper.assertTrue(ResearchNode.BEAM_LINKS.id().equals("beam_links") && ResearchNode.BEAM_LINKS_2.id().equals("beam_links_2") && ResearchNode.BEAM_LINKS_3.id().equals("beam_links_3"),
+        helper.assertTrue(ResearchNode.BEAM_LINKS.age() == 4 && ResearchNode.BEAM_LINKS.needs().equals(List.of(ResearchNode.ADVANCED_ASSEMBLER)) && ResearchNode.STRONGER_BEAMS.age() == 5
+                && ResearchNode.STRONGER_BEAMS.needs().equals(List.of(ResearchNode.BEAM_LINKS)) && ResearchNode.STRONGER_BEAMS.levels() == 2,
+                "The projects are not where they should be");
+        helper.assertTrue(ResearchNode.BEAM_LINKS.id().equals("beam_links") && ResearchNode.STRONGER_BEAMS.stepId(1).equals("beam_links_2") && ResearchNode.STRONGER_BEAMS.stepId(2).equals("beam_links_3"),
                 "The projects are saved under other names");
         helper.succeed();
     }

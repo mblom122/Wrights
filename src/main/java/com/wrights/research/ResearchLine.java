@@ -6,7 +6,8 @@ import java.util.List;
 
 /**
  * What a player's labs research together: one project now, and the ones that wait after it. Every lab of
- * the player shows and changes the same one. No game classes, so it can be tested on its own.
+ * the player shows and changes the same one. A project with levels waits once for each level that is to come, so the first
+ * time it is there is its next level, the second time the one after that. No game classes, so it can be tested on its own.
  */
 public final class ResearchLine {
     private ResearchNode target;
@@ -32,8 +33,8 @@ public final class ResearchLine {
     }
 
     /**
-     * Research this now. The project it was on goes first in the queue. Picking the one it is on stops it, and
-     * the next in the queue starts. False when it cannot be picked.
+     * Research this now, or its next level. The project it was on goes first in the queue. Picking the one it is on stops it, with
+     * the levels of it that wait, and the next in the queue starts. False when it cannot be picked.
      *
      * @param age    the player's age
      * @param labAge the last age the lab it is picked in can do
@@ -44,6 +45,7 @@ public final class ResearchLine {
         }
         if (node == target) {
             target = null;
+            waiting.removeIf(other -> other == node);
         } else {
             waiting.remove(node);
             if (target != null) {
@@ -55,12 +57,15 @@ public final class ResearchLine {
         return true;
     }
 
-    /** Puts a project last in the queue, or takes it out. It may wait for one that is ahead of it. False when nothing changed. */
+    /**
+     * Puts a project last in the queue, or takes it out. One with levels is not taken out, but goes in once more for the level
+     * after ({@link #remove}). It may wait for one that is ahead of it. False when nothing changed.
+     */
     public boolean toggle(ResearchNode node, ResearchSet mask, int age, int labAge) {
-        if (node == null || node == target) {
+        if (node == null || node == target && node.levels() == 1) {
             return false;
         }
-        if (!waiting.remove(node)) {
+        if (node.levels() > 1 || !waiting.remove(node)) {
             if (!ResearchQueue.canQueue(node, mask, Math.min(age, labAge), target, waiting)) {
                 return false;
             }
@@ -70,9 +75,20 @@ public final class ResearchLine {
         return true;
     }
 
+    /** Takes a project out of the queue. {@code nth}: which of its levels that wait there, 0 for the first. False when it is not there. */
+    public boolean remove(ResearchNode node, int nth, ResearchSet mask, int age) {
+        int at = place(waiting, node, nth);
+        if (at < 0) {
+            return false;
+        }
+        waiting.remove(at);
+        settle(mask, age);
+        return true;
+    }
+
     /** One place sooner or later. False when that would put it before a project it needs. */
-    public boolean move(ResearchNode node, boolean up, ResearchSet mask) {
-        List<ResearchNode> moved = ResearchQueue.moved(waiting, node, up, mask, target);
+    public boolean move(ResearchNode node, int nth, boolean up, ResearchSet mask) {
+        List<ResearchNode> moved = ResearchQueue.moved(waiting, place(waiting, node, nth), up, mask, target);
         if (moved == null) {
             return false;
         }
@@ -81,14 +97,42 @@ public final class ResearchLine {
         return true;
     }
 
-    /** Adds projects at the end, each once and none that is done: the queue of a lab from before all labs shared one. */
-    public void merge(Collection<ResearchNode> old, ResearchSet mask, int age) {
-        for (ResearchNode node : old) {
-            if (node != null && !node.done(mask) && !has(node)) {
-                waiting.add(node);
+    /** Where a project is in a queue for the nth time, counted from 0. -1 when it is not. */
+    public static int place(List<ResearchNode> waiting, ResearchNode node, int nth) {
+        for (int at = 0, seen = 0; at < waiting.size(); at++) {
+            if (waiting.get(at) == node && seen++ == nth) {
+                return at;
             }
         }
+        return -1;
+    }
+
+    /** The player got so many levels of that project: they are done with, here too. The next level only starts when it waits. */
+    void gained(ResearchNode node, int levels) {
+        for (int i = 0; i < levels; i++) {
+            if (node == target) {
+                target = null;
+            } else {
+                waiting.remove(node);
+            }
+        }
+    }
+
+    /** Adds levels of projects at the end, none that is done or here already: the queue of a lab from before all labs shared one. */
+    public void merge(Collection<ResearchNode.Level> old, ResearchSet mask, int age) {
+        for (ResearchNode.Level saved : old) {
+            join(saved, mask);
+        }
         settle(mask, age);
+    }
+
+    /** Puts a level last, if the player will not have it already by then. */
+    private boolean join(ResearchNode.Level saved, ResearchSet mask) {
+        boolean joins = ResearchQueue.coming(mask, target, waiting).level(saved.node()) < saved.level();
+        if (joins) {
+            waiting.add(saved.node());
+        }
+        return joins;
     }
 
     /** Lets go of what is done or out of reach, and starts the next project when none is running. True when that changed anything. */
@@ -119,21 +163,21 @@ public final class ResearchLine {
         return changed || target != null;
     }
 
-    /** For loading, by the names they were saved under. One this version does not know is kept with its place in the queue. */
-    void restore(String now, Collection<String> after) {
-        target = ResearchNode.byId(now);
+    /** For loading, by the names they were saved under, for a player with {@code mask}. One this version does not know is kept with its place in the queue. */
+    void restore(String now, Collection<String> after, ResearchSet mask) {
+        ResearchNode.Level first = ResearchNode.byName(now);
+        target = first == null || mask.level(first.node()) >= first.level() ? null : first.node();
         waiting.clear();
         unknown.clear();
         int place = 0;
-        if (target == null && !now.isEmpty() && ResearchNode.retired(now).isEmpty()) {
+        if (first == null && !now.isEmpty() && ResearchNode.retired(now).isEmpty()) {
             unknown.add(new Unknown(now, place++));
         }
         for (String id : after) {
-            ResearchNode node = ResearchNode.byId(id);
-            if (node == null && ResearchNode.retired(id).isEmpty()) {
+            ResearchNode.Level saved = ResearchNode.byName(id);
+            if (saved == null && ResearchNode.retired(id).isEmpty()) {
                 unknown.add(new Unknown(id, place++));
-            } else if (node != null && !has(node)) {
-                waiting.add(node);
+            } else if (saved != null && join(saved, mask)) {
                 place++;
             }
         }
@@ -153,10 +197,19 @@ public final class ResearchLine {
         }
     }
 
+    /** For saving: the name of the level the labs are on, or null. {@code mask}: what the player has. */
+    String savedTarget(ResearchSet mask) {
+        return target == null ? null : target.stepId(target.next(mask));
+    }
+
     /** For saving: the names of what waits, with the unknown ones where they were. */
-    List<String> saved() {
+    List<String> saved(ResearchSet mask) {
         List<String> ids = new ArrayList<>();
-        waiting.forEach(node -> ids.add(node.id()));
+        ResearchSet coming = ResearchQueue.coming(mask, target, List.of());
+        for (ResearchNode node : waiting) {
+            ids.add(node.stepId(node.next(coming)));
+            coming = ResearchQueue.coming(coming, node, List.of());
+        }
         unknown.forEach(project -> ids.add(Math.min(project.place(), ids.size()), project.id()));
         return ids;
     }

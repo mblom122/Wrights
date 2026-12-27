@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * One player's research: which projects are done, how many samples have gone into each of the
- * others, the age they have reached, and what they have built in it. No game classes, so it can be tested on its own.
+ * One player's research: which projects are done and how many levels of them, how many samples have gone into the next level of
+ * the others, the age they have reached, and what they have built in it. No game classes, so it can be tested on its own.
  */
 public final class ResearchProgress {
     /** Enough for any goal, and it still fits where the lab's screen is told of it. */
@@ -125,11 +125,17 @@ public final class ResearchProgress {
         return best;
     }
 
+    /** Whether the project is done, with all its levels. */
     public boolean has(ResearchNode node) {
         return done.has(node);
     }
 
-    /** Samples already worked into this project. A finished one reads as its full cost. */
+    /** The level the player has of that project, 0 for none. */
+    public int level(ResearchNode node) {
+        return done.level(node);
+    }
+
+    /** Samples already worked into the next level of this project, which costs {@code cost}. A finished one reads as its full cost. */
     public int points(ResearchNode node, int cost) {
         if (node == null) {
             return 0;
@@ -138,10 +144,10 @@ public final class ResearchProgress {
     }
 
     /**
-     * Counts one more sample towards a project. Nothing is counted for a project that is done,
+     * Counts one more sample towards the next level of a project. Nothing is counted for a project that is done,
      * that still waits on another one or that belongs to a later age, so a lab can never skip ahead.
      *
-     * @return true when this sample finished the project
+     * @return true when this sample finished the level
      */
     public boolean add(ResearchNode node, int cost) {
         if (node == null || !node.available(done, age)) {
@@ -151,35 +157,47 @@ public final class ResearchProgress {
             points[node.ordinal()]++;
             return false;
         }
-        finish(node);
+        finish(node, done.level(node) + 1);
         line.settle(done, age);
         return true;
     }
 
-    /** Marks a project done whatever it builds on, as a command does. True when that changed anything. */
+    /** Marks a project done, with all its levels, whatever it builds on, as a command does. True when that changed anything. */
     public boolean finish(ResearchNode node) {
-        if (node == null || has(node)) {
+        return node != null && finish(node, node.levels());
+    }
+
+    /** The same up to that level. Each level the player gets is taken off what the labs do and what waits. */
+    public boolean finish(ResearchNode node, int level) {
+        int before = node == null ? 0 : done.level(node);
+        if (node == null || before >= Math.min(level, node.levels())) {
             return false;
         }
-        done = done.with(node);
+        done = done.with(node, level);
         points[node.ordinal()] = 0;
+        line.gained(node, done.level(node) - before);
         return true;
     }
 
     /** Takes a project away again, with the samples that went into it. True when that changed anything. */
     public boolean forget(ResearchNode node) {
-        if (node == null || (!has(node) && points[node.ordinal()] == 0)) {
+        return forget(node, 1);
+    }
+
+    /** Takes that level of a project and those after it away again, with the samples that went into the next. */
+    public boolean forget(ResearchNode node, int level) {
+        if (node == null || done.level(node) < level && (points[node.ordinal()] == 0 || done.level(node) + 1 != level)) {
             return false;
         }
-        done = done.without(node);
+        done = done.with(node, Math.min(done.level(node), level - 1));
         points[node.ordinal()] = 0;
         return true;
     }
 
-    /** For loading: the samples saved for a project that was not finished. */
-    public void restore(ResearchNode node, int saved) {
-        if (node != null && !has(node)) {
-            points[node.ordinal()] = Math.max(0, saved);
+    /** For loading: the samples saved for a level that was not finished. Those of a later level than the next count for the next. */
+    public void restore(ResearchNode node, int level, int saved) {
+        if (node != null && done.level(node) < level) {
+            points[node.ordinal()] += Math.max(0, saved);
         }
     }
 
@@ -208,7 +226,7 @@ public final class ResearchProgress {
         line.forgetUnknown();
     }
 
-    /** For saving: the samples in a project that is not finished. */
+    /** For saving: the samples in the next level of a project that is not finished. */
     public int saved(ResearchNode node) {
         return node == null || has(node) ? 0 : points[node.ordinal()];
     }

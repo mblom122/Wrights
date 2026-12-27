@@ -225,7 +225,7 @@ public class BeamLinkBlockEntity extends BlockEntity {
     }
 
     private int researched() {
-        return !Research.has(level.getServer(), owner, ResearchNode.BEAM_LINKS_2) ? 1 : Research.has(level.getServer(), owner, ResearchNode.BEAM_LINKS_3) ? 3 : 2;
+        return 1 + Research.level(level.getServer(), owner, ResearchNode.STRONGER_BEAMS);
     }
 
     /** The first look, for the network that is being found: what its beams carry must be known by then. */

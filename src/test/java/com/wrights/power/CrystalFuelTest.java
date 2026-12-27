@@ -176,23 +176,23 @@ class CrystalFuelTest {
     void theProjectsAreInThePowerSliceInTheirAges() {
         assertEquals("crystal_generator", ResearchNode.CRYSTAL_GENERATOR.id());
         assertEquals("resonance_overdrive_1", ResearchNode.RESONANCE_OVERDRIVE_1.id());
-        // The second keeps the name it had when it was the only one, so those who have it keep it.
-        assertEquals("resonance_overdrive", ResearchNode.RESONANCE_OVERDRIVE.id());
-        assertEquals("resonance_overdrive_3", ResearchNode.RESONANCE_OVERDRIVE_3.id());
-        for (ResearchNode node : List.of(ResearchNode.CRYSTAL_GENERATOR, ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.RESONANCE_OVERDRIVE, ResearchNode.RESONANCE_OVERDRIVE_3)) {
+        // The first of the two in the Apex age keeps the name it had when it was the only one, so those who have it keep it.
+        assertEquals("resonance_overdrive", ResearchNode.STRONGER_OVERDRIVE.stepId(1));
+        assertEquals("resonance_overdrive_3", ResearchNode.STRONGER_OVERDRIVE.stepId(2));
+        assertEquals(2, ResearchNode.STRONGER_OVERDRIVE.levels());
+        for (ResearchNode node : List.of(ResearchNode.CRYSTAL_GENERATOR, ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.STRONGER_OVERDRIVE)) {
             assertEquals(Branch.POWER, node.branch(), node.id());
         }
         assertEquals(4, ResearchNode.CRYSTAL_GENERATOR.age());
         assertEquals(4, ResearchNode.RESONANCE_OVERDRIVE_1.age());
-        assertEquals(5, ResearchNode.RESONANCE_OVERDRIVE.age());
-        assertEquals(5, ResearchNode.RESONANCE_OVERDRIVE_3.age());
-        assertEquals(24, ResearchNode.RESONANCE_OVERDRIVE_1.samples());
-        assertEquals(40, ResearchNode.RESONANCE_OVERDRIVE.samples());
-        assertEquals(64, ResearchNode.RESONANCE_OVERDRIVE_3.samples());
+        assertEquals(5, ResearchNode.STRONGER_OVERDRIVE.age());
+        assertEquals(24, ResearchNode.RESONANCE_OVERDRIVE_1.samples(1));
+        assertEquals(40, ResearchNode.STRONGER_OVERDRIVE.samples(1));
+        assertEquals(64, ResearchNode.STRONGER_OVERDRIVE.samples(2));
         // Its recipe takes a Tempest Power Core, so the project that opens that core comes first.
         assertEquals(List.of(ResearchNode.ADVANCED_ASSEMBLER, ResearchNode.CORE_TEMPEST), ResearchNode.CRYSTAL_GENERATOR.needs());
         assertEquals(List.of(ResearchNode.CRYSTAL_GENERATOR), ResearchNode.RESONANCE_OVERDRIVE_1.needs());
-        assertEquals(List.of(ResearchNode.RESONANCE_OVERDRIVE_1), ResearchNode.RESONANCE_OVERDRIVE.needs());
-        assertEquals(List.of(ResearchNode.RESONANCE_OVERDRIVE, ResearchNode.CORE_APEX), ResearchNode.RESONANCE_OVERDRIVE_3.needs());
+        assertEquals(List.of(ResearchNode.RESONANCE_OVERDRIVE_1), ResearchNode.STRONGER_OVERDRIVE.needs(1));
+        assertEquals(List.of(ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.CORE_APEX), ResearchNode.STRONGER_OVERDRIVE.needs(2));
     }
 }

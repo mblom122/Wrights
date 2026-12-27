@@ -28,7 +28,7 @@
 
 - **Wormholes are now research.** Until you have them, wrights rise out of a Wrightport and fly the whole way there and back, over hills and houses.
   - **Wormhole** (Vector age, needs the Vector Rotor Assembly) opens the portal above your placed Wrightports, for wrights of every tier. **In worlds you already have, your wrights fly until you research it.** Wrights that are in a portal when you update come out as they should.
-  - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole and all four Apex parts. An Apex then opens its own small portals, wherever it is: between places of work, to chests and to its next job.
+  - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole, all four Apex parts and Apex Head Boost at 3/11. An Apex then opens its own small portals, wherever it is: between places of work, to chests and to its next job.
   - **Wormhole** works from the Personal Wrightport too, for wrights of every tier. They come out of the port on your back and go into a small portal behind you, and come home the same way. It moves with you and is never in front of your eyes.
   - **A portal trip is now always quicker than flying.** It takes half a second to work and under a second home, however far it is, and a little longer with the Personal Wrightport. It costs the same power as flying.
   - An Apex uses its own portals for ways longer than 28 blocks. On shorter ones flying is as quick or quicker. Change it with `apexWormholeBlocks` in the server config.
@@ -59,7 +59,12 @@
 - **Pick which wright goes in.** Click the + of a free place in a Wrightport or Personal Wrightport to see your wrights, the highest tier first, with where they are and how many. Click one to put it in. It keeps its name, parts and modules. "Add several" opens the window for more than one. Network version 41: the server and every player need this version.
 - **Resume all** has a button of its own on the Jobs page, beside Pause all. It resumes every paused job and says how many.
 - **Wrights work in clearer steps.** A Scout now does one block per tick, down from 3. A Ranger does 4 (was 7), a Vector 8 (was 11) and a Tempest 13 (was 15). An Apex still does 19. It counts for building, digging, swapping and undoing, and digging a block still takes as long as before.
-- **Head Boost: research that lets your wrights do more blocks at a time.** Each tier now starts lower and grows with research: Scout 1, then 2. Ranger 2, 3, 4. Vector 4, 6, 8. Tempest 7, 10, 13. Apex 13, 15, 17, 19, and 19 is all it reaches from one place. The wrights you already have follow your research. Their tooltips show the number you have now.
+- **Head Boost: research that lets your wrights do more blocks at a time.** Each tier now starts lower and grows with research: Scout 1, then 2. Ranger 2, 3, 4. Vector 4, 6, 8. Tempest 7, 10, 13. Apex 13, 15, 17, 19, and then one block more for each level up to 27. The wrights you already have follow your research. Their tooltips show the number you have now.
+  - **One project for each tier, with levels.** It shows how many you have, such as 3/11 for Apex. Research it again for the next level, or put several levels in the queue.
+  - **An Apex now reaches a full cube of 3 x 3 x 3 blocks**, 27 in all, when it builds, digs, swaps and undoes. Before, it did not reach the eight corners.
+- **Stronger Beams and Stronger Overdrive are projects with two levels.** They were Beam Links II and III, and Resonance Overdrive II and III. Resonance Overdrive I is now called Resonance Overdrive. What they give and cost is the same.
+  - Everything you have researched, begun or put in the queue is kept, for these and for Head Boost. The old names still work in `/wrights research`.
+  - Network version 42: the server and every player need this version.
 - **A Scout does one block, then the next.** It rests a fifth of a second between blocks, so you see each one by itself. Before, it did 20 blocks a second and it looked like two or three at once. Flowers and sand on top of a block now go before the block under them.
 - **Better wrights build much faster.** Wrights now pick the place where they reach the most blocks also when they build and undo, as they already did when digging. Before, an Apex placed only about four blocks from each place and was no faster than a Vector.
 - **The light of Tempest and Apex wrights ends on top of the block they hold.** Before, it went through the block to its bottom. It fits slabs, carpets and other low blocks too.

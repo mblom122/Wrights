@@ -5,6 +5,7 @@ import static com.wrights.job.WrightsGameTestsBeamNet.guarded;
 import static com.wrights.job.WrightsGameTestsBeamNet.held;
 import static com.wrights.job.WrightsGameTestsBeamNet.player;
 import static com.wrights.job.WrightsGameTestsBeamNet.reload;
+import static com.wrights.job.WrightsGameTestsBeamNet.stronger;
 import static com.wrights.job.WrightsGameTestsBeamNet.tick;
 
 import java.util.ArrayList;
@@ -440,7 +441,7 @@ public final class WrightsGameTestsBeamChain {
      */
     @GameTest(template = "test_empty", timeoutTicks = 2_400)
     public static void aRingThroughAChunkThatIsNotLoadedIsHarmless(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.BEAM_LINKS, ResearchNode.BEAM_LINKS_2);
+        var owner = stronger(player(helper, ResearchNode.BEAM_LINKS));
         ServerLevel level = helper.getLevel();
         ChunkPos near = new ChunkPos(-300, -340);
         ChunkPos far = new ChunkPos(near.x + 3, near.z);
@@ -600,7 +601,7 @@ public final class WrightsGameTestsBeamChain {
     @GameTest(template = "test_empty")
     public static void theBeamOfAReceiveLinkCarriesWhatItsOwnersLevelAllows(GameTestHelper helper) {
         var low = player(helper, ResearchNode.BEAM_LINKS);
-        var high = player(helper, ResearchNode.BEAM_LINKS, ResearchNode.BEAM_LINKS_2);
+        var high = stronger(player(helper, ResearchNode.BEAM_LINKS));
         var column = new Column(helper);
         guarded(column, () -> {
             var source = column.generator(1, 500_000);

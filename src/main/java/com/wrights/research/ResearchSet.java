@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Some of the research projects, such as those a player has finished. It never changes; {@link #with} and
- * {@link #without} give a new one. There is no limit to how many projects there can be. The numbers are only
- * places in {@link ResearchNode} while the game runs: worlds and other computers are told the names.
+ * Some of the research projects, such as those a player has finished, each with the level it has. It never changes; {@link #with}
+ * and {@link #without} give a new one. There is no limit to how many projects there can be. A project has one number for each of
+ * its levels, and those up to the one it has are set. The numbers are only places in {@link ResearchNode} while the game runs: worlds and other computers are told the names.
  */
 public final class ResearchSet {
     public static final ResearchSet EMPTY = new ResearchSet(new BitSet());
-    /** Projects per number where they travel as shorts. */
+    /** Levels per number where they travel as shorts. */
     private static final int PART = 15;
 
     private final BitSet bits;
@@ -25,45 +25,65 @@ public final class ResearchSet {
     public static ResearchSet of(ResearchNode... nodes) {
         BitSet bits = new BitSet();
         for (ResearchNode node : nodes) {
-            bits.set(node.ordinal());
+            bits.set(node.place(), node.place() + node.levels());
         }
         return new ResearchSet(bits);
     }
 
-    /** Every project there is. */
+    /** Every project there is, with all levels. */
     public static ResearchSet all() {
         return of(ResearchNode.values());
     }
 
-    /** The projects with those names. One this version does not know is left out. */
+    /** The projects with those names, which {@link #ids} gave. One this version does not know is left out. */
     public static ResearchSet ofIds(Collection<String> ids) {
         BitSet bits = new BitSet();
         for (String id : ids) {
-            ResearchNode node = ResearchNode.byId(id);
-            if (node != null) {
-                bits.set(node.ordinal());
+            ResearchNode.Level saved = ResearchNode.byName(id);
+            if (saved != null) {
+                bits.set(saved.node().place(), saved.node().place() + saved.level());
             }
         }
         return new ResearchSet(bits);
     }
 
-    /** Their names, in tree order. */
+    /** The names of their levels, in tree order. */
     public List<String> ids() {
         List<String> ids = new ArrayList<>();
-        bits.stream().mapToObj(ResearchNode::at).filter(java.util.Objects::nonNull).forEach(node -> ids.add(node.id()));
+        for (ResearchNode node : ResearchNode.values()) {
+            int has = level(node);
+            for (int level = 1; level <= has; level++) {
+                ids.add(node.stepId(level));
+            }
+        }
         return ids;
     }
 
+    /** Whether it has the project with all its levels. */
     public boolean has(ResearchNode node) {
-        return node != null && has(node.ordinal());
+        return node != null && level(node) >= node.levels();
     }
 
+    /** The level it has of a project, 0 for none. */
+    public int level(ResearchNode node) {
+        return Math.max(0, bits.previousSetBit(node.place() + node.levels() - 1) - node.place() + 1);
+    }
+
+    /** The same with all levels of that project. */
     public ResearchSet with(ResearchNode node) {
-        return with(node.ordinal());
+        return with(node, node.levels());
+    }
+
+    /** The same with that project at that level, whatever it was at. */
+    public ResearchSet with(ResearchNode node, int level) {
+        BitSet other = (BitSet) bits.clone();
+        other.clear(node.place(), node.place() + node.levels());
+        other.set(node.place(), node.place() + Math.clamp(level, 0, node.levels()));
+        return new ResearchSet(other);
     }
 
     public ResearchSet without(ResearchNode node) {
-        return without(node.ordinal());
+        return with(node, 0);
     }
 
     boolean has(int index) {
@@ -82,6 +102,7 @@ public final class ResearchSet {
         return new ResearchSet(less);
     }
 
+    /** How many levels it has, of all projects together. */
     public int size() {
         return bits.cardinality();
     }
@@ -90,16 +111,16 @@ public final class ResearchSet {
         return bits.isEmpty();
     }
 
-    /** Whether it has a project that {@code other} has not. */
+    /** Whether it has a project, or a level of one, that {@code other} has not. */
     public boolean addsTo(ResearchSet other) {
         BitSet more = (BitSet) bits.clone();
         more.andNot(other.bits);
         return !more.isEmpty();
     }
 
-    /** How many numbers that many projects travel in. */
-    public static int parts(int projects) {
-        return (projects + PART - 1) / PART;
+    /** How many numbers that many levels travel in. */
+    public static int parts(int levels) {
+        return (levels + PART - 1) / PART;
     }
 
     /** One of those numbers. It fits in a short. */

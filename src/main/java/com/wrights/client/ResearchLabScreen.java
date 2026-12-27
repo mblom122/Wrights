@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -112,6 +113,16 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         return Research.name(node);
     }
 
+    /** The same with the level that is next, or that the labs are on. */
+    private Component nextName(ResearchNode node) {
+        return Research.name(node, rules.next(node));
+    }
+
+    /** Samples the next level costs. */
+    private int cost(ResearchNode node) {
+        return Research.cost(node, rules.mask());
+    }
+
     private ResearchMapRules read() {
         return new ResearchMapRules(menu.doneMask(), menu.age(), menu.target(), menu.queue(), menu.mine(), menu.waits(), menu.labAge(), menu.dark());
     }
@@ -163,14 +174,14 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         menu.showSlots(samplesOpen && !open);
     }
 
-    /** How far a project is, 0 to 1, counting the samples the labs are working on. */
+    /** How far the next level of a project is, 0 to 1, counting the samples the labs are working on. */
     @Override
     public float progressOf(ResearchNode node) {
         float points = menu.points(node);
         if (node == rules.target()) {
             points += menu.progress();
         }
-        return Math.clamp(points / Math.max(1, Research.cost(node)), 0F, 1F);
+        return Math.clamp(points / Math.max(1, cost(node)), 0F, 1F);
     }
 
     // ------------------------------------------------------------------ drawing
@@ -366,9 +377,9 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             draw.graphics.flush();
             draw.centered(Component.literal(String.valueOf(place + 1)), row.x() + 9, row.y() + 5, 14, 0.9F, HoloStyle.MUTED);
             picture(draw, node, row.x() + 25, row.y() + row.h() / 2F, 14, false, node.age() > rules.reach());
-            draw.text(name(node), row.x() + 36, row.y() + 5, row.w() - 38 - (rules.mine() ? 48 : 0), 0.9F, HoloStyle.TEXT);
+            draw.text(Research.name(node, rules.levelAt(place)), row.x() + 36, row.y() + 5, row.w() - 38 - (rules.mine() ? 48 : 0), 0.9F, HoloStyle.TEXT);
             if (rules.mine()) {
-                moveButtons(draw, node, list.buttons(i), new String[] {"^", "v", "x"}, mouseX, mouseY);
+                moveButtons(draw, place, list.buttons(i), new String[] {"^", "v", "x"}, mouseX, mouseY);
             }
         }
         if (queue.size() > list.rows()) {
@@ -401,8 +412,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             // With more labs their speed gets a line of its own, so the others move closer together.
             boolean dark = rules.dark();
             boolean team = menu.labs() > 1 || dark;
-            draw.text(waits == Wait.NOTHING ? name(target) : waits == Wait.POWER && menu.on() != null ? LabPowerText.needs(menu.on()) : waiting(), x, run.y() + (team ? 2 : 4), room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
-            int cost = Research.cost(target);
+            draw.text(waits == Wait.NOTHING ? nextName(target) : waits == Wait.POWER && menu.on() != null ? LabPowerText.needs(menu.on()) : waiting(), x, run.y() + (team ? 2 : 4), room, 0.85F, waits == Wait.NOTHING ? HoloStyle.TEXT : WARNING);
+            int cost = cost(target);
             float bar = run.y() + (team ? 11 : 16);
             draw.bar(x, bar, 62, team ? 5 : 6, 10, progressOf(target), waits == Wait.NOTHING ? HoloStyle.CYAN : WARNING);
             draw.text(Component.literal(menu.points(target) + "/" + cost), x + 65, bar - 1, room - 65, 0.85F, HoloStyle.TEXT);
@@ -437,7 +448,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (moving >= 0) {
             draw.graphics.pose().pushPose();
             draw.graphics.pose().translate(0F, 0F, WINDOW);
-            moveButtons(draw, queue.get(moving), layout.queueButtons(moving), new String[] {"<", ">", "x"}, mouseX, mouseY);
+            moveButtons(draw, moving, layout.queueButtons(moving), new String[] {"<", ">", "x"}, mouseX, mouseY);
             draw.graphics.pose().popPose();
         }
 
@@ -497,8 +508,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     /** Sooner, later and away, for a queued project. */
-    private void moveButtons(HoloDraw draw, ResearchNode node, List<Area> buttons, String[] signs, int mouseX, int mouseY) {
-        boolean[] can = {rules.canUp(node), rules.canDown(node), true};
+    private void moveButtons(HoloDraw draw, int place, List<Area> buttons, String[] signs, int mouseX, int mouseY) {
+        boolean[] can = {rules.canUp(place), rules.canDown(place), true};
         for (int i = 0; i < 3; i++) {
             Area at = buttons.get(i);
             boolean hover = can[i] && at.has(mouseX, mouseY);
@@ -542,7 +553,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         Area button = cardButton();
         float bottom = button.y() - 4;
         if (look != Look.FOUND) {
-            int cost = Research.cost(node);
+            int cost = cost(node);
             Component price = menu.paysPower() ? LabPowerText.price(node) : null;
             if (price != null) {
                 bottom -= 10;
@@ -556,8 +567,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             draw.item(sampleFor(node), x + 5, bottom + 4, 12);
             draw.text(samples, x + 14, bottom, room - 14, 0.85F, HoloStyle.TEXT);
         }
-        float top = card.y() + 46;
-        Component about = unknown ? needsFirst(node) : Component.translatable(node.textKey());
+        float top = card.y() + 46 + levels(draw, rules, node, x, card.y() + 45, room);
+        Component about = unknown ? needsFirst(node) : Research.about(node, rules.mask());
         List<ResearchNode> opens = node.opens();
         // On a small screen the words about it go before the pictures.
         if (look == Look.FOUND && !opens.isEmpty()) {
@@ -568,7 +579,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             for (int i = 0; i < shown; i++) {
                 float y = bottom + 9 + i * 15;
                 picture(draw, opens.get(i), x + 7, y + 6, 13, false, false);
-                draw.text(name(opens.get(i)), x + 18, y + 3, room - 18, 0.85F, opens.get(i).done(rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+                draw.text(node.leveled() && opens.get(i).needsLevel(node) < node.levels() ? text("then_at", name(opens.get(i)), opens.get(i).needsLevel(node), node.levels()) : name(opens.get(i)), x + 18, y + 3, room - 18, 0.85F, opens.get(i).done(rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
             }
         } else if (!opens.isEmpty() && AgePage.linesOf(draw, about, room) * 8 <= bottom - 32 - top) {
             bottom -= 30;
@@ -583,11 +594,21 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 } else {
                     draw.centered(Component.literal("?"), at + 0.5F, bottom + 14, 14, 1F, HoloStyle.MUTED);
                 }
+                if (next.needsLevel(node) < node.levels()) {
+                    // Which of the levels opens it.
+                    draw.text(text("at_level", next.needsLevel(node), node.levels()), at + 13, bottom + 14, room - i * 24 - 24, 0.75F, next.met(node, rules.mask()) ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+                }
             }
         }
         AgePage.lines(draw, about, x, top, room, (int) ((bottom - 2 - top) / 8));
 
         Act act = rules.act(node);
+        if (rules.more(node)) {
+            Area more = moreButton();
+            draw.bright(more.x(), more.y(), more.w(), more.h(), more.has(mouseX, mouseY));
+            draw.centered(text("add_level", rules.moreLevel(node), node.levels()), more.x() + more.w() / 2F, more.y() + 6, more.w() - 6, 1F, HoloStyle.DARK_TEXT);
+            button = new Area(button.x(), button.y(), button.w() - more.w() - 4, button.h());
+        }
         float middle = button.x() + button.w() / 2F;
         if (act == Act.NONE) {
             boolean found = rules.why(node) == Why.FOUND;
@@ -605,6 +626,20 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         }
     }
 
+    /** The bar with a part for each level, and "3/11" beside it. Nothing for a project without levels. Returns the height it takes. */
+    static float levels(HoloDraw draw, ResearchMapRules rules, ResearchNode node, float x, float y, float room) {
+        if (!node.leveled()) {
+            return 0;
+        }
+        int level = rules.level(node);
+        int color = level == node.levels() ? AgePage.GOOD : HoloStyle.CYAN;
+        Component count = text("levels", level, node.levels());
+        float w = Math.min(room / 2, draw.font.width(count) * 0.85F);
+        draw.bar(x, y + 1, room - w - 6, 6, node.levels(), (float) level / node.levels(), color);
+        draw.text(count, x + room - w, y, w + 0.01F, 0.85F, level == node.levels() ? AgePage.GOOD : HoloStyle.TEXT);
+        return 12;
+    }
+
     /** A name in double size, on two lines when that lets it be bigger. */
     private static void title(HoloDraw draw, Component name, float x, float y, float room) {
         if (draw.font.width(name) * 1.1F <= room) {
@@ -618,13 +653,20 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     }
 
     private boolean known(ResearchNode node) {
-        return node == selected || node.done(rules.mask()) || node.needs().stream().allMatch(need -> need.done(rules.mask()) || need == selected
+        return node == selected || rules.level(node) > 0 || node.needs(1).stream().allMatch(need -> node.met(need, rules.mask()) || need == selected
                 && rules.look(selected) != Look.UNKNOWN);
     }
 
     private Area cardButton() {
         Area card = layout.card();
         return new Area(card.x() + 8, card.y() + card.h() - 27, card.w() - 16, 20);
+    }
+
+    /** Beside the button of a project with levels that is on or waits: one more level into the queue. */
+    private Area moreButton() {
+        Area all = cardButton();
+        int w = all.w() * 2 / 5;
+        return new Area(all.x() + all.w() - w, all.y(), w, all.h());
     }
 
     private Component why(ResearchNode node) {
@@ -645,7 +687,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             if (i > 0) {
                 needs.append(", ");
             }
-            needs.append(name(missing.get(i)));
+            needs.append(Research.name(missing.get(i), node.needsLevel(missing.get(i))));
         }
         return text("find_first", needs);
     }
@@ -674,8 +716,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (target == null) {
             draw.text(text("samples_any"), x, y + 5, room, 0.85F, HoloStyle.LIGHT_CYAN);
         } else if (rules.waits() == Wait.NOTHING) {
-            int left = Math.max(1, Research.cost(target) - menu.points(target));
-            draw.text(name(target), x, y, room, 0.85F, HoloStyle.TEXT);
+            int left = Math.max(1, cost(target) - menu.points(target));
+            draw.text(nextName(target), x, y, room, 0.85F, HoloStyle.TEXT);
             draw.text(text("samples_left", left), x, y + 9, menu.labs() > 1 ? 60 : room, 0.85F, HoloStyle.LIGHT_CYAN);
             if (menu.labs() > 1) {
                 draw.text(speed(), x + 64, y + 9, room - 64, 0.8F, HoloStyle.LIGHT_CYAN);
@@ -683,7 +725,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         } else {
             boolean dark = rules.waits() == Wait.POWER && menu.on() != null;
             draw.text(dark ? LabPowerText.needs(menu.on()) : waiting(), x, y, room, 0.85F, WARNING);
-            draw.text(dark ? LabPowerText.how(menu.ports()) : text("samples_for", name(target)), x, y + 9, room, 0.75F, dark ? WARNING : HoloStyle.LIGHT_CYAN);
+            draw.text(dark ? LabPowerText.how(menu.ports()) : text("samples_for", nextName(target)), x, y + 9, room, 0.75F, dark ? WARNING : HoloStyle.LIGHT_CYAN);
         }
     }
 
@@ -801,9 +843,9 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         if (node != null && (node != selected || samplesOpen)) {
             return tip(node);
         }
-        ResearchNode row = queueRow(mouseX, mouseY);
-        if (row != null) {
-            return List.of(name(row), where(row).withStyle(ChatFormatting.GRAY));
+        int row = queueRow(mouseX, mouseY);
+        if (row >= 0) {
+            return List.of(Research.name(rules.queue().get(row), rules.levelAt(row)), where(rules.queue().get(row)).withStyle(ChatFormatting.GRAY));
         }
         if (layout.more().has(mouseX, mouseY) && rules.queue().size() > layout.queue().size()) {
             return List.of(text("queue_more"));
@@ -825,13 +867,13 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         }
         for (int i = 0; i < layout.queue().size(); i++) {
             if (layout.queue().get(i).has(mouseX, mouseY)) {
-                return i < queue.size() ? List.of(name(queue.get(i)), text("queue_place", i + 1).withStyle(ChatFormatting.GRAY)) : List.of(text("queue_empty"));
+                return i < queue.size() ? List.of(Research.name(queue.get(i), rules.levelAt(i)), text("queue_place", i + 1).withStyle(ChatFormatting.GRAY)) : List.of(text("queue_empty"));
             }
         }
         ResearchNode target = rules.target();
         if (target != null && layout.running().has(mouseX, mouseY)) {
-            int cost = Research.cost(target);
-            List<Component> lines = new ArrayList<>(List.of(name(target), (rules.waits() == Wait.NOTHING ? text("next_sample", menu.points(target), cost, WrightsHud.clock(menu.secondsLeft()))
+            int cost = cost(target);
+            List<Component> lines = new ArrayList<>(List.of(nextName(target), (rules.waits() == Wait.NOTHING ? text("next_sample", menu.points(target), cost, WrightsHud.clock(menu.secondsLeft()))
                     : waiting().copy()).withStyle(ChatFormatting.GRAY)));
             if (rules.dark() && menu.on() != null) {
                 if (rules.waits() == Wait.NOTHING) {
@@ -869,11 +911,11 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             return List.of(needsFirst(node), where(node).withStyle(ChatFormatting.GRAY));
         }
         List<Component> lines = new ArrayList<>();
-        lines.add(name(node));
+        lines.add(node.leveled() ? Research.name(node, rules.level(node)) : name(node));
         lines.add(where(node).withStyle(style -> style.withColor(Ages.color(node.age()) & 0xFFFFFF)));
-        lines.add(Component.translatable(node.textKey()).withStyle(ChatFormatting.GRAY));
+        lines.add(Research.about(node, rules.mask()).copy().withStyle(ChatFormatting.GRAY));
         if (look != Look.FOUND) {
-            lines.add(text("samples_needed", menu.points(node), Research.cost(node), Component.translatable(WrightTier.nameKey(node.age())))
+            lines.add(text("samples_needed", menu.points(node), cost(node), Component.translatable(WrightTier.nameKey(node.age())))
                     .withStyle(ChatFormatting.GOLD));
             Component price = menu.paysPower() ? LabPowerText.price(node) : null;
             if (price != null) {
@@ -981,7 +1023,9 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             return;
         }
         if (!samplesOpen && selected != null && layout.card().has(mouseX, mouseY)) {
-            if (cardButton().has(mouseX, mouseY)) {
+            if (rules.more(selected) && moreButton().has(mouseX, mouseY)) {
+                send(ResearchLabMenu.button(ResearchLabMenu.QUEUE, selected));
+            } else if (cardButton().has(mouseX, mouseY)) {
                 act(selected);
             }
             return;
@@ -1022,38 +1066,38 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     /** Sooner, later or away, for the project at that place in the queue. */
     private boolean pressMove(int place, List<Area> buttons, double mouseX, double mouseY) {
         ResearchNode node = rules.queue().get(place);
+        int nth = rules.nth(place);
         if (buttons.get(0).has(mouseX, mouseY)) {
-            if (rules.canUp(node)) {
+            if (rules.canUp(place)) {
                 if (place == 0) {
                     send(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
                 } else {
-                    button(ResearchLabMenu.button(ResearchLabMenu.UP, node));
+                    button(ResearchLabMenu.button(ResearchLabMenu.UP, node, nth));
                 }
             }
             return true;
         }
         if (buttons.get(1).has(mouseX, mouseY)) {
-            if (rules.canDown(node)) {
-                button(ResearchLabMenu.button(ResearchLabMenu.DOWN, node));
+            if (rules.canDown(place)) {
+                button(ResearchLabMenu.button(ResearchLabMenu.DOWN, node, nth));
             }
             return true;
         }
         if (buttons.get(2).has(mouseX, mouseY)) {
-            button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+            button(ResearchLabMenu.button(ResearchLabMenu.REMOVE, node, nth));
             return true;
         }
         return false;
     }
 
-    /** The project whose row in the queue's list the mouse is on. */
-    @Nullable
-    private ResearchNode queueRow(double mouseX, double mouseY) {
+    /** The place in the queue whose row in its list the mouse is on, or -1. */
+    private int queueRow(double mouseX, double mouseY) {
         for (int i = 0; queueOpen && i < layout.queueList().rows() && queueScroll + i < rules.queue().size(); i++) {
             if (layout.queueList().row(i).has(mouseX, mouseY)) {
-                return rules.queue().get(queueScroll + i);
+                return queueScroll + i;
             }
         }
-        return null;
+        return -1;
     }
 
     private boolean pressList(double mouseX, double mouseY) {
@@ -1066,11 +1110,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             click();
             return true;
         }
-        ResearchNode node = queueRow(mouseX, mouseY);
-        if (node != null) {
-            int place = rules.queue().indexOf(node);
+        int place = queueRow(mouseX, mouseY);
+        if (place >= 0) {
             if (!rules.mine() || !pressMove(place, list.buttons(place - queueScroll), mouseX, mouseY)) {
-                show(node);
+                show(rules.queue().get(place));
             }
         }
         return true;
@@ -1126,10 +1169,15 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
             case RESEARCH -> send(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
             case STOP -> button(ResearchLabMenu.button(ResearchLabMenu.PICK, node));
             case QUEUE -> send(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
-            case REMOVE -> button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+            case REMOVE -> remove(node);
             case NONE -> {
             }
         }
+    }
+
+    /** Out of the queue. Of a project with levels the last one that waits. */
+    private void remove(ResearchNode node) {
+        button(ResearchLabMenu.button(ResearchLabMenu.REMOVE, node, Collections.frequency(rules.queue(), node) - 1));
     }
 
     private void clickMap(double mouseX, double mouseY) {
@@ -1140,7 +1188,7 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
                 if (rules.canQueue(node)) {
                     send(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
                 } else if (rules.act(node) == Act.REMOVE) {
-                    button(ResearchLabMenu.button(ResearchLabMenu.QUEUE, node));
+                    remove(node);
                 }
                 return;
             }

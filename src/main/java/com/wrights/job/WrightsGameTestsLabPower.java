@@ -105,7 +105,7 @@ public final class WrightsGameTestsLabPower {
     }
 
     private static int points(GameTestHelper helper, ResearchLabBlockEntity lab, ResearchNode node) {
-        return ledger(helper).points(lab.owner(), node, Research.cost(node));
+        return ledger(helper).points(lab.owner(), node, Research.cost(node, 1));
     }
 
     private static int sample() {
@@ -229,8 +229,8 @@ public final class WrightsGameTestsLabPower {
         var poor = lab(helper, AT, ModBlocks.RESEARCH_LAB.get(), owner);
         var good = lab(helper, AT.above(), ModBlocks.BASIC_RESEARCH_LAB.get(), owner);
         on(helper, poor, ResearchNode.CORE_RANGER);
-        for (int i = 1; i < Research.cost(ResearchNode.CORE_RANGER); i++) {
-            ledger(helper).add(owner, ResearchNode.CORE_RANGER, Research.cost(ResearchNode.CORE_RANGER));
+        for (int i = 1; i < Research.cost(ResearchNode.CORE_RANGER, 1); i++) {
+            ledger(helper).add(owner, ResearchNode.CORE_RANGER, Research.cost(ResearchNode.CORE_RANGER, 1));
         }
         samples(poor, 2, 2);
         samples(good, 2, 2);

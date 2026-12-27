@@ -268,8 +268,9 @@ public class CrystalGeneratorBlockEntity extends BlockEntity implements MenuProv
         sinceLook = 0;
         var server = world.getServer();
         first = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_1);
-        second = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE);
-        third = Research.has(server, owner, ResearchNode.RESONANCE_OVERDRIVE_3);
+        int stronger = Research.level(server, owner, ResearchNode.STRONGER_OVERDRIVE);
+        second = stronger >= 1;
+        third = stronger >= 2;
         overdriveLevel = CrystalLevels.level(first, second, third, core());
     }
 

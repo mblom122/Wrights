@@ -56,6 +56,12 @@ public final class WrightsGameTestsBeamNet {
         return player;
     }
 
+    /** Gives them the first level of Stronger Beams too, and not the second. */
+    static ServerPlayer stronger(ServerPlayer player) {
+        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.STRONGER_BEAMS, 1);
+        return player;
+    }
+
     /** What a test has built, so that all of it can be taken away again. */
     static final class Column {
         final GameTestHelper helper;
@@ -229,7 +235,7 @@ public final class WrightsGameTestsBeamNet {
     @GameTest(template = "test_empty")
     public static void aBeamCarriesWhatItsOwnersLevelAllows(GameTestHelper helper) {
         var low = player(helper, ResearchNode.BEAM_LINKS);
-        var high = player(helper, ResearchNode.BEAM_LINKS, ResearchNode.BEAM_LINKS_2);
+        var high = stronger(player(helper, ResearchNode.BEAM_LINKS));
         var column = new Column(helper);
         Runnable back = wide();
         try {
@@ -402,7 +408,7 @@ public final class WrightsGameTestsBeamNet {
      */
     @GameTest(template = "test_empty", timeoutTicks = 2_400)
     public static void aPartInAChunkThatIsNotLoadedWaitsAndNothingGoesIntoTheVoid(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.BEAM_LINKS, ResearchNode.BEAM_LINKS_2);
+        var owner = stronger(player(helper, ResearchNode.BEAM_LINKS));
         ServerLevel level = helper.getLevel();
         ChunkPos near = new ChunkPos(-300, -300);
         ChunkPos far = new ChunkPos(near.x + 3, near.z);

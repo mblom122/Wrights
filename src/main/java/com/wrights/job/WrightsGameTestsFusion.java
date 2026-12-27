@@ -368,7 +368,7 @@ public final class WrightsGameTestsFusion {
         ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), ResearchNode.FUSION_CORE);
         helper.assertTrue(FusionCore.pays(player), "It does not work after the project");
         helper.assertTrue(ResearchCrafting.nodeFor(core) == ResearchNode.FUSION_CORE, "The recipe is not locked behind the project");
-        helper.assertTrue(ResearchNode.FUSION_CORE.samples() == 64 && ResearchNode.FUSION_CORE.age() == 5
+        helper.assertTrue(ResearchNode.FUSION_CORE.samples(1) == 64 && ResearchNode.FUSION_CORE.age() == 5
                 && ResearchNode.FUSION_CORE.needs().equals(List.of(ResearchNode.SOLAR, ResearchNode.KINETIC, ResearchNode.ENERGY_UPGRADE_3,
                         ResearchNode.CORE_APEX)), "The project changed");
         helper.succeed();

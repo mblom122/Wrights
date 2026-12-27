@@ -34,9 +34,9 @@ class ResearchMapLayoutTest {
         plan(more, new Project("tempest_solar_panel", Branch.POWER, 4, List.of("vector_solar_panel")));
         plan(more, new Project("apex_solar_panel", Branch.POWER, 5, List.of("tempest_solar_panel")));
         plan(more, new Project("crystal_generator", Branch.POWER, 4, List.of("advanced_assembler")));
-        plan(more, new Project("resonance_overdrive", Branch.POWER, 5, List.of("crystal_generator")));
+        plan(more, new Project("stronger_overdrive", Branch.POWER, 5, List.of("crystal_generator")));
         plan(more, new Project("beam_links", Branch.POWER, 4, List.of()));
-        plan(more, new Project("beam_links_2", Branch.POWER, 5, List.of("beam_links")));
+        plan(more, new Project("stronger_beams", Branch.POWER, 5, List.of("beam_links")));
         return more;
     }
 
@@ -314,9 +314,7 @@ class ResearchMapLayoutTest {
         }
         assertEquals(map.lane("assembler_fast_1"), map.lane("assembler_fast_2"));
         // So do the Head Boosts, beside the heads.
-        for (String step : List.of("_1", "_2")) {
-            assertEquals(1, java.util.stream.Stream.of("ranger", "vector", "tempest", "apex").map(tier -> map.lane("work_" + tier + step)).distinct().count(), step);
-        }
+        assertEquals(1, java.util.stream.Stream.of("ranger", "vector", "tempest", "apex").map(tier -> map.lane("work_" + tier)).distinct().count());
     }
 
     /** Only its two neighbours can be reached along the ring. The others are reached outside it, also over many projects. */

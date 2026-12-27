@@ -15,6 +15,7 @@ import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.UpgradeCheck;
 import com.wrights.drone.WrightTier;
+import com.wrights.research.ResearchLevels;
 import com.wrights.research.ResearchNode;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +36,11 @@ class PortViewTest {
     private static Predicate<ResearchNode> without(ResearchNode... nodes) {
         Set<ResearchNode> not = EnumSet.copyOf(List.of(nodes));
         return node -> !not.contains(node);
+    }
+
+    /** All research, with those projects at a level of their own. */
+    private static ResearchLevels at(int level, ResearchNode... nodes) {
+        return node -> List.of(nodes).contains(node) ? level : node.levels();
     }
 
     /** The server's answer with so many rotors, heads, cores and chassis missing. */
@@ -59,10 +65,10 @@ class PortViewTest {
     /** Two parts of the same tier do more for a player who has done the research for it, and the screen says what this player gets. */
     @Test
     void blocksAtATimeFollowTheResearch() {
-        PortView none = PortView.of(RANGER, without(ResearchNode.WORK_RANGER_1, ResearchNode.WORK_VECTOR_1), answer(null, 3));
+        PortView none = PortView.of(RANGER, at(0, ResearchNode.WORK_RANGER, ResearchNode.WORK_VECTOR), answer(null, 3));
         assertEquals(2, none.now().work());
         assertEquals(4, none.next().work());
-        PortView some = PortView.of(RANGER, without(ResearchNode.WORK_RANGER_2, ResearchNode.WORK_VECTOR_2), answer(null, 3));
+        PortView some = PortView.of(RANGER, at(1, ResearchNode.WORK_RANGER, ResearchNode.WORK_VECTOR), answer(null, 3));
         assertEquals(3, some.now().work());
         assertEquals(6, some.next().work());
     }

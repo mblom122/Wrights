@@ -1650,7 +1650,7 @@ public final class ShapeJobs {
         return inOperationReachFromCell(BlockPos.containing(hover.x, hover.y - 0.85D, hover.z), pos, fabricator);
     }
 
-    /** Sphere around a block the wright would stand in. Corners of the 3×3×3 are outside. */
+    /** Sphere around a block the wright would stand in. Only an Apex reaches the corners of the 3×3×3. */
     private static boolean inOperationReachFromCell(BlockPos anchor, BlockPos cell, int fabricator) {
         if (anchor == null || cell == null) {
             return false;

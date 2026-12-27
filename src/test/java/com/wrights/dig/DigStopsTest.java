@@ -113,6 +113,16 @@ class DigStopsTest {
         most(9, 9, 9, 200, 100);
     }
 
+    /** From one stop an Apex reaches the whole 3 x 3 x 3 around it. */
+    @Test
+    void anApexTakesACubeOfThreeInOneStop() {
+        for (boolean keep : new boolean[] {true, false}) {
+            assertEquals(1, dig(3, 3, 3, WrightTier.APEX, keep).size());
+            assertEquals(8, dig(6, 6, 6, WrightTier.APEX, keep).size());
+        }
+        assertEquals(27, WrightTier.operationReachCells(WrightTier.APEX));
+    }
+
     @Test
     void oneBlockIsOneStopOnTheBlock() {
         for (int tier = WrightTier.BASIC; tier <= WrightTier.APEX; tier++) {

@@ -102,7 +102,7 @@ public final class WrightsGameTestsPace {
         }
 
         void research(int tier, int steps) {
-            WorkLevels.of(tier).stream().limit(steps).forEach(node -> ResearchLedger.get(level.getServer()).finish(player.getUUID(), node));
+            ResearchLedger.get(level.getServer()).finish(player.getUUID(), WorkLevels.of(tier), steps);
         }
 
         /** @param rows what the layers are made of, from the lowest, and the last for all above it */
@@ -266,6 +266,50 @@ public final class WrightsGameTestsPace {
     @GameTest(template = "test_empty", batch = "pace6", timeoutTicks = 1200)
     public static void aBoostedScoutDoesTwoAtATime(GameTestHelper helper) {
         oneByOne(scout(helper, 5, 1, 3).start(Work.SHAPE, Blocks.STONE), 2, 4, true);
+    }
+
+    /** Like {@link #oneByOne}, for an Apex with all research: in some tick it does a whole 3 x 3 x 3. */
+    private static void wholeCubes(GameTestHelper helper, int floor, Work work, boolean undo) {
+        var site = new Site(helper, floor, WrightTier.APEX, WrightTier.actionLevels(WrightTier.APEX), 1, 9, 6, 9).start(work, Blocks.STONE);
+        int[] was = {site.standing(), 0};
+        boolean[] undone = {!undo};
+        helper.onEachTick(() -> {
+            boolean done = site.tick();
+            int now = site.standing();
+            was[1] = Math.max(was[1], Math.abs(now - was[0]));
+            was[0] = now;
+            if (done) {
+                helper.assertTrue(was[1] == 27, (undone[0] && undo ? "Undo: " : "") + "The most in one tick is " + was[1]);
+                helper.assertTrue(now == (work.digs() || undone[0] && undo ? 0 : 9 * 6 * 9), now + " blocks stand");
+                if (undone[0]) {
+                    helper.succeed();
+                } else {
+                    undone[0] = true;
+                    was[1] = 0;
+                    site.undo();
+                }
+            }
+        });
+    }
+
+    @GameTest(template = "test_empty", batch = "pace14", timeoutTicks = 1200)
+    public static void anApexWithAllResearchBuildsWholeCubesOfAShapeAndTakesThemBack(GameTestHelper helper) {
+        wholeCubes(helper, 0, Work.SHAPE, true);
+    }
+
+    @GameTest(template = "test_empty", batch = "pace15", timeoutTicks = 1200)
+    public static void anApexWithAllResearchBuildsWholeCubesOfABlueprintAndTakesThemBack(GameTestHelper helper) {
+        wholeCubes(helper, 1, Work.PASTE, true);
+    }
+
+    @GameTest(template = "test_empty", batch = "pace16", timeoutTicks = 1200)
+    public static void anApexWithAllResearchClearsWholeCubes(GameTestHelper helper) {
+        wholeCubes(helper, 2, Work.VOID, false);
+    }
+
+    @GameTest(template = "test_empty", batch = "pace17", timeoutTicks = 1200)
+    public static void anApexWithAllResearchDigsWholeCubes(GameTestHelper helper) {
+        wholeCubes(helper, 3, Work.KEEP, false);
     }
 
     /** A wright that is out at work does more from the tick its owner has researched it. */

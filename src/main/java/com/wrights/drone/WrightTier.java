@@ -73,7 +73,7 @@ public final class WrightTier {
 
     /**
      * Blocks one wright does in one operation (place, mine, void, exchange, or undo), Basic to Apex: at the start, and
-     * after each project that adds to it ({@code WorkLevels}). A Scout begins with one block, and an Apex ends with 19, all it reaches.
+     * after each level of the project that adds to it ({@code WorkLevels}). A Scout begins with one block, and an Apex ends with 27, all it reaches.
      */
     private static final int[][] ACTIONS = {
             {1},
@@ -81,21 +81,21 @@ public final class WrightTier {
             {2, 3, 4},
             {4, 6, 8},
             {7, 10, 13},
-            {13, 15, 17, 19},
+            {13, 15, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27},
     };
 
-    /** Blocks in one operation after that many of the tier's projects. */
+    /** Blocks in one operation at that level of the tier's project. */
     public static int actions(int tier, int level) {
         int[] steps = ACTIONS[clamp(tier)];
         return steps[Math.clamp(level, 0, steps.length - 1)];
     }
 
-    /** How many projects of the tier add to {@link #actions}. */
+    /** How many levels the tier's project has. */
     public static int actionLevels(int tier) {
         return ACTIONS[clamp(tier)].length - 1;
     }
 
-    /** Blocks in one operation when all of the tier's projects are done. */
+    /** Blocks in one operation when the tier's project is done with all its levels. */
     public static int actionsPerTick(int tier) {
         return actions(tier, actionLevels(tier));
     }
@@ -110,13 +110,14 @@ public final class WrightTier {
 
     /**
      * Squared block distance from the cell the wright occupies.
-     * 0 = standing cell (1), 1 = cell + six faces (7), 2 = 3×3×3 minus corners (19).
+     * 0 = standing cell (1), 1 = cell + six faces (7), 2 = 3×3×3 minus corners (19), 3 = the whole 3×3×3 (27).
      */
     public static int operationReachSqr(int tier) {
         return switch (clamp(tier)) {
             case BASIC -> 0;
             case SCOUT -> 1;
-            case RANGER, VECTOR, TEMPEST, APEX -> 2;
+            case RANGER, VECTOR, TEMPEST -> 2;
+            case APEX -> 3;
             default -> 0;
         };
     }
@@ -126,7 +127,8 @@ public final class WrightTier {
         return switch (operationReachSqr(tier)) {
             case 0 -> 1;
             case 1 -> 7;
-            default -> 19;
+            case 2 -> 19;
+            default -> 27;
         };
     }
 

@@ -58,8 +58,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
 
     /** What this player has found, as the server last told. With research off everything is found. */
     static ResearchMapRules found() {
-        var mask = com.wrights.research.ResearchSet.of(java.util.Arrays.stream(ResearchNode.values()).filter(Research::knownToClient).toArray(ResearchNode[]::new));
-        return new ResearchMapRules(mask, WrightsConfig.research() ? Research.clientAge() : Ages.LAST, null, List.of(), true, LabTeam.Wait.NOTHING, Ages.LAST);
+        return new ResearchMapRules(Research.known(), WrightsConfig.research() ? Research.clientAge() : Ages.LAST, null, List.of(), true, LabTeam.Wait.NOTHING, Ages.LAST);
     }
 
     @Override
@@ -234,19 +233,22 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
                 art.picture(draw, node, x + 17, at.y() + 25, 28, false, look == Look.LATER);
             }
             AgePage.lines(draw, unknown ? text("unknown") : Research.name(node), x + 40, at.y() + 10, w - 52, 2);
+            float top = at.y() + 52 + ResearchLabScreen.levels(draw, rules, node, x, at.y() + 49, w);
             draw.text(where(node), x + 40, at.y() + 34, w - 40, 0.85F, Ages.color(node.age()));
-            Component about = unknown ? needsFirst(rules, node) : Component.translatable(node.textKey());
+            Component about = unknown ? needsFirst(rules, node) : Research.about(node, rules.mask());
             Component price = look == Look.FOUND ? null : LabPowerText.price(node);
             // Two lines at the foot when the words over them leave room.
-            boolean both = price != null && AgePage.linesOf(draw, about, w) <= 9;
-            AgePage.lines(draw, about, x, at.y() + 52, w, 10);
+            boolean both = price != null && AgePage.linesOf(draw, about, w) <= (node.leveled() ? 8 : 9);
+            AgePage.lines(draw, about, x, top, w, node.leveled() ? 9 : 10);
             if (both) {
                 draw.text(price, x, at.y() + 139, w, 0.85F, HoloStyle.TEXT);
             }
             if (look != Look.FOUND) {
-                draw.text(text("samples_cost", Research.cost(node), Component.translatable(com.wrights.drone.WrightTier.nameKey(node.age()))), x, at.y() + (both ? 129 : 138), w, 0.85F, HoloStyle.TEXT);
+                draw.text(text("samples_cost", Research.cost(node, rules.mask()), Component.translatable(com.wrights.drone.WrightTier.nameKey(node.age()))), x, at.y() + (both ? 129 : 138), w, 0.85F, HoloStyle.TEXT);
             }
-            Component foot = look == Look.FOUND ? text("found") : look == Look.LATER ? text("later_age", Component.translatable(Ages.nameKey(node.age()))) : text("go_lab");
+            // One that has a level can still lack something for the next.
+            Component foot = look == Look.FOUND ? text("found") : look == Look.LATER ? text("later_age", Component.translatable(Ages.nameKey(node.age())))
+                    : !unknown && !rules.missing(node).isEmpty() ? needsFirst(rules, node) : text("go_lab");
             draw.framed(x, at.y() + 151, w, 18, 2, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.INNER_EDGE);
             draw.centered(foot, x + w / 2F, at.y() + 156, w - 8, 0.9F, look == Look.FOUND ? MenuParts.GOOD : HoloStyle.LIGHT_CYAN);
         })).click(() -> {
@@ -275,7 +277,7 @@ final class ResearchPage implements MenuPage, ResearchMap.Host {
     private static Component needsFirst(ResearchMapRules rules, ResearchNode node) {
         MutableComponent needs = Component.empty();
         for (ResearchNode need : rules.missing(node)) {
-            needs.append(needs.getSiblings().isEmpty() ? "" : ", ").append(Research.name(need));
+            needs.append(needs.getSiblings().isEmpty() ? "" : ", ").append(Research.name(need, node.needsLevel(need)));
         }
         return text("find_first", needs);
     }

@@ -67,8 +67,9 @@ class ResearchLedgerTest {
     @Test
     void anOldWorldWithResonanceOverdriveGetsTheFirstLevelToo() {
         var ledger = ResearchLedger.load(world(names("crystal_generator", "resonance_overdrive"), "exchange", names("resonance_overdrive_1")), null);
-        assertTrue(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1) && ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE));
-        assertFalse(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_3));
+        assertTrue(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1));
+        assertEquals(1, ledger.level(PLAYER, ResearchNode.STRONGER_OVERDRIVE));
+        assertFalse(ledger.has(PLAYER, ResearchNode.STRONGER_OVERDRIVE));
         // A lab lets go of a project in the queue that is done already.
         var line = ledger.of(PLAYER).line();
         line.settle(ledger.mask(PLAYER), ledger.age(PLAYER));
@@ -78,8 +79,95 @@ class ResearchLedgerTest {
         ledger = ResearchLedger.load(world(names("crystal_generator"), "exchange", names()), null);
         assertFalse(ledger.has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1));
         // A world saved since then has to find it: taken away again, it stays away.
-        ledger.finish(PLAYER, ResearchNode.RESONANCE_OVERDRIVE);
+        ledger.finish(PLAYER, ResearchNode.STRONGER_OVERDRIVE, 1);
         assertFalse(ResearchLedger.load(ledger.save(new CompoundTag(), null), null).has(PLAYER, ResearchNode.RESONANCE_OVERDRIVE_1));
+    }
+
+    /** Every Head Boost and every pair that is one project now: whoever had so many of them has that level, under the names they were always saved by. */
+    @Test
+    void whatWereProjectsOfTheirOwnAreLevelsNow() {
+        String[][] old = {{"work_scout_1"}, {"work_ranger_1", "work_ranger_2"}, {"work_vector_1", "work_vector_2"}, {"work_tempest_1", "work_tempest_2"},
+                {"work_apex_1", "work_apex_2", "work_apex_3"}, {"resonance_overdrive", "resonance_overdrive_3"}, {"beam_links_2", "beam_links_3"}};
+        ResearchNode[] now = {ResearchNode.WORK_SCOUT, ResearchNode.WORK_RANGER, ResearchNode.WORK_VECTOR, ResearchNode.WORK_TEMPEST, ResearchNode.WORK_APEX,
+                ResearchNode.STRONGER_OVERDRIVE, ResearchNode.STRONGER_BEAMS};
+        for (int i = 0; i < old.length; i++) {
+            for (int had = 0; had <= old[i].length; had++) {
+                String[] done = java.util.Arrays.copyOf(old[i], had);
+                var ledger = ResearchLedger.load(world(names(done), "", names()), null);
+                assertEquals(had, ledger.level(PLAYER, now[i]), now[i] + " after " + had);
+                var again = names(saved(ledger).getList("done", Tag.TAG_STRING));
+                assertTrue(again.containsAll(List.of(done)), again.toString());
+                assertEquals(ledger.mask(PLAYER), ResearchLedger.load(ledger.save(new CompoundTag(), null), null).mask(PLAYER));
+            }
+        }
+    }
+
+    /** One project of the old ones half done in the lab, and the one after it in the queue. */
+    @Test
+    void anOldHeadBoostHalfDoneAndQueuedGoesOnWhereItWas() {
+        CompoundTag world = world(names("fabricator_apex", "work_apex_1"), "work_apex_2", names("work_apex_3", "mining", "beam_links_2", "beam_links_3", "work_ranger_1"));
+        CompoundTag player = world.getList("players", Tag.TAG_COMPOUND).getCompound(0);
+        player.getList("done", Tag.TAG_STRING).add(StringTag.valueOf("beam_links"));
+        player.getList("done", Tag.TAG_STRING).add(StringTag.valueOf("fabricator_ranger"));
+        player.putInt("age", 5);
+        player.getCompound("points").putInt("work_apex_2", 17);
+        player.getCompound("points").putInt("beam_links_2", 5);
+        var ledger = ResearchLedger.load(world, null);
+        for (int pass = 0; pass < 2; pass++) {
+            var progress = ledger.of(PLAYER);
+            assertEquals(1, progress.level(ResearchNode.WORK_APEX));
+            assertEquals(17, ledger.points(PLAYER, ResearchNode.WORK_APEX, 32));
+            assertEquals(5, ledger.points(PLAYER, ResearchNode.STRONGER_BEAMS, 32));
+            assertEquals(ResearchNode.WORK_APEX, progress.line().target());
+            assertEquals(List.of(ResearchNode.WORK_APEX, ResearchNode.MINING, ResearchNode.STRONGER_BEAMS, ResearchNode.STRONGER_BEAMS, ResearchNode.WORK_RANGER), progress.line().waiting());
+            assertEquals("work_apex_2", saved(ledger).getString("target"));
+            assertEquals(List.of("work_apex_3", "mining", "beam_links_2", "beam_links_3", "work_ranger_1"), names(saved(ledger).getList("queue", Tag.TAG_STRING)));
+            ledger = ResearchLedger.load(ledger.save(new CompoundTag(), null), null);
+        }
+        // The labs finish the second and go on with the third, which was queued.
+        for (int i = 17; i < 32; i++) {
+            ledger.add(PLAYER, ResearchNode.WORK_APEX, 32);
+        }
+        assertEquals(2, ledger.level(PLAYER, ResearchNode.WORK_APEX));
+        assertEquals(ResearchNode.WORK_APEX, ledger.of(PLAYER).line().target());
+        assertEquals(0, ledger.points(PLAYER, ResearchNode.WORK_APEX, 48));
+    }
+
+    /** Resonance Overdrive in the lab of a world from when it was the only one of its kind. */
+    @Test
+    void anOldResonanceOverdriveInTheLabIsTheFirstLevel() {
+        CompoundTag world = world(names("crystal_generator", "resonance_overdrive_1"), "resonance_overdrive", names("resonance_overdrive_3", "core_apex"));
+        CompoundTag player = world.getList("players", Tag.TAG_COMPOUND).getCompound(0);
+        player.putInt("age", 5);
+        player.getCompound("points").putInt("resonance_overdrive", 39);
+        var ledger = ResearchLedger.load(world, null);
+        assertEquals(ResearchNode.STRONGER_OVERDRIVE, ledger.of(PLAYER).line().target());
+        assertEquals(39, ledger.points(PLAYER, ResearchNode.STRONGER_OVERDRIVE, 40));
+        assertTrue(ledger.add(PLAYER, ResearchNode.STRONGER_OVERDRIVE, 40));
+        assertEquals(1, ledger.level(PLAYER, ResearchNode.STRONGER_OVERDRIVE));
+    }
+
+    /** The command takes the old names, which are the levels, and the name of the whole project. */
+    @Test
+    void theCommandKnowsLevelsAndWholeProjects() {
+        var ledger = new ResearchLedger();
+        var second = ResearchNode.byName("work_apex_2");
+        assertEquals(new ResearchNode.Level(ResearchNode.WORK_APEX, 2), second);
+        ResearchCommand.change(ledger, PLAYER, second.node(), second.level(), true);
+        assertEquals(2, ledger.level(PLAYER, ResearchNode.WORK_APEX));
+        var eighth = ResearchNode.byName("work_apex_8");
+        ResearchCommand.change(ledger, PLAYER, eighth.node(), eighth.level(), true);
+        ResearchCommand.change(ledger, PLAYER, second.node(), second.level(), true);
+        assertEquals(8, ledger.level(PLAYER, ResearchNode.WORK_APEX), "A lower level takes nothing away");
+        ResearchCommand.change(ledger, PLAYER, second.node(), second.level(), false);
+        assertEquals(1, ledger.level(PLAYER, ResearchNode.WORK_APEX));
+        assertEquals(new ResearchNode.Level(ResearchNode.WORK_APEX, 11), ResearchNode.byName("work_apex"));
+        ResearchCommand.change(ledger, PLAYER, ResearchNode.WORK_APEX, true);
+        assertTrue(ledger.has(PLAYER, ResearchNode.WORK_APEX));
+        ResearchCommand.change(ledger, PLAYER, null, true);
+        assertEquals(ResearchSet.all(), ledger.mask(PLAYER));
+        assertEquals(new ResearchNode.Level(ResearchNode.STRONGER_OVERDRIVE, 1), ResearchNode.byName("resonance_overdrive"));
+        assertEquals(null, ResearchNode.byName("work_apex_12"));
     }
 
     @Test

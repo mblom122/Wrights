@@ -78,6 +78,5 @@ def draw(name, strokes):
 
 draw("ore_ping", PING)
 draw("metals_lens", LENS)
-draw("work_scout_1", boost(2, 1))
-draw("work_ranger_1", boost(3, 1))
-draw("work_ranger_2", boost(4, 2))
+draw("work_scout", boost(2, 1))
+draw("work_ranger", boost(4, 2))

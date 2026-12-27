@@ -1,5 +1,7 @@
 package com.wrights.menu;
 
+import java.util.Collections;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -248,7 +250,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return data.get(ResearchLabBlockEntity.DATA_FLOWN) != 0;
     }
 
-    /** The projects waiting in the owner's queue, first first. */
+    /** The projects waiting in the owner's queue, first first. One with levels is there once for each level that waits. */
     public java.util.List<ResearchNode> queue() {
         java.util.List<ResearchNode> list = new java.util.ArrayList<>();
         for (int i = 0; i < ResearchLabBlockEntity.QUEUE_MAX; i++) {
@@ -260,16 +262,23 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return list;
     }
 
-    /** Button ids: action times {@link #ACTIONS} plus the project's index. */
+    /** Button ids: action times {@link #ACTIONS}, plus which of the project's levels in the queue times {@link #LEVELS}, plus the project's index. */
     public static final int ACTIONS = 10_000;
+    static final int LEVELS = 500;
     public static final int PICK = 0;
     public static final int QUEUE = 1;
     public static final int UP = 2;
     public static final int DOWN = 3;
     public static final int OPEN_AGE = 4;
+    public static final int REMOVE = 5;
 
     public static int button(int action, ResearchNode node) {
-        return action * ACTIONS + node.ordinal();
+        return button(action, node, 0);
+    }
+
+    /** {@code nth}: which of the project's levels that wait in the queue, 0 for the first. */
+    public static int button(int action, ResearchNode node, int nth) {
+        return action * ACTIONS + nth * LEVELS + node.ordinal();
     }
 
     /** The button that opens the age after {@code age}. It names the age, so a second click cannot open one more. */
@@ -277,7 +286,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         return OPEN_AGE * ACTIONS + age;
     }
 
-    /** Samples the owner has already put into this project. */
+    /** Samples the owner has already put into the next level of this project. */
     public int points(ResearchNode node) {
         return node == null ? 0 : data.get(ResearchLabBlockEntity.DATA_POINTS + node.ordinal());
     }
@@ -292,16 +301,19 @@ public class ResearchLabMenu extends AbstractContainerMenu {
             broadcastChanges();
             return true;
         }
-        ResearchNode node = ResearchNode.at(id % ACTIONS);
+        ResearchNode node = ResearchNode.at(id % ACTIONS % LEVELS);
+        int nth = id % ACTIONS / LEVELS;
         if (node == null || lab == null || !lab.ownedBy(player)) {
             return false;
         }
         ResearchNode before = lab.target();
+        int waited = Collections.frequency(lab.queue(), node);
         switch (id / ACTIONS) {
             case PICK -> lab.pick(node);
             case QUEUE -> lab.toggleQueue(node);
-            case UP -> lab.move(node, true);
-            case DOWN -> lab.move(node, false);
+            case UP -> lab.move(node, nth, true);
+            case DOWN -> lab.move(node, nth, false);
+            case REMOVE -> lab.remove(node, nth);
             default -> {
                 return false;
             }
@@ -309,7 +321,7 @@ public class ResearchLabMenu extends AbstractContainerMenu {
         if (player instanceof ServerPlayer server) {
             if (lab.target() == node && before != node) {
                 WrightSounds.tell(server, ModSounds.RESEARCH_START.get(), 0.6F);
-            } else if (id / ACTIONS == QUEUE && lab.queue().contains(node)) {
+            } else if (id / ACTIONS == QUEUE && Collections.frequency(lab.queue(), node) > waited) {
                 WrightSounds.tell(server, ModSounds.RESEARCH_QUEUE_ADD.get(), 0.6F);
             }
         }

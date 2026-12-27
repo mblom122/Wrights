@@ -70,9 +70,9 @@ class ChestSpaceTest {
 
     @Test
     void theyCostWhatTheirNeighboursCost() {
-        assertEquals(ResearchNode.BAY_UPGRADE_2.samples(), ResearchNode.CHEST_SPACE_1.samples());
-        assertEquals(ResearchNode.BAY_UPGRADE_3.samples(), ResearchNode.CHEST_SPACE_2.samples());
-        assertEquals(ResearchNode.APEX_SOLAR_PANEL.samples(), ResearchNode.CHEST_SPACE_3.samples());
+        assertEquals(ResearchNode.BAY_UPGRADE_2.samples(1), ResearchNode.CHEST_SPACE_1.samples(1));
+        assertEquals(ResearchNode.BAY_UPGRADE_3.samples(1), ResearchNode.CHEST_SPACE_2.samples(1));
+        assertEquals(ResearchNode.APEX_SOLAR_PANEL.samples(1), ResearchNode.CHEST_SPACE_3.samples(1));
     }
 
     @Test

@@ -68,11 +68,11 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     public static final int DATA_DONE = 3;
     /** What fits of a bigger number in one that travels as a short. */
     public static final int DONE_BITS = 15;
-    public static final int DONE_WORDS = ResearchSet.parts(ResearchNode.count());
-    /** Projects waiting in the owner's queue: index plus one each, 0 for a free place. */
-    public static final int QUEUE_MAX = ResearchNode.count();
+    public static final int DONE_WORDS = ResearchSet.parts(ResearchNode.places());
+    /** Projects waiting in the owner's queue: index plus one each, 0 for a free place. One with levels can wait once for each. */
+    public static final int QUEUE_MAX = ResearchNode.places();
     public static final int DATA_QUEUE = DATA_DONE + DONE_WORDS;
-    /** First of one number per project: the samples already worked into it. */
+    /** First of one number per project: the samples already worked into its next level. */
     public static final int DATA_POINTS = DATA_QUEUE + QUEUE_MAX;
     /** The owner's age, the blocks built in it ({@link #DONE_BITS} per number, the low ones first) and whether a full wright has flown. */
     public static final int DATA_AGE = DATA_POINTS + ResearchNode.count();
@@ -142,7 +142,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     /** Whether the owner pays nothing now, as looked up each tick. */
     private boolean free;
     /** The project and queue this lab was saved with before all labs shared one. They go to the owner's as soon as it ticks. */
-    private final List<ResearchNode> oldQueue = new ArrayList<>();
+    private final List<ResearchNode.Level> oldQueue = new ArrayList<>();
     /** Samples from the lab's old single slot that none of the new ones takes. They drop beside it as soon as it ticks. */
     private final List<ItemStack> noSlot = new ArrayList<>();
     /** What the lab shows, as last sent to clients ({@link #display()}); -1 before the first send. */
@@ -218,7 +218,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
                 return ledger.flown(owner) ? 1 : 0;
             }
             ResearchNode node = ResearchNode.at(index - DATA_POINTS);
-            return node == null ? 0 : Math.min(Short.MAX_VALUE, ledger.points(owner, node, Research.cost(node)));
+            return node == null ? 0 : Math.min(Short.MAX_VALUE, ledger.points(owner, node, Research.cost(node, research.mask())));
         }
 
         @Override
@@ -363,7 +363,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     /**
-     * The owner picked a project to work on now. Picking the one the labs are on stops it, and the
+     * The owner picked a project to work on now, or its next level. Picking the one the labs are on stops it, and the
      * next project in the queue starts. A project that is done, that still waits on another
      * one, or that this lab cannot do is refused.
      */
@@ -373,7 +373,8 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     /**
-     * Puts a project at the end of the queue, or takes it out when it is in it already. A project
+     * Puts a project at the end of the queue, or takes it out when it is in it already. One with levels goes in
+     * once more instead, for the level after ({@link #remove}). A project
      * may wait for one that is ahead of it in the queue, or that the labs are working on.
      */
     public void toggleQueue(ResearchNode node) {
@@ -381,10 +382,16 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         changed(research != null && research.line().toggle(node, research.mask(), research.age(), highestAge()));
     }
 
-    /** Moves a queued project one place up (towards the front) or down. A move that would put it before a project it needs is refused. */
-    public void move(ResearchNode node, boolean up) {
+    /** Takes a project out of the queue. {@code nth}: which of its levels that wait, 0 for the first. */
+    public void remove(ResearchNode node, int nth) {
         ResearchProgress research = research();
-        changed(research != null && research.line().move(node, up, research.mask()));
+        changed(research != null && research.line().remove(node, nth, research.mask(), research.age()));
+    }
+
+    /** Moves a queued project one place up (towards the front) or down. A move that would put it before a project it needs is refused. */
+    public void move(ResearchNode node, int nth, boolean up) {
+        ResearchProgress research = research();
+        changed(research != null && research.line().move(node, nth, up, research.mask()));
     }
 
     private void changed(boolean changed) {
@@ -426,7 +433,7 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         if (target == null) {
             return new LabDisplay(null, count, best, 0);
         }
-        int cost = Research.cost(target);
+        int cost = Research.cost(target, research.mask());
         int points = research.points(target, cost);
         if (work.dark()) {
             return new LabDisplay(null, count, best, 0, work.wants(), true);
@@ -576,11 +583,12 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         }
         ServerPlayer player = server.getServer().getPlayerList().getPlayer(owner);
         free = player != null && FreeWork.of(player);
-        ResearchNode node = work.tick(research, key(), stock, (age, look) -> power.pay(free ? 0 : WrightsConfig.researchPerTick(age), look), highestAge(), Research::cost, WrightsConfig.researchSampleTicks(), server.getServer().getTickCount());
+        ResearchSet before = research.mask();
+        ResearchNode node = work.tick(research, key(), stock, (age, look) -> power.pay(free ? 0 : WrightsConfig.researchPerTick(age), look), highestAge(), project -> Research.cost(project, research.mask()), WrightsConfig.researchSampleTicks(), server.getServer().getTickCount());
         if (node != null) {
             ledger.setDirty();
-            if (research.has(node)) {
-                Research.finished(server.getServer(), owner, node);
+            if (research.level(node) > before.level(node)) {
+                Research.finished(server.getServer(), owner, node, research.level(node));
             }
         }
         if (node != null || work.started() > 0 && server.getGameTime() % 20 == 0) {
@@ -607,8 +615,8 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
         tag.put("Spent", spent);
         if (!oldQueue.isEmpty()) {
             ListTag waiting = new ListTag();
-            for (ResearchNode node : oldQueue) {
-                waiting.add(StringTag.valueOf(node.id()));
+            for (ResearchNode.Level saved : oldQueue) {
+                waiting.add(StringTag.valueOf(saved.node().stepId(saved.level())));
             }
             tag.put("Queue", waiting);
         }
@@ -641,9 +649,9 @@ public class ResearchLabBlockEntity extends BlockEntity implements MenuProvider 
     }
 
     private void addOld(String id) {
-        ResearchNode node = ResearchNode.byId(id);
-        if (node != null && !oldQueue.contains(node)) {
-            oldQueue.add(node);
+        ResearchNode.Level saved = ResearchNode.byName(id);
+        if (saved != null && !oldQueue.contains(saved)) {
+            oldQueue.add(saved);
         }
     }
 

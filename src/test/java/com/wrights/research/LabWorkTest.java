@@ -169,7 +169,7 @@ class LabWorkTest {
     @Test
     void tenLabsWithOneSampleEachUseOnlyTheOneThatIsNeeded() {
         World world = on(ResearchNode.MINING).labs(10, 1);
-        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.player.restore(ResearchNode.MINING, 1, COST - 1);
         world.run(TICKS / 2);
         assertEquals(1, world.player.labs().working());
         assertEquals(9, world.labs.stream().filter(lab -> lab.held[1] == 1).count(), "A sample was started that is not needed");
@@ -181,7 +181,7 @@ class LabWorkTest {
     @Test
     void theOtherNineGoStraightOnToTheNextProject() {
         World world = on(ResearchNode.MINING, ResearchNode.SOLAR).labs(10, 1);
-        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.player.restore(ResearchNode.MINING, 1, COST - 1);
         world.run(1);
         assertEquals(1, world.player.labs().claimed(ResearchNode.MINING));
         assertEquals(COST, world.player.labs().claimed(ResearchNode.SOLAR));
@@ -194,7 +194,7 @@ class LabWorkTest {
     @Test
     void twoLabsFinishingInTheSameTickFinishItOnce() {
         World world = on(ResearchNode.MINING).labs(2, 5);
-        world.player.restore(ResearchNode.MINING, COST - 2);
+        world.player.restore(ResearchNode.MINING, 1, COST - 2);
         world.run(TICKS * 3);
         assertEquals(List.of(ResearchNode.MINING), world.finished);
         assertEquals(8, world.samples());
@@ -316,7 +316,7 @@ class LabWorkTest {
     @Test
     void anUnloadedLabGivesItsClaimToTheOthers() {
         World world = on(ResearchNode.MINING).labs(2, 5);
-        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.player.restore(ResearchNode.MINING, 1, COST - 1);
         Lab first = world.labs.getFirst();
         world.run(5);
         assertEquals(1, first.work.started());
@@ -332,7 +332,7 @@ class LabWorkTest {
     @Test
     void aBrokenLabGivesItsClaimBackAtOnce() {
         World world = on(ResearchNode.MINING).labs(2, 5);
-        world.player.restore(ResearchNode.MINING, COST - 1);
+        world.player.restore(ResearchNode.MINING, 1, COST - 1);
         world.run(5);
         Lab first = world.labs.removeFirst();
         world.player.labs().leave(first);
@@ -359,7 +359,7 @@ class LabWorkTest {
         World world = on(ResearchNode.MINING).labs(3, 2);
         world.run(TICKS);
         World loaded = on(ResearchNode.MINING);
-        loaded.player.restore(ResearchNode.MINING, world.points(ResearchNode.MINING));
+        loaded.player.restore(ResearchNode.MINING, 1, world.points(ResearchNode.MINING));
         for (Lab lab : world.labs) {
             Lab copy = loaded.lab(Ages.LAST, 1, lab.held[1]);
             copy.work.restore(lab.work.started(), lab.work.spent());
@@ -532,7 +532,7 @@ class LabWorkTest {
     @Test
     void theLastSampleGoesToTheLabWithPower() {
         World world = onAge(ResearchNode.CORE_RANGER);
-        world.player.restore(ResearchNode.CORE_RANGER, COST - 1);
+        world.player.restore(ResearchNode.CORE_RANGER, 1, COST - 1);
         Lab poor = world.lab(Ages.LAST, 2, 2).power(20 * 30);
         Lab good = world.lab(Ages.LAST, 2, 2).power(PLENTY);
         world.run(30);
@@ -556,7 +556,7 @@ class LabWorkTest {
     @Test
     void aLabWhosePlaceWasTakenDoesNotStartOneTooMany() {
         World world = onAge(ResearchNode.CORE_RANGER);
-        world.player.restore(ResearchNode.CORE_RANGER, COST - 1);
+        world.player.restore(ResearchNode.CORE_RANGER, 1, COST - 1);
         Lab poor = world.lab(Ages.LAST, 2, 1).power(20 * 90);
         world.lab(Ages.LAST, 2, 1).power(PLENTY);
         world.run(95);
@@ -616,7 +616,7 @@ class LabWorkTest {
     @Test
     void aLabThatRestsOrHasNothingToDoPaysNothing() {
         World world = onAge(ResearchNode.CORE_RANGER);
-        world.player.restore(ResearchNode.CORE_RANGER, COST - 1);
+        world.player.restore(ResearchNode.CORE_RANGER, 1, COST - 1);
         world.lab(Ages.LAST, 2, 2).power(PLENTY);
         Lab rests = world.lab(Ages.LAST, 2, 2).power(PLENTY);
         Lab empty = world.lab(Ages.LAST, 2, 0).power(PLENTY);

@@ -50,13 +50,13 @@ record ResearchPicture(String tool, String item) {
             case ENERGY_UPGRADE_1, ENERGY_UPGRADE_2, ENERGY_UPGRADE_3 -> item("energy_upgrade");
             case BAY_UPGRADE_1, BAY_UPGRADE_2, BAY_UPGRADE_3 -> item("bay_upgrade");
             case HOTTER_BURN_1, HOTTER_BURN_2, HOTTER_BURN_3 -> item("coal_generator");
-            case CRYSTAL_GENERATOR, RESONANCE_OVERDRIVE_1, RESONANCE_OVERDRIVE, RESONANCE_OVERDRIVE_3 -> item("crystal_generator");
-            case BEAM_LINKS, BEAM_LINKS_2, BEAM_LINKS_3 -> item("beam_link");
+            case CRYSTAL_GENERATOR, RESONANCE_OVERDRIVE_1, STRONGER_OVERDRIVE -> item("crystal_generator");
+            case BEAM_LINKS, STRONGER_BEAMS -> item("beam_link");
             case RANGER_SOLAR_PANEL, VECTOR_SOLAR_PANEL, TEMPEST_SOLAR_PANEL, APEX_SOLAR_PANEL -> item(node.id());
             case CHASSIS_RANGER, CHASSIS_VECTOR, CHASSIS_TEMPEST, CHASSIS_APEX -> item("chassis_mk" + node.tier());
             case ROTOR_RANGER, ROTOR_VECTOR, ROTOR_TEMPEST, ROTOR_APEX -> item("rotor_mk" + node.tier());
             case FABRICATOR_RANGER, FABRICATOR_VECTOR, FABRICATOR_TEMPEST, FABRICATOR_APEX -> item("fabricator_mk" + node.tier());
-            case WORK_SCOUT_1, WORK_RANGER_1, WORK_RANGER_2, WORK_VECTOR_1, WORK_VECTOR_2, WORK_TEMPEST_1, WORK_TEMPEST_2, WORK_APEX_1, WORK_APEX_2, WORK_APEX_3 ->
+            case WORK_SCOUT, WORK_RANGER, WORK_VECTOR, WORK_TEMPEST, WORK_APEX ->
                     item("fabricator_mk" + node.tier());
             case CORE_RANGER, CORE_VECTOR, CORE_TEMPEST, CORE_APEX -> item("core_mk" + node.tier());
         };

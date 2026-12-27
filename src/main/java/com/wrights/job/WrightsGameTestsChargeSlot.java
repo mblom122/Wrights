@@ -319,7 +319,7 @@ public final class WrightsGameTestsChargeSlot {
 
     @GameTest(template = "test_empty")
     public static void theCoreGoesInAndOutInTheWindow(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.RESONANCE_OVERDRIVE, ResearchNode.RESONANCE_OVERDRIVE_3);
+        var owner = player(helper, ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.STRONGER_OVERDRIVE);
         var crystal = crystal(helper, owner);
         var menu = new CrystalGeneratorMenu(1, owner.getInventory(), crystal);
         crystal.fuel().setStackInSlot(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 1));
@@ -349,7 +349,7 @@ public final class WrightsGameTestsChargeSlot {
     /** With more power than it can hold at level II it keeps what it has and makes no more. */
     @GameTest(template = "test_empty")
     public static void takingTheCoreOutLosesNoPower(GameTestHelper helper) {
-        var crystal = crystal(helper, player(helper, ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.RESONANCE_OVERDRIVE, ResearchNode.RESONANCE_OVERDRIVE_3));
+        var crystal = crystal(helper, player(helper, ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.STRONGER_OVERDRIVE));
         crystal.fitCore();
         crystal.buffer().set(90_000_000);
         crystal.coreSlot().extractItem(0, 1, false);

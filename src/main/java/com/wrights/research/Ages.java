@@ -47,17 +47,17 @@ public final class Ages {
         return ResearchNode.ofAge(age).stream().filter(ResearchNode::researchable).toList();
     }
 
-    /** How many of an age's projects have to be found before the next age opens, rounded up. */
+    /** How many of an age's projects have to be found before the next age opens, rounded up. Each level of a project counts as one. */
     public static int needed(int age, int percent) {
-        int size = counted(age).size();
+        int size = counted(age).stream().mapToInt(ResearchNode::levels).sum();
         return (size * Math.clamp(percent, 0, 100) + 99) / 100;
     }
 
-    /** How many of an age's projects are found. */
+    /** How many of an age's projects are found, each level of one counted by itself. */
     public static int found(int age, ResearchSet mask) {
         int found = 0;
         for (ResearchNode node : counted(age)) {
-            found += node.done(mask) ? 1 : 0;
+            found += mask.level(node);
         }
         return found;
     }

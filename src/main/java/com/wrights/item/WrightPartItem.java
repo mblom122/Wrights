@@ -64,7 +64,7 @@ public class WrightPartItem extends Item {
                         WrightTier.flyRateLabel(tier), WrightTier.rotorDraw(tier)));
             }
             case FABRICATOR -> {
-                // Energy is paid once per cell action — 19 blocks at a time = up to 19 charges.
+                // Energy is paid once per cell action — 27 blocks at a time = up to 27 charges.
                 // Matching rotors and core cancel each other, leaving just the head's draw.
                 int base = WrightsConfig.placementEnergy();
                 int perAction = WrightTier.energyCost(base, WrightTier.SCOUT, tier, WrightTier.SCOUT);

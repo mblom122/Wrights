@@ -25,7 +25,7 @@ class WorkLevelsTest {
         assertArrayEquals(new int[] {2, 3, 4}, steps(WrightTier.RANGER));
         assertArrayEquals(new int[] {4, 6, 8}, steps(WrightTier.VECTOR));
         assertArrayEquals(new int[] {7, 10, 13}, steps(WrightTier.TEMPEST));
-        assertArrayEquals(new int[] {13, 15, 17, 19}, steps(WrightTier.APEX));
+        assertArrayEquals(new int[] {13, 15, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27}, steps(WrightTier.APEX));
         assertEquals(WrightTier.operationReachCells(WrightTier.APEX), WrightTier.actionsPerTick(WrightTier.APEX));
     }
 
@@ -41,28 +41,28 @@ class WorkLevelsTest {
         }
     }
 
-    /** Each step has a project, in the age of its tier and after the one before it. Its text says the real numbers. */
+    /** Each tier has one project, in its age, with a level for each step. Its texts say the real numbers. */
     @Test
-    void everyStepHasItsProject() {
+    void everyStepHasItsLevel() {
+        assertEquals(null, WorkLevels.of(WrightTier.BASIC));
         for (int tier = WrightTier.SCOUT; tier <= WrightTier.APEX; tier++) {
-            List<ResearchNode> projects = WorkLevels.of(tier);
-            assertEquals(WrightTier.actionLevels(tier), projects.size());
-            ResearchSet done = ResearchSet.EMPTY;
-            for (int level = 0; level < projects.size(); level++) {
-                ResearchNode project = projects.get(level);
-                assertEquals(tier, project.age());
-                assertEquals(tier, project.tier());
-                assertEquals(level > 0 ? List.of(projects.get(level - 1))
-                        : tier == WrightTier.SCOUT ? List.of() : List.of(ResearchNode.partTier(ResearchNode.Group.FABRICATOR, tier)), project.needs());
-                assertEquals(WrightTier.actions(tier, level), WorkLevels.atOnce(tier, done::has));
-                String text = TestLang.text(Component.translatable(project.textKey()));
+            ResearchNode project = WorkLevels.of(tier);
+            assertEquals(WrightTier.actionLevels(tier), project.levels());
+            assertTrue(project.leveled());
+            assertEquals(tier, project.age());
+            assertEquals(tier, project.tier());
+            assertEquals(tier == WrightTier.SCOUT ? List.of() : List.of(ResearchNode.partTier(ResearchNode.Group.FABRICATOR, tier)), project.needs());
+            for (int level = 0; level < project.levels(); level++) {
+                ResearchSet done = ResearchSet.EMPTY.with(project, level);
+                assertEquals(WrightTier.actions(tier, level), WorkLevels.atOnce(tier, done::level));
+                String text = TestLang.text(Research.about(project, done));
                 assertTrue(text.contains(" " + WrightTier.actions(tier, level + 1) + " blocks at a time instead of " + WrightTier.actions(tier, level) + "."), text);
-                done = done.with(project);
+                assertTrue(level == 0 || project.samples(level + 1) > project.samples(level));
             }
-            assertEquals(WrightTier.actionsPerTick(tier), WorkLevels.atOnce(tier, done::has));
+            ResearchSet done = ResearchSet.of(project);
+            assertEquals(WrightTier.actionsPerTick(tier), WorkLevels.atOnce(tier, done::level));
+            assertTrue(TestLang.text(Research.about(project, done)).contains(" " + WrightTier.actionsPerTick(tier) + " blocks at a time"));
         }
-        // A later one alone, as a command can give it, adds nothing.
-        assertEquals(13, WorkLevels.atOnce(WrightTier.APEX, ResearchSet.of(ResearchNode.WORK_APEX_3)::has));
     }
 
     @Test

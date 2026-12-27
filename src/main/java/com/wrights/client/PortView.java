@@ -15,6 +15,7 @@ import com.wrights.drone.PartSlot;
 import com.wrights.drone.UpgradeCheck;
 import com.wrights.drone.WrightTier;
 import com.wrights.research.Research;
+import com.wrights.research.ResearchLevels;
 import com.wrights.research.ResearchNode;
 import com.wrights.research.WorkLevels;
 
@@ -55,7 +56,7 @@ record PortView(Kind kind, int target, boolean whole, Stats now, @Nullable Stats
     /** @param speed blocks a second, @param work blocks at a time with what the player has researched, @param energy for one block */
     record Stats(String speed, int work, int energy) {
         static Stats of(Loadout parts, Predicate<ResearchNode> done) {
-            return new Stats(WrightTier.flyRateLabel(parts.rotor()), WorkLevels.atOnce(parts.fabricator(), done),
+            return new Stats(WrightTier.flyRateLabel(parts.rotor()), WorkLevels.atOnce(parts.fabricator(), node -> ResearchLevels.of(done, node)),
                     WrightTier.energyCost(WrightsConfig.placementEnergy(), parts.rotor(), parts.fabricator(), parts.core()));
         }
     }

@@ -4,7 +4,7 @@ package com.wrights.blueprint;
  * Predefined stands for a piece of a build that is 3×3×3 or smaller. Closed form, no world lookups.
  * The piece is a whole small job, or one wright's own share of a bigger job.
  * A floor that fits in 3×3 is the middle block. A diameter-3 sphere is its center.
- * A solid 3×3×3 is the center, then the two face centers that reach the corners.
+ * A solid 3×3×3 is the center, then the two face centers that reach the corners. An Apex reaches those from the center too.
  * Anything with a side longer than 3 stays on the nearest-first crawler, so wrights
  * keep working their own strips and picking the closest open cell.
  */
@@ -46,7 +46,7 @@ public final class SmallBoxStands {
     }
 
     private static int[][] plan(int sx, int sy, int sz, boolean hollow, int kind, int reachSqr) {
-        if (oneStand(sx, sy, sz, hollow, kind, reachSqr)) {
+        if (oneStand(sx, sy, sz, kind, reachSqr)) {
             return new int[][] {center(sx, sy, sz)};
         }
         boolean shell = hollow && (kind == Shapes.Kind.BOX.ordinal() || kind == Shapes.Kind.CUBE.ordinal());
@@ -130,7 +130,7 @@ public final class SmallBoxStands {
         return stand != null && stand.length >= 3 && dist(stand[0], stand[1], stand[2], x, y, z) <= reachSqr;
     }
 
-    private static boolean oneStand(int sx, int sy, int sz, boolean hollow, int kind, int reachSqr) {
+    private static boolean oneStand(int sx, int sy, int sz, int kind, int reachSqr) {
         if (kind == Shapes.Kind.SPHERE.ordinal()
                 || kind == Shapes.Kind.CIRCLE.ordinal()
                 || kind == Shapes.Kind.DOME.ordinal()) {
@@ -145,8 +145,7 @@ public final class SmallBoxStands {
                 }
             }
         }
-        boolean hollowBox = hollow && (kind == Shapes.Kind.BOX.ordinal() || kind == Shapes.Kind.CUBE.ordinal());
-        return far <= reachSqr && !(hollowBox && sx == 3 && sy == 3 && sz == 3);
+        return far <= reachSqr;
     }
 
     private static int[] center(int sx, int sy, int sz) {

@@ -25,6 +25,11 @@ public final class DigStops {
      * the flight hardly counts beside the digging, so it would nibble along an edge and make more stops for nothing.
      */
     private static final int ROUNDS = 3;
+    /**
+     * How much it is worth that a full cube of 3 x 3 x 3 lies against what is done already and leaves an even face behind. Such
+     * cubes can fill a box with nothing left over, which the smaller reaches cannot, so only a wright with that reach looks for it.
+     */
+    private static final double EVEN = 0.6;
 
     private DigStops() {
     }
@@ -62,7 +67,7 @@ public final class DigStops {
 
     /** @param up of equal ones the lowest, for building */
     public static Step best(Field field, int reach, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight, boolean up) {
-        int full = reach <= 0 ? 1 : reach == 1 ? 7 : 19;
+        int full = reach <= 0 ? 1 : reach == 1 ? 7 : reach == 2 ? 19 : 27;
         int round = Math.max(atOnce, Math.ceilDiv(full, ROUNDS));
         Step best = null;
         double bestRate = 0;
@@ -95,6 +100,9 @@ public final class DigStops {
                         continue;
                     }
                     double rate = count / (time(count, ticks, round) + flight.applyAsDouble(far)) / (1 + FURTHER * Math.max(0, far - NEAR));
+                    if (reach > 2) {
+                        rate *= 1 + EVEN * even(field, x, y, z) / 54;
+                    }
                     if (rate > bestRate + 1e-9 || rate > bestRate - 1e-9 && count > bestCount) {
                         best = step;
                         bestRate = rate;
@@ -104,6 +112,27 @@ public final class DigStops {
             }
         }
         return best;
+    }
+
+    /** The sides of the blocks it takes that face out of the cube: one more for each against something done, one less for each against a block that is left. */
+    private static int even(Field field, int x, int y, int z) {
+        int even = 0;
+        for (int side = -1; side <= 1; side += 2) {
+            for (int u = -1; u <= 1; u++) {
+                for (int v = -1; v <= 1; v++) {
+                    even += side(field, x + side, y + u, z + v, side, 0, 0) + side(field, x + u, y + side, z + v, 0, side, 0) + side(field, x + u, y + v, z + side, 0, 0, side);
+                }
+            }
+        }
+        return even;
+    }
+
+    private static int side(Field field, int x, int y, int z, int dx, int dy, int dz) {
+        // What lies beyond the field nobody has looked at.
+        if (field.ticks[Field.at(x, y, z)] == 0 || Math.abs(x + dx) > EDGE || Math.abs(y + dy) > EDGE || Math.abs(z + dz) > EDGE) {
+            return 0;
+        }
+        return field.ticks[Field.at(x + dx, y + dy, z + dz)] == 0 ? 1 : -1;
     }
 
     /** Blocks are dug in rounds: seven at three a time take three rounds. */

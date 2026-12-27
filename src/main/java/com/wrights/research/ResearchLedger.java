@@ -42,9 +42,9 @@ public final class ResearchLedger extends SavedData {
             for (int n = 0; n < done.size(); n++) {
                 // A retired one counts as what replaced it. One this version does not know is kept for the version that does.
                 String id = done.getString(n);
-                ResearchNode node = ResearchNode.byId(id);
-                if (node != null) {
-                    progress.finish(node);
+                ResearchNode.Level saved = ResearchNode.byName(id);
+                if (saved != null) {
+                    progress.finish(saved.node(), saved.level());
                 } else if (ResearchNode.retired(id).isEmpty()) {
                     progress.keepDone(id);
                 } else {
@@ -53,10 +53,12 @@ public final class ResearchLedger extends SavedData {
             }
             CompoundTag points = entry.getCompound("points");
             for (String key : points.getAllKeys()) {
-                if (ResearchNode.byId(key) == null && ResearchNode.retired(key).isEmpty()) {
+                ResearchNode.Level saved = ResearchNode.byName(key);
+                if (saved != null) {
+                    progress.restore(saved.node(), saved.level(), points.getInt(key));
+                } else if (ResearchNode.retired(key).isEmpty()) {
                     progress.keepPoints(key, points.getInt(key));
                 }
-                progress.restore(ResearchNode.byId(key), points.getInt(key));
             }
             // A world from before there were ages: nothing is lost, and the player starts in the age of their best part.
             progress.setAge(entry.contains("age") ? entry.getInt("age") : progress.impliedAge());
@@ -69,7 +71,7 @@ public final class ResearchLedger extends SavedData {
                 progress.finish(ResearchNode.KEEP_BLOCKS);
             }
             // Resonance Overdrive was one project before it was three. The first of them opens the Resonance Cable.
-            if (!entry.getBoolean("overdrive") && ResearchNode.RESONANCE_OVERDRIVE.done(progress.mask())) {
+            if (!entry.getBoolean("overdrive") && progress.level(ResearchNode.STRONGER_OVERDRIVE) > 0) {
                 progress.finish(ResearchNode.RESONANCE_OVERDRIVE_1);
             }
             // Scanning found every ore by itself before there was Ore Ping, and its marks had their colours.
@@ -81,7 +83,7 @@ public final class ResearchLedger extends SavedData {
             }
             progress.fitLens(Math.min(entry.getInt("lens"), com.wrights.ore.OreLens.values().length));
             progress.restoreBuilt(entry.getInt("built"), entry.getBoolean("flown"));
-            progress.line().restore(entry.getString("target"), entry.getList("queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList());
+            progress.line().restore(entry.getString("target"), entry.getList("queue", Tag.TAG_STRING).stream().map(Tag::getAsString).toList(), progress.mask());
             if (before) {
                 progress.line().putBefore(ResearchNode.ORE_PING, ResearchNode.SCANNING);
             }
@@ -104,10 +106,11 @@ public final class ResearchLedger extends SavedData {
             CompoundTag points = new CompoundTag();
             for (int i = 0; i < ResearchNode.count(); i++) {
                 ResearchNode node = ResearchNode.at(i);
-                if (progress.has(node)) {
-                    done.add(StringTag.valueOf(node.id()));
-                } else if (progress.saved(node) > 0) {
-                    points.putInt(node.id(), progress.saved(node));
+                for (int level = 1; level <= progress.level(node); level++) {
+                    done.add(StringTag.valueOf(node.stepId(level)));
+                }
+                if (progress.saved(node) > 0) {
+                    points.putInt(node.stepId(node.next(progress.mask())), progress.saved(node));
                 }
             }
             progress.unknownDone().forEach(id -> done.add(StringTag.valueOf(id)));
@@ -122,10 +125,10 @@ public final class ResearchLedger extends SavedData {
             saved.putInt("built", progress.built());
             saved.putBoolean("flown", progress.flown());
             if (progress.line().target() != null) {
-                saved.putString("target", progress.line().target().id());
+                saved.putString("target", progress.line().savedTarget(progress.mask()));
             }
             ListTag waiting = new ListTag();
-            progress.line().saved().forEach(id -> waiting.add(StringTag.valueOf(id)));
+            progress.line().saved(progress.mask()).forEach(id -> waiting.add(StringTag.valueOf(id)));
             saved.put("queue", waiting);
             list.add(saved);
         }
@@ -149,12 +152,17 @@ public final class ResearchLedger extends SavedData {
         return progress != null && progress.has(node);
     }
 
+    /** The level this player has of that project, 0 for none. */
+    public int level(UUID player, ResearchNode node) {
+        return mask(player).level(node);
+    }
+
     public int points(UUID player, ResearchNode node, int cost) {
         ResearchProgress progress = player == null ? null : players.get(player);
         return progress == null ? 0 : progress.points(node, cost);
     }
 
-    /** One more sample for this player's project. True when it finished the project. */
+    /** One more sample for the next level of this player's project. True when it finished that level. */
     public boolean add(UUID player, ResearchNode node, int cost) {
         if (player == null || node == null) {
             return false;
@@ -212,11 +220,17 @@ public final class ResearchLedger extends SavedData {
         return true;
     }
 
+    /** The project with all its levels. */
     public boolean finish(UUID player, ResearchNode node) {
+        return node != null && finish(player, node, node.levels());
+    }
+
+    /** The project up to that level. False when the player had it. */
+    public boolean finish(UUID player, ResearchNode node, int level) {
         if (player == null || node == null) {
             return false;
         }
-        boolean changed = players.computeIfAbsent(player, id -> new ResearchProgress()).finish(node);
+        boolean changed = players.computeIfAbsent(player, id -> new ResearchProgress()).finish(node, level);
         if (changed) {
             setDirty();
         }
@@ -256,8 +270,13 @@ public final class ResearchLedger extends SavedData {
     }
 
     public boolean forget(UUID player, ResearchNode node) {
+        return forget(player, node, 1);
+    }
+
+    /** Takes that level of a project, and those after it, away again. */
+    public boolean forget(UUID player, ResearchNode node, int level) {
         ResearchProgress progress = player == null ? null : players.get(player);
-        boolean changed = progress != null && progress.forget(node);
+        boolean changed = progress != null && progress.forget(node, level);
         if (changed) {
             setDirty();
         }

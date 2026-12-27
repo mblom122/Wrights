@@ -18,10 +18,17 @@ import com.wrights.item.ModItems;
 import com.wrights.item.WrightItem;
 import com.wrights.network.BlueprintPayloads;
 import com.wrights.research.Research;
+import com.wrights.research.ResearchLevels;
 import com.wrights.research.ResearchNode;
 
 /** What the client knows about the wrights of a port, and about those that can be put into it. For both port screens. */
 final class PortStock {
+    /** What this player has researched. */
+    static final ResearchLevels RESEARCH = node -> {
+        Minecraft game = Minecraft.getInstance();
+        return game == null ? 0 : Research.level(game.player, node);
+    };
+
     private PortStock() {
     }
 
@@ -33,7 +40,7 @@ final class PortStock {
         }
         AssemblyTransfers.AwayList away = AwayWrights.of(home);
         if (away != null) {
-            int whole = Math.max(1, AssemblyPlan.advancedTicks(done(ResearchNode.ASSEMBLER_HYPER)));
+            int whole = Math.max(1, AssemblyPlan.advancedTicks(RESEARCH.test(ResearchNode.ASSEMBLER_HYPER)));
             for (AssemblyTransfers.Away one : away.wrights()) {
                 // The list is up to a second old, so a wright may be home already.
                 if (out.stream().noneMatch(wright -> wright.id().equals(one.id()))) {
@@ -61,13 +68,8 @@ final class PortStock {
         return WrightModuleRow.of(Minecraft.getInstance().player, WrightModules.of(unit), (slot, now) -> ModuleHave.of(home, slot, now));
     }
 
-    static boolean done(ResearchNode node) {
-        Minecraft game = Minecraft.getInstance();
-        return game != null && Research.has(game.player, node);
-    }
-
     static PortView upgrade(HangarView.Wright wright) {
-        return PortView.of(wright.parts(), PortStock::done, wright.trip() != null ? null : UpgradeNeeds.of(new Swarm.Unit(wright.id(), wright.parts(), wright.name())));
+        return PortView.of(wright.parts(), RESEARCH, wright.trip() != null ? null : UpgradeNeeds.of(new Swarm.Unit(wright.id(), wright.parts(), wright.name())));
     }
 
     static AddWrights.Stock now() {

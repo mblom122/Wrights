@@ -31,8 +31,8 @@ class BeamMathTest {
     void theProjectsNeedWhatTheRecipeTakes() {
         // Resonance Crystal and Gold Plating come with the Advanced Assembler; the project itself opens Obsidian Plating and the Lift Coil.
         assertEquals(java.util.List.of(com.wrights.research.ResearchNode.ADVANCED_ASSEMBLER), com.wrights.research.ResearchNode.BEAM_LINKS.needs());
-        assertEquals(java.util.List.of(com.wrights.research.ResearchNode.BEAM_LINKS), com.wrights.research.ResearchNode.BEAM_LINKS_2.needs());
-        assertEquals(java.util.List.of(com.wrights.research.ResearchNode.BEAM_LINKS_2), com.wrights.research.ResearchNode.BEAM_LINKS_3.needs());
+        assertEquals(java.util.List.of(com.wrights.research.ResearchNode.BEAM_LINKS), com.wrights.research.ResearchNode.STRONGER_BEAMS.needs());
+        assertEquals(2, com.wrights.research.ResearchNode.STRONGER_BEAMS.levels());
     }
 
     @Test

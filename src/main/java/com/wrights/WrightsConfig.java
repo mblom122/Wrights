@@ -551,14 +551,14 @@ public final class WrightsConfig {
                     "What a fuel item gives in all is this times the time it burns, so no setting holds that number.")
             .defineInRange("crystalGeneratorFePerTick", 2_000, 0, CRYSTAL_RATE_MOST);
     public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_1_FE_PER_TICK = BUILDER
-            .comment("The same with Resonance Overdrive I, II and III. III also needs an Overdrive Core fitted to the generator.")
+            .comment("The same with Resonance Overdrive, and with level 1 and 2 of Stronger Overdrive. The last also needs an Overdrive Core fitted to the generator.")
             .defineInRange("resonanceOverdrive1FePerTick", 5_000, 0, CRYSTAL_RATE_MOST);
     public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_FE_PER_TICK = BUILDER
             .defineInRange("resonanceOverdriveFePerTick", 20_000, 0, CRYSTAL_RATE_MOST);
     public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_3_FE_PER_TICK = BUILDER
             .defineInRange("resonanceOverdrive3FePerTick", 100_000, 0, CRYSTAL_RATE_MOST);
     public static final ModConfigSpec.IntValue CRYSTAL_GENERATOR_CRYSTAL_FE_PER_TICK = BUILDER
-            .comment("Forge Energy per tick a Crystal Generator makes while it burns a Resonance Crystal: without research, and with Resonance Overdrive I, II and III.")
+            .comment("Forge Energy per tick a Crystal Generator makes while it burns a Resonance Crystal: without research, with Resonance Overdrive, and with level 1 and 2 of Stronger Overdrive.")
             .defineInRange("crystalGeneratorCrystalFePerTick", 10_000, 0, CRYSTAL_RATE_MOST);
     public static final ModConfigSpec.IntValue RESONANCE_OVERDRIVE_1_CRYSTAL_FE_PER_TICK = BUILDER
             .defineInRange("resonanceOverdrive1CrystalFePerTick", 25_000, 0, CRYSTAL_RATE_MOST);
@@ -588,12 +588,12 @@ public final class WrightsConfig {
             .comment("Forge Energy per tick each beam of a Send Beam Link carries. 0 switches Beam Links off.")
             .defineInRange("beamLinkFePerTick", 10_000, 0, 1_000_000_000);
     public static final ModConfigSpec.IntValue BEAM_LINK_2_RANGE = BUILDER
-            .comment("The same two for a Send Beam Link whose owner has the Beam Links II research of the Apex age.")
+            .comment("The same two for a Send Beam Link whose owner has level 1 of the Stronger Beams research of the Apex age.")
             .defineInRange("beamLink2Range", 64, 1, 256);
     public static final ModConfigSpec.IntValue BEAM_LINK_2_FE_PER_TICK = BUILDER
             .defineInRange("beamLink2FePerTick", 100_000, 0, 1_000_000_000);
     public static final ModConfigSpec.IntValue BEAM_LINK_3_RANGE = BUILDER
-            .comment("The same two for a Send Beam Link whose owner has the Beam Links III research.")
+            .comment("The same two for a Send Beam Link whose owner has level 2 of it.")
             .defineInRange("beamLink3Range", 64, 1, 256);
     public static final ModConfigSpec.IntValue BEAM_LINK_3_FE_PER_TICK = BUILDER
             .defineInRange("beamLink3FePerTick", 500_000, 0, 1_000_000_000);

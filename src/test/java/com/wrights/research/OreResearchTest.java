@@ -22,7 +22,7 @@ class OreResearchTest {
     private static void project(ResearchNode node, String id, int age, int samples, ResearchNode... needs) {
         assertEquals(id, node.id());
         assertEquals(age, node.age(), id);
-        assertEquals(samples, node.samples(), id);
+        assertEquals(samples, node.samples(1), id);
         assertEquals(List.of(needs), node.needs(), id);
         assertEquals(Branch.DIGGING, node.branch(), id);
         assertTrue(node.ordinal() > TOOL_SLOT.ordinal(), id + " is not last");
@@ -39,7 +39,7 @@ class OreResearchTest {
         project(DEEP_SCAN, "deep_scan", 5, 36, STANDING_ORDER);
         project(DEEP_LENS, "deep_lens", 5, 40, GEMS_LENS, DEEP_SCAN);
         assertEquals(2, SCANNING.age());
-        assertEquals(12, SCANNING.samples());
+        assertEquals(12, SCANNING.samples(1));
         assertTrue(SCANNING.needs().containsAll(List.of(MINING, ORE_PING)) && SCANNING.needs().size() == 2);
     }
 

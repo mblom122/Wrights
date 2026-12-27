@@ -52,7 +52,7 @@ public final class WrightsGameTestsCrystalGenerator {
     private static final int SHARD = 1_200_000;
     /** What it holds without research: ten seconds of what a Resonance Crystal gives. */
     private static final int HOLDS = 2_000_000;
-    private static final ResearchNode[] ALL_THREE = {ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.RESONANCE_OVERDRIVE, ResearchNode.RESONANCE_OVERDRIVE_3};
+    private static final ResearchNode[] ALL_THREE = {ResearchNode.RESONANCE_OVERDRIVE_1, ResearchNode.STRONGER_OVERDRIVE};
 
     private WrightsGameTestsCrystalGenerator() {
     }
@@ -62,6 +62,12 @@ public final class WrightsGameTestsCrystalGenerator {
         for (ResearchNode node : done) {
             ResearchLedger.get(helper.getLevel().getServer()).finish(player.getUUID(), node);
         }
+        return player;
+    }
+
+    /** Gives them the first level of Stronger Overdrive too, and not the second. */
+    private static ServerPlayer stronger(ServerPlayer player) {
+        ResearchLedger.get(player.getServer()).finish(player.getUUID(), ResearchNode.STRONGER_OVERDRIVE, 1);
         return player;
     }
 
@@ -246,11 +252,11 @@ public final class WrightsGameTestsCrystalGenerator {
         level(helper, owner, false, 0, 2_000, 10_000, 2_000_000);
         ledger.finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_1);
         level(helper, owner, false, 1, 5_000, 25_000, 5_000_000);
-        ledger.finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE);
+        ledger.finish(owner.getUUID(), ResearchNode.STRONGER_OVERDRIVE, 1);
         level(helper, owner, false, 2, 20_000, 100_000, 20_000_000);
         // The third level also needs the part: without it the generator stays at II, with it and without the project too.
         level(helper, owner, true, 2, 20_000, 100_000, 20_000_000);
-        ledger.finish(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_3);
+        ledger.finish(owner.getUUID(), ResearchNode.STRONGER_OVERDRIVE, 2);
         level(helper, owner, false, 2, 20_000, 100_000, 20_000_000);
         level(helper, owner, true, 3, 100_000, 500_000, 100_000_000);
         helper.succeed();
@@ -259,14 +265,14 @@ public final class WrightsGameTestsCrystalGenerator {
     /** Resonance Overdrive II was the only project once. Someone who has it and not the first keeps what it gives. */
     @GameTest(template = "test_empty")
     public static void theSecondLevelWorksWithoutTheFirst(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.RESONANCE_OVERDRIVE);
+        var owner = stronger(player(helper));
         var ledger = ResearchLedger.get(helper.getLevel().getServer());
-        helper.assertTrue(ledger.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE) && !ledger.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_1),
+        helper.assertTrue(ledger.level(owner.getUUID(), ResearchNode.STRONGER_OVERDRIVE) == 1 && !ledger.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE_1),
                 "The test does not show someone with only the second project");
         var again = ResearchLedger.load(ledger.save(new net.minecraft.nbt.CompoundTag(), helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
-        helper.assertTrue(again.has(owner.getUUID(), ResearchNode.RESONANCE_OVERDRIVE), "The second project is lost in a save");
+        helper.assertTrue(again.level(owner.getUUID(), ResearchNode.STRONGER_OVERDRIVE) == 1, "The second project is lost in a save");
         level(helper, owner, false, 2, 20_000, 100_000, 20_000_000);
-        helper.assertTrue("resonance_overdrive".equals(ResearchNode.RESONANCE_OVERDRIVE.id()), "The second project has a new name");
+        helper.assertTrue("resonance_overdrive".equals(ResearchNode.STRONGER_OVERDRIVE.stepId(1)), "The second project has a new name");
         helper.succeed();
     }
 
@@ -737,7 +743,7 @@ public final class WrightsGameTestsCrystalGenerator {
 
     @GameTest(template = "test_empty")
     public static void theWindowShowsItAndShiftClickFuelsIt(GameTestHelper helper) {
-        var owner = player(helper, ResearchNode.RESONANCE_OVERDRIVE);
+        var owner = stronger(player(helper));
         var generator = generator(helper, AT, owner);
         var menu = new CrystalGeneratorMenu(1, owner.getInventory(), generator);
         owner.getInventory().setItem(9, new ItemStack(Items.AMETHYST_SHARD, 8));
@@ -797,12 +803,12 @@ public final class WrightsGameTestsCrystalGenerator {
     public static void thePartAndTheCableAreBehindTheirProjects(GameTestHelper helper) {
         var core = new ItemStack(ModItems.OVERDRIVE_CORE.get());
         var cable = new ItemStack(ModBlocks.RESONANCE_CABLE_ITEM.get());
-        helper.assertTrue(ResearchCrafting.nodeFor(core) == ResearchNode.RESONANCE_OVERDRIVE_3 && ResearchCrafting.nodeFor(cable) == ResearchNode.RESONANCE_OVERDRIVE_1,
+        helper.assertTrue(ResearchCrafting.nodeFor(core) == ResearchNode.STRONGER_OVERDRIVE && ResearchCrafting.nodeFor(cable) == ResearchNode.RESONANCE_OVERDRIVE_1,
                 "They are behind " + ResearchCrafting.nodeFor(core) + " and " + ResearchCrafting.nodeFor(cable));
         helper.assertTrue(ResearchCrafting.lockedFor(player(helper), cable, null) == ResearchNode.RESONANCE_OVERDRIVE_1
-                && ResearchCrafting.lockedFor(player(helper, ResearchNode.RESONANCE_OVERDRIVE_1), cable, null) == null, "Resonance Overdrive I does not open the cable");
-        helper.assertTrue(ResearchCrafting.lockedFor(player(helper, ResearchNode.RESONANCE_OVERDRIVE), core, null) == ResearchNode.RESONANCE_OVERDRIVE_3
-                && ResearchCrafting.lockedFor(player(helper, ALL_THREE), core, null) == null, "Resonance Overdrive III does not open the core");
+                && ResearchCrafting.lockedFor(player(helper, ResearchNode.RESONANCE_OVERDRIVE_1), cable, null) == null, "Resonance Overdrive does not open the cable");
+        helper.assertTrue(ResearchCrafting.lockedFor(stronger(player(helper)), core, null) == ResearchNode.STRONGER_OVERDRIVE
+                && ResearchCrafting.lockedFor(player(helper, ALL_THREE), core, null) == null, "The second level of Stronger Overdrive does not open the core");
         var recipes = helper.getLevel().getRecipeManager();
         helper.assertTrue(recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "resonance_cable")).isPresent()
                 && recipes.byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "assembler/overdrive_core")).isPresent(), "A recipe is missing");

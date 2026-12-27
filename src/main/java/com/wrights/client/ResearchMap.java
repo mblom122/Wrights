@@ -486,7 +486,7 @@ final class ResearchMap {
     private void line(HoloDraw draw, ResearchMapRules rules, ResearchMapLayout.Line line, ResearchNode need, ResearchNode node, @Nullable ResearchNode selected,
             @Nullable ResearchNode over, float near, long now) {
         boolean lit = near > 0F && (node == selected || need == selected || node == over || need == over);
-        boolean done = node.done(rules.mask());
+        boolean done = rules.level(node) > 0;
         int color = HoloDraw.alpha(color(node.branch()), lit ? 1F : done ? 0.5F : 0.3F);
         draw.fade = light(node.branch());
         float width = lit ? 2F : 0.7F + 0.3F * near;
@@ -502,9 +502,32 @@ final class ResearchMap {
             } else {
                 draw.dashes(x, y, toX, toY, width, 5, working ? now % 1000 / 100F : 0, color);
             }
+            if (last && near > 0F && node.needsLevel(need) < need.levels()) {
+                needed(draw, rules, need, node, x, y, toX, toY, near);
+            }
             x = toX;
             y = toY;
         }
+    }
+
+    /** On a line from a project that does not have to have all its levels: how many are enough. */
+    private void needed(HoloDraw draw, ResearchMapRules rules, ResearchNode need, ResearchNode node, float x, float y, float toX, float toY, float near) {
+        float zoom = (float) view.zoom();
+        float length = (float) Math.hypot(toX - x, toY - y);
+        float part = 1 - Math.min(0.5F, (R + 16) * zoom / Math.max(1F, length));
+        Component text = levels(need, node.needsLevel(need));
+        float w = (draw.font.width(text) * MapMarks.LEVEL_SCALE + 5) * zoom;
+        float h = (float) MapMarks.SIZE * zoom;
+        float left = x + (toX - x) * part - w / 2;
+        float top = y + (toY - y) * part - h / 2;
+        draw.fade = light(node.branch()) * near;
+        boolean met = node.met(need, rules.mask());
+        draw.graphics.flush();
+        draw.framed(left, top, w, h, 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID, met ? AgePage.GOOD : color(node.branch()));
+        draw.graphics.flush();
+        draw.text(text, left + 3 * zoom, top + 2 * zoom, 60 * zoom, MapMarks.LEVEL_SCALE * zoom, met ? AgePage.GOOD : HoloStyle.TEXT);
+        draw.graphics.flush();
+        draw.fade = light(node.branch());
     }
 
     /** From far away: filled when researched, white when it can be started, dark when it comes later. */
@@ -537,7 +560,12 @@ final class ResearchMap {
         }
         draw.graphics.flush();
         if (unknown) {
-            over(draw, () -> draw.centered(Component.literal("?"), x, y - 6 * zoom, 30, 1.5F * zoom, on ? HoloStyle.TEXT : HoloStyle.MUTED));
+            over(draw, () -> {
+                draw.centered(Component.literal("?"), x, y - 6 * zoom, 30, 1.5F * zoom, on ? HoloStyle.TEXT : HoloStyle.MUTED);
+                draw.graphics.pose().translate(x, y, 0F);
+                draw.graphics.pose().scale(zoom, zoom, 1F);
+                level(draw, rules, node);
+            });
             return;
         }
         if (light < 1F) {
@@ -555,7 +583,26 @@ final class ResearchMap {
         });
     }
 
+    /** "3/11": how many levels are done of those there are. */
+    static Component levels(ResearchNode node, int level) {
+        return Component.literal(level + "/" + node.levels());
+    }
+
+    private static void level(HoloDraw draw, ResearchMapRules rules, ResearchNode node) {
+        if (!node.leveled()) {
+            return;
+        }
+        Component text = levels(node, rules.level(node));
+        Box at = MapMarks.level(0, 0, 1, draw.font.width(text));
+        boolean all = node.done(rules.mask());
+        draw.framed((float) at.left(), (float) at.top(), (float) at.w(), (float) at.h(), 2, HoloStyle.PANEL_SOLID, HoloStyle.PANEL_SOLID,
+                all ? AgePage.GOOD : rules.level(node) > 0 ? HoloStyle.CYAN : HoloStyle.EDGE);
+        draw.graphics.flush();
+        draw.text(text, (float) at.left() + 3, (float) at.top() + 2, 60, MapMarks.LEVEL_SCALE, all ? AgePage.GOOD : HoloStyle.TEXT);
+    }
+
     private static void marks(HoloDraw draw, ResearchMapRules rules, ResearchNode node, Look look) {
+        level(draw, rules, node);
         if (look == Look.FOUND || look == Look.LATER) {
             Box at = MapMarks.state(0, 0, 1);
             float left = (float) at.left();

@@ -448,7 +448,7 @@ public final class WrightsGameTests {
         return ResearchLedger.load(ResearchLedger.get(level.getServer()).save(new CompoundTag(), level.registryAccess()), level.registryAccess());
     }
 
-    /** Every project can wait, each once, and the open screen is told of all of them. */
+    /** Every project can wait, one with levels once for each, and the open screen is told of all of them. */
     @GameTest(template = "test_empty")
     public static void theResearchQueueHasNoLimit(GameTestHelper helper) {
         var player = benchPlayer(helper);
@@ -456,18 +456,50 @@ public final class WrightsGameTests {
         var lab = lab(helper, player);
         var menu = new com.wrights.menu.ResearchLabMenu(1, player.getInventory(), lab);
         lab.pick(ResearchNode.SHAPE);
-        for (int pass = 0; pass < 5; pass++) {
+        for (int pass = 0; pass < 12; pass++) {
             for (var node : ResearchNode.values()) {
-                if (!lab.queue().contains(node)) {
+                if (node.levels() > 1 || !lab.queue().contains(node)) {
                     menu.clickMenuButton(player, com.wrights.menu.ResearchLabMenu.button(com.wrights.menu.ResearchLabMenu.QUEUE, node));
                 }
             }
         }
-        helper.assertTrue(lab.queue().size() == java.util.Arrays.stream(ResearchNode.values()).filter(ResearchNode::researchable).count() - 1 && menu.queue().equals(lab.queue()), "Queued " + lab.queue().size() + ", shown " + menu.queue().size());
+        helper.assertTrue(lab.queue().size() == java.util.Arrays.stream(ResearchNode.values()).filter(ResearchNode::researchable).mapToInt(ResearchNode::levels).sum() - 1 && menu.queue().equals(lab.queue()), "Queued " + lab.queue().size() + ", shown " + menu.queue().size());
         helper.assertTrue(reloaded(helper.getLevel()).of(player.getUUID()).line().waiting().equals(lab.queue()), "The queue was not saved whole");
         lab.toggleQueue(ResearchNode.CORE_RANGER);
         helper.assertTrue(lab.queue().stream().noneMatch(node -> node.group() == ResearchNode.Group.CORE || node == ResearchNode.RESEARCH_LAB)
                 && lab.queue().contains(ResearchNode.ROTOR_APEX), "What needs the Ranger core did not go with it: " + lab.queue());
+        helper.succeed();
+    }
+
+    /** One project with two levels: queued twice, worked on twice, and saved in between under the names each level always had. */
+    @GameTest(template = "test_empty")
+    public static void aLabWorksOnOneLevelAtATime(GameTestHelper helper) {
+        var player = benchPlayer(helper);
+        var ledger = ResearchLedger.get(helper.getLevel().getServer());
+        ledger.setAge(player.getUUID(), 2);
+        ledger.finish(player.getUUID(), ResearchNode.FABRICATOR_RANGER);
+        var lab = lab(helper, player);
+        var menu = new com.wrights.menu.ResearchLabMenu(1, player.getInventory(), lab);
+        var boost = ResearchNode.WORK_RANGER;
+        int one = com.wrights.research.Research.cost(boost, 1);
+        int two = com.wrights.research.Research.cost(boost, 2);
+        lab.pick(boost);
+        for (int i = 0; i < 3; i++) {
+            menu.clickMenuButton(player, com.wrights.menu.ResearchLabMenu.button(com.wrights.menu.ResearchLabMenu.QUEUE, boost));
+        }
+        helper.assertTrue(lab.target() == boost && lab.queue().equals(List.of(boost)), "Queued " + lab.queue());
+        lab.samples().insertItem(1, samples(2, one + two), false);
+        work(lab, one);
+        helper.assertTrue(ledger.level(player.getUUID(), boost) == 1 && lab.target() == boost && lab.queue().isEmpty(),
+                "After the first level: level " + ledger.level(player.getUUID(), boost) + ", on " + lab.target() + ", queue " + lab.queue());
+        helper.assertTrue(com.wrights.research.WorkLevels.atOnce(player, 2) == 3, "The first level gives " + com.wrights.research.WorkLevels.atOnce(player, 2));
+        work(lab, two - 1);
+        var saved = reloaded(helper.getLevel());
+        helper.assertTrue(ledger.level(player.getUUID(), boost) == 1 && saved.level(player.getUUID(), boost) == 1
+                && saved.points(player.getUUID(), boost, two) == two - 1 && saved.of(player.getUUID()).line().target() == boost, "A level half done was not saved");
+        work(lab, 1);
+        helper.assertTrue(ledger.has(player.getUUID(), boost) && lab.target() == null && lab.samples().getStackInSlot(1).isEmpty(), "The second level was not finished");
+        helper.assertTrue(com.wrights.research.WorkLevels.atOnce(player, 2) == 4, "Both levels give " + com.wrights.research.WorkLevels.atOnce(player, 2));
         helper.succeed();
     }
 
@@ -476,7 +508,7 @@ public final class WrightsGameTests {
         var player = benchPlayer(helper);
         var lab = lab(helper, player);
         var ledger = ResearchLedger.get(helper.getLevel().getServer());
-        int cost = com.wrights.research.Research.cost(ResearchNode.SHAPE);
+        int cost = com.wrights.research.Research.cost(ResearchNode.SHAPE, 1);
         lab.pick(ResearchNode.SHAPE);
         lab.toggleQueue(ResearchNode.EXCHANGE);
         lab.samples().insertItem(0, samples(1, cost - 1), false);

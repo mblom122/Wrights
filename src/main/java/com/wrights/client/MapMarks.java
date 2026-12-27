@@ -16,6 +16,8 @@ final class MapMarks {
     static final double GAP = 1;
     /** Width and height of a small mark at zoom 1. */
     static final double SIZE = 11;
+    /** Of the text that says how many levels are done. */
+    static final float LEVEL_SCALE = 0.85F;
 
     private MapMarks() {
     }
@@ -35,6 +37,11 @@ final class MapMarks {
     /** The check mark or the padlock, on the platform's right corner. */
     static Box state(double x, double y, double zoom) {
         return new Box(x + 11 * zoom, y + 1 * zoom, SIZE * zoom, SIZE * zoom);
+    }
+
+    /** How many of its levels are done, "3/11", on the platform's left corner. {@code width}: of the text at scale 1. */
+    static Box level(double x, double y, double zoom, int width) {
+        return new Box(x - 23 * zoom, y + 1 * zoom, (width * LEVEL_SCALE + 5) * zoom, SIZE * zoom);
     }
 
     /** Its number in the queue, over the platform to the right. */

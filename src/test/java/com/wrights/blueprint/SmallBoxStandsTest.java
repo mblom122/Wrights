@@ -35,6 +35,13 @@ class SmallBoxStandsTest {
         assertArrayEquals(new int[] {1, 1, 1}, stands[0]);
     }
 
+    /** An Apex reaches the corners too. */
+    @Test
+    void solidThreeCubeIsOneStandForAnApex() {
+        assertArrayEquals(new int[][] {{1, 1, 1}}, SmallBoxStands.stands(3, 3, 3, false, CUBE, 3));
+        assertArrayEquals(new int[][] {{1, 1, 1}}, SmallBoxStands.stands(3, 3, 3, true, CUBE, 3));
+    }
+
     @Test
     void sixBySixFloorStaysOnTheNearestFirstCrawler() {
         assertEquals(0, SmallBoxStands.stands(6, 1, 6, false, SQUARE, REACH).length);

@@ -60,6 +60,9 @@ class PlayerGuideTest {
         for (var node : ResearchNode.values()) {
             text(node.nameKey());
             text(node.textKey());
+            for (int level = 1; node.leveled() && level <= node.levels(); level++) {
+                text(node.group() == com.wrights.research.ResearchNode.Group.WORK ? node.nameKey() + ".next" : node.textKey(level));
+            }
         }
     }
 

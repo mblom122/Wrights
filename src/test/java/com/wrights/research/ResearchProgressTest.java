@@ -15,14 +15,14 @@ class ResearchProgressTest {
     @Test
     void largeRestoredProgressFinishesWithoutWrapping() {
         ResearchProgress progress = new ResearchProgress();
-        progress.restore(ResearchNode.SHAPE, Integer.MAX_VALUE);
+        progress.restore(ResearchNode.SHAPE, 1, Integer.MAX_VALUE);
         assertTrue(progress.add(ResearchNode.SHAPE, 4));
         assertTrue(progress.has(ResearchNode.SHAPE));
     }
 
     /** Works a project to the end the way a lab does, one sample at a time. */
     private static void research(ResearchProgress progress, ResearchNode node) {
-        int cost = node.cost(100);
+        int cost = node.cost(1, 100);
         for (int i = 1; i < cost; i++) {
             assertFalse(progress.add(node, cost), node + " finished early at sample " + i);
         }
@@ -121,19 +121,19 @@ class ResearchProgressTest {
 
     @Test
     void costFollowsTheServerPercentage() {
-        assertEquals(12, ResearchNode.SCANNING.cost(100));
-        assertEquals(24, ResearchNode.SCANNING.cost(200));
-        assertEquals(6, ResearchNode.SCANNING.cost(50));
+        assertEquals(12, ResearchNode.SCANNING.cost(1, 100));
+        assertEquals(24, ResearchNode.SCANNING.cost(1, 200));
+        assertEquals(6, ResearchNode.SCANNING.cost(1, 50));
         // Rounded up, and never free.
-        assertEquals(1, ResearchNode.MINING.cost(1));
-        assertEquals(2, ResearchNode.MINING.cost(26));
-        assertEquals(1, ResearchNode.MINING.cost(0));
+        assertEquals(1, ResearchNode.MINING.cost(1, 1));
+        assertEquals(2, ResearchNode.MINING.cost(1, 26));
+        assertEquals(1, ResearchNode.MINING.cost(1, 0));
     }
 
     @Test
     void samplesAddUpToTheCostAndThenTheProjectIsDone() {
         ResearchProgress progress = new ResearchProgress();
-        int cost = ResearchNode.MINING.cost(100);
+        int cost = ResearchNode.MINING.cost(1, 100);
         assertFalse(progress.add(ResearchNode.MINING, cost));
         assertEquals(1, progress.points(ResearchNode.MINING, cost));
         assertFalse(progress.has(ResearchNode.MINING));
@@ -148,7 +148,7 @@ class ResearchProgressTest {
     @Test
     void aLabCannotSkipAheadInTheTree() {
         ResearchProgress progress = new ResearchProgress();
-        int cost = ResearchNode.SCANNING.cost(100);
+        int cost = ResearchNode.SCANNING.cost(1, 100);
         for (int i = 0; i < cost * 2; i++) {
             assertFalse(progress.add(ResearchNode.SCANNING, cost));
         }
@@ -170,7 +170,7 @@ class ResearchProgressTest {
     void aFinishedProjectTakesNoMoreSamples() {
         ResearchProgress progress = new ResearchProgress();
         research(progress, ResearchNode.MINING);
-        assertFalse(progress.add(ResearchNode.MINING, ResearchNode.MINING.cost(100)));
+        assertFalse(progress.add(ResearchNode.MINING, ResearchNode.MINING.cost(1, 100)));
         assertEquals(0, progress.saved(ResearchNode.MINING));
     }
 
@@ -178,7 +178,7 @@ class ResearchProgressTest {
     void twoLabsOnOneProjectShareItsSamples() {
         // Two labs are two callers of add; the project needs the same samples in total.
         ResearchProgress progress = new ResearchProgress();
-        int cost = ResearchNode.PERSONAL_PORT.cost(100);
+        int cost = ResearchNode.PERSONAL_PORT.cost(1, 100);
         int used = 0;
         boolean done = false;
         while (!done) {
@@ -259,13 +259,62 @@ class ResearchProgressTest {
             if (before.has(node)) {
                 after.finish(node);
             } else {
-                after.restore(node, before.saved(node));
+                after.restore(node, 1, before.saved(node));
             }
         }
         assertEquals(before.mask(), after.mask());
         assertEquals(2, after.points(ResearchNode.SOLAR, 4));
         assertEquals(0, after.saved(ResearchNode.MINING));
         assertNotNull(ResearchNode.byId(ResearchNode.MODULES.id()));
+    }
+
+    /** Each level is worked on by itself: its own price, its own samples, and none of the next when it is done. */
+    @Test
+    void levelsAreDoneOneByOne() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.setAge(5);
+        progress.finish(ResearchNode.FABRICATOR_APEX);
+        int before = 0;
+        for (int level = 1; level <= 11; level++) {
+            assertEquals(level, ResearchNode.WORK_APEX.next(progress.mask()));
+            int cost = ResearchNode.WORK_APEX.cost(level, 100);
+            assertTrue(cost > before, "Level " + level + " costs " + cost);
+            before = cost;
+            for (int i = 1; i < cost; i++) {
+                assertFalse(progress.add(ResearchNode.WORK_APEX, cost));
+            }
+            assertEquals(cost - 1, progress.points(ResearchNode.WORK_APEX, cost));
+            assertFalse(progress.has(ResearchNode.WORK_APEX));
+            assertTrue(progress.add(ResearchNode.WORK_APEX, cost));
+            assertEquals(level, progress.level(ResearchNode.WORK_APEX));
+            assertEquals(0, progress.saved(ResearchNode.WORK_APEX));
+        }
+        assertTrue(progress.has(ResearchNode.WORK_APEX));
+        assertFalse(progress.add(ResearchNode.WORK_APEX, 1), "It is full");
+    }
+
+    @Test
+    void aLaterLevelCanNeedMore() {
+        ResearchProgress progress = new ResearchProgress();
+        progress.setAge(5);
+        progress.finish(ResearchNode.RESONANCE_OVERDRIVE_1);
+        assertTrue(progress.add(ResearchNode.STRONGER_OVERDRIVE, 1));
+        assertFalse(progress.add(ResearchNode.STRONGER_OVERDRIVE, 1), "The second needs the Apex Power Core");
+        progress.finish(ResearchNode.CORE_APEX);
+        assertTrue(progress.add(ResearchNode.STRONGER_OVERDRIVE, 1));
+        assertEquals(2, progress.level(ResearchNode.STRONGER_OVERDRIVE));
+    }
+
+    @Test
+    void levelsAreTakenAwayFromTheTop() {
+        ResearchProgress progress = new ResearchProgress();
+        assertTrue(progress.finish(ResearchNode.WORK_APEX, 7));
+        assertFalse(progress.finish(ResearchNode.WORK_APEX, 5), "They have it");
+        assertTrue(progress.forget(ResearchNode.WORK_APEX, 4));
+        assertEquals(3, progress.level(ResearchNode.WORK_APEX));
+        assertFalse(progress.forget(ResearchNode.WORK_APEX, 5));
+        assertTrue(progress.forget(ResearchNode.WORK_APEX));
+        assertTrue(progress.empty());
     }
 
     @Test
@@ -277,7 +326,7 @@ class ResearchProgressTest {
         assertFalse(progress.has(null));
         assertEquals(0, progress.points(null, 4));
         assertEquals(0, progress.saved(null));
-        progress.restore(null, 3);
+        progress.restore(null, 1, 3);
         assertTrue(progress.empty());
     }
 

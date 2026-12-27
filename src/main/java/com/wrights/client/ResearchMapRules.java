@@ -1,6 +1,7 @@
 package com.wrights.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -14,7 +15,7 @@ import com.wrights.research.ResearchSet;
  * What the research map shows of each project and what the player can do with it, from what the server
  * has told about the lab. The server checks every click again.
  *
- * @param mask      the owner's finished projects
+ * @param mask      the owner's finished projects, and the levels of those that have levels
  * @param age       the age the owner has reached
  * @param target    the project the lab is on, or null
  * @param mine      whether the player looking is the owner
@@ -27,7 +28,7 @@ record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target
         this(mask, age, target, queue, mine, stopped, labAge, false);
     }
 
-    /** LATER: only its age is missing. UNKNOWN: something it needs is not found, so it stays a "?". */
+    /** LATER: only its age is missing. UNKNOWN: something it needs is not found, so it stays a "?". One that has a level never goes back to that. */
     enum Look {
         FOUND, RUNNING, OPEN, LATER, UNKNOWN
     }
@@ -59,10 +60,30 @@ record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target
         if (node == target) {
             return Look.RUNNING;
         }
-        if (!missing(node).isEmpty()) {
+        if (level(node) == 0 && !missing(node).isEmpty()) {
             return Look.UNKNOWN;
         }
         return node.age() > age ? Look.LATER : Look.OPEN;
+    }
+
+    /** The level the owner has of it. */
+    int level(ResearchNode node) {
+        return mask.level(node);
+    }
+
+    /** The level that is next, or that the labs are on. */
+    int next(ResearchNode node) {
+        return node.next(mask);
+    }
+
+    /** The level that waits at that place in the queue. */
+    int levelAt(int place) {
+        return queue.get(place).next(ResearchQueue.coming(mask, target, queue.subList(0, place)));
+    }
+
+    /** Which time its project is there at that place in the queue, 0 for the first. */
+    int nth(int place) {
+        return Collections.frequency(queue.subList(0, place), queue.get(place));
     }
 
     /** Whether it can be started in this lab at once. */
@@ -78,15 +99,10 @@ record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target
         return ready;
     }
 
-    /** What it needs that is neither found nor on its way in this lab. */
+    /** What its next level needs that is neither found nor on its way in this lab. */
     List<ResearchNode> missing(ResearchNode node) {
-        List<ResearchNode> missing = new ArrayList<>();
-        for (ResearchNode need : node.needs()) {
-            if (!need.done(mask) && need != target && !queue.contains(need)) {
-                missing.add(need);
-            }
-        }
-        return missing;
+        ResearchSet coming = ResearchQueue.coming(mask, target, queue);
+        return node.needs(next(node)).stream().filter(need -> !node.met(need, coming)).toList();
     }
 
     Act act(ResearchNode node) {
@@ -128,17 +144,27 @@ record ResearchMapRules(ResearchSet mask, int age, @Nullable ResearchNode target
         return mine && ResearchQueue.canQueue(node, mask, reach(), target, queue);
     }
 
-    /** Whether a queued project can go one place sooner. The first in line goes into the lab, and the one there waits instead. */
-    boolean canUp(ResearchNode node) {
+    /** Whether one more level can wait behind the one the labs are on or those in the queue. */
+    boolean more(ResearchNode node) {
+        return node.levels() > 1 && (node == target || queue.contains(node)) && canQueue(node);
+    }
+
+    /** The level {@link #more} would add. */
+    int moreLevel(ResearchNode node) {
+        return node.next(ResearchQueue.coming(mask, target, queue));
+    }
+
+    /** Whether the project at that place in the queue can go one place sooner. The first in line goes into the lab, and the one there waits instead. */
+    boolean canUp(int place) {
         if (!mine) {
             return false;
         }
-        return queue.indexOf(node) == 0 ? ResearchQueue.canPick(node, mask, reach(), target)
-                : ResearchQueue.moved(queue, node, true, mask, target) != null;
+        return place == 0 ? queue.getFirst() != target && ResearchQueue.canPick(queue.getFirst(), mask, reach(), target)
+                : ResearchQueue.moved(queue, place, true, mask, target) != null;
     }
 
-    boolean canDown(ResearchNode node) {
-        return mine && ResearchQueue.moved(queue, node, false, mask, target) != null;
+    boolean canDown(int place) {
+        return mine && ResearchQueue.moved(queue, place, false, mask, target) != null;
     }
 
     /**

@@ -365,7 +365,7 @@ public final class WrightsGameTestsCrystal {
     public static void tenLabsWasteNothing(GameTestHelper helper) {
         var owner = new Visitor(helper, false).getUUID();
         var ledger = com.wrights.research.ResearchLedger.get(helper.getLevel().getServer());
-        int cost = com.wrights.research.Research.cost(ResearchNode.MINING);
+        int cost = com.wrights.research.Research.cost(ResearchNode.MINING, 1);
         for (int i = 1; i < cost; i++) {
             ledger.add(owner, ResearchNode.MINING, cost);
         }
