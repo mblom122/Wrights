@@ -63,6 +63,8 @@ public final class WrightsInput {
     private static final HoldMenuPress USE_PRESS = new HoldMenuPress();
     private static int shiftTicks;
     private static int holdSlot = -1;
+    /** The Shift menu was closed by a choice in it, and stays away until Shift is let go of. */
+    private static boolean menuDone;
     /** Whether Ctrl was held a tick ago. */
     private static boolean controlWas;
 
@@ -108,10 +110,10 @@ public final class WrightsInput {
     @SubscribeEvent
     public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
         WrightsClientState.prepareJoin();
-        resumeDelay = 20;
-        wasHeld = false;
         // A menu that was open when the connection broke was closed after that.
         MainMenu.forget();
+        resumeDelay = 20;
+        wasHeld = false;
         paceSent = false;
     }
 
@@ -259,6 +261,7 @@ public final class WrightsInput {
         controlWas = control;
         boolean shift = held && minecraft.screen == null && minecraft.player.isAlive() && minecraft.player.isShiftKeyDown();
         if (!shift || slot != holdSlot) {
+            menuDone = false;
             boolean letGo = held && slot == holdSlot && minecraft.screen == null && minecraft.player.isAlive();
             holdSlot = slot;
             if (HOLD_MENU.isOpen()) {
@@ -283,7 +286,7 @@ public final class WrightsInput {
             if (!ControllerAim.shiftOpensMenu(overBlockOfItsOwn(minecraft), ControllerAim.choosing(), controlHeld())) {
                 // Over a chest Shift + right-click is the chest's settings; the menu stays away. Ctrl + Shift opens it anywhere.
                 shiftTicks = 0;
-            } else if (++shiftTicks >= HOLD_MENU_TICKS) {
+            } else if (!menuDone && ++shiftTicks >= HOLD_MENU_TICKS) {
                 openHoldMenu(minecraft, controlHeld());
             }
         } else if (controlPressed && (HOLD_MENU.level() > 0 || RECENT.marked() != null)) {
@@ -450,12 +453,11 @@ public final class WrightsInput {
         event.setCanceled(true);
         event.setSwingHand(false);
         if (result == HoldMenuPress.Result.STEP && recent) {
-            // Left takes the marked tool at once, right goes back without it. The menu shows again.
+            // Left takes the marked tool and opens its quick settings, right goes back to the menu without it.
             String tool = RECENT.take(HoldMenuTree::usable);
             if (event.isAttack() && tool != null) {
                 switchTool(tool);
-                HOLD_MENU.open();
-                UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+                takeRecent(tool);
             } else {
                 UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_OUT);
             }
@@ -471,7 +473,7 @@ public final class WrightsInput {
             switch (HOLD_MENU.click(WrightsInput::hasSettings)) {
                 case OPEN -> UiSounds.play(com.wrights.sound.ModSounds.UI_LEVEL_IN);
                 case CHOOSE -> UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
-                case SETTINGS -> openMenuSettings();
+                case SETTINGS -> openSettings(HOLD_MENU.path());
                 case LOCKED -> UiSounds.play(com.wrights.sound.ModSounds.UI_DENY);
                 case NO_SETTINGS -> {
                     HoldMenuHud.say(Component.translatable(noSettings(HOLD_MENU.path())));
@@ -502,10 +504,38 @@ public final class WrightsInput {
         return ControllerAim.settings(path) == ControllerAim.Settings.PASTE ? "hud.wrights.hold_no_blueprint" : "hud.wrights.hold_no_settings";
     }
 
-    private static void openMenuSettings() {
-        net.minecraft.client.gui.screens.Screen screen = quickScreen(HOLD_MENU.path());
+    private static void openSettings(String path) {
+        net.minecraft.client.gui.screens.Screen screen = quickScreen(path);
         UiSounds.play(com.wrights.sound.ModSounds.UI_CLICK);
         Minecraft.getInstance().setScreen(screen);
+    }
+
+    /** One of the tools used last was clicked, and is in use now: its quick settings open, or the menu closes when it has none. */
+    private static void takeRecent(String path) {
+        if (hasSettings(path)) {
+            openSettings(path);
+            return;
+        }
+        closeHoldMenu();
+        menuDone = true;
+        RECENT.use(HoldMenuTree.used());
+        UiSounds.play(com.wrights.sound.ModSounds.UI_SELECT);
+    }
+
+    /** A mouse button went down. The game makes a click of it in its next tick. */
+    @SubscribeEvent
+    public static void onPress(InputEvent.MouseButton.Post event) {
+        if (event.getAction() != GLFW.GLFW_PRESS) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.options.keyAttack.matchesMouse(event.getButton())) {
+            ATTACK_PRESS.pressed();
+            BACK_PRESS.pressed();
+        }
+        if (minecraft.options.keyUse.matchesMouse(event.getButton())) {
+            USE_PRESS.pressed();
+        }
     }
 
     /** The quick settings of the tool at a place in the Shift menu, or null when it has none. */

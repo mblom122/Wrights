@@ -51,7 +51,7 @@ class HelpLineClicksTest {
         takes("WrightsClientState.finishPortChest RouteAim.click", "route_aim_from", "route_aim_to");
         takes("WrightsInput.setShapeWorldAnchor", "need_shape_anchor");
         takes("WrightsInput.useMirrorClick", "need_mirror_anchor");
-        takes("WrightsInput.onHoldMenuClick WrightsInput.openMenuSettings", "keys_shift_use");
+        takes("WrightsInput.onHoldMenuClick WrightsInput.openSettings", "keys_shift_use");
         takes("ToolClicks.letGo", "keys_attack");
         takes("HarvestZone.back", "back_corner", "back_corner_one", "back_corner_two");
         takes("StorageTool.use", "storage_explain", "storage_hint_tag", "storage_hint_tag_machine", "storage_hint_open", "storage_hint_pick",

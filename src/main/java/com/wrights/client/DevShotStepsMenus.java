@@ -119,7 +119,7 @@ final class DevShotStepsMenus {
 
     /** Five tools used one after the other, the quarry last. */
     private static void recent() {
-        for (String path : new String[] {"wrights/link", "storage/dump", "build/shape/dome", "build/place/bridge", "dig/quarry"}) {
+        for (String path : new String[] {"link", "storage/dump", "build/shape/dome", "build/place/bridge", "dig/quarry"}) {
             WrightsInput.RECENT.use(path);
         }
     }
@@ -149,7 +149,7 @@ final class DevShotStepsMenus {
         game.player.setXRot(4);
     }
 
-    private static void stand(ServerPlayer player, BlockPos pos, Block block) {
+    static void stand(ServerPlayer player, BlockPos pos, Block block) {
         DevShotSteps.menuPlayer(player, pos);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
         BlockPos at = player.blockPosition().offset(0, 1, 2);

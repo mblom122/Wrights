@@ -33,9 +33,9 @@ final class HoldMenu {
         LOCKED,
         /** Shows what is inside it. */
         OPEN,
-        /** Makes it the tool in use. */
+        /** Confirms that it is the tool in use now, for one without quick settings. */
         CHOOSE,
-        /** It is the tool in use: its quick settings open. */
+        /** Its quick settings open. The scroll that marked it switched to it already. */
         SETTINGS,
         /** It is the tool in use, and has no quick settings. */
         NO_SETTINGS
@@ -47,7 +47,7 @@ final class HoldMenu {
     /** Id of the selection in the current level, or null for the entry in use. */
     private String pick;
     private boolean open;
-    /** Path of the tool in use. Another one that is marked is chosen before its settings open. */
+    /** Path of the tool the player stands on. A click on another one without quick settings confirms it before it says there are none. */
     private String chosen = "";
 
     HoldMenu(Supplier<List<Entry>> tree) {
@@ -94,7 +94,7 @@ final class HoldMenu {
             return Act.OPEN;
         }
         String path = path();
-        return !path.equals(chosen) ? Act.CHOOSE : settings.test(path) ? Act.SETTINGS : Act.NO_SETTINGS;
+        return settings.test(path) ? Act.SETTINGS : path.equals(chosen) ? Act.NO_SETTINGS : Act.CHOOSE;
     }
 
     /** Takes the step a left-click takes, and says which it was. Opening the settings is left to the caller. */

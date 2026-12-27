@@ -41,6 +41,7 @@ final class DevShotSteps {
         DevShotStepsChests.add(STEPS);
         DevShotStepsHarvest.add(STEPS);
         DevShotStepsMenus.add(STEPS);
+        DevShotStepsControls.add(STEPS);
         DevShotStepsStorage.add(STEPS);
         DevShotStepsLogistics.add(STEPS);
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {

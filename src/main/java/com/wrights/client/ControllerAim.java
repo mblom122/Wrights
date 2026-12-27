@@ -106,7 +106,7 @@ final class ControllerAim {
         if (path.equals("build/copy/use")) {
             return Settings.PASTE;
         }
-        if (path.equals("wrights/link")) {
+        if (path.equals("link")) {
             return Settings.BIND;
         }
         String[] ids = path.split("/");

@@ -78,7 +78,7 @@ class FrontPageTest {
 
     @Test
     void theWrightIsTheFirstButtonAndThenComeJobsBuildAndDig() {
-        tools = List.of(tool("wrights", null), tool("jobs", null), tool("build", null), tool("routines", null), tool("storage", "x"), tool("dig", "x"));
+        tools = List.of(tool("wrights", null), tool("jobs", null), tool("build", null), tool("routines", null), tool("link", null), tool("storage", "x"), tool("dig", "x"));
         MenuParts parts = parts();
         List<String> across = parts.all().stream().filter(part -> List.of("wrights", "jobs", "build", "dig", "storage", "routines").contains(part.id()))
                 .sorted(java.util.Comparator.comparing(part -> part.area().x())).map(MenuParts.Part::id).toList();

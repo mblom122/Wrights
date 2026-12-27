@@ -66,17 +66,18 @@ final class HoldMenuHud {
             }
         }
         draw.controller(layout.controller());
-        int titleY = parents.isEmpty() ? 16 : entries.size() > 6 ? 4 : 8;
+        boolean twoRows = HoldMenuLayout.twoRows(entries.size(), parents.size());
+        int titleY = parents.isEmpty() ? 16 : twoRows ? 4 : 8;
         title(draw, parents, selected < 0 ? null : entries.get(selected), titleY);
         int main = WrightsClientState.currentMainMode();
         // The crew line only matters where a right-click starts a job. Two rows of platforms leave no room for it.
         if (said != null && Util.getMillis() - saidAt < SAID_MILLIS) {
             draw.centered(said, 240, titleY + 18, 300, 1F, HoloStyle.TEXT);
-        } else if ((main == 0 || main == 4) && entries.size() <= 6) {
+        } else if ((main == 0 || main == 4) && !twoRows) {
             draw.centered(WrightsHud.buildModesCrewLine(), 240, titleY + 18, 300, 0.8F, HoloStyle.MUTED);
         }
         if (said == null || Util.getMillis() - saidAt >= SAID_MILLIS) {
-            WrightsHud.message(graphics, 240, titleY + messageDown(entries.size()));
+            WrightsHud.message(graphics, 240, titleY + messageDown(twoRows));
         }
         hints(draw, rows(menu.level(), WrightsInput.optionsClick(), menu.act(WrightsInput::hasSettings)), menu.level());
         recentList(draw, recent);
@@ -85,8 +86,8 @@ final class HoldMenuHud {
     }
 
     /** How far under the title the middle of the game's own message goes: under the crew line, which two rows of platforms leave out. */
-    static int messageDown(int entries) {
-        return entries > 6 ? 22 : 33;
+    static int messageDown(boolean twoRows) {
+        return twoRows ? 22 : 33;
     }
 
     /** Dims the screen, and sets the canvas up. The caller pops the pose. */
@@ -143,13 +144,23 @@ final class HoldMenuHud {
             }
         }
         draw.controller(layout.controller());
-        draw.centered(recent.get(marked).name(), 240, 16, 440, 2F, HoloStyle.TEXT);
-        draw.centered(Component.translatable("hud.wrights.recent_let_go"), 240, 34, 300, 1F, HoloStyle.LIGHT_CYAN);
+        header(draw, Component.translatable("hud.wrights.recent_title"));
+        draw.centered(recent.get(marked).name(), 240, 21, 440, 1.7F, HoloStyle.TEXT);
+        draw.centered(Component.translatable("hud.wrights.recent_let_go"), 240, 37, 300, 0.9F, HoloStyle.LIGHT_CYAN);
         // Over the title: under it the marked tool stands too high.
-        WrightsHud.message(graphics, 240, 9);
-        hints(draw, recentRows(), 0);
+        WrightsHud.message(graphics, 240, 5);
+        hints(draw, recentRows(WrightsInput.hasSettings(recent.get(marked).path())), 0);
         graphics.pose().popPose();
         graphics.flush();
+    }
+
+    /** The small words over the title that say which row this is, with a line on each side. */
+    private static void header(HoloDraw draw, Component text) {
+        float wide = draw.font.width(text) * 0.9F;
+        draw.rect(240 - wide / 2F - 30, 14.5F, 25, 1, HoloStyle.CYAN);
+        draw.rect(240 + wide / 2F + 5, 14.5F, 25, 1, HoloStyle.CYAN);
+        draw.graphics.flush();
+        draw.centered(text, 240, 11, 200, 0.9F, HoloStyle.CYAN);
     }
 
     /** The words on the front of a platform in the row of tools used last, or null for none. */
@@ -157,8 +168,9 @@ final class HoldMenuHud {
         return index == marked ? null : index == 0 ? "hud.wrights.recent_now" : index == (marked + 1) % count ? "hud.wrights.recent_next" : null;
     }
 
-    static List<String[]> recentRows() {
-        return List.of(new String[] {"recent", "recent"}, new String[] {"scroll", "pick"}, new String[] {"left_click", "choose"},
+    /** @param settings whether the marked tool has quick settings, which a left-click opens */
+    static List<String[]> recentRows(boolean settings) {
+        return List.of(new String[] {"recent", "recent"}, new String[] {"scroll", "pick"}, new String[] {"left_click", settings ? "settings" : "choose"},
                 new String[] {"right_click", "recent_back"}, new String[] {"let_go", "use"});
     }
 
@@ -208,9 +220,13 @@ final class HoldMenuHud {
         draw.button(box.x(), box.y(), box.w(), box.h(), opened, false);
         // What was opened is bigger than the buttons beside it, not only lit.
         float big = box.h() / 18F;
-        draw.icon(entry.icon() + (entry.locked() ? "_g" : "_c"), box.x() + 5, box.y() + 2 * big, 17 * big, 14 * big, 1F);
-        float left = 8 + 17 * big;
-        draw.text(Component.translatable(entry.labelKey()), box.x() + left, box.y() + (box.h() - 8 * big) / 2F, box.w() - left - 4, big,
+        // Seven in a row are narrow: a smaller picture leaves the name its room.
+        boolean narrow = box.w() < 62 * big;
+        float wide = narrow ? 13 : 17;
+        float high = narrow ? 11 : 14;
+        draw.icon(entry.icon() + (entry.locked() ? "_g" : "_c"), box.x() + (narrow ? 3 : 5), box.y() + (box.h() - high * big) / 2F, wide * big, high * big, 1F);
+        float left = (narrow ? 5 : 8) + wide * big;
+        draw.text(Component.translatable(entry.labelKey()), box.x() + left, box.y() + (box.h() - 8 * big) / 2F, box.w() - left - (narrow ? 3 : 4), big,
                 entry.locked() ? HoloStyle.MUTED : opened ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
     }
 

@@ -183,7 +183,7 @@ final class FrontPage implements MenuPage {
                 draw.centered(Component.literal(now.running() > 99 ? "99+" : Integer.toString(now.running())), at.x() + at.w() / 2F + 0.3F, at.y() + 3.5F, at.w() - 2, 1F, 0xFF10161E);
             }));
         }
-        List<HoldMenu.Entry> groups = entries.stream().filter(entry -> !entry.id().equals("wrights") && !entry.id().equals("jobs"))
+        List<HoldMenu.Entry> groups = entries.stream().filter(entry -> ORDER.contains(entry.id()))
                 // Locked ones stand last in the Shift menu. Here each keeps its place.
                 .sorted(java.util.Comparator.comparing(entry -> ORDER.indexOf(entry.id()))).limit(PLATFORM_X.length - 1).toList();
         for (int i = 0; i < groups.size(); i++) {

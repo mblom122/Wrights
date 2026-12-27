@@ -31,6 +31,11 @@ record HoldMenuLayout(float scale, float originX, float originY, float nameWidth
     record Box(float x, float y, float w, float h) {
     }
 
+    /** Whether so many platforms stand in two rows. The tools stand in one, also when there are seven. */
+    static boolean twoRows(int platforms, int above) {
+        return platforms > (above == 0 ? 7 : 6);
+    }
+
     /** Top of the name line under a platform. */
     float nameY(Spot spot) {
         return spot.y() + spot.r() * SQUASH + 7;
@@ -47,7 +52,7 @@ record HoldMenuLayout(float scale, float originX, float originY, float nameWidth
         float scale = Math.min(1F, Math.min(guiW / (float) WIDTH, guiH / (float) HEIGHT));
         List<Spot> spots = new ArrayList<>();
         float step;
-        if (platforms > 6) {
+        if (twoRows(platforms, parentCounts.length)) {
             int columns = Math.max(5, (platforms + 1) / 2);
             step = 440F / columns;
             for (int i = 0; i < platforms; i++) {
@@ -56,13 +61,14 @@ record HoldMenuLayout(float scale, float originX, float originY, float nameWidth
             }
         } else {
             boolean wide = platforms <= 4;
-            step = wide ? 106 : 75;
+            boolean tight = platforms > 6;
+            step = wide ? 106 : tight ? 63 : 75;
             // With two button rows below, the platforms move up a little so their names clear the buttons.
             float top = parentCounts.length == 0 ? 112 : parentCounts.length > 1 ? 92 : wide ? 98 : 102;
             float bend = parentCounts.length == 0 ? 40 : parentCounts.length > 1 ? 26 : 32;
             for (int i = 0; i < platforms; i++) {
                 float x = WIDTH / 2F + (i - (platforms - 1) / 2F) * step;
-                spots.add(new Spot(x, top + arc(x, bend), wide ? 46 : 33, wide ? 1.25F : 0.95F));
+                spots.add(new Spot(x, top + arc(x, bend), wide ? 46 : tight ? 29 : 33, wide ? 1.25F : tight ? 0.82F : 0.95F));
             }
         }
         List<List<Box>> parents = new ArrayList<>();

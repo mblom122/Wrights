@@ -55,6 +55,31 @@ class HoldMenuPressTest {
         assertEquals(Result.SWALLOW, press.click(true, false));
     }
 
+    /** The game looks at the button once a tick. Let go of and pressed again between two looks, it seems to be held all the time. */
+    @Test
+    void aSecondClickBetweenTwoTicksIsNotLost() {
+        press.pressed();
+        assertEquals(Result.STEP, press.click(true, true));
+        press.tick(true);
+        press.pressed();
+        assertEquals(Result.STEP, press.click(true, true));
+        press.tick(true);
+        assertEquals(Result.SWALLOW, press.click(true, true), "Still held");
+    }
+
+    /** The menu opens in the same tick as the click comes: the click was made after all, and counts. */
+    @Test
+    void aClickOnItsWayWhenTheMenuOpensCounts() {
+        press.pressed();
+        press.menuOpened(true);
+        assertEquals(Result.STEP, press.click(true, true));
+        press.tick(false);
+        press.pressed();
+        assertEquals(Result.PASS, press.click(false, true));
+        press.menuOpened(true);
+        assertEquals(Result.SWALLOW, press.click(true, true), "The world had this one already");
+    }
+
     /** Faster than the menu comes up: the click opens it and is its first step, and the world never gets it. */
     @Test
     void aFastClickIsAStepAtOnce() {

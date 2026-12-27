@@ -309,15 +309,25 @@ class HoldMenuTest {
         assertEquals(List.of(), picked);
     }
 
-    /** Another tool is made the one in use first. The next click opens its settings. */
+    /** The scroll already switched to it, so there is nothing left to choose: the first click opens its settings. */
     @Test
-    void aLeftClickOnAnotherToolChoosesIt() {
+    void oneLeftClickIsEnoughAfterAScroll() {
         tree = List.of(entry("shape", true, null, entry("circle", false, null), entry("sphere", true, null)));
         menu.open();
         menu.scroll(-1);
-        assertEquals(HoldMenu.Act.CHOOSE, click());
         assertEquals("shape/circle", menu.path());
         assertEquals(HoldMenu.Act.SETTINGS, click());
+        assertEquals(List.of("circle"), picked);
+    }
+
+    /** One without quick settings says so on the second click. The first one only confirms it. */
+    @Test
+    void aToolWithoutSettingsIsConfirmedFirst() {
+        tree = List.of(entry("box", true, null), entry("bridge", false, null));
+        menu.open();
+        menu.scroll(1);
+        assertEquals(HoldMenu.Act.CHOOSE, click());
+        assertEquals(HoldMenu.Act.NO_SETTINGS, click());
     }
 
     @Test

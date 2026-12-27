@@ -18,7 +18,7 @@ class HoldMenuLayoutTest {
     private static void everyLayout(BiConsumer<String, HoldMenuLayout> check) {
         for (int platforms = 1; platforms <= 10; platforms++) {
             check.accept(platforms + " tools", HoldMenuLayout.of(480, 270, platforms, new int[0]));
-            for (int tools = 1; tools <= 6; tools++) {
+            for (int tools = 1; tools <= 7; tools++) {
                 check.accept(platforms + " in " + tools, HoldMenuLayout.of(480, 270, platforms, new int[] {tools}));
                 for (int second = 1; second <= 6; second++) {
                     check.accept(platforms + " in " + second + " in " + tools,
@@ -115,7 +115,7 @@ class HoldMenuLayoutTest {
         inside("used last", HoldMenuLayout.RECENT);
         for (int second = 1; second <= 6; second++) {
             for (int open = 0; open < 6; open++) {
-                for (int[] rows : new int[][] {{}, {6}, {6, second}}) {
+                for (int[] rows : new int[][] {{}, {6}, {6, second}, {7}, {7, second}}) {
                     int[] opened = rows.length == 0 ? rows : rows.length == 1 ? new int[] {open} : new int[] {open, open % second};
                     for (int platforms = 1; platforms <= 10; platforms++) {
                         HoldMenuLayout layout = HoldMenuLayout.of(480, 270, platforms, rows, opened);
@@ -130,6 +130,19 @@ class HoldMenuLayoutTest {
                 }
             }
         }
+    }
+
+    /** The tools of the Shift menu are seven. They stand in one row, and only levels inside them take two. */
+    @Test
+    void sevenToolsStandInOneRow() {
+        assertFalse(HoldMenuLayout.twoRows(7, 0));
+        assertTrue(HoldMenuLayout.twoRows(7, 1));
+        assertTrue(HoldMenuLayout.twoRows(8, 0));
+        List<Spot> spots = HoldMenuLayout.of(480, 270, 7, new int[0]).platforms();
+        for (int i = 1; i < 7; i++) {
+            assertTrue(spots.get(i).x() > spots.get(i - 1).x());
+        }
+        assertEquals(240F, spots.get(3).x(), 0.01F);
     }
 
     @Test

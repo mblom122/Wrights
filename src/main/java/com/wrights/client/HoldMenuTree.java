@@ -49,8 +49,6 @@ final class HoldMenuTree {
     private static String buildLast;
     /** Copy was last on New template rather than Use template. */
     private static boolean copyNew = true;
-    /** The one of Info and Link used last. */
-    private static String wrightsLast;
     /** The way to dig used last. Harvest is not one of them. */
     private static int digLast = MineTool.QUARRY;
 
@@ -152,8 +150,7 @@ final class HoldMenuTree {
     static List<HoldMenu.Entry> build(Source source) {
         return level(
                 folder(source, "wrights", "hud.wrights.hold_wrights", "drone", level(
-                        leaf(source, "wrights/info", "hud.wrights.main_info", "tower"),
-                        leaf(source, "wrights/link", "hud.wrights.hold_link", "copy"))),
+                        leaf(source, "wrights/info", "hud.wrights.main_info", "tower"))),
                 leaf(source, "jobs", "hud.wrights.main_jobs", "parts"),
                 folder(source, "build", "hud.wrights.main_build", "house", level(
                         tool(source, "build/place", "hud.wrights.tool_place", "path", level(
@@ -188,7 +185,9 @@ final class HoldMenuTree {
                 tool(source, "storage", "hud.wrights.hold_storage", "box", roles(source)),
                 // Work that goes on by itself.
                 folder(source, "routines", "hud.wrights.main_routines", "swap", level(
-                        leaf(source, "routines/harvest", "hud.wrights.mine_harvest", icon(MineTool.HARVEST)))));
+                        leaf(source, "routines/harvest", "hud.wrights.mine_harvest", icon(MineTool.HARVEST)))),
+                // Chests, digital storage and Beam Links: what belongs together.
+                leaf(source, "link", "hud.wrights.hold_link", "copy"));
     }
 
     /** The Build tool used last. */
@@ -278,7 +277,7 @@ final class HoldMenuTree {
         return new HoldMenu.Entry(path.substring(path.lastIndexOf('/') + 1), label, icon, lock, source.on(path), select, children);
     }
 
-    /** Notes what is in use, so Build, Copy and Wrights can go back to it. Called every tick the controller is held. */
+    /** Notes what is in use, so Build, Copy and Dig can go back to it. Called every tick the controller is held. */
     static void remember() {
         String tool = making() || WrightsClientState.blueprintToolActive() ? "copy"
                 : WrightsClientState.placeToolActive() ? "place"
@@ -297,12 +296,6 @@ final class HoldMenuTree {
         if (MineTool.active()) {
             if (MineTool.style() != MineTool.HARVEST) {
                 digLast = MineTool.style();
-            }
-        }
-        switch (WrightsClientState.currentMainMode()) {
-            case INFO -> wrightsLast = "info";
-            case LINK -> wrightsLast = "link";
-            default -> {
             }
         }
     }
@@ -326,7 +319,7 @@ final class HoldMenuTree {
                 case "build/mirror/blueprints" -> WrightsConfig.allowMirrorBlueprints();
                 case "jobs" -> WrightsConfig.allowJobs();
                 case "wrights/info" -> WrightsConfig.allowInfo();
-                case "wrights/link" -> WrightsConfig.allowLink();
+                case "link" -> WrightsConfig.allowLink();
                 case "storage" -> StorageTool.allowed();
                 case "routines/harvest" -> WrightsConfig.allowMining();
                 case "build/carry" -> CarryTool.allowed();
@@ -377,12 +370,12 @@ final class HoldMenuTree {
                 case "build/mirror" -> WrightsClientState.mirrorToolActive();
                 case "build/mirror/blocks" -> WrightsClientConfig.mirrorBlocks();
                 case "build/mirror/blueprints" -> !WrightsClientConfig.mirrorBlocks();
-                case "wrights" -> main == INFO || main == LINK;
+                case "wrights" -> main == INFO;
                 case "routines" -> harvesting();
                 case "routines/harvest" -> harvesting();
                 case "jobs" -> main == JOBS;
                 case "wrights/info" -> main == INFO;
-                case "wrights/link" -> main == LINK;
+                case "link" -> main == LINK;
                 case "storage" -> main == STORAGE;
                 case "build/carry" -> main == CARRY;
                 case "build/carry/pick_up" -> main == CARRY && !CarryTool.carrying();
@@ -398,7 +391,7 @@ final class HoldMenuTree {
         @Override
         public String last(String path) {
             if (path.equals("wrights")) {
-                return wrightsLast;
+                return "info";
             }
             if (path.equals("routines")) {
                 return "harvest";
@@ -447,7 +440,7 @@ final class HoldMenuTree {
                 case "build/mirror/blueprints" -> WrightsClientState.selectMirrorPlans();
                 case "jobs" -> WrightsClientState.enterJobs();
                 case "wrights/info" -> WrightsClientState.enterInfo();
-                case "wrights/link" -> WrightsClientState.enterLink();
+                case "link" -> WrightsClientState.enterLink();
                 case "storage" -> WrightsClientState.enterStorage();
                 case "routines/harvest" -> {
                     MineTool.choose(MineTool.HARVEST);

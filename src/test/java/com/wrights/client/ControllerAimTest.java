@@ -51,7 +51,7 @@ class ControllerAimTest {
 
     @Test
     void theOthersGoOnOverAChest() {
-        for (String path : List.of("build/carry/pick_up", "storage/dump", "wrights/link", "jobs", "wrights/info", "dig/scan",
+        for (String path : List.of("build/carry/pick_up", "storage/dump", "link", "jobs", "wrights/info", "dig/scan",
                 "build/copy/corners", "build/copy/box", "build/copy/move", "build/copy/use", "build/mirror/blocks", "build", "")) {
             assertFalse(ControllerAim.rests(path, DATA, false), path);
         }
@@ -116,7 +116,7 @@ class ControllerAimTest {
         assertEquals(Settings.MIRROR, ControllerAim.settings("build/mirror/blocks"));
         assertEquals(Settings.COPY, ControllerAim.settings("build/copy/box"));
         assertEquals(Settings.PASTE, ControllerAim.settings("build/copy/use"));
-        assertEquals(Settings.BIND, ControllerAim.settings("wrights/link"));
+        assertEquals(Settings.BIND, ControllerAim.settings("link"));
         assertEquals(Settings.DIG, ControllerAim.settings("dig/quarry"));
         assertEquals(Settings.DIG, ControllerAim.settings("routines/harvest"));
         assertEquals(Settings.NONE, ControllerAim.settings("jobs"));
