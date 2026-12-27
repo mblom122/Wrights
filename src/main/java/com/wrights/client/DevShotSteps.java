@@ -44,6 +44,7 @@ final class DevShotSteps {
         DevShotStepsControls.add(STEPS);
         DevShotStepsStorage.add(STEPS);
         DevShotStepsLogistics.add(STEPS);
+        DevShotStepsBeams.add(STEPS);
         STEPS.put("lab", new Step(DevShotSteps::lab, DevShots::use, () -> {
         }));
         STEPS.put("lab_far", new Step(DevShotSteps::lab, DevShots::use, () -> labScreen(null, null, false, false, false)));
