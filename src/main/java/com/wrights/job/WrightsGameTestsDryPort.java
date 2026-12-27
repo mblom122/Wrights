@@ -63,6 +63,8 @@ public final class WrightsGameTestsDryPort {
         final FakePlayer player;
         final Work work;
         final List<WrightportBlockEntity> ports = new ArrayList<>();
+        /** Chests of ports outside the yard and the blocks they had at first. What their wrights dig goes there. */
+        final Map<BlockPos, Integer> otherChests = new HashMap<>();
         /** The wright each port had when it was put there, or null. */
         final List<Swarm.Unit> had = new ArrayList<>();
         /** The ports work together, so that wrights move between them. */
@@ -202,10 +204,14 @@ public final class WrightsGameTestsDryPort {
             return work == Work.DIG ? BLOCKS - wall() : wall();
         }
 
-        /** Every block is in the wall, in the chest or with the player. */
+        /** Every block is in the wall, in a chest or with the player. */
         boolean exact() {
             int all = wall() + chest().countItem(Items.STONE) + chest().countItem(Items.COBBLESTONE)
                     + player.getInventory().countItem(Items.STONE) + player.getInventory().countItem(Items.COBBLESTONE);
+            for (var other : otherChests.entrySet()) {
+                var chest = (ChestBlockEntity) level.getBlockEntity(other.getKey());
+                all += chest.countItem(Items.STONE) + chest.countItem(Items.COBBLESTONE) - other.getValue();
+            }
             return all == (work == Work.DIG ? HAVE + BLOCKS : HAVE) && level.getEntitiesOfClass(ItemEntity.class, area()).isEmpty();
         }
 

@@ -431,8 +431,10 @@ public final class WrightsGameTestsHomes {
         port.setSwarm(wright.isEmpty() ? Swarm.EMPTY : Swarm.EMPTY.addWright(wright, null));
         port.energyStorage().loadAmount(FULL);
         port.setSupplyChest(at.above(3));
+        // Enough that its wright is still building when it is cut off.
         yard.level.setBlockAndUpdate(at.above(3), Blocks.CHEST.defaultBlockState());
-        ((net.minecraft.world.level.block.entity.ChestBlockEntity) yard.level.getBlockEntity(at.above(3))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 1));
+        ((net.minecraft.world.level.block.entity.ChestBlockEntity) yard.level.getBlockEntity(at.above(3))).setItem(0, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+        yard.otherChests.put(at.above(3), 64);
         return port;
     }
 
