@@ -82,37 +82,6 @@ final class StorageSides {
         return Component.translatable(StorageTool.nameKey(role));
     }
 
-    /** What the right button does there, and under it what the left one does, or null where the ordinary lines say it. */
-    @Nullable
-    static List<Component> hints(Level level, Aim aim, StorageClicks.Pick pick, boolean opens) {
-        SideClicks.Step use = aim.use(pick.role());
-        List<Component> lines = new ArrayList<>();
-        if (use == null) {
-            if (!aim.several()) {
-                return null;
-            }
-            lines.add(Component.translatable(pick.role() == ChestRole.STORAGE ? "hud.wrights.side_hint_storage" : pick.role() == ChestRole.MACHINE ? "hud.wrights.storage_hint_not_machine"
-                    : opens ? "hud.wrights.storage_hint_open" : "hud.wrights.side_hint_settings"));
-        } else {
-            SideTag own = aim.tag(use.tag());
-            Component names = names(level, aim.pos(), use.sides());
-            lines.add(switch (use.what()) {
-                case MORE -> Component.translatable("hud.wrights.side_hint_more", role(own.role()), names);
-                case HAS -> Component.translatable(opens ? "hud.wrights.storage_hint_open" : "hud.wrights.side_hint_settings");
-                case FULL -> Component.translatable("commands.wrights.storage.too_many_tags");
-                default -> Component.translatable("hud.wrights.side_hint_new", role(pick.role()), names);
-            });
-        }
-        SideClicks.Step back = aim.attack(pick.role());
-        SideTag there = aim.tag(back.tag());
-        if (back.what() == SideClicks.Do.LESS) {
-            lines.add(Component.translatable("hud.wrights.side_hint_less", role(there.role()), names(level, aim.pos(), back.sides())));
-        } else if (back.what() == SideClicks.Do.REMOVE) {
-            lines.add(Component.translatable("hud.wrights.side_hint_remove", role(there.role())));
-        }
-        return lines;
-    }
-
     /** "Request on top", in the colour of the role. */
     static Component title(Level level, BlockPos pos, SideTag tag) {
         return Component.translatable("hud.wrights.side_tag", role(tag.role()), names(level, pos, tag.sides())).withColor(StorageTool.color(tag.role()) & 0xFFFFFF);
@@ -121,6 +90,9 @@ final class StorageSides {
     /** Lights the sides that tags use while the Storage tool is out, and marks the side a click is for. */
     static void draw(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {
         Level level = minecraft.level;
+        if (level != null && RouteAim.active()) {
+            chosen(pose, buffers, camera, level);
+        }
         if (level == null || !StorageTool.active() || !StorageTool.usable()) {
             return;
         }
@@ -167,6 +139,26 @@ final class StorageSides {
             int sides = step == null || step.sides() == 0 ? SideTag.bit(aim.face()) : step.sides();
             edges(pose, lines, camera, aim.pos(), sides, step == null ? HoloStyle.TEXT : StorageTool.color(role), 1.0F, 0.0D);
         }
+        buffers.endBatch(OreRenderType.LINES);
+    }
+
+    /** Lights the sides a route is to use, while they are chosen in the world. */
+    private static void chosen(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Level level) {
+        List<com.wrights.logistics.HaulRoute.End> ends = RouteAim.chosen().stream().filter(end -> end.pos().dimension().equals(level.dimension()) && level.isLoaded(end.pos().pos())).toList();
+        if (ends.isEmpty()) {
+            return;
+        }
+        VertexConsumer quads = buffers.getBuffer(RenderType.debugQuads());
+        for (com.wrights.logistics.HaulRoute.End end : ends) {
+            for (Direction side : Direction.values()) {
+                if ((end.sides() & SideTag.bit(side)) != 0) {
+                    face(pose, quads, camera, end.pos().pos(), side, 0F, 1F, 0x70000000 | HoloStyle.CYAN & 0xFFFFFF);
+                }
+            }
+        }
+        buffers.endBatch(RenderType.debugQuads());
+        VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
+        ends.forEach(end -> edges(pose, lines, camera, end.pos().pos(), end.sides(), HoloStyle.CYAN, 1.0F, 0.0D));
         buffers.endBatch(OreRenderType.LINES);
     }
 

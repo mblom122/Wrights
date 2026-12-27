@@ -82,6 +82,16 @@ interface MenuPage {
         return false;
     }
 
+    /** Items are dragged onto the page from JEI, so its list needs room beside the window. */
+    default boolean besideJei() {
+        return false;
+    }
+
+    /** Where an item can be dropped to be named on the page, by its place on the canvas. */
+    default java.util.Map<com.wrights.client.QuickEditLayout.Area, java.util.function.Consumer<net.minecraft.world.item.ItemStack>> ghosts() {
+        return java.util.Map.of();
+    }
+
     /** The mouse was let go, at a place on the canvas. */
     default void released(double x, double y) {
     }

@@ -406,7 +406,7 @@ public final class ChestLabelOverlay {
             Minecraft minecraft = Minecraft.getInstance();
             net.minecraft.core.BlockPos at = label.pos().pos();
             minecraft.player.closeContainer();
-            minecraft.setScreen(new StorageTweakScreen(at));
+            minecraft.setScreen(TagPage.screen(at));
             return;
         }
         if (bar == null || name == null) {

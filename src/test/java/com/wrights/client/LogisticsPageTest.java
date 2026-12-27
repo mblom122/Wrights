@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -24,9 +25,11 @@ import com.wrights.logistics.ChestFilter.Rule;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.HaulKind;
 import com.wrights.logistics.HaulRoute;
+import com.wrights.logistics.HaulRoute.End;
 import com.wrights.logistics.HaulRoute.Much;
 import com.wrights.logistics.HaulRoutes.Tone;
 import com.wrights.logistics.RouteBook;
+import com.wrights.logistics.SideTag;
 import com.wrights.network.LogisticsPayloads.Ask;
 import com.wrights.network.LogisticsPayloads.Chest;
 import com.wrights.network.LogisticsPayloads.KindLine;
@@ -53,6 +56,7 @@ class LogisticsPageTest {
     private final List<String> went = new ArrayList<>();
     private Component lock;
     private Component hand;
+    private SidePicture.Block block;
     private long now = 100_000;
     private final RoutineWorld world = new RoutineWorld() {
         @Override
@@ -73,6 +77,11 @@ class LogisticsPageTest {
         @Override
         public boolean here(String dimension) {
             return dimension.equals("minecraft:overworld");
+        }
+
+        @Override
+        public SidePicture.Block block(GlobalPos at) {
+            return block;
         }
 
         @Override
@@ -226,10 +235,11 @@ class LogisticsPageTest {
         assertEquals("menu.wrights.route_lacks_from", key(write.action().lock()));
         part(parts(write), "any").click().run();
         assertEquals("menu.wrights.route_lacks_to", key(write.action().lock()));
-        draft.end(false, METALS);
-        draft.end(true, METALS);
+        draft.add(false, METALS);
+        draft.add(true, METALS);
         assertEquals("menu.wrights.route_lacks_same", key(write.action().lock()));
-        draft.end(false, FURNACE);
+        draft.drop(false, METALS);
+        draft.add(false, FURNACE);
         assertEquals("menu.wrights.route_lacks_what", key(write.action().lock()));
         part(parts(write), "everything").click().run();
         assertNull(write.action().lock());
@@ -276,16 +286,71 @@ class LogisticsPageTest {
     void theOtherEndIsNotOfferedAndAPickedChestIsMarked() {
         LogisticsPage.hear(usual());
         RouteDraft draft = RouteDraft.fresh(LogisticsPage.heard());
-        draft.end(false, FURNACE);
+        draft.add(false, FURNACE);
         RouteChestPage pick = new RouteChestPage(world, draft, true);
         List<MenuParts.Part> chests = parts(pick).all().stream().filter(part -> part.id().startsWith("chest/")).toList();
         assertEquals(1, chests.size());
         MenuChecks.page(parts(pick).all());
         MenuChecks.big(parts(pick).all(), "chest/", "any");
         chests.getFirst().click().run();
-        assertEquals(METALS, draft.from);
+        assertEquals(List.of(new End(METALS)), draft.ends(true));
+        MenuChecks.page(parts(pick).all());
         part(parts(pick), "any").click().run();
-        assertTrue(draft.any && draft.from == null);
+        assertTrue(draft.any && draft.ends(true).isEmpty());
+    }
+
+    /** From all sides to only one, then one more, one less, and all again. A chest has no sides to choose. */
+    @Test
+    void theSidesOfAMachineAreChosenOnThePicture() {
+        LogisticsPage.hear(usual());
+        block = new SidePicture.Block(null, Direction.NORTH, true);
+        RouteDraft draft = RouteDraft.fresh(LogisticsPage.heard());
+        RouteChestPage pick = new RouteChestPage(world, draft, false);
+        MenuParts.Part furnace = part(parts(pick), "chest/" + FURNACE.pos().toShortString());
+        furnace.click().run();
+        MenuChecks.page(parts(pick).all());
+        MenuChecks.big(parts(pick).all(), "side/", "sides/all", "drop/");
+        part(parts(pick), "side/up").click().run();
+        assertEquals(List.of(new End(FURNACE, SideTag.bit(Direction.UP))), draft.ends(false));
+        part(parts(pick), "side/north").click().run();
+        assertEquals(SideTag.bit(Direction.UP) | SideTag.bit(Direction.NORTH), draft.ends(false).getFirst().sides());
+        part(parts(pick), "side/up").click().run();
+        assertEquals(SideTag.bit(Direction.NORTH), draft.ends(false).getFirst().sides());
+        part(parts(pick), "sides/all").click().run();
+        assertFalse(draft.ends(false).getFirst().chosen());
+        block = new SidePicture.Block(null, null, false);
+        assertTrue(parts(pick).all().stream().noneMatch(part -> part.id().startsWith("side/")));
+        MenuChecks.page(parts(pick).all());
+        // A second block is one more, and x takes the first away.
+        part(parts(pick), "chest/" + METALS.pos().toShortString()).click().run();
+        assertEquals(List.of(FURNACE, METALS), draft.ends(false).stream().map(End::pos).toList());
+        part(parts(pick), "drop/" + FURNACE.pos().toShortString()).click().run();
+        assertEquals(List.of(new End(METALS)), draft.ends(false));
+    }
+
+    @Test
+    void aRouteWithManyBlocksIsWrittenAndRead() {
+        List<Chest> many = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            many.add(new Chest(at(20 + i), Optional.empty(), ChestRole.SUPPLY, "A long name for chest number " + i, CHEST));
+        }
+        View one = usual();
+        LogisticsPage.hear(new View(one.port(), one.nets(), one.kinds(), List.of(), many, 0, 0));
+        RouteDraft draft = RouteDraft.fresh(LogisticsPage.heard());
+        RouteChestPage pick = new RouteChestPage(world, draft, true);
+        for (int i = 0; i < HaulRoute.MAX_ENDS; i++) {
+            draft.add(true, at(20 + i));
+        }
+        MenuChecks.page(parts(pick).all());
+        draft.add(true, at(31));
+        assertEquals(HaulRoute.MAX_ENDS, draft.ends(true).size());
+        draft.add(false, at(31));
+        draft.everything();
+        HaulRoute route = draft.route();
+        assertEquals(draft.ends(true), route.sources());
+        assertEquals(route.sources(), RouteDraft.of(route).ends(true));
+        assertEquals(9, LogisticsPage.ends(route).size());
+        MenuChecks.page(parts(new RoutePage(world, draft)).all());
     }
 
     @Test

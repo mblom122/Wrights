@@ -24,6 +24,10 @@ final class MenuTrail<P> {
         return now;
     }
 
+    P front() {
+        return front;
+    }
+
     boolean atFront() {
         return now == front;
     }

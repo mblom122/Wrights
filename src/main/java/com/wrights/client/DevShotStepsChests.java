@@ -316,7 +316,7 @@ final class DevShotStepsChests {
     private static void tap(double x, double y) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         if (minecraft.screen instanceof MenuFrame frame) {
-            MenuLayout layout = MenuLayout.of(frame.width, frame.height);
+            MenuLayout layout = frame.layout();
             frame.mouseClicked(layout.toScreenX(x), layout.toScreenY(y), 0);
             frame.mouseReleased(layout.toScreenX(x), layout.toScreenY(y), 0);
         } else {

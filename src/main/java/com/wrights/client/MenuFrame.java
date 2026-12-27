@@ -29,6 +29,8 @@ public final class MenuFrame extends Screen implements JeiPreview {
     }
 
     private static final int NOTICE_TIME = 3000;
+    /** The narrowest JEI's list still shows five items beside each other. */
+    private static final int JEI_ROOM = 112;
     /** Tips and text over item pictures. */
     private static final float OVER = 200F;
 
@@ -120,6 +122,9 @@ public final class MenuFrame extends Screen implements JeiPreview {
         clearWidgets();
         fields.clear();
         setFocused(null);
+        if (this.width > 0) {
+            place();
+        }
         trail.now().opened(this);
     }
 
@@ -166,18 +171,35 @@ public final class MenuFrame extends Screen implements JeiPreview {
     public void resize(net.minecraft.client.Minecraft minecraft, int width, int height) {
         this.width = width;
         this.height = height;
-        layout = MenuLayout.of(width, height);
+        place();
     }
 
     @Override
     protected void init() {
-        layout = MenuLayout.of(this.width, this.height);
+        place();
+    }
+
+    /** In the middle, or at the left when things are dragged onto the page from JEI. */
+    private void place() {
+        layout = trail.now().besideJei() && net.neoforged.fml.ModList.get().isLoaded("jei") ? MenuLayout.beside(this.width, this.height, JEI_ROOM) : MenuLayout.of(this.width, this.height);
+    }
+
+    MenuLayout layout() {
+        return layout;
+    }
+
+    /** Where JEI can drop an item in the window. */
+    public List<GhostSpot> ghostSpots() {
+        List<GhostSpot> spots = new ArrayList<>();
+        trail.now().ghosts().forEach((at, put) -> spots.add(new GhostSpot(jeiOnWindow((int) Math.round(layout.toScreenX(at.x())), (int) Math.round(layout.toScreenY(at.y())),
+                Math.round(at.w() * layout.scale()), Math.round(at.h() * layout.scale())), put)));
+        return spots;
     }
 
     /** Coming back from another screen, such as the block picker. */
     @Override
     protected void repositionElements() {
-        layout = MenuLayout.of(this.width, this.height);
+        place();
     }
 
     @Override

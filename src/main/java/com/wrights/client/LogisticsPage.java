@@ -138,6 +138,17 @@ public final class LogisticsPage implements MenuPage {
                 : Component.translatable("menu.wrights.route_role_at", Component.translatable(StorageTool.nameKey(chest.role())), StoragePage.coords(chest.pos()));
     }
 
+    /** "Furnace at 12, 64, -8 (top)", with the sides only where some are chosen. */
+    static Component name(HaulRoute.End end) {
+        SidePicture.Block block = end.chosen() ? SidePicture.at(end.pos()) : null;
+        return !end.chosen() ? name(end.pos()) : Component.translatable("menu.wrights.route_by_side", name(end.pos()), (block == null ? new SidePicture.Block(null, null, true) : block).names(end.sides()));
+    }
+
+    /** "Metals", "Metals and 2 more", or any Storage when there are none. */
+    static Component names(List<HaulRoute.End> ends) {
+        return ends.isEmpty() ? name((GlobalPos) null) : ends.size() == 1 ? name(ends.getFirst()) : Component.translatable("menu.wrights.route_and_more", name(ends.getFirst()), ends.size() - 1);
+    }
+
     /** "Raw Iron, all planks", "everything". */
     static String what(List<com.wrights.logistics.ChestFilter.Rule> what) {
         if (what.isEmpty()) {
@@ -156,21 +167,20 @@ public final class LogisticsPage implements MenuPage {
 
     /** "Metals to Furnace 1: Raw Iron, keep 32 there". */
     static Component line(HaulRoute route) {
-        return Component.translatable("menu.wrights.route_line", name(route.from()), name(route.to()), what(route.what()), much(route.much(), route.count()));
+        return Component.translatable("menu.wrights.route_line", names(route.sources()), names(route.targets()), what(route.what()), much(route.much(), route.count()));
     }
 
-    /** Both ends, each with its name, as they are outlined in the world. */
+    /** Every block it goes by, each with its name, as they are outlined in the world. */
     static List<RoutineWorld.Shown> ends(HaulRoute route) {
         List<RoutineWorld.Shown> ends = new ArrayList<>();
-        for (GlobalPos at : java.util.Arrays.asList(route.from(), route.to())) {
-            if (at != null) {
-                LogisticsPayloads.Chest chest = chest(at);
-                List<net.minecraft.world.phys.AABB> boxes = new ArrayList<>(List.of(new net.minecraft.world.phys.AABB(at.pos())));
-                if (chest != null) {
-                    chest.other().ifPresent(other -> boxes.add(new net.minecraft.world.phys.AABB(other)));
-                }
-                ends.add(new RoutineWorld.Shown(at, dimension(at), boxes, name(at)));
+        for (HaulRoute.End end : java.util.stream.Stream.concat(route.sources().stream(), route.targets().stream()).toList()) {
+            GlobalPos at = end.pos();
+            LogisticsPayloads.Chest chest = chest(at);
+            List<net.minecraft.world.phys.AABB> boxes = new ArrayList<>(List.of(new net.minecraft.world.phys.AABB(at.pos())));
+            if (chest != null) {
+                chest.other().ifPresent(other -> boxes.add(new net.minecraft.world.phys.AABB(other)));
             }
+            ends.add(new RoutineWorld.Shown(at, dimension(at), boxes, name(end)));
         }
         return ends;
     }

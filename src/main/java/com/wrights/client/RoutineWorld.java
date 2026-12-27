@@ -31,6 +31,12 @@ interface RoutineWorld {
 
     boolean here(String dimension);
 
+    /** What the block there looks like and whether its sides matter, or null when it is too far away to see. */
+    @Nullable
+    default SidePicture.Block block(net.minecraft.core.GlobalPos at) {
+        return SidePicture.at(at);
+    }
+
     /** How far that place is and which way, or null when it is not in this world. */
     @Nullable
     Component away(BlockPos to, String dimension);

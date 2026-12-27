@@ -19,11 +19,10 @@ import net.minecraft.world.item.Items;
 
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.logistics.ChestFilter;
-import com.wrights.logistics.HaulRoute;
 import com.wrights.logistics.TagChoices;
 import com.wrights.network.StoragePayloads;
 
-/** What a route carries: items and item tags are picked in the grid, those the chests hold first, and what is picked stands beside it. */
+/** Fills a list, such as what a route carries: items and item tags are picked in the grid, those the chests hold first, and what is picked stands beside it. */
 final class RouteItemsPage implements MenuPage {
     private static final Area SEARCH = new Area(24, 34, 150, 18);
     private static final int CELL = 21;
@@ -32,7 +31,7 @@ final class RouteItemsPage implements MenuPage {
     private static final int ROW = 22;
 
     private final RoutineWorld world;
-    private final RouteDraft draft;
+    private final ItemPicks draft;
     private final boolean tags;
     @Nullable
     private MenuFrame frame;
@@ -51,7 +50,7 @@ final class RouteItemsPage implements MenuPage {
     private final Map<ResourceLocation, String> names = new java.util.HashMap<>();
 
     /** @param tags an item is clicked to choose one of its item tags */
-    RouteItemsPage(RoutineWorld world, RouteDraft draft, boolean tags) {
+    RouteItemsPage(RoutineWorld world, ItemPicks draft, boolean tags) {
         this.world = world;
         this.draft = draft;
         this.tags = tags;
@@ -59,7 +58,7 @@ final class RouteItemsPage implements MenuPage {
 
     @Override
     public Component title() {
-        return Component.translatable("menu.wrights.route_what_title");
+        return draft.title();
     }
 
     @Override
@@ -80,7 +79,7 @@ final class RouteItemsPage implements MenuPage {
         if (!asked) {
             // What the chests hold comes first in the grid.
             asked = true;
-            world.send(new StoragePayloads.PageAsk(Optional.of(draft.home), false, 0));
+            world.send(new StoragePayloads.PageAsk(Optional.ofNullable(draft.near()), draft.near() == null, 0));
         }
     }
 
@@ -161,11 +160,11 @@ final class RouteItemsPage implements MenuPage {
             } else {
                 draft.toggle(rule);
             }
-        }).tip(tip).lock(!tags && !on && draft.what.size() >= HaulRoute.MAX_WHAT ? full() : null);
+        }).tip(tip).lock(!tags && !on && draft.picked().size() >= draft.most() ? full() : null);
     }
 
-    private static Component full() {
-        return Component.translatable("menu.wrights.route_what_full", HaulRoute.MAX_WHAT);
+    private Component full() {
+        return Component.translatable("menu.wrights.route_what_full", draft.most());
     }
 
     /** The item tags of the item that was clicked. */
@@ -180,18 +179,18 @@ final class RouteItemsPage implements MenuPage {
             TagChoices.Choice choice = offered.get(i);
             ChestFilter.Rule rule = ChestFilter.Rule.takeTag(choice.tag());
             parts.button("tag/" + choice.tag(), new Area(GRID.x(), GRID.y() + i * 24, GRID.w(), 20), Component.translatable("menu.wrights.rule_all_count", StorageTool.tagName(choice.tag()), choice.count()),
-                    draft.has(rule), () -> draft.toggle(rule)).lock(!draft.has(rule) && draft.what.size() >= HaulRoute.MAX_WHAT ? full() : null);
+                    draft.has(rule), () -> draft.toggle(rule)).lock(!draft.has(rule) && draft.picked().size() >= draft.most() ? full() : null);
         }
     }
 
     /** What is picked so far. A click on x takes it away. */
     private void picked(MenuParts parts) {
-        parts.text(new Area(PICKED.x(), 39, PICKED.w(), 9), Component.translatable(draft.what.isEmpty() ? "menu.wrights.route_picked_none" : "menu.wrights.route_picked", draft.what.size(), HaulRoute.MAX_WHAT),
+        List<ChestFilter.Rule> rules = draft.picked();
+        parts.text(new Area(PICKED.x(), 39, PICKED.w(), 9), Component.translatable(rules.isEmpty() ? "menu.wrights.route_picked_none" : "menu.wrights.route_picked", rules.size(), draft.most()),
                 0.9F, HoloStyle.LIGHT_CYAN);
-        if (draft.what.isEmpty()) {
+        if (rules.isEmpty()) {
             return;
         }
-        List<ChestFilter.Rule> rules = List.copyOf(draft.what);
         int content = rules.size() * ROW - 2;
         scroll = Mth.clamp(scroll, 0, Math.max(0, content - PICKED.h()));
         parts.scroll(PICKED, content, scroll, ROW, value -> scroll = value);

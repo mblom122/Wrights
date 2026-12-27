@@ -16,7 +16,7 @@ import com.wrights.logistics.HaulRoute;
 import com.wrights.network.LogisticsPayloads;
 
 /** A route while the player writes it. It stays while they go out to pick a chest in the world. */
-final class RouteDraft {
+final class RouteDraft implements ItemPicks {
     static final int COUNT = 64;
 
     /** The route it changes, or null for a new one. */
@@ -24,12 +24,10 @@ final class RouteDraft {
     final HaulRoute old;
     final GlobalPos home;
     String name;
-    /** The chest it goes from. Null while none is picked, or when {@link #any}. */
-    @Nullable
-    GlobalPos from;
+    /** The blocks it goes from. None while none is picked, or when {@link #any}. */
+    private final List<HaulRoute.End> sources = new ArrayList<>();
     boolean any;
-    @Nullable
-    GlobalPos to;
+    private final List<HaulRoute.End> targets = new ArrayList<>();
     final List<ChestFilter.Rule> what = new ArrayList<>();
     /** The player has said what it carries: things, or everything. */
     boolean said;
@@ -61,9 +59,9 @@ final class RouteDraft {
 
     static RouteDraft of(HaulRoute route) {
         RouteDraft draft = new RouteDraft(route, route.home(), route.name());
-        draft.from = route.from();
-        draft.any = route.from() == null;
-        draft.to = route.to();
+        draft.sources.addAll(route.sources());
+        draft.any = route.sources().isEmpty();
+        draft.targets.addAll(route.targets());
         draft.what.addAll(route.what());
         draft.said = true;
         draft.much = route.much();
@@ -73,20 +71,70 @@ final class RouteDraft {
         return draft;
     }
 
-    void end(boolean first, @Nullable GlobalPos at) {
-        if (first) {
-            from = at;
-            any = at == null;
-        } else {
-            to = at;
+    /** The blocks on one end: those it goes from, or those it goes to. */
+    List<HaulRoute.End> ends(boolean first) {
+        return List.copyOf(first ? sources : targets);
+    }
+
+    @Nullable
+    HaulRoute.End end(boolean first, GlobalPos at) {
+        return (first ? sources : targets).stream().filter(end -> end.pos().equals(at)).findFirst().orElse(null);
+    }
+
+    boolean full(boolean first) {
+        return (first ? sources : targets).size() >= HaulRoute.MAX_ENDS;
+    }
+
+    /** It goes from any Storage chest. */
+    void any() {
+        sources.clear();
+        any = true;
+    }
+
+    /** One more block on that end, with all its sides. */
+    void add(boolean first, GlobalPos at) {
+        if (end(first, at) == null && !full(first)) {
+            (first ? sources : targets).add(new HaulRoute.End(at));
+            any &= !first;
         }
     }
 
-    boolean has(ChestFilter.Rule rule) {
+    void drop(boolean first, GlobalPos at) {
+        (first ? sources : targets).removeIf(end -> end.pos().equals(at));
+    }
+
+    /** The sides that block is used by. */
+    void sides(boolean first, GlobalPos at, int sides) {
+        (first ? sources : targets).replaceAll(end -> end.pos().equals(at) ? new HaulRoute.End(at, sides) : end);
+    }
+
+    @Override
+    public net.minecraft.network.chat.Component title() {
+        return net.minecraft.network.chat.Component.translatable("menu.wrights.route_what_title");
+    }
+
+    @Override
+    public List<ChestFilter.Rule> picked() {
+        return List.copyOf(what);
+    }
+
+    @Override
+    public int most() {
+        return HaulRoute.MAX_WHAT;
+    }
+
+    @Override
+    public GlobalPos near() {
+        return home;
+    }
+
+    @Override
+    public boolean has(ChestFilter.Rule rule) {
         return what.contains(rule);
     }
 
-    void toggle(ChestFilter.Rule rule) {
+    @Override
+    public void toggle(ChestFilter.Rule rule) {
         if (!what.remove(rule) && what.size() < HaulRoute.MAX_WHAT) {
             what.add(rule);
         }
@@ -101,12 +149,12 @@ final class RouteDraft {
     /** What the player still has to say, as the last part of the key of the sentence, or null. */
     @Nullable
     String lacks() {
-        return from == null && !any ? "from" : to == null ? "to" : to.equals(from) ? "same" : !said ? "what" : null;
+        return sources.isEmpty() && !any ? "from" : targets.isEmpty() ? "to" : targets.stream().anyMatch(end -> end(true, end.pos()) != null) ? "same" : !said ? "what" : null;
     }
 
     /** The route it is now. Only when nothing lacks. */
     HaulRoute route() {
-        return new HaulRoute(old == null ? new UUID(0L, 0L) : old.id(), old == null ? new UUID(0L, 0L) : old.owner(), name.isBlank() ? called(1) : name.strip(), any ? null : from, to, what, much,
+        return new HaulRoute(old == null ? new UUID(0L, 0L) : old.id(), old == null ? new UUID(0L, 0L) : old.owner(), name.isBlank() ? called(1) : name.strip(), sources, targets, what, much,
                 count, who, most, old != null && old.paused(), home);
     }
 }

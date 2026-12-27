@@ -98,7 +98,7 @@ final class PersonalView extends PortPicks {
 
     /** Whether the page that tidies the inventory shows. */
     boolean tidying() {
-        return tidying && !adding.isOpen() && !picking.isOpen();
+        return tidying && !adding.isOpen() && !choosing.isOpen() && !picking.isOpen();
     }
 
     private void tidy() {

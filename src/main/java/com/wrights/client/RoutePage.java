@@ -90,7 +90,7 @@ final class RoutePage implements MenuPage {
             }
         }
         end(parts, true, 0);
-        parts.button("any", new Area(320, y(0), 78, 20), text("any"), draft.any, () -> draft.end(true, null)).tip(text("any_tip"));
+        parts.button("any", new Area(320, y(0), 78, 20), text("any"), draft.any, draft::any).tip(text("any_tip"));
         what(parts, y(1));
         end(parts, false, 2);
         preview(parts);
@@ -152,16 +152,21 @@ final class RoutePage implements MenuPage {
     }
 
     private void end(MenuParts parts, boolean first, int row) {
-        GlobalPos at = first ? draft.from : draft.to;
+        List<HaulRoute.End> ends = draft.ends(first);
+        GlobalPos at = ends.isEmpty() ? null : ends.getFirst().pos();
         boolean set = at != null || first && draft.any;
         String id = first ? "from" : "to";
         LogisticsPayloads.Chest chest = LogisticsPage.chest(at);
-        Component label = set ? LogisticsPage.name(at) : text("pick");
+        Component label = set ? LogisticsPage.names(ends) : text("pick");
+        net.minecraft.network.chat.MutableComponent tip = Component.empty();
+        for (HaulRoute.End end : ends) {
+            tip.append(end == ends.getFirst() ? "" : "\n").append(LogisticsPage.name(end)).append(" - ").append(StoragePage.coords(end.pos()));
+        }
         parts.add(id, new Area(FIELD, y(row), 154, 20), (draw, box, hover) -> {
             draw.framed(box.x(), box.y(), box.w(), box.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_BOTTOM, hover ? HoloStyle.LIGHT_CYAN : HoloStyle.EDGE);
             draw.rect(box.x() + 1, box.y() + 1, 3, box.h() - 2, chest != null ? StorageTool.color(chest.role()) : first && draft.any ? StorageTool.color(com.wrights.logistics.ChestRole.STORAGE) : HoloStyle.MUTED);
             draw.text(draw.cut(label.getString(), box.w() - 14, 1F), box.x() + 9, box.y() + 6, box.w() - 14, 1F, set ? HoloStyle.TEXT : HoloStyle.MUTED);
-        }).click(() -> open(new RouteChestPage(world, draft, first))).tip(at == null ? text(id + "_tip") : label.copy().append("\n").append(StoragePage.coords(at)));
+        }).click(() -> open(new RouteChestPage(world, draft, first))).tip(at == null ? text(id + "_tip") : tip);
         parts.button(id + "/world", new Area(234, y(row), 82, 20), text("in_world"), false, () -> RouteAim.start(draft, first)).tip(text("in_world_tip")).lock(world.hand());
     }
 
@@ -184,13 +189,15 @@ final class RoutePage implements MenuPage {
 
     /** The two chests with the way between them. */
     private void preview(MenuParts parts) {
-        Component far = draft.from == null || draft.to == null || !draft.from.dimension().equals(draft.to.dimension()) ? Component.empty()
-                : text("far", Math.round(Math.sqrt(draft.from.pos().distSqr(draft.to.pos()))));
+        GlobalPos source = draft.ends(true).isEmpty() ? null : draft.ends(true).getFirst().pos();
+        GlobalPos target = draft.ends(false).isEmpty() ? null : draft.ends(false).getFirst().pos();
+        Component far = source == null || target == null || !source.dimension().equals(target.dimension()) ? Component.empty()
+                : text("far", Math.round(Math.sqrt(source.pos().distSqr(target.pos()))));
         parts.add("preview", PREVIEW, (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 3, HoloStyle.PANEL_TOP, HoloStyle.PANEL_BOTTOM, HoloStyle.INNER_EDGE);
             float middle = at.x() + at.w() / 2F;
-            ItemStack from = draft.any ? new ItemStack(Items.CHEST) : block(draft.from);
-            ItemStack to = block(draft.to);
+            ItemStack from = draft.any ? new ItemStack(Items.CHEST) : block(source);
+            ItemStack to = block(target);
             if (!from.isEmpty()) {
                 draw.item(from, middle - 11, at.y() + 13, 16);
             }

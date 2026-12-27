@@ -49,4 +49,16 @@ class MenuLayoutTest {
             }
         }
     }
+
+    /** The page items are dragged onto from JEI leaves room for its list to the right, in every window. */
+    @Test
+    void besideJeiTheWindowFitsAndLeavesRoom() {
+        for (int[] screen : new int[][] {{480, 270}, {640, 360}, {960, 540}, {427, 240}, {320, 240}}) {
+            MenuLayout at = MenuLayout.beside(screen[0], screen[1], 112);
+            assertTrue(at.toScreenX(MenuLayout.WINDOW.x()) >= 0, "Left of the screen");
+            assertTrue(at.toScreenX(MenuLayout.WINDOW.x() + MenuLayout.WINDOW.w()) <= screen[0] - 112 + 0.01, "No room for JEI in " + screen[0]);
+            assertTrue(at.toScreenY(MenuLayout.WINDOW.y()) >= 0 && at.toScreenY(MenuLayout.WINDOW.y() + MenuLayout.WINDOW.h()) <= screen[1] + 0.01, "Too high");
+            assertEquals(100, at.toCanvasX(at.toScreenX(100)), 0.01);
+        }
+    }
 }

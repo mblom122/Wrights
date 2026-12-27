@@ -133,5 +133,6 @@ public class WrightsJeiPlugin implements IModPlugin {
         registration.addGhostIngredientHandler(PlacementScreen.class, new PreviewGhostHandler<>());
         registration.addGhostIngredientHandler(BlueprintMapScreen.class, new PreviewGhostHandler<>());
         registration.addGhostIngredientHandler(BlockPickerScreen.class, new PickerGhostHandler());
+        registration.addGhostIngredientHandler(MenuFrame.class, new MenuGhostHandler());
     }
 }

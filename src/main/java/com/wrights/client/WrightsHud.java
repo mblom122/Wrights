@@ -159,7 +159,7 @@ public final class WrightsHud {
             sub = ToolClicks.left();
         } else if (RouteAim.active()) {
             line = RouteAim.line();
-            sub = ToolClicks.left();
+            sub = RouteAim.done();
         } else if (WrightsClientState.mode == WrightsClientState.Mode.CAPTURE) {
             boolean box = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.BOX;
             boolean move = WrightsClientState.captureStyle == WrightsClientState.CaptureStyle.MOVE;

@@ -12,6 +12,8 @@ import com.wrights.client.QuickEditLayout.Area;
  */
 record MenuLayout(float scale, float left, float top) {
     static final Area WINDOW = new Area(12, 8, 456, 254);
+    /** Free canvas beside the window when it stands at the left edge. */
+    private static final int EDGE = 4;
     static final Area TITLE = new Area(24, 16, 122, 14);
     /** A short message, such as why a click did nothing. It lies on the title, where there is nothing to click on any page. */
     static final Area NOTICE = new Area(18, 9, 144, 25);
@@ -26,6 +28,12 @@ record MenuLayout(float scale, float left, float top) {
     static MenuLayout of(int guiW, int guiH) {
         float scale = Math.min(1F, Math.min(guiW / (float) HoldMenuLayout.WIDTH, guiH / (float) HoldMenuLayout.HEIGHT));
         return new MenuLayout(scale, (guiW - HoldMenuLayout.WIDTH * scale) / 2F, (guiH - HoldMenuLayout.HEIGHT * scale) / 2F);
+    }
+
+    /** The window at the left edge, and smaller where it must be, so that {@code lane} GUI pixels are free to the right of it. */
+    static MenuLayout beside(int guiW, int guiH, int lane) {
+        float scale = Math.min(1F, Math.min((guiW - lane) / (float) (WINDOW.w() + 2 * EDGE), guiH / (float) HoldMenuLayout.HEIGHT));
+        return new MenuLayout(scale, (EDGE - WINDOW.x()) * scale, (guiH - HoldMenuLayout.HEIGHT * scale) / 2F);
     }
 
     double toScreenX(double x) {

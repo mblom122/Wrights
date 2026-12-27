@@ -42,8 +42,14 @@ final class DevShotStepsLogistics {
                 Map.entry("a new route", () -> tap("action")),
                 Map.entry("the chests it can come from", () -> tap("from")),
                 Map.entry("from Metals", () -> tapChest("metals")),
+                Map.entry("and from Stone", () -> tapChest("stone")),
+                Map.entry("only Metals", () -> tap("drop/" + DevShotStepsChests.chestAt("stone").toShortString())),
+                Map.entry("done with from", () -> tap("back")),
                 Map.entry("the chests it can go to", () -> tap("to")),
                 Map.entry("to the furnace", () -> tapChest("smelter")),
+                Map.entry("only its top", () -> tap("side/up")),
+                Map.entry("and its front", () -> tap("side/north")),
+                Map.entry("done with to", () -> tap("back")),
                 Map.entry("items to carry", () -> tap("item")),
                 Map.entry("an item chosen", () -> tap("item/minecraft:cobblestone")),
                 Map.entry("back on the route", () -> tap("back")),
@@ -75,6 +81,7 @@ final class DevShotStepsLogistics {
                     }
                 }),
                 Map.entry("the chest is picked", () -> RouteAim.click(DevShotStepsChests.chestAt("metals"))),
+                Map.entry("done in the world", RouteAim::back),
                 Map.entry("end", () -> game.setScreen(null)));
     }
 

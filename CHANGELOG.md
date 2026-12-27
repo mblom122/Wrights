@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A new screen for the tag of a block.** Hold the Controller and press Shift + right-click on a chest or a machine.
+  - A machine is shown folded out, with its six sides. Click a side to use it. Each side says what goes in or out.
+  - Say which items a tag is about: click or drag them in your inventory, drag them from JEI, search in all items, or choose a group such as all planks. Your own items are not used up.
+  - Set how many of each. A Request or Machine tag fills up to that number. A Dump or Supply tag for a side leaves that many behind.
+  - One sentence says what the tag does, such as "Keeps 32 Coal in the top side."
+- **Routes with several blocks and with sides.** A route in Logistics can take from up to 8 blocks and bring to up to 8, and for a machine you choose which sides it uses. Choose them on the page, or in the world with a right-click on each block and side. Your old routes work as before. Network version 41: the server and every player need this version.
+- **The click does what the line says in Storage mode.** With the Controller over a chest, a right-click opens it when the line says so, and over a machine that has the tag it opens the settings. The left-click line now says "remove tag", or "remove this side" when the tag has more sides.
+
 ### Dedicated servers and multiplayer
 
 - After a server crash, a job no longer says that it is finished while blocks are missing. The parts of the world that your wrights have changed are now saved together with the job. Before, Minecraft could leave them out of a save when it had saved them less than ten seconds ago.

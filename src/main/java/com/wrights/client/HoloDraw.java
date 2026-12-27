@@ -93,6 +93,14 @@ final class HoloDraw {
         RenderSystem.disableBlend();
     }
 
+    /** A picture of a side of a block. */
+    void sprite(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, int x, int y, int size) {
+        graphics.flush();
+        graphics.setColor(1F, 1F, 1F, fade);
+        graphics.blit(x, y, 0, size, size, sprite);
+        graphics.setColor(1F, 1F, 1F, 1F);
+    }
+
     /** A green experience orb, as it lies in the world. */
     void experience(float x, float y, float size) {
         graphics.flush();

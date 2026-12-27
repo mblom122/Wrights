@@ -33,6 +33,84 @@ final class DevShotStepsSides {
 
     static void add(Map<String, Step> steps) {
         steps.put("chest_sides", new Step(DevShotStepsSides::scene, WrightsClientState::enterStorage, () -> DevShots.burst(SHOTS, EVERY, DevShotStepsSides::show)));
+        settings(steps, "tag_page_scale2", 1280, 720, 2);
+        settings(steps, "tag_page_scale3", 1920, 1080, 3);
+        settings(steps, "tag_page_scale4", 1920, 1080, 4);
+    }
+
+    /** The settings of a furnace, a chest and a block without a tag, in one walk for each size of the window. */
+    private static void settings(Map<String, Step> steps, String name, int width, int height, int scale) {
+        steps.put(name, new Step((player, pos) -> {
+            scene(player, pos);
+            com.wrights.research.ResearchLedger.get(player.getServer()).finish(player.getUUID(), com.wrights.research.ResearchNode.MACHINE_FEEDING);
+            int slot = 0;
+            for (var item : java.util.List.of(Items.COAL, Items.CHARCOAL, Items.RAW_IRON, Items.RAW_COPPER, Items.IRON_INGOT, Items.GOLD_INGOT, Items.OAK_PLANKS, Items.SAND, Items.DIAMOND_PICKAXE)) {
+                player.getInventory().setItem(9 + slot++ * 2, new ItemStack(item));
+            }
+        }, () -> {
+            Minecraft game = Minecraft.getInstance();
+            game.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            game.getToasts().clear();
+            game.getWindow().setWindowed(width, height);
+            game.options.guiScale().set(scale);
+            game.resizeDisplay();
+        }, () -> {
+            var walk = pages();
+            DevShots.burst(walk.size() + 1, EVERY, shot -> {
+                var step = walk.get(shot - 1);
+                WrightsMod.LOGGER.info("QA sides: {} shot {} is {}", name, shot, step.getKey());
+                step.getValue().run();
+            });
+        }));
+    }
+
+    private static java.util.List<Map.Entry<String, Runnable>> pages() {
+        Minecraft game = Minecraft.getInstance();
+        BlockPos furnace = DevShotStepsChests.CHESTS.get("furnace");
+        var at = net.minecraft.core.GlobalPos.of(game.level.dimension(), furnace);
+        ResourceLocation iron = ResourceLocation.parse("minecraft:raw_iron");
+        return java.util.List.of(
+                Map.entry("a furnace without a tag", () -> game.setScreen(TagPage.screen(furnace))),
+                Map.entry("the top is chosen", () -> DevShotStepsChests.tapPart("side/up")),
+                Map.entry("request there", () -> DevShotStepsChests.tapPart("role/request")),
+                Map.entry("raw iron from the inventory", () -> DevShotStepsChests.tapPart("bag/13")),
+                Map.entry("thirty-two of it", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 1, false, iron, 32))),
+                Map.entry("the groups it is in", () -> DevShotStepsChests.tapPart("kinds")),
+                Map.entry("and back", () -> DevShotStepsChests.tapPart("kinds")),
+                Map.entry("one more tag", () -> DevShotStepsChests.tapPart("add")),
+                Map.entry("for a side", () -> DevShotStepsChests.tapPart("side/west")),
+                Map.entry("that takes coal", () -> DevShotStepsChests.tapPart("role/request")),
+                Map.entry("coal", () -> DevShotStepsChests.tapPart("bag/9")),
+                Map.entry("and a Dump tag", () -> DevShotStepsChests.tapPart("add")),
+                Map.entry("below", () -> DevShotStepsChests.tapPart("role/dump")),
+                Map.entry("for ingots", () -> DevShotStepsChests.tapPart("bag/17")),
+                Map.entry("that leaves eight", () -> PacketDistributor.sendToServer(new StoragePayloads.SetAmount(at, 3, false, ResourceLocation.parse("minecraft:iron_ingot"), 8))),
+                Map.entry("all items", () -> DevShotStepsChests.tapPart("search")),
+                Map.entry("groups", () -> {
+                    DevShotStepsChests.tapPart("back");
+                    DevShotStepsChests.tapPart("groups");
+                }),
+                Map.entry("the first tag again", () -> {
+                    DevShotStepsChests.tapPart("back");
+                    DevShotStepsChests.tapPart("tag/1");
+                }),
+                Map.entry("a machine", () -> {
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.remove(furnace, 2));
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.remove(furnace, 3));
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.sides(furnace, 1, com.wrights.logistics.SideTag.ALL));
+                    PacketDistributor.sendToServer(StoragePayloads.SideEdit.role(furnace, 1, ChestRole.MACHINE));
+                }),
+                Map.entry("it is fed iron", () -> DevShotStepsChests.tapPart("bag/13")),
+                Map.entry("and its fuel is picked", () -> DevShotStepsChests.tapPart("fuel/0")),
+                Map.entry("a storage chest", () -> game.setScreen(TagPage.screen(DevShotStepsChests.CHESTS.get("anything")))),
+                Map.entry("with a list of its own", () -> DevShotStepsChests.tapPart("mode/pick")),
+                Map.entry("one thing it never takes", () -> {
+                    DevShotStepsChests.tapPart("slot/0");
+                    DevShotStepsChests.tapPart("flip");
+                }),
+                Map.entry("a request chest", () -> game.setScreen(TagPage.screen(DevShotStepsChests.CHESTS.get("request")))),
+                Map.entry("a Dump Chest", () -> game.setScreen(TagPage.screen(DevShotStepsChests.CHESTS.get("dump chest")))),
+                Map.entry("end", () -> game.setScreen(null)));
     }
 
     private static void scene(ServerPlayer player, BlockPos pos) {
@@ -57,19 +135,6 @@ final class DevShotStepsSides {
         }
     }
 
-    private static void press(String text) {
-        var screen = Minecraft.getInstance().screen;
-        if (screen != null) {
-            for (var child : java.util.List.copyOf(screen.children())) {
-                if (child instanceof net.minecraft.client.gui.components.AbstractButton button && button.getMessage().getString().equals(text)) {
-                    button.onPress();
-                    return;
-                }
-            }
-        }
-        WrightsMod.LOGGER.error("QA sides: no button \"{}\" on {}", text, screen);
-    }
-
     private static void show(int shot) {
         Minecraft minecraft = Minecraft.getInstance();
         BlockPos furnace = DevShotStepsChests.CHESTS.get("furnace");
@@ -90,10 +155,10 @@ final class DevShotStepsSides {
             case 6 -> StorageTool.use(aimed);
             case 7 -> pick(ChestRole.REQUEST);
             case 8 -> StorageTool.settings(furnace);
-            case 9 -> press("+ Add tag");
-            case 10 -> press("Supply");
-            case 11 -> press("Back");
-            case 12 -> press("Remove this tag");
+            case 9 -> DevShotStepsChests.tapPart("add");
+            case 10 -> DevShotStepsChests.tapPart("role/supply");
+            case 11 -> DevShotStepsChests.tapPart("side/west");
+            case 12 -> DevShotStepsChests.tapPart("remove");
             case 13 -> {
                 minecraft.setScreen(null);
                 DevShotStepsChests.look(1.9D, 2.5D, 25.0F);
