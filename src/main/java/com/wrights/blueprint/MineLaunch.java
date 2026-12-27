@@ -317,7 +317,8 @@ public final class MineLaunch {
 
     /** Stops every Mine ores job this player has, running or queued. */
     public static void stopOres(ServerPlayer player) {
-        if (player == null || !ControllerItem.isHeld(player)) {
+        // A button in the menu, as stopping any other job.
+        if (player == null || !ControllerItem.isCarried(player)) {
             return;
         }
         SchematicLibrary library = SchematicLibrary.get(player.getServer());

@@ -1997,8 +1997,7 @@ public final class WrightsClientState {
         if (minecraft.player == null) {
             return false;
         }
-        if (!ControllerItem.isHeld(minecraft.player)) {
-            minecraft.player.displayClientMessage(Component.translatable("message.wrights.need_controller"), true);
+        if (!ControllerHand.take()) {
             return false;
         }
         leaveCapture();

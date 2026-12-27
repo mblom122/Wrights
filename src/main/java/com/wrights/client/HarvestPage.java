@@ -206,6 +206,9 @@ final class HarvestPage implements MenuPage {
 
     /** Puts the tool in the hand, and the next two corners are the new area of this harvest. */
     private void change() {
+        if (!ControllerHand.take()) {
+            return;
+        }
         MineTool.choose(MineTool.HARVEST);
         WrightsClientState.enterMine();
         HarvestZone.edit(id);

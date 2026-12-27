@@ -85,6 +85,9 @@ final class HarvestListPage implements MenuPage {
     public Action action() {
         return new Action(Component.translatable("menu.wrights.harvest_new"), RoutinesPage.harvestLock() != null ? RoutinesPage.harvestLock() : RoutineTabs.toolLock(),
                 Component.translatable("menu.wrights.harvest_new_tip"), () -> {
+                    if (!ControllerHand.take()) {
+                        return;
+                    }
                     WrightsClientConfig.setMineStyle(MineTool.HARVEST);
                     WrightsClientState.enterMine();
                     net.minecraft.client.Minecraft.getInstance().setScreen(null);

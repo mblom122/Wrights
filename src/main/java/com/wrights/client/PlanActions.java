@@ -22,10 +22,10 @@ final class PlanActions implements BlueprintsPage.Doing {
         return ControllerItem.isCarried(Minecraft.getInstance().player) ? null : Component.translatable("menu.wrights.controller_carried");
     }
 
-    /** Why nothing can be aimed at in the world now, or null: that needs the controller in the hand. */
+    /** Why no tool can be put in the hand now, or null: that needs the controller in a hand or on the hotbar. */
     @Nullable
     static Component holds() {
-        return ControllerItem.isHeld(Minecraft.getInstance().player) ? null : Component.translatable("menu.wrights.controller_needed");
+        return ControllerHand.lock();
     }
 
     /** Why nothing can be built or copied now, or null. */
@@ -42,6 +42,9 @@ final class PlanActions implements BlueprintsPage.Doing {
 
     @Override
     public void build(BlueprintPayloads.Summary plan) {
+        if (!ControllerHand.take()) {
+            return;
+        }
         WrightsClientState.armBuild(plan);
         WrightsClientState.selectBlueprintTool();
         PacketDistributor.sendToServer(new BlueprintPayloads.BeginBuild(plan.id()));
@@ -72,6 +75,9 @@ final class PlanActions implements BlueprintsPage.Doing {
 
     @Override
     public void copyNew() {
+        if (!ControllerHand.take()) {
+            return;
+        }
         WrightsClientState.beginCaptureLocal();
         PacketDistributor.sendToServer(new BlueprintPayloads.StartCapture());
         Minecraft.getInstance().setScreen(null);

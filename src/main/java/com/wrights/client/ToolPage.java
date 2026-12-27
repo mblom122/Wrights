@@ -13,7 +13,6 @@ import com.wrights.WrightsClientConfig;
 import com.wrights.WrightsConfig;
 import com.wrights.client.QuickEditLayout.Area;
 import com.wrights.crew.JobType;
-import com.wrights.item.ControllerItem;
 
 /** Build and Dig, and Harvest under Routines: the tools, and the few settings of the chosen one. Dig has the four ways to dig too. Everything else is under More settings. */
 final class ToolPage implements MenuPage {
@@ -113,8 +112,7 @@ final class ToolPage implements MenuPage {
                 return Component.translatable(all.lockedKey());
             }
         }
-        Minecraft game = Minecraft.getInstance();
-        return game != null && ControllerItem.isHeld(game.player) ? null : Component.translatable("menu.wrights.controller_needed");
+        return Minecraft.getInstance() == null ? Component.translatable("menu.wrights.controller_needed") : ControllerHand.lock();
     }
 
     @Override

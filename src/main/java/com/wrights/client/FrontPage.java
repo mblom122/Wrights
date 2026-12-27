@@ -23,7 +23,7 @@ final class FrontPage implements MenuPage {
     }
 
     /**
-     * @param held   a controller is in the hand
+     * @param held   a controller is in a hand or on the hotbar
      * @param crew   how many wrights are ready, and what the others do
      * @param energy percent, or -1 without a port
      * @param tier   the best wright's tier, or 0 without one
@@ -92,7 +92,7 @@ final class FrontPage implements MenuPage {
         Job job = WrightsClientState.jobs.stream().filter(FrontPage::runs).findFirst()
                 .map(line -> new Job(Component.literal(line.name()), WrightsClientState.percent(line), WrightsClientState.timeLeft(line))).orElse(null);
         int running = (int) WrightsClientState.jobs.stream().filter(FrontPage::runs).count();
-        return new Status(ControllerItem.isHeld(player), CrewCount.of(near), near.energyPercent(), tier, running, job,
+        return new Status(ControllerItem.isReady(player), CrewCount.of(near), near.energyPercent(), tier, running, job,
                 (int) WrightsClientState.jobs.stream().filter(line -> line.queued() && !line.finished() && !line.saving() && !JobList.idle(line)).count(),
                 (int) WrightsClientState.jobs.stream().filter(JobList::idle).count(), StorageTool.counts());
     }

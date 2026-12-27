@@ -85,7 +85,7 @@ final class HangarView extends PortPicks {
      * @param chest how the bound chest is
      * @param store which storage it uses, or null for the port a player carries
      * @param area its reach is shown in the world
-     * @param controller the player holds one
+     * @param controller the player has one in a hand or on the hotbar
      * @param storage chest sorting is on, so its chests have a page
      * @param storageLock what must be done before that page opens, or null
      * @param ores it stands in the world, so there is a map of the ores round it

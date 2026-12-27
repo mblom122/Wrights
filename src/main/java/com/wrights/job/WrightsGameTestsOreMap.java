@@ -147,6 +147,15 @@ public final class WrightsGameTestsOreMap {
                 .thenWaitUntil(() -> camp.check(!OreDig.busy(camp.at), "Still at it"))
                 .thenExecute(() -> {
                     camp.check(jobs(camp, camp.id).size() == 2, "Ore that is on a job was given to another: " + jobs(camp, camp.id).stream().map(job -> blocks(camp, job) + " at " + job.min()).toList() + why(camp, camp.id));
+                    // Stop all is a button in the menu, so the controller may be in the bag.
+                    camp.player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    MineLaunch.stopOres(camp.player);
+                    camp.check(jobs(camp, camp.id).stream().noneMatch(BuildJob::finished), "Stopped without a controller");
+                    camp.player.getInventory().setItem(20, new ItemStack(ModItems.CONTROLLER.get()));
+                    MineLaunch.stopOres(camp.player);
+                    camp.check(jobs(camp, camp.id).stream().allMatch(BuildJob::finished), "Not stopped from the menu");
+                    camp.player.getInventory().setItem(20, ItemStack.EMPTY);
+                    camp.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.CONTROLLER.get()));
                     over(camp, camp.id);
                 })
                 .thenSucceed();
@@ -230,6 +239,15 @@ public final class WrightsGameTestsOreMap {
         camp.player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         OreSight.pick(camp.player, GOLD);
         camp.check(!mine(camp.player, camp.at), "It starts without a controller");
+        // A choice in the menu: any place on the hotbar or the other hand will do, but not the bag.
+        var inventory = camp.player.getInventory();
+        for (int slot : new int[] {20, (inventory.selected + 5) % 9, net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND}) {
+            inventory.setItem(slot, new ItemStack(ModItems.CONTROLLER.get()));
+            OreBoard.survey(camp.player, new OrePayloads.MapSurvey(Optional.of(camp.at), true));
+            camp.check((camp.job() != null) == (slot != 20), "With the controller in place " + slot + " the survey is " + camp.job());
+            OreBoard.survey(camp.player, new OrePayloads.MapSurvey(Optional.of(camp.at), false));
+            inventory.setItem(slot, ItemStack.EMPTY);
+        }
         over(camp, camp.id);
         helper.succeed();
     }

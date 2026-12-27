@@ -100,7 +100,7 @@ public class WrightportScreen extends PortScreen<WrightportMenu> {
         List<HangarView.Wright> wrights = PortStock.wrights(swarm, home());
         parts.add("window", MenuLayout.WINDOW, (draw, at, hover) -> MenuFrame.window(draw, Component.translatable("screen.wrights.port_hangar")));
         view.parts(parts, new HangarView.Port(wrights, swarm.slots(), capacity() <= 0 ? 0F : Math.clamp(stored() / (float) capacity(), 0F, 1F), mine(), PortChestLine.of(chest(), menu.pos()), store,
-                WrightportBounds.showing(menu.pos()), com.wrights.item.ControllerItem.isHeld(minecraft.player), StorageTool.allowed(),
+                WrightportBounds.showing(menu.pos()), com.wrights.item.ControllerItem.isReady(minecraft.player), StorageTool.allowed(),
                 StorageTool.lockedWhy(), true, message(),
                 node -> Research.has(minecraft.player, node), PortStock::upgrade, PortStock.now()));
         menu.showSlots(view.slotsShown());

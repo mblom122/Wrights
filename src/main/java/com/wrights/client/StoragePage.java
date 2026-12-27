@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.client.QuickEditLayout.Area;
-import com.wrights.item.ControllerItem;
 import com.wrights.logistics.ChestFilter;
 import com.wrights.logistics.ChestRole;
 import com.wrights.logistics.ChestTag;
@@ -1319,15 +1318,14 @@ final class StoragePage implements MenuPage {
 
         @Override
         public Component tagLock() {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (StorageTool.lockedKey() != null) {
-                return Component.translatable(StorageTool.lockedKey());
-            }
-            return minecraft.player != null && ControllerItem.isHeld(minecraft.player) ? null : Component.translatable("menu.wrights.controller_needed");
+            return StorageTool.lockedKey() != null ? Component.translatable(StorageTool.lockedKey()) : ControllerHand.lock();
         }
 
         @Override
         public void tagTool() {
+            if (!ControllerHand.take()) {
+                return;
+            }
             Minecraft.getInstance().setScreen(null);
             WrightsClientState.enterStorage();
         }

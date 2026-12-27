@@ -271,7 +271,7 @@ public final class OreBoard {
         if (WrightsConfig.refuse(player, WrightsConfig.allowScan())) {
             return null;
         }
-        if (!ControllerItem.isHeld(player)) {
+        if (!ControllerItem.isReady(player)) {
             Messages.actionBar(player, "menu.wrights.controller_needed");
             return null;
         }

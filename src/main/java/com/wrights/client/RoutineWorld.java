@@ -23,7 +23,7 @@ interface RoutineWorld {
     @Nullable
     Component lock();
 
-    /** Why nothing can be aimed at in the world now, or null: that needs the Controller in the hand. */
+    /** Why nothing can be aimed at in the world now, or null: that needs the Controller in a hand or on the hotbar. */
     @Nullable
     default Component hand() {
         return null;

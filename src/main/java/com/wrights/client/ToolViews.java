@@ -148,6 +148,9 @@ final class ToolViews {
     /** Puts the tool in the hand and closes the menu. */
     private static Runnable arm(Runnable select) {
         return () -> {
+            if (!ControllerHand.take()) {
+                return;
+            }
             select.run();
             WrightsClientState.mainPicker = false;
             WrightsClientState.styleHudTicks = WrightsClientState.STYLE_HUD_TICKS;
@@ -434,8 +437,10 @@ final class ToolViews {
     private static ToolView carry() {
         return new ToolView("carry", "hud.wrights.main_carry", "cube", List.of(), Component.translatable("menu.wrights.carry_about"), List.of(), Map.of(), Map.of(), () -> null, null, -1, false, null,
                 CarryTool.carrying() ? "menu.wrights.carry_set_down" : "menu.wrights.carry_use", () -> {
-                    close();
-                    WrightsClientState.enterCarry();
+                    if (ControllerHand.take()) {
+                        close();
+                        WrightsClientState.enterCarry();
+                    }
                 });
     }
 
@@ -808,6 +813,9 @@ final class ToolViews {
             where.add(note);
             where.add(new Buttons(
                     new Press("bind", "menu.wrights.mine_bind_chest", "menu.wrights.mine_drops_hint", null, () -> {
+                        if (!ControllerHand.take()) {
+                            return;
+                        }
                         WrightsClientState.enterMine();
                         MineTool.bindAim = true;
                         close();

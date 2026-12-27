@@ -46,6 +46,23 @@ public class ControllerItem extends Item {
                 || player.getOffhandItem().getItem() instanceof ControllerItem;
     }
 
+    /** In a hand or on the hotbar. Enough for what is chosen in a menu and for settings; a click in the world needs {@link #isHeld}. */
+    public static boolean isReady(Player player) {
+        return isHeld(player) || hotbarSlot(player) >= 0;
+    }
+
+    /** The place on the hotbar that holds a controller, the one in the hand before the others, or -1. */
+    public static int hotbarSlot(Player player) {
+        return hotbarSlot(player.getInventory().selected, slot -> player.getInventory().getItem(slot).getItem() instanceof ControllerItem);
+    }
+
+    static int hotbarSlot(int selected, java.util.function.IntPredicate controller) {
+        if (controller.test(selected)) {
+            return selected;
+        }
+        return java.util.stream.IntStream.range(0, net.minecraft.world.entity.player.Inventory.getSelectionSize()).filter(controller).findFirst().orElse(-1);
+    }
+
     /** In a hand or anywhere in the inventory. Enough for running jobs from the menu. What aims in the world needs {@link #isHeld}. */
     public static boolean isCarried(Player player) {
         return isHeld(player) || player.getInventory().contains(stack -> stack.getItem() instanceof ControllerItem);

@@ -40,8 +40,7 @@ enum RoutineTabs {
     /** Why no tool can be used now, or null. */
     @Nullable
     static Component toolLock() {
-        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getInstance();
-        return game == null || com.wrights.item.ControllerItem.isHeld(game.player) ? null : Component.translatable("menu.wrights.controller_needed");
+        return net.minecraft.client.Minecraft.getInstance() == null ? null : ControllerHand.lock();
     }
 
     /** The settings new harvests start with. */
