@@ -1,8 +1,12 @@
 package com.wrights.network;
 
+import java.util.List;
 import java.util.Optional;
 
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -13,8 +17,12 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import com.wrights.WrightsMod;
+import com.wrights.logistics.OwnStorage;
+import com.wrights.logistics.PortStorage;
 import com.wrights.tidy.InventoryTidy.Result;
+import com.wrights.tidy.InventoryTidy.Stay;
 import com.wrights.tidy.InventoryTidy.Trouble;
+import com.wrights.tidy.InventoryTidy.Went;
 import com.wrights.tidy.TidyPort;
 import com.wrights.tidy.TidyRules;
 
@@ -121,8 +129,29 @@ public final class TidyPayloads {
      *
      * @param rules  how each place is kept, when that was asked for
      * @param done   it was tidied just now, and {@code result} is what came of it. Else that only tells how the storage is
+     * @param uses   the places the storage is made of now
      */
-    public record State(Optional<TidyRules> rules, boolean done, Result result) implements CustomPacketPayload {
+    public record State(Optional<TidyRules> rules, boolean done, Result result, List<OwnStorage.Use> uses) implements CustomPacketPayload {
+        private static final StreamCodec<RegistryFriendlyByteBuf, Optional<GlobalPos>> AT = StreamCodec.of((buf, value) -> buf.writeOptional(value, (to, at) -> to.writeGlobalPos(at)),
+                buf -> buf.readOptional(from -> from.readGlobalPos()));
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<Went>> WENT = StreamCodec.<RegistryFriendlyByteBuf, Went>of((buf, value) -> {
+            AT.encode(buf, value.at());
+            ComponentSerialization.STREAM_CODEC.encode(buf, value.name());
+            buf.writeVarInt(value.stored());
+            buf.writeVarInt(value.fetched());
+        }, buf -> new Went(AT.decode(buf), ComponentSerialization.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarInt())).apply(ByteBufCodecs.list());
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<Stay>> STAYS = StreamCodec.<RegistryFriendlyByteBuf, Stay>of((buf, value) -> {
+            buf.writeVarInt(value.slot());
+            buf.writeEnum(value.why());
+        }, buf -> new Stay(buf.readVarInt(), buf.readEnum(Trouble.class))).apply(ByteBufCodecs.list());
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<OwnStorage.Use>> USES = StreamCodec.<RegistryFriendlyByteBuf, OwnStorage.Use>of((buf, value) -> {
+            buf.writeEnum(value.kind());
+            ComponentSerialization.STREAM_CODEC.encode(buf, value.name());
+            AT.encode(buf, value.at());
+            buf.writeVarInt(value.chests());
+            buf.writeEnum(value.problem());
+        }, buf -> new OwnStorage.Use(buf.readEnum(OwnStorage.Kind.class), ComponentSerialization.STREAM_CODEC.decode(buf), AT.decode(buf), buf.readVarInt(),
+                buf.readEnum(PortStorage.Problem.class))).apply(ByteBufCodecs.list());
         public static final Type<State> TYPE = TidyPayloads.type("tidy_state");
         public static final StreamCodec<RegistryFriendlyByteBuf, State> STREAM_CODEC = StreamCodec.of((buf, value) -> {
             buf.writeBoolean(value.rules.isPresent());
@@ -132,8 +161,11 @@ public final class TidyPayloads {
             buf.writeVarInt(value.result.fetched());
             buf.writeEnum(value.result.trouble());
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, value.result.about());
+            WENT.encode(buf, value.result.went());
+            STAYS.encode(buf, value.result.stays());
+            USES.encode(buf, value.uses);
         }, buf -> new State(buf.readBoolean() ? Optional.of(TidyRules.read(buf)) : Optional.empty(), buf.readBoolean(),
-                new Result(buf.readVarInt(), buf.readVarInt(), buf.readEnum(Trouble.class), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf))));
+                new Result(buf.readVarInt(), buf.readVarInt(), buf.readEnum(Trouble.class), ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), WENT.decode(buf), STAYS.decode(buf)), USES.decode(buf)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

@@ -2,15 +2,23 @@ package com.wrights.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.logistics.OwnStorage.Kind;
+import com.wrights.logistics.OwnStorage.Use;
+import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Trouble;
+import com.wrights.tidy.InventoryTidy.Went;
 import com.wrights.tidy.TidyRules;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
@@ -56,11 +64,18 @@ class TidyViewTest {
         public void now() {
             did.add("now");
         }
+
+        @Override
+        public void show(net.minecraft.core.BlockPos block) {
+            did.add("show " + block.toShortString());
+        }
     }
 
     private final Kept kept = new Kept();
     private final TidyView view = new TidyView(kept);
     private final MenuParts parts = new MenuParts();
+    private Result last;
+    private List<Use> uses = List.of();
 
     /** As it is for a player who opens the page with nothing on them. */
     private static TidyRules rules() {
@@ -72,12 +87,16 @@ class TidyViewTest {
     }
 
     private static TidyView.Look look(TidyRules rules, Result done) {
-        return new TidyView.Look(rules, slot -> ItemStack.EMPTY, 0, done, FINE);
+        return look(rules, done, done, List.of());
+    }
+
+    private static TidyView.Look look(TidyRules rules, Result done, Result last, List<Use> uses) {
+        return new TidyView.Look(rules, slot -> ItemStack.EMPTY, 0, done, FINE, last, uses, net.minecraft.world.level.Level.OVERWORLD);
     }
 
     private void list() {
         parts.clear();
-        view.parts(parts, look(kept.rules, null), () -> kept.did.add("close"));
+        view.parts(parts, look(kept.rules, null, last, uses), () -> kept.did.add("close"));
         MenuChecks.page(parts.all(), TidyView.AREA);
     }
 
@@ -156,6 +175,64 @@ class TidyViewTest {
                 assertTrue(com.wrights.TestLang.has(key), key);
             }
         }
+    }
+
+    private static Optional<GlobalPos> at(boolean here, int x) {
+        return Optional.of(GlobalPos.of(here ? net.minecraft.world.level.Level.OVERWORLD : net.minecraft.world.level.Level.NETHER, new BlockPos(x, 64, 3)));
+    }
+
+    /** Each port, chest and digital storage has a line, and a click on one that is in this dimension shows it. */
+    @Test
+    void theStorageThatIsUsedIsListedAndShown() {
+        uses = List.of(new Use(Kind.BOUND, Component.empty(), at(false, 1), 1, Problem.AWAY), new Use(Kind.CHESTS, Component.empty(), Optional.empty(), 3, Problem.OK),
+                new Use(Kind.PORT, Component.literal("Base"), at(true, 7), 5, Problem.OK), new Use(Kind.DIGITAL, Component.empty(), Optional.empty(), 0, Problem.NET_OFF));
+        assertEquals("screen.wrights.tidy_ready_ports", key(look(rules(), null, null, uses)));
+        click("tidy_uses");
+        assertNull(part("row_0").click(), "A chest in another dimension is shown");
+        assertNull(part("row_1").click());
+        assertNull(part("row_3").click());
+        click("row_2");
+        assertEquals("show 7, 64, 3", kept.did.getLast());
+        List<TidyView.Row> rows = TidyView.uses(look(rules(), null, null, uses));
+        assertEquals(List.of(true, false, false, true), rows.stream().map(TidyView.Row::warns).toList());
+        click("tidy_uses");
+        assertTrue(parts.all().stream().noneMatch(one -> one.id().startsWith("row_")), "It does not close");
+        for (Kind kind : Kind.values()) {
+            assertTrue(kind == Kind.PORT || com.wrights.TestLang.has("screen.wrights.tidy_use_" + kind.name().toLowerCase()), kind.name());
+        }
+        for (Problem problem : List.of(Problem.NO_CHEST, Problem.AWAY, Problem.CHEST_GONE, Problem.CHEST_SHUT, Problem.NET_OFF)) {
+            assertTrue(com.wrights.TestLang.has("screen.wrights.tidy_use_" + problem.name().toLowerCase()), problem.name());
+        }
+        for (Trouble trouble : Trouble.values()) {
+            assertTrue(trouble == Trouble.NONE || com.wrights.TestLang.has(((TranslatableContents) TidyView.why(trouble).getContents()).getKey()), trouble.name());
+        }
+    }
+
+    /** After Tidy now each chest has a line. More than fit are on more pages, and every one is on one of them. */
+    @Test
+    void whereThingsWentIsListedOverSeveralPages() {
+        List<Went> went = new ArrayList<>();
+        for (int i = 0; i < 11; i++) {
+            went.add(new Went(i == 3 ? Optional.empty() : at(true, i), Component.literal("Chest " + i), i % 2 == 0 ? 5 : 0, i % 3 == 0 || i % 2 == 1 ? 2 : 0));
+        }
+        click("place_4");
+        click("tidy_now");
+        last = new Result(30, 14, Trouble.NONE, ItemStack.EMPTY, went, List.of());
+        java.util.Set<String> shown = new java.util.HashSet<>();
+        for (int page = 0; page < 3; page++) {
+            list();
+            for (MenuParts.Part part : parts.all().stream().filter(one -> one.id().startsWith("row_")).toList()) {
+                shown.add(part.tip().getString().split("\n")[0]);
+            }
+            click("tidy_more");
+        }
+        assertEquals(11, shown.size(), shown.toString());
+        last = new Result(5, 0, Trouble.NONE, ItemStack.EMPTY, went.subList(0, TidyView.ROWS), List.of());
+        list();
+        assertEquals(TidyView.ROWS, parts.all().stream().filter(one -> one.id().startsWith("row_")).count());
+        assertTrue(parts.all().stream().noneMatch(one -> one.id().equals("tidy_more")));
+        click("place_4");
+        assertTrue(parts.all().stream().noneMatch(one -> one.id().startsWith("row_")), "The list lies on the picked place");
     }
 
     private static String key(TidyView.Look look) {

@@ -1,5 +1,7 @@
 package com.wrights.client;
 
+import java.util.List;
+
 import javax.annotation.Nullable;
 
 import net.minecraft.Util;
@@ -13,6 +15,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
+import com.wrights.logistics.OwnStorage;
 import com.wrights.network.TidyPayloads;
 import com.wrights.tidy.InventoryTidy.Result;
 import com.wrights.tidy.InventoryTidy.Trouble;
@@ -30,6 +33,7 @@ public final class TidyState {
     @Nullable
     private static Result done;
     private static long doneUntil;
+    private static List<OwnStorage.Use> uses = List.of();
     private static boolean looking;
 
     private TidyState() {
@@ -52,6 +56,17 @@ public final class TidyState {
         return done != null && Util.getMillis() < doneUntil ? done : null;
     }
 
+    /** The same for as long as the page is open. */
+    @Nullable
+    static Result last() {
+        return done;
+    }
+
+    /** The places the storage is made of now. */
+    static List<OwnStorage.Use> uses() {
+        return uses;
+    }
+
     /** How the storage is. */
     static Result storage() {
         return storage;
@@ -61,11 +76,13 @@ public final class TidyState {
     static void forget() {
         rules = null;
         done = null;
+        uses = List.of();
         storage = new Result(0, 0, Trouble.NONE, ItemStack.EMPTY);
     }
 
     public static void hear(TidyPayloads.State said) {
         said.rules().ifPresent(now -> rules = now);
+        uses = said.uses();
         if (said.done()) {
             done = said.result();
             doneUntil = Util.getMillis() + READ;

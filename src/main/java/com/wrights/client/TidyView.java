@@ -1,15 +1,25 @@
 package com.wrights.client;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.IntFunction;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.logistics.OwnStorage;
+import com.wrights.logistics.PortStorage.Problem;
 import com.wrights.tidy.InventoryTidy.Result;
+import com.wrights.tidy.InventoryTidy.Stay;
 import com.wrights.tidy.InventoryTidy.Trouble;
+import com.wrights.tidy.InventoryTidy.Went;
 import com.wrights.tidy.TidyRules;
 import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
@@ -37,7 +47,31 @@ final class TidyView {
         void turn(Switch which, boolean on);
 
         void now();
+
+        /** Lights up a chest or a port in the world. */
+        void show(BlockPos block);
     }
+
+    /** What stands at the right while no place is picked. */
+    private enum Side {
+        HELP,
+        /** The places the storage is made of. */
+        USES,
+        /** Where things went the last time, and what stayed. */
+        WENT
+    }
+
+    /**
+     * A line of a list at the right.
+     *
+     * @param at what a click shows in the world, or null
+     */
+    record Row(Component name, Component more, boolean warns, @Nullable GlobalPos at) {
+    }
+
+    private static final int ROW = 20;
+    /** So many rows have room, and one less with a button under them for the rest. */
+    static final int ROWS = 5;
 
     /**
      * @param rules    how the places are kept, or null until the server has told
@@ -45,8 +79,15 @@ final class TidyView {
      * @param selected the place in the player's hand
      * @param done     what came of tidying just now, or null
      * @param storage  how the storage is
+     * @param last     what came of tidying the last time while the page is open, or null
+     * @param uses     the places the storage is made of
+     * @param here     the dimension the player is in, or null
      */
-    record Look(@Nullable TidyRules rules, IntFunction<ItemStack> item, int selected, @Nullable Result done, Result storage) {
+    record Look(@Nullable TidyRules rules, IntFunction<ItemStack> item, int selected, @Nullable Result done, Result storage, @Nullable Result last, List<OwnStorage.Use> uses,
+            @Nullable ResourceKey<Level> here) {
+        long ports() {
+            return uses.stream().filter(use -> use.kind() == OwnStorage.Kind.PORT && use.problem() == Problem.OK).count();
+        }
     }
 
     private final Does does;
@@ -54,6 +95,9 @@ final class TidyView {
     private int picked = -1;
     /** The next click on an item says what the picked place keeps. */
     private boolean choosing;
+    private Side side = Side.HELP;
+    /** Which part of a long list shows. */
+    private int page;
 
     TidyView(Does does) {
         this.does = does;
@@ -62,6 +106,7 @@ final class TidyView {
     void open() {
         picked = -1;
         choosing = false;
+        turn(Side.HELP);
         does.opened();
     }
 
@@ -94,7 +139,7 @@ final class TidyView {
             Component trouble = said.trouble().names() ? text("trouble_" + said.trouble().id(), said.about().getHoverName()) : text("trouble_" + said.trouble().id());
             return moved(said) ? text("moved_but", said.stored(), said.fetched(), trouble) : trouble;
         }
-        return look.done() == null ? text("ready") : moved(said) ? text("moved", said.stored(), said.fetched()) : text("nothing");
+        return look.done() == null ? look.ports() > 0 ? text("ready_ports", look.ports()) : text("ready") : moved(said) ? text("moved", said.stored(), said.fetched()) : text("nothing");
     }
 
     private static boolean moved(Result said) {
@@ -121,15 +166,114 @@ final class TidyView {
         }
         boolean warns = warns(look);
         parts.wrapped(new Area(GRID_X, AREA.y() + 140, 166, 20), line(look), 1F, warns ? HangarView.AMBER : HoloStyle.LIGHT_CYAN).tip(warns ? line(look) : null);
-        parts.button("tidy_now", new Area(GRID_X, AREA.y() + 163, 100, 20), text("now"), true, does::now).tip(text("now_tip"))
-                .lock(rules.inventory() || rules.hotbar() ? null : text("nothing_on"));
+        parts.button("tidy_now", new Area(GRID_X, AREA.y() + 163, 100, 20), text("now"), true, () -> {
+            turn(Side.WENT);
+            does.now();
+        }).tip(text("now_tip")).lock(rules.inventory() || rules.hotbar() ? null : text("nothing_on"));
+        parts.button("tidy_uses", new Area(GRID_X + 104, AREA.y() + 163, 58, 20), text("uses"), picked < 0 && side == Side.USES, () -> turn(picked < 0 && side == Side.USES ? Side.HELP : Side.USES))
+                .tip(text("uses_tip"));
         toggle(parts, rules, Switch.TOOLS, new Area(RIGHT, AREA.y() + 154, WIDE, 13));
         toggle(parts, rules, Switch.AUTO, new Area(RIGHT, AREA.y() + 170, WIDE, 13));
-        if (picked < 0) {
+        if (picked >= 0) {
+            picked(parts, look, rules);
+        } else if (side == Side.HELP) {
             help(parts);
         } else {
-            picked(parts, look, rules);
+            List<Row> went = side == Side.WENT && look.last() != null ? went(look) : List.of();
+            list(parts, look, went.isEmpty() ? text("uses_title") : text("went_title"), went.isEmpty() ? uses(look) : went);
         }
+    }
+
+    private void turn(Side next) {
+        side = next;
+        page = 0;
+        picked = -1;
+        choosing = false;
+    }
+
+    // ------------------------------------------------------------------ the lists
+
+    /** The places the storage is made of. */
+    static List<Row> uses(Look look) {
+        List<Row> rows = new ArrayList<>();
+        for (OwnStorage.Use use : look.uses()) {
+            boolean port = use.kind() == OwnStorage.Kind.PORT;
+            Component name = port ? use.name() : text("use_" + use.kind().name().toLowerCase(java.util.Locale.ROOT));
+            Component more = use.problem() != Problem.OK ? text("use_" + use.problem().name().toLowerCase(java.util.Locale.ROOT))
+                    : port || use.kind() == OwnStorage.Kind.CHESTS ? text("use_ready_chests", use.chests()) : text("use_ready");
+            rows.add(new Row(name, more, use.problem() != Problem.OK, use.at().orElse(null)));
+        }
+        return rows;
+    }
+
+    /** Where things went and came from the last time, and then what is not as it should be. */
+    static List<Row> went(Look look) {
+        List<Row> rows = new ArrayList<>();
+        for (Went went : look.last().went()) {
+            Component more = went.stored() > 0 && went.fetched() > 0 ? text("went_both", went.stored(), went.fetched())
+                    : went.stored() > 0 ? text("went_in", went.stored()) : text("went_out", went.fetched());
+            rows.add(new Row(went.at().isEmpty() ? text("use_digital") : went.name(), more, false, went.at().orElse(null)));
+        }
+        for (Stay stay : look.last().stays()) {
+            ItemStack item = about(look, stay);
+            if (item.isEmpty()) {
+                continue;
+            }
+            Row row = new Row(item.getHoverName(), why(stay.why()), true, null);
+            if (!rows.contains(row)) {
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    /** What a place that is not as it should be is about, or nothing when that has changed since. */
+    private static ItemStack about(Look look, Stay stay) {
+        Place place = look.rules() == null ? Place.LOCKED : look.rules().place(stay.slot());
+        ItemStack there = look.item().apply(stay.slot());
+        return switch (place.mode()) {
+            case FREE -> there;
+            case LOCKED -> ItemStack.EMPTY;
+            case KEEP -> !there.isEmpty() && !place.keeps(there) ? there : there.getCount() == place.count() ? ItemStack.EMPTY : place.item();
+        };
+    }
+
+    static Component why(Trouble why) {
+        return why.names() || why == Trouble.OFF ? text("why_" + why.id()) : text("trouble_" + why.id());
+    }
+
+    private void list(MenuParts parts, Look look, Component title, List<Row> rows) {
+        int y = AREA.y() + 30;
+        parts.text(new Area(RIGHT, y, WIDE, 10), title, 1.1F, HoloStyle.TEXT);
+        if (rows.isEmpty()) {
+            parts.wrapped(new Area(RIGHT, y + 16, WIDE, 40), look.storage().trouble() == Trouble.NONE ? text("wait") : text("trouble_" + look.storage().trouble().id()), 1F, HoloStyle.LIGHT_CYAN);
+            return;
+        }
+        int each = rows.size() <= ROWS ? ROWS : ROWS - 1;
+        int pages = (rows.size() + each - 1) / each;
+        int now = Math.min(page, pages - 1);
+        for (int i = 0; i < each && now * each + i < rows.size(); i++) {
+            row(parts, look, rows.get(now * each + i), i, new Area(RIGHT, y + 15 + i * ROW, WIDE, ROW - 1));
+        }
+        if (pages > 1) {
+            parts.button("tidy_more", new Area(RIGHT, y + 15 + each * ROW, WIDE, 20), text("more", now + 1, pages), false, () -> page = (now + 1) % pages);
+        }
+    }
+
+    private void row(MenuParts parts, Look look, Row row, int index, Area area) {
+        BlockPos at = row.at() == null ? null : row.at().pos();
+        boolean here = at != null && row.at().dimension().equals(look.here());
+        var tip = row.name().copy().append("\n").append(row.more());
+        if (at != null) {
+            tip.append("\n").append(here ? text("show", at.getX(), at.getY(), at.getZ()) : Component.translatable("menu.wrights.storage_elsewhere"));
+        }
+        parts.add("row_" + index, area, (draw, box, hover) -> {
+            if (hover && here) {
+                draw.rect(box.x() - 3, box.y() - 1, box.w() + 4, box.h(), HoloStyle.PANEL_SOLID);
+            }
+            draw.text(draw.cut(row.name().getString(), box.w(), 1F), box.x(), box.y(), box.w(), 1F, hover && here ? HoloStyle.LIGHT_CYAN : HoloStyle.TEXT);
+            draw.text(row.more(), box.x(), box.y() + 9, box.w(), 0.85F, row.warns() ? HangarView.AMBER : HoloStyle.MUTED);
+        }).click(here ? () -> does.show(at) : null).tip(tip);
     }
 
     private void toggle(MenuParts parts, TidyRules rules, Switch which, Area area) {
@@ -151,9 +295,13 @@ final class TidyView {
         if (!there.isEmpty() && place.mode() == Mode.FREE && rules.stays(there)) {
             tip.append("\n").append(text("stays"));
         }
+        Stay stay = look.last() == null ? null : look.last().stays().stream().filter(each -> each.slot() == slot && !about(look, each).isEmpty()).findFirst().orElse(null);
+        if (stay != null) {
+            tip.append("\n").append(why(stay.why()).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
+        }
         parts.add("place_" + slot, place(slot), (draw, at, hover) -> {
             draw.framed(at.x(), at.y(), at.w(), at.h(), 2, HoloStyle.PANEL_BOTTOM, HoloStyle.PANEL_SOLID,
-                    slot == picked ? HoloStyle.TEXT : hover ? HoloStyle.LIGHT_CYAN : edge(place.mode()));
+                    slot == picked ? HoloStyle.TEXT : hover ? HoloStyle.LIGHT_CYAN : stay != null ? HangarView.AMBER : edge(place.mode()));
             ItemStack shown = there.isEmpty() ? place.item() : there;
             if (!shown.isEmpty()) {
                 draw.item(shown, at.x() + 9, at.y() + 9, 16);

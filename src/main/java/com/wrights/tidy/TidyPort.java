@@ -16,6 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.wrights.WrightsMod;
 import com.wrights.drone.WrightportPlaces;
+import com.wrights.logistics.OwnStorage;
 import com.wrights.menu.PersonalHangarMenu;
 import com.wrights.network.TidyPayloads;
 import com.wrights.tidy.InventoryTidy.Result;
@@ -105,7 +106,7 @@ public final class TidyPort {
     }
 
     private static void tell(ServerPlayer player, boolean rules, boolean done, Result result) {
-        PacketDistributor.sendToPlayer(player, new TidyPayloads.State(rules ? Optional.of(TidyBook.get(player.server).open(player)) : Optional.empty(), done, result));
+        PacketDistributor.sendToPlayer(player, new TidyPayloads.State(rules ? Optional.of(TidyBook.get(player.server).open(player)) : Optional.empty(), done, result, OwnStorage.of(player).uses()));
     }
 
     /** Their game says whether their inventory is open on their screen. */
@@ -146,9 +147,9 @@ public final class TidyPort {
         return moved;
     }
 
-    /** Tells two states of an inventory apart, well enough to not try the same thing again. */
+    /** Tells two states of an inventory and the ports around it apart, well enough to not try the same thing again. */
     private static int looks(ServerPlayer player) {
-        int hash = player.getInventory().selected;
+        int hash = player.getInventory().selected + 31 * OwnStorage.around(player);
         for (ItemStack stack : player.getInventory().items) {
             hash = hash * 31 + (stack.isEmpty() ? 0 : System.identityHashCode(stack.getItem()) * 67 + stack.getCount());
         }

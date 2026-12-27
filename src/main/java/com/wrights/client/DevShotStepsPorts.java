@@ -99,6 +99,20 @@ final class DevShotStepsPorts {
         tidy(steps, "personal_tidy_done", 0, "place_11", "tidy_now");
         tidy(steps, "personal_tidy_full", 2, "tidy_now");
         tidy(steps, "personal_tidy_none", 1, "place_0");
+        tidy(steps, "personal_tidy_ports", 3, "tidy_uses");
+        tidy(steps, "personal_tidy_went", 3, "tidy_now");
+        tidy(steps, "personal_tidy_went_more", 3, "tidy_now", "tidy_more");
+        for (String name : new String[] {"personal_tidy", "personal_tidy_ports", "personal_tidy_went", "personal_tidy_went_more"}) {
+            for (int scale = 2; scale <= 4; scale++) {
+                int size = scale;
+                Step plain = steps.get(name);
+                steps.put(name + "_scale" + scale, new Step(plain.setup(), () -> {
+                    Minecraft.getInstance().options.guiScale().set(size);
+                    Minecraft.getInstance().resizeDisplay();
+                    plain.open().run();
+                }, plain.after()));
+            }
+        }
         personal(steps, "personal_bag", many(4), 6, false, node -> true, "bag");
         personal(steps, "personal_add", many(3), 6, false, node -> true, "bay_3");
         personal(steps, "personal_pick", many(3), 6, false, node -> true, "bay_3");
@@ -220,7 +234,7 @@ final class DevShotStepsPorts {
         }, DevShotSteps::openPersonal, () -> press(clicks)));
     }
 
-    /** The Tidy page over some things in the inventory. The clicks after the first wait for the server's answer. @param kind 0 a chest, 1 no storage, 2 a full chest */
+    /** The Tidy page over some things in the inventory. The clicks after the first wait for the server's answer. @param kind 0 a chest, 1 no storage, 2 a full chest, 3 the chests of placed ports and digital storage that is off */
     private static void tidy(Map<String, Step> steps, String name, int kind, String... clicks) {
         personal(steps, name, many(4), 6, false, node -> true);
         Step plain = steps.get(name);
@@ -246,7 +260,10 @@ final class DevShotStepsPorts {
                     full.setItem(i, new ItemStack(Items.GRAVEL, 64));
                 }
             }
-            var at = kind == 1 ? null : net.minecraft.core.GlobalPos.of(player.level().dimension(), chest);
+            if (kind == 3) {
+                tidyPorts(player, pos);
+            }
+            var at = kind == 1 || kind == 3 ? null : net.minecraft.core.GlobalPos.of(player.level().dimension(), chest);
             com.wrights.blueprint.BlueprintSessions.get(player).setSupply(at == null ? null : chest, at == null ? null : at.dimension());
             com.wrights.schematic.SchematicLibrary.get(player.server).setSupply(player.getUUID(), at);
             com.wrights.logistics.StorageNets.playerChestBound(player, at);
@@ -257,6 +274,30 @@ final class DevShotStepsPorts {
                 java.util.concurrent.CompletableFuture.delayedExecutor(400L + 150L * i, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> Minecraft.getInstance().execute(() -> press(click)));
             }
         }));
+    }
+
+    /** Two placed ports with chests for some of the things, and digital storage that does not answer. */
+    private static void tidyPorts(net.minecraft.server.level.ServerPlayer player, net.minecraft.core.BlockPos pos) {
+        var level = player.serverLevel();
+        String[] names = {"Main Base", "The Old Wrightport Behind the Hill"};
+        for (int i = 0; i < names.length; i++) {
+            var at = pos.offset(5, 0, 3 + i * 3);
+            level.setBlockAndUpdate(at, com.wrights.block.ModBlocks.WRIGHTPORT.get().defaultBlockState());
+            if (level.getBlockEntity(at) instanceof WrightportBlockEntity port) {
+                port.assignOwner(player.getUUID(), player.getGameProfile().getName());
+                port.setLabel(names[i]);
+            }
+        }
+        DevShotSteps.research(player, true, ResearchNode.CHEST_TAGS);
+        String[] takes = {"cobblestone", "torch", "redstone", "oak_log"};
+        for (int i = 0; i < takes.length; i++) {
+            var at = pos.offset(3, 0, 2 + i * 2);
+            level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            com.wrights.logistics.StorageNets.tag(player, level, at, com.wrights.logistics.ChestRole.STORAGE,
+                    com.wrights.logistics.ChestFilter.pick(java.util.List.of(net.minecraft.resources.ResourceLocation.withDefaultNamespace(takes[i])), java.util.List.of()));
+            com.wrights.logistics.StorageNets.setName(player, level, at, i == 1 ? "Torches and all other lights" : i == 0 ? "Stone" : "", false);
+        }
+        com.wrights.schematic.SchematicLibrary.get(player.server).setDigital(player.getUUID(), new com.wrights.storage.DigitalLink(com.wrights.storage.DigitalLink.Kind.AE2, net.minecraft.core.GlobalPos.of(level.dimension(), pos.offset(8, 0, 0))));
     }
 
     private static Swarm many(int count) {

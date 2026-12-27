@@ -35,7 +35,10 @@
   - Press **Tidy now**, or turn on **Tidy by itself**. It is off until you turn it on, and waits while you have a window open.
   - Your hotbar and slots with tools start locked. Armor, the off hand, the item in your hand, your ports and your controller are never sent away.
   - It works with your bound chest, your tagged chests and their rules, and your digital storage. It uses no energy.
-  - Network version 41: the server and every player need this version.
+  - It also uses the chests of your placed Wrightports nearby, both to put things away and to fetch what a Keep slot needs. A Wrightport counts when you stand in its area, or in the area of one it works with. What you picked as its storage still holds, and chests of other players are never used.
+  - The chest that fits an item best comes first, then the nearest to you. Dump, Request and Machine chests at your Wrightports are never emptied, and Supply chests are used last.
+  - Press **Storage** on the page to see which chests and Wrightports are used. After **Tidy now** you see where things went and why something stayed. Click a chest or a Wrightport to see it in the world.
+  - Network version 42: the server and every player need this version.
 - In JEI, every Wrights item and block now has an information page that says what it is for, the chests too.
 - The Scanning Module no longer stands alone at the end of JEI's list. It is now in the creative tab beside the other modules, and the Stack Upgrades stand beside the chests.
 - Where a wright is shown, its tier number now stands with the name, such as "Scout, Tier 1".

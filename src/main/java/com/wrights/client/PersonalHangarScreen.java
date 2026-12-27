@@ -102,7 +102,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
     // ------------------------------------------------------------------ the Tidy page
 
     /** What is clicked on the Tidy page shows at once, and the server is told. */
-    private static final class Tidy implements TidyView.Does {
+    private final class Tidy implements TidyView.Does {
         @Override
         public void opened() {
             TidyState.forget();
@@ -129,11 +129,17 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         public void now() {
             PacketDistributor.sendToServer(new TidyPayloads.Now());
         }
+
+        @Override
+        public void show(net.minecraft.core.BlockPos block) {
+            WrightsClientState.highlightPortChest(block);
+            onClose();
+        }
     }
 
     private TidyView.Look tidyLook() {
         Inventory inventory = minecraft.player.getInventory();
-        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage());
+        return new TidyView.Look(TidyState.rules(), inventory::getItem, inventory.selected, TidyState.done(), TidyState.storage(), TidyState.last(), TidyState.uses(), minecraft.player.level().dimension());
     }
 
     /** The page tells when the storage goes away or comes back while it is open. */

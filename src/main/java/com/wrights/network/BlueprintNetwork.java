@@ -99,7 +99,8 @@ public final class BlueprintNetwork {
         // 41: What a Beam Link says to Jade has one number more: how many links beam to it.
         // 41: A tag holds an amount for each item, and a route has several blocks at each end, each with its own sides.
         // 41: The Tidy page of the Personal Wrightport: how each place of the inventory is kept, and what tidying did.
-        PayloadRegistrar registrar = event.registrar("41");
+        // 42: The Tidy page is told which chests and ports it uses, where each thing went, and why something stays.
+        PayloadRegistrar registrar = event.registrar("42");
         PortPayloads.register(registrar);
         TidyPayloads.register(registrar);
         CarryPayloads.register(registrar);

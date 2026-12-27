@@ -572,7 +572,7 @@ public final class WrightsGameTestsTidy {
             book.put(player.getUUID(), rules);
             alike(helper, rules, TidyBook.load(book.save(new CompoundTag(), registries), registries).of(player.getUUID()));
             RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries, ConnectionType.NEOFORGE);
-            var state = new TidyPayloads.State(java.util.Optional.of(rules), true, new Result(3, 4, Trouble.SHORT, named(Items.IRON_INGOT, 1, "Mine")));
+            var state = new TidyPayloads.State(java.util.Optional.of(rules), true, new Result(3, 4, Trouble.SHORT, named(Items.IRON_INGOT, 1, "Mine")), List.of());
             TidyPayloads.State.STREAM_CODEC.encode(buf, state);
             var read = TidyPayloads.State.STREAM_CODEC.decode(buf);
             alike(helper, rules, read.rules().orElseThrow());

@@ -201,6 +201,18 @@ public final class NetStock {
      * @return what no chest took; use that, not {@code stack}
      */
     public static ItemStack sortIn(MinecraftServer server, StorageNet net, ItemStack stack) {
+        return sortIn(server, net, stack, chest -> away(net, chest), null, (chest, count) -> { });
+    }
+
+    /**
+     * The same for one who does not stand at a port.
+     *
+     * @param away how far a chest is
+     * @param book when given, room that wrights on their way have been promised is left for them, so that none flies there for nothing
+     * @param went told of each chest that took some, and how many
+     */
+    static ItemStack sortIn(MinecraftServer server, StorageNet net, ItemStack stack, java.util.function.ToDoubleFunction<ChestTag> away, @Nullable Reservation.Book book,
+            java.util.function.ObjIntConsumer<ChestTag> went) {
         if (!WrightsConfig.chestSorting() || net.isEmpty() || stack.isEmpty()) {
             return stack;
         }
@@ -228,7 +240,7 @@ public final class NetStock {
             // How much a request chest lacks is counted when it is opened.
             places.add(new Place(chest, HaulRules.targetRank(chest.role(), match, holds, 1)));
         }
-        places.sort(HaulRules.targetOrder(Place::rank, place -> place.chest().priority(), place -> away(net, place.chest())));
+        places.sort(HaulRules.targetOrder(Place::rank, place -> place.chest().priority(), place -> away.applyAsDouble(place.chest())));
         ItemStack left = stack;
         for (Place place : places) {
             if (left.isEmpty()) {
@@ -240,11 +252,17 @@ public final class NetStock {
             }
             int offered = left.getCount();
             if (place.chest().role() == ChestRole.REQUEST) {
-                offered = (int) Math.min(offered, Math.max(0L, place.chest().filter().wanted(id) - access.count(stack.getItem())));
+                int coming = book == null ? 0 : book.incoming(place.chest().pos(), stack.getItem());
+                offered = (int) Math.min(offered, Math.max(0L, place.chest().filter().wanted(id) - access.count(stack.getItem()) - coming));
+            }
+            if (book != null && !book.incoming(place.chest().pos()).isEmpty()) {
+                StorageIndex.look(server, ledger, place.chest().pos());
+                offered = (int) Math.min(offered, Math.max(0L, book.room(place.chest().pos(), StorageIndex.of(place.chest().pos()), stack.getItem())));
             }
             ItemStack rest = offered <= 0 ? ItemStack.EMPTY : access.insert(left.copyWithCount(offered));
             if (rest.getCount() < offered) {
                 left.shrink(offered - rest.getCount());
+                went.accept(place.chest(), offered - rest.getCount());
                 access.changed();
                 // Keeps the index right for the wrights that haul, and lets a remembering chest learn the item.
                 StorageIndex.look(server, ledger, place.chest().pos());

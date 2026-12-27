@@ -1,7 +1,11 @@
 package com.wrights.tidy;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -12,7 +16,7 @@ import com.wrights.tidy.TidyRules.Mode;
 import com.wrights.tidy.TidyRules.Place;
 
 /**
- * Tidies a player's inventory against the storage of their Personal Wrightport, as {@link TidyRules} say. Only the 36 places of the
+ * Tidies a player's inventory against the storage of their Personal Wrightport and of their placed ports around them, as {@link TidyRules} say. Only the 36 places of the
  * inventory and the hotbar are looked at, never armour, the off hand, a worn port or the place in the hand.
  *
  * <p>An item leaves its place first and what the storage did not take comes back to it at once, so none is lost and none is there twice.
@@ -33,7 +37,11 @@ public final class InventoryTidy {
         /** No chest lets an item in. */
         REFUSED,
         /** The storage has too few of a kept item. */
-        SHORT;
+        SHORT,
+        /** There is no storage here, and the player's placed ports are too far away. */
+        FAR_PORTS,
+        /** The chest that takes an item, or that has a kept one, is too far away. */
+        FAR;
 
         public String id() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -41,7 +49,7 @@ public final class InventoryTidy {
 
         /** Whether the item it is about is part of what is said. */
         public boolean names() {
-            return this == FULL || this == REFUSED || this == SHORT;
+            return this == FULL || this == REFUSED || this == SHORT || this == FAR;
         }
 
         static Trouble of(Problem problem) {
@@ -59,14 +67,33 @@ public final class InventoryTidy {
     }
 
     /**
+     * A place things went to or came from.
+     *
+     * @param at   the chest, or empty for the digital storage
+     * @param name of the chest
+     */
+    public record Went(Optional<GlobalPos> at, Component name, int stored, int fetched) {
+    }
+
+    /** Why what lies in a place is still there, or why a kept place is short. */
+    public record Stay(int slot, Trouble why) {
+    }
+
+    /**
      * What came of it.
      *
      * @param stored  items that went to the storage
      * @param fetched items that came from it
      * @param trouble the first thing that was in the way
      * @param about   the item it was about, or empty
+     * @param went    where things went and came from
+     * @param stays   each place that is not as the player wants it, and why
      */
-    public record Result(int stored, int fetched, Trouble trouble, ItemStack about) {
+    public record Result(int stored, int fetched, Trouble trouble, ItemStack about, List<Went> went, List<Stay> stays) {
+        public Result(int stored, int fetched, Trouble trouble, ItemStack about) {
+            this(stored, fetched, trouble, about, List.of(), List.of());
+        }
+
         static Result nothing(Trouble trouble) {
             return new Result(0, 0, trouble, ItemStack.EMPTY);
         }
@@ -80,6 +107,7 @@ public final class InventoryTidy {
     private int fetched;
     private Trouble trouble = Trouble.NONE;
     private ItemStack about = ItemStack.EMPTY;
+    private final List<Stay> stays = new ArrayList<>();
 
     private InventoryTidy(ServerPlayer player, TidyRules rules, OwnStorage storage, int most) {
         this.bag = player.getInventory();
@@ -113,9 +141,14 @@ public final class InventoryTidy {
         return there.isEmpty() || rules.stays(there) ? 0 : place.keeps(there) ? Math.max(0, there.getCount() - place.count()) : there.getCount();
     }
 
+    private static Trouble whole(OwnStorage storage) {
+        Trouble trouble = Trouble.of(storage.problem());
+        return trouble == Trouble.NO_STORAGE && storage.farFromPorts() ? Trouble.FAR_PORTS : trouble;
+    }
+
     /** What is wrong with the storage as a whole, without moving anything. */
     public static Result look(ServerPlayer player) {
-        return Result.nothing(Trouble.of(OwnStorage.of(player).problem()));
+        return Result.nothing(whole(OwnStorage.of(player)));
     }
 
     /**
@@ -125,9 +158,9 @@ public final class InventoryTidy {
      */
     public static Result run(ServerPlayer player, TidyRules rules, int most) {
         OwnStorage storage = OwnStorage.of(player);
-        Problem problem = storage.problem();
-        if (problem != Problem.OK) {
-            return Result.nothing(Trouble.of(problem));
+        Trouble whole = whole(storage);
+        if (whole != Trouble.NONE) {
+            return Result.nothing(whole);
         }
         InventoryTidy tidy = new InventoryTidy(player, rules, storage, most);
         try {
@@ -136,7 +169,9 @@ public final class InventoryTidy {
             tidy.bag.setChanged();
             player.inventoryMenu.broadcastChanges();
         }
-        return new Result(tidy.stored, tidy.fetched, tidy.trouble, tidy.about);
+        List<Went> went = new ArrayList<>();
+        storage.moved().forEach((at, both) -> went.add(new Went(Optional.ofNullable(at), at == null ? Component.empty() : storage.name(at), both[0], both[1])));
+        return new Result(tidy.stored, tidy.fetched, tidy.trouble, tidy.about, List.copyOf(went), List.copyOf(tidy.stays));
     }
 
     private void all() {
@@ -203,7 +238,7 @@ public final class InventoryTidy {
             add(slot, left);
         }
         if (!left.isEmpty()) {
-            trouble(Trouble.of(storage.refusal(left)), left);
+            trouble(slot, item(storage.refusal(left)), left);
         }
     }
 
@@ -218,11 +253,19 @@ public final class InventoryTidy {
         most -= got > 0 ? 1 : 0;
         add(slot, place.item().copyWithCount(got));
         if (got < missing) {
-            trouble(Trouble.SHORT, place.item());
+            Trouble why = item(storage.shortage(place.item()));
+            trouble(slot, why == Trouble.NONE ? Trouble.SHORT : why, place.item());
         }
     }
 
-    private void trouble(Trouble found, ItemStack item) {
+    /** The storage as a whole can be used, so what is too far away is only the chest for this one. */
+    private static Trouble item(Problem problem) {
+        return problem == Problem.AWAY ? Trouble.FAR : Trouble.of(problem);
+    }
+
+    private void trouble(int slot, Trouble found, ItemStack item) {
+        stays.removeIf(stay -> stay.slot() == slot);
+        stays.add(new Stay(slot, found));
         if (trouble == Trouble.NONE) {
             trouble = found;
             about = item.copyWithCount(1);

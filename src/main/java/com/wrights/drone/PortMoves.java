@@ -94,6 +94,11 @@ public final class PortMoves {
                 .flatMap(List::stream).filter(pos -> sends(level, pos)).sorted(Comparator.comparingDouble(pos -> away(pos, min, max))).map(pos -> port(level, owner, pos)).filter(Objects::nonNull).toList();
     }
 
+    /** The placed ports that help the player where they stand, by the same rule as for a job there: in the area of one of them or of one it works with. The nearest first. */
+    public static List<WrightportBlockEntity> around(net.minecraft.server.level.ServerPlayer player) {
+        return reaching(player.serverLevel(), player.getUUID(), player.blockPosition(), player.blockPosition());
+    }
+
     /** The ports of the player's whose wrights may work in that area, but that are in chunks that are not loaded. The nearest first. */
     public static List<BlockPos> asleep(ServerLevel level, UUID owner, BlockPos min, BlockPos max) {
         return WrightLedger.get(level.getServer()).networks(owner, level.dimension()).networks().stream().filter(network -> covers(level, network, min, max))
