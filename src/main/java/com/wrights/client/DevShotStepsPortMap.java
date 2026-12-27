@@ -61,6 +61,11 @@ final class DevShotStepsPortMap {
         }));
         steps.put("ports_hold", hold(0));
         steps.put("ports_hold_alone", hold(400));
+        Step hold = hold(0);
+        steps.put("ports_hold_air", new Step((player, pos) -> {
+            hold.setup().accept(player, pos);
+            player.teleportTo(player.serverLevel(), player.getX(), player.getY() + 12, player.getZ(), -50.0F, 8.0F);
+        }, hold.open(), hold.after()));
     }
 
     /** The list with the port of that name chosen, or the one the player wears for null, and with {@code open} its whole screen from there. */

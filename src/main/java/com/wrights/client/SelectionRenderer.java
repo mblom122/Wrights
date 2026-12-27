@@ -1000,7 +1000,7 @@ public final class SelectionRenderer {
         }
     }
 
-    /** The area a held port would get, and fainter those of the ports it would connect to. */
+    /** The area a held port would get, fainter those of the ports it would connect to, and a line to the closest of them on each side. */
     private static void drawPortPlacing(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera) {
         PortPlacing.Plan plan = PortPlacing.plan();
         if (plan == null) {
@@ -1010,6 +1010,12 @@ public final class SelectionRenderer {
         plan.connects().forEach(port -> drawBox(pose, lines, WrightportBounds.cube(port.pos()), camera, 0.13F, 0.88F, 0.95F, 0.45F));
         drawBox(pose, lines, WrightportBounds.cube(plan.pos()), camera, 0.77F, 0.48F, 0.23F, 1.0F);
         buffers.endBatch(RenderType.lines());
+        if (!plan.closest().isEmpty()) {
+            Vec3 from = Vec3.atCenterOf(plan.pos());
+            VertexConsumer through = buffers.getBuffer(OreRenderType.LINES);
+            plan.closest().forEach(port -> drawLine(pose, through, camera, from, Vec3.atCenterOf(port.pos()), 0.13F, 0.88F, 0.95F, 0.9F));
+            buffers.endBatch(OreRenderType.LINES);
+        }
     }
 
     private static void drawPersonalBounds(PoseStack pose, MultiBufferSource.BufferSource buffers, Vec3 camera, Minecraft minecraft) {

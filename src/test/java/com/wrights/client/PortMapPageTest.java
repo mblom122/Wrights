@@ -284,6 +284,19 @@ class PortMapPageTest {
         assertEquals(List.of(), PortPlacing.at(new BlockPos(-7 * 16, 64, 0), ports).connects());
     }
 
+    /** In chunks from the port in the hand, which stands in the middle. */
+    @Test
+    void aLineGoesToTheClosestPortOnEachSide() {
+        BlockPos here = new BlockPos(0, 64, 0);
+        List<Spot> ports = List.of(spot(0, -5, "Far north"), spot(1, -3, "North"), spot(4, 1, "East"), spot(6, 0, "Far east"), spot(-2, 6, "South"), spot(-7, 0, "Out of range"),
+                spot(WORLD, -2, 0, "Off", false, true));
+        PortPlacing.Plan plan = PortPlacing.at(here, ports);
+        assertEquals(List.of("North", "East", "South"), plan.closest().stream().map(Spot::name).toList());
+        assertTrue(plan.connects().containsAll(plan.closest()), "A line to one it would not connect to");
+        assertEquals(List.of("One"), PortPlacing.at(here, List.of(spot(3, 3, "One"))).closest().stream().map(Spot::name).toList(), "One right between two sides has one line");
+        assertEquals(List.of(), PortPlacing.at(here, List.of()).closest());
+    }
+
     private static <T> void arrives(StreamCodec<RegistryFriendlyByteBuf, T> codec, T value) {
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         codec.encode(buf, value);

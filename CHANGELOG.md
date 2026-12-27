@@ -30,6 +30,7 @@
 - **Shift + B opens your Personal Wrightport**, worn or carried. Change the key under Controls.
 - **The controller can stay on the hotbar.** Choosing a tool, Link, a chest to bind and the ore map in the menu now work with the controller in any hotbar slot or in the off hand, not only in the main hand. A tool you choose puts the controller in your hand. Clicks in the world still need it there.
 - **What you opened in the Shift menu is bigger.** The group and the tool above the row you are in stand out by their size too, not only by their colour.
+- **A held Wrightport shows its connections in the air too.** You no longer have to aim at a block. A line, also through blocks, goes to the closest port in range to the north, east, south and west.
 - **Open a port from the menu.** Pick a port under Ports, in the list or on the map, and press **Open this port**. Its whole screen opens, also for the Personal Wrightport you carry. The button is grey, and says why, when the port is too far away or in another dimension. The screen closes when the port is broken or you go too far away.
 - **Link in the main menu.** The last button at the bottom of the B menu closes the menu and sets the controller to Link. It stays there, so you can link several things in a row.
 - **Stats of a wright.** Click a wright under Wrights to see its speed, work, reach, bag, energy, modules, home and job.

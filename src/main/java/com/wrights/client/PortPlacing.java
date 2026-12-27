@@ -1,11 +1,16 @@
 package com.wrights.client;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -29,8 +34,11 @@ import com.wrights.network.PortPayloads.Spot;
 public final class PortPlacing {
     private static final int ASK_TICKS = 40;
 
-    /** @param connects the ports it would be directly connected to */
-    record Plan(BlockPos pos, List<Spot> connects) {
+    /**
+     * @param connects the ports it would be directly connected to
+     * @param closest  of those, the closest to the north, the east, the south and the west, as many as there are. None is there twice
+     */
+    record Plan(BlockPos pos, List<Spot> connects, List<Spot> closest) {
         Component text() {
             return connects.isEmpty() ? Component.translatable("hud.wrights.port_alone") : Component.translatable("hud.wrights.port_connects", PortSpots.called(connects));
         }
@@ -39,6 +47,10 @@ public final class PortPlacing {
     @Nullable
     private static Plan plan;
     private static int wait;
+    /** What the plan was made of. It is made anew only when one of these is another. */
+    @Nullable
+    private static List<Spot> madeOf;
+    private static String madeIn = "";
 
     private PortPlacing() {
     }
@@ -49,16 +61,40 @@ public final class PortPlacing {
     }
 
     static Plan at(BlockPos pos, List<Spot> ports) {
-        return new Plan(pos, PortSpots.networks(ports).around(pos).stream()
-                .map(other -> ports.stream().filter(port -> port.pos().equals(other)).findFirst().orElseThrow()).toList());
+        List<Spot> connects = PortSpots.networks(ports).around(pos).stream()
+                .map(other -> ports.stream().filter(port -> port.pos().equals(other)).findFirst().orElseThrow()).toList();
+        return new Plan(pos, connects, closest(pos, connects));
+    }
+
+    /** The closest one on each of the four sides. Each port is on one side only: the one it is furthest out to. */
+    static List<Spot> closest(BlockPos pos, List<Spot> ports) {
+        Map<Direction, Spot> sides = new EnumMap<>(Direction.class);
+        for (Spot port : ports) {
+            int x = port.pos().getX() - pos.getX();
+            int z = port.pos().getZ() - pos.getZ();
+            if (x == 0 && z == 0) {
+                // Right above or below: no side at all.
+                continue;
+            }
+            Direction side = Math.abs(x) > Math.abs(z) ? x > 0 ? Direction.EAST : Direction.WEST : z > 0 ? Direction.SOUTH : Direction.NORTH;
+            sides.merge(side, port, (one, two) -> flat(pos, two.pos()) < flat(pos, one.pos()) ? two : one);
+        }
+        return Stream.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST).map(sides::get).filter(Objects::nonNull).toList();
+    }
+
+    private static double flat(BlockPos one, BlockPos two) {
+        double x = one.getX() - two.getX();
+        double z = one.getZ() - two.getZ();
+        return x * x + z * z;
     }
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
-        plan = null;
         InteractionHand hand = held(game);
         if (hand == null) {
+            plan = null;
+            madeOf = null;
             wait = 0;
             return;
         }
@@ -67,8 +103,18 @@ public final class PortPlacing {
             PacketDistributor.sendToServer(new PortPayloads.MapAsk());
         }
         BlockPos pos = spot(game, hand);
-        if (pos != null && PortSpots.known()) {
-            plan = at(pos, PortSpots.in(game.level.dimension().location().toString()));
+        if (pos == null) {
+            pos = ahead(game);
+        }
+        if (!PortSpots.known()) {
+            plan = null;
+            return;
+        }
+        String here = game.level.dimension().location().toString();
+        if (plan == null || !plan.pos().equals(pos) || madeOf != PortSpots.all() || !madeIn.equals(here)) {
+            plan = at(pos, PortSpots.in(here));
+            madeOf = PortSpots.all();
+            madeIn = here;
         }
     }
 
@@ -95,6 +141,13 @@ public final class PortPlacing {
         BlockPlaceContext place = new BlockPlaceContext(game.player, hand, game.player.getItemInHand(hand), hit);
         BlockPos pos = place.getClickedPos();
         return place.canPlace() && game.level.getBlockState(pos.above()).canBeReplaced(place) ? pos.immutable() : null;
+    }
+
+    /** Where the player looks, no further than they reach. For when a click there would place nothing, such as in the air. */
+    private static BlockPos ahead(Minecraft game) {
+        var player = game.player;
+        return BlockPos.containing(game.hitResult != null && game.hitResult.getType() == HitResult.Type.BLOCK ? game.hitResult.getLocation()
+                : player.getEyePosition().add(player.getLookAngle().scale(player.blockInteractionRange())));
     }
 
     @SubscribeEvent
