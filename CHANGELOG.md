@@ -33,6 +33,7 @@
   - **A portal trip is now always quicker than flying.** It takes half a second to work and under a second home, however far it is, and a little longer with the Personal Wrightport. It costs the same power as flying.
   - **Wormhole** also takes wrights of every tier from one of your Wrightports to another. On a long way between two places of work or two chests, a wright flies to the nearest port, goes in through its portal, and comes out at the port nearest to where it is going. The Personal Wrightport you wear counts too. It does so only when that is clearly quicker than flying straight.
   - Wrights no longer open a portal beside a chest or a place of work to get to the next one. Only an Apex with **Apex Wormhole** does that. The others go by your Wrightports, or fly.
+  - Network version 43: the server and every player need this version.
   - An Apex uses its own portals for ways longer than 28 blocks. On shorter ones flying is as quick or quicker. Change it with `apexWormholeBlocks` in the server config.
 - **Tidy your inventory with the Personal Wrightport.** Press **Tidy** in its window to keep your inventory, your hotbar or both in order together with your storage.
   - Each slot is Free, Locked or Keep. Things in a Free slot go to your storage. A Locked slot is never touched. A Keep slot holds the amount of one item that you choose: too many are sent away, and missing ones are fetched.

@@ -101,7 +101,8 @@ public final class BlueprintNetwork {
         // 41: The Tidy page of the Personal Wrightport: how each place of the inventory is kept, and what tidying did.
         // 42: The Tidy page is told which chests and ports it uses, where each thing went, and why something stays.
         // 42: A research project can have levels: the lab's screen has a queue place and a number for each, and can take one level out of the queue.
-        PayloadRegistrar registrar = event.registrar("42");
+        // 43: A wright can go through the portals of two ports, which an older client would draw wrongly.
+        PayloadRegistrar registrar = event.registrar("43");
         PortPayloads.register(registrar);
         TidyPayloads.register(registrar);
         CarryPayloads.register(registrar);
