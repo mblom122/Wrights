@@ -94,7 +94,14 @@ final class DevShotStepsPorts {
             library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished()).toList().forEach(job -> com.wrights.job.JobManager.stop(player, job));
             if (level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
                 port.refundEnergy(100_000);
-                port.swarm().units().forEach(unit -> com.wrights.job.CrewRoster.setWork(player, unit.id(), java.util.Set.of(com.wrights.crew.JobType.HARVEST)));
+                // Those the player carries and those of other ports too, or one of them would take the job.
+                var all = new java.util.ArrayList<>(com.wrights.drone.WrightHomes.nearby(player).units());
+                for (var placed : com.wrights.drone.WrightLedger.get(player.server).listed(player.getUUID())) {
+                    if (level.isLoaded(placed.pos()) && level.getBlockEntity(placed.pos()) instanceof WrightportBlockEntity other) {
+                        all.addAll(other.swarm().units());
+                    }
+                }
+                all.forEach(unit -> com.wrights.job.CrewRoster.setWork(player, unit.id(), java.util.Set.of(com.wrights.crew.JobType.HARVEST)));
                 com.wrights.crew.CrewBook.sync(player);
             }
             var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
