@@ -102,7 +102,12 @@ final class DevShotStepsSides {
             case 15 -> StorageTool.click(minecraft);
             case 16 -> DevShotStepsChests.look(-1.5D, 2.3D, 30.0F);
             case 17 -> StorageTool.scroll(minecraft, 1);
-            case 18 -> DevShotStepsChests.look(2.5D, 4.5D, 4.0F);
+            case 18 -> {
+                DevShotStepsChests.look(2.5D, 4.5D, 4.0F);
+                // Fewer rows, so that the furnace is on the first page.
+                DevShots.server((player, pos) -> java.util.stream.Stream.of("metals", "stone", "supply", "request")
+                        .forEach(name -> com.wrights.logistics.StorageNets.untag(player, player.serverLevel(), DevShotStepsChests.CHESTS.get(name), false)));
+            }
             case 19 -> DevShotStepsChests.openPort();
             case 20 -> {
                 if (minecraft.screen instanceof WrightportScreen port) {
