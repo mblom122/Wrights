@@ -39,6 +39,17 @@ class MenuNamesTest {
         assertEquals(List.of(), wrong);
     }
 
+    /** "An Apex", not "a Apex". */
+    @Test
+    void aNameThatStartsWithAVowelHasAnBeforeIt() throws Exception {
+        JsonObject texts;
+        try (var in = new InputStreamReader(getClass().getResourceAsStream("/assets/wrights/lang/en_us.json"), StandardCharsets.UTF_8)) {
+            texts = JsonParser.parseReader(in).getAsJsonObject();
+        }
+        Pattern wrong = Pattern.compile("\\b[Aa] (Apex|Advanced|Assembler|Age|Item|Energy|Overdrive|Ore)\\b");
+        assertEquals(List.of(), texts.entrySet().stream().filter(text -> wrong.matcher(text.getValue().getAsString()).find()).map(java.util.Map.Entry::getKey).toList());
+    }
+
     private static String said(String key) {
         return TestLang.text(net.minecraft.network.chat.Component.translatable(key));
     }
