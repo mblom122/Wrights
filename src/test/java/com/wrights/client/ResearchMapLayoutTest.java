@@ -313,6 +313,23 @@ class ResearchMapLayoutTest {
             assertEquals(1, group.nodes().stream().map(node -> map.lane(node.id())).distinct().count(), group.name());
         }
         assertEquals(map.lane("assembler_fast_1"), map.lane("assembler_fast_2"));
+        // So do the Head Boosts, beside the heads.
+        for (String step : List.of("_1", "_2")) {
+            assertEquals(1, java.util.stream.Stream.of("ranger", "vector", "tempest", "apex").map(tier -> map.lane("work_" + tier + step)).distinct().count(), step);
+        }
+    }
+
+    /** Only its two neighbours can be reached along the ring. The others are reached outside it, also over many projects. */
+    @Test
+    void aLineInTheLastAgeGoesRoundOutside() {
+        var map = ResearchMapLayout.build(NODES);
+        var round = map.lines().stream().filter(line -> line.to().equals("apex_wormhole") && line.by().size() > 2).toList();
+        assertEquals(2, round.stream().filter(line -> ResearchNode.byId(line.from()).age() == Ages.LAST).count());
+        for (var line : round) {
+            for (var spot : line.by()) {
+                assertTrue(map.ring(Ages.LAST).has(spot.x(), spot.y()), line + " leaves the map");
+            }
+        }
     }
 
     @Test

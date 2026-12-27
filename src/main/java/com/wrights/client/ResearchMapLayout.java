@@ -21,7 +21,8 @@ import com.wrights.research.ResearchNode.Branch;
  * age and a slice for each category that has projects. A slice is as large a part of the circle as its part of
  * all projects, but never too thin to click or for its fullest ring. In its slice each age's projects are spread
  * evenly along their ring. What builds on a project follows it in its lane, and the lanes are put in the order where
- * lines cross least. The rings grow until every platform and name has room, so a new project finds its own place.
+ * lines cross least. In the last age a line to a project further on goes round outside those between.
+ * The rings grow until every platform and name has room, so a new project finds its own place.
  */
 final class ResearchMapLayout {
     /** Height of a ring as a part of its width. */
@@ -67,6 +68,9 @@ final class ResearchMapLayout {
     private static final double BESIDE_LINE = 44;
     /** From the last projects to the edge of the map. */
     private static final double EDGE = 58;
+    /** How far outside the last projects a line goes round them, and from one such line to the next. */
+    private static final double ROUND = 51;
+    private static final double ROUND_STEP = 5;
 
     /** What the map has to know of a project. */
     record Project(String id, Branch branch, int age, List<String> needs) {
@@ -194,20 +198,6 @@ final class ResearchMapLayout {
 
     /** The more projects, the smaller the whole map is shown. So the names of the ages get a wider column, and stay as easy to read. */
     static ResearchMapLayout place(List<Project> projects) {
-        double column = AGE_COLUMN;
-        ResearchMapLayout map = place(projects, column);
-        for (int tries = 0; tries < 8; tries++) {
-            double needed = (AGE_HALF + AGE_ASIDE) * 2 * map.bounds().bottom() / WHOLE_H;
-            if (map.column >= needed) {
-                break;
-            }
-            column += needed - map.column + 0.5;
-            map = place(projects, column);
-        }
-        return map;
-    }
-
-    private static ResearchMapLayout place(List<Project> projects, double column) {
         Map<Branch, Slice> slices = new LinkedHashMap<>();
         for (Branch branch : AROUND) {
             List<Project> here = projects.stream().filter(project -> project.branch() == branch).toList();
@@ -215,7 +205,17 @@ final class ResearchMapLayout {
                 slices.put(branch, new Slice(here));
             }
         }
-        return choose(slices, column);
+        double column = AGE_COLUMN;
+        ResearchMapLayout map = choose(slices, column);
+        for (int tries = 0; tries < 8; tries++) {
+            double needed = (AGE_HALF + AGE_ASIDE) * 2 * map.bounds().bottom() / WHOLE_H;
+            if (map.column >= needed) {
+                break;
+            }
+            column += needed - map.column + 0.5;
+            map = choose(slices, column);
+        }
+        return map;
     }
 
     /**
@@ -336,7 +336,38 @@ final class ResearchMapLayout {
                 }
             }
         }
+        round(straight, ages, by);
         by.forEach((line, spots) -> this.lines.add(new Line(line.from(), line.to(), List.copyOf(spots))));
+    }
+
+    /** In the last age nothing lies further out, so a line there goes outside the projects it has to pass, and outside the shorter ones. */
+    private void round(List<Line> lines, Map<String, Integer> ages, Map<Line, List<Spot>> by) {
+        double[] turns = ages.keySet().stream().filter(id -> ages.get(id) == Ages.LAST).mapToDouble(id -> turn(spots.get(id))).sorted().toArray();
+        List<Span> spans = new ArrayList<>();
+        List<Integer> steps = new ArrayList<>();
+        List<Line> last = lines.stream().filter(line -> ages.get(line.from()) == Ages.LAST && ages.get(line.to()) == Ages.LAST)
+                .sorted(Comparator.comparingDouble(line -> Math.abs(turn(spots.get(line.from())) - turn(spots.get(line.to()))))).toList();
+        for (Line line : last) {
+            double from = turn(spots.get(line.from()));
+            double to = turn(spots.get(line.to()));
+            Span span = new Span(Math.min(from, to), Math.max(from, to));
+            if (java.util.Arrays.stream(turns).noneMatch(turn -> turn > span.from() + 1e-9 && turn < span.to() - 1e-9)) {
+                continue;
+            }
+            int step = 0;
+            for (int i = 0; i < spans.size(); i++) {
+                if (spans.get(i).from() < span.to() - 1e-9 && span.from() < spans.get(i).to() - 1e-9) {
+                    step = Math.max(step, steps.get(i) + 1);
+                }
+            }
+            spans.add(span);
+            steps.add(step);
+            double out = Math.min(rows[Ages.LAST] + ROUND + step * ROUND_STEP, rows[Ages.LAST] + EDGE - 1);
+            int parts = Math.max(2, (int) (span.size() / 0.05));
+            for (int i = 0; i <= parts; i++) {
+                by.get(line).add(Slice.spot(out, from + (to - from) * i / parts));
+            }
+        }
     }
 
     /** How far round from the right a place is, counted on from {@link #START}. */
@@ -482,8 +513,33 @@ final class ResearchMapLayout {
             return false;
         }
 
+        /** What lies beside a project of its own age takes the lane of what lay beside the one before it. */
+        private boolean beside(Project project) {
+            for (String need : project.needs()) {
+                for (List<Project> lane : lanes) {
+                    for (int i = 1; i < lane.size(); i++) {
+                        if (!lane.get(i).id().equals(need) || lane.get(i).age() != project.age()) {
+                            continue;
+                        }
+                        Project before = lane.get(i - 1);
+                        for (List<Project> other : lanes) {
+                            Project last = other.get(other.size() - 1);
+                            if (last.age() == before.age() && last.age() < project.age() && last.needs().equals(List.of(before.id()))) {
+                                other.add(project);
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
         /** In a lane where nothing more comes, or else a new one. What needs other projects only goes after one that builds on the same. */
         private void start(Project project) {
+            if (beside(project)) {
+                return;
+            }
             for (List<Project> lane : lanes) {
                 Project last = lane.get(lane.size() - 1);
                 if (project.needs().isEmpty() || last.needs().stream().anyMatch(project.needs()::contains)) {
@@ -511,7 +567,7 @@ final class ResearchMapLayout {
             return lines;
         }
 
-        /** Moves one lane at a time to where the lines are clearest, until no move helps. */
+        /** Moves one lane, or some that lie together and also the other way round, to where the lines are clearest, until no move helps. */
         private void untangle() {
             List<Line> lines = lines();
             int best = tangle(lanes, lines);
@@ -520,14 +576,21 @@ final class ResearchMapLayout {
                 better = false;
                 List<List<Project>> found = lanes;
                 for (int from = 0; from < lanes.size(); from++) {
-                    for (int to = 0; to < lanes.size(); to++) {
-                        List<List<Project>> moved = new ArrayList<>(lanes);
-                        moved.add(to, moved.remove(from));
-                        int tangle = tangle(moved, lines);
-                        if (tangle < best) {
-                            best = tangle;
-                            found = moved;
-                            better = true;
+                    for (int end = from + 1; end <= lanes.size(); end++) {
+                        List<List<Project>> some = lanes.subList(from, end);
+                        List<List<Project>> rest = new ArrayList<>(lanes);
+                        rest.subList(from, end).clear();
+                        for (int to = 0; to <= rest.size(); to++) {
+                            for (List<List<Project>> put : some.size() == 1 ? List.of(some) : List.of(some, some.reversed())) {
+                                List<List<Project>> moved = new ArrayList<>(rest);
+                                moved.addAll(to, put);
+                                int tangle = tangle(moved, lines);
+                                if (tangle < best) {
+                                    best = tangle;
+                                    found = moved;
+                                    better = true;
+                                }
+                            }
                         }
                     }
                 }
@@ -545,13 +608,26 @@ final class ResearchMapLayout {
                 }
             }
             int tangle = 0;
+            List<int[]> round = new ArrayList<>();
             for (int i = 0; i < lines.size(); i++) {
                 int[] a = at.get(lines.get(i).from());
                 int[] b = at.get(lines.get(i).to());
                 tangle += 20 * Math.abs(a[0] - b[0]);
                 if (a[1] == b[1]) {
+                    int between = 0;
                     for (int lane = Math.min(a[0], b[0]) + 1; lane < Math.max(a[0], b[0]); lane++) {
-                        tangle += taken.contains(lane * 100L + a[1]) ? 5000 : 0;
+                        between += taken.contains(lane * 100L + a[1]) ? 1 : 0;
+                    }
+                    if (a[1] < Ages.LAST) {
+                        tangle += 5000 * between;
+                    } else if (between > 0) {
+                        // It goes round outside them, and crosses only another one that does.
+                        int[] span = {Math.min(a[0], b[0]), Math.max(a[0], b[0])};
+                        for (int[] other : round) {
+                            tangle += span[0] < other[0] && other[0] < span[1] && span[1] < other[1]
+                                    || other[0] < span[0] && span[0] < other[1] && other[1] < span[1] ? 5000 : 0;
+                        }
+                        round.add(span);
                     }
                 }
                 for (int j = 0; j < i; j++) {
