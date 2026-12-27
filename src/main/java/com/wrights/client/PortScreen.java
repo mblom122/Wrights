@@ -164,6 +164,9 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
         if (ticks++ % 20 == 0) {
             AwayWrights.ask(home());
             ModuleHave.ask(home());
+            if (picks().choosing()) {
+                WrightHave.ask(home());
+            }
         }
     }
 
@@ -174,7 +177,19 @@ abstract class PortScreen<T extends AbstractContainerMenu> extends HoloContainer
             return true;
         }
         PacketDistributor.sendToServer(new BlueprintPayloads.DigitalInfoRequest());
+        WrightHave.ask(home());
         return false;
+    }
+
+    @Override
+    @Nullable
+    public WrightPick.Stock wrights() {
+        return WrightHave.of(home());
+    }
+
+    @Override
+    public void put(WrightPick.Have one) {
+        PacketDistributor.sendToServer(new UpgradePayloads.WrightPut(home(), one.one()));
     }
 
     @Override

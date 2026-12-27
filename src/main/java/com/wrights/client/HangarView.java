@@ -152,6 +152,16 @@ final class HangarView extends PortPicks {
 
         void add(int count, boolean order);
 
+        /** The wrights the player can put in, or null until they are known. */
+        @Nullable
+        default WrightPick.Stock wrights() {
+            return null;
+        }
+
+        /** Puts one of those into the port. */
+        default void put(WrightPick.Have one) {
+        }
+
         /** Shows that project on the map. */
         void research(ResearchNode node);
 
@@ -203,7 +213,7 @@ final class HangarView extends PortPicks {
 
     /** Right click or Shift+click: takes the wright in that bay out. */
     boolean second(double x, double y) {
-        if (adding.isOpen() || picking.isOpen()) {
+        if (adding.isOpen() || choosing.isOpen() || picking.isOpen()) {
             return false;
         }
         for (int i = 0; i < Math.min(drawn.size(), Swarm.HANGAR_SLOTS); i++) {
@@ -227,6 +237,8 @@ final class HangarView extends PortPicks {
         top(parts, port);
         if (adding.isOpen()) {
             adding.parts(parts, BAG.x() + 10, BAG.y() + 8, port.stock(), port.room());
+        } else if (choosing.isOpen()) {
+            choosing.parts(parts, BAG.x() + 10, BAG.y() + 8, does.wrights(), port.stock(), port.room(), does::put, this::several);
         } else if (picking.isOpen() && wright != null) {
             picking.parts(parts, BAG.x() + 10, BAG.y() + 8, wright, does);
         } else if (storing && port.store() != null) {

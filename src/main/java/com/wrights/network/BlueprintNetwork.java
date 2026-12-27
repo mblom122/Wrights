@@ -95,7 +95,8 @@ public final class BlueprintNetwork {
         // 37: Seven messages that no screen sent any more are gone.
         // 39: Middle-click in Link mode clears the links of a block, and the label of a Beam Link is sent what it sends on; an unsaved copy is saved with a name from the editor; the screen of a port is told of a job that waits for a change of work.
         // 40: A block with sides has a tag for each: sent with the tags near a player, changed by one new message, and named by the changes to rules, fuels and request lines.
-        PayloadRegistrar registrar = event.registrar("40");
+        // 41: A port is told which wrights the player can put in, and puts in the one that is picked.
+        PayloadRegistrar registrar = event.registrar("41");
         PortPayloads.register(registrar);
         CarryPayloads.register(registrar);
         ControllerClicks.register(registrar);
@@ -187,6 +188,8 @@ public final class BlueprintNetwork {
         registrar.playToServer(UpgradePayloads.Ask.TYPE, UpgradePayloads.Ask.STREAM_CODEC, BlueprintNetwork::upgradeAsk);
         change(registrar, UpgradePayloads.WrightModuleFetch.TYPE, UpgradePayloads.WrightModuleFetch.STREAM_CODEC, BlueprintNetwork::wrightModuleFetch);
         registrar.playToServer(UpgradePayloads.ModulesAsk.TYPE, UpgradePayloads.ModulesAsk.STREAM_CODEC, BlueprintNetwork::modulesAsk);
+        registrar.playToServer(UpgradePayloads.WrightsAsk.TYPE, UpgradePayloads.WrightsAsk.STREAM_CODEC, BlueprintNetwork::wrightsAsk);
+        change(registrar, UpgradePayloads.WrightPut.TYPE, UpgradePayloads.WrightPut.STREAM_CODEC, BlueprintNetwork::wrightPut);
         registrar.playToServer(UpgradePayloads.AwayAsk.TYPE, UpgradePayloads.AwayAsk.STREAM_CODEC, BlueprintNetwork::awayAsk);
         change(registrar, UpgradePayloads.RecallAsk.TYPE, UpgradePayloads.RecallAsk.STREAM_CODEC, BlueprintNetwork::recallAsk);
         change(registrar, UpgradePayloads.WrightAct.TYPE, UpgradePayloads.WrightAct.STREAM_CODEC, BlueprintNetwork::wrightAct);
@@ -264,6 +267,7 @@ public final class BlueprintNetwork {
         registrar.playToClient(BlueprintPayloads.PortGlow.TYPE, BlueprintPayloads.PortGlow.STREAM_CODEC, BlueprintNetwork::clientPortGlow);
         registrar.playToClient(UpgradePayloads.Answer.TYPE, UpgradePayloads.Answer.STREAM_CODEC, BlueprintNetwork::clientUpgradeAnswer);
         registrar.playToClient(UpgradePayloads.ModulesAnswer.TYPE, UpgradePayloads.ModulesAnswer.STREAM_CODEC, BlueprintNetwork::clientModulesAnswer);
+        registrar.playToClient(UpgradePayloads.WrightsAnswer.TYPE, UpgradePayloads.WrightsAnswer.STREAM_CODEC, BlueprintNetwork::clientWrightsAnswer);
         registrar.playToClient(UpgradePayloads.AwayAnswer.TYPE, UpgradePayloads.AwayAnswer.STREAM_CODEC, BlueprintNetwork::clientAwayAnswer);
         registrar.playToClient(StoragePayloads.Tags.TYPE, StoragePayloads.Tags.STREAM_CODEC, BlueprintNetwork::clientStorageTags);
         registrar.playToClient(StoragePayloads.Waits.TYPE, StoragePayloads.Waits.STREAM_CODEC, BlueprintNetwork::clientStorageWaits);
@@ -905,6 +909,32 @@ public final class BlueprintNetwork {
             return;
         }
         context.enqueueWork(() -> com.wrights.client.ModuleHave.accept(payload.home(), payload.found()));
+    }
+
+    private static void wrightsAsk(UpgradePayloads.WrightsAsk payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> sendWrights(player, payload.home()));
+    }
+
+    private static void wrightPut(UpgradePayloads.WrightPut payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            com.wrights.drone.WrightStore.put(player, payload.home().of(player.getUUID()), payload.one());
+            sendWrights(player, payload.home());
+        });
+    }
+
+    private static void sendWrights(ServerPlayer player, com.wrights.drone.CraftDeliveries.Hangar home) {
+        var own = home.of(player.getUUID());
+        PacketDistributor.sendToPlayer(player, new UpgradePayloads.WrightsAnswer(home, com.wrights.drone.WrightStore.find(player, own),
+                com.wrights.drone.WrightStore.left(player, own), com.wrights.WrightsConfig.maxWrightsOwned()));
+    }
+
+    private static void clientWrightsAnswer(UpgradePayloads.WrightsAnswer payload, IPayloadContext context) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        context.enqueueWork(() -> com.wrights.client.WrightHave.accept(payload));
     }
 
     private static void sendAway(ServerPlayer player, com.wrights.drone.CraftDeliveries.Hangar home) {

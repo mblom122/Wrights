@@ -31,6 +31,7 @@ class HangarViewTest {
     private final List<String> did = new ArrayList<>();
     private final MenuParts parts = new MenuParts();
     private boolean held;
+    private WrightPick.Stock stock;
     private final HangarView view = new HangarView(new HangarView.Does() {
         @Override
         public void take(List<UUID> wrights) {
@@ -55,6 +56,16 @@ class HangarViewTest {
         @Override
         public boolean putHeld() {
             return held;
+        }
+
+        @Override
+        public WrightPick.Stock wrights() {
+            return stock;
+        }
+
+        @Override
+        public void put(WrightPick.Have one) {
+            did.add("put " + one.title().getString());
         }
 
         @Override
@@ -356,15 +367,58 @@ class HangarViewTest {
         assertNull(part("count_1"));
         held = false;
         click("bay_0");
+        click("several");
         click("count_4");
         assertEquals(List.of("add 4 false"), did);
         assertNull(part("count_1"));
+    }
+
+    /** The list of a free bay: the wrights there are, and why none can go in. */
+    @Test
+    void theFreeBayListsTheWrights() {
+        wrights = List.of(wright(1, RANGER, WrightStatus.READY));
+        click("bay_1");
+        fits();
+        assertNull(part("pick_0"), "Not counted yet");
+        assertTrue(said().contains("Looking for your wrights"), said());
+        stock = new WrightPick.Stock(List.of(), 5, 200);
+        fits();
+        assertTrue(said().contains("Build a Scout in a Basic Assembler") && said().contains("click Add several"), said());
+        stock = new WrightPick.Stock(java.util.stream.IntStream.range(0, 12).mapToObj(i -> WrightPickTest.have(i == 1 ? "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEF" : "Wright " + i, 5 - i / 3, i, 1, 2)).toList(), 5, 200);
+        fits();
+        assertTrue(part("pick_0").area().y() < part("pick_1").area().y());
+        assertNull(part("pick_11"), "Out of sight");
+        parts.scrolls().getLast().set().accept(10_000);
+        fits();
+        assertFalse(part("pick_11").locked());
+        click("pick_10");
+        assertEquals(List.of("put Wright 10"), did);
+        assertNull(part("pick_10"), "It closes");
+        click("bay_1");
+        stock = new WrightPick.Stock(stock.have(), 0, 200);
+        assertTrue(part("pick_0").locked(), "At the limit");
+        assertEquals("The limit is 200 wrights in total", com.wrights.TestLang.text(part("pick_0").tip()));
+        stock = new WrightPick.Stock(stock.have(), 5, 200);
+        bays = 1;
+        assertTrue(part("pick_0").locked(), "Another player took the last bay");
+        assertEquals("No free bays", com.wrights.TestLang.text(part("pick_0").tip()));
+        fits();
+        assertTrue(view.back());
+        assertNull(part("pick_0"));
+        assertFalse(view.back());
+    }
+
+    /** What the window writes over several lines, which is not in the parts. */
+    private String said() {
+        WrightPick pick = new WrightPick();
+        return com.wrights.TestLang.text(pick.nothing(stock, new AddWrights.Stock(3, 2, true, false)));
     }
 
     @Test
     void moreThanThereIsNeedsAnOrder() {
         bays = 10;
         click("bay_0");
+        click("several");
         assertTrue(part("count_6").locked());
         click("order");
         click("count_6");

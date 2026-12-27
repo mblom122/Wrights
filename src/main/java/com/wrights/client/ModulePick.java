@@ -26,18 +26,22 @@ final class ModulePick {
 
         /** "2 in your bag, 12 in storage" */
         Component where() {
-            MutableComponent out = Component.empty();
-            int[] counts = {bag, chest, net};
-            String[] keys = {"bag", "chest", "storage"};
-            boolean first = true;
-            for (int i = 0; i < counts.length; i++) {
-                if (counts[i] > 0) {
-                    out.append(first ? "" : ", ").append(Component.translatable("screen.wrights.module_in_" + keys[i], brief(counts[i])));
-                    first = false;
-                }
-            }
-            return out;
+            return ModulePick.where(bag, chest, net);
         }
+    }
+
+    static Component where(int bag, int chest, int net) {
+        MutableComponent out = Component.empty();
+        int[] counts = {bag, chest, net};
+        String[] keys = {"bag", "chest", "storage"};
+        boolean first = true;
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] > 0) {
+                out.append(first ? "" : ", ").append(Component.translatable("screen.wrights.module_in_" + keys[i], brief(counts[i])));
+                first = false;
+            }
+        }
+        return out;
     }
 
     @Nullable

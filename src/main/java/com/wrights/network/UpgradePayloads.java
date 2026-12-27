@@ -153,6 +153,42 @@ public final class UpgradePayloads {
         }
     }
 
+    /** Asks which wrights the player can put into that port. */
+    public record WrightsAsk(Hangar home) implements CustomPacketPayload {
+        public static final Type<WrightsAsk> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wrights_ask"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WrightsAsk> STREAM_CODEC = StreamCodec.composite(Hangar.STREAM_CODEC, WrightsAsk::home, WrightsAsk::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The answer to {@link WrightsAsk}. @param left how many more wrights the owner of the port may have, @param most how many that is in all */
+    public record WrightsAnswer(Hangar home, List<com.wrights.drone.WrightStore.Found> found, int left, int most) implements CustomPacketPayload {
+        public static final Type<WrightsAnswer> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wrights_answer"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WrightsAnswer> STREAM_CODEC = StreamCodec.composite(Hangar.STREAM_CODEC, WrightsAnswer::home,
+                com.wrights.drone.WrightStore.Found.STREAM_CODEC.apply(ByteBufCodecs.list(com.wrights.drone.WrightStore.MAX)), WrightsAnswer::found,
+                ByteBufCodecs.VAR_INT, WrightsAnswer::left, ByteBufCodecs.VAR_INT, WrightsAnswer::most, WrightsAnswer::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Puts one wright like {@code one} into that port, from wherever the player has it. */
+    public record WrightPut(Hangar home, net.minecraft.world.item.ItemStack one) implements CustomPacketPayload {
+        public static final Type<WrightPut> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wright_put"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WrightPut> STREAM_CODEC = StreamCodec.composite(
+                Hangar.STREAM_CODEC, WrightPut::home, net.minecraft.world.item.ItemStack.STREAM_CODEC, WrightPut::one, WrightPut::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record WrightModuleTake(Hangar home, UUID wright, ModuleSlot slot) implements CustomPacketPayload {
         public static final Type<WrightModuleTake> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(WrightsMod.MOD_ID, "wright_module_take"));
         public static final StreamCodec<RegistryFriendlyByteBuf, WrightModuleTake> STREAM_CODEC = StreamCodec.composite(

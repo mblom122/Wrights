@@ -35,6 +35,31 @@ final class DevShotStepsPorts {
         placed(steps, "port_card", rangers, node -> true, "plate_ROTOR");
         placed(steps, "port_bag", rangers, node -> true, "bag");
         placed(steps, "port_add", rangers, node -> true, "bay_3");
+        pick(steps, "port_pick", rangers, "bay_3");
+        pick(steps, "port_pick_many", rangers, "bay_3", "several");
+        pick(steps, "port_pick_scrolled", rangers, "bay_3");
+        Step scrolled = steps.get("port_pick_scrolled");
+        steps.put("port_pick_scrolled", new Step(scrolled.setup(), scrolled.open(), () -> {
+            scrolled.after().run();
+            DevShots.burst(3, 10, shot -> scroll(-2));
+        }));
+        pick(steps, "port_pick_full", rangers, "bay_3");
+        Step full = steps.get("port_pick_full");
+        steps.put("port_pick_full", new Step(full.setup(), full.open(), () -> {
+            full.after().run();
+            // Another player takes the last bays while the list is open.
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                if (server.getPlayerList().getPlayers().getFirst().containerMenu instanceof com.wrights.menu.WrightportMenu menu && menu.port() != null) {
+                    var port = (WrightportBlockEntity) server.getPlayerList().getPlayers().getFirst().level().getBlockEntity(menu.pos());
+                    Swarm crew = port.swarm();
+                    while (crew.room() > 0) {
+                        crew = crew.addUnit();
+                    }
+                    port.setSwarm(crew);
+                }
+            });
+        }));
         placed(steps, "port_store", rangers, node -> true, "store");
         stored(steps, "port_store_chest", rangers, true, "store");
         stored(steps, "port_store_gone", rangers, false, "store");
@@ -68,6 +93,12 @@ final class DevShotStepsPorts {
         personal(steps, "personal_research", many(5), 6, false, node -> node.age() < 3, "bay_1");
         personal(steps, "personal_bag", many(4), 6, false, node -> true, "bag");
         personal(steps, "personal_add", many(3), 6, false, node -> true, "bay_3");
+        personal(steps, "personal_pick", many(3), 6, false, node -> true, "bay_3");
+        Step picks = steps.get("personal_pick");
+        steps.put("personal_pick", new Step((player, pos) -> {
+            picks.setup().accept(player, pos);
+            wrights(player.getInventory(), 9);
+        }, picks.open(), picks.after()));
         personal(steps, "personal_marked", many(6), 8, false, node -> true, "mark_all", "bay_2", "name");
     }
 
@@ -127,6 +158,38 @@ final class DevShotStepsPorts {
                 port.setStorage(null);
             }
         }, plain.open(), plain.after()));
+    }
+
+    /** The list of a free bay, with wrights in the bag and in the port's chest. */
+    private static void pick(Map<String, Step> steps, String name, Swarm crew, String... clicks) {
+        stored(steps, name, crew, true, clicks);
+        Step plain = steps.get(name);
+        steps.put(name, new Step((player, pos) -> {
+            plain.setup().accept(player, pos);
+            wrights(player.getInventory(), 9);
+            if (player.serverLevel().getBlockEntity(pos.offset(3, 0, 0)) instanceof net.minecraft.world.Container chest) {
+                wrights(chest, 0);
+                chest.setItem(8, com.wrights.item.WrightItem.stack(new Loadout(5, 5, 5, 5), "", 2));
+            }
+        }, plain.open(), plain.after()));
+    }
+
+    private static void wrights(net.minecraft.world.Container into, int at) {
+        into.setItem(at, com.wrights.item.WrightItem.stack(Loadout.SCOUT, "", 12));
+        into.setItem(at + 1, com.wrights.item.WrightItem.stack(new Loadout(3, 3, 3, 3), "Annabelle the Great One of all", 1));
+        into.setItem(at + 2, com.wrights.item.WrightItem.stack(new Loadout(1, 2, 2, 3), "", 1));
+        ItemStack fitted = com.wrights.item.WrightItem.stack(new Loadout(4, 4, 4, 4), "", 1);
+        com.wrights.drone.WrightModules.NONE.with(com.wrights.drone.ModuleSlot.MINING, new ItemStack(ModItems.FORTUNE_MODULE_3.get()))
+                .with(com.wrights.drone.ModuleSlot.TOOL, new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)).write(fitted);
+        into.setItem(at + 3, fitted);
+        into.setItem(at + 4, com.wrights.item.WrightItem.tierStack(2));
+    }
+
+    private static void scroll(double by) {
+        var screen = Minecraft.getInstance().screen;
+        if (screen != null) {
+            screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, 0, by);
+        }
     }
 
     /** The personal port in the hand, with that many wrights and bays. */

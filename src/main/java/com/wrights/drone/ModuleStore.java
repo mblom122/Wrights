@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.drone.CraftDeliveries.Hangar;
+import com.wrights.item.WrightItem;
 import com.wrights.item.WrightModuleItem;
 import com.wrights.job.JobSupply;
 import com.wrights.logistics.ChestSpots;
@@ -133,31 +135,52 @@ public final class ModuleStore {
         }
     }
 
-    /** All of them by slot, the best first. */
-    public static List<Found> find(ServerPlayer player, Hangar home) {
-        Tally tally = new Tally();
+    static final int BAG = 0;
+    static final int CHEST = 1;
+    static final int NET = 2;
+
+    interface Visitor {
+        /** @param where {@link #BAG}, {@link #CHEST} or {@link #NET}, and there only what is not in a chest that was visited */
+        void visit(ItemStack stack, long count, int where);
+    }
+
+    /** Goes through what the player has for that port, of the kinds that {@link #fits}. */
+    static void walk(ServerPlayer player, Hangar home, Predicate<ItemStack> which, Visitor visitor) {
         Inventory inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
-            tally.add(player, inventory.getItem(i), inventory.getItem(i).getCount(), 0);
+            if (which.test(inventory.getItem(i))) {
+                visitor.visit(inventory.getItem(i), inventory.getItem(i).getCount(), BAG);
+            }
         }
         ItemAccess chest = chest(player, home);
         for (int i = 0; chest != null && i < chest.slots(); i++) {
-            tally.add(player, chest.stack(i), chest.stack(i).getCount(), 1);
+            if (which.test(chest.stack(i))) {
+                visitor.visit(chest.stack(i), chest.stack(i).getCount(), CHEST);
+            }
         }
         DigitalLink link = link(player, home);
         ServerLevel level = network(player, link);
-        List<Kind> kinds = kinds(player, level, link);
+        List<Kind> kinds = kinds(player, level, link).stream().filter(kind -> which.test(kind.one())).toList();
         if (!kinds.isEmpty()) {
             List<ItemAccess> reached = reached(player, home, level, link);
             for (Kind kind : kinds) {
-                tally.add(player, kind.one(), kind.count() - held(reached, kind.one()), 2);
+                long count = kind.count() - held(reached, kind.one());
+                if (count > 0) {
+                    visitor.visit(kind.one(), count, NET);
+                }
             }
         }
+    }
+
+    /** All of them by slot, the best first. */
+    public static List<Found> find(ServerPlayer player, Hangar home) {
+        Tally tally = new Tally();
+        walk(player, home, stack -> !(stack.getItem() instanceof WrightItem), (stack, count, where) -> tally.add(player, stack, count, where));
         Comparator<Found> best = Comparator.comparing(Found::slot);
         return tally.found.stream().sorted(best.thenComparing(each -> -level(each.one()))).limit(MAX).toList();
     }
 
-    /** The modules and pickaxes in the network, as read a few seconds ago at most. Nothing from one that is off. */
+    /** The modules, pickaxes and wrights in the network, as read a few seconds ago at most. Nothing from one that is off. */
     private static List<Kind> kinds(ServerPlayer player, @Nullable ServerLevel level, @Nullable DigitalLink link) {
         if (level == null || !DigitalNetworks.online(level, link)) {
             forget(player.getUUID());
@@ -230,7 +253,7 @@ public final class ModuleStore {
     /** A quick look, for the many kinds of item in a network. */
     @SuppressWarnings("deprecation")
     private static boolean fits(Item item) {
-        return item instanceof WrightModuleItem || item.builtInRegistryHolder().is(ItemTags.PICKAXES);
+        return item instanceof WrightModuleItem || item instanceof WrightItem || item.builtInRegistryHolder().is(ItemTags.PICKAXES);
     }
 
     private static int level(ItemStack stack) {
@@ -273,10 +296,14 @@ public final class ModuleStore {
                 return WrightActions.putModule(player, home, wright, slot, i);
             }
         }
-        return WrightActions.fetchModule(player, home, wright, slot, wanted, new Source(player, chest(player, home), link(player, home)));
+        return WrightActions.fetchModule(player, home, wright, slot, wanted, source(player, home));
     }
 
-    /** Where a module comes from when it is not in the inventory. */
+    static Source source(ServerPlayer player, Hangar home) {
+        return new Source(player, chest(player, home), link(player, home));
+    }
+
+    /** Where a module or a wright comes from when it is not in the inventory. */
     static final class Source {
         private final ServerPlayer player;
         @Nullable

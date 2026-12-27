@@ -110,9 +110,20 @@ public final class WrightActions {
         if (bay.length == 0) {
             return false;
         }
+        return change(player, home, swarm -> change.of(swarm, bay[0]));
+    }
+
+    /** Whose port that is: the player's own, or the owner of the placed one they have open. */
+    static UUID owner(ServerPlayer player, Hangar home) {
+        WrightportMenu menu = menu(player, home);
+        return menu != null && player.level().getBlockEntity(menu.pos()) instanceof WrightportBlockEntity port && port.owner() != null ? port.owner() : player.getUUID();
+    }
+
+    /** Any change to the wrights in that port. True when something was changed. */
+    static boolean change(ServerPlayer player, Hangar home, UnaryOperator<Swarm> change) {
         boolean[] changed = new boolean[1];
         UnaryOperator<Swarm> on = swarm -> {
-            Swarm next = change.of(swarm, bay[0]);
+            Swarm next = change.apply(swarm);
             changed[0] = next != swarm;
             return next;
         };

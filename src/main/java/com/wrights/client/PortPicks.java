@@ -19,6 +19,8 @@ import com.wrights.drone.PartSlot;
 abstract class PortPicks {
     protected final Does does;
     protected final AddWrights adding;
+    /** The list a free place opens. */
+    protected final WrightPick choosing = new WrightPick();
     protected final ModulePick picking = new ModulePick();
     protected final Set<UUID> marked = new HashSet<>();
     @Nullable
@@ -47,7 +49,7 @@ abstract class PortPicks {
 
     /** Whether the places for items show. */
     boolean slotsShown() {
-        return bag && !adding.isOpen() && !picking.isOpen() && !storing && !working;
+        return bag && !adding.isOpen() && !choosing.isOpen() && !picking.isOpen() && !storing && !working;
     }
 
     void showBag(boolean open) {
@@ -55,6 +57,7 @@ abstract class PortPicks {
         storing = false;
         working = false;
         card = null;
+        choosing.close();
         picking.close();
     }
 
@@ -106,6 +109,8 @@ abstract class PortPicks {
     boolean back() {
         if (adding.isOpen()) {
             adding.close();
+        } else if (choosing.isOpen()) {
+            choosing.close();
         } else if (picking.isOpen()) {
             picking.close();
         } else if (storing) {
@@ -133,8 +138,19 @@ abstract class PortPicks {
             picking.close();
             storing = false;
             working = false;
-            adding.open();
+            adding.close();
+            choosing.open();
         }
+    }
+
+    /** From the list to the window for more than one. */
+    protected void several() {
+        choosing.close();
+        adding.open();
+    }
+
+    boolean choosing() {
+        return choosing.isOpen();
     }
 
     protected void moves(Runnable go) {

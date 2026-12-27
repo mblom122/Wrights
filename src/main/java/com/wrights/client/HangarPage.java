@@ -21,6 +21,7 @@ import com.wrights.WrightsConfig;
 import com.wrights.block.ModBlocks;
 import com.wrights.block.WrightportBlockEntity;
 import com.wrights.client.QuickEditLayout.Area;
+import com.wrights.drone.Loadout;
 import com.wrights.drone.PartSlot;
 import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightTier;
@@ -413,7 +414,7 @@ final class HangarPage implements MenuPage {
                     int tier = unit.parts().tier(slot);
                     x += draw.text(Component.translatable(WrightTier.nameKey(tier)), x, at.y() + 16, room / 5F - 4, 0.75F, WrightTier.textColor(tier) | 0xFF000000) + 5;
                 }
-            }).tip(parts(unit));
+            }).tip(parts(unit.parts()));
             if (job != null) {
                 parts.button("home/" + unit.id(), new Area(WRIGHTS.x() + WRIGHTS.w() - 70, y + 5, 60, 17), Component.translatable("menu.wrights.wright_send_home"), false,
                         () -> send.accept(new BlueprintPayloads.MoveDrone(unit.id(), HOME))).lock(lock.get());
@@ -423,11 +424,11 @@ final class HangarPage implements MenuPage {
     }
 
     /** Every part with its tier, one on each line. */
-    private static Component parts(Swarm.Unit unit) {
-        var lines = Component.empty().append(WrightTier.called(unit.parts().chassis()));
+    static Component parts(Loadout fitted) {
+        var lines = Component.empty().append(WrightTier.called(fitted.chassis()));
         for (PartSlot slot : PartSlot.values()) {
             lines.append("\n").append(Component.translatable("menu.wrights.hangar_part", Component.translatable("part.wrights." + slot.getSerializedName()),
-                    Component.translatable(WrightTier.nameKey(unit.parts().tier(slot)))));
+                    Component.translatable(WrightTier.nameKey(fitted.tier(slot)))));
         }
         return lines;
     }

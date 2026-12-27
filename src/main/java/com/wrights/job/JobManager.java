@@ -524,8 +524,8 @@ public final class JobManager {
         return true;
     }
 
-    /** The same as Resume on each paused job of the player. */
-    private static void resumeAll(ServerPlayer player, SchematicLibrary library) {
+    /** The same as Resume on each paused job of the player. Returns how many go on. */
+    static int resumeAll(ServerPlayer player, SchematicLibrary library) {
         CrewRoster.bindCrewIds(player, library);
         List<BuildJob> paused = library.jobsFor(player.getUUID()).stream().filter(job -> !job.finished() && job.paused()).toList();
         int resumed = 0;
@@ -544,6 +544,7 @@ public final class JobManager {
             Messages.actionBar(player, "message.wrights.resumed_many", resumed);
         }
         BlueprintNetwork.syncJobs(player);
+        return resumed;
     }
 
     private static void pauseAll(ServerPlayer player, SchematicLibrary library) {

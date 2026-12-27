@@ -1227,6 +1227,36 @@ public final class WrightsGameTestsCrew {
         helper.succeed();
     }
 
+    /** Resume all lets go on what is paused and the player's own, and touches nothing else. */
+    @GameTest(template = "test_empty")
+    public static void resumeAllTakesOnlyThePaused(GameTestHelper helper) {
+        Site site = new Site(helper);
+        BuildJob runs = site.quarry(0, 1);
+        BuildJob one = site.quarry(1, 1);
+        BuildJob two = site.quarry(2, 1);
+        BuildJob done = site.quarry(3, 1);
+        JobManager.stop(site.player, done);
+        Site other = new Site(helper);
+        BuildJob theirs = other.quarry(0, 1);
+        theirs.setPaused(true);
+        JobManager.control(site.player, one.id(), com.wrights.network.BlueprintPayloads.JobControl.PAUSE);
+        JobManager.control(site.player, two.id(), com.wrights.network.BlueprintPayloads.JobControl.PAUSE);
+        // It waits for items, and that does not go away.
+        runs.setWaitKind(BuildJob.WAIT_ITEMS);
+        site.check(one.paused() && two.paused() && !runs.paused(), "Not paused");
+        site.check(JobManager.resumeAll(site.player, site.library) == 2, "Another number of jobs went on");
+        site.check(!one.paused() && !two.paused() && one.hold() == BuildJob.HOLD_NONE, "Still paused");
+        site.check(runs.waitKind() == BuildJob.WAIT_ITEMS && done.finished() && theirs.paused(), "It changed another job");
+        site.check(JobManager.resumeAll(site.player, site.library) == 0, "Something went on twice");
+        JobManager.control(site.player, net.minecraft.Util.NIL_UUID, com.wrights.network.BlueprintPayloads.JobControl.PAUSE_ALL);
+        site.check(runs.paused() && one.paused() && two.paused() && done.finished(), "Pause all did not pause all");
+        // Without its controller nothing goes on.
+        site.player.getInventory().clearContent();
+        JobManager.control(site.player, net.minecraft.Util.NIL_UUID, com.wrights.network.BlueprintPayloads.JobControl.RESUME_ALL);
+        site.check(runs.paused() && one.paused(), "Resumed without a controller");
+        helper.succeed();
+    }
+
     /** A wright that ends one job flies on to the next only when it may go there and has what that job needs. */
     @GameTest(template = "test_empty")
     public static void onlyThoseWhoMayFlyOnToTheNextJob(GameTestHelper helper) {

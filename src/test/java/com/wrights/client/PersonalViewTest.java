@@ -56,6 +56,16 @@ class PersonalViewTest {
         }
 
         @Override
+        public WrightPick.Stock wrights() {
+            return stock;
+        }
+
+        @Override
+        public void put(WrightPick.Have one) {
+            did.add("put " + one.title().getString());
+        }
+
+        @Override
         public void add(int count, boolean order) {
             did.add("add " + count + " " + order);
         }
@@ -86,6 +96,7 @@ class PersonalViewTest {
             did.add(tool.name());
         }
     });
+    private WrightPick.Stock stock = new WrightPick.Stock(List.of(WrightPickTest.have("", 5, 1, 0, 0), WrightPickTest.have("Berta", 2, 0, 3, 0)), 9, 200);
     private List<WrightModuleRow.Place> modules = List.of();
     private List<Wright> wrights = List.of();
     private Predicate<ResearchNode> done = node -> true;
@@ -253,8 +264,13 @@ class PersonalViewTest {
         assertNull(part("count_1"));
         held = false;
         click("bay_3");
+        click("several");
         click("count_2");
         assertEquals(List.of("add 2 false"), did);
+        click("bay_3");
+        click("pick_1");
+        assertEquals(List.of("add 2 false", "put Berta"), did);
+        assertNull(part("pick_1"));
     }
 
     @Test

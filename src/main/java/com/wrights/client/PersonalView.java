@@ -105,7 +105,7 @@ final class PersonalView extends PortPicks {
     /** What lies over the platforms, or null. */
     @Nullable
     private Area cover() {
-        return adding.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag || working ? BAG : null;
+        return adding.isOpen() || choosing.isOpen() || picking.isOpen() ? new Area(90, 98, AddWrights.W, AddWrights.H) : bag || working ? BAG : null;
     }
 
     private boolean covered(double x, double y) {
@@ -181,6 +181,8 @@ final class PersonalView extends PortPicks {
             MenuParts over = new MenuParts();
             if (adding.isOpen()) {
                 adding.parts(over, cover.x(), cover.y(), port.stock(), port.room());
+            } else if (choosing.isOpen()) {
+                choosing.parts(over, cover.x(), cover.y(), does.wrights(), port.stock(), port.room(), does::put, this::several);
             } else if (picking.isOpen()) {
                 picking.parts(over, cover.x(), cover.y(), wright, does);
             } else if (working) {

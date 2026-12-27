@@ -353,6 +353,29 @@ public final class WrightsGameTestsSpectator {
     }
 
     @GameTest(template = "test_empty")
+    public static void aSpectatorPutsNoWrightInAPort(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SPECTATOR, GameType.SURVIVAL)) {
+            helper.setBlock(AT, Blocks.AIR);
+            WrightportBlockEntity port = port(helper);
+            port.setSwarm(com.wrights.drone.Swarm.EMPTY);
+            Guest guest = Guest.join(helper, mode);
+            boolean may = mode == GameType.SURVIVAL;
+            try {
+                ServerPlayer player = guest.player();
+                port.assignOwner(player.getUUID(), "Guest");
+                ItemStack wright = com.wrights.item.WrightItem.tierStack(3);
+                player.getInventory().setItem(20, wright.copy());
+                guest.send(new UpgradePayloads.WrightPut(CraftDeliveries.Hangar.placed(player.getUUID(), helper.getLevel().dimension(), helper.absolutePos(AT)), wright.copy()));
+                helper.assertTrue(port.swarm().units().size() == (may ? 1 : 0) && player.getInventory().getItem(20).isEmpty() == may,
+                        mode + ": " + port.swarm().units().size() + " in the port, in the bag " + player.getInventory().getItem(20));
+            } finally {
+                guest.leave();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
     public static void aSpectatorCopiesAndSavesNothing(GameTestHelper helper) {
         helper.setBlock(AT, Blocks.STONE);
         BlockPos at = helper.absolutePos(AT);

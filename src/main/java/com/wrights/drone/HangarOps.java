@@ -267,7 +267,8 @@ public final class HangarOps {
         return next;
     }
 
-    private static int addRoom(ServerPlayer player, UUID owner, Swarm swarm) {
+    /** How many wrights that port can take now. Tells the player when it is none. */
+    static int addRoom(ServerPlayer player, UUID owner, Swarm swarm) {
         int portRoom = swarm.room();
         if (portRoom <= 0) {
             Messages.actionBar(player, "message.wrights.drone_full", swarm.slots());
