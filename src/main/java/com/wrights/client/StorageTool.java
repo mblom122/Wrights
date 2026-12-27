@@ -449,7 +449,7 @@ public final class StorageTool {
      */
     @Nullable
     static BlockPos shiftAim(Minecraft minecraft) {
-        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || !minecraft.player.isShiftKeyDown()
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null || !WrightsInput.shiftHeld(minecraft)
                 || net.minecraft.client.gui.screens.Screen.hasControlDown() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)
                 || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK || otherToolPicks()) {
             return null;

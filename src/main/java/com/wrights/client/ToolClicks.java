@@ -65,6 +65,17 @@ final class ToolClicks {
     }
 
     /**
+     * Whether a click, scroll or pick comes with Shift. The player crouches only later in the tick, after the clicks have
+     * been taken, so a click right behind the key would go to the tool or the world.
+     *
+     * @param key whether the key is down
+     * @param crouches whether the player crouched in the last tick
+     */
+    static boolean shift(boolean key, boolean crouches) {
+        return key || crouches;
+    }
+
+    /**
      * Whether a click opens the tool menu instead of being the tool's or the world's. It does before the menu has come up
      * by itself, so that a fast click and a slow one mean the same. Ctrl + Shift + right-click is the tool's page.
      *

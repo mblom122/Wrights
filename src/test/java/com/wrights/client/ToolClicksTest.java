@@ -47,6 +47,16 @@ class ToolClicksTest {
         assertEquals("hud.wrights.back_beam", Back.BEAM.key());
     }
 
+    /** Shift and a click almost at once: the key is down, and the player does not crouch yet. */
+    @Test
+    void aClickRightBehindShiftComesWithShift() {
+        assertTrue(ToolClicks.shift(true, false));
+        assertTrue(ToolClicks.shift(true, true));
+        assertTrue(ToolClicks.shift(false, true));
+        assertFalse(ToolClicks.shift(false, false));
+        assertTrue(ToolClicks.opensMenu(true, ToolClicks.shift(true, false), false, true), "The block must not be hit");
+    }
+
     /** However fast it comes, a click with Shift held is the menu's, and never one of the tool or the world. */
     @Test
     void aClickWithShiftOpensTheMenu() {

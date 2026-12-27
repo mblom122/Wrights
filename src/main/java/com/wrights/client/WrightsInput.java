@@ -337,7 +337,7 @@ public final class WrightsInput {
      * switches to the marked one. The press is taken before the game or another tool of the controller sees it.
      */
     private static void takeRecentKey(Minecraft minecraft) {
-        if (minecraft.player == null || minecraft.screen != null || !minecraft.player.isShiftKeyDown() || !minecraft.player.isAlive()
+        if (minecraft.player == null || minecraft.screen != null || !shiftHeld(minecraft) || !minecraft.player.isAlive()
                 || minecraft.player.isSpectator() || !com.wrights.item.ControllerItem.isHeld(minecraft.player)) {
             while (LAST_TOOL.consumeClick()) {
                 // It means nothing without Shift and the controller.
@@ -418,7 +418,7 @@ public final class WrightsInput {
         Minecraft game = Minecraft.getInstance();
         boolean control = controlHeld();
         if (!HOLD_MENU.isOpen() && game.screen == null && game.player != null && com.wrights.item.ControllerItem.isHeld(game.player)
-                && ToolClicks.opensMenu(event.isAttack(), game.player.isShiftKeyDown(), control, ControllerAim.shiftOpensMenu(overBlockOfItsOwn(game), ControllerAim.choosing(), control))) {
+                && ToolClicks.opensMenu(event.isAttack(), shiftHeld(game), control, ControllerAim.shiftOpensMenu(overBlockOfItsOwn(game), ControllerAim.choosing(), control))) {
             // Before the menu came up by itself: a fast click and a slow one mean the same.
             openHoldMenu(game, control);
             (event.isAttack() ? ATTACK_PRESS : USE_PRESS).menuOpened(false);
@@ -991,6 +991,11 @@ public final class WrightsInput {
             pickMaterialBlock(minecraft.player, false);
         }
     }
+    /** Shift is held, also in the tick it goes down in. */
+    static boolean shiftHeld(Minecraft minecraft) {
+        return minecraft.player != null && ToolClicks.shift(minecraft.options.keyShift.isDown(), minecraft.player.isShiftKeyDown());
+    }
+
     private static boolean controlHeld() {
         Minecraft minecraft = Minecraft.getInstance();
         return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
@@ -1220,7 +1225,7 @@ public final class WrightsInput {
         if (event.getScrollDeltaY() == 0.0D) {
             return;
         }
-        boolean shift = minecraft.player.isShiftKeyDown();
+        boolean shift = shiftHeld(minecraft);
         boolean control = InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_CONTROL)
                 || InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_RIGHT_CONTROL);
         if (shift && HOLD_MENU.isOpen() && RECENT.marked() != null) {

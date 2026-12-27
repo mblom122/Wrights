@@ -25,7 +25,6 @@ import com.wrights.client.DevShotSteps.Step;
 final class DevShotStepsControls {
     private static final int EVERY = 14;
     private static int before;
-    private static String tool = "";
 
     /** @param right whether it went as it should, looked at after the picture */
     private record Move(String name, Runnable act, BooleanSupplier right) {
@@ -66,10 +65,8 @@ final class DevShotStepsControls {
             click(0);
         }, () -> game.screen instanceof ShapeTweakScreen));
         moves.add(closed());
-        moves.add(new Move("the tools again", () -> {
-            shift(true);
-            WrightsInput.HOLD_MENU.openTop();
-        }, WrightsInput.HOLD_MENU::isOpen));
+        moves.add(new Move("shift once more", () -> shift(true), WrightsInput.HOLD_MENU::isOpen));
+        moves.add(new Move("the tools again", WrightsInput.HOLD_MENU::openTop, () -> WrightsInput.HOLD_MENU.level() == 0));
         moves.add(new Move("build", () -> {
             DevShotStepsChests.pick("build");
             click(0);
@@ -89,22 +86,49 @@ final class DevShotStepsControls {
         moves.add(new Move("the wheel at a tool without settings", () -> {
             shift(true);
             click(2);
-        }, () -> WrightsInput.RECENT.marked() != null));
-        moves.add(new Move("scrolled on in it", () -> scroll(-1), () -> (tool = String.valueOf(WrightsInput.RECENT.marked())).length() > 0));
+        }, () -> marked("dig/quarry")));
+        moves.add(new Move("scrolled on in it", () -> scroll(-1), () -> marked("storage/dump")));
         moves.add(new Move("one click there takes it and closes", () -> click(0),
-                () -> tool.equals(HoldMenuTree.used()) && (WrightsInput.hasSettings(tool) ? game.screen != null : game.screen == null && !WrightsInput.HOLD_MENU.isOpen())));
+                () -> "storage/dump".equals(HoldMenuTree.used()) && game.screen == null && !WrightsInput.HOLD_MENU.isOpen()));
         moves.add(closed());
         moves.add(new Move("the wheel, and shift let go", () -> {
             shift(true);
             click(2);
-        }, () -> (tool = String.valueOf(WrightsInput.RECENT.marked())).length() > 0));
-        moves.add(new Move("switches to it", () -> shift(false), () -> tool.equals(HoldMenuTree.used()) && game.screen == null));
+        }, () -> marked("build/shape/dome")));
+        moves.add(new Move("switches to it", () -> shift(false), () -> "build/shape/dome".equals(HoldMenuTree.used()) && game.screen == null));
+        // Dome is in use now, and a middle-click without Shift would pick the block looked at as its material.
+        moves.add(new Move("shift and middle-click in one tick, with a shape", () -> {
+            before = WrightsClientConfig.shapeMaterials().hashCode();
+            shift(true);
+            click(2);
+        }, () -> marked("storage/dump") && before == WrightsClientConfig.shapeMaterials().hashCode()));
+        moves.add(closed());
+        moves.add(new Move("shift and scroll in one tick", () -> {
+            before = game.player.getInventory().selected;
+            shift(true);
+            scroll(-1);
+        }, () -> WrightsInput.HOLD_MENU.isOpen() && game.player.getInventory().selected == before));
+        moves.add(closed());
+        moves.add(new Move("shift and left-click in one tick", () -> {
+            shift(true);
+            click(0);
+        }, () -> game.screen != null || WrightsInput.HOLD_MENU.isOpen()));
+        moves.add(closed());
         return moves;
+    }
+
+    private static boolean marked(String path) {
+        return WrightsInput.HOLD_MENU.isOpen() && path.equals(WrightsInput.RECENT.marked());
     }
 
     private static List<Move> storage() {
         Minecraft game = Minecraft.getInstance();
         List<Move> moves = new ArrayList<>();
+        moves.add(new Move("past a shape and on to storage", () -> {
+            HoldMenuTree.choose("jobs");
+            HoldMenuTree.choose("build/shape/dome");
+            HoldMenuTree.choose("storage/request");
+        }, StorageTool::active));
         moves.add(new Move("storage, looking in the air", () -> {
             HoldMenuTree.choose("storage/dump");
             game.player.setXRot(-80);
