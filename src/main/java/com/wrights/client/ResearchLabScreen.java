@@ -47,6 +47,8 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     private static final float OVER_CARD = 70;
     private static final int FRESH_MILLIS = 6000;
     private static final int DOUBLE_CLICK = 300;
+    /** Ticks a project must wait for samples before their page opens. A lab that has some needs a tick or two to start. */
+    private static final int SAMPLES_AFTER = 10;
     private static final int TIP_W = 200;
 
     private static final List<Branch> BRANCHES = ResearchNode.slices();
@@ -64,6 +66,10 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
     /** The project the sample panel last opened itself for, so it does not come back after the player closed it. */
     @Nullable
     private ResearchNode askedFor;
+    /** The project that waits for samples now, and for how many ticks it has. */
+    @Nullable
+    private ResearchNode waitsFor;
+    private int waited;
     /** The queue place whose buttons are out, or -1. */
     private int moving = -1;
     /** The list of the whole queue, and how many of its rows are scrolled past. */
@@ -154,12 +160,17 @@ public class ResearchLabScreen extends PixelContainerScreen<ResearchLabMenu> imp
         knownAge = rules.reach();
 
         if (rules.mine() && rules.waits() == Wait.SAMPLES) {
-            if (askedFor != rules.target() && !agesOpen) {
+            if (waitsFor != rules.target()) {
+                waitsFor = rules.target();
+                waited = 0;
+            }
+            if (++waited > SAMPLES_AFTER && askedFor != rules.target() && !agesOpen) {
                 askedFor = rules.target();
                 showSamples(true);
             }
         } else {
             askedFor = null;
+            waitsFor = null;
         }
     }
 
