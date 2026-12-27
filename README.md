@@ -48,7 +48,7 @@ With the controller in hand, hold **Shift** for the tool menu. It opens on the t
 
 **Swap** replaces selected blocks. With Void off, the wrights return the harvested drops. Undo in Survival needs the original block item, which can differ from the drops. For example, if stone dropped cobblestone, supply stone to undo the swap. Restock missing blocks and retry Undo. With Void on, the original gives no drops and can be restored without spending another block.
 
-Wrights fly to their work and home again. **Wormhole** research (Vector age) opens a portal above every placed Wrightport, and one behind you when you wear a Personal Wrightport. Wrights of all tiers use it both ways, and it is quicker than flying. **Apex Wormhole** comes last and is for Apex wrights only: an Apex opens its own small portals wherever it is, for every way longer than 28 blocks (`apexWormholeBlocks`).
+Wrights fly to their work and home again. **Wormhole** research (Vector age) opens a portal above every placed Wrightport, and one behind you when you wear a Personal Wrightport. Wrights of all tiers use it both ways, and it is quicker than flying. On a long way between two places they also go in at one of your Wrightports and out at another, placed or worn, when that is clearly quicker. **Apex Wormhole** comes last and is for Apex wrights only: an Apex opens its own small portals wherever it is, for every way longer than 28 blocks (`apexWormholeBlocks`).
 
 When a job runs out of blocks or energy, its crew flies home. The job waits for supplies and resumes automatically.
 

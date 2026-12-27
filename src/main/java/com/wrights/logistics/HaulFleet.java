@@ -26,7 +26,6 @@ import com.wrights.drone.Swarm;
 import com.wrights.drone.WrightHomes;
 import com.wrights.drone.WrightLedger;
 import com.wrights.drone.WrightTier;
-import com.wrights.drone.Wormholes;
 import com.wrights.entity.DroneEntity;
 import com.wrights.entity.ModEntities;
 
@@ -45,10 +44,6 @@ public final class HaulFleet {
     /** How close to the spot above a chest counts as being there. */
     private static final double ARRIVE_SQR = 0.36D;
     private static final double HOVER = 1.15D;
-    /** Farther than the chests of one port stand from each other. With the Wormhole research a wright goes that far through portals, as between its port and a chest. */
-    private static final double FAR_SQR = 160.0D * 160.0D;
-    /** So many blocks ahead must be awake for a wright to fly on: it would stand still where nothing moves. */
-    private static final double AHEAD = 16.0D;
 
     /** Wrights sent straight on to a next load this tick. No more of them a tick than the planner starts hauls. */
     private static int chained;
@@ -131,13 +126,6 @@ public final class HaulFleet {
         Vec3 above = Vec3.atCenterOf(chest.pos()).add(0.0D, HOVER, 0.0D);
         double distance = drone.distanceToSqr(above);
         if (distance > ARRIVE_SQR) {
-            if (drone.slip(above)) {
-                return;
-            }
-            if (far(level, drone.position(), above, distance) && Wormholes.ports(level, port.owner())) {
-                drone.hop(above);
-                return;
-            }
             double step = WrightTier.flyClose(drone.rotor());
             drone.travel(above, distance > 64.0D ? step * 2.1D : step);
             return;
@@ -171,15 +159,6 @@ public final class HaulFleet {
             return false;
         }
         return waits;
-    }
-
-    /** Whether the way to there is too long to fly, or goes through chunks where nothing moves. */
-    private static boolean far(ServerLevel level, Vec3 from, Vec3 to, double distanceSqr) {
-        if (!level.isPositionEntityTicking(BlockPos.containing(to)) || !level.isPositionEntityTicking(BlockPos.containing(from))) {
-            return false;
-        }
-        Vec3 ahead = distanceSqr <= AHEAD * AHEAD ? to : from.add(to.subtract(from).normalize().scale(AHEAD));
-        return distanceSqr > FAR_SQR || !level.isPositionEntityTicking(BlockPos.containing(ahead));
     }
 
     /** Ends a haul whose port is not loaded, without waking it: what the wright carries is laid with what waits at the port. */

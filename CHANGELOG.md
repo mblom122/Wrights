@@ -31,6 +31,8 @@
   - **Apex Wormhole** (Apex age) is the last upgrade for wrights. It needs Wormhole, all four Apex parts and Apex Head Boost at 3/11. An Apex then opens its own small portals, wherever it is: between places of work, to chests and to its next job.
   - **Wormhole** works from the Personal Wrightport too, for wrights of every tier. They come out of the port on your back and go into a small portal behind you, and come home the same way. It moves with you and is never in front of your eyes.
   - **A portal trip is now always quicker than flying.** It takes half a second to work and under a second home, however far it is, and a little longer with the Personal Wrightport. It costs the same power as flying.
+  - **Wormhole** also takes wrights of every tier from one of your Wrightports to another. On a long way between two places of work or two chests, a wright flies to the nearest port, goes in through its portal, and comes out at the port nearest to where it is going. The Personal Wrightport you wear counts too. It does so only when that is clearly quicker than flying straight.
+  - Wrights no longer open a portal beside a chest or a place of work to get to the next one. Only an Apex with **Apex Wormhole** does that. The others go by your Wrightports, or fly.
   - An Apex uses its own portals for ways longer than 28 blocks. On shorter ones flying is as quick or quicker. Change it with `apexWormholeBlocks` in the server config.
 - **Tidy your inventory with the Personal Wrightport.** Press **Tidy** in its window to keep your inventory, your hotbar or both in order together with your storage.
   - Each slot is Free, Locked or Keep. Things in a Free slot go to your storage. A Locked slot is never touched. A Keep slot holds the amount of one item that you choose: too many are sent away, and missing ones are fetched.
@@ -163,7 +165,7 @@
   - A port with a bound chest still uses only that chest, and its wrights carry nothing between the others. One of Wrights' own chests, or a chest you have tagged, stays there for the other ports. An ordinary chest that is only bound to a port is that port's alone.
   - Only your own ports and chests are shared, and only within one world. Turn off Works with other ports to keep a port's chests to itself.
   - When the only chest that has an item, or room for it, is not loaded, the waiting chest or job says so.
-  - Between chests that are too far apart to fly, a wright goes through a portal.
+  - Between chests that are far apart, a wright goes by the portals of your Wrightports when you have the Wormhole research.
   - If a port is not loaded, a haul from it ends after `haulTripSeconds`, and what the wright carried waits at the port.
   - Network version 33: the server and every player need this version.
 - Two wrights no longer plan for the same empty slot in a chest with different items.

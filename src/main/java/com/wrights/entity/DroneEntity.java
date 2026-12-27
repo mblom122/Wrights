@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import com.wrights.WrightsConfig;
 import com.wrights.block.WrightportBlock;
 import com.wrights.block.WrightportBlockEntity;
+import com.wrights.drone.PortHops;
 import com.wrights.drone.PortalTrip;
 import com.wrights.drone.Wormholes;
 import com.wrights.drone.WrightHomes;
@@ -137,6 +138,15 @@ public class DroneEntity extends Entity {
     /** Whose wright it is, while it is out for work. That player's research says how it travels. */
     @Nullable
     private UUID worksFor;
+    /** The place it last chose a way to, and the two ports it goes by to there, or null when it flies. Chosen again after a save. */
+    @Nullable
+    private Vec3 goal;
+    @Nullable
+    private PortHops.Way way;
+    /** Ticks since it chose, ticks it may take to the first port, and ticks until its turn at the portal there, -1 before it has one. */
+    private int choseAgo;
+    private int wayLeft;
+    private int turn = -1;
     /** On a long way: it keeps above the land. Until it is there. */
     private boolean cruises;
     /** Where it comes to while it rises out of a placed port. */
@@ -236,6 +246,7 @@ public class DroneEntity extends Entity {
      */
     public void continueTo(UUID jobId) {
         setReturning(false);
+        forgetWay();
         this.trip.again();
         syncStage();
         this.returnTicks = 0;
@@ -362,13 +373,13 @@ public class DroneEntity extends Entity {
     }
 
     /**
-     * One step of the way to there: through a wormhole of its own, past land that is not loaded, or flying. Called again each tick
+     * One step of the way to there: through a wormhole of its own, by way of two ports, past land that is not loaded, or flying. Called again each tick
      * until it is there, but not while it is {@link #launching}.
      *
      * @param step how far it flies in this tick
      */
     public void travel(Vec3 target, double step) {
-        if (this.level() instanceof ServerLevel server && !slip(target) && !pass(server, target, step)) {
+        if (this.level() instanceof ServerLevel server && !slip(target) && !cross(server, target) && !pass(server, target, step)) {
             fly(server, target, step);
         }
     }
@@ -384,6 +395,99 @@ public class DroneEntity extends Entity {
         this.trip.slip(this.blockPosition(), target);
         syncStage();
         return true;
+    }
+
+    /** A place so near the last one is on the same way, and it does not choose again sooner than after so many ticks. */
+    private static final double SAME_GOAL_SQR = 16.0D;
+    private static final int CHOOSE_TICKS = 10;
+    /** So near a player's back it goes into the portal there. The player may be walking. */
+    private static final double AT_PACK = 1.0D;
+
+    private void forgetWay() {
+        this.goal = null;
+        this.way = null;
+        this.turn = -1;
+    }
+
+    /**
+     * By way of two ports of its player, when that is clearly quicker: to the first one, in through its portal and out of that of the
+     * second. It chooses once for each place it goes to. Whether that was its step in this tick.
+     */
+    private boolean cross(ServerLevel server, Vec3 target) {
+        if (returning() || this.launchTicks > 0 || this.trip.leaving()) {
+            return false;
+        }
+        UUID player = worksFor();
+        if (this.goal == null || this.goal.distanceToSqr(target) > SAME_GOAL_SQR && this.choseAgo >= CHOOSE_TICKS) {
+            this.goal = target;
+            this.choseAgo = 0;
+            this.turn = -1;
+            this.way = PortHops.choose(server, player, this.position(), target, rotor());
+            if (this.way != null) {
+                Vec3 first = this.way.in().spot(server, player);
+                this.wayLeft = 40 + 2 * PortalTrip.flown(first == null ? 0.0D : first.distanceTo(this.position()), rotor());
+                this.cruises = true;
+            }
+        }
+        if (this.way == null) {
+            return false;
+        }
+        Vec3 in = this.way.in().spot(server, player);
+        if (in == null || --this.wayLeft < 0) {
+            // The port is gone, or its player is too quick.
+            this.way = null;
+            return false;
+        }
+        double distance = this.position().distanceTo(in);
+        if (distance > (this.way.in().worn() ? AT_PACK : 1.0E-3D) && this.turn < 0) {
+            double step = com.wrights.drone.WrightTier.flyClose(rotor()) * (distance > NEAR ? 2.1D : 1.0D);
+            if (!pass(server, in, step)) {
+                fly(server, in, step);
+            }
+            return true;
+        }
+        if (this.turn < 0) {
+            this.turn = PortalTrip.turn(this.way.in().key(server, player), server.getGameTime());
+        }
+        if (this.turn > 0) {
+            this.turn--;
+            moveToward(in, AT_PACK);
+            return true;
+        }
+        PortHops.Way now = this.way;
+        this.way = null;
+        this.turn = -1;
+        // Things may have changed on the way to here, and one end or both may be a player who walks.
+        if (!now.open(server, player) || !now.quicker(server, player, this.position(), target, rotor())) {
+            return false;
+        }
+        this.cruises = true;
+        this.trip.cross(this.blockPosition(), now.out().spot(server, player), now.in().worn(), now.out().worn());
+        portSound(server, now.in().worn(), true);
+        stayBehind(server, wearer(server));
+        syncStage();
+        return true;
+    }
+
+    /** Out of the portal of the other port. When that is not there any more, out of the first one again. */
+    private void crossOver(ServerLevel server) {
+        PortHops.End out = this.trip.toPack() ? PortHops.WORN : PortHops.under(this.trip.far());
+        Vec3 at = out.open(server, worksFor()) ? out.spot(server, worksFor()) : null;
+        if (at == null) {
+            this.trip.back();
+            return;
+        }
+        placeAt(at, this.getYRot());
+        this.trip.moved(PortalTrip.turn(out.key(server, worksFor()), server.getGameTime()));
+    }
+
+    /** The sounds of leaving a port and coming home, at a port it only passes. */
+    private void portSound(ServerLevel server, boolean worn, boolean in) {
+        if (!worn) {
+            WrightSounds.port(server, this.blockPosition().below(), in ? ModSounds.WRIGHTPORT_DOCK.get() : ModSounds.WRIGHTPORT_LAUNCH.get());
+        } else if (wearer(server) instanceof ServerPlayer player) {
+            WrightSounds.pack(player, in ? ModSounds.WRIGHT_DOCK.get() : ModSounds.WRIGHT_TAKEOFF.get());
+        }
     }
 
     @Nullable
@@ -415,11 +519,7 @@ public class DroneEntity extends Entity {
                 Vec3 there = at >= distance ? target : from.add(way.scale(at));
                 if (server.isPositionEntityTicking(BlockPos.containing(there))) {
                     int ticks = PortalTrip.flight(from.distanceTo(there), rotor());
-                    if (Wormholes.ports(server, worksFor())) {
-                        this.trip.hop(this.blockPosition(), there, ticks);
-                    } else {
-                        this.trip.skip(this.blockPosition(), there, ticks);
-                    }
+                    this.trip.skip(this.blockPosition(), there, ticks);
                     syncStage();
                     return true;
                 }
@@ -478,12 +578,6 @@ public class DroneEntity extends Entity {
         int atZ = Mth.floor(z);
         var chunk = server.getChunkSource().getChunkNow(atX >> 4, atZ >> 4);
         return chunk == null ? Double.NEGATIVE_INFINITY : chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, atX, atZ) + 1.0D;
-    }
-
-    /** Goes through a portal where it is and out of another one at {@code work}, which is too far away to fly to. */
-    public void hop(Vec3 work) {
-        this.trip.hop(this.blockPosition(), work, PortalTrip.flight(this.position().distanceTo(work), rotor()));
-        syncStage();
     }
 
     /** Tells a wright that is still {@link #launching} where its work is now, so that it does not come out where others have finished. */
@@ -665,6 +759,7 @@ public class DroneEntity extends Entity {
     /** Returns to the personal port (behind the player), or to a placed wrightport: through the portals with the research, else flying. */
     public void flyHome(ServerPlayer player, int slot, int count, @Nullable BlockPos port) {
         setReturning(true);
+        forgetWay();
         this.returnTicks = 0;
         this.dockPhase = 0;
         this.dockSettleTicks = 0;
@@ -1087,6 +1182,7 @@ public class DroneEntity extends Entity {
         if (this.unitId != null) {
             com.wrights.job.WrightFlights.noteFlyer(this.unitId, this);
         }
+        this.choseAgo++;
         if (carrying()) {
             if (!com.wrights.drone.carry.CarryFollow.keeps(this)) {
                 this.discard();
@@ -1188,7 +1284,7 @@ public class DroneEntity extends Entity {
         }
     }
 
-    /** On its way through a portal to a place of work, or past land that sleeps. */
+    /** On its way through a portal to a place of work or to another port, or past land that sleeps. */
     private void travelOut(ServerLevel level) {
         Vec3 far = this.trip.far();
         switch (this.trip.tick()) {
@@ -1200,7 +1296,9 @@ public class DroneEntity extends Entity {
                 }
             }
             case MOVE -> {
-                if (level.isPositionEntityTicking(BlockPos.containing(far))) {
+                if (this.trip.crosses()) {
+                    crossOver(level);
+                } else if (level.isPositionEntityTicking(BlockPos.containing(far))) {
                     // Beside it, where it is free now. With no free block left it is just there.
                     Vec3 out = this.trip.slips() ? Wormholes.beside(level, this.position(), far) : far;
                     placeAt(out == null ? far : out, this.getYRot());
@@ -1211,7 +1309,12 @@ public class DroneEntity extends Entity {
                     this.trip.hold();
                 }
             }
-            case EMERGE -> this.trip.emerge();
+            case EMERGE -> {
+                if (this.trip.crosses()) {
+                    portSound(level, this.trip.toPack(), false);
+                }
+                this.trip.emerge();
+            }
             default -> {
             }
         }
