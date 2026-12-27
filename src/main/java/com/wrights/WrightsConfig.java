@@ -724,7 +724,8 @@ public final class WrightsConfig {
      * A beam is limited to the line length (3 above Basic). A plate uses the tier's full actions/tick.
      */
     public static int placeAoeCapacity(int sizeX, int sizeY, int sizeZ, int fabricator) {
-        int burst = Math.max(1, WrightTier.actionsPerTick(fabricator));
+        // The corners an Apex learns to take leave this as it is.
+        int burst = Math.min(WrightTier.actionsPerTick(fabricator), WrightTier.operationReachCells(fabricator));
         int sx = Math.max(1, sizeX);
         int sy = Math.max(1, sizeY);
         int sz = Math.max(1, sizeZ);

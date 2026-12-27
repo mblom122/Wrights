@@ -27,9 +27,17 @@ public final class DigStops {
     private static final int ROUNDS = 3;
     /**
      * How much it is worth that a full cube of 3 x 3 x 3 lies against what is done already and leaves an even face behind. Such
-     * cubes can fill a box with nothing left over, which the smaller reaches cannot, so only a wright with that reach looks for it.
+     * cubes can fill a box with nothing left over, which a wright without corners cannot. The fewer corners it takes the less
+     * even its faces are, so it counts for little until it has nearly all.
      */
-    private static final double EVEN = 0.6;
+    private static final double EVEN = 1.15;
+    /** The corners of a 3 x 3 x 3. */
+    public static final int CORNERS = 8;
+    /**
+     * Which corners go first when nothing else tells them apart, by where the stop lies. Eight stops side by side share the blocks round
+     * the point where they meet, and with this order they leave the same few of those points whole and clear the others.
+     */
+    private static final int[] TURN = {0, 7, 5, 2, 3, 4, 6, 1};
 
     private DigStops() {
     }
@@ -42,6 +50,24 @@ public final class DigStops {
     public static final class Field {
         private final int[] ticks = new int[SIDE * SIDE * SIDE];
         private final boolean[] own = new boolean[SIDE * SIDE * SIDE];
+        private final int x;
+        private final int y;
+        private final int z;
+
+        public Field() {
+            this(0, 0, 0);
+        }
+
+        /** Where the block it was sent to lies in the job. */
+        public Field(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        private boolean isOpen(int x, int y, int z) {
+            return Math.abs(x) <= EDGE && Math.abs(y) <= EDGE && Math.abs(z) <= EDGE && ticks[at(x, y, z)] > 0;
+        }
 
         private static int at(int x, int y, int z) {
             return ((y + EDGE) * SIDE + x + EDGE) * SIDE + z + EDGE;
@@ -55,19 +81,21 @@ public final class DigStops {
     }
 
     /**
-     * @param reach  squared reach of the build head
-     * @param atOnce how many blocks it works on at a time
+     * @param reach   squared reach of the build head, 2 at most
+     * @param corners how many of the eight corners of the 3 x 3 x 3 it takes as well
+     * @param atOnce  how many blocks it works on at a time
      * @param away   how many blocks it is to a stop, or -1 when it cannot hang there
      * @param flight how many ticks it takes to fly that many blocks
      * @return the best stop that takes at least one block of its own share, or null when there is none. Of equal ones the highest, for digging
      */
-    public static Step best(Field field, int reach, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight) {
-        return best(field, reach, atOnce, away, flight, false);
+    public static Step best(Field field, int reach, int corners, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight) {
+        return best(field, reach, corners, atOnce, away, flight, false);
     }
 
     /** @param up of equal ones the lowest, for building */
-    public static Step best(Field field, int reach, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight, boolean up) {
-        int full = reach <= 0 ? 1 : reach == 1 ? 7 : reach == 2 ? 19 : 27;
+    public static Step best(Field field, int reach, int corners, int atOnce, ToDoubleFunction<Step> away, DoubleUnaryOperator flight, boolean up) {
+        int full = (reach <= 0 ? 1 : reach == 1 ? 7 : 19) + corners;
+        double even = EVEN * Math.pow((double) corners / CORNERS, 3);
         int round = Math.max(atOnce, Math.ceilDiv(full, ROUNDS));
         Step best = null;
         double bestRate = 0;
@@ -76,13 +104,14 @@ public final class DigStops {
             for (int x = -RADIUS; x <= RADIUS; x++) {
                 for (int z = -RADIUS; z <= RADIUS; z++) {
                     int count = 0;
+                    int more = corners;
                     int ticks = 0;
                     boolean own = false;
                     for (int dy = -1; dy <= 1; dy++) {
                         for (int dx = -1; dx <= 1; dx++) {
                             for (int dz = -1; dz <= 1; dz++) {
                                 int cell = Field.at(x + dx, y + dy, z + dz);
-                                if (field.ticks[cell] == 0 || dx * dx + dy * dy + dz * dz > reach) {
+                                if (field.ticks[cell] == 0 || dx * dx + dy * dy + dz * dz > reach && (dx * dy * dz == 0 || more-- <= 0)) {
                                     continue;
                                 }
                                 count++;
@@ -100,8 +129,8 @@ public final class DigStops {
                         continue;
                     }
                     double rate = count / (time(count, ticks, round) + flight.applyAsDouble(far)) / (1 + FURTHER * Math.max(0, far - NEAR));
-                    if (reach > 2) {
-                        rate *= 1 + EVEN * even(field, x, y, z) / 54;
+                    if (corners > 0) {
+                        rate *= 1 + even * even(field, x, y, z) / 54;
                     }
                     if (rate > bestRate + 1e-9 || rate > bestRate - 1e-9 && count > bestCount) {
                         best = step;
@@ -112,6 +141,61 @@ public final class DigStops {
             }
         }
         return best;
+    }
+
+    /** The place of a corner in what {@link #corners} answers. */
+    public static int corner(int dx, int dy, int dz) {
+        return 1 << (dx > 0 ? 4 : 0) + (dy > 0 ? 2 : 0) + (dz > 0 ? 1 : 0);
+    }
+
+    /**
+     * The corners a wright takes at that stop, no more than {@code corners}. First those that would be left with the fewest
+     * others round them, since each of them could cost a stop of its own.
+     */
+    public static int corners(Field field, Step stop, int corners) {
+        if (corners <= 0 || corners >= CORNERS) {
+            return corners <= 0 ? 0 : (1 << CORNERS) - 1;
+        }
+        int taken = 0;
+        for (int n = 0; n < corners; n++) {
+            int best = 0;
+            int least = Integer.MAX_VALUE;
+            for (int dx = -1; dx <= 1; dx += 2) {
+                for (int dy = -1; dy <= 1; dy += 2) {
+                    for (int dz = -1; dz <= 1; dz += 2) {
+                        int corner = corner(dx, dy, dz);
+                        int turn = TURN[4 * side(field.x + stop.x, dx) + 2 * side(field.y + stop.y, dy) + side(field.z + stop.z, dz)];
+                        int order = turn + TURN.length * left(field, stop, dx, dy, dz);
+                        if ((taken & corner) == 0 && order < least) {
+                            best = corner;
+                            least = order;
+                        }
+                    }
+                }
+            }
+            taken |= best;
+        }
+        return taken;
+    }
+
+    /** Whether the point where that corner meets the next stops, three blocks on, is an even or an odd one. */
+    private static int side(int stop, int corner) {
+        return Math.floorMod(Math.floorDiv(stop, 3) + (corner + 1) / 2, 2);
+    }
+
+    /** How many open blocks touch that corner on the sides away from the stop. A corner with nothing to do comes last: it may have later. */
+    private static int left(Field field, Step stop, int dx, int dy, int dz) {
+        int x = stop.x + dx;
+        int y = stop.y + dy;
+        int z = stop.z + dz;
+        if (!field.isOpen(x, y, z)) {
+            return CORNERS;
+        }
+        int left = -1;
+        for (int n = 0; n < CORNERS; n++) {
+            left += field.isOpen(x + (n >> 2) * dx, y + (n >> 1 & 1) * dy, z + (n & 1) * dz) ? 1 : 0;
+        }
+        return left;
     }
 
     /** The sides of the blocks it takes that face out of the cube: one more for each against something done, one less for each against a block that is left. */

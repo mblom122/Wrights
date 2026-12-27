@@ -137,8 +137,13 @@ public final class Research {
         if (node.done(mask)) {
             return work ? Component.translatable(node.textKey(), WrightTier.actions(node.tier(), level)) : Component.translatable(node.textKey());
         }
-        MutableComponent about = work ? Component.translatable(node.nameKey() + ".next", WrightTier.actions(node.tier(), level), WrightTier.actions(node.tier(), level - 1))
+        int atOnce = WrightTier.actions(node.tier(), level);
+        int corners = work ? WrightTier.corners(node.tier(), atOnce) : 0;
+        MutableComponent about = work ? Component.translatable(node.nameKey() + ".next", atOnce, WrightTier.actions(node.tier(), level - 1))
                 : Component.translatable(node.textKey(level));
+        if (corners > 0) {
+            about.append(" ").append(Component.translatable("research.wrights.work_apex.corners", corners));
+        }
         for (ResearchNode need : node.needs()) {
             if (node.needsFrom(need) > level && !node.met(need, mask)) {
                 about.append(" ").append(Component.translatable("research.wrights.level_needs", node.needsFrom(need), node.levels(), name(need, node.needsLevel(need))));

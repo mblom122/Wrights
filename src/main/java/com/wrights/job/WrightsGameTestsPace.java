@@ -270,7 +270,12 @@ public final class WrightsGameTestsPace {
 
     /** Like {@link #oneByOne}, for an Apex with all research: in some tick it does a whole 3 x 3 x 3. */
     private static void wholeCubes(GameTestHelper helper, int floor, Work work, boolean undo) {
-        var site = new Site(helper, floor, WrightTier.APEX, WrightTier.actionLevels(WrightTier.APEX), 1, 9, 6, 9).start(work, Blocks.STONE);
+        cubes(helper, floor, work, undo, WrightTier.actionLevels(WrightTier.APEX), 27);
+    }
+
+    /** @param most what an Apex with that many levels does in its best tick, all from one stop */
+    private static void cubes(GameTestHelper helper, int floor, Work work, boolean undo, int levels, int most) {
+        var site = new Site(helper, floor, WrightTier.APEX, levels, 1, 9, 6, 9).start(work, Blocks.STONE);
         int[] was = {site.standing(), 0};
         boolean[] undone = {!undo};
         helper.onEachTick(() -> {
@@ -279,7 +284,7 @@ public final class WrightsGameTestsPace {
             was[1] = Math.max(was[1], Math.abs(now - was[0]));
             was[0] = now;
             if (done) {
-                helper.assertTrue(was[1] == 27, (undone[0] && undo ? "Undo: " : "") + "The most in one tick is " + was[1]);
+                helper.assertTrue(was[1] == most, (undone[0] && undo ? "Undo: " : "") + "The most in one tick is " + was[1]);
                 helper.assertTrue(now == (work.digs() || undone[0] && undo ? 0 : 9 * 6 * 9), now + " blocks stand");
                 if (undone[0]) {
                     helper.succeed();
@@ -310,6 +315,47 @@ public final class WrightsGameTestsPace {
     @GameTest(template = "test_empty", batch = "pace17", timeoutTicks = 1200)
     public static void anApexWithAllResearchDigsWholeCubes(GameTestHelper helper) {
         wholeCubes(helper, 3, Work.KEEP, false);
+    }
+
+    /** With some of the corners it takes no more of them than its level gives, and gets everything done. */
+    @GameTest(template = "test_empty", batch = "pace18", timeoutTicks = 1200)
+    public static void anApexTakesFourCornersAtLevelSeven(GameTestHelper helper) {
+        cubes(helper, 0, Work.SHAPE, true, 7, 23);
+    }
+
+    @GameTest(template = "test_empty", batch = "pace19", timeoutTicks = 1200)
+    public static void anApexTakesFourCornersOfABlueprintAtLevelSeven(GameTestHelper helper) {
+        cubes(helper, 1, Work.PASTE, true, 7, 23);
+    }
+
+    @GameTest(template = "test_empty", batch = "pace20", timeoutTicks = 1200)
+    public static void anApexDigsFourCornersAtLevelSeven(GameTestHelper helper) {
+        cubes(helper, 2, Work.KEEP, false, 7, 23);
+    }
+
+    /** A small cube needs three stops without corners, two with half of them and one with all. */
+    @GameTest(template = "test_empty", batch = "pace21", timeoutTicks = 1200)
+    public static void aSmallCubeTakesFewerStopsWithTheCorners(GameTestHelper helper) {
+        List<Site> sites = new ArrayList<>();
+        for (int levels : new int[] {3, 7, 11}) {
+            sites.add(new Site(helper, sites.size(), WrightTier.APEX, levels, 1, 3, 3, 3).start(Work.SHAPE, Blocks.STONE));
+        }
+        int[] was = new int[3];
+        int[] stops = new int[3];
+        helper.onEachTick(() -> {
+            boolean done = true;
+            for (int i = 0; i < 3; i++) {
+                done &= sites.get(i).tick();
+                int now = sites.get(i).standing();
+                stops[i] += now > was[i] ? 1 : 0;
+                was[i] = now;
+            }
+            if (done) {
+                helper.assertTrue(Arrays.equals(was, new int[] {27, 27, 27}), "Standing: " + Arrays.toString(was));
+                helper.assertTrue(Arrays.equals(stops, new int[] {3, 2, 1}), "Stops: " + Arrays.toString(stops));
+                helper.succeed();
+            }
+        });
     }
 
     /** A wright that is out at work does more from the tick its owner has researched it. */

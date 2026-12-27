@@ -397,7 +397,7 @@ public final class ShapeJobs {
                 job.shapeHollow(),
                 job.shapeAxis(),
                 job.shapePivot());
-        int reach = WrightTier.operationReachSqr(fabricator);
+        int reach = plannedReach(job, fabricator);
         int cap = Math.max(1, WrightTier.actionsPerTick(fabricator));
         int[] xs = new int[total];
         int[] ys = new int[total];
@@ -1295,7 +1295,7 @@ public final class ShapeJobs {
                     if (drone.distanceToSqr(Vec3.atCenterOf(cell)) > JobManager.PLACE_NEAR_SQR) {
                         break;
                     }
-                } else if (!inOperationReachFromHover(drone.position(), cell, handFabricator(hand))) {
+                } else if (!inOperationReachFromHover(drone.position(), cell, hand)) {
                     break;
                 }
                 BlockState placeState = placeState(player, level, job, hand, index);
@@ -1491,7 +1491,7 @@ public final class ShapeJobs {
         if (origin != null && hand.aim >= 0 && hand.aim < job.total()) {
             ShapeCell probe = classifyShapeCell(level, player, job, hand, hand.aim, shapeKind, shapePinLocal, onlyOwned);
             if (probe == ShapeCell.READY) {
-                if (inOperationReachFromHover(origin, job.scanPosAt(hand.aim), handFabricator(hand))) {
+                if (inOperationReachFromHover(origin, job.scanPosAt(hand.aim), hand)) {
                     return hand.aim;
                 }
                 int local = shapeClusterIndex(
@@ -1564,7 +1564,8 @@ public final class ShapeJobs {
         }
         BlockPos middle = job.scanPosAt(sent);
         boolean helping = !ownsShapeCell(job, hand, middle);
-        com.wrights.dig.DigStops.Field field = new com.wrights.dig.DigStops.Field();
+        com.wrights.dig.DigStops.Field field = new com.wrights.dig.DigStops.Field(
+                middle.getX() - job.min().getX(), middle.getY() - job.min().getY(), middle.getZ() - job.min().getZ());
         int edge = com.wrights.dig.DigStops.EDGE;
         for (int y = -edge; y <= edge; y++) {
             for (int x = -edge; x <= edge; x++) {
@@ -1605,17 +1606,16 @@ public final class ShapeJobs {
         if (foot == null || job.min() == null) {
             return -1;
         }
-        int reach = WrightTier.operationReachSqr(handFabricator(hand));
         int best = -1;
         int bestScore = Integer.MAX_VALUE;
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     int dist = dx * dx + dy * dy + dz * dz;
-                    if (dist > reach) {
+                    BlockPos pos = foot.offset(dx, dy, dz);
+                    if (!DigStands.reaches(hand, foot, pos)) {
                         continue;
                     }
-                    BlockPos pos = foot.offset(dx, dy, dz);
                     int index = job.scanIndex(pos);
                     if (index < 0 || job.isShapeResolved(index) || WorkPicker.aimedByOther(job, hand, index)) {
                         continue;
@@ -1642,7 +1642,18 @@ public final class ShapeJobs {
         return hand == null ? WrightTier.BASIC : WrightTier.clamp(hand.fabricator);
     }
 
-    /** True when {@code pos} is still within this hover's place reach for the given fabricator tier. */
+    /** True when that wright does {@code pos} from this hover. */
+    static boolean inOperationReachFromHover(Vec3 hover, BlockPos pos, BuildJob.Hand hand) {
+        return hand == null ? inOperationReachFromHover(hover, pos, WrightTier.BASIC)
+                : hover != null && pos != null && DigStands.reaches(hand, BlockPos.containing(hover.x, hover.y - 0.85D, hover.z), pos);
+    }
+
+    /** True when {@code pos} is a corner of the 3×3×3 round this hover, which only an Apex takes. */
+    static boolean cornerFromHover(Vec3 hover, BlockPos pos) {
+        return BlockPos.containing(hover.x, hover.y - 0.85D, hover.z).distSqr(pos) == 3;
+    }
+
+    /** True when {@code pos} is still within this hover's place reach for the given fabricator tier, corners left out. */
     static boolean inOperationReachFromHover(Vec3 hover, BlockPos pos, int fabricator) {
         if (hover == null || pos == null) {
             return false;
@@ -1650,7 +1661,7 @@ public final class ShapeJobs {
         return inOperationReachFromCell(BlockPos.containing(hover.x, hover.y - 0.85D, hover.z), pos, fabricator);
     }
 
-    /** Sphere around a block the wright would stand in. Only an Apex reaches the corners of the 3×3×3. */
+    /** Sphere around a block the wright would stand in. Corners of the 3×3×3 are outside. */
     private static boolean inOperationReachFromCell(BlockPos anchor, BlockPos cell, int fabricator) {
         if (anchor == null || cell == null) {
             return false;
@@ -1723,7 +1734,7 @@ public final class ShapeJobs {
             java.util.Random random,
             com.wrights.blueprint.Shapes.Kind shapeKind,
             BlockPos shapePinLocal) {
-        int reach = WrightTier.operationReachSqr(handFabricator(hand));
+        int reach = DigStands.smallReach(hand);
         SmallPiece piece = smallPiece(job, hand, reach);
         if (piece == null) {
             return JobManager.PATTERN_SKIP;
@@ -1898,7 +1909,15 @@ public final class ShapeJobs {
     /** {@link ShapeCrew#useful} for this job's box. */
     static int usefulCrew(BuildJob job, int blocks, int fabricator) {
         return ShapeCrew.useful(blocks, job.boxSizeX(), job.boxSizeY(), job.boxSizeZ(), job.shapeHollow(), job.shapeKind(),
-                fabricator, WrightTier.operationReachSqr(fabricator));
+                fabricator, plannedReach(job, fabricator));
+    }
+
+    /** Squared reach a crew is planned with: 3, the whole 3×3×3, once the owner's research gives such wrights all its corners. */
+    private static int plannedReach(BuildJob job, int fabricator) {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        boolean all = server != null && job.owner() != null
+                && WrightTier.corners(fabricator, WorkLevels.atOnce(server, job.owner(), fabricator)) == com.wrights.dig.DigStops.CORNERS;
+        return all ? 3 : WrightTier.operationReachSqr(fabricator);
     }
 
     /** Predefined stand count for a small shape. {@code 0} leaves crew sizing alone. */
@@ -1906,7 +1925,7 @@ public final class ShapeJobs {
         if (job == null) {
             return 0;
         }
-        int reach = WrightTier.operationReachSqr(fabricator);
+        int reach = plannedReach(job, fabricator);
         return com.wrights.blueprint.SmallBoxStands.count(
                 job.boxSizeX(), job.boxSizeY(), job.boxSizeZ(), job.shapeHollow(), job.shapeKind(), reach);
     }
@@ -1922,7 +1941,7 @@ public final class ShapeJobs {
             BuildJob.Hand hand,
             com.wrights.blueprint.Shapes.Kind shapeKind,
             BlockPos shapePinLocal) {
-        SmallPiece piece = smallPiece(job, hand, WrightTier.operationReachSqr(handFabricator(hand)));
+        SmallPiece piece = smallPiece(job, hand, DigStands.smallReach(hand));
         if (piece == null) {
             return null;
         }
@@ -1941,7 +1960,7 @@ public final class ShapeJobs {
             BuildJob.Hand hand,
             com.wrights.blueprint.Shapes.Kind shapeKind,
             BlockPos shapePinLocal) {
-        int reach = WrightTier.operationReachSqr(handFabricator(hand));
+        int reach = DigStands.smallReach(hand);
         SmallPiece piece = smallPiece(job, hand, reach);
         if (piece == null) {
             return -1;
@@ -1991,7 +2010,7 @@ public final class ShapeJobs {
         if (job == null || hand == null || piece == null) {
             return null;
         }
-        int reach = WrightTier.operationReachSqr(handFabricator(hand));
+        int reach = DigStands.smallReach(hand);
         int[][] stands = pieceStands(job, piece, reach);
         if (stands.length == 0) {
             return null;
@@ -2203,7 +2222,7 @@ public final class ShapeJobs {
                     if (index < 0 || WorkPicker.aimedByOther(job, hand, index)) {
                         continue;
                     }
-                    if (!inOperationReachFromCell(BlockPos.containing(origin), pos, handFabricator(hand))) {
+                    if (!DigStands.reaches(hand, BlockPos.containing(origin), pos)) {
                         continue;
                     }
                     if (classifyShapeCell(level, player, job, hand, index, shapeKind, shapePinLocal, onlyOwned)
@@ -2345,7 +2364,7 @@ public final class ShapeJobs {
                     }
                     double dist = origin.distanceToSqr(Vec3.atCenterOf(pos));
                     if (reachSqr <= JobManager.PLACE_NEAR_SQR) {
-                        if (!inOperationReachFromHover(origin, pos, handFabricator(hand))) {
+                        if (!inOperationReachFromHover(origin, pos, hand)) {
                             continue;
                         }
                     } else if (dist > reachSqr) {

@@ -2469,6 +2469,8 @@ public final class BuildJob {
         public int aim = -1;
         /** The block a wright hangs over until nothing is left to do within its reach. Not saved. */
         public BlockPos digStand;
+        /** Which corners of the 3×3×3 round it it does from there, by {@link com.wrights.dig.DigStops#corner}. Not saved. */
+        int digCorners;
         /** Blocks it does in one operation, by the research of the job's owner. Worked out each tick, not saved. */
         public int atOnce;
         /** When it can start its next operation. Not saved. */

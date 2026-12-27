@@ -84,7 +84,7 @@ final class DigStands {
         Schematic.Entry sent = schematic.entry(index);
         BlockPos middle = job.min().offset(sent.x(), sent.y(), sent.z());
         boolean helping = !WorkPicker.ownsEntry(job, hand, sent);
-        DigStops.Field field = new DigStops.Field();
+        DigStops.Field field = new DigStops.Field(sent.x(), sent.y(), sent.z());
         for (int y = -DigStops.EDGE; y <= DigStops.EDGE; y++) {
             for (int x = -DigStops.EDGE; x <= DigStops.EDGE; x++) {
                 for (int z = -DigStops.EDGE; z <= DigStops.EDGE; z++) {
@@ -111,19 +111,47 @@ final class DigStands {
     /** @param field the open blocks round {@code middle}, @param inside where it can hang */
     static BlockPos best(ServerLevel level, BuildJob job, BuildJob.Hand hand, BlockPos middle, DigStops.Field field, Predicate<BlockPos> inside) {
         Vec3 from = WorkPicker.handOrigin(level, hand);
-        DigStops.Step stop = DigStops.best(field, reach(hand), CellPlacement.actionBudget(hand), step -> {
+        DigStops.Step stop = DigStops.best(field, reach(hand), corners(hand), CellPlacement.actionBudget(hand), step -> {
             BlockPos at = middle.offset(step.x(), step.y(), step.z());
             if (!inside.test(at) || !level.isLoaded(at)) {
                 return -1;
             }
             return from == null ? 0 : from.distanceTo(HoverWork.hoverAbove(at, hand.lane));
         }, far -> Math.ceil(far / CellPlacement.flyStep(hand.rotor, far * far)), !job.mining() && !job.undoing());
+        hand.digCorners = DigStops.corners(field, stop == null ? new DigStops.Step(0, 0, 0) : stop, corners(hand));
         // Everything near is within reach of another wright's stop: help with the block itself.
         return stop == null ? middle : middle.offset(stop.x(), stop.y(), stop.z());
     }
 
-    static int reach(BuildJob.Hand hand) {
+    private static int reach(BuildJob.Hand hand) {
         return WrightTier.operationReachSqr(ShapeJobs.handFabricator(hand));
+    }
+
+    /** How many corners of the 3×3×3 it takes from each stop, by the research of its owner. */
+    private static int corners(BuildJob.Hand hand) {
+        return WrightTier.corners(ShapeJobs.handFabricator(hand), CellPlacement.actionBudget(hand));
+    }
+
+    /** Whether it does that block from that place: all within its reach, and of the corners those it took on when it chose this stop. */
+    static boolean reaches(BuildJob.Hand hand, BlockPos stand, BlockPos pos) {
+        int dx = pos.getX() - stand.getX();
+        int dy = pos.getY() - stand.getY();
+        int dz = pos.getZ() - stand.getZ();
+        int far = dx * dx + dy * dy + dz * dz;
+        if (far <= reach(hand)) {
+            return true;
+        }
+        int corners = far == 3 ? corners(hand) : 0;
+        return corners == DigStops.CORNERS || corners > 0 && stand.equals(hand.digStand) && (hand.digCorners & DigStops.corner(dx, dy, dz)) != 0;
+    }
+
+    /**
+     * Squared reach for the fixed stops of a piece of 3 by 3 by 3 or less, or 0 for none. With a part of the corners such a piece
+     * is done like any other, since the fixed stops do not know which.
+     */
+    static int smallReach(BuildJob.Hand hand) {
+        int corners = corners(hand);
+        return corners == 0 ? reach(hand) : corners == DigStops.CORNERS ? 3 : 0;
     }
 
     private static boolean inBox(Schematic schematic, BuildJob job, BlockPos pos) {
@@ -135,7 +163,7 @@ final class DigStands {
     static boolean takenFromAnotherStop(BuildJob job, BuildJob.Hand hand, BlockPos pos) {
         for (BuildJob.Hand other : job.hands()) {
             if (other != hand && other.digStand != null && other.entityId != null && !other.idle && !other.staysHome() && !other.awaitingItems && !other.waitingOnOthers
-                    && other.digStand.distSqr(pos) <= reach(other)) {
+                    && reaches(other, other.digStand, pos)) {
                 return true;
             }
         }

@@ -53,7 +53,7 @@ class WrightEnergyTest {
             each[tier] = WrightTier.actionsPerTick(tier);
         }
         assertArrayEquals(new int[] {1, 2, 4, 8, 13, 27}, each);
-        assertEquals(WrightTier.operationReachCells(WrightTier.APEX), each[WrightTier.APEX]);
+        assertEquals(WrightTier.operationReachCells(WrightTier.APEX) + 8, each[WrightTier.APEX]);
         String help = com.wrights.TestLang.text(net.minecraft.network.chat.Component.translatable("help.wrights.parts.p_fab"));
         assertTrue(help.contains("A Scout starts with 1, Ranger 2, Vector 4, Tempest 7 and Apex 13. Head Boost research raises that to 2, 4, 8, 13 and 27,"), help);
     }

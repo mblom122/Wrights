@@ -4,7 +4,7 @@ package com.wrights.blueprint;
  * Predefined stands for a piece of a build that is 3×3×3 or smaller. Closed form, no world lookups.
  * The piece is a whole small job, or one wright's own share of a bigger job.
  * A floor that fits in 3×3 is the middle block. A diameter-3 sphere is its center.
- * A solid 3×3×3 is the center, then the two face centers that reach the corners. An Apex reaches those from the center too.
+ * A solid 3×3×3 is the center, then the two face centers that reach the corners. An Apex that has learned all corners reaches those from the center too.
  * Anything with a side longer than 3 stays on the nearest-first crawler, so wrights
  * keep working their own strips and picking the closest open cell.
  */

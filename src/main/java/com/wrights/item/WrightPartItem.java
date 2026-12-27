@@ -73,7 +73,7 @@ public class WrightPartItem extends Item {
                 lines.add(now < most ? Component.translatable("item.wrights.fabricator.actions_more", now, most)
                         : Component.translatable("item.wrights.fabricator.actions", now));
                 lines.add(Component.translatable("item.wrights.fabricator.energy", PortEnergy.fe(perAction)));
-                lines.add(Component.translatable(reachKey(tier)));
+                lines.add(reach(tier, now));
             }
             case CORE -> {
                 lines.add(Component.translatable("item.wrights.core.efficiency",
@@ -87,15 +87,19 @@ public class WrightPartItem extends Item {
         return lines;
     }
 
-    /** Reach copy is per fabricator tier so Scout…Apex do not share one string. */
-    public static String reachKey(int tier) {
-        return switch (WrightTier.clamp(tier)) {
+    /** What a head reaches from one place. An Apex learns the corners one by one, with what it does at a time. */
+    private static Component reach(int tier, int atOnce) {
+        int corners = WrightTier.corners(tier, atOnce);
+        if (corners > 0 && corners < 8) {
+            return Component.translatable("item.wrights.fabricator.reach_corners", WrightTier.operationReachCells(tier) + corners, corners);
+        }
+        return Component.translatable(switch (WrightTier.clamp(tier)) {
             case WrightTier.BASIC -> "item.wrights.fabricator.reach_basic";
             case WrightTier.SCOUT -> "item.wrights.fabricator.reach_scout";
             case WrightTier.RANGER -> "item.wrights.fabricator.reach_ranger";
             case WrightTier.VECTOR -> "item.wrights.fabricator.reach_vector";
             case WrightTier.TEMPEST -> "item.wrights.fabricator.reach_tempest";
-            default -> "item.wrights.fabricator.reach_apex";
-        };
+            default -> corners > 0 ? "item.wrights.fabricator.reach_apex" : "item.wrights.fabricator.sphere";
+        });
     }
 }

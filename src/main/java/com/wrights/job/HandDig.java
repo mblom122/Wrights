@@ -150,13 +150,12 @@ final class HandDig {
     static List<Integer> inReach(BuildJob job, Schematic schematic, BuildJob.Hand hand, BlockPos stand) {
         List<Integer> own = new ArrayList<>();
         List<Integer> others = new ArrayList<>();
-        int reach = WrightTier.operationReachSqr(ShapeJobs.handFabricator(hand));
-        for (int far = 0; far <= reach; far++) {
+        for (int far = 0; far <= 3; far++) {
             for (int row = 1; row >= -1; row--) {
                 int dy = job.mining() ? row : -row;
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
-                        if (dx * dx + dy * dy + dz * dz != far) {
+                        if (dx * dx + dy * dy + dz * dz != far || !DigStands.reaches(hand, stand, stand.offset(dx, dy, dz))) {
                             continue;
                         }
                         int index = schematic.indexAt(stand.getX() + dx - job.min().getX(), stand.getY() + dy - job.min().getY(),

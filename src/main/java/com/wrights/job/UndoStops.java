@@ -26,13 +26,9 @@ final class UndoStops {
     /** The block put up last of those before {@code end} within reach of that stop, or -1. What hangs on another block is put up after it. */
     static int next(BuildJob job, BuildJob.Hand hand, BlockPos stand, int end) {
         List<BuildJob.Refund> refunds = job.refunds();
-        int reach = DigStands.reach(hand);
         for (int i = Math.min(end, refunds.size()) - 1; i >= 0; i--) {
             BuildJob.Refund refund = refunds.get(i);
-            int dx = job.min().getX() + refund.x() - stand.getX();
-            int dy = job.min().getY() + refund.y() - stand.getY();
-            int dz = job.min().getZ() + refund.z() - stand.getZ();
-            if (dx * dx + dy * dy + dz * dz <= reach) {
+            if (DigStands.reaches(hand, stand, job.min().offset(refund.x(), refund.y(), refund.z()))) {
                 return i;
             }
         }
@@ -41,7 +37,7 @@ final class UndoStops {
 
     private static BlockPos pick(ServerLevel level, BuildJob job, BuildJob.Hand hand, BuildJob.Refund sent) {
         BlockPos middle = job.min().offset(sent.x(), sent.y(), sent.z());
-        DigStops.Field field = new DigStops.Field();
+        DigStops.Field field = new DigStops.Field(sent.x(), sent.y(), sent.z());
         Set<BlockPos> blocks = new HashSet<>();
         for (BuildJob.Refund refund : job.refunds()) {
             int x = refund.x() - sent.x();

@@ -454,7 +454,7 @@ final class CrewPage implements MenuPage {
     private void stats(MenuParts parts, Row wright) {
         Loadout has = wright.unit().parts();
         PortView.Stats now = PortView.Stats.of(has, PortStock.RESEARCH);
-        int reach = WrightTier.operationReachCells(has.fabricator());
+        int reach = WrightTier.operationReachCells(has.fabricator()) + WrightTier.corners(has.fabricator(), now.work());
         List<WrightModuleRow.Place> places = CrewWrights.modules.apply(wright.unit());
         long filled = places.stream().filter(place -> place.name() != null).count();
         stat(parts, 0, "speed", Component.literal(now.speed()));

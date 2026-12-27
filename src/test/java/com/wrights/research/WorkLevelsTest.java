@@ -26,7 +26,11 @@ class WorkLevelsTest {
         assertArrayEquals(new int[] {4, 6, 8}, steps(WrightTier.VECTOR));
         assertArrayEquals(new int[] {7, 10, 13}, steps(WrightTier.TEMPEST));
         assertArrayEquals(new int[] {13, 15, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27}, steps(WrightTier.APEX));
-        assertEquals(WrightTier.operationReachCells(WrightTier.APEX), WrightTier.actionsPerTick(WrightTier.APEX));
+        // Three levels take it to all it reaches, and each after that adds one of the eight corners.
+        for (int level = 0; level <= WrightTier.actionLevels(WrightTier.APEX); level++) {
+            assertEquals(Math.max(0, level - 3), WrightTier.corners(WrightTier.APEX, WrightTier.actions(WrightTier.APEX, level)));
+        }
+        assertEquals(WrightTier.operationReachCells(WrightTier.APEX) + 8, WrightTier.actionsPerTick(WrightTier.APEX));
     }
 
     @Test
@@ -57,6 +61,7 @@ class WorkLevelsTest {
                 assertEquals(WrightTier.actions(tier, level), WorkLevels.atOnce(tier, done::level));
                 String text = TestLang.text(Research.about(project, done));
                 assertTrue(text.contains(" " + WrightTier.actions(tier, level + 1) + " blocks at a time instead of " + WrightTier.actions(tier, level) + "."), text);
+                assertEquals(tier == WrightTier.APEX && level >= 3, text.contains("reach " + (level - 2) + " of the 8 corners"), text);
                 assertTrue(level == 0 || project.samples(level + 1) > project.samples(level));
             }
             ResearchSet done = ResearchSet.of(project);

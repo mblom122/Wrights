@@ -1636,6 +1636,7 @@ public final class JobManager {
         // As much at a time as a crew (place / mine / void) — do not clamp to blocksPerTick.
         int budget = WorkLevels.atOnce(player, drone.fabricator());
         int burst = 0;
+        int corners = WrightTier.corners(drone.fabricator(), budget);
         for (int i = 0; i < budget; i++) {
             int index = i == 0 ? at : WorkPicker.nextSolo(level, player, schematic, job);
             if (index == SUPPORT_WAIT) {
@@ -1667,7 +1668,8 @@ public final class JobManager {
                 if (drone.distanceToSqr(Vec3.atCenterOf(pos)) > PLACE_NEAR_SQR) {
                 break;
             }
-            } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, drone.fabricator())) {
+            } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, drone.fabricator())
+                    && !(corners-- > 0 && ShapeJobs.cornerFromHover(drone.position(), pos))) {
                 break;
             }
             if (job.outsideClip(entry) || WorkPicker.satisfied(level, job, entry)) {
@@ -2525,7 +2527,7 @@ public final class JobManager {
                         WorkPicker.claimAim(job, hand, at);
                     break;
                 }
-                } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, ShapeJobs.handFabricator(hand))) {
+                } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, hand)) {
                     WorkPicker.claimAim(job, hand, at);
                     break;
                 }

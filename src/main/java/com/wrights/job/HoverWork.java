@@ -129,7 +129,7 @@ public final class HoverWork {
             BuildJob job,
             BuildJob.Hand hand,
             int seedIndex) {
-        int reach = WrightTier.operationReachSqr(ShapeJobs.handFabricator(hand));
+        int reach = DigStands.smallReach(hand);
         if (reach < 2 || job.min() == null) {
             return null;
         }
@@ -271,6 +271,7 @@ public final class HoverWork {
         }
         int budget = hand != null ? CellPlacement.actionBudget(hand) : WorkLevels.atOnce(player, drone.fabricator());
         int removed = 0;
+        int corners = WrightTier.corners(drone.fabricator(), budget);
         int at = job.refundCount();
         for (int n = 0; n < budget; n++) {
             at = hand == null ? nearestRefund(job, drone.position()) : UndoStops.next(job, hand, stand, at);
@@ -283,7 +284,8 @@ public final class HoverWork {
                 if (drone.distanceToSqr(Vec3.atCenterOf(pos)) > JobManager.PLACE_NEAR_SQR) {
                     break;
                 }
-            } else if (!ShapeJobs.inOperationReachFromHover(drone.position(), pos, drone.fabricator())) {
+            } else if (hand != null ? !ShapeJobs.inOperationReachFromHover(drone.position(), pos, hand)
+                    : !ShapeJobs.inOperationReachFromHover(drone.position(), pos, drone.fabricator()) && !(corners-- > 0 && ShapeJobs.cornerFromHover(drone.position(), pos))) {
                 break;
             }
             job.takeRefund(at);

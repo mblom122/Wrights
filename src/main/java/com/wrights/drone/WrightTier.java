@@ -73,7 +73,7 @@ public final class WrightTier {
 
     /**
      * Blocks one wright does in one operation (place, mine, void, exchange, or undo), Basic to Apex: at the start, and
-     * after each level of the project that adds to it ({@code WorkLevels}). A Scout begins with one block, and an Apex ends with 27, all it reaches.
+     * after each level of the project that adds to it ({@code WorkLevels}). A Scout begins with one block, and an Apex ends with 27, all of the 3×3×3 round it.
      */
     private static final int[][] ACTIONS = {
             {1},
@@ -110,14 +110,13 @@ public final class WrightTier {
 
     /**
      * Squared block distance from the cell the wright occupies.
-     * 0 = standing cell (1), 1 = cell + six faces (7), 2 = 3×3×3 minus corners (19), 3 = the whole 3×3×3 (27).
+     * 0 = standing cell (1), 1 = cell + six faces (7), 2 = 3×3×3 minus corners (19). The corners come one by one, see {@link #corners}.
      */
     public static int operationReachSqr(int tier) {
         return switch (clamp(tier)) {
             case BASIC -> 0;
             case SCOUT -> 1;
-            case RANGER, VECTOR, TEMPEST -> 2;
-            case APEX -> 3;
+            case RANGER, VECTOR, TEMPEST, APEX -> 2;
             default -> 0;
         };
     }
@@ -127,9 +126,16 @@ public final class WrightTier {
         return switch (operationReachSqr(tier)) {
             case 0 -> 1;
             case 1 -> 7;
-            case 2 -> 19;
-            default -> 27;
+            default -> 19;
         };
+    }
+
+    /**
+     * How many of the eight corners of the 3×3×3 a wright takes from one stop, when it does that many blocks at a time: each block
+     * more than {@link #operationReachCells} holds is one more corner.
+     */
+    public static int corners(int tier, int atOnce) {
+        return Math.clamp(atOnce - operationReachCells(tier), 0, 8);
     }
 
     /** Flight step in blocks per tick while the wright is within eight blocks of its work. */
