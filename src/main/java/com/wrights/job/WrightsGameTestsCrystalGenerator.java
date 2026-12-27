@@ -316,6 +316,9 @@ public final class WrightsGameTestsCrystalGenerator {
         var client = new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState());
         client.loadWithComponents(generator.getUpdateTag(registries), registries);
         helper.assertTrue(back.core() && client.core(), "The core is not saved or not shown");
+        // The clients are told again when it changes, and one without a core shows none.
+        client.loadWithComponents(new CrystalGeneratorBlockEntity(generator.getBlockPos(), generator.getBlockState()).getUpdateTag(registries), registries);
+        helper.assertTrue(!client.core(), "A generator without a core shows one");
         helper.getLevel().destroyBlock(pos, false);
         var items = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2.0));
         int dropped = items.stream().filter(item -> item.getItem().is(ModItems.OVERDRIVE_CORE.get())).mapToInt(item -> item.getItem().getCount()).sum();
@@ -656,6 +659,78 @@ public final class WrightsGameTestsCrystalGenerator {
         HopperBlockEntity hopper = helper.getBlockEntity(AT.above(2));
         hopper.setItem(0, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 3));
         helper.succeedWhen(() -> helper.assertTrue(fuel(generator) == 3 && generator.fuel().getStackInSlot(0).is(ModItems.RESONANCE_CRYSTAL.get()), "The hopper put in " + fuel(generator)));
+    }
+
+    /** A right-click by a player with that in the main hand, as the server does it. */
+    private static void click(GameTestHelper helper, ServerPlayer player, ItemStack hand, BlockPos at) {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, hand);
+        var pos = helper.absolutePos(at);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
+        player.gameMode.useItemOn(player, helper.getLevel(), hand, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+    }
+
+    /** One that writes down whether a window was opened for it. */
+    private static final class Clicker extends FakePlayer {
+        int opened;
+
+        Clicker(GameTestHelper helper) {
+            super(helper.getLevel(), new GameProfile(UUID.randomUUID(), "Clicker"));
+            gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        }
+
+        @Override
+        public java.util.OptionalInt openMenu(@org.jetbrains.annotations.Nullable net.minecraft.world.MenuProvider menu, java.util.function.Consumer<net.minecraft.network.RegistryFriendlyByteBuf> data) {
+            opened++;
+            return java.util.OptionalInt.empty();
+        }
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aRightClickWithFuelPutsInWhatThereIsRoomFor(GameTestHelper helper) {
+        var generator = generator(helper, AT);
+        var player = new Clicker(helper);
+        var shards = new ItemStack(Items.AMETHYST_SHARD, 40);
+        click(helper, player, shards, AT);
+        helper.assertTrue(fuel(generator) == 40 && player.getMainHandItem().isEmpty() && player.opened == 0,
+                fuel(generator) + " went in, " + player.getMainHandItem().getCount() + " left, windows " + player.opened);
+        // On its upper block, with more than there is room for.
+        click(helper, player, new ItemStack(Items.AMETHYST_SHARD, 40), AT.above());
+        helper.assertTrue(fuel(generator) == 64 && player.getMainHandItem().getCount() == 16 && player.opened == 0,
+                fuel(generator) + " are in, " + player.getMainHandItem().getCount() + " left, windows " + player.opened);
+        // Full, and another fuel than the one that is in: the window, and nothing moves.
+        click(helper, player, player.getMainHandItem(), AT);
+        helper.assertTrue(fuel(generator) == 64 && player.getMainHandItem().getCount() == 16 && player.opened == 1, "Full: windows " + player.opened);
+        click(helper, player, new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 5), AT);
+        helper.assertTrue(fuel(generator) == 64 && player.getMainHandItem().getCount() == 5 && player.opened == 2, "Another fuel: windows " + player.opened);
+        for (ItemStack fuel : new ItemStack[] {new ItemStack(ModItems.RESONANCE_CRYSTAL.get(), 5), new ItemStack(Items.AMETHYST_BLOCK, 5)}) {
+            generator.fuel().setStackInSlot(0, ItemStack.EMPTY);
+            click(helper, player, fuel.copy(), AT);
+            helper.assertTrue(generator.fuel().getStackInSlot(0).is(fuel.getItem()) && fuel(generator) == 5 && player.getMainHandItem().isEmpty() && player.opened == 2, fuel + " did not go in");
+        }
+        helper.assertTrue(helper.getBlockState(AT.north()).isAir(), "The Amethyst Block was placed");
+        helper.succeed();
+    }
+
+    @GameTest(template = "test_empty")
+    public static void aRightClickWithoutFuelOpensTheWindow(GameTestHelper helper) {
+        var generator = generator(helper, AT);
+        var player = new Clicker(helper);
+        click(helper, player, new ItemStack(Items.COAL, 8), AT);
+        helper.assertTrue(player.opened == 1 && player.getMainHandItem().getCount() == 8 && fuel(generator) == 0, "Coal: windows " + player.opened);
+        click(helper, player, ItemStack.EMPTY, AT.above());
+        helper.assertTrue(player.opened == 2 && fuel(generator) == 0, "An empty hand: windows " + player.opened);
+        helper.succeed();
+    }
+
+    /** As the game's own blocks do it: a creative player fills it up and keeps what is in the hand. */
+    @GameTest(template = "test_empty")
+    public static void aCreativePlayerKeepsTheFuelInTheHand(GameTestHelper helper) {
+        var generator = generator(helper, AT);
+        var player = new Clicker(helper);
+        player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        click(helper, player, new ItemStack(Items.AMETHYST_SHARD, 10), AT);
+        helper.assertTrue(fuel(generator) == 10 && player.getMainHandItem().getCount() == 10 && player.opened == 0, fuel(generator) + " went in, " + player.getMainHandItem().getCount() + " in the hand");
+        helper.succeed();
     }
 
     // ------------------------------------------------------------------ window, saving, research

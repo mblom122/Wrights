@@ -45,7 +45,7 @@ import com.wrights.block.ModBlockEntities;
 
 /**
  * The late generator: a broad ring that turns, lying flat over a foot, two blocks high, that burns amethyst and
- * Resonance Crystals into Forge Energy. Its fuel stands in the middle of the ring. Four claws stand still round the ring and reach in over the crystal. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
+ * Resonance Crystals into Forge Energy. Its fuel stands in the middle of the ring. Four claws stand still round the ring, reach in over the crystal and hold the plate on top. The lower block holds everything and draws all of it; the upper block keeps the room and passes clicks, pipes and
  * power on to the lower one.
  */
 public class CrystalGeneratorBlock extends BaseEntityBlock {
@@ -63,7 +63,7 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
 
     private static VoxelShape shape() {
         VoxelShape shape = Shapes.or(Block.box(0.3, 0, 0.3, 15.7, 4.2, 15.7), Block.box(3.5, 4.2, 3.5, 12.5, 6.6, 12.5), Block.box(5.5, 6.6, 5.5, 10.5, 11.6, 10.5),
-                Block.box(0, 15.4, 0, 16, 18.6, 16), Block.box(4.6, 25, 4.6, 11.4, 29, 11.4),
+                Block.box(0, 15.4, 0, 16, 18.6, 16), Block.box(4.6, 25, 4.6, 11.4, 28.15, 11.4),
                 Block.box(5.2, 4.2, 0.2, 10.8, 10.8, 15.8), Block.box(0.2, 4.2, 5.2, 15.8, 10.8, 10.8));
         for (int corner = 0; corner < 4; corner++) {
             boolean east = corner % 2 == 0;
@@ -207,10 +207,13 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
                 : createTickerHelper(type, ModBlockEntities.CRYSTAL_GENERATOR.get(), CrystalGeneratorBlockEntity::serverTick);
     }
 
-    /** An Overdrive Core in the hand is fitted to it, once. Everything else opens its window. */
+    /** An Overdrive Core in the hand is fitted to it, once, and fuel goes in as far as there is room. Everything else opens its window. */
     @Override
     protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
             net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (CrystalFuel.is(stack)) {
+            return addFuel(stack, state, level, pos, player);
+        }
         if (!stack.is(com.wrights.item.ModItems.OVERDRIVE_CORE.get())) {
             return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -229,6 +232,23 @@ public class CrystalGeneratorBlock extends BaseEntityBlock {
         stack.consume(1, player);
         level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, net.minecraft.sounds.SoundSource.BLOCKS, 0.7F, 1.4F);
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.wrights.overdrive_core.fitted"), true);
+        return net.minecraft.world.ItemInteractionResult.CONSUME;
+    }
+
+    /** As much of the fuel in the hand as there is room for goes in. When none does, its window opens as with any other item. */
+    private static net.minecraft.world.ItemInteractionResult addFuel(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player) {
+        if (level.isClientSide) {
+            // A player's game does not know what is in the slot. The server decides, and opens the window if nothing fits.
+            return net.minecraft.world.ItemInteractionResult.SUCCESS;
+        }
+        CrystalGeneratorBlockEntity generator = at(level, pos, state);
+        int added = generator == null ? 0 : stack.getCount() - generator.fuel().insertItem(0, stack.copy(), false).getCount();
+        if (added <= 0) {
+            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        generator.claim(player);
+        stack.consume(added, player);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.AMETHYST_CLUSTER_PLACE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.0F);
         return net.minecraft.world.ItemInteractionResult.CONSUME;
     }
 
