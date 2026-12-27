@@ -379,4 +379,60 @@ public final class WrightsGameTestsSides {
         helper.assertTrue(tag(helper).role() == ChestRole.MACHINE && !tag(helper).sided(), "The click gave " + tag(helper));
         helper.succeed();
     }
+
+    /**
+     * 300 furnaces with three tags each that all ask for something nobody has, and 100 full chests: the dearest look there is.
+     * It is done once a second for each network of ports as long as there is nothing to carry.
+     */
+    @GameTest(batch = "sides_cost", template = "test_empty", timeoutTicks = 400)
+    public static void hundredsOfBlocksWithTagsForTheirSidesCostLittle(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var server = level.getServer();
+        var ledger = StorageLedger.get(server);
+        var owner = player(helper, "Factory");
+        var home = GlobalPos.of(level.dimension(), port(helper, owner, 0).getBlockPos());
+        var sky = helper.absolutePos(new BlockPos(0, 60, 0));
+        var parts = List.of(new SideTag(1, SideTag.bit(Direction.UP), ChestRole.REQUEST, com.wrights.logistics.ChestFilter.request(java.util.Map.of(RAW_IRON, 64)), null, null, null),
+                new SideTag(2, SideTag.bit(Direction.EAST), ChestRole.REQUEST, com.wrights.logistics.ChestFilter.request(java.util.Map.of(COAL, 64)), null, null, null),
+                new SideTag(3, SideTag.bit(Direction.DOWN), ChestRole.DUMP));
+        List<GlobalPos> placed = new java.util.ArrayList<>();
+        for (int i = 0; i < 400; i++) {
+            BlockPos at = sky.offset(i % 15, 0, i / 15);
+            boolean furnace = i < 300;
+            level.setBlockAndUpdate(at, (furnace ? Blocks.FURNACE : Blocks.BARREL).defaultBlockState());
+            for (int slot = 0; !furnace && slot < 27; slot++) {
+                ((Container) level.getBlockEntity(at)).setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            GlobalPos pos = GlobalPos.of(level.dimension(), at);
+            ChestTag tag = new ChestTag(pos, null, owner.getUUID(), home, furnace ? ChestRole.MACHINE : ChestRole.STORAGE, com.wrights.logistics.ChestFilter.any(), 0, "", false);
+            ledger.put(furnace ? tag.withParts(parts) : tag);
+            com.wrights.logistics.StorageIndex.look(server, ledger, pos);
+            placed.add(pos);
+        }
+        var net = com.wrights.logistics.PortStorage.hauls(server, ledger, home);
+        helper.assertTrue(net.chests().size() == 400, "The port has " + net.chests().size() + " of 400 blocks");
+        long[] took = new long[61];
+        for (int i = 0; i < took.length; i++) {
+            long start = System.nanoTime();
+            helper.assertTrue(com.wrights.logistics.HaulPlanner.next(server, ledger, level, net, 8) == null, "There is something to carry");
+            took[i] = System.nanoTime() - start;
+        }
+        long start = System.nanoTime();
+        placed.forEach(pos -> com.wrights.logistics.StorageIndex.look(server, ledger, pos));
+        double looks = (System.nanoTime() - start) / 1_000_000.0D;
+        // What is saved for them, and what one player near them is sent.
+        int saved = ledger.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess()).sizeInBytes();
+        java.util.Arrays.sort(took);
+        double one = took[took.length / 2] / 1_000_000.0D;
+        WrightsMod.LOGGER.info("MEASURE sides: 300 furnaces with 3 tags each and 100 chests, nothing to carry: one look {} ms, once a second for each network; looking into all 400 {} ms; the whole ledger {} bytes in memory",
+                String.format(java.util.Locale.ROOT, "%.3f", one), String.format(java.util.Locale.ROOT, "%.3f", looks), saved);
+        for (GlobalPos pos : placed) {
+            ledger.remove(pos);
+            // Emptied first: what is broken full spills over the other tests.
+            ((Container) level.getBlockEntity(pos.pos())).clearContent();
+            level.removeBlock(pos.pos(), false);
+        }
+        helper.assertTrue(one < 25.0D, "One look takes " + one + " ms");
+        helper.succeed();
+    }
 }

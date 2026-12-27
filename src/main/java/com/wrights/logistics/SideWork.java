@@ -84,22 +84,15 @@ final class SideWork {
         return out;
     }
 
-    /** How many of the item a Supply tag of the block gives now. */
-    static int supplied(ServerLevel level, ChestTag block, Item item) {
-        return gives(level, block, item, ChestRole.SUPPLY);
-    }
-
-    /** How many of the item a Dump tag of the block gives now. */
-    static int dumped(ServerLevel level, ChestTag block, Item item) {
-        return gives(level, block, item, ChestRole.DUMP);
-    }
-
-    private static int gives(ServerLevel level, ChestTag block, Item item, ChestRole role) {
-        int most = 0;
+    /** What the block's Dump tags give now, or its Supply tags, by kind. What two of them both give is counted once. */
+    static Map<Item, Integer> gives(ServerLevel level, ChestTag block, ChestRole role) {
+        Map<Item, Integer> gives = new LinkedHashMap<>();
         for (SideTag part : block.parts()) {
-            most = part.role() == role ? Math.max(most, given(level, block, part).given().getOrDefault(item, 0)) : most;
+            if (part.role() == role) {
+                given(level, block, part).given().forEach((item, count) -> gives.merge(item, count, Math::max));
+            }
         }
-        return most;
+        return gives;
     }
 
     static boolean supplies(ChestTag block) {
@@ -126,7 +119,7 @@ final class SideWork {
     static HaulPlanner.Move fill(HaulRound round, ChestTag block, SideTag part) {
         for (ResourceLocation id : part.filter().wanted().keySet()) {
             Item item = BuiltInRegistries.ITEM.get(id);
-            if (item == Items.AIR || round.waiting().contains(item)) {
+            if (item == Items.AIR || round.waiting().contains(item) || !round.anywhere(item)) {
                 continue;
             }
             int room = lacks(round, block, part, item);

@@ -65,9 +65,9 @@ final class HaulRound {
     private final Map<Item, Long> read = new HashMap<>();
     @Nullable
     private List<MachineFeed.Source> sources;
-    /** Blocks whose Supply or Dump tags give something. */
+    /** Blocks whose Supply or Dump tags give something, by what they give, the highest priority first. */
     @Nullable
-    private List<ChestTag> giving;
+    private Map<Item, List<Giving>> giving;
     /** Storage chests in chunks where nothing runs that may be woken, the highest priority first. */
     @Nullable
     private List<ChestTag> asleep;
@@ -264,12 +264,11 @@ final class HaulRound {
         if (source != null) {
             return new HaulPlanner.Move(source, request, item, Math.min(most, there(source, item)));
         }
-        for (ChestTag block : giving()) {
+        for (Giving from : giving().getOrDefault(item, List.of())) {
             // To another block goes also what is to be emptied out of this one: the two may stand with no chest between.
-            int there = block.pos().equals(request.pos()) ? 0 : Math.max(SideWork.supplied(level, block, item),
-                    request.sided() ? SideWork.dumped(level, block, item) : 0) - book.taken(block.pos(), item);
+            int there = from.block().pos().equals(request.pos()) ? 0 : Math.max(from.supplied(), request.sided() ? from.dumped() : 0) - book.taken(from.block().pos(), item);
             if (there > 0) {
-                return new HaulPlanner.Move(block, request, item, Math.min(most, there));
+                return new HaulPlanner.Move(from.block(), request, item, Math.min(most, there));
             }
         }
         // No chest has it: the digital network comes last.
@@ -288,12 +287,30 @@ final class HaulRound {
         return null;
     }
 
-    /** The blocks with tags for their sides that give something, the highest priority first. */
-    private List<ChestTag> giving() {
+    /** What a block with tags for its sides gives of one item now: through its Supply tags, and through its Dump tags. */
+    private record Giving(ChestTag block, int supplied, int dumped) {
+    }
+
+    /** The blocks are read once for a round, however many places ask. */
+    private Map<Item, List<Giving>> giving() {
         if (giving == null) {
-            giving = usable(ChestRole.MACHINE).stream().filter(block -> block.parts().stream().anyMatch(part -> part.role() == ChestRole.SUPPLY || part.role() == ChestRole.DUMP)).toList();
+            giving = new HashMap<>();
+            for (ChestTag block : usable(ChestRole.MACHINE)) {
+                if (block.sided()) {
+                    Map<Item, Integer> supplied = SideWork.gives(level, block, ChestRole.SUPPLY);
+                    Map<Item, Integer> dumped = SideWork.gives(level, block, ChestRole.DUMP);
+                    Set<Item> kinds = new java.util.LinkedHashSet<>(supplied.keySet());
+                    kinds.addAll(dumped.keySet());
+                    kinds.forEach(kind -> giving.computeIfAbsent(kind, one -> new ArrayList<>()).add(new Giving(block, supplied.getOrDefault(kind, 0), dumped.getOrDefault(kind, 0))));
+                }
+            }
         }
         return giving;
+    }
+
+    /** Whether there is any of the item to bring, wherever it lies. Asked first, for it costs nothing. */
+    boolean anywhere(Item item) {
+        return holding().containsKey(item) || giving().containsKey(item) || digital() != null && digital().count(item) > 0;
     }
 
     @Nullable

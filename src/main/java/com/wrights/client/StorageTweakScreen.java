@@ -254,7 +254,8 @@ public class StorageTweakScreen extends QuickEditScreen {
             items(picks(filter));
         }
         stepper("menu.wrights.storage_priority", -9, 9, () -> priority(), value -> send(new StoragePayloads.SetPriority(pos, Math.clamp(value, -9, 9))));
-        if (!fixed && (part == 0 || whole.tags().size() > 1)) {
+        // A block with sides has a button for the tag that is shown, up at the list.
+        if (!fixed && (part != 0 ? whole.tags().size() > 1 : !sides || whole.role() == ChestRole.STORAGE)) {
             buttons(new Action(part == 0 ? "menu.wrights.storage_remove" : "menu.wrights.side_remove_all", true, null, () -> {
                 send(new StoragePayloads.SetRole(pos, null));
                 this.minecraft.setScreen(null);
