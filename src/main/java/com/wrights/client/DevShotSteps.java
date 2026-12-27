@@ -138,6 +138,20 @@ final class DevShotSteps {
         STEPS.put("desk_off", new Step((player, pos) -> desk(player, net.minecraft.core.Direction.SOUTH, null, 0), () -> {
         }, () -> {
         }));
+        // Projects with levels: with none done, some, and all.
+        for (int level : new int[] {0, 3, 11}) {
+            STEPS.put("levels_card_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, false)));
+            STEPS.put("levels_map_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(null, ResearchNode.Branch.WRIGHTS, false, false, false)));
+            STEPS.put("levels_power_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(ResearchNode.STRONGER_OVERDRIVE, null, false, false, false)));
+            STEPS.put("levels_wormhole_" + level, new Step((player, pos) -> levels(player, pos, level, false), DevShots::use, () -> labScreen(ResearchNode.APEX_WORMHOLE, null, false, false, false)));
+            STEPS.put("levels_menu_" + level, new Step((player, pos) -> levels(player, pos, level, false), () -> menuPage("research"), () -> {
+                if (net.minecraft.client.Minecraft.getInstance().screen instanceof MenuFrame frame && frame.page() instanceof ResearchPage page) {
+                    page.showFirst(ResearchNode.WORK_APEX);
+                }
+            }));
+        }
+        STEPS.put("levels_queue", new Step((player, pos) -> levels(player, pos, 3, true), DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, true)));
+        STEPS.put("levels_running", new Step((player, pos) -> levels(player, pos, 3, true), DevShots::use, () -> labScreen(ResearchNode.WORK_APEX, null, false, false, false)));
         // Labs of a player who pays for the power, as in Survival. The number is how many FE the lab has.
         for (int energy : new int[] {143_000, 0}) {
             String name = energy > 0 ? "lab_power" : "lab_power_none";
@@ -881,8 +895,9 @@ final class DevShotSteps {
                 }));
         // The queue goes with the player and not the lab, so an earlier picture would leave its own.
         var line = ledger.of(player.getUUID()).line();
-        line.waiting().forEach(node -> line.toggle(node, com.wrights.research.ResearchSet.EMPTY, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST));
-        line.pick(line.target(), com.wrights.research.ResearchSet.EMPTY, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST);
+        while (line.target() != null) {
+            line.pick(line.target(), com.wrights.research.ResearchSet.EMPTY, com.wrights.research.Ages.LAST, com.wrights.research.Ages.LAST);
+        }
         if (on) {
             for (ResearchNode node : nodes) {
                 ledger.finish(player.getUUID(), node);
@@ -896,7 +911,7 @@ final class DevShotSteps {
                 ResearchNode.ROTOR_RANGER, ResearchNode.CORE_RANGER, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR);
         ResearchLedger ledger = ResearchLedger.get(player.getServer());
         for (int i = 0; i < 6; i++) {
-            ledger.add(player.getUUID(), ResearchNode.CHASSIS_VECTOR, Research.cost(ResearchNode.CHASSIS_VECTOR));
+            ledger.add(player.getUUID(), ResearchNode.CHASSIS_VECTOR, Research.cost(ResearchNode.CHASSIS_VECTOR, 1));
         }
         ResearchLabBlockEntity lab = placeLab(player, pos);
         if (lab == null) {
@@ -909,6 +924,34 @@ final class DevShotSteps {
         lab.toggleQueue(ResearchNode.FABRICATOR_RANGER);
         lab.toggleQueue(ResearchNode.ENERGY_UPGRADE_1);
         lab.toggleQueue(ResearchNode.BLUEPRINTS);
+    }
+
+    /** Everything done but the projects with levels, which have that many, and what needs them. {@code queue}: the labs are on one, and more wait. */
+    private static void levels(ServerPlayer player, BlockPos pos, int level, boolean queue) {
+        List<ResearchNode> rest = java.util.Arrays.stream(ResearchNode.values()).filter(node -> !node.leveled() && node != ResearchNode.APEX_WORMHOLE && node != ResearchNode.CORE_APEX).toList();
+        research(player, true, rest.toArray(ResearchNode[]::new));
+        ResearchLedger ledger = ResearchLedger.get(player.getServer());
+        ledger.setAge(player.getUUID(), 5);
+        for (ResearchNode node : ResearchNode.values()) {
+            if (node.leveled() && level > 0) {
+                ledger.finish(player.getUUID(), node, level < node.levels() ? level : level == 3 ? 1 : node.levels());
+            }
+        }
+        if (level == 11) {
+            ledger.finish(player.getUUID(), ResearchNode.CORE_APEX);
+        }
+        ResearchLabBlockEntity lab = placeLab(player, pos);
+        if (lab != null) {
+            lab.samples().insertItem(4, new ItemStack(ModItems.sample(5), 32), false);
+            if (queue) {
+                lab.pick(ResearchNode.WORK_APEX);
+                lab.toggleQueue(ResearchNode.WORK_APEX);
+                lab.toggleQueue(ResearchNode.CORE_APEX);
+                lab.toggleQueue(ResearchNode.WORK_APEX);
+                lab.toggleQueue(ResearchNode.STRONGER_OVERDRIVE);
+            }
+        }
+        Research.sync(player);
     }
 
     private static void labTeam(ServerPlayer player, BlockPos pos) {
@@ -1149,8 +1192,8 @@ final class DevShotSteps {
         for (ResearchNode need : node == null ? java.util.List.<ResearchNode>of() : node.needs()) {
             ledger.finish(player.getUUID(), need);
         }
-        for (int i = 0; node != null && i < Research.cost(node) * 2 / 3; i++) {
-            ledger.add(player.getUUID(), node, Research.cost(node));
+        for (int i = 0; node != null && i < Research.cost(node, 1) * 2 / 3; i++) {
+            ledger.add(player.getUUID(), node, Research.cost(node, 1));
         }
         BlockPos at = bayLab(player);
         player.serverLevel().setBlockAndUpdate(at, ModBlocks.BASIC_RESEARCH_LAB.get().defaultBlockState()
