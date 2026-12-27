@@ -115,12 +115,24 @@ class HelpLineClicksTest {
         assertEquals("Right-click again: confirm the area\nLeft-click: pick corner 2 again", both);
     }
 
+    /** The class of that name, on the screen's side or among the items and ports. */
+    private static Class<?> owner(String name) throws ClassNotFoundException {
+        for (String part : java.util.List.of("client", "item", "drone")) {
+            try {
+                return Class.forName("com.wrights." + part + "." + name, false, HelpLineClicksTest.class.getClassLoader());
+            } catch (ClassNotFoundException e) {
+                // It may be in the next one.
+            }
+        }
+        throw new ClassNotFoundException(name);
+    }
+
     @Test
     void whatTakesEachClickIsThere() throws Exception {
         for (var line : TAKES.entrySet()) {
             for (String handler : line.getValue().split(" ")) {
                 String[] at = handler.split("\\.");
-                Class<?> owner = Class.forName("com.wrights.client." + at[0], false, getClass().getClassLoader());
+                Class<?> owner = owner(at[0]);
                 assertTrue(Arrays.stream(owner.getDeclaredMethods()).anyMatch(method -> method.getName().equals(at[1])), line.getKey() + " needs " + handler);
             }
         }

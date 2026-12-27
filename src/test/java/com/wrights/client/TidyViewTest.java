@@ -145,11 +145,14 @@ class TidyViewTest {
         assertEquals("screen.wrights.tidy_ready", key(look(null)));
         assertEquals("screen.wrights.tidy_nothing", key(look(FINE)));
         assertEquals("screen.wrights.tidy_moved", key(look(new Result(3, 0, Trouble.NONE, ItemStack.EMPTY))));
-        assertEquals("screen.wrights.tidy_moved_but", key(look(new Result(3, 0, Trouble.FULL, ItemStack.EMPTY))));
+        assertEquals("screen.wrights.tidy_moved_but", key(look(new Result(3, 0, Trouble.OFF, ItemStack.EMPTY))));
         for (Trouble trouble : Trouble.values()) {
             if (trouble != Trouble.NONE) {
-                String key = key(look(new Result(0, 0, trouble, ItemStack.EMPTY)));
-                assertEquals("screen.wrights.tidy_trouble_" + trouble.id(), key);
+                String key = "screen.wrights.tidy_trouble_" + trouble.id();
+                if (!trouble.names()) {
+                    // The others say the name of an item, and there are no items in a unit test.
+                    assertEquals(key, key(look(new Result(0, 0, trouble, ItemStack.EMPTY))));
+                }
                 assertTrue(com.wrights.TestLang.has(key), key);
             }
         }
