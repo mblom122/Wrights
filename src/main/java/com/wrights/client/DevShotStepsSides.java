@@ -102,7 +102,7 @@ final class DevShotStepsSides {
             case 15 -> StorageTool.click(minecraft);
             case 16 -> DevShotStepsChests.look(-1.5D, 2.3D, 30.0F);
             case 17 -> StorageTool.scroll(minecraft, 1);
-            case 18 -> DevShotStepsChests.look(0.5D, -0.5D, 4.0F);
+            case 18 -> DevShotStepsChests.look(2.5D, 4.5D, 4.0F);
             case 19 -> DevShotStepsChests.openPort();
             case 20 -> {
                 if (minecraft.screen instanceof WrightportScreen port) {

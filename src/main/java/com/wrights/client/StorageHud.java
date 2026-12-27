@@ -82,7 +82,7 @@ final class StorageHud {
         if (side != null && side.use(pick.role()) != null) {
             tip = Component.translatable("hud.wrights.side_tip_" + pick.role().id());
         }
-        head(draw, middle, places.head(), block, tag, fixed != null, fixed != null && tag != null ? Component.translatable("hud.wrights.storage_role_tip_" + fixed.id()) : tip,
+        head(draw, middle, places.head(), block, tag, fixed != null, fixed != null ? Component.translatable("hud.wrights.storage_role_tip_" + fixed.id()) : tip,
                 hints != null ? hints : lines(hint(pick, aim, block, machine, com.wrights.logistics.MachineAccess.brews(minecraft.level, pos))));
         // One of the mod's own chests shows its one role: there is nothing to scroll to.
         ChestRole[] roles = fixed != null ? new ChestRole[] {fixed} : StorageTool.ROLES;

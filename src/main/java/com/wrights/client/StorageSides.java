@@ -113,7 +113,7 @@ final class StorageSides {
         return lines;
     }
 
-    /** "Request: top", in the colour of the role. */
+    /** "Request on top", in the colour of the role. */
     static Component title(Level level, BlockPos pos, SideTag tag) {
         return Component.translatable("hud.wrights.side_tag", role(tag.role()), names(level, pos, tag.sides())).withColor(StorageTool.color(tag.role()) & 0xFFFFFF);
     }
@@ -145,6 +145,10 @@ final class StorageSides {
                 }
             }
         }
+        if (aim != null) {
+            // The side looked at, over whatever colours it has.
+            face(pose, quads, camera, aim.pos(), aim.face(), 0F, 1F, 0x38FFFFFF);
+        }
         buffers.endBatch(RenderType.debugQuads());
         VertexConsumer lines = buffers.getBuffer(OreRenderType.LINES);
         for (StoragePayloads.TagView tag : lit) {
@@ -159,6 +163,7 @@ final class StorageSides {
         if (aim != null) {
             ChestRole role = StorageTool.pick().role();
             SideClicks.Step step = aim.use(role);
+            edges(pose, lines, camera, aim.pos(), SideTag.bit(aim.face()), 0xFFFFFF, 1.0F, 0.06D);
             int sides = step == null || step.sides() == 0 ? SideTag.bit(aim.face()) : step.sides();
             edges(pose, lines, camera, aim.pos(), sides, step == null ? HoloStyle.TEXT : StorageTool.color(role), 1.0F, 0.0D);
         }
