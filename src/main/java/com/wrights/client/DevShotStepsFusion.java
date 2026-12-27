@@ -53,7 +53,7 @@ final class DevShotStepsFusion {
                 player.serverLevel().setBlockAndUpdate(over, Blocks.BARRIER.defaultBlockState());
             }
         }, () -> stand(false), () -> around(0.2D)));
-        steps.put("fusion_screen_wait", new Step((player, pos) -> screen(player, pos, 46, false), DevShotSteps::openPersonal, NOTHING));
+        steps.put("fusion_screen_wait", new Step((player, pos) -> screen(player, pos, 8, false), DevShotSteps::openPersonal, NOTHING));
         steps.put("fusion_screen_run", new Step((player, pos) -> screen(player, pos, 0, true), DevShotSteps::openPersonal, NOTHING));
         steps.put("fusion_icons", new Step(DevShotStepsFusion::items, () -> {
             hand(CameraType.FIRST_PERSON);
@@ -77,14 +77,14 @@ final class DevShotStepsFusion {
         steps.put("fusion_hand_third", new Step(DevShotStepsFusion::items, () -> hand(CameraType.THIRD_PERSON_FRONT), NOTHING));
     }
 
-    /** Fills a world with what is needed to try the core by hand: a nearly full port, the core, an assembler that can make more, and something to build with. */
+    /** Fills a world with what is needed to try the core by hand: a port that holds a little less than the core needs, the core, an assembler that can make more, and something to build with. */
     private static void world(ServerPlayer player, BlockPos pos) {
         ready();
         BlockPos at = player.serverLevel().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                 player.serverLevel().getSharedSpawnPos().offset(24, 0, 24));
         // Facing the player, with stock for all it makes.
         DevShotAssembler.supply(DevShotAssembler.place(player, at.north(4), 5, false, 1000L, net.minecraft.core.Direction.SOUTH), 64);
-        ItemStack port = port(player, pos, 97, false).copy();
+        ItemStack port = port(player, pos, 9, false).copy();
         NonNullList<ItemStack> items = PortItems.read(port);
         items.set(2, ItemStack.EMPTY);
         PortItems.write(port, items);
@@ -111,6 +111,7 @@ final class DevShotStepsFusion {
         DevShotSteps.personal(player, pos);
         DevShotSteps.research(player, true, ResearchNode.PERSONAL_PORT, ResearchNode.SOLAR, ResearchNode.KINETIC, ResearchNode.ENERGY_UPGRADE_3, ResearchNode.CORE_APEX, ResearchNode.FUSION_CORE);
         ItemStack port = player.getItemInHand(InteractionHand.MAIN_HAND);
+        PortEnergy.writeItem(port, 0);
         NonNullList<ItemStack> items = PortItems.read(port);
         items.set(2, new ItemStack(ModItems.FUSION_CORE_MODULE.get()));
         PortItems.write(port, items);
@@ -128,7 +129,7 @@ final class DevShotStepsFusion {
 
     private static void wear(ServerPlayer player, BlockPos pos, boolean lit, Item chest, boolean night) {
         DevShotSteps.wear(player, pos);
-        ItemStack port = port(player, pos, 30, lit).copy();
+        ItemStack port = port(player, pos, lit ? 30 : 8, lit).copy();
         player.getInventory().clearContent();
         CuriosApi.getCuriosInventory(player).ifPresent(handler -> handler.setEquippedCurio(Wrightports.SLOT, 0, port));
         player.setItemSlot(EquipmentSlot.CHEST, chest == null ? ItemStack.EMPTY : new ItemStack(chest));

@@ -22,7 +22,8 @@ import com.wrights.research.ResearchNode;
 
 /**
  * The rules of the Fusion Core, a module for the personal wrightport. It starts the first time the port
- * is full, which costs none of the charge, and then the wrights of that port work without Forge Energy.
+ * holds {@link #startsAt}, which costs none of the charge, and then the wrights of that port work without Forge Energy.
+ * It goes on however little is left after that, so it never flickers on and off.
  * It only takes the price away: it never fills the port, and gives nothing to cables, items or other modules.
  * <p>
  * That it has started is saved on the port ({@link ModDataComponents#FUSION_LIT}) and ends when the core is taken out.
@@ -33,7 +34,7 @@ public final class FusionCore {
         NONE,
         /** Switched off for the whole server. */
         OFF,
-        /** Waiting for the port to be full once. */
+        /** Waiting for the port to hold enough once. */
         WAITING,
         RUNNING
     }
@@ -56,25 +57,30 @@ public final class FusionCore {
         return lit(port) && state(port) == State.RUNNING;
     }
 
-    /** What a tooltip or a screen says about the core. Not for {@link State#NONE}. */
-    public static Component line(State state) {
+    /** The charge that starts a core in a port that can hold {@code capacity}. */
+    public static int startsAt(int capacity) {
+        return Math.min(capacity, WrightsConfig.fusionCoreStart());
+    }
+
+    /** What a tooltip or a screen says about the core of a port that can hold {@code capacity}. Not for {@link State#NONE}. */
+    public static Component line(State state, int capacity) {
         return switch (state) {
             case RUNNING -> Component.translatable("item.wrights.fusion_core.running").withStyle(ChatFormatting.WHITE);
             case OFF -> Component.translatable("item.wrights.fusion_core.off").withStyle(ChatFormatting.RED);
-            default -> Component.translatable("item.wrights.fusion_core.waiting").withStyle(ChatFormatting.GOLD);
+            default -> Component.translatable("item.wrights.fusion_core.waiting", PortEnergy.format(startsAt(capacity))).withStyle(ChatFormatting.GOLD);
         };
     }
 
-    /** Starts a waiting core if the port is full. True when it did. */
+    /** Starts a waiting core if the port holds enough. True when it did. */
     public static boolean ignite(ItemStack port) {
-        if (state(port) != State.WAITING || PortEnergy.itemStored(port) < PortEnergy.itemCapacity(port)) {
+        if (state(port) != State.WAITING || PortEnergy.itemStored(port) < startsAt(PortEnergy.itemCapacity(port))) {
             return false;
         }
         port.set(ModDataComponents.FUSION_LIT.get(), true);
         return true;
     }
 
-    /** After the slots of a port were written: without a core nothing runs, and a new core in a full port starts. */
+    /** After the slots of a port were written: without a core nothing runs, and a new core in a port with enough charge starts. */
     public static void changed(ItemStack port) {
         if (!fitted(port)) {
             port.remove(ModDataComponents.FUSION_LIT.get());

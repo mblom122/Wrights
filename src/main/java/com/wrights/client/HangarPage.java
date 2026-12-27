@@ -339,7 +339,7 @@ final class HangarPage implements MenuPage {
         Component stored = Component.literal(String.format(java.util.Locale.ROOT, "%,d / %,d FE", port.energy(), port.capacity()));
         parts.text(new Area(248, 68, 96, 9), Component.translatable("menu.wrights.front_energy", free ? "\u221E" : percent + "%"), 0.9F, free ? HoloStyle.TEXT : HoloStyle.LIGHT_CYAN);
         parts.add("energy", new Area(248, 79, 96, 7), (draw, at, hover) -> draw.bar(at.x(), at.y(), at.w(), at.h(), 10, free ? 1F : percent / 100F, free ? 0xFFFFFFFF : HoloStyle.CYAN))
-                .tip(port.core() == FusionCore.State.NONE ? stored : FusionCore.line(port.core()));
+                .tip(port.core() == FusionCore.State.NONE ? stored : FusionCore.line(port.core(), (int) port.capacity()));
         parts.toggle("range", new Area(354, 72, 96, 16), Component.translatable("menu.wrights.hangar_range"), WrightportBounds.personalShowing(), WrightportBounds::togglePersonal)
                 .tip(Component.translatable("menu.wrights.hangar_range_tip"));
         wrights(parts, port.swarm());

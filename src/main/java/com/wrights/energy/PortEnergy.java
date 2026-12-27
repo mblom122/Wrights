@@ -79,7 +79,7 @@ public final class PortEnergy {
         tooltip.add(fePair(stored, capacity));
         FusionCore.State core = FusionCore.state(stack);
         if (core != FusionCore.State.NONE) {
-            tooltip.add(FusionCore.line(core));
+            tooltip.add(FusionCore.line(core, capacity));
         }
     }
 
@@ -222,7 +222,7 @@ public final class PortEnergy {
         return left;
     }
 
-    private static String format(int value) {
+    static String format(int value) {
         return java.text.NumberFormat.getIntegerInstance().format(Math.max(0, value));
     }
 

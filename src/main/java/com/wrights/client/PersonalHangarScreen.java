@@ -107,7 +107,7 @@ public class PersonalHangarScreen extends PortScreen<PersonalHangarMenu> {
         FusionCore.State fusion = FusionCore.state(port);
         PortBag.parts(parts, new PortBag.Look(items::get, HangarLayout::personalModuleSlot, new int[] {HangarLayout.personalInvSlotLeft(), HangarLayout.personalInvSlotTop()},
                 PortEnergy.itemStored(port), PortEnergy.itemCapacity(port), percent, (burn.left() + 19) / 20, 132,
-                fusion == FusionCore.State.NONE ? null : FusionCore.line(fusion)));
+                fusion == FusionCore.State.NONE ? null : FusionCore.line(fusion, PortEnergy.itemCapacity(port))));
         for (int i = 0; i < PLACES; i++) {
             ItemStack stack = items.get(i);
             int[] at = HangarLayout.personalModuleSlot(i);

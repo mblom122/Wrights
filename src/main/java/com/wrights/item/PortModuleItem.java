@@ -69,11 +69,11 @@ public class PortModuleItem extends Item {
                 tooltip.add(Component.translatable("item.wrights.port_module.per_block", PortEnergy.fe(WrightsConfig.kineticEnergy())).withStyle(ChatFormatting.GRAY));
             }
             case FUSION -> {
-                tooltip.add(Component.translatable("item.wrights.fusion_core_module.start").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("item.wrights.fusion_core_module.start", PortEnergy.fe(WrightsConfig.fusionCoreStart())).withStyle(ChatFormatting.GRAY));
                 tooltip.add(Component.translatable("item.wrights.fusion_core_module.use").withStyle(ChatFormatting.GRAY));
                 tooltip.add(Component.translatable("item.wrights.fusion_core_module.only").withStyle(ChatFormatting.GRAY));
                 if (!WrightsConfig.fusionCore()) {
-                    tooltip.add(FusionCore.line(FusionCore.State.OFF));
+                    tooltip.add(FusionCore.line(FusionCore.State.OFF, 0));
                 }
                 tooltip.add(Component.translatable("item.wrights.fusion_core_module.hint").withStyle(ChatFormatting.DARK_GRAY));
                 com.wrights.recipe.AssemblerRecipe.hint(this, context.level(), tooltip);

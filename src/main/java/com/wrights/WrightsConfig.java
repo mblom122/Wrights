@@ -493,9 +493,12 @@ public final class WrightsConfig {
             .defineInRange("carryEnergy", 500_000, 0, 1_000_000_000);
     public static final ModConfigSpec.BooleanValue FUSION_CORE = BUILDER
             .comment(
-                    "A Fusion Core in a personal wrightport starts when the port is full, and from then on the wrights of that port work without Forge Energy.",
+                    "A Fusion Core in a personal wrightport starts when the port holds fusionCoreStart, and from then on the wrights of that port work without Forge Energy.",
                     "When false, a Fusion Core does nothing and says so.")
             .define("fusionCore", true);
+    public static final ModConfigSpec.IntValue FUSION_CORE_START = BUILDER
+            .comment("Forge Energy a personal wrightport must hold for its Fusion Core to start. None of it is used. A port that cannot hold this much starts it when it is full.")
+            .defineInRange("fusionCoreStart", 50_000, 0, 1_000_000_000);
 
     public static final ModConfigSpec.IntValue COAL_GENERATOR_FE_PER_TICK = BUILDER
             .comment("Forge Energy per tick a Coal Generator makes while it burns, without research.")
@@ -944,6 +947,11 @@ public final class WrightsConfig {
     /** Whether Fusion Cores work on this server. */
     public static boolean fusionCore() {
         return read(FUSION_CORE, true);
+    }
+
+    /** Forge Energy a port must hold for its Fusion Core to start. */
+    public static int fusionCoreStart() {
+        return read(FUSION_CORE_START, 50_000);
     }
 
     /** Forge Energy per tick a Coal Generator makes at a research level, 0 (none) to 3 (Hotter Burn III). */

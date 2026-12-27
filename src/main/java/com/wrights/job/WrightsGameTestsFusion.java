@@ -80,6 +80,10 @@ public final class WrightsGameTestsFusion {
         return player;
     }
 
+    private static int start(ServerPlayer player) {
+        return FusionCore.startsAt(PortEnergy.itemCapacity(port(player)));
+    }
+
     private static ItemStack port(ServerPlayer player) {
         return player.getInventory().getItem(0);
     }
@@ -144,9 +148,9 @@ public final class WrightsGameTestsFusion {
     // ------------------------------------------------------------------ starting
 
     @GameTest(template = "test_empty")
-    public static void aPortThatIsNotFullPaysTheNormalPrice(GameTestHelper helper) {
+    public static void aPortWithTooLittlePaysTheNormalPrice(GameTestHelper helper) {
         ServerPlayer player = carrier(helper, true, 0);
-        int before = PortEnergy.itemCapacity(port(player)) - 1;
+        int before = start(player) - 1;
         PortEnergy.writeItem(port(player), before);
         is(helper, port(player), State.WAITING, "One FE short");
         helper.assertTrue(place(helper, player) == PlaceResult.DONE, "It did not place");
@@ -159,24 +163,26 @@ public final class WrightsGameTestsFusion {
     }
 
     @GameTest(template = "test_empty")
-    public static void aFullPortStartsItAndKeepsTheCharge(GameTestHelper helper) {
+    public static void enoughChargeStartsItAndIsKept(GameTestHelper helper) {
         ServerPlayer player = carrier(helper, true, 0);
         ItemStack port = port(player);
-        int capacity = PortEnergy.itemCapacity(port);
+        int start = start(player);
+        helper.assertTrue(start == 50_000 && start < PortEnergy.itemCapacity(port), "It starts at " + start);
         var storage = port.getCapability(Capabilities.EnergyStorage.ITEM);
-        PortEnergy.writeItem(port, capacity - 100);
+        PortEnergy.writeItem(port, start - 100);
         helper.assertTrue(storage.receiveEnergy(100, true) == 100, "It took no charge");
         is(helper, port, State.WAITING, "After a trial charge");
         storage.receiveEnergy(100, false);
-        is(helper, port, State.RUNNING, "Charged full by a cable or charger");
-        helper.assertTrue(PortEnergy.itemStored(port) == capacity, "Starting used energy");
+        is(helper, port, State.RUNNING, "Charged by a cable or charger");
+        helper.assertTrue(PortEnergy.itemStored(port) == start, "Starting used energy");
         PortEnergy.writeItem(port, 0);
         is(helper, port, State.RUNNING, "Emptied afterwards");
         helper.assertTrue(PortEnergy.itemBars(port) == EnergyBars.BARS && PortEnergy.itemStored(port) == 0, "The bars should be full, the store empty");
 
-        ServerPlayer full = carrier(helper, false, capacity);
-        fit(port(full), 1, ModItems.FUSION_CORE_MODULE.get());
-        is(helper, port(full), State.RUNNING, "Put in a port that was already full");
+        ServerPlayer charged = carrier(helper, false, start);
+        fit(port(charged), 1, ModItems.FUSION_CORE_MODULE.get());
+        is(helper, port(charged), State.RUNNING, "Put in a port that already held enough");
+        helper.assertTrue(FusionCore.startsAt(20_000) == 20_000, "A small port could never start it");
         helper.succeed();
     }
 
@@ -254,8 +260,8 @@ public final class WrightsGameTestsFusion {
         helper.assertTrue(dig(helper, player, false, ItemStack.EMPTY) == PlaceResult.ENERGY, "Work was still free");
         PortItems.click(player, WrightportPlaces.MAIN, 0, 0, 0, false);
         is(helper, port(player), State.WAITING, "Put back");
-        PortEnergy.writeItem(port(player), PortEnergy.itemCapacity(port(player)));
-        is(helper, port(player), State.RUNNING, "Filled once more");
+        PortEnergy.writeItem(port(player), start(player));
+        is(helper, port(player), State.RUNNING, "Charged once more");
         PortEnergy.writeItem(port(player), 0);
         // One core swapped for another in a single click is a new core.
         menu.setCarried(new ItemStack(ModItems.FUSION_CORE_MODULE.get()));
@@ -326,7 +332,7 @@ public final class WrightsGameTestsFusion {
             var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
             new ItemStack(ModItems.FUSION_CORE_MODULE.get()).getItem().appendHoverText(ItemStack.EMPTY, Item.TooltipContext.EMPTY, lines,
                     net.minecraft.world.item.TooltipFlag.NORMAL);
-            helper.assertTrue(lines.contains(FusionCore.line(State.OFF)), "The tooltip does not say it is turned off");
+            helper.assertTrue(lines.contains(FusionCore.line(State.OFF, 0)), "The tooltip does not say it is turned off");
         } finally {
             WrightsConfig.FUSION_CORE.set(true);
         }

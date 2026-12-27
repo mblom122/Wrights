@@ -179,11 +179,11 @@ Each link is one of two kinds, and you change it by hand:
 
 A Fusion Core goes in a module slot of a Personal Wrightport. A placed Wrightport does not take it. It needs its own research project in the Apex age.
 
-1. Fill the port completely once. The core starts, and the charge stays in the port.
+1. Charge the port to 50,000 FE (`fusionCoreStart` in the server config). The core starts, and the charge stays in the port. A port that cannot hold that much starts it when it is full.
 2. From then on, everything the wrights of that port do costs 0 FE: placing, digging, voiding, swapping, Fortune, Silk Touch and ore scans. The port can be empty, and `personalEnergyRate` does not hold them back.
-3. Take the core out and it stops. Put it back and the port must be full once more.
+3. Take the core out and it stops. Put it back and the port must hold 50,000 FE to start it again.
 
-It stays started through saving, dropping and moving the port. It only takes the price away: it never fills the port, and gives nothing to other items, cables or modules. Wrights from a placed port still use that port's own store.
+It stays started when the charge falls, and through saving, dropping and moving the port. It only takes the price away: it never fills the port, and gives nothing to other items, cables or modules. Wrights from a placed port still use that port's own store.
 
 `fusionCore` in the server config turns it off. A core that had started goes on when it is turned on again.
 
