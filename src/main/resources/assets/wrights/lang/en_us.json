@@ -2217,7 +2217,7 @@
   "research.wrights.work_apex": "Apex Head Boost",
   "research.wrights.work_apex.next": "Wrights with an Apex Fabricator Head build and dig %s blocks at a time instead of %s. The wrights you already have do it too.",
   "research.wrights.work_apex.text": "Wrights with an Apex Fabricator Head build and dig %s blocks at a time. That is the whole cube of 3 x 3 x 3 blocks around them.",
-  "research.wrights.work_apex.corners": "They then reach %s of the 8 corners of the 3 x 3 x 3 cube around them.",
+  "research.wrights.work_apex.corners": "They then reach %s of the 8 corners around them.",
   "research.wrights.core_ranger": "Ranger Power Core",
   "research.wrights.core_ranger.text": "The Ranger Power Core: its recipe, and putting it in a wright in an assembler.",
   "research.wrights.core_vector": "Vector Power Core",
