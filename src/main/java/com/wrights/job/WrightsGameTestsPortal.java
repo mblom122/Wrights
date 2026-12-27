@@ -46,6 +46,7 @@ import com.wrights.logistics.HaulTrip;
 import com.wrights.logistics.StorageLedger;
 import com.wrights.logistics.StorageNets;
 import com.wrights.ore.SurveyFleet;
+import com.wrights.research.ResearchNode;
 import com.wrights.schematic.SchematicLibrary;
 
 import static com.wrights.job.WrightsGameTestsDryPort.BLOCKS;
@@ -53,7 +54,7 @@ import static com.wrights.job.WrightsGameTestsDryPort.FULL;
 import static com.wrights.job.WrightsGameTestsDryPort.finished;
 import static com.wrights.job.WrightsGameTestsDryPort.run;
 
-/** Wrights leave a placed port through the portal above it, and only when nothing is in the way there. No wright is lost over it. */
+/** With the Wormhole research wrights leave a placed port through the portal above it, and only when nothing is in the way there. No wright is lost over it. */
 @GameTestHolder(WrightsMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class WrightsGameTestsPortal {
@@ -64,17 +65,25 @@ public final class WrightsGameTestsPortal {
         List<Yard> yards = new ArrayList<>();
         for (Work work : Work.values()) {
             for (int i = 0; i < each; i++) {
-                yards.add(new Yard(helper.getLevel(), 7300 + yards.size() * 4, 7500 + row * 8, work));
+                Yard yard = new Yard(helper.getLevel(), 7300 + yards.size() * 4, 7500 + row * 8, work);
+                research(yard.level, yard.player.getUUID(), ResearchNode.WORMHOLE);
+                yards.add(yard);
             }
         }
         return yards;
+    }
+
+    static void research(ServerLevel level, UUID player, ResearchNode... nodes) {
+        for (ResearchNode node : nodes) {
+            com.wrights.research.ResearchLedger.get(level.getServer()).finish(player, node);
+        }
     }
 
     private static void block(Yard yard, int port, boolean on) {
         yard.level.setBlockAndUpdate(yard.ports.get(port).getBlockPos().above(2), (on ? Blocks.STONE : Blocks.AIR).defaultBlockState());
     }
 
-    private static List<DroneEntity> flyers(Yard yard) {
+    static List<DroneEntity> flyers(Yard yard) {
         return yard.level.getEntitiesOfClass(DroneEntity.class, yard.area().inflate(40), drone -> drone.isAlive()
                 && (yard.player.getUUID().equals(drone.ownerId()) || yard.job.hands().stream().anyMatch(hand -> drone.getUUID().equals(hand.entityId))));
     }
@@ -95,7 +104,7 @@ public final class WrightsGameTestsPortal {
         return null;
     }
 
-    private static void note(Map<Yard, List<UUID>> before, Yard yard) {
+    static void note(Map<Yard, List<UUID>> before, Yard yard) {
         List<UUID> ids = new ArrayList<>();
         for (int i = 0; i < yard.ports.size(); i++) {
             ids.add(yard.wright(i));
@@ -103,7 +112,7 @@ public final class WrightsGameTestsPortal {
         before.put(yard, ids);
     }
 
-    private static String ended(Yard yard, Map<Yard, List<UUID>> before, int flights) {
+    static String ended(Yard yard, Map<Yard, List<UUID>> before, int flights) {
         String wrong = finished(yard, flights);
         return wrong != null ? wrong : same(yard, before);
     }
@@ -263,6 +272,7 @@ public final class WrightsGameTestsPortal {
         var level = helper.getLevel();
         WrightsGameTestsAway.keepAwake(helper);
         var player = WrightsGameTestsAssembler.login(helper);
+        research(level, player.getUUID(), ResearchNode.WORMHOLE);
         BlockPos port = WrightsGameTestsAssembler.port(helper, player).getBlockPos();
         Stage[] stages = {Stage.ENTER, Stage.AWAY, Stage.DOWN, null};
         DroneEntity[] flyer = {null};
@@ -410,19 +420,19 @@ public final class WrightsGameTestsPortal {
         });
     }
 
-    private static int stones(ItemStack stack) {
+    static int stones(ItemStack stack) {
         return stack.is(Items.STONE) || stack.is(Items.COBBLESTONE) ? stack.getCount() : 0;
     }
 
     /** What lies around a chunk. It may have fallen all the way down. */
-    private static List<ItemEntity> drops(ServerLevel level, BlockPos in) {
+    static List<ItemEntity> drops(ServerLevel level, BlockPos in) {
         int x = in.getX() & ~15;
         int z = in.getZ() & ~15;
         return level.getEntitiesOfClass(ItemEntity.class, new AABB(x - 8, level.getMinBuildHeight() - 60, z - 8, x + 24, level.getMaxBuildHeight(), z + 24));
     }
 
     /** Every wright there is around a yard: in its ports, in a port that was dropped, or dropped itself. */
-    private static List<Swarm.Unit> all(Yard yard) {
+    static List<Swarm.Unit> all(Yard yard) {
         List<Swarm.Unit> found = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(yard.corner, yard.corner.offset(15, 0, 15))) {
             if (yard.level.getBlockEntity(pos) instanceof WrightportBlockEntity port) {
@@ -484,6 +494,7 @@ public final class WrightsGameTestsPortal {
         Stage[] stages = {Stage.RISE, Stage.AWAY, Stage.ARRIVE};
         int count = events.length * stages.length;
         var owner = WrightsGameTestsStorage.player(helper, "Hauler");
+        research(level, owner.getUUID(), ResearchNode.WORMHOLE);
         BlockPos[] ports = new BlockPos[count];
         int[] step = new int[count];
         int[] since = new int[count];

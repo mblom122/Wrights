@@ -21,10 +21,10 @@ class AgesTest {
                 EnumSet.of(MODULES, SHAPE, BLUEPRINTS, EXCHANGE, MINING, PERSONAL_PORT, SOLAR, CHEST_TAGS, KEEP_BLOCKS, ORE_PING),
                 EnumSet.of(MIRROR, SCANNING, CHASSIS_RANGER, ROTOR_RANGER, FABRICATOR_RANGER, CORE_RANGER, KINETIC,
                         ENERGY_UPGRADE_1, BAY_UPGRADE_1, ASSEMBLER_FAST_1, RESEARCH_LAB, HOTTER_BURN_1, RANGER_SOLAR_PANEL, WRIGHTS_CHESTS, FORTUNE_1, SILK_TOUCH, STACK_UPGRADE_1, METALS_LENS),
-                EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL, CHEST_SPACE_1, FORTUNE_2, STACK_UPGRADE_2, HARVEST, MACHINE_FEEDING, SURVEY, MINERALS_LENS),
+                EnumSet.of(CHASSIS_VECTOR, ROTOR_VECTOR, FABRICATOR_VECTOR, CORE_VECTOR, ENERGY_UPGRADE_2, BAY_UPGRADE_2, ASSEMBLER_FAST_2, HOTTER_BURN_2, VECTOR_SOLAR_PANEL, CHEST_SPACE_1, FORTUNE_2, STACK_UPGRADE_2, HARVEST, MACHINE_FEEDING, SURVEY, MINERALS_LENS, WORMHOLE),
                 EnumSet.of(CHASSIS_TEMPEST, ROTOR_TEMPEST, FABRICATOR_TEMPEST, CORE_TEMPEST, ENERGY_UPGRADE_3, BAY_UPGRADE_3,
                         ADVANCED_ASSEMBLER, HOTTER_BURN_3, TEMPEST_SOLAR_PANEL, CARRY, CRYSTAL_GENERATOR, RESONANCE_OVERDRIVE_1, BEAM_LINKS, CHEST_SPACE_2, STACK_UPGRADE_3, STANDING_ORDER, GEMS_LENS),
-                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL, RESONANCE_OVERDRIVE, RESONANCE_OVERDRIVE_3, BEAM_LINKS_2, BEAM_LINKS_3, CHEST_SPACE_3, FORTUNE_3, TOOL_SLOT, STACK_UPGRADE_4, DEEP_SCAN, DEEP_LENS));
+                EnumSet.of(CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX, ASSEMBLER_HYPER, FUSION_CORE, APEX_SOLAR_PANEL, RESONANCE_OVERDRIVE, RESONANCE_OVERDRIVE_3, BEAM_LINKS_2, BEAM_LINKS_3, CHEST_SPACE_3, FORTUNE_3, TOOL_SLOT, STACK_UPGRADE_4, DEEP_SCAN, DEEP_LENS, APEX_WORMHOLE));
         int all = 0;
         for (int age = 1; age <= Ages.LAST; age++) {
             assertEquals(ages.get(age - 1), new HashSet<>(ofAge(age)), "age " + age);
@@ -67,8 +67,23 @@ class AgesTest {
     void aProjectOpensTheOnesThatNeedIt() {
         assertEquals(List.of(CHASSIS_VECTOR, ASSEMBLER_FAST_1), CHASSIS_RANGER.opens());
         assertEquals(List.of(SCANNING, KEEP_BLOCKS, ORE_PING), MINING.opens());
-        assertEquals(List.of(FUSION_CORE, RESONANCE_OVERDRIVE_3), CORE_APEX.opens());
+        assertEquals(List.of(FUSION_CORE, APEX_WORMHOLE, RESONANCE_OVERDRIVE_3), CORE_APEX.opens());
         assertTrue(FUSION_CORE.opens().isEmpty());
+    }
+
+    /** All wrights use the first one. The second one is for whole Apex only, and comes after everything they are built of. */
+    @Test
+    void theWormholesComeInTheirOrder() {
+        assertEquals(List.of(APEX_WORMHOLE), WORMHOLE.opens());
+        assertEquals(List.of(WORMHOLE, CHASSIS_APEX, ROTOR_APEX, FABRICATOR_APEX, CORE_APEX), APEX_WORMHOLE.needs());
+        assertTrue(APEX_WORMHOLE.opens().isEmpty());
+        assertEquals(Branch.WRIGHTS, WORMHOLE.branch());
+        assertEquals(Branch.WRIGHTS, APEX_WORMHOLE.branch());
+        for (ResearchNode without : APEX_WORMHOLE.needs()) {
+            var rest = EnumSet.copyOf(APEX_WORMHOLE.needs());
+            rest.remove(without);
+            assertFalse(APEX_WORMHOLE.available(ResearchSet.of(rest.toArray(ResearchNode[]::new)), 5), "Without " + without);
+        }
     }
 
     /** Tagging chests comes in the first age and the mod's own chests in the second, after it. */
@@ -127,7 +142,7 @@ class AgesTest {
     void threeQuartersAreRoundedUp() {
         assertEquals(7, Ages.needed(1, 75), "Of the nine that can be researched");
         assertEquals(14, Ages.needed(2, 75), "Of eighteen, with the Metals Lens");
-        assertEquals(12, Ages.needed(3, 75), "Of sixteen, with Harvest Crystals, Machine Feeding, Survey and the Minerals Lens");
+        assertEquals(13, Ages.needed(3, 75), "Of seventeen, with Harvest Crystals, Machine Feeding, Survey, the Minerals Lens and Wormhole");
         assertEquals(13, Ages.needed(4, 75), "Of seventeen, with Standing Order, the Gems Lens and Resonance Overdrive I");
         assertEquals(9, Ages.needed(1, 100));
         assertEquals(0, Ages.needed(1, 0));

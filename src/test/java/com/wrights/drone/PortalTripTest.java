@@ -211,6 +211,122 @@ class PortalTripTest {
     }
 
     @Test
+    void anApexIsThereAlmostAtOnceHoweverFarItIs() {
+        for (double way : new double[] {33, 500}) {
+            var trip = new PortalTrip();
+            trip.slip(PORT, FAR.add(way, 0, 0));
+            assertTrue(trip.leaving() && trip.slips() && trip.canStay());
+            int until = 0;
+            while (trip.leaving()) {
+                switch (trip.tick()) {
+                    case MOVE -> trip.moved();
+                    case EMERGE -> trip.emerge();
+                    default -> {
+                    }
+                }
+                until++;
+            }
+            assertTrue(until <= PortalTrip.SLIP_IN + 3, "It can work after " + until);
+            assertEquals(Stage.SLIP_OUT, trip.stage());
+        }
+        // The players' computers get at least one tick in which it is out of sight and has been moved.
+        var trip = new PortalTrip();
+        trip.slip(PORT, FAR);
+        boolean moved = false;
+        for (Step step = trip.tick(); step != Step.EMERGE; step = trip.tick()) {
+            if (step == Step.MOVE) {
+                assertTrue(trip.stage().hidden());
+                moved = true;
+                trip.moved();
+            }
+        }
+        assertTrue(moved);
+    }
+
+    @Test
+    void landThatSleepsIsPassedWithoutAPortal() {
+        var trip = new PortalTrip();
+        trip.skip(PORT, FAR, 70);
+        trip.aim(FAR.add(5, 0, 0));
+        assertEquals(FAR, trip.far(), "It goes on flying from there, and not from its work");
+        int ticks = 0;
+        while (trip.on()) {
+            assertTrue(trip.stage().hidden());
+            switch (trip.tick()) {
+                case MOVE -> trip.moved();
+                case EMERGE -> trip.emerge();
+                default -> {
+                }
+            }
+            ticks++;
+        }
+        assertEquals(70, ticks, 1);
+        assertFalse(trip.slips());
+    }
+
+    @Test
+    void aWormholeAndASkipAreSavedAndCanBeCalledHome() {
+        for (boolean slip : new boolean[] {true, false}) {
+            for (int after = 0; after < 14; after++) {
+                var trip = new PortalTrip();
+                if (slip) {
+                    trip.slip(PORT, FAR);
+                } else {
+                    trip.skip(PORT, FAR, 10);
+                }
+                for (int i = 0; i < after; i++) {
+                    switch (trip.tick()) {
+                        case MOVE -> trip.moved();
+                        case EMERGE -> trip.emerge();
+                        default -> {
+                        }
+                    }
+                }
+                var saved = trip.save();
+                if (saved == null) {
+                    assertFalse(trip.on());
+                    continue;
+                }
+                var loaded = new PortalTrip();
+                loaded.load(saved);
+                assertEquals(trip.stage(), loaded.stage());
+                assertEquals(trip.slips(), loaded.slips());
+                assertTrue(loaded.canStay());
+                var called = new PortalTrip();
+                called.load(saved);
+                called.goHome(PORT.offset(100, 0, 0), FAR, 0);
+                assertFalse(called.slips() || called.canStay());
+                assertEquals(Stage.DOWN, go(called, new int[1]).getLast(), "After " + after);
+                for (int i = 0; i < 100 && loaded.on(); i++) {
+                    Step step = trip.tick();
+                    assertEquals(step, loaded.tick());
+                    if (step == Step.MOVE) {
+                        trip.moved();
+                        loaded.moved();
+                    } else if (step == Step.EMERGE) {
+                        trip.emerge();
+                        loaded.emerge();
+                    }
+                }
+                assertFalse(loaded.on() || trip.on());
+            }
+        }
+    }
+
+    /** One that was saved by an older version, on its way through the portals of a port. */
+    @Test
+    void anOlderTripIsOneOfAPort() {
+        var trip = new PortalTrip();
+        trip.leave(PORT, FAR, 0, true);
+        var saved = trip.save();
+        assertFalse(saved.contains("Kind"));
+        var loaded = new PortalTrip();
+        loaded.load(saved);
+        assertFalse(loaded.canStay() || loaded.slips());
+        assertEquals(Stage.ARRIVE, go(loaded, new int[1]).getLast());
+    }
+
+    @Test
     void manyLeaveOneAfterAnother() {
         var port = GlobalPos.of(Level.OVERWORLD, PORT);
         assertEquals(0, PortalTrip.turn(port, 1000));

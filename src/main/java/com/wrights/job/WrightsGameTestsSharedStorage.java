@@ -460,10 +460,23 @@ public final class WrightsGameTestsSharedStorage {
         });
     }
 
-    /** Three ports in a row, the first and the last too far from each other to fly between. The wright goes through portals and carries all. */
+    /** Three ports in a row, the first and the last far from each other. With Wormhole the wright goes through portals between them, and carries all. */
     @GameTest(template = "test_empty", timeoutTicks = 2400, batch = "shared_far")
     public static void aWrightCarriesToTheFarEndOfALongRowOfPorts(GameTestHelper helper) {
-        var camp = new Camp(helper, 11);
+        farEnd(helper, true);
+    }
+
+    /** Without the research it flies all of the way. */
+    @GameTest(template = "test_empty", timeoutTicks = 2400, batch = "shared_far_flown")
+    public static void aWrightFliesToTheFarEndOfALongRowOfPorts(GameTestHelper helper) {
+        farEnd(helper, false);
+    }
+
+    private static void farEnd(GameTestHelper helper, boolean wormhole) {
+        var camp = new Camp(helper, wormhole ? 11 : 13);
+        if (wormhole) {
+            WrightsGameTestsPortal.research(camp.level, camp.owner.getUUID(), com.wrights.research.ResearchNode.WORMHOLE);
+        }
         int[] row = {0, 90, 180};
         List<ChunkPos> forced = new ArrayList<>();
         for (int x : row) {
@@ -495,7 +508,7 @@ public final class WrightsGameTestsSharedStorage {
         });
         helper.succeedWhen(() -> {
             camp.check(chests[1] != null && chests[1].countItem(COBBLE) == 20 && camp.trips().isEmpty(), "Not carried yet");
-            camp.check(portal[0], "It flew all the way");
+            camp.check(portal[0] == wormhole, wormhole ? "It flew all the way" : "It went through a portal without the research");
             release.run();
         });
     }
